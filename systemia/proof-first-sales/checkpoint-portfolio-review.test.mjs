@@ -12,7 +12,7 @@ test('fresh official title becomes scoped research only',()=>{const r=reviewChec
 test('held or stale source, spoofed URL, local deadline and closed notice cannot promote',()=>{for(const change of [{last_seen_at:'2026-11-27T15:55:00Z'},{source_url:'https://evil.test/Notice/123456-2026'},{deadline_timezone:'unverified-source-local'},{deadline:'2026-11-27T12:00:00Z'},{contact_authorized:true}])assert.equal(reviewCheckpoint({...cp,records:[{...c,...change}]},ctx).counts.held,1);assert.equal(reviewCheckpoint({...cp,receipt:{...cp.receipt,sources:[{source:'uk',state:'held'}]}},ctx).counts.held,1);});
 test('duplicate, stale checkpoint and authority-bearing receipt rejected',()=>{assert.throws(()=>reviewCheckpoint({...cp,records:[c,c]},ctx));assert.throws(()=>reviewCheckpoint(cp,{...ctx,now:new Date('2026-11-29')}));assert.throws(()=>reviewCheckpoint({...cp,receipt:{...cp.receipt,send_performed:true}},ctx));});
 
-test('Canadian admitted destinations and explicit deadline holds',()=>{const x={...c,candidate_ref:'ca:abc',source_url:'https://www.merx.com/public/solicitations/123/abstract'};const p={...cp,receipt:{...cp.receipt,sources:[{source:'ca',state:'observed'}]},records:[x]};assert.equal(reviewCheckpoint(p,ctx).counts.matched,1);const held=reviewCheckpoint({...p,records:[{...x,deadline_timezone:'unverified-source-local'}]},ctx);assert.equal(held.hold_reasons.deadline_needs_verification,1);assert.equal(held.counts.matched,0);});
+test('Canadian admitted destinations and documented CSV timezone',()=>{const x={...c,candidate_ref:'ca:abc',source_url:'https://www.merx.com/public/solicitations/123/abstract'};const p={...cp,receipt:{...cp.receipt,sources:[{source:'ca',state:'observed'}]},records:[x]};assert.equal(reviewCheckpoint(p,ctx).counts.matched,1);const held=reviewCheckpoint({...p,records:[{...x,deadline_timezone:'unverified-source-local'}]},ctx);assert.equal(held.hold_reasons.deadline_needs_verification,1);assert.equal(held.counts.matched,0);const local=reviewCheckpoint({...p,records:[{...x,deadline:'2026-12-03T12:00:00',deadline_timezone:'unverified-source-local'}]},ctx);assert.equal(local.counts.matched,1);assert.equal(local.rows[0].deadline_at,'2026-12-03T17:00:00.000Z');assert.equal(local.rows[0].deadline_evidence.original_deadline_verified,false);assert.equal(local.rows[0].deadline_evidence.raw,'2026-12-03T12:00:00');});
 
 import {projectRevenuePulse,runRevenuePulse} from './kaidance-revenue-pulse.mjs';
 import {planKaidanceNextAction} from '../organism/kaidance-next-action.mjs';
@@ -39,4 +39,16 @@ test('commercial heartbeat defaults off, missing source stays held, expired evid
  assert.throws(()=>projectRevenuePulse({checkpoint:cp,...ctx,now:new Date('2026-11-29T00:00:00Z')}));
  const r=projectRevenuePulse({checkpoint:{...cp,records:[{...c,deadline:'2026-11-27T12:00:00Z'}]},...ctx});
  assert.equal(r.candidates.length,0);
+});
+
+test('source-backed unmatched title gets original-notice research instead of disappearing',()=>{
+ const r=projectRevenuePulse({checkpoint:{...cp,records:[{...c,title:'Zyzzyva quux frobnication'}]},...ctx});
+ assert.equal(r.summary.matched,0);assert.equal(r.summary.queued,1);
+ const row=r.candidates[0];assert.equal(row.action,'capture_original_notice_and_extract_scope');
+ assert.equal(row.offer_keys.length,0);assert.equal(row.original_deadline_verified,false);
+ const at=ctx.now.toISOString(),companyReport={schema:'evercraft.kaidance.company-heartbeat.v1',observed_at:at,commercial_demand:r.summary},
+ companyQueue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:at,execution_authorized:false,candidates:r.candidates};
+ const next=planKaidanceNextAction({now:ctx.now,companyReport,companyQueue});
+ assert.equal(next.report.current_next_action.action_key,row.action);
+ assert.equal(next.report.current_next_action.dispatch_authorized,false);
 });
