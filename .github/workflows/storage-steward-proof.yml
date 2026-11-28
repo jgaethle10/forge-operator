@@ -7,6 +7,8 @@ on:
       - 'scripts/test_evercraft_storage_steward.py'
       - 'scripts/evercraft_storage_manifest.py'
       - 'scripts/test_evercraft_storage_manifest.py'
+      - 'scripts/evercraft_storage_custody_verify.py'
+      - 'scripts/test_evercraft_storage_custody_verify.py'
       - '.github/workflows/storage-steward-proof.yml'
   workflow_dispatch:
 
@@ -28,9 +30,10 @@ jobs:
           python-version: '3.11'
       - name: Python syntax and isolated safety fixtures
         run: |
-          python -m py_compile scripts/evercraft_storage_steward.py scripts/test_evercraft_storage_steward.py scripts/evercraft_storage_manifest.py scripts/test_evercraft_storage_manifest.py
+          python -m py_compile scripts/evercraft_storage_steward.py scripts/test_evercraft_storage_steward.py scripts/evercraft_storage_manifest.py scripts/test_evercraft_storage_manifest.py scripts/evercraft_storage_custody_verify.py scripts/test_evercraft_storage_custody_verify.py
           python -m unittest discover -s scripts -p 'test_evercraft_storage_*.py' -v
       - name: CLI safety and help
         run: |
           python scripts/evercraft_storage_steward.py --help
           python scripts/evercraft_storage_manifest.py --help
+          python scripts/evercraft_storage_custody_verify.py --help
