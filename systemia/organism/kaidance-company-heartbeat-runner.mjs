@@ -19,6 +19,7 @@ import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
 import {runSAMEventScout} from '../events/event-opportunity-us-sam-runner.mjs';
 import {runRegionalEventReview} from '../events/event-opportunity-regional-review-runner.mjs';
+import {runRevenuePulse} from '../proof-first-sales/kaidance-revenue-pulse.mjs';
 const sourceRoot=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const sha=value=>'sha256:'+createHash('sha256').update(value).digest('hex');
 function readJson(file){return JSON.parse(fs.readFileSync(file,'utf8'))}
@@ -324,7 +325,8 @@ export function runCompanyHeartbeat({
  root=sourceRoot,outDir=path.join(sourceRoot,'artifacts/kaidance-company-heartbeat'),
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
- spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,rdContinuityEnabled=false
+ spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,rdContinuityEnabled=false,
+ revenuePulseEnabled=false,buyerDiscoveryDirectory=''
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -415,7 +417,8 @@ export function runCompanyHeartbeat({
    regional_source_status:regionalScout.status,regional_crawl_performed:false,
    external_work_performed:false,source_regions:['United Kingdom','United States'],
    any_buyer_contact:false,any_sponsor_commitment:false};
- const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
+ const commercial=runRevenuePulse({enabled:revenuePulseEnabled,directory:buyerDiscoveryDirectory,root:repo,now});
+ const report={...planned.report,proof,commercial_demand:commercial.summary,event_discovery:eventDiscovery,infrastructure_watch:aiw,
   research_continuity:researchContinuity,
   global_opportunities:global,network_development:network,
   learning_community:learningSummary,aircore_development:aircoreSummary};
@@ -452,6 +455,7 @@ export function runCompanyHeartbeat({
    ...network.review_candidates.map(row=>({...row,
     evidence_ref:'source:github:pull:2240:'+network.head_sha,
     source_authority:'github_rest_read_only',dispatch_authorized:false})),
+   ...commercial.candidates,
    ...global.review_candidates.slice(0,8).map(row=>({
     work_key:row.work_key,lane_key:'revenue',priority:2,
     action:'verify_worldbank_notice_deadline_buyer_eligibility_and_delivery_fit',
@@ -532,7 +536,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,
-    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
+    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
+    revenuePulseEnabled:process.env.SYSTEMIA_KAIDANCE_REVENUE_PULSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
+    buyerDiscoveryDirectory:process.env.SYSTEMIA_KAIDANCE_BUYER_DISCOVERY_DIR||''});
   // The same company heartbeat owns Leiland + visual art-direction review.
   // This is not another scheduler or a remote code-generation worker.
   let creative={status:'held',reviewed_this_tick:0};
@@ -565,6 +571,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    global_opportunity_receipt:result.report?.global_opportunities?.status||null,
    network_development_receipt:result.report?.network_development?.status||null,
    global_opportunity_outreach_authorized:false,
+   commercial_demand:result.report?.commercial_demand||null,
    next_action_key:result.next_action?.current_next_action?.work_key||null,
    learning_community_state:result.report?.learning_community?.state||null,
    learning_source_proofs_run:result.report?.learning_community?.source_proofs_run||0,
