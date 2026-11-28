@@ -5,6 +5,8 @@ on:
     paths:
       - 'scripts/evercraft_storage_steward.py'
       - 'scripts/test_evercraft_storage_steward.py'
+      - 'scripts/evercraft_storage_manifest.py'
+      - 'scripts/test_evercraft_storage_manifest.py'
       - '.github/workflows/storage-steward-proof.yml'
   workflow_dispatch:
 
@@ -26,8 +28,9 @@ jobs:
           python-version: '3.11'
       - name: Python syntax and isolated safety fixtures
         run: |
-          python -m py_compile scripts/evercraft_storage_steward.py scripts/test_evercraft_storage_steward.py
-          python -m unittest discover -s scripts -p 'test_evercraft_storage_steward.py' -v
-      - name: No deletion or copy paths exposed
+          python -m py_compile scripts/evercraft_storage_steward.py scripts/test_evercraft_storage_steward.py scripts/evercraft_storage_manifest.py scripts/test_evercraft_storage_manifest.py
+          python -m unittest discover -s scripts -p 'test_evercraft_storage_*.py' -v
+      - name: CLI safety and help
         run: |
           python scripts/evercraft_storage_steward.py --help
+          python scripts/evercraft_storage_manifest.py --help
