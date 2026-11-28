@@ -53,3 +53,20 @@ Optional, only for small selected files and a healthy disk:
 File content is never read in the default mode. When opt-in hashing is used, the candidate must be at most 16 MiB; it is opened with no-follow/nonblocking flags, double-checked against its original inode and timestamps, and hashed only if stable throughout that one read. **Hashing is not backup.** The review manifest emits `authorization: NONE` and every candidate remains either PRESERVE or review-only. Do not upload a local `--show-paths` manifest to public GitHub. Do not use this to select production state or to remove an updater blocker.
 
 Safety tests for both modules are run by the `Storage Steward source proof` GitHub Action. No authoritative delete executor or independent encrypted backup transport has been implemented.
+
+
+## Stage 3: independent-copy custody readback (source-only)
+
+After an operator has manually transported one exact file to a controlled destination, `scripts/evercraft_storage_custody_verify.py` can compare content SHA256 digests from the original and copied roots **without writing, copying, or deleting**. The tool opens each directory component with a directory file descriptor, no-follow flags and same-filesystem checks; refuses symlinks, hardlinks, traversal, oversized files, and a source/destination that resolve to the same root. It checks each file's stat identity before and after streaming reads.
+
+Private, isolated example (not Penguin's live source tree):
+
+    timeout 20s python3 scripts/evercraft_storage_custody_verify.py \
+      --source-root /private/source-extract \
+      --destination-root /private/verified-external-copy \
+      --relative-file 'evidence/example.bin' \
+      --max-mib 32
+
+Optional `--expected-sha256` makes the comparison match an independently recorded original digest. The result prints an opaque filename ID, exact SHA256s, byte count, and `same_content`. It **always** prints `physical_independence: NOT_VERIFIED`, `encryption: NOT_VERIFIED`, `safe_to_delete_source: false`, even if content matches or filesystem device numbers differ. It cannot establish true separate physical media, access controls, an encrypted archive, or a full restore by itself. Do not feed credential contents or raw private filenames into public issues. Leave originals untouched pending actual independent archive custody and founder approval.
+
+**Important:** This module is proof of a read-back primitive only, not a backup pipeline or a completed archive. A future encrypted streaming transfer, independent disk trust evidence, complete manifest membership verification, and explicit allowlisted deletion executor are separate gates.
