@@ -69,7 +69,8 @@ def inspect_candidate(root: pathlib.Path, name: str, show_paths: bool = False,
         if st.st_size > hash_max_bytes:
             output['content_hash_state'] = 'SKIPPED_EXCEEDS_LIMIT'
         else:
-            flags = (os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) |\n                     getattr(os, 'O_CLOEXEC', 0) | getattr(os, 'O_NONBLOCK', 0))
+            flags = (os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) |
+                     getattr(os, 'O_CLOEXEC', 0) | getattr(os, 'O_NONBLOCK', 0))
             fd = os.open(absolute, flags)
             try:
                 first = os.fstat(fd)
