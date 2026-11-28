@@ -23,6 +23,24 @@ function validSource(c){
    return false;
  }catch{return false;}
 }
+// PSPC's current tender CSV documentation specifies UTC-05:00 for the
+// tenderClosingDate field, including the open-notice CSV. This is a dataset
+// interpretation, NOT independent verification of an individual solicitation.
+// https://donnees-data.tpsgc-pwgsc.gc.ca/ba2/ac-cb/soutien-support-eng.html
+const CANADA_DEADLINE_DOC='https://donnees-data.tpsgc-pwgsc.gc.ca/ba2/ac-cb/soutien-support-eng.html';
+function sourceDeadline(c){
+ if(c.deadline_timezone===null&&validDate(c.deadline))
+  return {at:new Date(c.deadline).toISOString(),basis:'source_explicit_offset',documentation:null};
+ if(c.candidate_ref?.startsWith('ca:')&&c.deadline_timezone==='unverified-source-local'&&
+    typeof c.deadline==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/.test(c.deadline)){
+  const wall=Date.parse(c.deadline+'Z');
+  if(Number.isFinite(wall)&&new Date(wall).toISOString().slice(0,19)===c.deadline){
+   return {at:new Date(c.deadline+'-05:00').toISOString(),
+    basis:'canadabuys_documented_csv_utc_minus_05',documentation:CANADA_DEADLINE_DOC};
+  }
+ }
+ return null;
+}
 export function reviewCheckpoint(checkpoint,{portfolio,painIndex,now=new Date()}={}){
  const at=+now;
  if(checkpoint?.schema!=='evercraft.kaidance.discovery-checkpoint.v1'||!Array.isArray(checkpoint.records)||checkpoint.records.length>20000||
@@ -33,7 +51,7 @@ export function reviewCheckpoint(checkpoint,{portfolio,painIndex,now=new Date()}
     !Array.isArray(checkpoint.receipt.sources))throw Error('invalid_or_stale_checkpoint');
  const observed=new Set(checkpoint.receipt.sources.filter(s=>s.state==='observed').map(s=>s.source));
  const counts={records_seen:checkpoint.records.length,held:0,eligible:0,processed:0,matched:0};
- const signals=[],seen=new Set(),holdReasons={};
+ const signals=[],seen=new Set(),holdReasons={},deadlines=new Map();
  for(const c of checkpoint.records){
    if(typeof c?.candidate_ref!=='string'||seen.has(c.candidate_ref))throw Error('duplicate_or_invalid_checkpoint_identity');
    seen.add(c.candidate_ref);
@@ -41,20 +59,22 @@ export function reviewCheckpoint(checkpoint,{portfolio,painIndex,now=new Date()}
    if(c.stage!=='research_required'||c.qualified!==false||c.contact_authorized!==false)reasons.push('invalid_research_authority');
    if(!observed.has(c.candidate_ref.split(':')[0])||c.last_seen_at!==checkpoint.last_cycle_at)reasons.push('source_not_fresh');
    if(!validSource(c))reasons.push('source_url_not_admitted');
-   if(c.deadline_timezone!==null||!validDate(c.deadline))reasons.push('deadline_needs_verification');
-   else if(Date.parse(c.deadline)<=at)reasons.push('deadline_expired');
+   const deadline=sourceDeadline(c);
+   if(!deadline)reasons.push('deadline_needs_verification');
+   else if(Date.parse(deadline.at)<=at)reasons.push('deadline_expired');
    if(typeof c.title!=='string'||c.title.trim().length<12||c.title.length>300||typeof c.buyer!=='string'||!c.buyer.trim()||c.buyer.length>300)reasons.push('incomplete_buyer_or_title');
    if(reasons.length){counts.held++;for(const reason of reasons)holdReasons[reason]=(holdReasons[reason]||0)+1;continue;}
    signals.push({prospect_key:c.candidate_ref,business:c.buyer,source_kind:'public_hiring',
-      observed_at:c.last_seen_at,deadline_at:c.deadline,evidence_refs:[c.source_url],
+      observed_at:c.last_seen_at,deadline_at:deadline.at,evidence_refs:[c.source_url],
       demand_evidence_ref:c.source_url,demand_text:c.title});
+   deadlines.set(c.candidate_ref,{...deadline,raw:c.deadline,original_deadline_verified:false});
  }
  signals.sort((a,b)=>Date.parse(a.deadline_at)-Date.parse(b.deadline_at)||a.prospect_key.localeCompare(b.prospect_key));
  counts.eligible=signals.length;
  const selected=signals.slice(0,1000);counts.processed=selected.length;
  const review=reviewDemandBatch(selected,{portfolio,painIndex,now,qualify:qualifyClientSignal});
- const dates=new Map(selected.map(s=>[s.prospect_key,s.deadline_at]));
- const rows=review.rows.map(r=>({prospect_key:r.prospect_key,deadline_at:dates.get(r.prospect_key),
+ const rows=review.rows.map(r=>({prospect_key:r.prospect_key,deadline_at:deadlines.get(r.prospect_key).at,
+   deadline_evidence:deadlines.get(r.prospect_key),
    state:r.hypotheses.length?'review_original_notice_and_scope':'research_only',hypotheses:r.hypotheses,
    buyer:r.qualification?.business??null,source_ref:r.qualification?.evidence_refs?.[0]??null,
    required_review:['original_notice_and_amendments','buyer_eligibility','exact_scope_and_capacity','payment_terms','approved_response_channel','interaction_history'],
