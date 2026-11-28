@@ -69,10 +69,12 @@ def inspect_candidate(root: pathlib.Path, name: str, show_paths: bool = False,
         if st.st_size > hash_max_bytes:
             output['content_hash_state'] = 'SKIPPED_EXCEEDS_LIMIT'
         else:
-            flags = os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) | getattr(os, 'O_CLOEXEC', 0)
+            flags = (os.O_RDONLY | getattr(os, 'O_NOFOLLOW', 0) |\n                     getattr(os, 'O_CLOEXEC', 0) | getattr(os, 'O_NONBLOCK', 0))
             fd = os.open(absolute, flags)
             try:
                 first = os.fstat(fd)
+                if not stat.S_ISREG(first.st_mode) or first.st_nlink != 1:
+                    raise ValueError('Candidate replaced by non-regular or hardlinked file')
                 if (first.st_dev, first.st_ino, first.st_size, first.st_mtime_ns,
                     first.st_ctime_ns) != (st.st_dev, st.st_ino, st.st_size,
                                            st.st_mtime_ns, st.st_ctime_ns):
