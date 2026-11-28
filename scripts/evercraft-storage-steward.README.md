@@ -70,3 +70,16 @@ Private, isolated example (not Penguin's live source tree):
 Optional `--expected-sha256` makes the comparison match an independently recorded original digest. The result prints an opaque filename ID, exact SHA256s, byte count, and `same_content`. It **always** prints `physical_independence: NOT_VERIFIED`, `encryption: NOT_VERIFIED`, `safe_to_delete_source: false`, even if content matches or filesystem device numbers differ. It cannot establish true separate physical media, access controls, an encrypted archive, or a full restore by itself. Do not feed credential contents or raw private filenames into public issues. Leave originals untouched pending actual independent archive custody and founder approval.
 
 **Important:** This module is proof of a read-back primitive only, not a backup pipeline or a completed archive. A future encrypted streaming transfer, independent disk trust evidence, complete manifest membership verification, and explicit allowlisted deletion executor are separate gates.
+
+
+## Stage 4: first physical transfer readiness
+
+Before scanning or modifying a failing Penguin Btrfs container, identify a real independent destination. A USB/external drive attached to the Chromebook and shared to Linux may appear under `/mnt/chromeos/removable`. The presence of a directory there is **not** proof that it is a separate drive; the owner must inspect the ChromeOS Files app to confirm the device identity, that it is not 'My files', and that it has sufficient available capacity. An owned NextGen transfer also requires a separately authorized, authenticated route. Do not reuse the Demand relay's restricted SSH principal.
+
+The new bounded read-only preflight:
+
+    timeout 8s python3 scripts/evercraft_storage_external_preflight.py
+
+It reads directory metadata, not journal contents; counts archive-form journal entries named with `@` and `.journal` (not active `system.journal`), masks directory and file names, checks whether removable-share subdirectories exist, and always returns `safe_to_delete_any_source: false`, `physical_independence: OWNER_CONFIRMATION_REQUIRED`, `verified_backup: false`. Run this only after confirming the source script and from an isolated verified checkout, not by fast-forwarding Penguin's live Fabric checkout. No blanket filesystem scan.
+
+**Next operator step after a verified external destination exists:** design a one-shot, bandwidth-bounded, streamed encrypted archive of the six exact previously counted archived journals to the physically distinct drive (or separately authorized NextGen), with complete original membership, checksums, accessible restore, verified safe custody, and separately approved, precise removal. No such export or deletion has been implemented or run. If the Chromebook still has active I/O stalls, even reading journal contents can hang. Stop instead of repeated attempts.
