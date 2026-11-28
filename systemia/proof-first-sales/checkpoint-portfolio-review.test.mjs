@@ -13,3 +13,30 @@ test('held or stale source, spoofed URL, local deadline and closed notice cannot
 test('duplicate, stale checkpoint and authority-bearing receipt rejected',()=>{assert.throws(()=>reviewCheckpoint({...cp,records:[c,c]},ctx));assert.throws(()=>reviewCheckpoint(cp,{...ctx,now:new Date('2026-11-29')}));assert.throws(()=>reviewCheckpoint({...cp,receipt:{...cp.receipt,send_performed:true}},ctx));});
 
 test('Canadian admitted destinations and explicit deadline holds',()=>{const x={...c,candidate_ref:'ca:abc',source_url:'https://www.merx.com/public/solicitations/123/abstract'};const p={...cp,receipt:{...cp.receipt,sources:[{source:'ca',state:'observed'}]},records:[x]};assert.equal(reviewCheckpoint(p,ctx).counts.matched,1);const held=reviewCheckpoint({...p,records:[{...x,deadline_timezone:'unverified-source-local'}]},ctx);assert.equal(held.hold_reasons.deadline_needs_verification,1);assert.equal(held.counts.matched,0);});
+
+import {projectRevenuePulse,runRevenuePulse} from './kaidance-revenue-pulse.mjs';
+import {planKaidanceNextAction} from '../organism/kaidance-next-action.mjs';
+test('existing heartbeat commercial pulse nominates matched demand without external authority',()=>{
+ const r=projectRevenuePulse({checkpoint:cp,...ctx});
+ assert.equal(r.summary.matched,1);assert.equal(r.summary.queued,1);
+ assert.equal(r.candidates[0].outreach_authorized,false);
+ assert.equal(r.candidates[0].payment_verified,false);
+ assert.ok(!JSON.stringify(r).includes('Fixture agency'));
+ const at=ctx.now.toISOString(),companyReport={schema:'evercraft.kaidance.company-heartbeat.v1',observed_at:at,commercial_demand:r.summary},
+ companyQueue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:at,execution_authorized:false,candidates:r.candidates};
+ const next=planKaidanceNextAction({now:ctx.now,companyReport,companyQueue});
+ assert.equal(next.report.current_next_action.work_key,r.candidates[0].work_key);
+ assert.equal(next.report.current_next_action.dispatch_authorized,false);
+ assert.equal(next.report.customer_contacts,0);
+ const replay=planKaidanceNextAction({now:ctx.now,companyReport,companyQueue,previous:next.state});
+ assert.equal(replay.snapshot.counts.changed,0);
+ const unsafe=planKaidanceNextAction({now:ctx.now,companyReport,companyQueue:{...companyQueue,candidates:r.candidates.map(x=>({...x,outreach_authorized:true}))}});
+ assert.equal(unsafe.report.current_next_action,null);
+});
+test('commercial heartbeat defaults off, missing source stays held, expired evidence cannot queue',()=>{
+ assert.equal(runRevenuePulse().summary.state,'not_admitted');
+ assert.equal(runRevenuePulse({enabled:true}).summary.state,'checkpoint_unconfigured');
+ assert.throws(()=>projectRevenuePulse({checkpoint:cp,...ctx,now:new Date('2026-11-29T00:00:00Z')}));
+ const r=projectRevenuePulse({checkpoint:{...cp,records:[{...c,deadline:'2026-11-27T12:00:00Z'}]},...ctx});
+ assert.equal(r.candidates.length,0);
+});
