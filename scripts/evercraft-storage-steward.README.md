@@ -34,3 +34,22 @@ If that root does not exist, the command fails safely. Use --show-paths only for
 5. Reconcile with the existing Systemia/Kaidance release admission. No extra scheduler, duplicate supervisor, production restart, or deployment from this draft.
 
 Do not remove six archived journals (~458 MiB as previously measured), root untracked .kaidance-resident.WilygRlK.json, active/rollback releases, live databases, or proprietary research without exact preservation evidence. FindMyPart PR #2633 remains release-held.
+
+
+## Stage 2: exact-path review manifest (source verified only)
+
+The operator can select up to 32 **explicit, root-relative, unique regular files** for an identity manifest. It never copies, archives, or deletes. It refuses symlink ancestors, symlink leaves, hardlinks, device crossings, HOME/root-wide target, and relative traversal. The output retains device/inode, apparent size, mtime, ctime, and hardlink count to detect stale proposals. Such fingerprints are snapshots only, never deletion authority. Filenames are masked unless the operator opts into a private local display.
+
+On NextGen in an isolated checkout and a known safe sandbox directory:
+
+    python3 scripts/evercraft_storage_manifest.py --root /path/to/sandbox \
+      --candidate 'engineering/run01/tmp.bin'
+
+Optional, only for small selected files and a healthy disk:
+
+    python3 scripts/evercraft_storage_manifest.py --root /path/to/sandbox \
+      --candidate 'engineering/run01/tmp.bin' --hash-max-mib 4
+
+File content is never read in the default mode. When opt-in hashing is used, the candidate must be at most 16 MiB; it is opened with no-follow/nonblocking flags, double-checked against its original inode and timestamps, and hashed only if stable throughout that one read. **Hashing is not backup.** The review manifest emits `authorization: NONE` and every candidate remains either PRESERVE or review-only. Do not upload a local `--show-paths` manifest to public GitHub. Do not use this to select production state or to remove an updater blocker.
+
+Safety tests for both modules are run by the `Storage Steward source proof` GitHub Action. No authoritative delete executor or independent encrypted backup transport has been implemented.
