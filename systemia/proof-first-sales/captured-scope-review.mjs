@@ -3,7 +3,7 @@
 // deadline, eligibility, contact, or execution verification.
 import fs from 'node:fs';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {deriveDemandScopeHypotheses} from './demand-portfolio-review.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const authority=['qualified','contact_authorized','execution_authorized','send_performed'];
@@ -58,7 +58,7 @@ export function reviewCapturedScope({raw,goal,goalKey,source,deadline,portfolio,
   }
  }
  return {schema:'evercraft.systemia.captured-scope-review.v1',capture_ref:ref,source_url:source,
-  observed_at:now.toISOString(),scope_windows:windows.length,
+  observed_at:now.toISOString(),captured_at:capture.captured_at,deadline_at:deadline,goal_key:goalKey,scope_windows:windows.length,
   hypotheses:[...candidates.values()].sort((a,b)=>b.match_score-a.match_score||a.key.localeCompare(b.key)).slice(0,3),
   coverage_complete:false,original_deadline_verified:false,buyer_verified:false,qualified:false,
   contact_authorized:false,execution_authorized:false,send_performed:false,payment_verified:false};
@@ -71,4 +71,27 @@ export function readCapturedScope({directory,row,portfolio,painIndex,now=new Dat
  const raw=read(directory,'captures',id+'.json');
  const goal=JSON.parse(read(directory,'goals',row.goal_key+'.json'));
  return reviewCapturedScope({raw,goal,goalKey:row.goal_key,source:row.source_url,deadline:row.deadline,portfolio,painIndex,now});
+}
+
+ // Preserve the exact evidence-bound handoff under the existing research root.
+ // Repeated evaluation of identical captured evidence creates no new receipt.
+export function retainCapturedScope({directory,review}={}){
+ if(!path.isAbsolute(directory)||path.resolve(directory)!==directory||fs.realpathSync(directory)!==directory||
+    review?.schema!=='evercraft.systemia.captured-scope-review.v1'||review.contact_authorized!==false||review.execution_authorized!==false||review.qualified!==false)throw Error('invalid_scope_receipt');
+ const rootStat=fs.lstatSync(directory);
+ if(!rootStat.isDirectory()||rootStat.uid!==process.getuid()||(rootStat.mode&0o077))throw Error('unsafe_scope_root');
+ const dir=path.join(directory,'scope-reviews');
+ try{fs.mkdirSync(dir,{mode:0o700});}catch(e){if(e.code!=='EEXIST')throw e;}
+ const st=fs.lstatSync(dir);
+ if(fs.realpathSync(dir)!==dir||!st.isDirectory()||st.uid!==process.getuid()||(st.mode&0o077))throw Error('unsafe_scope_directory');
+ const {observed_at,...stable}=review;
+ const body=Buffer.from(JSON.stringify(stable)+'\n'),key=sha(body),file=path.join(dir,key+'.json'),tmp=path.join(dir,'.'+randomUUID()+'.tmp');
+ const fd=fs.openSync(tmp,'wx',0o600);
+ try{fs.writeFileSync(fd,body);fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+ let created=false;
+ try{
+  try{fs.linkSync(tmp,file);created=true;}catch(e){if(e.code!=='EEXIST'||!read(directory,'scope-reviews',key+'.json').equals(body))throw e;}
+  const d=fs.openSync(dir,'r');try{fs.fsyncSync(d);}finally{fs.closeSync(d);}
+ }finally{fs.unlinkSync(tmp);}
+ return {receipt_ref:'sha256:'+key,created};
 }
