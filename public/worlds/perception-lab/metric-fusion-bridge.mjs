@@ -1,0 +1,41 @@
+// Review-only bridge. Rechecks numerical consistency, not source authenticity or physical calibration.
+import {fuseSpatialViews} from './spatial-fusion.mjs';
+export function fuseMetricPacket(packet){
+ const fail=why=>{throw Error('metric_fusion_'+why)};
+ const finite=x=>typeof x==='number'&&Number.isFinite(x);
+ const vec=p=>Array.isArray(p)&&p.length===3&&p.every(x=>finite(x)&&Math.abs(x)<=10000)&&p[2]>0;
+ const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+ const denied=o=>o&&o.poseVerified===false&&o.sourceMediaVerified===false&&o.metricAccuracyVerified===false&&o.persistenceAuthorized===false&&o.reviewRequired===true;
+ if(packet?.schema!=='evercraft.spatial-perception.metric-fusion-input.v1'||!denied(packet)||!['synthetic','unverified_reference'].includes(packet.evidenceKind))fail('packet_contract');
+ const a=packet.referencePointsM,b=packet.movingPointsM,n=a?.length;
+ if(!Array.isArray(a)||!Array.isArray(b)||n!==b.length||n<24||n>2000||!a.every(vec)||!b.every(vec))fail('point_budget');
+ if([a,b].some(p=>new Set(p.map(v=>JSON.stringify(v))).size!==n))fail('duplicate_point');
+ for(const d of [packet.pixelSha256,packet.depthArraySha256])if(!Array.isArray(d)||d.length!==2||!d.every(digest))fail('digest');
+ const shape=packet.imageShape;
+ if(!Array.isArray(shape)||shape.length!==2||!shape.every(x=>Number.isInteger(x)&&x>=64&&x<=1920))fail('shape');
+ if(!Array.isArray(packet.depthDtypes)||packet.depthDtypes.length!==2||!packet.depthDtypes.every(x=>['float16','float32','float64'].includes(x)))fail('depth_dtype');
+ if(!Array.isArray(packet.intrinsics)||packet.intrinsics.length!==2||!packet.intrinsics.every(k=>k?.depthKind==='metric_camera_z'&&k.poseVerified===false&&[k.fx,k.fy,k.cx,k.cy].every(finite)&&k.fx>=1&&k.fx<=100000&&k.fy>=1&&k.fy<=100000&&k.cx>=0&&k.cx<shape[1]&&k.cy>=0&&k.cy<shape[0]))fail('intrinsics');
+ const ids=packet.matchIndices;
+ if(!Number.isInteger(packet.matchCount)||packet.matchCount<n||packet.matchCount>2000||!Array.isArray(ids)||ids.length!==n||new Set(ids).size!==n||!ids.every(i=>Number.isInteger(i)&&i>=0&&i<packet.matchCount))fail('match_indices');
+ const reg=packet.registration,tol=reg?.toleranceM;
+ if(reg?.schema!=='evercraft.spatial-perception.metric-consensus-preview.v1'||!denied(reg)||!finite(tol)||tol<.005||tol>.1)fail('registration_contract');
+ const r=reg.pose?.rotation,t=reg.pose?.translationM;
+ if(!Array.isArray(r)||r.length!==3||!r.every(row=>Array.isArray(row)&&row.length===3&&row.every(finite))||!Array.isArray(t)||t.length!==3||!t.every(x=>finite(x)&&Math.abs(x)<=10000))fail('pose_shape');
+ const dot=(a,b)=>a.reduce((sum,x,i)=>sum+x*b[i],0);
+ for(let i=0;i<3;i++)for(let j=0;j<3;j++)if(Math.abs(dot(r[i],r[j])-(i===j?1:0))>1e-6)fail('pose_nonrigid');
+ const determinant=r[0][0]*(r[1][1]*r[2][2]-r[1][2]*r[2][1])-r[0][1]*(r[1][0]*r[2][2]-r[1][2]*r[2][0])+r[0][2]*(r[1][0]*r[2][1]-r[1][1]*r[2][0]);
+ if(Math.abs(determinant-1)>1e-6)fail('pose_reflection');
+ const validIndices=x=>Array.isArray(x)&&new Set(x).size===x.length&&x.every(i=>Number.isInteger(i)&&i>=0&&i<n);
+ const fit=reg.fitIndices,check=reg.checkIndices;
+ if(!validIndices(fit)||!validIndices(check)||fit.length+check.length!==n||new Set([...fit,...check]).size!==n||check.length!==Math.max(8,Math.floor(n/4)))fail('partition');
+ const residual=i=>Math.hypot(...r.map((row,j)=>dot(row,b[i])+t[j]-a[i][j]));
+ const fi=fit.filter(i=>residual(i)<=tol),ci=check.filter(i=>residual(i)<=tol);
+ const same=(x,y)=>validIndices(y)&&x.length===y.length&&x.every((v,i)=>v===y[i]);
+ if(fi.length<Math.max(12,.7*fit.length)||ci.length<Math.max(6,.7*check.length)||!same(fi,reg.fitInlierIndices)||!same(ci,reg.checkInlierIndices))fail('consensus');
+ const errors=check.map(residual),rmse=Math.sqrt(ci.reduce((s,i)=>s+residual(i)**2,0)/ci.length);
+ if(!Array.isArray(reg.checkResidualsM)||reg.checkResidualsM.length!==check.length||!reg.checkResidualsM.every((v,i)=>finite(v)&&Math.abs(v-errors[i])<1e-8)||!finite(reg.checkInlierRmseM)||Math.abs(reg.checkInlierRmseM-rmse)>1e-8)fail('residual_receipt');
+ const accepted=[...fi,...ci].sort((a,b)=>a-b);
+ const view=(id,points,pose)=>({schema:'evercraft.spatial-perception.posed-points.v1',id,depthKind:'metric_camera_z',coordinateFrame:'camera_x_right_y_up_z_forward',evidenceKind:packet.evidenceKind,sourceSha256:null,points:accepted.map(i=>points[i]),georegistered:false,poseVerified:false,persistenceAuthorized:false,pose});
+ const fusion=fuseSpatialViews([view('reference',a,{rotation:[[1,0,0],[0,1,0],[0,0,1]],translationM:[0,0,0]}),view('moving',b,reg.pose)]);
+ return {schema:'evercraft.spatial-perception.metric-fusion-review.v1',evidenceKind:packet.evidenceKind,claimedPixelSha256:[...packet.pixelSha256],claimedDepthArraySha256:[...packet.depthArraySha256],acceptedMatchIndices:accepted.map(i=>ids[i]),rejectedCount:n-accepted.length,checkInlierRmseM:rmse,fusion,sourceMediaVerified:false,poseVerified:false,metricAccuracyVerified:false,geometryReconstructed:false,collisionAuthority:false,persistenceAuthorized:false,reviewRequired:true};
+}
