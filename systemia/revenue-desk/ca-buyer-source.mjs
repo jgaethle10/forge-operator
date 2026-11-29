@@ -1,3 +1,4 @@
+import {makeCanadaEvidence} from './ca-description-evidence.mjs';
 import {canadaNoticeUrl} from './ca-notice-url.mjs';
 import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
@@ -58,7 +59,9 @@ export function normalizeCanada(input,{now=new Date()}={}){
   if(!u){diagnostics.invalid_notice_id++;continue;}
   const candidate_ref='ca:'+createHash('sha256').update(ref).digest('hex').slice(0,40);
   if(seen.has(candidate_ref))continue;seen.add(candidate_ref);
-  candidates.push({candidate_ref,source_url:u.href,buyer:(buyerEn||buyerFr).slice(0,300),title:(en||fr).slice(0,300),deadline:local?rawDue:new Date(due).toISOString(),deadline_timezone:local?'unverified-source-local':null,suggested_lane:lane,stage:'research_required',qualified:false,contact_authorized:false});
+  const candidate={candidate_ref,source_url:u.href,buyer:(buyerEn||buyerFr).slice(0,300),title:(en||fr).slice(0,300),deadline:local?rawDue:new Date(due).toISOString(),deadline_timezone:local?'unverified-source-local':null,suggested_lane:lane,stage:'research_required',qualified:false,contact_authorized:false};
+  candidate.source_evidence=makeCanadaEvidence(candidate,descEn,descFr);
+  candidates.push(candidate);
  }
  return {schema:'evercraft.kaidance.buyer-source-receipt.v1',records_observed:rows.length,diagnostics,candidates:candidates.slice(0,500),coverage_complete:candidates.length<=500,qualified_count:0,send_performed:false};
 }

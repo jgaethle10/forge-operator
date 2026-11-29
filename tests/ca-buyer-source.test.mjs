@@ -83,3 +83,26 @@ test('urgent source-local deadlines rank before distant research without certify
  assert.equal(later.jobs.length,2);
  assert.equal(later.held,1);
 });
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {checkpointCycle} from '../systemia/revenue-desk/buyer-discovery-checkpoint.mjs';
+import {runDiscovery} from '../systemia/revenue-desk/buyer-discovery-cycle.mjs';
+test('description survives collection, cycle and durable checkpoint; tamper holds',async()=>{
+ const x=[...row];x[0]='General services';x[1]='';x[9]='Scope of work: website development. '+ 'x'.repeat(4000);
+ const receipt=normalizeCanada(csv(x),{now});const c=receipt.candidates[0];
+ assert.equal(c.source_evidence.en.length,3500);assert.equal(c.source_evidence.en_truncated,true);
+ assert.equal(c.source_evidence.fr,row[10]);assert.equal(c.source_evidence.fr_truncated,false);
+ const sources=[{key:'ca',enabled:true,collect:async()=>receipt}];
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ca-evidence-'));
+ try{
+  await checkpointCycle({directory:dir,sources,now});
+  const cp=JSON.parse(fs.readFileSync(path.join(dir,'checkpoint.json'),'utf8'));
+  assert.deepEqual(cp.records[0].source_evidence,c.source_evidence);
+  assert.equal(cp.records[0].contact_authorized,false);
+  assert.equal(fs.statSync(path.join(dir,'checkpoint.json')).mode&0o077,0);
+  c.source_evidence.en='modified';
+  const bad=await runDiscovery({sources,now});assert.equal(bad.sources[0].state,'held');assert.equal(bad.candidates.length,0);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});

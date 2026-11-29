@@ -1,3 +1,4 @@
+import {validateCanadaEvidence} from './ca-description-evidence.mjs';
 // Single bounded research cycle. No scheduler, contact actions or CRM writes.
 import {collectNyc} from './nyc-buyer-source.mjs';
 import {collectCanadaCurl} from './ca-buyer-source.mjs';
@@ -35,7 +36,7 @@ export async function runDiscovery({sources=sourceRegistry(),now=new Date()}={})
    const accepted=[];
    for(const c of r.candidates){
     if(c?.stage!=='research_required'||c.qualified!==false||c.contact_authorized!==false||typeof c.candidate_ref!=='string'||!c.candidate_ref.startsWith(s.key+':')||typeof c.source_url!=='string'||!c.source_url.startsWith('https://'))throw Error('invalid_candidate');
-    accepted.push({candidate_ref:c.candidate_ref,source_url:c.source_url,buyer:c.buyer,title:c.title,deadline:c.deadline??c.deadline_local??null,deadline_timezone:c.deadline_timezone??null,suggested_lane:c.suggested_lane,stage:'research_required',qualified:false,contact_authorized:false});
+    accepted.push({candidate_ref:c.candidate_ref,source_url:c.source_url,buyer:c.buyer,title:c.title,deadline:c.deadline??c.deadline_local??null,deadline_timezone:c.deadline_timezone??null,suggested_lane:c.suggested_lane,...(s.key==='ca'&&c.source_evidence!==undefined?{source_evidence:validateCanadaEvidence(c)}:{}),stage:'research_required',qualified:false,contact_authorized:false});
    }
    let added=0;
    for(const c of accepted){if(seen.has(c.candidate_ref))continue;seen.add(c.candidate_ref);candidates.push(c);added++;}
