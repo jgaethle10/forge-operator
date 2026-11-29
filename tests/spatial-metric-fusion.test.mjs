@@ -46,3 +46,35 @@ test('dense structural review rejects altered geometry, color, topology, depth c
  const p=denseFixture();mutate(p);assert.throws(()=>inspectDenseReview(p));assert.throws(()=>exportDensePly(p));
  }
 });
+
+import {createHash} from 'node:crypto';
+import {proposeReconstructedAsset,verifyReconstructedAssetProposal} from '../systemia/world-engine/reconstructed-asset-review.mjs';
+const target={worldId:'mossmere',baseWorldDigest:'1'.repeat(64),baseAssetManifestDigest:'2'.repeat(64)};
+test('reconstruction asset candidate is bound to exact PLY and target digests but never admitted',()=>{
+ const p=denseFixture(),before=JSON.stringify(p),r=proposeReconstructedAsset(p,target),q=r.proposal;
+ assert.equal(q.assetCandidate.sha256,createHash('sha256').update(r.ply).digest('hex'));
+ assert.equal(q.assetCandidate.uri,'urn:sha256:'+q.assetCandidate.sha256);
+ assert.equal(q.packetSha256,createHash('sha256').update(JSON.stringify(p)).digest('hex'));
+ assert.equal(q.plyByteLength,Buffer.byteLength(r.ply,'utf8'));
+ assert.equal(q.assetCandidate.provenance.rightsState,'unknown');
+ assert.equal(q.assetCandidate.provenance.license,'unreviewed');
+ assert.equal(q.transaction,null);assert.equal(q.storageAuthorized,false);assert.equal(q.persistenceAuthorized,false);
+ assert.equal(q.reviewStatus,'held_for_review');assert.equal(q.assetCandidate.metadata.collisionAuthority,false);
+ assert.equal(verifyReconstructedAssetProposal(p,q,r.ply),true);
+ assert.equal(JSON.stringify(p),before);
+ assert.equal(proposeReconstructedAsset(p,target).proposal.proposalId,q.proposalId);
+ assert.notEqual(proposeReconstructedAsset(p,{...target,worldId:'another-world'}).proposal.proposalId,q.proposalId);
+});
+test('asset proposal rejects tampering, invalid targets, and empty geometry',()=>{
+ const p=denseFixture(),r=proposeReconstructedAsset(p,target);
+ assert.equal(verifyReconstructedAssetProposal(p,r.proposal,r.ply+'\n'),false);
+ for(const mutate of [q=>q.persistenceAuthorized=true,q=>q.assetCandidate.provenance.rightsState='owned',q=>q.baseWorldDigest='3'.repeat(64),q=>q.transaction={},q=>q.assetCandidate.sha256='0'.repeat(64)]){
+  const q=JSON.parse(JSON.stringify(r.proposal));mutate(q);assert.equal(verifyReconstructedAssetProposal(p,q,r.ply),false);
+ }
+ const changed=denseFixture();changed.surface.vertexRGB[0][0]=100;
+ assert.equal(verifyReconstructedAssetProposal(changed,r.proposal,r.ply),false);
+ assert.throws(()=>proposeReconstructedAsset(p,{...target,worldId:'../bad'}),/target/);
+ assert.throws(()=>proposeReconstructedAsset(p,{...target,baseWorldDigest:'bad'}),/target/);
+ p.surface.triangles=[];p.surface.triangleCount=0;
+ assert.throws(()=>proposeReconstructedAsset(p,target),/empty_surface/);
+});
