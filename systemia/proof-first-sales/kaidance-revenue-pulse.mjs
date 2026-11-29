@@ -7,7 +7,7 @@ import {buildScopedPortfolio} from '../saban/revenue-swarm.mjs';
 import {reviewCheckpoint} from './checkpoint-portfolio-review.mjs';
 
 const hash=s=>createHash('sha256').update(s).digest('hex');
-function readPrivateCheckpoint(directory){
+export function readPrivateCheckpoint(directory){
  if(!path.isAbsolute(directory)||path.resolve(directory)!==directory||fs.realpathSync(directory)!==directory)throw Error('unsafe_directory');
  const st=fs.lstatSync(directory);
  if(!st.isDirectory()||st.uid!==process.getuid()||(st.mode&0o077))throw Error('unsafe_directory');
