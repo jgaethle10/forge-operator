@@ -72,3 +72,11 @@ test('targeted desk history uses exact private recipients and ignores unrelated 
  assert.equal(s.counts.body_read,0);assert.equal(packet.rows.length,0);assert.equal(s.send_authority,false);
  assert.ok(!JSON.stringify(s).includes(buyer));assert.equal(packet.target_history[0].outbound_messages_seen,1);
 });
+
+test('targeted current reply uses the existing evidence-bound classifier and rejects query punctuation',async()=>{
+ let packet;const args={accessToken:'fixture-token-123456',owner,now,portfolio,painIndex,lane:'desk_history',targets:[buyer],onPrivateReview:r=>{packet=r}};
+ const s=await scoutOwnedReplies({...args,fetchImpl:async u=>Response.json(u.pathname.endsWith('/threads')?{threads:[{id:'thread1'}]}:u.pathname.endsWith('/threads/thread1')?thread:inbound)});
+ assert.equal(s.history_counts.targets_with_current_reply,1);assert.equal(s.counts.scope_matches,1);
+ assert.equal(packet.rows[0].contact_authorized,false);assert.equal(packet.rows[0].recipient,buyer);
+ await assert.rejects(()=>scoutOwnedReplies({...args,targets:['bad{query}@example.test'],fetchImpl:async()=>{throw Error('no provider request')}}),/gmail_reply_targets_hold/);
+});

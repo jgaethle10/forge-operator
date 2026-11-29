@@ -47,7 +47,7 @@ export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,n
  owner=addr(owner);
  if(!['replies','inbound','desk_history'].includes(lane))throw Error('gmail_reply_lane_hold');
  const targeted=lane==='desk_history';
- if(targeted&&(!Array.isArray(targets)||targets.length<1||targets.length>20||targets.some(x=>!addr(x)||x!==addr(x)||x===owner)||new Set(targets).size!==targets.length))throw Error('gmail_reply_targets_hold');
+ if(targeted&&(!Array.isArray(targets)||targets.length<1||targets.length>20||targets.some(x=>typeof x!=='string'||x.length>254||! /^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,63}$/.test(x)||x!==addr(x)||x===owner)||new Set(targets).size!==targets.length))throw Error('gmail_reply_targets_hold');
  if(!targeted&&targets!==null)throw Error('gmail_reply_targets_hold');
  const exactTargets=new Set(targeted?targets:[]);
  const history=new Map([...exactTargets].map(x=>[x,{recipient:x,outbound_messages_seen:0,current_reply_candidates:0}]));

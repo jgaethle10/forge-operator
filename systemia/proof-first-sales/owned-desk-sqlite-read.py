@@ -72,7 +72,7 @@ def read_snapshot(db, history_targets=False):
         return {'opportunities':result}
 
 
-EMAIL = re.compile(r"[a-zA-Z0-9.!#$%&'*+/=?^_\x60{}|~-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}\Z")
+EMAIL = re.compile(r"[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}\Z")
 def exact_addresses(value):
     if isinstance(value,str):
         v=value.strip().lower()
