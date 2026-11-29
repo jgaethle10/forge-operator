@@ -20,6 +20,7 @@ import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner
 import {runSAMEventScout} from '../events/event-opportunity-us-sam-runner.mjs';
 import {runRegionalEventReview} from '../events/event-opportunity-regional-review-runner.mjs';
 import {runRevenuePulse} from '../proof-first-sales/kaidance-revenue-pulse.mjs';
+import {runCommercialAcquisition} from '../saban/commercial-acquisition-review.mjs';
 const sourceRoot=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const sha=value=>'sha256:'+createHash('sha256').update(value).digest('hex');
 function readJson(file){return JSON.parse(fs.readFileSync(file,'utf8'))}
@@ -326,7 +327,7 @@ export function runCompanyHeartbeat({
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
  spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,rdContinuityEnabled=false,
- revenuePulseEnabled=false,buyerDiscoveryDirectory=''
+ revenuePulseEnabled=false,buyerDiscoveryDirectory='',commercialAcquisitionPaths={}
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -418,7 +419,8 @@ export function runCompanyHeartbeat({
    external_work_performed:false,source_regions:['United Kingdom','United States'],
    any_buyer_contact:false,any_sponsor_commitment:false};
  const commercial=runRevenuePulse({enabled:revenuePulseEnabled,directory:buyerDiscoveryDirectory,root:repo,now});
- const report={...planned.report,proof,commercial_demand:commercial.summary,event_discovery:eventDiscovery,infrastructure_watch:aiw,
+ const acquisition=runCommercialAcquisition({enabled:revenuePulseEnabled&&Object.values(commercialAcquisitionPaths).some(Boolean),paths:commercialAcquisitionPaths,now});
+ const report={...planned.report,proof,commercial_acquisition:acquisition,commercial_demand:commercial.summary,event_discovery:eventDiscovery,infrastructure_watch:aiw,
   research_continuity:researchContinuity,
   global_opportunities:global,network_development:network,
   learning_community:learningSummary,aircore_development:aircoreSummary};
@@ -538,7 +540,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
     revenuePulseEnabled:process.env.SYSTEMIA_KAIDANCE_REVENUE_PULSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
-    buyerDiscoveryDirectory:process.env.SYSTEMIA_KAIDANCE_BUYER_DISCOVERY_DIR||''});
+    buyerDiscoveryDirectory:process.env.SYSTEMIA_KAIDANCE_BUYER_DISCOVERY_DIR||'',
+    commercialAcquisitionPaths:{freelance:process.env.SYSTEMIA_KAIDANCE_FREELANCE_RECEIPT||'',external:process.env.SYSTEMIA_KAIDANCE_EXTERNAL_BUYER_RECEIPT||'',customer:process.env.SYSTEMIA_KAIDANCE_DESK_HISTORY_RECEIPT||''}});
   // The same company heartbeat owns Leiland + visual art-direction review.
   // This is not another scheduler or a remote code-generation worker.
   let creative={status:'held',reviewed_this_tick:0};
