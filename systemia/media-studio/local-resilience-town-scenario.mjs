@@ -2,8 +2,8 @@ import {simulate} from './local-resilience-model.mjs';
 // All places and business relationships are illustrative, not observed Yakima data.
 export const nodes=Object.freeze([
  {id:'households',label:'Neighborhood',x:-12,z:12},{id:'chain',label:'Chain retailer',x:4,z:4},
- {id:'independent',label:'Independent shops',x:-4,z:4},{id:'payroll',label:'Local households',x:-12,z:-4},
- {id:'suppliers',label:'Local suppliers',x:-4,z:-12},{id:'outside',label:'Outside region',x:28,z:4}
+ {id:'independent',label:'Independent shops',x:-4,z:4},{id:'payroll',label:'Local economy A',x:-12,z:-4},
+ {id:'suppliers',label:'Local economy B',x:-4,z:-12},{id:'outside',label:'Outside region',x:28,z:4}
 ]);
 const portion=(c,b)=>Number(BigInt(c)*BigInt(b)/10000n);
 export function buildTownScenario(input){
