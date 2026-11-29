@@ -1,0 +1,49 @@
+name: AIW NextGen owned offline staging proof
+
+on:
+  pull_request:
+    paths:
+      - 'research/infrastructure-watch/release/aiw-nextgen-*'
+      - 'research/infrastructure-watch/release/AIW-NEXTGEN-MIGRATION-PLAN.md'
+      - '.github/workflows/aiw-nextgen-stage-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-stage:
+    name: Rebuild pinned Evercraft-branded website without changing production
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify read-only scripts are syntactically valid
+        run: |
+          bash -n research/infrastructure-watch/release/aiw-nextgen-fetch-stage.sh
+          python3 -m py_compile research/infrastructure-watch/release/aiw-nextgen-offline-stage.py
+      - name: Stage public-only source archive and branded HTML in isolated owner home
+        run: bash research/infrastructure-watch/release/aiw-nextgen-fetch-stage.sh
+      - name: Inspect exact release facts and non-publication boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$HOME/.local/share/evercraft/storage/engineering/aiw-nextgen-public/releases"
+          INDEX="$(find "$ROOT" -mindepth 2 -maxdepth 2 -type f -name index.html -print -quit)"
+          test -n "$INDEX"
+          test "$(sha256sum "$INDEX" | awk '{print $1}')" = "7dc0c40e22ab1a94500a20574820cd66689b5e866b546eafeb29da28c3214472"
+          RELEASE="$(dirname "$INDEX")"
+          python3 - "$RELEASE" <<'PY'
+          import json,sys
+          from pathlib import Path
+          d=Path(sys.argv[1]); m=json.loads((d/"release.json").read_text())
+          assert m["branding_revision"]=="evercraft-bridge-compass-20261120"
+          assert m["national_state_summaries_2025"]==52
+          assert m["wa_2026_total"]==8619
+          assert m["wa_2026_poor"]==403
+          assert m["wa_2026_deep_records"]==8618
+          assert m["public_url_verified"] is False
+          assert len(json.loads((d/"data/wa-bridges.json").read_text())["bridges"])==8618
+          print("NEXTGEN_STAGE_CI=PASS")
+          print("PUBLICATION_MUTATION=NONE")
+          PY
