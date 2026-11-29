@@ -6,7 +6,8 @@ import path from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {buildScopedPortfolio} from '../saban/revenue-swarm.mjs';
 import {qualifyClientSignal} from './client-qualifier.mjs';
-import {reviewDemandBatch} from './demand-portfolio-review.mjs';
+import {validateCanadaEvidence} from '../revenue-desk/ca-description-evidence.mjs';
+import {deriveDemandScopeHypotheses,reviewDemandBatch} from './demand-portfolio-review.mjs';
 const validDate=v=>typeof v==='string'&&/(?:Z|[+-]\d\d:\d\d)$/.test(v)&&Number.isFinite(Date.parse(v));
 const host={uk:'www.find-tender.service.gov.uk',sam:'sam.gov',nyc:'data.cityofnewyork.us',ca:'canadabuys.canada.ca'};
 function validSource(c){
@@ -50,8 +51,8 @@ export function reviewCheckpoint(checkpoint,{portfolio,painIndex,now=new Date()}
     checkpoint.receipt.send_performed!==false||checkpoint.receipt.crm_write_performed!==false||
     !Array.isArray(checkpoint.receipt.sources))throw Error('invalid_or_stale_checkpoint');
  const observed=new Set(checkpoint.receipt.sources.filter(s=>s.state==='observed').map(s=>s.source));
- const counts={records_seen:checkpoint.records.length,held:0,eligible:0,processed:0,matched:0};
- const signals=[],seen=new Set(),holdReasons={},deadlines=new Map();
+ const counts={records_seen:checkpoint.records.length,held:0,eligible:0,processed:0,matched:0,description_evidence_records:0,description_matches:0};
+ const signals=[],seen=new Set(),holdReasons={},deadlines=new Map(),descriptions=new Map();
  for(const c of checkpoint.records){
    if(typeof c?.candidate_ref!=='string'||seen.has(c.candidate_ref))throw Error('duplicate_or_invalid_checkpoint_identity');
    seen.add(c.candidate_ref);
@@ -59,6 +60,8 @@ export function reviewCheckpoint(checkpoint,{portfolio,painIndex,now=new Date()}
    if(c.stage!=='research_required'||c.qualified!==false||c.contact_authorized!==false)reasons.push('invalid_research_authority');
    if(!observed.has(c.candidate_ref.split(':')[0])||c.last_seen_at!==checkpoint.last_cycle_at)reasons.push('source_not_fresh');
    if(!validSource(c))reasons.push('source_url_not_admitted');
+   let description=null;
+   if(c.source_evidence!==undefined){try{description=validateCanadaEvidence(c);}catch{reasons.push('description_evidence_held');}}
    const deadline=sourceDeadline(c);
    if(!deadline)reasons.push('deadline_needs_verification');
    else if(Date.parse(deadline.at)<=at)reasons.push('deadline_expired');
@@ -67,18 +70,36 @@ export function reviewCheckpoint(checkpoint,{portfolio,painIndex,now=new Date()}
    signals.push({prospect_key:c.candidate_ref,business:c.buyer,source_kind:'public_hiring',
       observed_at:c.last_seen_at,deadline_at:deadline.at,evidence_refs:[c.source_url],
       demand_evidence_ref:c.source_url,demand_text:c.title});
+   if(description){descriptions.set(c.candidate_ref,description);counts.description_evidence_records++;}
    deadlines.set(c.candidate_ref,{...deadline,raw:c.deadline,original_deadline_verified:false});
  }
  signals.sort((a,b)=>Date.parse(a.deadline_at)-Date.parse(b.deadline_at)||a.prospect_key.localeCompare(b.prospect_key));
  counts.eligible=signals.length;
  const selected=signals.slice(0,1000);counts.processed=selected.length;
  const review=reviewDemandBatch(selected,{portfolio,painIndex,now,qualify:qualifyClientSignal});
- const rows=review.rows.map(r=>({prospect_key:r.prospect_key,deadline_at:deadlines.get(r.prospect_key).at,
+ const byKey=new Map(selected.map(s=>[s.prospect_key,s]));
+ const rows=review.rows.map(r=>{
+   const e=descriptions.get(r.prospect_key),signal=byKey.get(r.prospect_key);
+   const matches=new Map(r.hypotheses.map(h=>[h.source+':'+h.key,h]));
+   let descriptionMatch=false;
+   // Evaluate each source field independently. No cross-language token mixing,
+   // loose token-only matches, or raw description in the public heartbeat.
+   if(e)for(const field of ['en','fr']){
+    for(const h of deriveDemandScopeHypotheses({...signal,demand_text:e[field]},{portfolio,painIndex,now})){
+     if(h.match_score<100)continue;
+     descriptionMatch=true;
+     const k=h.source+':'+h.key,old=matches.get(k);
+     if(!old||old.match_score<=h.match_score)matches.set(k,{...h,evidence_kind:'official_csv_description',evidence_field:field,description_sha256:e.sha256});
+    }
+   }
+   if(descriptionMatch)counts.description_matches++;
+   const hypotheses=[...matches.values()].sort((a,b)=>b.match_score-a.match_score||a.key.localeCompare(b.key)).slice(0,3);
+   return {prospect_key:r.prospect_key,deadline_at:deadlines.get(r.prospect_key).at,
    deadline_evidence:deadlines.get(r.prospect_key),
-   state:r.hypotheses.length?'review_original_notice_and_scope':'research_only',hypotheses:r.hypotheses,
+   state:hypotheses.length?'review_original_notice_and_scope':'research_only',hypotheses,
    buyer:r.qualification?.business??null,source_ref:r.qualification?.evidence_refs?.[0]??null,
    required_review:['original_notice_and_amendments','buyer_eligibility','exact_scope_and_capacity','payment_terms','approved_response_channel','interaction_history'],
-   contact_authorized:false,checkout_authorized:false,paid_order_confirmed:false}));
+   contact_authorized:false,checkout_authorized:false,paid_order_confirmed:false};});
  counts.matched=rows.filter(r=>r.hypotheses.length>0).length;
  return {schema:'evercraft.systemia.checkpoint-portfolio-review.v1',observed_at:now.toISOString(),counts,
     sources:checkpoint.receipt.sources.map(s=>({source:s.source,state:s.state,candidates:s.candidates,coverage_complete:s.coverage_complete===true})),

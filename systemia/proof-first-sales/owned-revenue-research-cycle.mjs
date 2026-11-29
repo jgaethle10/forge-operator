@@ -8,7 +8,7 @@ import {readPrivateCheckpoint,projectRevenuePulse} from './kaidance-revenue-puls
 import {readCapturedScope,retainCapturedScope} from './captured-scope-review.mjs';
 import {advanceRevenueResearch} from './revenue-research-bridge.mjs';
 import {buildScopedPortfolio} from '../saban/revenue-swarm.mjs';
-const SCOUT_PIN='bd0e7da3cb56bbbaa444b9b6f1a5110dacab2490';
+const SCOUT_PIN='ef730bfdbbc84c49e1864068519d835ea77efe86';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 export function checkpointRefreshDecision(checkpoint,now=new Date()){
  const stamp=Date.parse(checkpoint?.last_cycle_at);
@@ -28,8 +28,8 @@ function privateRoot(dir){
  if(!st.isDirectory()||st.uid!==process.getuid()||(st.mode&0o077))throw Error('unsafe_run_root');
 }
 async function main(){
- const [scout,runRoot,cache]=process.argv.slice(2);
- if(process.argv.length!==5||![scout,runRoot,cache].every(x=>typeof x==='string'&&path.isAbsolute(x)))throw Error('usage');
+ const [scout,runRoot,cache,option]=process.argv.slice(2);
+ if(![5,6].includes(process.argv.length)||(option!==undefined&&option!=='--refresh-evidence')||![scout,runRoot,cache].every(x=>typeof x==='string'&&path.isAbsolute(x)))throw Error('usage');
  privateRoot(runRoot);
  const actual=execFileSync('git',['-C',scout,'rev-parse','HEAD'],{encoding:'utf8',timeout:5000}).trim();
  if(actual!==SCOUT_PIN)throw Error('scout_pin_mismatch');
@@ -40,7 +40,8 @@ async function main(){
  const before=checkpointRefreshDecision(checkpoint);
  let refresh='not_needed';
  if(before.state==='invalid_checkpoint')throw Error('invalid_checkpoint');
- if(before.state==='refresh_due'){
+ const legacyEvidence=checkpoint.records.some(c=>c.candidate_ref?.startsWith('ca:')&&c.last_seen_at===checkpoint.last_cycle_at&&c.source_evidence===undefined);
+ if(before.state==='refresh_due'||(option==='--refresh-evidence'&&legacyEvidence)){
   const {checkpointCycle}=await load('systemia/revenue-desk/buyer-discovery-checkpoint.mjs');
   const {sourceRegistry}=await load('systemia/revenue-desk/buyer-discovery-cycle.mjs');
   const receipt=await checkpointCycle({directory,sources:sourceRegistry({samKey:process.env.SAM_API_KEY||process.env.SAM_GOV_API_KEY})});

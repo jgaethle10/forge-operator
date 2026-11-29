@@ -52,3 +52,20 @@ test('source-backed unmatched title gets original-notice research instead of dis
  assert.equal(next.report.current_next_action.action_key,row.action);
  assert.equal(next.report.current_next_action.dispatch_authorized,false);
 });
+
+import {makeCanadaEvidence} from '../revenue-desk/ca-description-evidence.mjs';
+test('description-only exact match, integrity hold, legacy compatibility and no text exposure',()=>{
+ const x={...c,candidate_ref:'ca:'+'a'.repeat(40),source_url:'https://www.merx.com/public/solicitations/123/abstract?language=EN',title:'General services'};
+ const p={...cp,receipt:{...cp.receipt,sources:[{source:'ca',state:'observed'}]},records:[x]};
+ assert.equal(reviewCheckpoint(p,ctx).counts.matched,0);
+ x.source_evidence=makeCanadaEvidence(x,'Requirement: technical SEO. PRIVATE_FIXTURE_MARKER','');
+ const report=reviewCheckpoint(p,ctx);
+ assert.equal(report.counts.description_evidence_records,1);assert.equal(report.counts.description_matches,1);
+ assert.equal(report.counts.matched,1);assert.equal(report.rows[0].contact_authorized,false);
+ const match=report.rows[0].hypotheses.find(h=>h.key==='audit-center-website-audit-machine-v1');
+ assert.equal(match.evidence_kind,'official_csv_description');assert.equal(match.description_sha256,x.source_evidence.sha256);
+ const pulse=projectRevenuePulse({checkpoint:p,...ctx});assert.equal(pulse.candidates[0].outreach_authorized,false);
+ assert.ok(!JSON.stringify(pulse).includes('PRIVATE_FIXTURE_MARKER'));
+ x.source_evidence.en='tampered';
+ const held=reviewCheckpoint(p,ctx);assert.equal(held.counts.held,1);assert.equal(held.hold_reasons.description_evidence_held,1);assert.equal(held.counts.matched,0);
+});
