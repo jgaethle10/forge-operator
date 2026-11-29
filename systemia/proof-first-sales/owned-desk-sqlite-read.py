@@ -5,6 +5,7 @@ Only minimal matching inputs travel via a private subprocess pipe.
 """
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 import sys
@@ -21,7 +22,7 @@ FIELDS = ('status','stage','state','pain','pain_point','problem','problem_statem
           'outreach_message_id','provider_message_id')
 FLAGS = ('opted_out','do_not_contact','contact_suppressed','unfulfilled_commitment','delivery_pending')
 
-def read_snapshot(db):
+def read_snapshot(db, history_targets=False):
     if not db.is_absolute() or db.resolve(strict=True) != db or not db.is_file():
         raise ValueError('desk_db_path_hold')
     if db.stat().st_uid != os.getuid():
@@ -40,6 +41,8 @@ def read_snapshot(db):
             raise ValueError('desk_db_capacity_hold')
         result=[]
         size=0
+        if history_targets:
+            return read_history_targets(conn)
         for identifier, raw, sent in conn.execute(
             'SELECT o.id,o.body,EXISTS(SELECT 1 FROM sent s WHERE s.opportunity_id=o.id) FROM opportunities o ORDER BY o.id LIMIT ?', (MAX_ROWS+1,)):
             if not isinstance(raw,str) or len(raw)>1000000:
@@ -68,10 +71,59 @@ def read_snapshot(db):
             result.append(row)
         return {'opportunities':result}
 
+
+EMAIL = re.compile(r"[a-zA-Z0-9.!#$%&'*+/=?^_\x60{}|~-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,63}\Z")
+def exact_addresses(value):
+    if isinstance(value,str):
+        v=value.strip().lower()
+        # Only exact bare mailbox or one display-name mailbox; no free-text harvesting.
+        m=re.fullmatch(r'[^<>,\r\n]*<([^<>]+)>',v)
+        v=m.group(1) if m else v
+        return {v} if len(v)<=254 and EMAIL.fullmatch(v) else set()
+    if isinstance(value,list) and len(value)<=10:
+        return set().union(*(exact_addresses(x) for x in value if isinstance(x,str)))
+    if isinstance(value,dict):
+        return set().union(*(exact_addresses(value.get(k)) for k in ('email','address') if isinstance(value.get(k),str)))
+    return set()
+
+def read_history_targets(conn):
+    rows=conn.execute('SELECT id,body FROM opportunities ORDER BY id LIMIT 1001').fetchall()
+    history=conn.execute('SELECT opportunity_id,body FROM sent LIMIT 10001').fetchall()
+    if len(rows)>1000 or len(history)>10000:
+        raise ValueError('desk_db_capacity_hold')
+    def parse(raw):
+        if not isinstance(raw,str) or len(raw)>1000000:
+            raise ValueError('desk_db_body_hold')
+        x=json.loads(raw)
+        if not isinstance(x,dict):
+            raise ValueError('desk_db_body_hold')
+        return x
+    by_id={}
+    for ident,raw in history:
+        body=parse(raw)
+        targets=set().union(*(exact_addresses(body.get(k)) for k in ('recipient','to','email','recipient_email')))
+        by_id.setdefault(ident,set()).update(targets)
+    out=[]
+    for ident,raw in rows:
+        body=parse(raw)
+        sid=str(ident)
+        if not re.fullmatch(r'[A-Za-z0-9_.:-]{1,160}',sid):
+            raise ValueError('desk_db_body_hold')
+        # Prefer recorded sent recipients; contact-only is a weaker search clue.
+        sent=by_id.get(ident,set())
+        contacts=set().union(*(exact_addresses(body.get(k)) for k in ('contact','contact_email','email')))
+        targets=sent or contacts
+        out.append({'source_id':sid,'targets':sorted(targets) if len(targets)<=4 else [],
+                    'basis':'reported_sent_recipient' if sent else 'reported_contact_only' if contacts else 'no_exact_address',
+                    'overflow':len(targets)>4})
+    return {'opportunities':out}
+
 if __name__=='__main__':
     db=Path.home()/'.local/state/evercraft-revenue-desk/desk.sqlite3'
     try:
-        print(json.dumps(read_snapshot(db),ensure_ascii=True))
+        if sys.argv[1:] not in ([],['--history-targets']):
+            raise ValueError('desk_db_body_hold')
+        print(json.dumps(read_snapshot(db,history_targets=sys.argv[1:]==['--history-targets']),ensure_ascii=True))
     except (ValueError,OSError,sqlite3.Error,RecursionError) as e:
         code=str(e)
         print(code if code in {'desk_db_path_hold','desk_db_owner_hold','desk_db_schema_hold','desk_db_capacity_hold','desk_db_body_hold'} else 'desk_db_read_hold',file=sys.stderr)

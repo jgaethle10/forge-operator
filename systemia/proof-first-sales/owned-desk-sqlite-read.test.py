@@ -26,6 +26,19 @@ class ReadTests(unittest.TestCase):
             self.assertNotIn('draft',r)
             self.assertNotIn('private@example.test',json.dumps(r))
             self.assertEqual(p.read_bytes(),before)
+    def test_history_targets_prefer_exact_sent_address(self):
+        with tempfile.TemporaryDirectory() as d:
+            p=Path(d)/'desk.sqlite3'
+            with sqlite3.connect(p) as c:
+                c.execute('CREATE TABLE opportunities(id INTEGER,external_id TEXT,body TEXT)')
+                c.execute('CREATE TABLE sent(id INTEGER,opportunity_id INTEGER,body TEXT,recorded_at TEXT)')
+                c.execute('INSERT INTO opportunities VALUES(1,?,?)',('x',json.dumps({'contact':'other@example.test','draft':'hidden@example.test'})))
+                c.execute('INSERT INTO sent VALUES(1,1,?,?)',(json.dumps({'recipient':'Buyer <buyer@example.test>','body':'hidden@example.test'}),'x'))
+            before=p.read_bytes()
+            row=m.read_snapshot(p,history_targets=True)['opportunities'][0]
+            self.assertEqual(row['targets'],['buyer@example.test'])
+            self.assertEqual(row['basis'],'reported_sent_recipient')
+            self.assertEqual(p.read_bytes(),before)
     def test_missing_schema(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'desk.sqlite3'

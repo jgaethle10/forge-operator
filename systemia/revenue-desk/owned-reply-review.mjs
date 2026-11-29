@@ -42,16 +42,22 @@ export function selectReply(thread,owner,now=new Date(),{allowNew=false}={}){
  if(!sender||sender===owner||mailbox(header(latest,'To'))!==owner||(sent&&(mailbox(header(sent,'From'))!==owner||mailbox(header(sent,'To'))!==sender))||['Cc','Bcc'].some(n=>header(latest,n)||(sent&&header(sent,n))))return null;
  return {thread_id:thread.id,message_id:latest.id,outbound_id:sent?.id??null,recipient:sender,observed_at:new Date(Number(latest.internalDate)).toISOString()};
 }
-export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,now=new Date(),fetchImpl=fetch,clock=Date.now,onPrivateReview,lane='replies',continuation=null}={}){
+export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,now=new Date(),fetchImpl=fetch,clock=Date.now,onPrivateReview,lane='replies',continuation=null,targets=null}={}){
  if(typeof accessToken!=='string'||accessToken.length<16||!addr(owner)||!Number.isFinite(+now)||typeof onPrivateReview!=='function')throw Error('gmail_reply_input_hold');
  owner=addr(owner);
- if(!['replies','inbound'].includes(lane))throw Error('gmail_reply_lane_hold');
+ if(!['replies','inbound','desk_history'].includes(lane))throw Error('gmail_reply_lane_hold');
+ const targeted=lane==='desk_history';
+ if(targeted&&(!Array.isArray(targets)||targets.length<1||targets.length>20||targets.some(x=>!addr(x)||x!==addr(x)||x===owner)||new Set(targets).size!==targets.length))throw Error('gmail_reply_targets_hold');
+ if(!targeted&&targets!==null)throw Error('gmail_reply_targets_hold');
+ const exactTargets=new Set(targeted?targets:[]);
+ const history=new Map([...exactTargets].map(x=>[x,{recipient:x,outbound_messages_seen:0,current_reply_candidates:0}]));
+ const historySeen=new Set();
  // Freeze the search window for resumable pagination. A cursor is private,
  // short-lived, and never treated as complete mailbox or contact history.
  const anchor=continuation?.anchor??now.toISOString();
  const at=Date.parse(anchor);
  if(!Number.isFinite(at)||at>+now||+now-at>24*3600000)throw Error('gmail_reply_cursor_expired');
- const q=(lane==='replies'?'in:sent':'in:inbox -category:promotions -category:social')+' after:'+Math.floor((at-30*86400000)/1000)+' before:'+Math.floor(at/1000)+' {subject:quote subject:proposal subject:estimate subject:invoice subject:project subject:website subject:commercial subject:parts subject:pilot subject:service subject:request subject:offer}';
+ const q=targeted?'in:sent before:'+Math.floor(at/1000)+' {'+[...exactTargets].sort().map(x=>'to:'+x).join(' ')+'}':(lane==='replies'?'in:sent':'in:inbox -category:promotions -category:social')+' after:'+Math.floor((at-30*86400000)/1000)+' before:'+Math.floor(at/1000)+' {subject:quote subject:proposal subject:estimate subject:invoice subject:project subject:website subject:commercial subject:parts subject:pilot subject:service subject:request subject:offer}';
  const queryDigest=sha(q);
  if(continuation&&(continuation.lane!==lane||continuation.query_sha256!==queryDigest||typeof continuation.page_token!=='string'||!continuation.page_token||continuation.page_token.length>4096))throw Error('gmail_reply_cursor_hold');
  const end=clock()+120000;
@@ -76,7 +82,17 @@ export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,n
    const meta=await get('/threads/'+t.id,{format:'metadata'});
    if(meta.id!==t.id)throw Error('thread_identity');
    counts.thread_metadata_read++;
-   const selected=selectReply(meta,owner,now,{allowNew:lane==='inbound'});if(!selected||(lane==='inbound'&&selected.outbound_id))continue;
+   if(targeted){
+    if(!Array.isArray(meta.messages)||meta.messages.length>100)throw Error('thread_metadata_hold');
+    for(const x of meta.messages){
+     if(!id(x?.id)||x.threadId!==t.id||!Array.isArray(x.labelIds)||!Number.isFinite(Number(x.internalDate))||Number(x.internalDate)<=0||Number(x.internalDate)>+now)throw Error('thread_metadata_hold');
+     if(ignored(x)||!labels(x).includes('SENT')||mailbox(header(x,'From'))!==owner||header(x,'Cc')||header(x,'Bcc'))continue;
+     const target=mailbox(header(x,'To'));
+     if(exactTargets.has(target)&&!historySeen.has(x.id)){historySeen.add(x.id);history.get(target).outbound_messages_seen++;}
+    }
+   }
+   const selected=selectReply(meta,owner,now,{allowNew:lane==='inbound'});if(!selected||(lane==='inbound'&&selected.outbound_id)||(targeted&&!exactTargets.has(selected.recipient)))continue;
+   if(targeted)history.get(selected.recipient).current_reply_candidates++;
    counts.latest_reply_candidates++;
    const m=await get('/messages/'+selected.message_id,{format:'full'});
    const metadata=meta.messages.find(x=>x.id===selected.message_id);
@@ -101,7 +117,8 @@ export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,n
  if(next!==null&&(typeof next!=='string'||!next||next.length>4096||next===continuation?.page_token))throw Error('gmail_reply_cursor_hold');
  // On a failed or partially read page retry the same page rather than skipping evidence.
  const cursor=counts.read_holds?null:next?{lane,anchor,query_sha256:queryDigest,page_token:next}:null;
+ const historyCounts=targeted?{targets:history.size,targets_with_prior_outbound:[...history.values()].filter(x=>x.outbound_messages_seen>0).length,exact_outbound_messages:historySeen.size,targets_with_current_reply:[...history.values()].filter(x=>x.current_reply_candidates>0).length}:null;
  const flags={review_only:true,external_effects_authorized:false,send_authority:false,provider_write_performed:false,full_history_confirmed:false,payment_verified:false};
- await onPrivateReview({schema:'evercraft.systemia.owned-reply-review.v1',observed_at:now.toISOString(),lane,rows,continuation:cursor,page_retry_required:counts.read_holds>0,...flags});
- return {schema:'evercraft.systemia.owned-reply-review-summary.v1',observed_at:now.toISOString(),lane,counts,requests,pagination_remaining:!!next,continuation_saved:!!cursor,page_retry_required:counts.read_holds>0,coverage_complete:false,private_review_saved:true,...flags};
+ await onPrivateReview({schema:'evercraft.systemia.owned-reply-review.v1',observed_at:now.toISOString(),lane,rows,...(targeted?{target_history:[...history.values()]}:{}),continuation:cursor,page_retry_required:counts.read_holds>0,...flags});
+ return {schema:'evercraft.systemia.owned-reply-review-summary.v1',observed_at:now.toISOString(),lane,counts,...(targeted?{history_counts:historyCounts}:{}),requests,pagination_remaining:!!next,continuation_saved:!!cursor,page_retry_required:counts.read_holds>0,coverage_complete:false,private_review_saved:true,...flags};
 }

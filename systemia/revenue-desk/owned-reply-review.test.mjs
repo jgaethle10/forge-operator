@@ -59,3 +59,16 @@ test('generic job recommendation is not a buyer request or suppression clue',asy
  const s=await scoutOwnedReplies({accessToken:'fixture-token-123456',owner,now,portfolio,painIndex,lane:'inbound',onPrivateReview:r=>{packet=r},fetchImpl:async u=>Response.json(u.pathname.endsWith('/threads')?{threads:[{id:'thread1'}]}:u.pathname.endsWith('/threads/thread1')?{...thread,messages:[m]}:m)});
  assert.equal(s.counts.nonbuyer_notifications,1);assert.equal(s.counts.explicit_asks,0);assert.equal(packet.rows.length,0);
 });
+
+test('targeted desk history uses exact private recipients and ignores unrelated threads',async()=>{
+ let packet;const q=[];
+ const other=msg('in1','other@example.test',owner,1000,['INBOX'],'Can you quote technical SEO for our site?');
+ const s=await scoutOwnedReplies({accessToken:'fixture-token-123456',owner,now,portfolio,painIndex,lane:'desk_history',targets:[buyer],onPrivateReview:r=>{packet=r},fetchImpl:async u=>{
+ if(u.pathname.endsWith('/threads')){q.push(u.searchParams.get('q'));return Response.json({threads:[{id:'thread1'}]});}
+ if(u.pathname.endsWith('/threads/thread1'))return Response.json({...thread,messages:[sent,other]});
+ throw Error('unrelated body must not be read');
+ }});
+ assert.ok(q[0].includes('to:'+buyer));assert.ok(!q[0].includes('subject:'));assert.equal(s.history_counts.targets_with_prior_outbound,1);
+ assert.equal(s.counts.body_read,0);assert.equal(packet.rows.length,0);assert.equal(s.send_authority,false);
+ assert.ok(!JSON.stringify(s).includes(buyer));assert.equal(packet.target_history[0].outbound_messages_seen,1);
+});
