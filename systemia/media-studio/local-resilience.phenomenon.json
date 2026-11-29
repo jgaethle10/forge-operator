@@ -2,8 +2,8 @@
   "schema": "evercraft.fallen.phenomenon.v1",
   "id": "local-resilience-where-your-money-goes",
   "title": "WHERE YOUR MONEY GOES",
-  "subtitle": "Same $100 purchase. Different possible paths. Illustrative, not measured local transactions.",
-  "callout": "Both purchases can support local jobs and local services; both can pay outside suppliers. Local ownership may create more opportunities to recirculate spending.",
+  "subtitle": "Same $100. Two possible paths. Illustrative, not measured.",
+  "callout": "Local jobs and outside suppliers exist on both paths. Local ownership may create more opportunities for recirculation.",
   "durationSec": 12,
   "aspectRatio": "9:16",
   "geography": {
@@ -62,12 +62,12 @@
       {
         "label": "LOCAL SERVICES",
         "lat": 28,
-        "lon": 82
+        "lon": 71
       },
       {
         "label": "OUTSIDE SUPPLIERS",
-        "lat": 10,
-        "lon": 73
+        "lat": 18,
+        "lon": 63
       },
       {
         "label": "LOCAL SERVICES",
@@ -77,7 +77,17 @@
     ]
   },
   "encoding": {
-    "motionLabel": "Possible spending direction; particle count is not a dollar amount"
+    "motionLabel": "Direction only; particles are not dollar amounts",
+    "color": {
+      "label": "Illustrative route type",
+      "min": 0,
+      "max": 1,
+      "palette": [
+        "#d9a06d",
+        "#c4cbd1",
+        "#70d5c0"
+      ]
+    }
   },
   "field": {
     "kind": "flow",
@@ -91,19 +101,22 @@
         "points": [
           {
             "lat": 78,
-            "lon": 50
+            "lon": 50,
+            "colorValue": 0.4
           },
           {
             "lat": 74,
-            "lon": 38
+            "lon": 38,
+            "colorValue": 0.4
           },
           {
             "lat": 70,
-            "lon": 25
+            "lon": 25,
+            "colorValue": 0.4
           }
         ],
-        "particles": 28,
-        "speed": 0.7,
+        "particles": 6,
+        "speed": 1.4,
         "sourceRefs": [
           "model:local-resilience-spending-paths-v1"
         ]
@@ -113,19 +126,22 @@
         "points": [
           {
             "lat": 78,
-            "lon": 50
+            "lon": 50,
+            "colorValue": 1
           },
           {
             "lat": 74,
-            "lon": 62
+            "lon": 62,
+            "colorValue": 1
           },
           {
             "lat": 70,
-            "lon": 75
+            "lon": 75,
+            "colorValue": 1
           }
         ],
-        "particles": 28,
-        "speed": 0.7,
+        "particles": 6,
+        "speed": 1.4,
         "sourceRefs": [
           "model:local-resilience-spending-paths-v1"
         ]
@@ -135,19 +151,22 @@
         "points": [
           {
             "lat": 64,
-            "lon": 25
+            "lon": 25,
+            "colorValue": 0.4
           },
           {
             "lat": 55,
-            "lon": 20
+            "lon": 20,
+            "colorValue": 0.4
           },
           {
             "lat": 50,
-            "lon": 15
+            "lon": 15,
+            "colorValue": 0.4
           }
         ],
-        "particles": 28,
-        "speed": 0.7,
+        "particles": 6,
+        "speed": 1.4,
         "sourceRefs": [
           "model:local-resilience-spending-paths-v1"
         ]
@@ -157,19 +176,22 @@
         "points": [
           {
             "lat": 64,
-            "lon": 25
+            "lon": 25,
+            "colorValue": 0
           },
           {
             "lat": 47,
-            "lon": 30
+            "lon": 30,
+            "colorValue": 0
           },
           {
             "lat": 27,
-            "lon": 27
+            "lon": 27,
+            "colorValue": 0
           }
         ],
-        "particles": 28,
-        "speed": 0.7,
+        "particles": 6,
+        "speed": 1.4,
         "sourceRefs": [
           "model:local-resilience-spending-paths-v1"
         ]
@@ -179,19 +201,22 @@
         "points": [
           {
             "lat": 64,
-            "lon": 75
+            "lon": 75,
+            "colorValue": 1
           },
           {
             "lat": 56,
-            "lon": 69
+            "lon": 69,
+            "colorValue": 1
           },
           {
             "lat": 50,
-            "lon": 65
+            "lon": 65,
+            "colorValue": 1
           }
         ],
-        "particles": 28,
-        "speed": 0.7,
+        "particles": 6,
+        "speed": 1.4,
         "sourceRefs": [
           "model:local-resilience-spending-paths-v1"
         ]
@@ -201,19 +226,22 @@
         "points": [
           {
             "lat": 44,
-            "lon": 65
+            "lon": 65,
+            "colorValue": 1
           },
           {
             "lat": 36,
-            "lon": 69
+            "lon": 69,
+            "colorValue": 1
           },
           {
             "lat": 31,
-            "lon": 82
+            "lon": 82,
+            "colorValue": 1
           }
         ],
-        "particles": 28,
-        "speed": 0.7,
+        "particles": 6,
+        "speed": 1.4,
         "sourceRefs": [
           "model:local-resilience-spending-paths-v1"
         ]
@@ -223,23 +251,27 @@
         "points": [
           {
             "lat": 31,
-            "lon": 85
+            "lon": 85,
+            "colorValue": 1
           },
           {
             "lat": 43,
-            "lon": 91
+            "lon": 91,
+            "colorValue": 1
           },
           {
             "lat": 58,
-            "lon": 89
+            "lon": 89,
+            "colorValue": 1
           },
           {
             "lat": 64,
-            "lon": 78
+            "lon": 78,
+            "colorValue": 1
           }
         ],
-        "particles": 28,
-        "speed": 0.7,
+        "particles": 6,
+        "speed": 1.4,
         "sourceRefs": [
           "model:local-resilience-spending-paths-v1"
         ]
@@ -249,19 +281,22 @@
         "points": [
           {
             "lat": 64,
-            "lon": 75
+            "lon": 75,
+            "colorValue": 0
           },
           {
             "lat": 43,
-            "lon": 78
+            "lon": 78,
+            "colorValue": 0
           },
           {
             "lat": 13,
-            "lon": 73
+            "lon": 73,
+            "colorValue": 0
           }
         ],
-        "particles": 28,
-        "speed": 0.7,
+        "particles": 6,
+        "speed": 1.4,
         "sourceRefs": [
           "model:local-resilience-spending-paths-v1"
         ]
@@ -271,25 +306,28 @@
         "points": [
           {
             "lat": 44,
-            "lon": 15
+            "lon": 15,
+            "colorValue": 0.4
           },
           {
             "lat": 38,
-            "lon": 11
+            "lon": 11,
+            "colorValue": 0.4
           },
           {
             "lat": 36,
-            "lon": 9
+            "lon": 9,
+            "colorValue": 0.4
           }
         ],
-        "particles": 28,
-        "speed": 0.7,
+        "particles": 6,
+        "speed": 1.4,
         "sourceRefs": [
           "model:local-resilience-spending-paths-v1"
         ]
       }
     ],
-    "particleDensity": 1.25,
+    "particleDensity": 1,
     "trailFraction": 0.065
   },
   "source": {
