@@ -7,18 +7,20 @@
 *{box-sizing:border-box}body{margin:0;background:#101820;color:#e2edf5;font:16px system-ui,sans-serif}main{max-width:1000px;margin:auto;padding:22px}h1{font-size:1.6rem;margin-bottom:8px}p{color:#b6c8d7;line-height:1.5}canvas{width:100%;height:auto;aspect-ratio:16/10;background:#08121c;border:1px solid #334b60;border-radius:8px}label{display:block;margin:12px 0}input[type=range]{width:min(400px,100%)}output{display:block;min-height:3em;white-space:pre-wrap}small{color:#a9c1d5}.legend{font-size:.9rem}
 </style></head>
 <body><main><h1>Worlds / Metric Fusion Review</h1>
-<p>Inspect provisional sparse points from supplied metric depth and matched images. Not a calibrated scene, mesh, survey or collision model. Files stay local.</p>
+<p>Inspect provisional sparse points from supplied metric depth and matched images. Optional local surface candidates leave unsupported gaps open. Not a calibrated scene, complete mesh, survey or collision model. Files stay local.</p>
 <label>Open local metric-fusion JSON <input id="file" type="file" accept=".json,application/json"></label>
 <output id="status" aria-live="polite">Choose a packet to begin.</output>
 <canvas id="view" width="960" height="600" aria-label="Rotatable local sparse point-cloud preview"></canvas>
+<label><input id="surfaces" type="checkbox" checked> Show conservative surface candidates</label>
 <label>Orbit <input id="yaw" type="range" min="-180" max="180" value="25"></label>
 <label>Elevation <input id="pitch" type="range" min="-75" max="75" value="20"></label>
 <p class="legend">Cyan: both views contributed to voxel. Amber: one view contributed. Voxel overlap is not proof of object identity.</p>
 </main><script type="module">
 import {fuseMetricPacket} from './metric-fusion-bridge.mjs';
+import {buildSurfacePreview} from './surface-preview.mjs';
 const byId=id=>document.getElementById(id);
 const canvas=byId('view'),ctx=canvas.getContext('2d'),status=byId('status');
-let result=null, generation=0;
+let result=null, surface=null, generation=0;
 function draw(){
  ctx.fillStyle='#08121c';ctx.fillRect(0,0,canvas.width,canvas.height);
  if(!result)return;
@@ -27,23 +29,29 @@ function draw(){
  const radius=Math.max(.01,...pts.map(p=>Math.hypot(...p.positionM.map((x,i)=>x-center[i]))));
  const yaw=Number(byId('yaw').value)*Math.PI/180,pitch=Number(byId('pitch').value)*Math.PI/180;
  const scale=.42*Math.min(canvas.width,canvas.height)/radius;
- const projected=pts.map(p=>{
-  const [x,y,z]=p.positionM.map((v,i)=>v-center[i]);
+ const project=position=>{
+  const [x,y,z]=position.map((v,i)=>v-center[i]);
   const u=x*Math.cos(yaw)-z*Math.sin(yaw),w=x*Math.sin(yaw)+z*Math.cos(yaw);
-  return {x:canvas.width/2+u*scale,y:canvas.height/2-(y*Math.cos(pitch)+w*Math.sin(pitch))*scale,z:w*Math.cos(pitch)-y*Math.sin(pitch),shared:p.supportViews>1};
- }).sort((a,b)=>b.z-a.z);
+  return {x:canvas.width/2+u*scale,y:canvas.height/2-(y*Math.cos(pitch)+w*Math.sin(pitch))*scale,z:w*Math.cos(pitch)-y*Math.sin(pitch)};
+ };
+ if(surface&&byId('surfaces').checked){
+  const sv=surface.vertices.map(v=>project(v.positionM));
+  const faces=surface.triangles.map(t=>t.map(i=>sv[i])).sort((a,b)=>b.reduce((s,p)=>s+p.z,0)-a.reduce((s,p)=>s+p.z,0));
+  for(const face of faces){ctx.beginPath();ctx.moveTo(face[0].x,face[0].y);ctx.lineTo(face[1].x,face[1].y);ctx.lineTo(face[2].x,face[2].y);ctx.closePath();ctx.fillStyle='rgba(65,159,177,.42)';ctx.fill();ctx.strokeStyle='rgba(112,211,224,.40)';ctx.stroke();}
+ }
+ const projected=pts.map(p=>({...project(p.positionM),shared:p.supportViews>1})).sort((a,b)=>b.z-a.z);
  for(const p of projected){ctx.fillStyle=p.shared?'#65d6df':'#e9aa64';ctx.beginPath();ctx.arc(p.x,p.y,p.shared?2.6:1.8,0,Math.PI*2);ctx.fill();}
 }
 byId('file').addEventListener('change',async e=>{
- const token=++generation;result=null;draw();
+ const token=++generation;result=null;surface=null;draw();
  const f=e.target.files?.[0];if(!f){status.textContent='Choose a packet to begin.';return;}
  if(f.size>2*1024*1024){status.textContent='Packet too large.';return;}
  try{
   const packet=JSON.parse(await f.text());if(token!==generation)return;
-  result=fuseMetricPacket(packet);
-  status.textContent=result.evidenceKind.toUpperCase()+' / PROVISIONAL\n'+result.fusion.pointCount+' voxels; '+result.fusion.multiViewVoxelCount+' shared; '+result.rejectedCount+' pairs excluded. No persistence or collision authority.';
+  result=fuseMetricPacket(packet);surface=buildSurfacePreview(result);
+  status.textContent=result.evidenceKind.toUpperCase()+' / PROVISIONAL\n'+result.fusion.pointCount+' voxels; '+result.fusion.multiViewVoxelCount+' shared; '+result.rejectedCount+' pairs excluded; '+surface.triangleCount+' provisional triangles. No persistence or collision authority.';
   draw();
- }catch(err){if(token!==generation)return;result=null;draw();status.textContent='Packet rejected: '+String(err.message).slice(0,150);}
+ }catch(err){if(token!==generation)return;result=null;surface=null;draw();status.textContent='Packet rejected: '+String(err.message).slice(0,150);}
 });
-byId('yaw').addEventListener('input',draw);byId('pitch').addEventListener('input',draw);draw();
+byId('surfaces').addEventListener('change',draw);byId('yaw').addEventListener('input',draw);byId('pitch').addEventListener('input',draw);draw();
 </script></body></html>
