@@ -4,6 +4,9 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {createHash} from 'node:crypto';
 const endpoint='https://canadabuys.canada.ca/opendata/pub/openTenderNotice-ouvertAvisAppelOffres.csv';
+// P0: source evidence must indicate difficult sourcing, obsolescence or
+// remanufacture, not merely ordinary commodity parts purchasing.
+const partsPattern=/\b(?:obsolete (?:spare |replacement )?(?:parts?|components?)|discontinued (?:spare |replacement )?(?:parts?|components?)|hard[- ]to[- ](?:find|source) (?:spare |replacement )?(?:parts?|components?)|(?:parts?|component) sourcing services|(?:spare |replacement )?(?:parts?|components?) remanufactur(?:e|ing)|remanufactur(?:e|ing) of (?:spare |replacement )?(?:parts?|components?)|pièces? (?:de rechange )?(?:obsolètes?|discontinuées?|introuvables?)|approvisionnement en pièces? obsolètes?)\b/iu;
 const lanes=[
  ['ev-planning',/electric vehicle charging|fleet electrification|ev charging|bornes? de recharge|infrastructure de recharge|électrification de flotte/i],
  ['media',/video production|video editing|videography|film production|production (?:de )?vidéo|production audiovisuelle|montage vidéo/i],
@@ -53,7 +56,9 @@ export function normalizeCanada(input,{now=new Date()}={}){
   const zoned=/(Z|[+-]\d{2}:?\d{2})$/.test(rawDue);
   const due=Date.parse(local?rawDue+'Z':rawDue);
   if((!local&&!zoned)||!Number.isFinite(due)||(local&&new Date(due).toISOString().slice(0,19)!==rawDue)||due+(local?14*3600000:0)<=+now){diagnostics.expired_or_unverified_deadline++;continue;}
-  const lane=lanes.find(([,p])=>p.test([en,fr,descEn.slice(0,20000),descFr.slice(0,20000)].join(' ')))?.[0];
+  // Inspect each language/field separately and only within retained evidence.
+  const parts=[en.slice(0,300),fr.slice(0,300),descEn.slice(0,3500),descFr.slice(0,3500)].some(x=>partsPattern.test(x));
+  const lane=parts?'parts-research':lanes.find(([,p])=>p.test([en,fr,descEn.slice(0,20000),descFr.slice(0,20000)].join(' ')))?.[0];
   if(!lane){diagnostics.unmatched_scope++;continue;}
   const u=canadaNoticeUrl(urlEn)||canadaNoticeUrl(urlFr);
   if(!u){diagnostics.invalid_notice_id++;continue;}
@@ -63,7 +68,7 @@ export function normalizeCanada(input,{now=new Date()}={}){
   candidate.source_evidence=makeCanadaEvidence(candidate,descEn,descFr);
   candidates.push(candidate);
  }
- return {schema:'evercraft.kaidance.buyer-source-receipt.v1',records_observed:rows.length,diagnostics,candidates:candidates.slice(0,500),coverage_complete:candidates.length<=500,qualified_count:0,send_performed:false};
+ return {schema:'evercraft.kaidance.buyer-source-receipt.v1',records_observed:rows.length,diagnostics,candidates:candidates.sort((a,b)=>Number(b.suggested_lane==='parts-research')-Number(a.suggested_lane==='parts-research')).slice(0,500),coverage_complete:candidates.length<=500,qualified_count:0,send_performed:false};
 }
 export async function collectCanada({now=new Date(),fetchFn=fetch}={}){
  const response=await fetchFn(endpoint,{method:'GET',redirect:'error',signal:AbortSignal.timeout(45000)});

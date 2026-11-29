@@ -1,7 +1,7 @@
 import {canadaNoticeUrl} from './ca-notice-url.mjs';
 // Pure research handoff; does not admit contacts, invoke agents or send messages.
 import {createHash} from 'node:crypto';
-const lanes=Object.freeze({'media':'commercial-media','commercial-media':'commercial-media','software':'software','research':'research','ev-planning':'ev-planning'});
+const lanes=Object.freeze({'media':'commercial-media','commercial-media':'commercial-media','software':'software','research':'research','parts-research':'research','ev-planning':'ev-planning'});
 export function planBuyerResearch(checkpoint,{now=new Date(),limit=25}={}){
  if(checkpoint?.schema!=='evercraft.kaidance.discovery-checkpoint.v1'||!Array.isArray(checkpoint.records)||checkpoint.records.length>20000||!Number.isInteger(limit)||limit<1||limit>100||!Number.isFinite(+now))throw Error('invalid_research_input');
  const jobs=[],seen=new Set();let held=0;

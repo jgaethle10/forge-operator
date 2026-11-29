@@ -106,3 +106,15 @@ test('description survives collection, cycle and durable checkpoint; tamper hold
   const bad=await runDiscovery({sources,now});assert.equal(bad.sources[0].state,'held');assert.equal(bad.candidates.length,0);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
+
+test('P0 difficult parts sourcing survives original CSV, not ordinary parts supply',()=>{
+ const part=[...row];part[0]='Industrial equipment repair';part[1]='';part[2]='parts-001';part[9]='Contractor must source discontinued replacement parts for existing machines.';part[10]='';
+ const ordinary=[...part];ordinary[2]='ordinary-001';ordinary[9]='Supply standard replacement parts from catalog.';
+ const late=[...part];late[2]='late-001';late[9]='x'.repeat(3501)+' discontinued replacement parts';
+ const r=normalizeCanada(csv(ordinary,late,part),{now});
+ assert.equal(r.candidates.length,1);
+ const x=r.candidates[0];assert.equal(x.suggested_lane,'parts-research');assert.equal(x.contact_authorized,false);
+ assert.match(x.source_evidence.en,/discontinued replacement parts/);
+ const plan=planBuyerResearch({schema:'evercraft.kaidance.discovery-checkpoint.v1',records:r.candidates},{now});
+ assert.equal(plan.jobs.length,1);assert.equal(plan.jobs[0].offer_lane_hint,'research');assert.equal(plan.jobs[0].execution_authorized,false);
+});
