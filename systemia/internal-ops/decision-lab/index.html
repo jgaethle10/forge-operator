@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Systemia Internal Ops · Evercraft</title>
+<style>
+:root{font:16px/1.5 system-ui,sans-serif;color:#eaf2f4;background:#10171d;color-scheme:dark;--muted:#a8b9c1;--line:#30414b;--accent:#83e5c7;--panel:#18242d}
+*{box-sizing:border-box}body{margin:0}button,input,textarea,select{font:inherit}button,a,input,textarea,select{outline-offset:4px}a{color:var(--accent)}button{cursor:pointer;border:1px solid #536976;border-radius:8px;padding:8px 13px;background:#20313d;color:inherit}button:hover{border-color:var(--accent)}button.primary{background:var(--accent);color:#10231d;border-color:transparent;font-weight:700}button:disabled{opacity:.5;cursor:default}.shell{display:grid;grid-template-columns:244px minmax(0,1fr);min-height:100vh}aside{padding:26px 16px;border-right:1px solid var(--line);background:#141e26}aside strong{display:block;padding-left:12px;font-size:1.13rem}aside small{display:block;padding-left:12px;margin-bottom:26px}.nav{display:grid;gap:5px}.nav button{text-align:left;border:0;background:transparent;color:var(--muted)}.nav button[aria-current=page]{background:#253944;color:#a5f5dd}main{padding:clamp(18px,4vw,58px);min-width:0;max-width:1450px;width:100%;margin:auto;margin-top:0}.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}.actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.eyebrow{color:var(--accent);letter-spacing:.13em;text-transform:uppercase;font-size:.8rem;font-weight:700}h1{font-size:clamp(2rem,5vw,3.3rem);line-height:1.06;margin:9px 0 14px;letter-spacing:-.045em}h2{font-size:1.3rem;margin:0 0 10px}h3{margin:0 0 8px}p{margin:5px 0 14px}.muted,small{color:var(--muted)}.panel{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:19px;margin:14px 0;min-width:0;overflow-wrap:anywhere}.hero{background:linear-gradient(115deg,#1f3a3d,#1a2a36 70%);padding:25px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}.grid>.panel{margin:0}.metric{font-size:2rem;font-weight:750;display:block}.badge{display:inline-block;color:var(--accent);background:#233d3a;border-radius:5px;padding:3px 7px;font-size:.82rem}.badge.warn{color:#ffdb9d;background:#493a2b}.badge.real{color:#d7e9ff;background:#2b415d}.table{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}th,td{padding:10px 9px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:.9rem}td{min-width:94px}.tabs{margin:14px 0}.tabs button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}label{display:grid;gap:5px;font-weight:600}input,textarea,select{width:100%;padding:9px;border:1px solid #526673;border-radius:7px;background:#111b23;color:inherit}textarea{min-height:90px;resize:vertical}dialog{width:min(670px,calc(100% - 24px));max-height:90vh;border:1px solid #56707a;border-radius:13px;background:#18242d;color:inherit;padding:22px}dialog::backdrop{background:#05090cbb}form{display:grid;gap:12px}pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}.status{min-height:24px;color:var(--accent);margin-top:16px}footer{margin-top:24px;color:var(--muted);font-size:.9rem}dl{margin:0}dt{color:var(--muted);font-size:.9rem}dd{margin:2px 0 12px;white-space:pre-wrap}
+@media(max-width:760px){.shell{display:block}aside{border-right:0;border-bottom:1px solid var(--line);padding:14px}aside small{margin-bottom:8px}.nav{display:flex;overflow:auto}.nav button{white-space:nowrap}main{padding:18px}}
+</style>
+<body><div class="shell"><aside><strong>Systemia Internal Ops</strong><small>Evercraft · Product workspace</small><nav class="nav" aria-label="Workspace"></nav></aside><main id="main"></main></div><dialog id="modal"><form id="form"></form></dialog><input hidden type="file" id="upload" accept=".json,application/json"><script>
+'use strict';
+const repo='https://github.com/jgaethle10/forge-operator';
+const key='evercraft.systemia.internal-ops.v1';
+const uid=()=>globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36)+Math.random().toString(36).slice(2);
+const seed={version:1,scenarios:[{id:'showcase',name:'Quote follow-up triage',company:'Sample service shop',problem:'Quotes go cold while the owner follows up from memory.',metric:'Quotes booked per week',direction:'Higher',baseline:3,budget:150,deadline:7,constraints:'One operator. Use existing quoting tools. Record the same measure across comparable weeks.',assumptions:'Sample values. The quote volume and customer mix stay comparable.',source:'',sample:true,actions:[{id:'manual',name:'Daily review of open quotes',description:'Spend 20 minutes each morning reviewing open quotes.',cost:35,days:5,predicted:5},{id:'templates',name:'Follow-up checklist and templates',description:'Group open quotes by age and use two reusable scripts.',cost:95,days:5,predicted:7},{id:'automation',name:'Automated quote reminders',description:'Connect the quoting system and schedule reminders.',cost:210,days:10,predicted:8}],runs:[]}],records:[
+{id:'pain',type:'Customer pain points',name:'Quotes slip between jobs',detail:'Discovery hypothesis for owner-operated service companies. Ask for the current follow-up process, weekly quote volume and examples of missed follow-up.',status:'Assumption',owner:'Commercial',next:'Interview one operator and request a redacted quote log.',source:'',scenario:'showcase'},
+{id:'offer',type:'Commercial opportunities',name:'Quote Follow-Up Decision Sprint',detail:'Candidate paid pilot. Map one workflow, compare options, select a short pilot and deliver a forecast-versus-actual report. Pricing and demand are open.',status:'Experimental idea',owner:'Commercial',next:'Confirm the buyer, scope and willingness to pay.',source:'',scenario:'showcase'},
+{id:'demo',type:'Demo library',name:'Compare three quote follow-up options',detail:'Use the sample scenario to show hard limits, forecasts and the evidence required after a pilot.',status:'Demo ready · simulated',owner:'Product',next:'Walk through with a prospective operator using sample data.',source:'',scenario:'showcase'},
+{id:'integration',type:'Blockers',name:'Connect Systemia execution receipts',detail:'Confirm the existing orchestration contract and identify the receipt fields that can substantiate an outcome. Use the existing Kaidance heartbeat if integration calls for it.',status:'Engineering needed',owner:'Engineering',next:'Map a receipt to one experiment and verify the evidence link.',source:repo,scenario:''},
+{id:'cap',type:'Capabilities',name:'Systemia receipt intake',detail:'Proposed owned integration. This workspace records evidence URLs supplied by the reviewer.',status:'Experimental idea',owner:'Engineering',next:'Confirm the existing Systemia route and receipt schema.',source:repo,scenario:''}
+],materials:[]};
+const main=document.querySelector('#main'), nav=document.querySelector('.nav'), modal=document.querySelector('#modal'), form=document.querySelector('#form'), upload=document.querySelector('#upload');
+const pages=['Overview','Scenarios','Compare','Verification','Capabilities','Customer pain points','Commercial opportunities','Demo library','Blockers','Next actions'];
+const recordTypes=pages.slice(4,9);
+const recordStatuses=['Assumption','Experimental idea','Demo ready · simulated','Engineering needed','Verified evidence','Complete'];
+const numberKeys=['baseline','budget','deadline','cost','days','predicted','actual'];
+const read=()=>{try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):structuredClone(seed)}catch{return structuredClone(seed)}};
+let db=read(), page='Overview', selected=seed.scenarios[0].id, chosen=null, message='';
+const e=(v='')=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const safeUrl=v=>{try{const u=new URL(v);return ['http:','https:'].includes(u.protocol)?u.href:''}catch{return ''}};
+const link=(v,label='Open evidence')=>safeUrl(v)?'<a target="_blank" rel="noopener noreferrer" href="'+e(safeUrl(v))+'">'+e(label)+'</a>':'';
+const usd=v=>new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(v);
+const badge=(label,kind='')=>'<span class="badge '+kind+'">'+e(label)+'</span>';
+const btn=(label,cmd,id='',cls='')=>'<button type="button" class="'+cls+'" data-cmd="'+cmd+'" data-id="'+e(id)+'">'+e(label)+'</button>';
+const info=(label,value)=>'<dt>'+e(label)+'</dt><dd>'+e(value||'—')+'</dd>';
+const find=id=>db.scenarios.find(s=>s.id===id);
+const runs=()=>db.scenarios.flatMap(s=>s.runs.map(r=>({s,r})));
+const pending=()=>runs().filter(({r})=>!r.result);
+const gain=(s,value)=>(value-s.baseline)*(s.direction==='Higher'?1:-1);
+const fits=(s,a)=>a.cost<=s.budget&&a.days<=s.deadline;
+const rank=s=>s.actions.filter(a=>fits(s,a)&&gain(s,a.predicted)>0).sort((a,b)=>gain(s,b.predicted)-gain(s,a.predicted)||a.days-b.days||a.cost-b.cost);
+function save(text){try{localStorage.setItem(key,JSON.stringify(db));message=text}catch{message='Changes are in memory. Export a snapshot before closing this tab.'}render()}
+function go(next){page=next;message='';render();window.scrollTo(0,0)}
+function download(name,text,type){const url=URL.createObjectURL(new Blob([text],{type}));const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+function title(name,sub,controls=''){return '<header><div class="eyebrow">Product workspace</div><div class="row"><h1>'+e(name)+'</h1><div class="actions">'+controls+'</div></div><p class="muted">'+e(sub)+'</p></header>'}
+function section(name,html){return '<section class="panel"><h2>'+e(name)+'</h2>'+html+'</section>'}
+const blank=msg=>'<p class="muted">'+e(msg)+'</p>';
+function overview(){
+ const real=runs().filter(({r})=>r.result&&!r.sample);
+ return title('Decision Lab','Model a decision, verify what happened, and build an offer around the evidence.',btn('New scenario','new-s','','primary'))+
+ '<section class="panel hero"><div class="eyebrow">Next best action</div><h2>'+e(pending().length?'Review a pending experiment':'Scope a real pilot')+'</h2><p>'+e(pending().length?'Compare the forecast with an observed value and attach the evidence.':'Use quote follow-up triage as a starting point. Set a measured baseline with an operator and agree on a short verification window.')+'</p>'+btn(pending().length?'Open verification':'Open scenario',pending().length?'nav':'scenario',pending().length?'Verification':(db.scenarios[0]?.id||''),'primary')+'</section>'+
+ '<div class="grid">'+[['Active scenarios',db.scenarios.length,'Scenarios'],['Awaiting verification',pending().length,'Verification'],['Real-world results',real.length,'Verification'],['Commercial opportunities',db.records.filter(r=>r.type==='Commercial opportunities').length,'Commercial opportunities']].map(([label,n,p])=>'<section class="panel"><span class="metric">'+n+'</span>'+btn(label,'nav',p)+'</section>').join('')+'</div>'+
+ section('Fastest path to a paid pilot','<p>Test the quote follow-up sprint with one service operator. Compare manual options first, collect a baseline and a receipt-backed outcome, then confirm willingness to pay for a repeatable delivery.</p>'+btn('Review commercial opportunities','nav','Commercial opportunities'))+
+ section('Operating model','<dl>'+info('GitHub','Canonical source and engineering work')+info('Systemia','Existing orchestration and execution receipts')+info('Kaidance','Existing five-minute heartbeat for future integration')+'</dl>'+link(repo,'Open forge-operator')+'<p class="muted">Integration status · planned. This workspace saves to this browser and generates portable exports.</p>');
+}
+function scenarioView(){
+ const s=find(selected)||db.scenarios[0];
+ if(!s)return title('Scenarios','Define an operating problem.',btn('New scenario','new-s','','primary'))+blank('Create your first scenario to start.');
+ selected=s.id;
+ return title('Scenarios','Define the decision, set limits, and choose what to test.',btn('New scenario','new-s','','primary'))+
+ '<div class="actions tabs">'+db.scenarios.map(x=>'<button type="button" data-cmd="scenario" data-id="'+e(x.id)+'" aria-pressed="'+(x.id===s.id)+'">'+e(x.name)+'</button>').join('')+'</div>'+
+ '<section class="panel"><div class="row"><h2>'+e(s.name)+'</h2><div class="actions">'+badge(s.sample?'Sample scenario':'Operating scenario')+btn('Edit scenario','edit-s',s.id)+btn('Reuse as scenario','clone',s.id)+'</div></div><p>'+e(s.problem)+'</p><div class="grid"><dl>'+info('Company / operating context',s.company)+info('Success metric',s.metric+' · '+s.direction+' is better')+info('Baseline',String(s.baseline))+'</dl><dl>'+info('Limits',usd(s.budget)+' · '+s.deadline+' days')+info('Other constraints',s.constraints)+info('Assumptions',s.assumptions)+link(s.source)+'</dl></div></section>'+
+ section('Decision options','<div class="actions">'+btn('Add option','new-a',s.id,'primary')+btn('Compare scenarios','nav','Compare')+'</div>'+optionTable(s))+
+ section('Experiment history',s.runs.length?s.runs.map(r=>runCard(s,r)).join(''):blank('Start an experiment from a decision option.'));
+}
+function optionTable(s){
+ if(!s.actions.length)return blank('Add potential actions to compare their forecast, cost and duration.');
+ const first=rank(s)[0]?.id;
+ return '<p class="muted">Forecasts are simulated. Budget and duration are checked here. Review other constraints before starting a pilot.</p><div class="table"><table><thead><tr><th>Action</th><th>Cost</th><th>Days</th><th>Forecast</th><th>Limits</th><th>Actions</th></tr></thead><tbody>'+s.actions.map(a=>'<tr><td><strong>'+e(a.name)+'</strong><br><small>'+e(a.description)+'</small></td><td>'+usd(a.cost)+'</td><td>'+a.days+'</td><td>'+a.predicted+'</td><td>'+badge(!fits(s,a)?'Outside limits':a.id===first?'Top forecast':'Within limits',fits(s,a)?'':'warn')+'</td><td><div class="actions">'+btn('Edit','edit-a',s.id+'/'+a.id)+btn('Start experiment','start',s.id+'/'+a.id)+'</div></td></tr>').join('')+'</tbody></table></div>';
+}
+function comparison(){
+ const active=(chosen!==null?chosen:db.scenarios.slice(0,2).map(s=>s.id)).map(find).filter(Boolean);
+ return title('Compare scenarios','Compare limits, top eligible forecasts and observed results. Metrics stay in their original units.')+
+ '<section class="panel"><h2>Include scenarios</h2><div class="actions">'+db.scenarios.map(s=>'<label style="display:flex;align-items:center"><input style="width:auto" type="checkbox" data-compare="'+e(s.id)+'" '+(active.includes(s)?'checked':'')+'>'+e(s.name)+'</label>').join('')+'</div></section>'+
+ section('Side-by-side view',active.length?'<div class="table"><table><thead><tr><th>Scenario</th><th>Metric / baseline</th><th>Limits</th><th>Top simulated option</th><th>Latest verified real-world result</th></tr></thead><tbody>'+active.map(s=>{const a=rank(s)[0];const r=s.runs.filter(r=>r.result&&!r.sample).sort((x,y)=>y.result.date.localeCompare(x.result.date))[0];return '<tr><td>'+btn(s.name,'scenario',s.id)+(s.sample?' '+badge('Sample'):'')+'</td><td>'+e(s.metric)+' · '+s.baseline+'</td><td>'+usd(s.budget)+' · '+s.deadline+'d</td><td>'+(a?e(a.name)+' · '+a.predicted:'No eligible improvement')+'</td><td>'+(r?e(r.result.actual+' '+r.metric+' · '+r.result.date)+' '+link(r.result.source):'Awaiting evidence')+'</td></tr>'}).join('')+'</tbody></table></div>':blank('Select scenarios to compare.'));
+}
+function runCard(s,r){
+ const verdict=r.result?(r.result.actual-r.predicted)*(r.direction==='Higher'?1:-1)>=0?'Met forecast':'Missed forecast':'';
+ const better=r.result&&(r.result.actual-r.baseline)*(r.direction==='Higher'?1:-1)>0;
+ return '<article class="panel"><div class="row"><h3>'+e(r.name)+'</h3>'+badge(r.result?(r.sample?'Simulated result':'Verified real-world result'):'Awaiting verification',r.result&&!r.sample?'real':'warn')+'</div><p class="muted">'+e(s.name)+' · '+e(r.metric)+' · '+e(r.direction)+' is better</p><dl>'+info('Frozen forecast / baseline',r.predicted+' / '+r.baseline)+info('Pilot plan',r.plan)+info('Assumptions and constraints at start',r.assumptions+'\n'+r.constraints)+(r.result?info('Observed outcome',r.result.actual+' · '+verdict+' · '+r.result.date)+info('Reviewed by',r.result.reviewer)+info('Evidence notes',r.result.notes):'')+'</dl><div class="actions">'+(r.result?link(r.result.source):btn('Record outcome','verify',s.id+'/'+r.id,'primary'))+(r.result?(r.sample||!better?btn('Draft report','material',s.id+'/'+r.id):btn('Create reusable material','material',s.id+'/'+r.id,'primary')):'')+'</div></article>';
+}
+function verification(){const all=runs();return title('Verification','Keep frozen forecasts and evidence-backed outcomes together.')+section('Awaiting verification',pending().map(({s,r})=>runCard(s,r)).join('')||blank('Start an experiment to add it to the queue.'))+section('Reviewed outcomes',all.filter(({r})=>r.result).map(({s,r})=>runCard(s,r)).join('')||blank('Reviewed outcomes will appear here.'))}
+function recordCard(r){
+ return '<article class="panel"><div class="row"><h3>'+e(r.name)+'</h3>'+badge(r.status,r.status==='Verified evidence'?'real':'')+'</div><p>'+e(r.detail)+'</p><dl>'+info('Owner',r.owner)+info('Next action',r.next)+'</dl><div class="actions">'+link(r.source)+(find(r.scenario)?btn('Open scenario','scenario',r.scenario):'')+btn('Edit','edit-r',r.id)+'</div></article>';
+}
+function records(){
+ let out=title(page,'Track evidence, ownership and the next decision.',btn('Add record','new-r',page,'primary'));
+ if(page==='Capabilities')out+=section('Implemented in this workspace','<ul><li>Scenario inputs and constrained decision comparison</li><li>Frozen forecasts and evidence-linked outcome records</li><li>Reusable scenarios, draft materials and snapshot export/import</li></ul>');
+ out+=db.records.filter(r=>r.type===page).map(recordCard).join('')||blank('No records in this view yet.');
+ if(page==='Demo library'||page==='Commercial opportunities')out+=section('Reusable materials',db.materials.filter(m=>page==='Demo library'||['Offer','Sales brief'].includes(m.kind)).map(m=>'<article class="panel"><div class="row"><h3>'+e(m.name)+'</h3>'+badge(m.kind+' · draft')+'</div><pre>'+e(m.body)+'</pre>'+btn('Edit draft','edit-m',m.id)+' '+btn('Download Markdown','download-m',m.id)+'</article>').join('')||blank('Create a draft from a reviewed experiment in Verification.'));
+ return out;
+}
+function nextActions(){return title('Next actions','Review pending evidence, advance the commercial path and close engineering blockers.')+
+ section('Verify experiments',pending().map(({s,r})=>'<p>'+e(r.name)+' · '+btn('Record outcome','verify',s.id+'/'+r.id)+'</p>').join('')||blank('No pending verification.'))+
+ section('Advance product and sales',db.records.filter(r=>r.status!=='Complete'&&r.next).sort((a,b)=>Number(b.type==='Commercial opportunities')-Number(a.type==='Commercial opportunities')).map(r=>'<p><strong>'+e(r.next)+'</strong><br><small>'+e(r.type+' · '+r.owner)+'</small> '+btn('Edit record','edit-r',r.id)+'</p>').join('')||blank('No outstanding actions.'))}
+function render(){
+ nav.innerHTML=pages.map(p=>'<button type="button" data-cmd="nav" data-id="'+e(p)+'" '+(p===page?'aria-current="page"':'')+'>'+e(p)+'</button>').join('');
+ const views={Overview:overview,Scenarios:scenarioView,Compare:comparison,Verification:verification,'Next actions':nextActions};
+ main.innerHTML=views[page]?.()??records();
+ main.insertAdjacentHTML('beforeend','<div class="status" role="status">'+e(message)+'</div><footer class="row"><span>Browser workspace · export snapshots to move or back up records</span><div class="actions">'+btn('Export JSON','export')+btn('Import JSON','import')+'</div></footer>');
+}
+const field=(name,label,kind='text',required=true,options)=>({name,label,kind,required,options});
+const scenarioFields=[field('name','Scenario name'),field('company','Company or operating context'),field('problem','Business problem','textarea'),field('metric','Success metric and unit'),field('direction','Desired direction','select',true,['Higher','Lower']),field('baseline','Baseline','number'),field('budget','Budget limit (USD)','number'),field('deadline','Time limit (days)','number'),field('constraints','Other constraints','textarea',false),field('assumptions','Assumptions','textarea'),field('source','Baseline evidence URL','url',false)];
+const actionFields=[field('name','Action name'),field('description','Action and dependencies','textarea'),field('cost','Estimated cost (USD)','number'),field('days','Estimated duration (days)','number'),field('predicted','Predicted metric value','number')];
+const recordFields=[field('name','Title'),field('detail','Details','textarea'),field('status','Status','select',true,recordStatuses),field('owner','Owner or team'),field('next','Next action','textarea',false),field('source','Evidence or engineering URL','url',false),field('scenario','Linked scenario','select',false,[])];
+function edit(title,fields,values,submit,caption=''){
+ form.innerHTML='<h2 id="formTitle">'+e(title)+'</h2>'+(caption?blank(caption):'')+fields.map(f=>{
+  const v=values[f.name]??'', attrs=' name="'+f.name+'" '+(f.required?' required':'');
+  const input=f.kind==='select'?'<select'+attrs+'>'+f.options.map(opt=>{const [id,label]=Array.isArray(opt)?opt:[opt,opt];return '<option value="'+e(id)+'" '+(v===id?'selected':'')+'>'+e(label)+'</option>'}).join('')+'</select>':f.kind==='textarea'?'<textarea'+attrs+'>'+e(v)+'</textarea>':'<input type="'+f.kind+'"'+attrs+(f.kind==='number'?' step="any"':'')+(['budget','deadline','cost','days'].includes(f.name)?' min="0"':'')+' value="'+e(v)+'">';
+  return '<label>'+e(f.label)+input+'</label>';
+ }).join('')+'<div class="actions"><button class="primary" type="submit">Save</button><button type="button" data-cmd="cancel">Cancel</button></div><div role="alert" id="error"></div>';
+ modal.setAttribute('aria-labelledby','formTitle');
+ form.onsubmit=event=>{
+  event.preventDefault();
+  const v=Object.fromEntries(new FormData(form));
+  for(const f of fields){
+   v[f.name]=v[f.name].trim();
+   if((f.required&&!v[f.name])||(f.kind==='url'&&v[f.name]&&!safeUrl(v[f.name]))||(f.kind==='number'&&!Number.isFinite(Number(v[f.name])))){form.querySelector('#error').textContent='Check '+f.label+'. Use an HTTP or HTTPS URL for evidence.';return}
+   if(numberKeys.includes(f.name))v[f.name]=Number(v[f.name]);
+  }
+  try{submit(v);modal.close()}catch(err){form.querySelector('#error').textContent=err.message}
+ };
+ modal.showModal();
+}
+function editScenario(s,clone=false){
+ const defaults=clone?{...s,name:s.name+' (copy)'}:s||{direction:'Higher'};
+ edit(clone?'Reuse as scenario':s?'Edit scenario':'New scenario',clone?[...scenarioFields,field('origin','Data origin','select',true,['Sample simulation','Real operating scenario'])]:scenarioFields,defaults,v=>{
+  if(clone||!s){const {origin,...fields}=v;const copy={...fields,id:uid(),sample:origin==='Sample simulation',actions:clone?s.actions.map(a=>({...a,id:uid()})):[],runs:[]};db.scenarios.push(copy);selected=copy.id}
+  else Object.assign(s,v);
+  page='Scenarios';save('Scenario saved.');
+ },clone?'A copy carries over decision options. Update forecasts and inputs before running it with a new company.':'');
+}
+function editRecord(type,r){
+ const fields=recordFields.map(f=>f.name==='scenario'?{...f,options:[['','None'],...db.scenarios.map(s=>[s.id,s.name])]}:f);
+ edit(r?'Edit record':'Add record',fields,r||{},v=>{
+  if(v.status==='Verified evidence'&&!v.source)throw Error('Add an evidence URL for a verified record.');
+  if(r)Object.assign(r,v);else db.records.push({...v,id:uid(),type});
+  save('Record saved.');
+ });
+}
+function material(s,r){
+ const valid=!r.sample&&(r.result.actual-r.baseline)*(r.direction==='Higher'?1:-1)>0;
+ edit('Create reusable material',[field('kind','Material type','select',true,valid?['Offer','Demo','Report','Sales brief']:['Report']),field('name','Working title'),field('audience','Audience and scope','textarea'),field('next','Next step for the audience','textarea')],{name:r.name},v=>{
+  const body=['# '+v.name,'Audience and scope: '+v.audience,'Outcome classification: '+(r.sample?'Simulated example':'Reviewer-verified real-world result'),'Decision pattern: '+r.name+' — '+r.plan,'Metric: '+r.metric,'Baseline: '+r.baseline,'Forecast: '+r.predicted,'Observed: '+r.result.actual+' on '+r.result.date,'Next step: '+v.next,'Evidence reference is retained in the internal workspace. Confirm release permission before sharing any case details.'].join('\n\n');
+  db.materials.push({...v,id:uid(),body,scenario:s.id,run:r.id});page='Demo library';save('Draft created. Review before sharing.');
+ });
+}
+function handle(cmd,id){
+ const [sid,item]=id.split('/'),s=find(sid),a=s?.actions.find(x=>x.id===item),r=s?.runs.find(x=>x.id===item);
+ switch(cmd){
+ case 'nav':return go(id);
+ case 'scenario':selected=id;return go('Scenarios');
+ case 'new-s':return editScenario();
+ case 'edit-s':return editScenario(s);
+ case 'clone':return editScenario(s,true);
+ case 'new-a':case 'edit-a':return edit(a?'Edit option':'Add option',actionFields,a||{},v=>{if(a)Object.assign(a,v);else s.actions.push({...v,id:uid()});save('Decision option saved.')});
+ case 'start':return edit('Start experiment',[field('plan','Execution and verification plan','textarea')],{plan:a.description},v=>{
+  s.runs.push({id:uid(),action:a.id,name:a.name,predicted:a.predicted,baseline:s.baseline,metric:s.metric,direction:s.direction,assumptions:s.assumptions,constraints:s.constraints,cost:a.cost,days:a.days,budget:s.budget,deadline:s.deadline,plan:v.plan,sample:s.sample});
+  page='Verification';save('Experiment queued. The forecast has been preserved.');
+ },fits(s,a)?'Record how the work will run and how the result will be measured.':'This option exceeds the current limits. Document the approved exception in your plan.');
+ case 'verify':return edit('Record outcome',[field('actual','Observed value ('+r.metric+')','number'),field('date','Measurement date','date'),field('reviewer','Reviewer'),field('notes','Evidence and how it was checked','textarea'),field('source','Evidence URL','url',!r.sample)],{},v=>{r.result=v;save(r.sample?'Simulated outcome recorded.':'Reviewer-verified outcome recorded.')},r.sample?'Sample experiments produce simulated outcomes.':'Check that the link supports the observed value and measurement period.');
+ case 'material':return material(s,r);
+ case 'edit-m':{const m=db.materials.find(x=>x.id===id);return edit('Edit draft',[field('name','Title'),field('body','Draft Markdown','textarea')],m,v=>{Object.assign(m,v);save('Draft saved.')})}
+ case 'download-m':{const m=db.materials.find(x=>x.id===id);return download(m.kind.toLowerCase().replaceAll(' ','-')+'-'+m.id+'.md',m.body,'text/markdown')}
+ case 'new-r':return editRecord(id);
+ case 'edit-r':return editRecord('',db.records.find(x=>x.id===id));
+ case 'export':return download('systemia-internal-ops.json',JSON.stringify(db,null,2),'application/json');
+ case 'import':return upload.click();
+ case 'cancel':return modal.close();
+ }
+}
+function validSnapshot(data){
+ const obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ const txt=(x,keys)=>obj(x)&&keys.every(k=>typeof x[k]==='string');
+ const nums=(x,keys)=>keys.every(k=>Number.isFinite(x[k]));
+ const list=(arr,check)=>Array.isArray(arr)&&arr.every(check)&&new Set(arr.map(v=>v.id)).size===arr.length;
+ const result=(x,sample)=>txt(x,['date','reviewer','notes','source'])&&nums(x,['actual'])&&(sample||safeUrl(x.source));
+ const run=x=>txt(x,['id','name','metric','direction','assumptions','constraints','plan'])&&nums(x,['predicted','baseline'])&&typeof x.sample==='boolean'&&(x.result===undefined||result(x.result,x.sample));
+ const action=x=>txt(x,['id','name','description'])&&nums(x,['cost','days','predicted']);
+ const scenario=x=>txt(x,['id','name','company','problem','metric','direction','assumptions','constraints','source'])&&nums(x,['baseline','budget','deadline'])&&typeof x.sample==='boolean'&&list(x.actions,action)&&list(x.runs,run)&&x.runs.every(r=>r.sample===x.sample);
+ const record=x=>txt(x,['id','type','name','detail','status','owner','next','source','scenario'])&&recordTypes.includes(x.type);
+ const draft=x=>txt(x,['id','name','kind','body','scenario','run']);
+ return obj(data)&&data.version===1&&list(data.scenarios,scenario)&&list(data.records,record)&&list(data.materials,draft);
+}
+document.addEventListener('click',ev=>{const target=ev.target.closest('[data-cmd]');if(target)handle(target.dataset.cmd,target.dataset.id||'')});
+document.addEventListener('change',ev=>{
+ if(ev.target.matches('[data-compare]')){chosen=Array.from(main.querySelectorAll('[data-compare]:checked'),el=>el.dataset.compare);render()}
+});
+upload.addEventListener('change',async()=>{
+ const file=upload.files[0];upload.value='';if(!file)return;
+ try{
+  const data=JSON.parse(await file.text());
+  if(!validSnapshot(data))throw Error('Select a valid Systemia workspace snapshot.');
+  edit('Import snapshot',[field('confirm','Import action','select',true,['Replace current workspace'])],{},()=>{db=data;chosen=null;selected=data.scenarios[0]?.id;page='Overview';save('Workspace imported.')},'Import replaces the current workspace. Export your current records before replacing them.');
+ }catch(err){message=err.message;render()}
+});
+render();
+</script></body></html>
