@@ -6,7 +6,7 @@ import path from 'node:path';
 import os from 'node:os';
 import {readFindMyPartPrivateInquiry,reconcileFindMyPartInquiryOutbox} from '../systemia/mcp/findmypart-public-inquiry.mjs';
 import {prepareFindMyPartQuote} from '../systemia/mcp/findmypart-private-quote.mjs';
-import {reviewPrivateInquiry} from '../systemia/findmypart/private-review-projection.mjs';
+import {reviewPrivateInquiry,clarifyPrivateInquiry} from '../systemia/findmypart/private-review-projection.mjs';
 
 const directory=process.env.EVERCRAFT_FINDMYPART_LEADS_DIR||
  path.join(os.homedir(),'.local','state','evercraft','findmypart-leads');
@@ -61,6 +61,12 @@ async function main(){
   print(reviewPrivateInquiry({storeDir:directory,key,reference}));
   return;
  }
+ if(command==='clarify'){
+  if(!refPattern.test(String(reference||''))||arg3!=='--review-only'||!['unknown','test','real'].includes(arg4)||process.argv.length!==6)throw Error('explicit_provenance_and_review_only_required');
+  checkPrivateDir();
+  print(clarifyPrivateInquiry({storeDir:directory,key,reference,provenance:arg4}));
+  return;
+ }
  if(command==='show'){
   if(!refPattern.test(String(reference||'')))throw Error('valid_reference_required');
   if(arg3!=='--reveal')throw Error('explicit_reveal_flag_required');
@@ -83,7 +89,7 @@ async function main(){
   print(prepareFindMyPartQuote(record,arg3));
   return;
  }
- throw Error('usage: node scripts/findmypart-owner-inbox.mjs list|status|reconcile|review FMP-<id> --review-only|show FMP-<id> --reveal|quote FMP-<id> quick|deep|rescue --reveal');
+ throw Error('usage: node scripts/findmypart-owner-inbox.mjs list|status|reconcile|review FMP-<id> --review-only|clarify FMP-<id> --review-only unknown|test|real|show FMP-<id> --reveal|quote FMP-<id> quick|deep|rescue --reveal');
 }
 main().catch(error=>{
  process.stderr.write('FindMyPart owner inbox: '+String(error?.message||'operation_failed')+'\n');
