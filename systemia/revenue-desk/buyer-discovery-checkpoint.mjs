@@ -6,7 +6,8 @@ import {randomUUID} from 'node:crypto';
 import {runDiscovery,sourceRegistry} from './buyer-discovery-cycle.mjs';
 import {planBuyerResearch} from './buyer-research-plan.mjs';
 const schema='evercraft.kaidance.discovery-checkpoint.v1';
-export async function checkpointCycle({directory,sources=sourceRegistry(),now=new Date()}={}){
+export async function checkpointCycle({directory,sources=sourceRegistry(),now=new Date(),collectorRevision=null}={}){
+ if(collectorRevision!==null&&(typeof collectorRevision!=='string'||! /^[a-f0-9]{40}$/.test(collectorRevision)))throw Error('invalid_collector_revision');
  if(typeof directory!=='string'||!path.isAbsolute(directory))throw Error('absolute_private_directory_required');
  fs.mkdirSync(directory,{recursive:true,mode:0o700});
  const dir=fs.lstatSync(directory);
@@ -28,6 +29,9 @@ export async function checkpointCycle({directory,sources=sourceRegistry(),now=ne
    if(typeof r?.candidate_ref!=='string'||map.has(r.candidate_ref)||r.qualified!==false||r.contact_authorized!==false||r.stage!=='research_required')throw Error('invalid_prior_candidate');
    map.set(r.candidate_ref,r);
   }
+  // Explicit versioned callers reuse a recent same-revision checkpoint inside
+  // the existing lock. Legacy callers preserve their original contract.
+  if(collectorRevision!==null&&prior.receipt?.collector_revision===collectorRevision&&prior.receipt?.schema==='evercraft.kaidance.discovery-checkpoint-receipt.v1'&&prior.receipt.observed_at===prior.last_cycle_at&&prior.receipt.qualified_count===0&&prior.receipt.send_performed===false&&prior.receipt.crm_write_performed===false&&Array.isArray(prior.receipt.sources)&&+now-Date.parse(prior.last_cycle_at)>=0&&+now-Date.parse(prior.last_cycle_at)<55*60000)return {...prior.receipt,reused_current_revision:true};
   const cycle=await runDiscovery({sources,now});
   let added=0,reobserved=0;
   for(const c of cycle.candidates){
@@ -36,7 +40,7 @@ export async function checkpointCycle({directory,sources=sourceRegistry(),now=ne
    map.set(c.candidate_ref,{...c,first_seen_at:old?.first_seen_at??cycle.observed_at,last_seen_at:cycle.observed_at});
   }
   if(map.size>20000)throw Error('checkpoint_capacity_review_required');
-  const receipt={schema:'evercraft.kaidance.discovery-checkpoint-receipt.v1',observed_at:cycle.observed_at,sources:cycle.sources,new_candidates:added,reobserved_candidates:reobserved,retained_candidates:map.size,qualified_count:0,send_performed:false,crm_write_performed:false};
+  const receipt={schema:'evercraft.kaidance.discovery-checkpoint-receipt.v1',observed_at:cycle.observed_at,...(collectorRevision===null?{}:{collector_revision:collectorRevision}),sources:cycle.sources,new_candidates:added,reobserved_candidates:reobserved,retained_candidates:map.size,qualified_count:0,send_performed:false,crm_write_performed:false};
   const next={schema,cycles:prior.cycles+1,last_cycle_at:cycle.observed_at,records:[...map.values()],receipt};
   next.research_plan=planBuyerResearch(next,{now});
   receipt.research_jobs_planned=next.research_plan.jobs.length;

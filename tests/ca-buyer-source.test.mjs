@@ -118,3 +118,20 @@ test('P0 difficult parts sourcing survives original CSV, not ordinary parts supp
  const plan=planBuyerResearch({schema:'evercraft.kaidance.discovery-checkpoint.v1',records:r.candidates},{now});
  assert.equal(plan.jobs.length,1);assert.equal(plan.jobs[0].offer_lane_hint,'research');assert.equal(plan.jobs[0].execution_authorized,false);
 });
+
+test('explicit collector revision refreshes legacy checkpoint once and reuses same revision within cadence',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ca-version-'));
+ let calls=0;
+ const sources=[{key:'ca',enabled:true,collect:async()=>{calls++;return normalizeCanada(csv(row),{now});}}];
+ try{
+  await checkpointCycle({directory:dir,sources,now});
+  const revision='a'.repeat(40);
+  const fresh=await checkpointCycle({directory:dir,sources,now:new Date(+now+1000),collectorRevision:revision});
+  assert.equal(fresh.collector_revision,revision);assert.equal(calls,2);
+  const replay=await checkpointCycle({directory:dir,sources,now:new Date(+now+2000),collectorRevision:revision});
+  assert.equal(replay.reused_current_revision,true);assert.equal(calls,2);
+  const changed=await checkpointCycle({directory:dir,sources,now:new Date(+now+3000),collectorRevision:'b'.repeat(40)});
+  assert.equal(changed.collector_revision,'b'.repeat(40));assert.equal(calls,3);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(dir,'checkpoint.json'),'utf8')).cycles,3);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
