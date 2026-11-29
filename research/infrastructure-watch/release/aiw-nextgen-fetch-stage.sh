@@ -21,7 +21,7 @@ EXPORTER="$INPUT/aiw_public_beta_bundle.py"
 STAGER="$INPUT/aiw-nextgen-offline-stage.py"
 
 echo "=== NEXTGEN OWNED STAGING, NO PUBLIC CUTOVER ==="
-for tool in git python3 sha256sum df; do
+for tool in git python3 sha256sum df cmp; do
   command -v "$tool" >/dev/null || { echo "STOP: missing $tool" >&2; exit 1; }
 done
 test -d "$HOME" && test ! -L "$HOME"
@@ -57,15 +57,25 @@ fetch_one() {
   if [[ -e "$stored" || -L "$stored" ]]; then
     test -f "$stored" && test ! -L "$stored" ||
       { echo "STOP: unsafe previously saved input $stored" >&2; exit 1; }
-    return 0
   fi
-  git -C "$GIT" fetch --no-tags --depth=1 "$REMOTE" "$pin"
-  [[ "$(git -C "$GIT" rev-parse FETCH_HEAD)" == "$pin" ]] ||
-    { echo "STOP: pin mismatch" >&2; exit 1; }
+  if ! git -C "$GIT" cat-file -e "$pin^{commit}" 2>/dev/null; then
+    git -C "$GIT" fetch --no-tags --depth=1 "$REMOTE" "$pin"
+    [[ "$(git -C "$GIT" rev-parse FETCH_HEAD)" == "$pin" ]] ||
+      { echo "STOP: fetched commit pin mismatch" >&2; exit 1; }
+  fi
   tmp="$(mktemp "$INPUT/.aiw-input.XXXXXXXX")"
   git -C "$GIT" show "$pin:$source" > "$tmp"
   test -s "$tmp"
-  mv -n -- "$tmp" "$stored"
+  if [[ -e "$stored" ]]; then
+    if ! cmp -s "$tmp" "$stored"; then
+      rm -f -- "$tmp"
+      echo "STOP: locally saved input differs from pinned GitHub source: $stored" >&2
+      exit 1
+    fi
+    rm -f -- "$tmp"
+  else
+    mv -- "$tmp" "$stored"
+  fi
 }
 
 echo "=== RESOLVE PINNED GITHUB PUBLIC-SAFE INPUTS ==="
