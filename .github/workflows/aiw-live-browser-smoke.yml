@@ -17,6 +17,8 @@ concurrency:
 jobs:
   outside-in-browser:
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.57.0-noble
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
@@ -32,7 +34,8 @@ jobs:
             "$RUNNER_TEMP/aiw-browser-qa/live.cjs"
           cd "$RUNNER_TEMP/aiw-browser-qa"
           npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.57.0
-          npx playwright install --with-deps chromium webkit
+          # Chromium and WebKit are already installed inside the pinned
+          # Playwright Ubuntu 24.04 test image.
       - name: Prove public map actually works in desktop and mobile browser
         shell: bash
         run: |
