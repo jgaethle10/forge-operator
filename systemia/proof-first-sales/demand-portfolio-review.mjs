@@ -33,6 +33,12 @@ export function deriveDemandScopeHypotheses(raw,{portfolio,painIndex,now=new Dat
     !allowed.has(raw?.source_kind)||!ref||ref.length>2048||!refs.includes(ref)||
     demand.length<12||demand.length>8000||raw.opted_out===true||
     raw.unfulfilled_commitment===true||Number(raw.unanswered_outbound)>=2) return [];
+ return lookupReportedProblem(demand,{portfolio,painIndex,evidenceRef:ref});
+}
+// Lookup only. Unlike deriveDemandScopeHypotheses, this makes NO claim of
+// original demand, source freshness, buyer permission or contact history.
+export function lookupReportedProblem(demand,{portfolio,painIndex,evidenceRef:ref}={}){
+ if(typeof demand!=='string'||demand.length<12||demand.length>8000||typeof ref!=='string'||!ref||ref.length>2048)return [];
  if(portfolio?.schema!=='evercraft.saban.scoped-portfolio-review.v1'||portfolio.review_only!==true||
     !Array.isArray(portfolio.candidates)||!Array.isArray(painIndex?.entries)) return [];
  const candidates=new Map(), duplicate=new Set();
