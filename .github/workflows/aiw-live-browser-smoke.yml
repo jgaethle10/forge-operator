@@ -1,0 +1,49 @@
+name: AIW public interactive browser smoke
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/aiw-live-browser-smoke.yml'
+      - 'research/infrastructure-watch/tests/aiw-live-browser-smoke.cjs'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: aiw-live-browser-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  outside-in-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install isolated browser QA runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/aiw-browser-qa"
+          cp research/infrastructure-watch/tests/aiw-live-browser-smoke.cjs \
+            "$RUNNER_TEMP/aiw-browser-qa/live.cjs"
+          cd "$RUNNER_TEMP/aiw-browser-qa"
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.57.0
+          npx playwright install --with-deps chromium webkit
+      - name: Prove public map actually works in desktop and mobile browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/aiw-browser-qa"
+          AIW_QA_OUT="$RUNNER_TEMP/aiw-qa-screenshots" node live.cjs
+      - name: Preserve browser failures and screenshots for evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aiw-live-browser-qa
+          path: ${{ runner.temp }}/aiw-qa-screenshots/
+          if-no-files-found: warn
+          retention-days: 5
