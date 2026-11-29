@@ -103,6 +103,7 @@ test('repair shop customer gets exact owned non-payment intake from match, list 
  function check(x){
   assert.equal(x.human_offer_url,null);
   assert.equal(x.buyer_checkout_available,false);
+  assert.ok(x.human_sales_inquiry, x.public_id+' missing inquiry');
   assert.equal(x.human_sales_inquiry.url,'https://fabric.systemiacommandcenters.com/findmypart/#request');
   assert.equal(x.human_sales_inquiry.order_created,false);
   assert.equal(x.human_sales_inquiry.payment_verified,false);
@@ -116,4 +117,21 @@ test('repair shop customer gets exact owned non-payment intake from match, list 
  assert.ok(matched.every(x=>x.human_offer_url===null&&x.buyer_checkout_available===false));
  assert.equal((await run('rivet-site-underwriting-v1')).human_sales_inquiry,null);
  assert.equal((await run('audit-center-website-audit-machine-v1')).human_sales_inquiry,null);
+});
+
+test('Part Passport stays free and only exact current capability-state pairs receive inquiry navigation',async()=>{
+ const passport=byId('findmypart-part-passport-v1');
+ assert.equal(passport.commercial_state,'free');
+ assert.equal(passport.entry_paid_offer,null);
+ const detail=await run(passport.public_id);
+ assert.match(detail.human_sales_inquiry.purpose,/Part Passport remains free/);
+ for(const id of ['findmypart-repair-shop-desk-v1','findmypart-paid-hunt-v1','findmypart-part-passport-v1']){
+  for(const commercial_state of ['retired','held','unavailable']){
+   const fixture={...byId(id),commercial_state};
+   const rpc=await executeFabricDirectoryRpc({jsonrpc:'2.0',id:92,method:'tools/call',
+    params:{name:'get_evercraft_connection_options',arguments:{public_id:id}}},[fixture]);
+   assert.equal(rpc.result.structuredContent.human_sales_inquiry,null,id+':'+commercial_state);
+   assert.equal(rpc.result.structuredContent.buyer_checkout_available,false);
+  }
+ }
 });

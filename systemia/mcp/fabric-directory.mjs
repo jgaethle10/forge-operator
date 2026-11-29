@@ -654,15 +654,21 @@ const historicalCheckoutEvidence=Object.freeze({
 
 // Public MCP navigation is not a purchase path. Use the previously observed
 // owned FindMyPart intake, not a legacy checkout or invented shop subscription.
-const FINDMYPART_INQUIRY_IDS=new Set([
- 'findmypart-repair-shop-desk-v1','findmypart-paid-hunt-v1','findmypart-part-passport-v1'
+// Exact capability/state pairs preserve the free Part Passport workflow;
+// its optional inquiry is a separate sourcing review, never a paid upgrade.
+const FINDMYPART_INQUIRY_STATES=new Map([
+ ['findmypart-repair-shop-desk-v1','verification_required'],
+ ['findmypart-paid-hunt-v1','sell_now'],
+ ['findmypart-part-passport-v1','free']
 ]);
 function publicBuyerProjection(capability){
- const eligible=FINDMYPART_INQUIRY_IDS.has(capability.public_id)&&
-  ['verification_required','sell_now','discovery_only'].includes(capability.commercial_state);
+ const eligible=FINDMYPART_INQUIRY_STATES.has(capability.public_id)&&
+  FINDMYPART_INQUIRY_STATES.get(capability.public_id)===capability.commercial_state;
  const inquiry=eligible?{
   url:'https://fabric.systemiacommandcenters.com/findmypart/#request',
-  purpose:'Request a part sourcing review; no payment required to inquire.',
+  purpose:capability.public_id==='findmypart-part-passport-v1'
+   ?'Optional separate sourcing inquiry; Part Passport remains free.'
+   :'Request a part sourcing review; no payment required to inquire.',
   evidence:'owned_intake_readiness_observed_2026-11-26_pacific',
   current_availability:'not_rechecked_by_this_call',
   customer_submission_required:true,order_created:false,payment_verified:false,
