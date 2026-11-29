@@ -53,7 +53,7 @@ jobs:
         run: |
           node --import tsx --test systemia/media-studio/phenomenon-renderer.test.ts
           npm run proof:worldstate-phenomenon
-          node --test systemia/media-studio/local-resilience-model.test.mjs
+          node --test systemia/media-studio/local-resilience-model.test.mjs systemia/media-studio/local-resilience-town-scenario.test.mjs
 
       - name: Compile bounded phenomenon canary
         run: |
