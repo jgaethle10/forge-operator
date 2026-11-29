@@ -97,6 +97,7 @@ export function reviewCheckpoint(checkpoint,{portfolio,painIndex,now=new Date()}
    return {prospect_key:r.prospect_key,deadline_at:deadlines.get(r.prospect_key).at,
    deadline_evidence:deadlines.get(r.prospect_key),
    state:hypotheses.length?'review_original_notice_and_scope':'research_only',hypotheses,
+   parts_source_clue:signal.prospect_key.startsWith('ca:')&&checkpoint.records.some(c=>c.candidate_ref===signal.prospect_key&&c.suggested_lane==='parts-research')&&Boolean(e),
    buyer:r.qualification?.business??null,source_ref:r.qualification?.evidence_refs?.[0]??null,
    required_review:['original_notice_and_amendments','buyer_eligibility','exact_scope_and_capacity','payment_terms','approved_response_channel','interaction_history'],
    contact_authorized:false,checkout_authorized:false,paid_order_confirmed:false};});

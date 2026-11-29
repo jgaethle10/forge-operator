@@ -8,7 +8,7 @@ import {readPrivateCheckpoint,projectRevenuePulse} from './kaidance-revenue-puls
 import {readCapturedScope,retainCapturedScope} from './captured-scope-review.mjs';
 import {advanceRevenueResearch} from './revenue-research-bridge.mjs';
 import {buildScopedPortfolio} from '../saban/revenue-swarm.mjs';
-const SCOUT_PIN='ef730bfdbbc84c49e1864068519d835ea77efe86';
+const SCOUT_PIN='ee76fd832b07714310299a6b8a482e94c2747d56';
 const root=fileURLToPath(new URL('../../',import.meta.url));
 export function checkpointRefreshDecision(checkpoint,now=new Date()){
  const stamp=Date.parse(checkpoint?.last_cycle_at);

@@ -7,7 +7,7 @@ const safeRow=r=>r?.lane_key==='revenue'&&/^commercial-demand:[a-f0-9]{24}$/.tes
  ['capture_original_notice_and_extract_scope','verify_original_demand_and_prepare_scoped_offer'].includes(r.action)&&
  r.execution_authorized===false&&r.outreach_authorized===false&&r.application_authorized===false&&r.payment_verified===false&&
  r.original_deadline_verified===false&&r.authority==='systemia_operator_review_required';
-const lanes={'media':'commercial-media','commercial-media':'commercial-media','software':'software','research':'research','ev-planning':'ev-planning'};
+const lanes={'media':'commercial-media','commercial-media':'commercial-media','software':'software','research':'research','parts-research':'research','ev-planning':'ev-planning'};
 export async function advanceRevenueResearch({checkpoint,portfolio,painIndex,directory,plan,run,browse,now=new Date(),limit=3}={}){
  if(!Number.isFinite(+now)||!Number.isInteger(limit)||limit<1||limit>3||typeof plan!=='function'||typeof run!=='function'||typeof browse!=='function')throw Error('invalid_research_bridge');
  const flags={outreach_sent:false,application_submitted:false,payment_verified:false};

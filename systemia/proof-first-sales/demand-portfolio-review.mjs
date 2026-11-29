@@ -4,7 +4,7 @@ const STOP = new Set('a an the i my our we you your for and or to of in on with 
 const ALIASES = Object.freeze({
  'audit-center-website-audit-machine-v1':['shopify seo','technical seo','search visibility','search engine optimization','website conversion'],
  'website-launch-service-v1':['website redevelopment','website redesign','website migration','website rebuild','rebuild a website','rebuild the existing website'],
- 'findmypart-paid-hunt-v1':['discontinued replacement part','obsolete replacement component','hard to find replacement part'],
+ 'findmypart-paid-hunt-v1':['discontinued replacement part','obsolete replacement component','hard to find replacement part','discontinued replacement parts','obsolete replacement parts','hard to source replacement parts','parts sourcing services','parts remanufacturing','remanufacturing of replacement parts'],
  'findmypart-part-passport-v1':['unknown part identification','identify broken component'],
  'findmypart-repair-shop-desk-v1':['repair shop parts sourcing','recurring parts sourcing'],
  'fallen-studios-founding-commercial-v1':['short form video editing','social media commercial','promotional video production']

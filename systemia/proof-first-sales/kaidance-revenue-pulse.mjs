@@ -24,14 +24,14 @@ export function projectRevenuePulse({checkpoint,portfolio,painIndex,now=new Date
  const report=reviewCheckpoint(checkpoint,{portfolio,painIndex,now});
  const research=report.rows.filter(r=>r.contact_authorized===false&&r.deadline_evidence?.original_deadline_verified===false);
  // FindMyPart stays first when a real source has a matching capability.
- const first=r=>r.hypotheses.some(h=>h.key.startsWith('findmypart-'))?0:1;
+ const first=r=>r.parts_source_clue===true||r.hypotheses.some(h=>h.key.startsWith('findmypart-'))?0:1;
  research.sort((a,b)=>first(a)-first(b)||Number(!a.hypotheses.length)-Number(!b.hypotheses.length)||Date.parse(a.deadline_at)-Date.parse(b.deadline_at)||a.prospect_key.localeCompare(b.prospect_key));
  const candidates=research.slice(0,12).map(r=>({
   work_key:'commercial-demand:'+hash(r.prospect_key).slice(0,24),
   lane_key:'revenue',priority:2,action:r.hypotheses.length?'verify_original_demand_and_prepare_scoped_offer':'capture_original_notice_and_extract_scope',
   evidence_ref:r.source_ref,deadline:r.deadline_at,
   deadline_basis:r.deadline_evidence.basis,original_deadline_verified:false,
-  offer_keys:r.hypotheses.map(h=>h.key),findmypart_priority:first(r)===0,
+  offer_keys:r.hypotheses.map(h=>h.key),findmypart_priority:first(r)===0,parts_source_clue:r.parts_source_clue===true,
   authority:'systemia_operator_review_required',execution_authorized:false,
   outreach_authorized:false,application_authorized:false,payment_verified:false
  }));

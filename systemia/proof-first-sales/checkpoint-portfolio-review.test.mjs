@@ -69,3 +69,13 @@ test('description-only exact match, integrity hold, legacy compatibility and no 
  x.source_evidence.en='tampered';
  const held=reviewCheckpoint(p,ctx);assert.equal(held.counts.held,1);assert.equal(held.hold_reasons.description_evidence_held,1);assert.equal(held.counts.matched,0);
 });
+
+test('P0 parts source evidence can reach existing original-notice research without a payment claim',()=>{
+ const x={...c,candidate_ref:'ca:'+'b'.repeat(40),source_url:'https://canadabuys.canada.ca/en/tender-opportunities/tender-notice/parts-fixture',title:'Industrial equipment repair',suggested_lane:'parts-research'};
+ x.source_evidence=makeCanadaEvidence(x,'Contractor must source discontinued replacement parts for existing equipment.','');
+ const p={...cp,receipt:{...cp.receipt,sources:[{source:'ca',state:'observed'},{source:'uk',state:'observed'}]},records:[c,x]};
+ const r=projectRevenuePulse({checkpoint:p,...ctx});
+ assert.equal(r.candidates.length,2);assert.equal(r.candidates[0].findmypart_priority,true);
+ assert.equal(r.candidates[0].parts_source_clue,true);assert.equal(r.candidates[0].outreach_authorized,false);
+ assert.equal(r.candidates[0].payment_verified,false);
+});
