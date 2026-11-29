@@ -52,7 +52,7 @@ export function reviewCheckpoint(checkpoint,{portfolio,painIndex,now=new Date()}
     !Array.isArray(checkpoint.receipt.sources))throw Error('invalid_or_stale_checkpoint');
  const observed=new Set(checkpoint.receipt.sources.filter(s=>s.state==='observed').map(s=>s.source));
  const counts={records_seen:checkpoint.records.length,held:0,eligible:0,processed:0,matched:0,description_evidence_records:0,description_matches:0};
- const signals=[],seen=new Set(),holdReasons={},deadlines=new Map(),descriptions=new Map();
+ const signals=[],seen=new Set(),holdReasons={},deadlines=new Map(),descriptions=new Map(),partsClues=new Set();
  for(const c of checkpoint.records){
    if(typeof c?.candidate_ref!=='string'||seen.has(c.candidate_ref))throw Error('duplicate_or_invalid_checkpoint_identity');
    seen.add(c.candidate_ref);
@@ -70,7 +70,7 @@ export function reviewCheckpoint(checkpoint,{portfolio,painIndex,now=new Date()}
    signals.push({prospect_key:c.candidate_ref,business:c.buyer,source_kind:'public_hiring',
       observed_at:c.last_seen_at,deadline_at:deadline.at,evidence_refs:[c.source_url],
       demand_evidence_ref:c.source_url,demand_text:c.title});
-   if(description){descriptions.set(c.candidate_ref,description);counts.description_evidence_records++;}
+   if(description){descriptions.set(c.candidate_ref,description);counts.description_evidence_records++;if(c.candidate_ref.startsWith('ca:')&&c.suggested_lane==='parts-research')partsClues.add(c.candidate_ref);}
    deadlines.set(c.candidate_ref,{...deadline,raw:c.deadline,original_deadline_verified:false});
  }
  signals.sort((a,b)=>Date.parse(a.deadline_at)-Date.parse(b.deadline_at)||a.prospect_key.localeCompare(b.prospect_key));
@@ -97,11 +97,12 @@ export function reviewCheckpoint(checkpoint,{portfolio,painIndex,now=new Date()}
    return {prospect_key:r.prospect_key,deadline_at:deadlines.get(r.prospect_key).at,
    deadline_evidence:deadlines.get(r.prospect_key),
    state:hypotheses.length?'review_original_notice_and_scope':'research_only',hypotheses,
-   parts_source_clue:signal.prospect_key.startsWith('ca:')&&checkpoint.records.some(c=>c.candidate_ref===signal.prospect_key&&c.suggested_lane==='parts-research')&&Boolean(e),
+   parts_source_clue:partsClues.has(r.prospect_key),
    buyer:r.qualification?.business??null,source_ref:r.qualification?.evidence_refs?.[0]??null,
    required_review:['original_notice_and_amendments','buyer_eligibility','exact_scope_and_capacity','payment_terms','approved_response_channel','interaction_history'],
    contact_authorized:false,checkout_authorized:false,paid_order_confirmed:false};});
  counts.matched=rows.filter(r=>r.hypotheses.length>0).length;
+ counts.parts_source_clues=rows.filter(r=>r.parts_source_clue).length;
  return {schema:'evercraft.systemia.checkpoint-portfolio-review.v1',observed_at:now.toISOString(),counts,
     sources:checkpoint.receipt.sources.map(s=>({source:s.source,state:s.state,candidates:s.candidates,coverage_complete:s.coverage_complete===true})),
     hold_reasons:holdReasons,coverage_complete:false,review_only:true,external_effects_authorized:false,rows};

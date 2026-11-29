@@ -36,7 +36,7 @@ export function projectRevenuePulse({checkpoint,portfolio,painIndex,now=new Date
   outreach_authorized:false,application_authorized:false,payment_verified:false
  }));
  return {summary:{state:'checkpoint_reconciled',source_observed_at:checkpoint.last_cycle_at,
-  ...report.counts,queued:candidates.length,hold_reasons:report.hold_reasons,
+  ...report.counts,queued:candidates.length,queued_parts_clues:candidates.filter(x=>x.parts_source_clue).length,queued_findmypart_priority:candidates.filter(x=>x.findmypart_priority).length,hold_reasons:report.hold_reasons,
   coverage_complete:false,send_authority:false,payment_verified:false},candidates};
 }
 export function runRevenuePulse({enabled=false,directory='',root,now=new Date()}={}){
