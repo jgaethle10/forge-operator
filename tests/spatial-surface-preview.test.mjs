@@ -27,3 +27,16 @@ test('malformed coordinate, duplicate voxel and authority escalation rejected',(
 test('sparse points never produce artificial faces',()=>{
  const r=buildSurfacePreview(review([point(0,0),point(2,0),point(0,2),point(2,2)]));assert.equal(r.triangleCount,0);
 });
+
+import {fuseMetricPacket} from '../public/worlds/perception-lab/metric-fusion-bridge.mjs';
+test('surface preview consumes existing validated metric fusion output',()=>{
+ const points=grid().map(p=>p.positionM);
+ const moving=points.map(([x,y,z])=>[x-.1,y,z]);
+ const fit=Array.from({length:27},(_,i)=>i),check=Array.from({length:9},(_,i)=>27+i);
+ const deny={poseVerified:false,sourceMediaVerified:false,metricAccuracyVerified:false,persistenceAuthorized:false,reviewRequired:true};
+ const k={fx:300,fy:300,cx:319.5,cy:239.5,depthKind:'metric_camera_z',poseVerified:false};
+ const packet={schema:'evercraft.spatial-perception.metric-fusion-input.v1',evidenceKind:'synthetic',imageShape:[480,640],pixelSha256:['a'.repeat(64),'b'.repeat(64)],depthArraySha256:['c'.repeat(64),'d'.repeat(64)],depthDtypes:['float32','float32'],intrinsics:[k,k],matchCount:36,matchIndices:[...fit,...check],referencePointsM:points,movingPointsM:moving,...deny,
+ registration:{schema:'evercraft.spatial-perception.metric-consensus-preview.v1',pose:{rotation:[[1,0,0],[0,1,0],[0,0,1]],translationM:[.1,0,0]},fitIndices:fit,checkIndices:check,fitInlierIndices:fit,checkInlierIndices:check,checkResidualsM:check.map(()=>0),checkInlierRmseM:0,toleranceM:.025,...deny}};
+ const r=buildSurfacePreview(fuseMetricPacket(packet));assert.equal(r.triangleCount,50);
+ assert.equal(r.metricAccuracyVerified,false);
+});
