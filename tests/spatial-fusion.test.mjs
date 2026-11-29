@@ -31,3 +31,40 @@ test('separate observed regions remain separate and are not invented',()=>{
  const r=fuseSpatialViews([a,other]);assert.equal(r.pointCount,3);assert.equal(r.multiViewVoxelCount,0);
  assert.ok(r.points.every(p=>p.supportViews===1));
 });
+
+import {estimateRelativePose} from '../public/worlds/perception-lab/spatial-registration.mjs';
+import {registerAndFuseViews} from '../public/worlds/perception-lab/spatial-registered-fusion.mjs';
+const scenePoints=[[.225,.325,2.025],[1.225,.325,2.025],[.225,1.325,2.025],[.425,.725,3.025],[1.125,.925,2.725],[.725,.125,3.425]];
+function registrationFixture(){
+ const c=Math.cos(.4),s=Math.sin(.4),t=[.5,-.2,.3];
+ const moved=scenePoints.map(p=>{const x=p[0]-t[0],y=p[1]-t[1];return [c*x+s*y,-s*x+c*y,p[2]-t[2]]});
+ const v=(id,points)=>({schema:'evercraft.spatial-perception.unposed-points.v1',id,depthKind:'metric_camera_z',coordinateFrame:'camera_x_right_y_up_z_forward',evidenceKind:'synthetic',sourceSha256:null,points,georegistered:false,poseVerified:false,persistenceAuthorized:false});
+ const pairs=scenePoints.map((referenceM,i)=>({id:'p'+i,referenceM,movingM:moved[i]}));
+ return {input:{reference:v('ref',scenePoints),moving:v('move',moved),anchorPairs:[[0,0],[1,1],[2,2]],checkPairs:[[3,3],[4,4],[5,5]]},poseInput:{anchors:pairs.slice(0,3),checks:pairs.slice(3),evidenceKind:'synthetic'},t};
+}
+test('registration recovers known rigid transform with disjoint check points',()=>{
+ const {poseInput,t}=registrationFixture();const r=estimateRelativePose(poseInput);
+ assert.ok(r.maxCheckResidualM<1e-10);
+ assert.ok(r.pose.translationM.every((x,i)=>Math.abs(x-t[i])<1e-10));
+ assert.equal(r.poseVerified,false);assert.equal(r.correspondenceIdentityVerified,false);
+});
+test('registration rejects mismatches, degenerate anchors and reused evidence',()=>{
+ const {poseInput:p}=registrationFixture();
+ assert.throws(()=>estimateRelativePose({...p,checks:[...p.checks.slice(0,2),{...p.checks[2],movingM:[1,2,3]}]}),/residual_limit/);
+ assert.throws(()=>estimateRelativePose({...p,anchors:[p.anchors[0],p.anchors[1],{...p.anchors[2],referenceM:[2.225,.325,2.025]}]}),/degenerate_anchors/);
+ assert.throws(()=>estimateRelativePose({...p,checks:[p.anchors[0],...p.checks.slice(1)]}),/invalid_pair/);
+ assert.throws(()=>estimateRelativePose({...p,checks:p.checks.map(x=>({...x,referenceM:[x.referenceM[0],x.referenceM[1],2.025],movingM:[x.movingM[0],x.movingM[1],1.725]}))}),/check_3d_coverage/);
+});
+test('registered fusion binds matches to source points and reuses existing fusion',()=>{
+ const {input}=registrationFixture();const before=JSON.stringify(input);const r=registerAndFuseViews(input);
+ assert.equal(r.fusion.inputCount,12);assert.equal(r.fusion.pointCount,6);assert.equal(r.fusion.multiViewVoxelCount,6);
+ assert.equal(r.geometryReconstructed,false);assert.equal(r.persistenceAuthorized,false);assert.equal(r.collisionAuthority,false);
+ assert.equal(JSON.stringify(input),before);
+});
+test('registered fusion refuses anchor reuse, mismatched index and supplied authority',()=>{
+ const {input}=registrationFixture();
+ assert.throws(()=>registerAndFuseViews({...input,checkPairs:[[0,0],[4,4],[5,5]]}),/pair_index/);
+ assert.throws(()=>registerAndFuseViews({...input,checkPairs:[[3,3],[4,4],[5,4]]}),/pair_index/);
+ assert.throws(()=>registerAndFuseViews({...input,moving:{...input.moving,pose:{}}}),/view_contract/);
+ assert.throws(()=>registerAndFuseViews({...input,moving:{...input.moving,depthKind:'relative'}}),/view_contract/);
+});
