@@ -5,6 +5,7 @@ import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {execFileSync} from 'node:child_process';
 import {readPrivateCheckpoint,projectRevenuePulse} from './kaidance-revenue-pulse.mjs';
+import {readCapturedScope} from './captured-scope-review.mjs';
 import {advanceRevenueResearch} from './revenue-research-bridge.mjs';
 import {buildScopedPortfolio} from '../saban/revenue-swarm.mjs';
 const SCOUT_PIN='bd0e7da3cb56bbbaa444b9b6f1a5110dacab2490';
@@ -70,6 +71,21 @@ async function main(){
   console.log(JSON.stringify({phase:'research',state:result.state,attempted:result.attempted,captured:result.captured,
    reused:result.reused,held:result.held,browser_calls:result.browser_calls,outcomes:result.rows?.map(r=>r.state)??[],
    outreach_sent:false,payment_verified:false,production_modified:false}));
+  const scope={reviewed:0,matched:0,held:0,scope_windows:0,offer_keys:[]};
+  const keys=new Set();
+  for(const row of result.rows||[]){
+   if(row.state!=='captured_requires_scope_review')continue;
+   try{
+    const review=readCapturedScope({directory:path.join(runRoot,'research'),row,portfolio,painIndex});
+    scope.reviewed++;
+    scope.scope_windows+=review.scope_windows;
+    if(review.hypotheses.length)scope.matched++;
+    for(const h of review.hypotheses)keys.add(h.key);
+   }catch{scope.held++;}
+  }
+  scope.offer_keys=[...keys].sort();
+  console.log(JSON.stringify({phase:'captured_scope',...scope,
+   qualified_buyers:0,contact_authorized:false,payment_verified:false,production_modified:false}));
  }finally{if(runtime)await runtime.close();}
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
