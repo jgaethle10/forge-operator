@@ -18,10 +18,6 @@ export function projectCustomerActions(packets,{now=new Date()}={}){
   for(const x of p.rows){
    if(!safe(x)||!id(x.message_id)||!id(x.thread_id)||x.evidence_ref!=='gmail-message:'+x.message_id||typeof x.recipient!=='string'||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.recipient)||!fresh(x.observed_at,now,14*86400000)||typeof x.excerpt!=='string'||x.excerpt.length>4000||hash(x.excerpt)!==x.excerpt_sha256||!Array.isArray(x.hypotheses)||x.hypotheses.length>3||!['suppression_review','current_request_review','relationship_review'].includes(x.state)){rejected++;continue;}
    const recipient=x.recipient.toLowerCase();
-   const classification=classifyBuyerText({text:x.excerpt,sender:recipient});
-   if(['employment_or_job_notification','bulk_or_list_notification'].includes(classification)){excluded.add(x.message_id);continue;}
-   if(x.state==='current_request_review'&&classification!=='buyer_request_clue'){excluded.add(x.message_id);continue;}
-   if(x.state==='suppression_review')suppressed.add(recipient);
    const old=rows.get(x.message_id);
    if(old){
     if(old.thread_id!==x.thread_id||old.recipient!==recipient||old.excerpt_sha256!==x.excerpt_sha256||old.state!==x.state)conflicts.add(x.message_id);
@@ -29,6 +25,10 @@ export function projectCustomerActions(packets,{now=new Date()}={}){
     continue;
    }
    rows.set(x.message_id,{...x,recipient});
+   const classification=classifyBuyerText({text:x.excerpt,sender:recipient});
+   if(['employment_or_job_notification','bulk_or_list_notification'].includes(classification)){excluded.add(x.message_id);continue;}
+   if(x.state==='current_request_review'&&classification!=='buyer_request_clue'){excluded.add(x.message_id);continue;}
+   if(x.state==='suppression_review')suppressed.add(recipient);
   }
  }
  const latest=new Map();
@@ -39,7 +39,7 @@ export function projectCustomerActions(packets,{now=new Date()}={}){
  }
  const actions=[];
  for(const x of latest.values()){
-  if(conflicts.has(x.message_id))continue;
+  if(conflicts.has(x.message_id)||excluded.has(x.message_id))continue;
   const hold=suppressed.has(x.recipient);
   if(x.state==='relationship_review'&&!hold)continue;
   const state=hold?'suppression_review':x.hypotheses.length?'verify_scope_and_prepare_offer':'interpret_unmatched_current_request';
