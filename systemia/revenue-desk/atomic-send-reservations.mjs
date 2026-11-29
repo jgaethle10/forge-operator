@@ -195,3 +195,52 @@ export function inspectReservations({stateDir}={}){
   confirmed:data.filter(x=>x.provider_confirmed).length,
   send_performed:false,identifiers_exported:false};
 }
+
+/** Owner-private, suspension-only queue review. It is intentionally not a
+ * release, cancellation, provider queue enumeration, or dispatch operation.
+ * A missing reservation file is UNKNOWN, never an empty verified queue.
+ * The returned opaque IDs stay in the owner-private runtime. */
+export function reviewSuspendedReservations({stateDir,ledger}={}){
+ if(!(ledger instanceof EvercraftInteractionLedger))throw Error('owned_interaction_ledger_required');
+ if(!stateDir||!path.isAbsolute(stateDir)||!fs.existsSync(stateDir))
+  throw Error('existing_private_reservation_directory_required');
+ const dir=privateDir(stateDir),lock=path.join(dir,'.reservation-lock');
+ const held=(reason)=>({schema:'evercraft.systemia.suspended-reservation-review.v1',
+  state:'coverage_unknown',reason,reservations_reviewed:null,cancellation_candidates:null,
+  provider_queue_coverage:false,provider_cancellations_performed:0,
+  dispatch_authorized:false,send_performed:false,rows:[]});
+ try{fs.mkdirSync(lock,{mode:0o700});}
+ catch(e){if(e.code==='EEXIST')return held('reservation_lock_busy_or_stale');throw e;}
+ try{
+  if(!fs.existsSync(path.join(dir,'reservation-events.jsonl')))
+   return held('reservation_journal_missing');
+  const entries=readRecords(dir);
+  const seen=new Set();
+  const rows=[];
+  for(const row of entries){
+   if(seen.has(row.reservation_id))throw Error('duplicate_reservation_identity');
+   seen.add(row.reservation_id);
+   const reasons=['founder_outbound_suspension'];
+   try{
+    const input={subject_ref:row.ledger_subject_ref,actor_ref:row.actor_ref,
+     channel:'email',content_fingerprint:row.message_fingerprint};
+    // Preserve the original cold-outreach 72-hour cooldown; the generic
+    // ledger recheck has a shorter default and cannot replace this check.
+    const relationship=ledger.preflightContact({...input,minimum_cooldown_minutes:72*60});
+    const permit=ledger.recheckContactBeforeDispatch({...input,permit_id:row.passport_permit_id});
+    reasons.push(...relationship.reasons,...permit.reasons);
+   }catch{reasons.push('current_contact_authority_unverified');}
+   rows.push({reservation_id:row.reservation_id,state:'quarantine_review_required',
+    reasons:[...new Set(reasons)],dispatch_authorized:false,
+    provider_cancellation_verified:false});
+  }
+  const reasonCounts={};
+  for(const row of rows)for(const reason of row.reasons)
+   reasonCounts[reason]=(reasonCounts[reason]||0)+1;
+  return {schema:'evercraft.systemia.suspended-reservation-review.v1',
+   state:'local_reservations_reviewed_outbound_held',observed_at:new Date().toISOString(),
+   reservations_reviewed:rows.length,cancellation_candidates:rows.length,
+   reason_counts:reasonCounts,provider_queue_coverage:false,
+   provider_cancellations_performed:0,dispatch_authorized:false,send_performed:false,rows};
+ }finally{fs.rmdirSync(lock);}
+}
