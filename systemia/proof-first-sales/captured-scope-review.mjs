@@ -69,7 +69,7 @@ export function reviewCapturedScope({raw,goal,goalKey,source,deadline,deadlineRe
   }
  }
  return {schema:'evercraft.systemia.captured-scope-review.v1',capture_ref:ref,source_url:source,
-  observed_at:now.toISOString(),captured_at:capture.captured_at,deadline_at:deadline,deadline_review_required:deadlineReviewRequired,goal_key:goalKey,scope_windows:windows.length,
+  observed_at:now.toISOString(),captured_at:capture.captured_at,deadline_at:deadline,...(deadlineReviewRequired?{deadline_review_required:true}:{}),goal_key:goalKey,scope_windows:windows.length,
   hypotheses:[...candidates.values()].sort((a,b)=>b.match_score-a.match_score||a.key.localeCompare(b.key)).slice(0,3),
   coverage_complete:false,original_deadline_verified:false,buyer_verified:false,qualified:false,
   contact_authorized:false,execution_authorized:false,send_performed:false,payment_verified:false};
