@@ -57,3 +57,30 @@ The accompanying \`shadow-delegated-sales-reconciliation.test.mjs\` runs twelve 
 The Saban multiplier workflow now runs **both** evidence test files; the exact PR-head Actions result remains the verification gate. No production runtime integration, invoice, customer deliverable, or external network claim follows from these fixtures.
 
 Limitations: the expected hashes must be frozen by an authorized coordinator **before** work begins, distinct agent IDs in a JSON manifest do not authenticate agents, and checks against a mutable local directory are not a hardened cross-process identity/provenance transport. For real work, bind to the existing signed NodeSeed/Passport receipts and independent source-scoped authorization, then complete the Work Saban pilot's multi-tenant and customer-security review.
+
+
+## 2026-11-26 follow-on: complete remote-source observations before task reconciliation
+
+Raven #2616 rejects clipped/incomplete model outputs; NodeSeed #2618 adds opt-in, hash-bound, byte-exact file pages over the existing authorized Remote Operator. The next **shadow-only Saban** boundary is \`systemia/saban/remote-source-observation.mjs\`: given coordinator-predeclared source SHA-256 and byte length, mission and source bindings, and a captured sequence of paged replies, it refuses to call source bytes verified unless **all** pages are in order, byte-exact, page-hash valid, same whole-file identity, and terminated with the explicit final-page marker. Missing pages, invented completion, stale hashes, replayed pages, unexpected extra pages and malicious base64 hold. A worker's claimed success never overrides this check. The module does not read the remote filesystem or create a service.
+
+The **existing** \`reconcileShadowSalesDelegation\` now has an optional source-page input. If a source observation is declared in the coordinator manifest, missing or inconsistent pages stop reconciliation **before** either worker's artifact can be accepted. Once complete source bytes are verified, the existing artifact SHA/byte checks and independent sales arithmetic check remain mandatory. The previous non-remote shadow workflow stays unchanged when no remote observation is declared. The caller is responsible for a trusted declaration; the verifier cannot establish who created it or when.
+
+Source-observation status is deliberately **not** \`task_complete\`, \`authenticated_worker\` or \`objective_semantics_verified\`. The observed payload is caller-captured, not a signed immutable node snapshot; source page hashes do not prove the node identity or a hostile filesystem's immutable history. The synthetic test uses real local Remote Operator reads and source fixture bytes only; no network, customer information, model execution, shell, live deployment, systemd unit or duplicate heartbeat.
+
+Reproduce:
+
+    node --test systemia/saban/remote-source-observation.test.mjs
+    node --test systemia/saban/shadow-delegated-sales-reconciliation.test.mjs
+
+The established Saban multiplier workflow runs both suites. Do not promote this shadow proof into automatic action or claim real independent agent verification until the existing Passport / NodeSeed attestation, coordinator expectation custody and live admission are established.
+
+
+## 2026-11-26 signed-session Saban source read proof (separate from field acceptance)
+
+The next small, source-only proof is \`systemia/saban/attested-remote-source.mjs\`. It uses the **existing** Yard remote-capacity inventory and authorized control grant, requires connected/authorized/session-attested NodeSeed inventory and matching fingerprints, and issues an independently generated fresh nonce through the existing \`/v1/attest\` broker path. The preexisting device identity verifier checks the Ed25519 statement against the nonce, node ID and selected device fingerprint before any file pages are accepted. It then reads the declared source through the existing outbound-only Remote Operator paged-read API, with SHA-256 continuity between pages and the complete-source evaluator from merged #2622.
+
+The only externally returned receipt contains immutable-looking **hash references and counters**, not source content, allocator tokens, private identity keys, raw signatures, or remote HTTP error bodies. It explicitly reports \`field_verified: false\`, \`physical_hardware_verified: false\`, \`objective_semantics_verified: false\`, \`coordinator_expectation_origin_attested: false\`, \`runtime_dispatched: false\` and \`runtime_mutated: false\`. Source digests and an attested session establish a bounded evidentiary link, **not** individually signed file pages or an immutable source snapshot. The caller must have a trusted predeclared whole-file digest/byte count and cannot trust self-reported agent success.
+
+Proof command: \`node systemia/saban/attested-remote-source.proof.mjs\`. The test starts a real, locally scoped **synthetic** Yard + broker host + signed NodeSeed + outbound agent, exercises a fresh attestation, reads a synthetic multi-page source, and deliberately fails invalid source expectations, secret paths, wrong device fingerprints, modified signed statements, changed sources and unapproved loopback routes. It is added to the existing Saban multiplier workflow, not a scheduler or deployment.
+
+**Still required before claiming the founder's live-hardware milestone:** a genuine authorized Yard broker deployment and actual admitted Penguin/NextGen NodeSeed, with a verified route, approved source path, trusted predeclared SHA/length, capture of the identity and page receipts, and independent verification on that live node. Neither a CI simulation nor a cryptographically signed device identity alone certifies physical field readiness or authorizes any mutation. Maintain FindMyPart revenue priority and the existing heartbeat.
