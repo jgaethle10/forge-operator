@@ -1,0 +1,97 @@
+name: AIW NextGen owned offline staging proof
+
+on:
+  pull_request:
+    paths:
+      - 'research/infrastructure-watch/release/aiw-nextgen-*'
+      - 'research/infrastructure-watch/release/AIW-NEXTGEN-MIGRATION-PLAN.md'
+      - '.github/workflows/aiw-nextgen-stage-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  offline-stage:
+    name: Rebuild pinned Evercraft-branded website without changing production
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify read-only scripts are syntactically valid
+        run: |
+          bash -n research/infrastructure-watch/release/aiw-nextgen-fetch-stage.sh
+          python3 -m py_compile research/infrastructure-watch/release/aiw-nextgen-offline-stage.py
+      - name: Stage public-only source archive and branded HTML in isolated owner home
+        run: bash research/infrastructure-watch/release/aiw-nextgen-fetch-stage.sh
+      - name: Inspect exact release facts and non-publication boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$HOME/.local/share/evercraft/storage/engineering/aiw-nextgen-public/releases"
+          INDEX="$(find "$ROOT" -mindepth 2 -maxdepth 2 -type f -name index.html -print -quit)"
+          test -n "$INDEX"
+          test "$(sha256sum "$INDEX" | awk '{print $1}')" = "7dc0c40e22ab1a94500a20574820cd66689b5e866b546eafeb29da28c3214472"
+          RELEASE="$(dirname "$INDEX")"
+          python3 - "$RELEASE" <<'PY'
+          import json,sys
+          from pathlib import Path
+          d=Path(sys.argv[1]); m=json.loads((d/"release.json").read_text())
+          assert m["branding_revision"]=="evercraft-bridge-compass-20261120"
+          assert m["national_state_summaries_2025"]==52
+          assert m["wa_2026_total"]==8619
+          assert m["wa_2026_poor"]==403
+          assert m["wa_2026_deep_records"]==8618
+          assert m["public_url_verified"] is False
+          assert len(json.loads((d/"data/wa-bridges.json").read_text())["bridges"])==8618
+          print("NEXTGEN_STAGE_CI=PASS")
+          print("PUBLICATION_MUTATION=NONE")
+          PY
+
+      - name: Transfer tested static release to isolated real-browser check
+        uses: actions/upload-artifact@v4
+        with:
+          name: aiw-nextgen-offline-verified-static
+          path: /home/runner/.local/share/evercraft/storage/engineering/aiw-nextgen-public/releases/
+          retention-days: 2
+
+  browser-proof:
+    name: Desktop Chromium and mobile WebKit interact with NextGen static bundle
+    needs: offline-stage
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.57.0-noble
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: aiw-nextgen-offline-verified-static
+          path: /tmp/aiw-nextgen-qa
+      - name: Serve only the verified release on loopback and exercise real map interactions
+        shell: bash
+        run: |
+          set -euo pipefail
+          SITE="$(find /tmp/aiw-nextgen-qa -mindepth 1 -maxdepth 1 -type d -print -quit)"
+          test -n "$SITE" && test -f "$SITE/index.html"
+          test "$(sha256sum "$SITE/index.html" | awk '{print $1}')" = "7dc0c40e22ab1a94500a20574820cd66689b5e866b546eafeb29da28c3214472"
+          python3 -m http.server 8896 --bind 127.0.0.1 --directory "$SITE" >/tmp/aiw-nextgen-http.log 2>&1 &
+          SERVER_PID="$!"
+          trap 'kill "$SERVER_PID" 2>/dev/null || true' EXIT
+          for i in $(seq 1 20); do
+            if curl --noproxy '*' -fsS --max-time 2 http://127.0.0.1:8896/ >/dev/null; then break; fi
+            sleep 1
+          done
+          mkdir -p /tmp/aiw-browser-qa
+          cp research/infrastructure-watch/tests/aiw-nextgen-local-browser.cjs /tmp/aiw-browser-qa/live.cjs
+          cd /tmp/aiw-browser-qa
+          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.57.0
+          AIW_TEST_URL=http://127.0.0.1:8896/ AIW_QA_OUT=/tmp/aiw-nextgen-qa-results node live.cjs
+      - name: Preserve actual browser screenshots and error reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: aiw-nextgen-browser-evidence
+          path: /tmp/aiw-nextgen-qa-results/
+          if-no-files-found: warn
+          retention-days: 5
