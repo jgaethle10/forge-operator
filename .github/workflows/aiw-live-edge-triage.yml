@@ -1,0 +1,20 @@
+name: AIW public edge availability triage
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/aiw-live-edge-triage.yml'
+      - 'research/infrastructure-watch/tests/aiw-live-edge-probe.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  outside-in-edge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify official public DNS, TCP port, TLS and homepage from outside Penguin
+        run: python3 research/infrastructure-watch/tests/aiw-live-edge-probe.py
