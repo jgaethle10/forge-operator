@@ -50,3 +50,10 @@ test('scope evidence receipt is private and immutable across repeated observatio
   assert.equal(fs.statSync(path.join(dir,'scope-reviews',files[0])).mode&0o777,0o600);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test('flattened owned-browser text is searched around later scope cues; unknown deadline explicitly review-only',()=>{
+ const x=fixture('Navigation '.repeat(300)+' Scope of work: contractor shall provide technical SEO audit.');
+ const r=reviewCapturedScope({...x,deadline:null,deadlineReviewRequired:true});
+ assert.equal(r.hypotheses.length,1);assert.equal(r.deadline_review_required,true);assert.equal(r.original_deadline_verified,false);
+ assert.throws(()=>reviewCapturedScope({...x,deadline:null}));
+});

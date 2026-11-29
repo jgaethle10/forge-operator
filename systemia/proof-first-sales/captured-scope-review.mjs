@@ -19,11 +19,11 @@ function read(root,dir,file){
   return fs.readFileSync(fd);
  }finally{fs.closeSync(fd);}
 }
-const cue=/\b(?:scope of (?:work|services)|statement of work|deliverables?|requirements?|services required|seeking proposals|request for proposals|contractor shall|supplier shall|services include|invites (?:bids|proposals)|work includes|services to be provided)\b/i;
+const cue=/\b(?:scope of (?:work|services)|statement of work|deliverables?|requirements?|services required|seeking proposals|invites proposals|request for proposals|contractor shall|supplier shall|services include|invites (?:bids|proposals)|work includes|services to be provided|your responsibilities|the assignment)\b/i;
 const norm=s=>s.toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
-export function reviewCapturedScope({raw,goal,goalKey,source,deadline,portfolio,painIndex,now=new Date()}={}){
+export function reviewCapturedScope({raw,goal,goalKey,source,deadline,deadlineReviewRequired=false,portfolio,painIndex,now=new Date()}={}){
  if(!Buffer.isBuffer(raw)||raw.length>2000000||!/^public-demand-[a-f0-9]{64}$/.test(goalKey||'')||
-    !Number.isFinite(+now)||!Number.isFinite(Date.parse(deadline))||Date.parse(deadline)<=+now)throw Error('invalid_capture_input');
+    !Number.isFinite(+now)||!(deadline===null&&deadlineReviewRequired===true)&&(!Number.isFinite(Date.parse(deadline))||Date.parse(deadline)<=+now))throw Error('invalid_capture_input');
  const record=JSON.parse(raw),capture=record.capture,task=goal?.tasks?.[0],digest='sha256:'+sha(raw),context='sha256:'+goalKey.slice('public-demand-'.length);
  if(goal?.schema!=='evercraft.goal.state.v1'||goal.goal_key!==goalKey||goal.mission_key!=='kaidance-public-demand-research'||
     goal.tasks?.length!==1||task?.work_key!=='capture-original-public-source'||task.status!=='complete'||
@@ -43,8 +43,19 @@ export function reviewCapturedScope({raw,goal,goalKey,source,deadline,portfolio,
  const windows=[];
  for(let i=0;i<lines.length&&windows.length<24;i++){
   if(!cue.test(lines[i]))continue;
-  const excerpt=lines.slice(Math.max(0,i-1),i+4).join('\n').slice(0,2000);
-  if(excerpt.length>=12&&!windows.includes(excerpt))windows.push(excerpt);
+  if(lines[i].length>2000){
+   // Owned browser flattens whitespace: capture bounded local windows around
+   // scope cues throughout the page, not just the first navigation block.
+   const re=new RegExp(cue.source,'gi');
+   for(const m of lines[i].matchAll(re)){
+    if(windows.length>=24)break;
+    const excerpt=lines[i].slice(Math.max(0,m.index-100),m.index+850);
+    if(excerpt.length>=12&&!windows.includes(excerpt))windows.push(excerpt);
+   }
+  }else{
+   const excerpt=lines.slice(Math.max(0,i-1),i+4).join('\n').slice(0,2000);
+   if(excerpt.length>=12&&!windows.includes(excerpt))windows.push(excerpt);
+  }
  }
  const candidates=new Map();
  for(const excerpt of windows){
@@ -58,7 +69,7 @@ export function reviewCapturedScope({raw,goal,goalKey,source,deadline,portfolio,
   }
  }
  return {schema:'evercraft.systemia.captured-scope-review.v1',capture_ref:ref,source_url:source,
-  observed_at:now.toISOString(),captured_at:capture.captured_at,deadline_at:deadline,goal_key:goalKey,scope_windows:windows.length,
+  observed_at:now.toISOString(),captured_at:capture.captured_at,deadline_at:deadline,deadline_review_required:deadlineReviewRequired,goal_key:goalKey,scope_windows:windows.length,
   hypotheses:[...candidates.values()].sort((a,b)=>b.match_score-a.match_score||a.key.localeCompare(b.key)).slice(0,3),
   coverage_complete:false,original_deadline_verified:false,buyer_verified:false,qualified:false,
   contact_authorized:false,execution_authorized:false,send_performed:false,payment_verified:false};
@@ -70,7 +81,7 @@ export function readCapturedScope({directory,row,portfolio,painIndex,now=new Dat
  if(row.artifact!==path.join(directory,'captures',id+'.json'))throw Error('artifact_path_mismatch');
  const raw=read(directory,'captures',id+'.json');
  const goal=JSON.parse(read(directory,'goals',row.goal_key+'.json'));
- return reviewCapturedScope({raw,goal,goalKey:row.goal_key,source:row.source_url,deadline:row.deadline,portfolio,painIndex,now});
+ return reviewCapturedScope({raw,goal,goalKey:row.goal_key,source:row.source_url,deadline:row.deadline,deadlineReviewRequired:row.deadline_review_required===true,portfolio,painIndex,now});
 }
 
  // Preserve the exact evidence-bound handoff under the existing research root.

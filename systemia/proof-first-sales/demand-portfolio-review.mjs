@@ -3,6 +3,7 @@
 const STOP = new Set('a an the i my our we you your for and or to of in on with from is are be was can could want need looking help get make how what who this that it they their as at by about into out up not do does have has had business company team service system work project software ai'.split(' '));
 const ALIASES = Object.freeze({
  'audit-center-website-audit-machine-v1':['shopify seo','technical seo','search visibility','search engine optimization','website conversion'],
+ 'website-launch-service-v1':['website redevelopment','website redesign','website migration','website rebuild','rebuild a website','rebuild the existing website'],
  'findmypart-paid-hunt-v1':['discontinued replacement part','obsolete replacement component','hard to find replacement part'],
  'findmypart-part-passport-v1':['unknown part identification','identify broken component'],
  'findmypart-repair-shop-desk-v1':['repair shop parts sourcing','recurring parts sourcing'],
