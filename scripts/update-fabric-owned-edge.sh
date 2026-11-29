@@ -12,6 +12,10 @@ FABRIC_ENV="/etc/evercraft/fabric.env"
 ENV_BACKUP=""
 EDGE_ATTESTATION_EXPECTED=false
 VISUAL_INGEST_TOKEN_CREATED=false
+SIGNAL_INTAKE_KEY_CREATED=false
+WEBSITE_AUDIT_INTAKE_CHANGED=false
+STUDIO_INTAKE_CHANGED=false
+FAIE_HISTORY_ENV_CHANGED=false
 PUBLIC_EDGE_SERVICE="evercraft-public-edge.service"
 ROUTER_MAP_SERVICE="evercraft-router-map.service"
 ROUTER_MAP_TIMER="evercraft-router-map.timer"
@@ -193,6 +197,7 @@ NETWORK_OBSERVER_INSTALLER="$REPO_ROOT/scripts/install-fabric-network-observer.s
 ROUTER_MAP_INSTALLER="$REPO_ROOT/scripts/install-fabric-router-map-resident.sh"
 SABAN_CAPACITY_INSTALLER="$REPO_ROOT/scripts/install-saban-capacity-organism.sh"
 HOME_EDGE_INSTALLER="$REPO_ROOT/scripts/install-evercraft-home-edge.sh"
+FAIE_HISTORY_PROVISIONER="$REPO_ROOT/scripts/provision-faie-owned-history.mjs"
 
 mkdir -p "$STATE_DIR"
 chown root:"$RUN_USER" "$STATE_DIR"
@@ -211,6 +216,71 @@ write_runtime_release_ref() {
   rm -f "$tmp"
 }
 
+ensure_website_audit_private_intake() {
+  # The resident Fabric service mounts home read-only. Its customer inquiry
+  # inbox must be private, durable, and outside the source checkout.
+  local provision_script="$REPO_ROOT/scripts/provision-website-audit-owned-intake.mjs"
+  [[ -f "$provision_script" ]] || {
+    echo "ERROR: Website Audit private intake provisioner missing" >&2
+    return 1
+  }
+  local output=""
+  output="$(node "$provision_script" --uid "$(id -u "$RUN_USER")" --gid "$(id -g "$RUN_USER")")" || return 1
+  [[ "$output" == *'"state":"private_intake_prepared"'* ]] || return 1
+  WEBSITE_AUDIT_INTAKE_CHANGED=false
+  if [[ "$output" == *'"environment_updated":true'* ||
+        "$output" == *'"directory_created":true'* ||
+        "$output" == *'"outbox_created":true'* ]]; then
+    WEBSITE_AUDIT_INTAKE_CHANGED=true
+  fi
+  echo "Evercraft update: Website Audit private inbox provisioned (payment remains held)"
+}
+
+ensure_studio_private_intake() {
+  # The resident Fabric unit has ProtectHome=read-only. Studio customer
+  # data must persist under the owned /var/lib state, never guessed from HOME.
+  # Existing legacy home state or custom env paths HOLD for private migration.
+  local provisioner="$REPO_ROOT/scripts/provision-studio-owned-intake.mjs"
+  [[ -f "$provisioner" ]] || {
+    echo "HOLD: Studio private intake provisioner missing" >&2
+    return 1
+  }
+  local output=""
+  output="$(node "$provisioner" --uid "$(id -u "$RUN_USER")" \
+    --gid "$(id -g "$RUN_USER")" --home "$RUN_HOME" \
+    --apply --confirm-owned-host)" || return 1
+  [[ "$output" == *'"state":"private_intake_prepared"'* ]] || return 1
+  STUDIO_INTAKE_CHANGED=false
+  if [[ "$output" == *'"environment_updated":true'* ||
+        "$output" == *'"directory_created":true'* ||
+        "$output" == *'"outbox_created":true'* ||
+        "$output" == *'"receipts_created":true'* ]]; then
+    STUDIO_INTAKE_CHANGED=true
+  fi
+  echo "Evercraft update: private Studio inbox provisioned; no customer data touched"
+}
+
+ensure_signal_private_intake() {
+  local provision_script="$REPO_ROOT/scripts/provision-signal-resident-intake.mjs"
+  [[ -f "$provision_script" ]] || {
+    echo "ERROR: Signal private intake provisioner missing" >&2
+    return 1
+  }
+  local output=""
+  if [[ -f "$FABRIC_ENV" ]] && grep -Eq '^EVERCRAFT_SIGNAL_INTAKE_KEY_B64=.{12,}$' "$FABRIC_ENV"; then
+    output="$(node "$provision_script" --uid "$(id -u "$RUN_USER")" --gid "$(id -g "$RUN_USER")" --external-key)" || return 1
+  else
+    output="$(node "$provision_script" --uid "$(id -u "$RUN_USER")" --gid "$(id -g "$RUN_USER")")" || return 1
+  fi
+  if [[ "$output" == *'"key_state":"created_once"'* ]]; then
+    SIGNAL_INTAKE_KEY_CREATED=true
+    echo "Evercraft update: Signal private intake key initialized on owned host"
+  else
+    SIGNAL_INTAKE_KEY_CREATED=false
+    echo "Evercraft update: Signal private intake key preserved"
+  fi
+}
+
 ensure_visual_ingest_token() {
   VISUAL_INGEST_TOKEN_CREATED=false
   if [[ -s "$VISUAL_INGEST_TOKEN_FILE" ]]; then
@@ -225,6 +295,50 @@ ensure_visual_ingest_token() {
   rm -f "$tmp"
   VISUAL_INGEST_TOKEN_CREATED=true
   echo "Evercraft update: Visual Desk ingest credential initialized"
+}
+
+ensure_faie_owned_history_state() {
+  # Independent owned-history durability is required before the public
+  # archive can be described as verified. Never map private visitor points.
+  [[ -f "$FAIE_HISTORY_PROVISIONER" && -f "$FABRIC_ENV" ]] || {
+    echo "HOLD: FAIE owned history provisioning requires the existing Fabric env" >&2
+    return 1
+  }
+  FAIE_HISTORY_ENV_CHANGED=false
+  # The provisioner only creates the canonical private directory when no
+  # FAIE state directory has been configured. Snapshot the current env once
+  # so an unsuccessful service update can restore the previous bytes.
+  if ! grep -Eq '^FAIE_EDGE_STATE_DIR=/' "$FABRIC_ENV"; then
+    # The old unconfigured Fabric edge may already have public history in
+    # a systemd-private /tmp directory. Starting a new /var/lib archive would
+    # strand it. Require a reviewed online backup/migration instead of a
+    # silent reset of previously sourced land history.
+    local prior_history_health=""
+    prior_history_health="$(curl -fsS --max-time 5 'http://127.0.0.1:8787/api/faie/health' 2>/dev/null || true)"
+    if ! runuser -u "$RUN_USER" -- env FAIE_PRIOR_HISTORY_HEALTH_JSON="$prior_history_health" node -e "
+      try {
+        const h=JSON.parse(process.env.FAIE_PRIOR_HISTORY_HEALTH_JSON||'null');
+        if(h?.ok!==true||h.fabric_native!==true)process.exit(2);
+        const count=h.land_history_archive?.archived_records;
+        if(!Number.isSafeInteger(count)||count<0)process.exit(3);
+        if(count>0)process.exit(4);
+      } catch { process.exit(5); }
+    "; then
+      echo "HOLD: previous FAIE archive is nonempty or unverified; preserve and migrate it before choosing new storage" >&2
+      return 1
+    fi
+  fi
+  if ! grep -Eq '^FAIE_EDGE_STATE_DIR=/' "$FABRIC_ENV" && [[ -z "$ENV_BACKUP" ]]; then
+    ENV_BACKUP="$STATE_DIR/fabric.env.before-faie-history"
+    install -o root -g root -m 0600 "$FABRIC_ENV" "$ENV_BACKUP"
+  fi
+  local output=""
+  output="$(node "$FAIE_HISTORY_PROVISIONER" --uid "$(id -u "$RUN_USER")" --gid "$(id -g "$RUN_USER")" --apply --confirm-owned-host)" || return 1
+  [[ "$output" == *'"root_is_owner_managed":true'* ]] || return 1
+  if [[ "$output" == *'"environment_updated":true'* ]]; then
+    FAIE_HISTORY_ENV_CHANGED=true
+  fi
+  echo "Evercraft update: FAIE durable history state verified (env_changed=$FAIE_HISTORY_ENV_CHANGED)"
 }
 
 reconcile_edge_attestation_env() {
@@ -474,18 +588,48 @@ verify_current_runtime() {
       const h=JSON.parse(process.env.HEALTH_JSON||'{}');
       const expected=Number(process.env.EXPECTED_COUNT||0);
       const expectedRelease=String(process.env.EXPECTED_RELEASE||'').toLowerCase();
-      if(h.ok!==true || h.service!=='evercraft-fabric-local') process.exit(2);
-      if(Number(h.capability_count)!==expected) process.exit(3);
-      if(String(h.source_release_ref||'').toLowerCase()!==expectedRelease) process.exit(10);
+      // Emit only names of failed checks and safe catalog counts, not health
+      // JSON, API keys, customer details, or resident environment values.
+      const reject=(label,code)=>{
+        console.error('ERROR: Fabric health invariant '+label);
+        process.exit(code);
+      };
+      if(h.ok!==true || h.service!=='evercraft-fabric-local') reject('service_identity',2);
+      if(Number(h.capability_count)!==expected)
+        reject('capability_count_expected_'+expected+'_actual_'+Number(h.capability_count),3);
+      if(String(h.source_release_ref||'').toLowerCase()!==expectedRelease)
+        reject('source_release_ref',10);
       if(process.env.EDGE_ATTESTATION_EXPECTED==='true') {
-        if(h.edge_attestation_supported!==true) process.exit(4);
-        if(h.edge_attestation_allocator_authority_exposed!==false) process.exit(5);
+        if(h.edge_attestation_supported!==true) reject('edge_attestation_supported',4);
+        if(h.edge_attestation_allocator_authority_exposed!==false)
+          reject('edge_attestation_allocator_authority_exposed',5);
       }
-      if(h.visual_desk_ingest_ready!==true) process.exit(6);
-      if(h.visual_desk_ingest_publication_authority!==false) process.exit(7);
-      if(h.earthworks_simulator_path!=='/earthworks') process.exit(8);
-      if(h.earthworks_simulator_authority!=='interactive_software_simulation_only') process.exit(9);
+      if(h.visual_desk_ingest_ready!==true) reject('visual_desk_ingest_ready',6);
+      if(h.visual_desk_ingest_publication_authority!==false)
+        reject('visual_desk_ingest_publication_authority',7);
+      if(h.earthworks_simulator_path!=='/earthworks') reject('earthworks_simulator_path',8);
+      if(h.earthworks_simulator_authority!=='interactive_software_simulation_only')
+        reject('earthworks_simulator_authority',9);
     " || return 9
+
+  # Exact local runtime proof: an env key alone is not durable history.
+  # This read-only health check must observe the archive actually mounted in
+  # the resident service before accepting the new release.
+  local faie_history_health=""
+  faie_history_health="$(curl -fsS --max-time 5 'http://127.0.0.1:8787/api/faie/health' 2>/dev/null || true)"
+  if ! runuser -u "$RUN_USER" -- env FAIE_HISTORY_HEALTH_JSON="$faie_history_health" node -e "
+    try {
+      const h=JSON.parse(process.env.FAIE_HISTORY_HEALTH_JSON||'null');
+      if(h?.ok!==true||h.fabric_native!==true)process.exit(2);
+      if(h.edge_state_persistence!=='configured_persistent_or_operator_managed')process.exit(3);
+      if(h.land_history_archive?.status!=='active')process.exit(4);
+      if(h.land_history_archive?.public_region_history_only!==true)process.exit(5);
+      if(h.land_history_archive?.visitor_point_queries_persisted!==false)process.exit(6);
+    } catch { process.exit(7); }
+  "; then
+    echo "ERROR: FAIE owner-managed history archive is not resident and privacy-verified" >&2
+    return 23
+  fi
 
   local earthworks_page=""
   earthworks_page="$(curl -fsS --max-time 5 "http://127.0.0.1:8787/earthworks" 2>/dev/null || true)"
@@ -494,6 +638,78 @@ verify_current_runtime() {
   grep -F 'Shadow' <<< "$earthworks_page" >/dev/null || return 14
   grep -F 'Autonomy' <<< "$earthworks_page" >/dev/null || return 14
   grep -F 'STOP ALL' <<< "$earthworks_page" >/dev/null || return 14
+
+  # A Fabric health response and matching release ref are not enough when
+  # the actual buyer door silently serves the old JSON 404 route.
+  # Verify only GET surfaces on resident loopback, never submit buyer data.
+  local findmypart_html="" findmypart_app="" findmypart_readiness=""
+  findmypart_html="$(curl --fail --silent --show-error --max-time 5 'http://127.0.0.1:8787/findmypart/' 2>/dev/null || true)"
+  if [[ -z "$findmypart_html" ]] ||
+     ! grep -Fq 'id="part-request-form"' <<< "$findmypart_html" ||
+     ! grep -Fq 'Missing part.' <<< "$findmypart_html"; then
+    echo "ERROR: FindMyPart resident buyer page not serving approved route" >&2
+    return 15
+  fi
+  findmypart_app="$(curl --fail --silent --show-error --max-time 5 'http://127.0.0.1:8787/findmypart/app.mjs' 2>/dev/null || true)"
+  if [[ -z "$findmypart_app" ]] ||
+     ! grep -Fq '/api/findmypart/inquiry' <<< "$findmypart_app" ||
+     ! grep -Fq '/api/findmypart/readiness' <<< "$findmypart_app"; then
+    echo "ERROR: FindMyPart resident customer form script not served" >&2
+    return 16
+  fi
+  findmypart_readiness="$(curl --fail --silent --show-error --max-time 5 'http://127.0.0.1:8787/api/findmypart/readiness' 2>/dev/null || true)"
+  if ! runuser -u "$RUN_USER" -- env FINDMYPART_READINESS_JSON="$findmypart_readiness" node -e "
+    try {
+      const r=JSON.parse(process.env.FINDMYPART_READINESS_JSON||'null');
+      if(r?.schema!=='evercraft.findmypart.intake-readiness.v1') process.exit(2);
+      if(typeof r.intake_available!=='boolean') process.exit(3);
+      if(r.payment_ready!==false || r.payment_verified!==false) process.exit(4);
+    } catch { process.exit(5) }
+  "; then
+    echo "ERROR: FindMyPart resident intake-readiness contract missing or unsafe" >&2
+    return 17
+  fi
+
+  # A source ref and healthy Fabric API do not prove Aiden's Lab assets are
+  # resident. Five read-only loopback GETs must match approved GitHub bytes,
+  # MIME types and the owned Fabric route marker before accepting this release.
+  # No public DNS dependency or checkout mutation inside this local gate.
+  if ! as_user node "$REPO_ROOT/scripts/probe-aiden-lab-resident.mjs" --gate >/dev/null; then
+    echo "ERROR: Aiden's Lab resident static route or exact-source parity not ready" >&2
+    return 20
+  fi
+
+  # A healthy API process is not proof that Signal can securely capture leads.
+  # Read-only local GET; no real customer record or payment is created.
+  local signal_readiness=""
+  signal_readiness="$(curl --fail --silent --show-error --max-time 5 'http://127.0.0.1:8787/api/signal/readiness' 2>/dev/null || true)"
+  if ! runuser -u "$RUN_USER" -- env SIGNAL_READINESS_JSON="$signal_readiness" node -e "
+    try{
+      const r=JSON.parse(process.env.SIGNAL_READINESS_JSON||'null');
+      if(r?.schema!=='evercraft.signal.intake-readiness.v1')process.exit(2);
+      if(r.intake_available!==true)process.exit(3);
+      if(r.payment_ready!==false||r.payment_verified!==false)process.exit(4);
+    }catch{process.exit(5)}
+  "; then
+    echo "ERROR: Signal resident private inquiry intake unavailable" >&2
+    return 18
+  fi
+
+  # An updated page alone does not prove the customer can leave a request.
+  # The audit inquiry store must accept secure writes, but payment remains held.
+  local audit_readiness=""
+  audit_readiness="$(curl --fail --silent --show-error --max-time 5 'http://127.0.0.1:8787/api/website-audit/readiness' 2>/dev/null || true)"
+  if ! runuser -u "$RUN_USER" -- env WEBSITE_AUDIT_READINESS_JSON="$audit_readiness" node -e "
+    try{
+      const r=JSON.parse(process.env.WEBSITE_AUDIT_READINESS_JSON||'null');
+      if(r?.schema!=='evercraft.website-audit.intake-readiness.v1')process.exit(2);
+      if(r.intake_available!==true)process.exit(3);
+      if(r.payment_ready!==false||r.payment_verified!==false)process.exit(4);
+    }catch{process.exit(5)}
+  "; then
+    echo "ERROR: Website Audit resident private intake held" >&2
+    return 19
+  fi
 
   local attestation_code=10
   for attempt in 1 2 3 4 5 6; do
@@ -516,15 +732,10 @@ if [[ ! "$remote_url" =~ ^(https://github\.com/|git@github\.com:)jgaethle10/forg
   exit 3
 fi
 
-# public/journal is a generated publication mirror. Older checkouts may contain
-# ignored/untracked Journal files from before the mirror became tracked. Those
-# files are intentionally normalized before every verified update so they can
-# never block a fast-forward or resurrect stale canonical metadata.
-if [[ -e "$REPO_ROOT/public/journal" ]]; then
-  echo "Evercraft update: normalizing generated public/journal surface before checkout preflight"
-  as_user git -C "$REPO_ROOT" restore --staged --worktree -- public/journal 2>/dev/null || true
-  as_user git -C "$REPO_ROOT" clean -fdx -- public/journal >/dev/null 2>&1 || true
-fi
+# Journal is a production asset even when mirrored from generated publication
+# output. NEVER normalize its tracked or untracked files on an unattended update.
+# Check source status first, before fetch/merge/restart, and hold until an
+# operator has independently preserved and reconciled intentional local work.
 
 dirty_status="$(as_user git -C "$REPO_ROOT" status --porcelain --untracked-files=all)"
 DIRT_CLASSIFIER="$REPO_ROOT/scripts/classify-fabric-checkout-dirt.mjs"
@@ -543,18 +754,9 @@ if [[ -n "$blocking_dirty" ]]; then
 fi
 
 if [[ "$journal_dirty" == "true" ]]; then
-  echo "Evercraft update: reconciling generated public/journal drift to the tracked publication receipt"
-  as_user git -C "$REPO_ROOT" restore --staged --worktree -- public/journal 2>/dev/null || true
-  as_user git -C "$REPO_ROOT" clean -fdx -- public/journal >/dev/null 2>&1 || true
-
-  dirty_status="$(as_user git -C "$REPO_ROOT" status --porcelain --untracked-files=all)"
-  blocking_dirty="$(printf '%s\n' "$dirty_status" | as_user node "$DIRT_CLASSIFIER" --blocking-lines)"
-  journal_dirty="$(printf '%s\n' "$dirty_status" | as_user node "$DIRT_CLASSIFIER" --journal-dirty)"
-  if [[ -n "$blocking_dirty" || "$journal_dirty" == "true" ]]; then
-    echo "HOLD: generated Journal reconciliation did not produce a safe checkout" >&2
-    [[ -n "$blocking_dirty" ]] && printf '%s\n' "$blocking_dirty" >&2
-    exit 4
-  fi
+  echo "HOLD: local Journal work is present; preserved without automated restore/clean" >&2
+  echo "HOLD: archive and review the original public/journal changes privately before any source update" >&2
+  exit 4
 fi
 
 if [[ -n "$dirty_status" ]]; then
@@ -566,18 +768,43 @@ as_user git -C "$REPO_ROOT" fetch --prune "$REMOTE" "$BRANCH"
 target="$(as_user git -C "$REPO_ROOT" rev-parse "$REMOTE/$BRANCH")"
 
 expected_count_for_current() {
-  as_user node -e "
-    const fs=require('fs');
-    const x=JSON.parse(fs.readFileSync('$REPO_ROOT/public/chum/capabilities.json','utf8'));
-    process.stdout.write(String((x.capabilities||[]).length));
-  "
+  # The runtime does NOT publish only the raw CHUM manifest. It adds explicit
+  # discovery-only supplemental doors (and can enrich source product metadata).
+  # Compare against the same normalized native-only catalog used by /health.
+  # A mismatch still fails closed; never substitute or guess a count.
+  as_user env REPO_ROOT="$REPO_ROOT" node --input-type=module -e '
+    import {pathToFileURL} from "node:url";
+    const root=process.env.REPO_ROOT;
+    const directory=await import(pathToFileURL(root+"/systemia/mcp/fabric-directory.mjs").href);
+    const runtime=await import(pathToFileURL(root+"/systemia/mcp/fabric-local-runtime.mjs").href);
+    const count=runtime.nativeOnlyCatalog(directory.loadFabricCatalogFromRepository()).capabilities.length;
+    if(!Number.isSafeInteger(count)||count<1)process.exit(2);
+    process.stdout.write(String(count));
+  '
 }
 
 if [[ "$before" == "$target" ]]; then
   write_runtime_release_ref "$before"
+  if ! ensure_signal_private_intake; then
+    echo "ERROR: Signal buyer intake provisioning failed" >&2
+    exit 18
+  fi
+  if ! ensure_website_audit_private_intake; then
+    echo "ERROR: Website Audit private inbox provisioning failed" >&2
+    exit 19
+  fi
+  if ! ensure_studio_private_intake; then
+    echo "HOLD: Studio private inbox requires private owner migration or provisioning review" >&2
+    exit 20
+  fi
   ensure_visual_ingest_token
   reconcile_edge_attestation_env
-  if [[ -n "$ENV_BACKUP" || "$VISUAL_INGEST_TOKEN_CREATED" == "true" ]]; then
+  if ! ensure_faie_owned_history_state; then
+    restore_edge_attestation_env
+    echo "HOLD: FAIE persistent archive is not safely configured" >&2
+    exit 21
+  fi
+  if [[ -n "$ENV_BACKUP" || "$FAIE_HISTORY_ENV_CHANGED" == "true" || "$VISUAL_INGEST_TOKEN_CREATED" == "true" || "$SIGNAL_INTAKE_KEY_CREATED" == "true" || "$WEBSITE_AUDIT_INTAKE_CHANGED" == "true" || "$STUDIO_INTAKE_CHANGED" == "true" ]]; then
     if ! systemctl restart "$SERVICE"; then
       restore_edge_attestation_env
       systemctl restart "$SERVICE" || true
@@ -643,6 +870,17 @@ fi
 
 rollback() {
   local reason="${1:-update_failed}"
+  # Verification/installers can write into the checkout after the initial
+  # source-clean gate. Never let rollback destroy those unexpected edits.
+  local rollback_dirty rollback_blocking rollback_journal
+  rollback_dirty="$(as_user git -C "$REPO_ROOT" status --porcelain --untracked-files=all)"
+  rollback_blocking="$(printf '%s\n' "$rollback_dirty" | as_user node "$DIRT_CLASSIFIER" --blocking-lines)"
+  rollback_journal="$(printf '%s\n' "$rollback_dirty" | as_user node "$DIRT_CLASSIFIER" --journal-dirty)"
+  if [[ -n "$rollback_blocking" || "$rollback_journal" == "true" ]]; then
+    echo "HOLD: checkout changed during update; rollback reset refused to preserve owner files" >&2
+    echo "HOLD: inspect checkout and Fabric state manually; no automatic cleanup performed" >&2
+    return 20
+  fi
   as_user git -C "$REPO_ROOT" reset --hard "$before" >/dev/null
   write_runtime_release_ref "$before" || true
   restore_edge_attestation_env
@@ -665,8 +903,24 @@ if ! (
   exit 6
 fi
 
+if ! ensure_signal_private_intake; then
+  rollback "signal_private_intake_provision_failed"
+  exit 18
+fi
+if ! ensure_website_audit_private_intake; then
+  rollback "website_audit_private_intake_provision_failed"
+  exit 19
+fi
+if ! ensure_studio_private_intake; then
+  rollback "studio_private_intake_provision_hold"
+  exit 20
+fi
 ensure_visual_ingest_token
 reconcile_edge_attestation_env
+if ! ensure_faie_owned_history_state; then
+  rollback "faie_owned_history_state_hold"
+  exit 21
+fi
 write_runtime_release_ref "$target"
 
 if ! systemctl restart "$SERVICE"; then

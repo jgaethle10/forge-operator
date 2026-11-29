@@ -48,6 +48,42 @@
       "path": "../../artifacts/sentinel-live-canary/mission-snapshot.json",
       "required": false,
       "stale_after_seconds": 1200
+    },
+    {
+      "source_key": "kaidance-company-heartbeat",
+      "path": "../../artifacts/kaidance-company-heartbeat/mission-snapshot.json",
+      "required": false,
+      "stale_after_seconds": 900
+    },
+    {
+      "source_key": "kaidance-company-next-action",
+      "path": "../../artifacts/kaidance-company-heartbeat/next-action-mission-snapshot.json",
+      "required": false,
+      "stale_after_seconds": 900
+    },
+    {
+      "source_key": "kaidance-creative-development",
+      "path": "../../artifacts/kaidance-creative-development/mission-snapshot.json",
+      "required": false,
+      "stale_after_seconds": 900
+    },
+    {
+      "source_key": "kaidance-offer-checkout",
+      "path": "../../artifacts/kaidance-offer-checkout/mission-snapshot.json",
+      "required": false,
+      "stale_after_seconds": 900
+    },
+    {
+      "source_key": "kaidance-worlds-saban-review",
+      "path": "../../artifacts/kaidance-worlds-saban-review/mission-snapshot.json",
+      "required": false,
+      "stale_after_seconds": 900
+    },
+    {
+      "source_key": "kaidance-source-candidate",
+      "path": "../../artifacts/kaidance-source-candidate/mission-snapshot.json",
+      "required": false,
+      "stale_after_seconds": 900
     }
   ]
 }

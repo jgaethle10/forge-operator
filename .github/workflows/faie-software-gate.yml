@@ -4,6 +4,14 @@ on:
   pull_request:
     paths:
       - 'systemia/faie/**'
+      - 'scripts/faie-browser-partner-acceptance.mjs'
+      - 'scripts/faie-soil-live-acceptance.mjs'
+      - 'systemia/mcp/fabric-faie-runtime.mjs'
+      - 'systemia/mcp/fabric-faie-soil-preview.test.mjs'
+      - 'systemia/mcp/fabric-faie-site-scan.test.mjs'
+      - 'systemia/mcp/fabric-faie-climate-history.test.mjs'
+      - 'systemia/mcp/fabric-faie-flood-preview.test.mjs'
+      - 'systemia/mcp/fabric-faie-flood-preview.test.mjs'
       - 'public/faie/**'
       - 'systemia/sentinel/sources/**'
       - 'systemia/sentinel/region-profile.mjs'
@@ -17,6 +25,14 @@ on:
       - main
     paths:
       - 'systemia/faie/**'
+      - 'scripts/faie-browser-partner-acceptance.mjs'
+      - 'scripts/faie-soil-live-acceptance.mjs'
+      - 'systemia/mcp/fabric-faie-runtime.mjs'
+      - 'systemia/mcp/fabric-faie-soil-preview.test.mjs'
+      - 'systemia/mcp/fabric-faie-site-scan.test.mjs'
+      - 'systemia/mcp/fabric-faie-climate-history.test.mjs'
+      - 'systemia/mcp/fabric-faie-flood-preview.test.mjs'
+      - 'systemia/mcp/fabric-faie-flood-preview.test.mjs'
       - 'public/faie/**'
       - 'systemia/sentinel/sources/**'
       - 'systemia/sentinel/region-profile.mjs'
@@ -53,8 +69,51 @@ jobs:
       - name: FAIE tests
         run: npm run test:faie
 
+      - name: FAIE intelligence studio experience contract
+        run: node --test tests/faie-intelligence-studio.test.mjs
+
+      - name: FAIE external browser and soil verifier syntax
+        run: |
+          node --check scripts/faie-browser-partner-acceptance.mjs
+          node --check scripts/faie-soil-live-acceptance.mjs
+          node --check scripts/faie-climate-live-acceptance.mjs
+          node --check scripts/faie-fema-flood-live-acceptance.mjs
+          node --check scripts/faie-nfip-wa-live-acceptance.mjs
+
+      - name: FAIE USDA mapped soil public preview source, privacy and rate-limit tests
+        run: node --test systemia/mcp/fabric-faie-soil-preview.test.mjs
+
+      - name: FAIE V12 official weather and operational site-scan tests
+        run: node --test systemia/faie/nws-site-forecast.test.mjs systemia/faie/site-scan.test.mjs systemia/mcp/fabric-faie-site-scan.test.mjs
+
+      - name: FAIE NOAA NCEI station history source and privacy tests
+        run: node --test systemia/faie/ncei-climate-history.test.mjs systemia/mcp/fabric-faie-climate-history.test.mjs
+
+      - name: FAIE historical preservation ledger, official source ingestion, privacy and timeline tests
+        run: |
+          node --test systemia/faie/land-history-ledger.test.mjs systemia/faie/land-history-runtime.test.mjs
+          node --check scripts/faie-land-history.mjs
+          node --check scripts/faie-land-history-live-acceptance.mjs
+
+      - name: FAIE official FEMA hazard and panel source privacy tests
+        run: node --test systemia/faie/fema-flood-point.test.mjs systemia/mcp/fabric-faie-flood-preview.test.mjs
+
+      - name: FAIE NFIP v3 state aggregate source, disclosure and completeness tests
+        run: node --test systemia/faie/nfip-claims-v3.test.mjs
+
+      - name: FAIE NFIP statewide Fabric route, source bounds and privacy tests
+        run: node --test systemia/mcp/fabric-faie-nfip-history.test.mjs
+
+      - name: FAIE owner-managed durable archive provisioning, symlink, env safety and rollback contract
+        run: |
+          node --check scripts/provision-faie-owned-history.mjs
+          node --test tests/faie-owned-history-provisioning.test.mjs
+
       - name: FAIE Saban swarm proof
         run: npm run proof:saban-faie
+
+      - name: FAIE real public API evidence and comparison acceptance (pre-deploy)
+        run: node scripts/faie-partner-end-to-end.mjs
 
       - name: Typecheck
         run: npm run lint
@@ -101,7 +160,7 @@ jobs:
 
           const page = await fetch(origin + '/faie/');
           assert.equal(page.status, 200);
-          assert.match(await page.text(), /Evidence for the physical world/);
+          assert.match(await page.text(), /Make better decisions with real-world evidence/);
 
           const mcpHealth = await json('/mcp/faie?action=health');
           assert.equal(mcpHealth.response.status, 200);

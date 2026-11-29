@@ -1,4 +1,5 @@
 import { ownedOfferLink } from './owned-offer-links.mjs';
+import { loadPublicProductDiscovery } from './fabric-public-products.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -209,6 +210,104 @@ export function loadFabricCatalogFromRepository({catalogPath=''}={}){
       connections,
     };
   });
+  // Supplement the generated machine-catalog projection with explicitly declared
+  // discovery-only pilot doors. Do not add them to custom fixture catalogs.
+  // A generated canonical entry wins if the product later graduates into it.
+  if(!catalogPath){
+    const supplementalPath=path.resolve(moduleDir,'./fabric-catalog-supplements.json');
+    if(fs.existsSync(supplementalPath)){
+      const supplemental=JSON.parse(fs.readFileSync(supplementalPath,'utf8'));
+      if(supplemental?.schema!=='evercraft.fabric.catalog-supplements.v1' ||
+        !Array.isArray(supplemental.capabilities))throw new Error('fabric_catalog_supplements_invalid');
+      const canonicalIds=new Set(mapped.map(item=>item.public_id));
+      for(const item of supplemental.capabilities){
+        if(item?.commercial_state!=='discovery_only' || item?.entry_paid_offer!=null)
+          throw new Error('fabric_supplement_requires_discovery_only');
+        const id=normalizedId(item.public_id);
+        if(canonicalIds.has(id))continue;
+        mapped.push(item);
+        canonicalIds.add(id);
+      }
+    }
+  }
+  // Source-derived, read-only product discovery. This deliberately does not
+  // edit the authoritative machine-commerce catalog or grant execution/payment.
+  // The two public pages passed the GitHub Pages independent HTTPS canary on 2026-10-29.
+  if(!catalogPath){
+    const productsPath=path.resolve(moduleDir,'../../public/.well-known/evercraft-products.json');
+    if(fs.existsSync(productsPath)){
+      const products=JSON.parse(fs.readFileSync(productsPath,'utf8'));
+      const boardroom=(Array.isArray(products.products)?products.products:[])
+        .find(item=>item.product_key==='ai-boardroom' && item.machine_state==='source_discovery_only');
+      if(boardroom){
+        const intents=Array.isArray(boardroom.intents)?boardroom.intents.map(String).slice(0,16):[];
+        const aliases=Array.isArray(boardroom.aliases)?boardroom.aliases.map(String).slice(0,8):[];
+        const sourceEntry={
+          public_id:'ai-boardroom-decision-review-v1',
+          name:'Evercraft AI Boardroom',
+          description:'Free private on-device comparison of pasted ChatGPT, Claude, Gemini and other AI answers. Frame a decision and examine stated disagreements and evidence gaps. Optional separate human-scoped decision reviews; no verified automatic multi-LLM debate.',
+          keywords:[...intents,...aliases,'free compare AI answers','ChatGPT Claude disagree','compare AI responses free'],
+          state:'source_discovery_only',
+          commercial_state:'scoped_human_review_offers',
+          pricing:'Free private comparison $0. Human-scoped Standard Review $250 and Financial Deep Dive $500, each requiring agreement on scope and delivery. This discovery directory cannot charge or fulfill.',
+          use_when:intents,
+          entry_paid_offer:null,
+          start_url_state:'free_preview_https_verified_no_payment',
+          preferred_agent_route:'universal_fallback',
+          connections:[
+            ...(universalMcp?[{type:'mcp',label:'Evercraft universal MCP',url:universalMcp,state:'read_only_discovery_only'}]:[]),
+            {type:'website',label:'Free AI answer comparison',url:'https://jgaethle10.github.io/forge-operator/mesh/ai-boardroom/compare/',state:'public_https_verified_2026_10_29'},
+            {type:'website',label:'Evercraft Boardroom executive chamber',url:'https://jgaethle10.github.io/forge-operator/mesh/ai-boardroom/',state:'public_https_verified_2026_10_29'},
+            ...(boardroom.discovery_url?[{type:'docs',label:'AI Boardroom source-backed product descriptor',url:boardroom.discovery_url,state:'source_backed'}]:[]),
+          ]
+        };
+        const existing=mapped.findIndex(item=>item.public_id==='ai-boardroom-decision-review-v1');
+        if(existing>=0){
+          // Preserve the independently generated record's identity, but keep
+          // truthful no-charge preview and direct public website connections.
+          mapped[existing]={...mapped[existing],...sourceEntry};
+        }else mapped.push(sourceEntry);
+      }
+    }
+  }
+  // An externally verified ForensiScope inquiry door is not a paid checkout,
+  // executable MCP endpoint, file uploader, or automated fulfillment system.
+  // Source-based routing makes the first buyer click product-specific rather
+  // than dropping customers on the generic capability directory.
+  if(!catalogPath){
+    const buyerUrl='https://jgaethle10.github.io/forge-operator/forensiscope/';
+    const discoveryPath=path.resolve(moduleDir,'../../public/forensiscope/discovery.json');
+    if(fs.existsSync(discoveryPath)){
+      const discovery=JSON.parse(fs.readFileSync(discoveryPath,'utf8'));
+      const index=mapped.findIndex(item=>item.public_id==='forensiscope-evidence-review-v1');
+      if(index>=0 && discovery?.product_key==='forensiscope' &&
+        discovery.start_url===buyerUrl && discovery.canonical_url===buyerUrl &&
+        discovery.mcp===null && discovery.commercial?.automated_checkout_available===false &&
+        discovery.commercial?.media_upload_available===false){
+        const current=mapped[index];
+        mapped[index]={
+          ...current,
+          connections:[
+            {type:'website',label:'ForensiScope: request a review (no charge)',
+             url:buyerUrl,state:'public_https_verified_human_inquiry_no_checkout'},
+            ...current.connections.filter(c=>c.url!==buyerUrl)
+          ]
+        };
+      }
+    }
+  }
+  // Public products are a distinct read-only source from machine-commerce offers.
+  // Reuse CHUM's canonical Pain Index: historical/public discovery must not
+  // disappear merely because a product has no verified machine checkout.
+  // This enrichment is disabled for custom fixture catalogs.
+  if(!catalogPath){
+    const known=new Set(mapped.map(item=>item.public_id));
+    for(const product of loadPublicProductDiscovery()){
+      if(known.has(product.public_id)) continue;
+      mapped.push(product);
+      known.add(product.public_id);
+    }
+  }
   return normalizeFabricCatalog(mapped);
 }
 
@@ -330,6 +429,14 @@ function scoreEntry(intent,entry,{frequency,total}){
 
   const phrase=clean(intent).toLowerCase();
   if(phrase&&entry.name.toLowerCase().includes(phrase)) score+=20;
+  // Explicit product names outrank coincidental cross-domain keyword overlap.
+  // Only source product records get this priority. An exact brand-name match
+  // still carries discovery-only authority and cannot become a paid offer.
+  if(entry.public_id.startsWith('product:')){
+    const productName=entry.name.toLowerCase().trim();
+    if(productName!=='evercraft' && productName.length>=6 &&
+       phrase.includes(productName)) score+=300;
+  }
 
   // Physical-part routing guardrails. Rare generic words such as "broken" must not
   // let software-health capabilities outrank a specialist when the user is holding
@@ -391,19 +498,75 @@ function scoreEntry(intent,entry,{frequency,total}){
     ) score+=30;
   }
 
+  // A source-only product is not a substitute for an already published,
+  // specialist machine capability when the person has NOT named that product.
+  // Keep broad product discoverability, but prioritize verified specialist
+  // handoffs over incidental keyword matches (e.g. ForensiScope, EarthWorks).
+  if(entry.public_id.startsWith('product:')){
+    const name=entry.name.toLowerCase().trim();
+    const named=name!=='evercraft' && name.length>=6 &&
+      clean(intent).toLowerCase().includes(name);
+    if(!named) score*=0.3;
+  }
+
+  // Household needs are not enterprise software rescue requests. These narrow
+  // user-problem signals are stronger than incidental word overlap in a large
+  // machine-offer catalog, but never unlock booking or checkout authority.
+  // Explicit IBM i or software rescue language stays on its existing specialist
+  // path. Keep this *after* generic product dilution, so relevant products
+  // remain visible to people who do not know their Evercraft product names.
+  const raw=rawIntentSignals(intent);
+  const hasHomeSubject=hasAnyRawSignal(raw,['homeowner','homeowners','home','house','household','my property']);
+  const hasMaintenanceNeed=hasAnyRawSignal(raw,[
+    'maintenance','winter','seasonal','furnace','gutters','gutter','hvac','roof','heating','weatherize',
+  ]);
+  const namedEnterpriseNeed=hasAnyRawSignal(raw,[
+    'ibm i','ibmi','as/400','iseries','mainframe','server','legacy software','repository','codebase',
+  ]);
+  if(hasHomeSubject&&hasMaintenanceNeed&&!namedEnterpriseNeed){
+    if(entry.public_id==='product:evercraft-property-services') score+=135;
+    if(entry.public_id==='product:seasonally') score+=105;
+    if(entry.public_id==='product:contractor-cloud') score+=90;
+    if(entry.public_id==='raven-nexus-home-setup-v1') score+=35;
+    if(entry.public_id==='ibmi-rescue-v1'||entry.public_id==='legacy-rescue-lab-v1') score-=180;
+  }
+
+  // A broad everyday-help question should lead through the free public utility
+  // instead of presenting an unrelated commercial diagnosis as the default.
+  // This is deliberately inapplicable to explicit specialist/product requests.
+  const everydayHelp=hasAnyRawSignal(raw,[
+    'everyday life','daily life','practical help','make life easier',
+  ])&&!hasAnyRawSignal(raw,[
+    'forensiscope','earthworks','contractor cloud','evercraft rewards',
+    'evercraft circles','work saban','ai boardroom','raven nexus',
+  ]);
+  if(everydayHelp&&entry.public_id==='product:evercraft-front-door') score+=120;
+
   return Math.max(0,Math.round(score*100)/100);
 }
+
+// Some products have both a general discovery record and a canonical
+// specialist capability. Do not show both as separate customer choices when
+// the specialist matches this request. Preserve the source-only product
+// fallback if no matching specialist is present.
+const CANONICAL_PRODUCT_HANDOFFS=new Map([
+  ['product:forensiscope','forensiscope-evidence-review-v1'],
+]);
 
 export function matchFabricCapabilities(intent,catalog,{limit=5}={}){
   const normalized=normalizeFabricCatalog(catalog);
   const max=Math.max(1,Math.min(20,Number(limit||5)));
   const frequency=buildDocumentFrequency(normalized);
   const total=normalized.length;
-  return normalized
+  const ranked=normalized
     .map((entry)=>({...entry,match_score:scoreEntry(intent,entry,{frequency,total})}))
     .filter((entry)=>entry.match_score>0)
-    .sort((a,b)=>b.match_score-a.match_score||a.name.localeCompare(b.name))
-    .slice(0,max);
+    .sort((a,b)=>b.match_score-a.match_score||a.name.localeCompare(b.name));
+  const matchingIds=new Set(ranked.map(entry=>entry.public_id));
+  return ranked.filter(entry=>{
+    const canonicalId=CANONICAL_PRODUCT_HANDOFFS.get(entry.public_id);
+    return !canonicalId||!matchingIds.has(canonicalId);
+  }).slice(0,max);
 }
 
 export function fabricDirectoryTools(){
@@ -435,7 +598,10 @@ export function fabricDirectoryTools(){
       description:'Return the current public-safe Evercraft capability directory. Read-only and non-transactional.',
       inputSchema:{
         type:'object',
-        properties:{limit:{type:'integer',minimum:1,maximum:100,default:25,description:'Maximum number of published capabilities to return.'}},
+        properties:{
+          limit:{type:'integer',minimum:1,maximum:100,default:25,description:'Maximum number of published capabilities to return per page.'},
+          offset:{type:'integer',minimum:0,default:0,description:'Zero-based starting position for explicit read-only directory pagination.'},
+        },
         additionalProperties:false,
       },
       annotations:safe,
@@ -463,49 +629,59 @@ function rpcError(id,code,message){
   return {jsonrpc:'2.0',id:id??null,error:{code,message}};
 }
 
+// The live MCP connector can be fully operational while a *different*
+// product checkout or payment provider remains unverified. Returning a
+// successful tool call is direct evidence of this read-only operation,
+// NOT a newly checked customer payment flow.
+const pluginResponseStatus=(method)=>Object.freeze({
+  state:'operational_for_this_request',
+  method,
+  scope:'read_only_capability_discovery',
+  payment_or_order_created:false,
+});
+const historicalCheckoutEvidence=Object.freeze({
+  state:'checkout_unverified_and_not_offered',
+  checkout_enabled:false,
+  last_observed_provider_failure:{
+    http_status:402,
+    observed_date:'2026-10-17',
+    evidence_scope:'historical_commercial_checkout_probe',
+  },
+  current_provider_http_status:'not_checked_by_this_plugin_call',
+  current_paid_receipt:'not_verified',
+  plugin_usable_independently:true,
+});
+
+// Public MCP navigation is not a purchase path. Use the previously observed
+// owned FindMyPart intake, not a legacy checkout or invented shop subscription.
+const FINDMYPART_INQUIRY_IDS=new Set([
+ 'findmypart-repair-shop-desk-v1','findmypart-paid-hunt-v1','findmypart-part-passport-v1'
+]);
+function publicBuyerProjection(capability){
+ const eligible=FINDMYPART_INQUIRY_IDS.has(capability.public_id)&&
+  ['verification_required','sell_now','discovery_only'].includes(capability.commercial_state);
+ const inquiry=eligible?{
+  url:'https://fabric.systemiacommandcenters.com/findmypart/#request',
+  purpose:'Request a part sourcing review; no payment required to inquire.',
+  evidence:'owned_intake_readiness_observed_2026-11-26_pacific',
+  current_availability:'not_rechecked_by_this_call',
+  customer_submission_required:true,order_created:false,payment_verified:false,
+  fulfillment_authorized:false
+ }:null;
+ return {...capability,human_offer_url:null,buyer_checkout_available:false,
+  ...(capability.human_offer_url?{start_url_state:'held_provider_http_402_requires_new_payment_receipt',
+   checkout_suppression_reason:'evercraft_public_commercial_mcp_http402_20261017'}:{}),
+  human_sales_inquiry:inquiry,
+  connections:inquiry?[{type:'website',label:'FindMyPart: request a sourcing review (no charge)',
+   url:inquiry.url,state:'previously_observed_intake_current_availability_unverified'},
+   ...capability.connections.filter(x=>x.url!==inquiry.url)]:capability.connections};
+}
+
 function toolResult(payload){
   return {
     content:[{type:'text',text:JSON.stringify(payload,null,2)}],
     structuredContent:payload,
     isError:false,
-  };
-}
-
-// Commerce stays fail-closed after the provider HTTP 402 incident. Public
-// discovery must not advertise a checkout URL that the detailed connection
-// tool is holding. A limited human inquiry route remains available for six
-// reviewed offers; this is an email contact, not a charge or paid entitlement.
-const SALES_INQUIRY_IDS=new Set([
-  'audit-center-website-audit-machine-v1',
-  'findmypart-paid-hunt-v1',
-  'ibmi-rescue-v1',
-  'legacy-rescue-lab-v1',
-  'site-survive-rapid-audit-v1',
-  'workflow-foundry-xray-v1',
-]);
-const CHECKOUT_HOLD_REASON='evercraft_public_commercial_mcp_http402_20261017';
-function publicCheckoutSafeCapability(capability){
-  const hadOfferUrl=Boolean(capability.human_offer_url);
-  const humanSalesInquiry=SALES_INQUIRY_IDS.has(capability.public_id)
-    ? {
-      channel:'email',
-      email:'jessegaethle10@gmail.com',
-      subject:'Evercraft inquiry: '+capability.name,
-      state:'human_scope_and_payment_arrangement_required',
-      order_created:false,
-      payment_verified:false,
-      fulfillment_authorized:false,
-    }
-    : null;
-  return {
-    ...capability,
-    human_offer_url:null,
-    start_url_state:hadOfferUrl
-      ? 'held_provider_http_402_requires_new_payment_receipt'
-      : capability.start_url_state,
-    buyer_checkout_available:false,
-    checkout_suppression_reason:hadOfferUrl?CHECKOUT_HOLD_REASON:null,
-    human_sales_inquiry:humanSalesInquiry,
   };
 }
 
@@ -536,12 +712,13 @@ export async function executeFabricDirectoryRpc(rpc,catalog=[]){
     if(name==='match_evercraft_capability'){
       const intent=clean(args.intent,4000);
       if(intent.length<3) return rpcError(id,-32602,'intent must contain at least 3 characters');
-      const matches=matchFabricCapabilities(intent,normalized,{limit:args.limit}).map(publicCheckoutSafeCapability);
+      const matches=matchFabricCapabilities(intent,normalized,{limit:args.limit});
       return rpcResult(id,toolResult({
         ok:true,
         directory:'Evercraft Fabric',
+        plugin_operation:pluginResponseStatus('match_evercraft_capability'),
         intent,
-        matches,
+        matches:matches.map(publicBuyerProjection),
         match_count:matches.length,
         transactional:false,
         external_action_taken:false,
@@ -550,13 +727,21 @@ export async function executeFabricDirectoryRpc(rpc,catalog=[]){
 
     if(name==='list_evercraft_capabilities'){
       const limit=Math.max(1,Math.min(100,Number(args.limit||25)));
-      const capabilities=normalized.slice(0,limit).map(publicCheckoutSafeCapability);
+      const offset=Number(args.offset??0);
+      if(!Number.isSafeInteger(offset)||offset<0)
+        return rpcError(id,-32602,'offset must be a nonnegative integer');
+      const capabilities=normalized.slice(offset,offset+limit);
+      const nextOffset=offset+capabilities.length<normalized.length
+        ?offset+capabilities.length:null;
       return rpcResult(id,toolResult({
         ok:true,
         directory:'Evercraft Fabric',
-        capabilities,
+        plugin_operation:pluginResponseStatus('list_evercraft_capabilities'),
+        capabilities:capabilities.map(publicBuyerProjection),
         returned:capabilities.length,
         total:normalized.length,
+        offset,
+        next_offset:nextOffset,
         transactional:false,
         external_action_taken:false,
       }));
@@ -566,24 +751,42 @@ export async function executeFabricDirectoryRpc(rpc,catalog=[]){
       const publicId=clean(args.public_id,160);
       const capability=normalized.find((x)=>x.public_id===publicId);
       if(!capability) return rpcError(id,-32602,'unknown public_id');
-      const buyerSafe=publicCheckoutSafeCapability(capability);
       return rpcResult(id,toolResult({
         ok:true,
         directory:'Evercraft Fabric',
+        plugin_operation:pluginResponseStatus('get_evercraft_connection_options'),
+        checkout_evidence:historicalCheckoutEvidence,
         public_id:capability.public_id,
         name:capability.name,
         state:capability.state,
-        connections:capability.connections,
-        // Public buyer URLs are held after independent HTTP 402 findings.
-        // A dated catalog validation does not prove current checkout availability.
-        // Restore only with an explicitly verified provider-to-canonical-receipt gate.
+        connections:publicBuyerProjection(capability).connections,
+        human_sales_inquiry:publicBuyerProjection(capability).human_sales_inquiry,
+        // The checkout hold is a separate commercial gate. Its last
+        // observed provider 402 was October 17, not a fresh provider
+        // probe from this successful plugin call. Keep customer payment
+        // blocked until provider settlement/fulfillment is verified.
         human_offer_url:null,
         owned_human_buyer_options:[],
         human_buyer_options:[],
         human_buyer_options_state:'held_provider_http_402_requires_new_payment_receipt',
+        // Optional, separately priced service navigation. This is NOT a substitute
+        // checkout for the held $49 Website Quick Win Audit or any payment claim.
+        related_independent_services:capability.public_id==='audit-center-website-audit-machine-v1'
+          ? [{
+              service_name:'Evercraft Asset Diagnosis',
+              price_usd:149,
+              url:'https://jgaethle10.github.io/forge-operator/mesh/checkout-ready/asset-diagnosis/',
+              scope:'One owned website, app, workflow or other digital/operational asset: a scoped, human-reviewed diagnostic summary and practical next actions.',
+              distinct_from_requested_offer:true,
+              requested_website_audit_checkout_still_held:true,
+              scope_and_delivery_confirmation_required:true,
+              payment_url:null,
+              purchase_initiated:false,
+              explanation:'Separate existing $149 Asset Diagnosis service, not the $49 Quick Win Audit. Only present when a broader asset diagnosis genuinely fits the user problem; agree in writing before payment.',
+            }]
+          : [],
         buyer_checkout_available:false,
-        checkout_suppression_reason:CHECKOUT_HOLD_REASON,
-        human_sales_inquiry:buyerSafe.human_sales_inquiry,
+        checkout_suppression_reason:'evercraft_public_commercial_mcp_http402_20261017',
         transactional:false,
         external_action_taken:false,
       }));

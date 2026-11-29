@@ -8,8 +8,80 @@ on:
     paths:
       - 'systemia/organism/frontier-watch.mjs'
       - 'systemia/organism/science-hazard-watch.mjs'
+      - 'systemia/organism/medical-evidence-brief*.mjs'
+      - 'systemia/organism/medical-evidence-triage*.mjs'
+      - 'systemia/organism/medical-review-packet*.mjs'
+      - 'systemia/organism/medical-registry-crosscheck*.mjs'
+      - 'systemia/organism/medical-registered-trial-lane*.mjs'
+      - 'systemia/organism/medical-outcome-audit*.mjs'
+      - 'systemia/organism/medical-registry-observation-ledger*.mjs'
+      - 'systemia/organism/medical-historical-review-queue*.mjs'
+      - 'systemia/organism/medical-registry-source-probe.mjs'
+      - 'systemia/organism/medical-workflow-continuity.test.mjs'
+      - 'systemia/organism/medical-abstract-evidence*.mjs'
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
+      - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/events/event-opportunity-*.mjs'
+      - 'tests/event-opportunity-scout.test.mjs'
+      - 'tests/event-opportunity-us-sam.test.mjs'
+      - 'tests/event-opportunity-regional-review.test.mjs'
+      - 'systemia/events/regional-official-notices.review.v1.json'
+      - 'systemia/organism/kaidance-creative-development.mjs'
+      - 'systemia/organism/kaidance-learning-community-cycle.mjs'
+      - 'tests/kaidance-learning-community-cycle.test.mjs'
+      - 'tests/evercraft-circles-kaidance.test.mjs'
+      - 'tests/systemia-university-kaidance.test.mjs'
+      - 'tests/kaidance-education-family-source.test.mjs'
+      - 'systemia/organism/kaidance-aircore-development.mjs'
+      - 'systemia/breath-of-fresh-air/**'
+      - 'tests/kaidance-aircore-development.test.mjs'
+      - 'registry/kaidance-aircore-development.v1.json'
+      - 'registry/kaidance-creative-development.v1.json'
+      - 'tests/kaidance-creative-development.test.mjs'
+      - 'public/leiland/**'
+      - 'public/kaidance/visual.mjs'
+      - 'public/kaidance/current-field.mjs'
+      - 'public/kaidance/confluence.css'
+      - 'systemia/media-studio/creative-council-saban-adapter.mjs'
+      - 'systemia/organism/kaidance-global-opportunity-scout.mjs'
+      - 'tests/kaidance-global-opportunity-scout.test.mjs'
+      - 'systemia/organism/kaidance-next-action.mjs'
+      - 'tests/kaidance-next-action.test.mjs'
+      - 'systemia/organism/kaidance-company-heartbeat.workflow.json'
+      - 'systemia/organism/kaidance-network-development.mjs'
+      - 'tests/kaidance-network-development.test.mjs'
+      - 'tests/kaidance-network-heartbeat-integration.test.mjs'
+      - 'registry/kaidance-network-development.v1.json'
+      - 'systemia/infrastructure-watch/**'
+      - 'systemia/organism/aiw-evidence-watch.workflow.json'
+      - 'tests/aiw-evidence-watch.test.mjs'
+      - 'systemia/organism/kaidance-worlds-saban-*.mjs'
+      - 'tests/kaidance-worlds-saban-review.test.mjs'
+      - 'systemia/organism/kaidance-source-patch-*.mjs'
+      - 'tests/kaidance-source-patch-candidate.test.mjs'
+      - 'systemia/organism/kaidance-signed-draft-pr*.mjs'
+      - 'tests/kaidance-signed-draft-pr.test.mjs'
+      - 'public/worlds/world-core.mjs'
+      - 'tests/world-core.test.mjs'
+      - 'systemia/organism/kaidance-owned-readback.mjs'
+      - 'tests/kaidance-owned-readback.test.mjs'
+      - 'systemia/payments/kaidance-offer-*.mjs'
+      - 'systemia/payments/kaidance-stripe-readonly.mjs'
+      - 'systemia/payments/kaidance-stripe-inventory.mjs'
+      - 'systemia/clip/kaidance-checkout-intake.mjs'
+      - 'tests/kaidance-stripe-inventory-clip-intake.test.mjs'
+      - 'systemia/payments/kaidance-checkout-cycle.mjs'
+      - 'systemia/payments/kaidance-offer-checkout.workflow.json'
+      - 'registry/kaidance-payment-offer-bindings.v1.json'
+      - 'tests/kaidance-offer-checkout.test.mjs'
+      - 'registry/kaidance-company-lanes.v1.json'
+      - 'tests/kaidance-company-heartbeat.test.mjs'
+      - 'tests/kaidance-rd-continuity.test.mjs'
+      - 'systemia/organism/kaidance-rd-continuity.mjs'
+      - 'systemia/organism/kaidance-gems-research-continuity.mjs'
+      - 'tests/kaidance-gems-research-continuity.test.mjs'
+      - 'systemia/organism/mission-continuity-readonly*.mjs'
       - 'systemia/collider/**'
       - 'registry/**'
       - 'public/.well-known/evercraft-products.json'
@@ -19,8 +91,80 @@ on:
     paths:
       - 'systemia/organism/frontier-watch.mjs'
       - 'systemia/organism/science-hazard-watch.mjs'
+      - 'systemia/organism/medical-abstract-evidence*.mjs'
+      - 'systemia/organism/medical-evidence-brief*.mjs'
+      - 'systemia/organism/medical-evidence-triage*.mjs'
+      - 'systemia/organism/medical-review-packet*.mjs'
+      - 'systemia/organism/medical-registry-crosscheck*.mjs'
+      - 'systemia/organism/medical-registered-trial-lane*.mjs'
+      - 'systemia/organism/medical-outcome-audit*.mjs'
+      - 'systemia/organism/medical-registry-observation-ledger*.mjs'
+      - 'systemia/organism/medical-historical-review-queue*.mjs'
+      - 'systemia/organism/medical-registry-source-probe.mjs'
+      - 'systemia/organism/medical-workflow-continuity.test.mjs'
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
+      - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/events/event-opportunity-*.mjs'
+      - 'tests/event-opportunity-scout.test.mjs'
+      - 'tests/event-opportunity-us-sam.test.mjs'
+      - 'tests/event-opportunity-regional-review.test.mjs'
+      - 'systemia/events/regional-official-notices.review.v1.json'
+      - 'systemia/organism/kaidance-creative-development.mjs'
+      - 'systemia/organism/kaidance-learning-community-cycle.mjs'
+      - 'tests/kaidance-learning-community-cycle.test.mjs'
+      - 'tests/evercraft-circles-kaidance.test.mjs'
+      - 'tests/systemia-university-kaidance.test.mjs'
+      - 'tests/kaidance-education-family-source.test.mjs'
+      - 'systemia/organism/kaidance-aircore-development.mjs'
+      - 'systemia/breath-of-fresh-air/**'
+      - 'tests/kaidance-aircore-development.test.mjs'
+      - 'registry/kaidance-aircore-development.v1.json'
+      - 'registry/kaidance-creative-development.v1.json'
+      - 'tests/kaidance-creative-development.test.mjs'
+      - 'public/leiland/**'
+      - 'public/kaidance/visual.mjs'
+      - 'public/kaidance/current-field.mjs'
+      - 'public/kaidance/confluence.css'
+      - 'systemia/media-studio/creative-council-saban-adapter.mjs'
+      - 'systemia/organism/kaidance-global-opportunity-scout.mjs'
+      - 'tests/kaidance-global-opportunity-scout.test.mjs'
+      - 'systemia/organism/kaidance-next-action.mjs'
+      - 'tests/kaidance-next-action.test.mjs'
+      - 'systemia/organism/kaidance-company-heartbeat.workflow.json'
+      - 'systemia/organism/kaidance-network-development.mjs'
+      - 'tests/kaidance-network-development.test.mjs'
+      - 'tests/kaidance-network-heartbeat-integration.test.mjs'
+      - 'registry/kaidance-network-development.v1.json'
+      - 'systemia/infrastructure-watch/**'
+      - 'systemia/organism/aiw-evidence-watch.workflow.json'
+      - 'tests/aiw-evidence-watch.test.mjs'
+      - 'systemia/organism/kaidance-worlds-saban-*.mjs'
+      - 'tests/kaidance-worlds-saban-review.test.mjs'
+      - 'systemia/organism/kaidance-source-patch-*.mjs'
+      - 'tests/kaidance-source-patch-candidate.test.mjs'
+      - 'systemia/organism/kaidance-signed-draft-pr*.mjs'
+      - 'tests/kaidance-signed-draft-pr.test.mjs'
+      - 'public/worlds/world-core.mjs'
+      - 'tests/world-core.test.mjs'
+      - 'systemia/organism/kaidance-owned-readback.mjs'
+      - 'tests/kaidance-owned-readback.test.mjs'
+      - 'systemia/payments/kaidance-offer-*.mjs'
+      - 'systemia/payments/kaidance-stripe-readonly.mjs'
+      - 'systemia/payments/kaidance-stripe-inventory.mjs'
+      - 'systemia/clip/kaidance-checkout-intake.mjs'
+      - 'tests/kaidance-stripe-inventory-clip-intake.test.mjs'
+      - 'systemia/payments/kaidance-checkout-cycle.mjs'
+      - 'systemia/payments/kaidance-offer-checkout.workflow.json'
+      - 'registry/kaidance-payment-offer-bindings.v1.json'
+      - 'tests/kaidance-offer-checkout.test.mjs'
+      - 'registry/kaidance-company-lanes.v1.json'
+      - 'tests/kaidance-company-heartbeat.test.mjs'
+      - 'tests/kaidance-rd-continuity.test.mjs'
+      - 'systemia/organism/kaidance-rd-continuity.mjs'
+      - 'systemia/organism/kaidance-gems-research-continuity.mjs'
+      - 'tests/kaidance-gems-research-continuity.test.mjs'
+      - 'systemia/organism/mission-continuity-readonly*.mjs'
       - 'systemia/collider/**'
       - 'registry/**'
       - 'public/.well-known/evercraft-products.json'
@@ -31,9 +175,11 @@ on:
 
 permissions:
   contents: read
+  actions: read
+  pull-requests: read
 
 concurrency:
-  group: kaidance-frontier-field-main
+  group: kaidance-frontier-field-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -50,7 +196,23 @@ jobs:
       - name: Restore KAIDANCE frontier state
         uses: actions/cache/restore@v4
         with:
-          path: artifacts/kaidance-frontier/runtime/state.json
+          path: |
+            artifacts/kaidance-frontier/runtime/state.json
+            artifacts/kaidance-company-heartbeat/state.json
+            artifacts/event-opportunity-scout/state.json
+            artifacts/event-opportunity-us-sam/state.json
+            artifacts/kaidance-company-heartbeat/learning-community/state.json
+            artifacts/kaidance-company-heartbeat/aircore-development/state.json
+            artifacts/kaidance-network-development/state.json
+            artifacts/kaidance-creative-development/state.json
+            artifacts/kaidance-global-opportunities/state.json
+            artifacts/aiw-evidence-watch/state.json
+            artifacts/aiw-evidence-watch/latest.json
+            artifacts/kaidance-company-heartbeat/next-action-state.json
+            artifacts/kaidance-worlds-saban-review/goals/
+            artifacts/kaidance-source-candidate/state.json
+            artifacts/medical-evidence-triage/state.json
+            artifacts/medical-registered-trials/history/state.json
           key: kaidance-frontier-state-${{ runner.os }}-${{ github.run_id }}
           restore-keys: |
             kaidance-frontier-state-${{ runner.os }}-
@@ -58,14 +220,158 @@ jobs:
       - name: Prove frontier + science/hazard contracts
         run: node systemia/organism/kaidance-frontier-proof.mjs
 
+      - name: Prove medical source-bound reports and visuals
+        run: node systemia/organism/medical-evidence-brief.test.mjs
+
+      - name: Prove source-linked PubMed abstract evidence
+        run: node systemia/organism/medical-abstract-evidence.test.mjs
+
+      - name: Prove longitudinal biomedical evidence triage
+        run: node systemia/organism/medical-evidence-triage.test.mjs
+
+      - name: Prove biomedical source-quoted review packet
+        run: node systemia/organism/medical-review-packet.test.mjs
+
+      - name: Prove research memory cache continuity
+        run: node systemia/organism/medical-workflow-continuity.test.mjs
+
+      - name: Prove ClinicalTrials.gov independent metadata crosscheck
+        run: node systemia/organism/medical-registry-crosscheck.test.mjs
+
+      - name: Probe official ClinicalTrials.gov endpoint (no publication claim)
+        run: node systemia/organism/medical-registry-source-probe.mjs
+
+      - name: Prove registered-trial PubMed cohort and official crosscheck
+        run: node systemia/organism/medical-registered-trial-lane.test.mjs
+
+      - name: Prove registered protocol to abstract reviewer comparisons
+        run: node systemia/organism/medical-outcome-audit.test.mjs
+
+      - name: Prove longitudinal ClinicalTrials.gov observation ledger
+        run: node systemia/organism/medical-registry-observation-ledger.test.mjs
+
+      - name: Validate AIW official-source boundary and Kaidance/Systemia handoff
+        run: node --test tests/aiw-evidence-watch.test.mjs
+
+      - name: Reconcile due official bridge-source metadata for AIW (read only)
+        run: node systemia/infrastructure-watch/aiw-evidence-watch.mjs --out artifacts/aiw-evidence-watch
+
+      - name: Verify worldwide source polling, 300-second queue reuse and outreach deny-by-default
+        run: node --test tests/kaidance-global-opportunity-scout.test.mjs
+
+      - name: Validate KAIDANCE company heartbeat safety and truthful progress
+        run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-rd-continuity.test.mjs tests/kaidance-gems-research-continuity.test.mjs
+
+      - name: Prove existing mission continuity assessor
+        run: node systemia/organism/mission-continuity-readonly.proof.mjs
+
+      - name: Validate KAIDANCE Leiland and graphics Saban development boundaries
+        run: node --test tests/kaidance-creative-development.test.mjs
+
+      - name: Validate one-company evidence-backed next action without a new worker
+        run: node --test tests/kaidance-next-action.test.mjs
+
+      - name: Verify Saban network mission review contract and dedupe
+        run: node --test tests/kaidance-network-development.test.mjs tests/kaidance-network-heartbeat-integration.test.mjs
+
+      - name: Review Network revival on existing KAIDANCE five-minute pulse
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node systemia/organism/kaidance-network-development.mjs --out artifacts/kaidance-network-development
+
+      - name: Prove KAIDANCE learning/Circles source and protected development work
+        run: node --test tests/kaidance-learning-community-cycle.test.mjs tests/evercraft-circles-kaidance.test.mjs tests/systemia-university-kaidance.test.mjs tests/kaidance-education-family-source.test.mjs
+
+      - name: Verify AirCore bounded engineering review and zero physical-performance claims
+        run: node --test tests/kaidance-aircore-development.test.mjs systemia/breath-of-fresh-air/aircore-sizing.test.mjs
+
+      - name: Verify event opportunity scout duplicate and outreach safety contracts
+        run: node --test tests/event-opportunity-scout.test.mjs
+
+      - name: Verify US SAM.gov official notice and private-key safety contracts
+        run: node --test tests/event-opportunity-us-sam.test.mjs
+
+      - name: Check optional US SAM.gov event notice source with the same KAIDANCE clock
+        if: github.event_name != 'pull_request'
+        env:
+          SAM_GOV_PUBLIC_API_KEY: ${{ secrets.SAM_GOV_PUBLIC_API_KEY }}
+        run: node systemia/events/event-opportunity-us-sam-runner.mjs --out artifacts/event-opportunity-us-sam --live
+
+      - name: Record no-network US source contract on pull requests
+        if: github.event_name == 'pull_request'
+        run: node systemia/events/event-opportunity-us-sam-runner.mjs --out artifacts/event-opportunity-us-sam
+      - name: Record source-only event scout receipt on pull requests
+        if: github.event_name == 'pull_request'
+        run: node systemia/events/event-opportunity-scout-runner.mjs --out artifacts/event-opportunity-scout
+
+      - name: Check bounded official UK event tender source on current KAIDANCE cycle
+        if: github.event_name != 'pull_request'
+        run: node systemia/events/event-opportunity-scout-runner.mjs --out artifacts/event-opportunity-scout --live
+      - name: Verify Oregon and Washington official portal evidence intake
+        run: node --test tests/event-opportunity-regional-review.test.mjs
+
+      - name: Admit time-bounded regional public notices for founder review only
+        run: node systemia/events/event-opportunity-regional-review-runner.mjs --out artifacts/event-opportunity-regional
+      - name: Reconcile Evercraft company portfolio on KAIDANCE heartbeat
+        env:
+          SYSTEMIA_AIW_EVIDENCE_RECEIPT_FILE: artifacts/aiw-evidence-watch/latest.json
+          SYSTEMIA_NETWORK_DEVELOPMENT_RECEIPT_FILE: artifacts/kaidance-network-development/latest.json
+        run: node systemia/organism/kaidance-company-heartbeat-runner.mjs --out artifacts/kaidance-company-heartbeat --prove-worlds --prove-learning --prove-aircore
+
+      - name: Verify durable Systemia goal and actual registered Saban World Engine assignment
+        run: node --test tests/kaidance-worlds-saban-review.test.mjs
+
+      - name: Prove deterministic source repair red-green, bounded files and zero GitHub writes
+        run: node --test tests/kaidance-source-patch-candidate.test.mjs
+
+      - name: Mock-test signed GitHub draft PR writer without secrets or live write permissions
+        run: node --test tests/kaidance-signed-draft-pr.test.mjs
+
+      - name: Validate Mossmere World Engine source and repaired coordinate inputs
+        run: node --test tests/world-core.test.mjs tests/world-bridge.test.mjs
+
+      - name: Advance one read-only Mossmere World Engine goal through existing Saban
+        run: node systemia/organism/kaidance-worlds-saban-runner.mjs --out artifacts/kaidance-worlds-saban-review
+
+      - name: Validate owned KAIDANCE resident two-cycle, goal and publisher readback contract
+        run: node --test tests/kaidance-owned-readback.test.mjs
+
+      - name: Validate KAIDANCE exact-price Stripe link routing and account isolation
+        run: node --test tests/kaidance-offer-checkout.test.mjs
+
+      - name: Verify five-merchant Stripe inventory, no-auto-tax routing, and Clip source intake
+        run: node --test tests/kaidance-stripe-inventory-clip-intake.test.mjs
+
+      - name: Reconcile this heartbeat's promoted offers with provider-backed checkout candidates
+        run: node systemia/payments/kaidance-checkout-cycle.mjs --out artifacts/kaidance-offer-checkout
+
+      - name: Prove historical clinical protocol reviewer queue and ledger integrity
+        run: node systemia/organism/medical-historical-review-queue.test.mjs
+
       - name: Run live KAIDANCE frontier field cycle
         run: node systemia/organism/kaidance-frontier-cycle.mjs
 
-      - name: Save KAIDANCE frontier state
+      - name: Save KAIDANCE frontier and medical memory
         if: always()
         uses: actions/cache/save@v4
         with:
-          path: artifacts/kaidance-frontier/runtime/state.json
+          path: |
+            artifacts/kaidance-frontier/runtime/state.json
+            artifacts/kaidance-company-heartbeat/state.json
+            artifacts/event-opportunity-scout/state.json
+            artifacts/event-opportunity-us-sam/state.json
+            artifacts/kaidance-company-heartbeat/learning-community/state.json
+            artifacts/kaidance-company-heartbeat/aircore-development/state.json
+            artifacts/kaidance-network-development/state.json
+            artifacts/kaidance-creative-development/state.json
+            artifacts/kaidance-global-opportunities/state.json
+            artifacts/aiw-evidence-watch/state.json
+            artifacts/aiw-evidence-watch/latest.json
+            artifacts/kaidance-company-heartbeat/next-action-state.json
+            artifacts/kaidance-worlds-saban-review/goals/
+            artifacts/kaidance-source-candidate/state.json
+            artifacts/medical-evidence-triage/state.json
+            artifacts/medical-registered-trials/history/state.json
           key: kaidance-frontier-state-${{ runner.os }}-${{ github.run_id }}
 
       - name: Upload KAIDANCE frontier receipts
@@ -74,6 +380,36 @@ jobs:
         with:
           name: kaidance-frontier-receipts
           path: |
+            artifacts/kaidance-source-candidate/candidate.json
+            artifacts/kaidance-source-candidate/latest.json
+            artifacts/kaidance-source-candidate/mission-snapshot.json
+            artifacts/kaidance-worlds-saban-review/latest.json
+            artifacts/kaidance-worlds-saban-review/mission-snapshot.json
+            artifacts/kaidance-offer-checkout/inventory.json
+            artifacts/kaidance-offer-checkout/latest.json
+            artifacts/kaidance-offer-checkout/actions.json
+            artifacts/kaidance-offer-checkout/mission-snapshot.json
+            artifacts/aiw-evidence-watch/latest.json
+            artifacts/aiw-evidence-watch/queue.json
+            artifacts/aiw-evidence-watch/mission-snapshot.json
+            artifacts/kaidance-global-opportunities/latest.json
+            artifacts/kaidance-global-opportunities/queue.json
+            artifacts/kaidance-global-opportunities/mission-snapshot.json
+            artifacts/kaidance-creative-development/latest.json
+            artifacts/kaidance-creative-development/queue.json
+            artifacts/kaidance-creative-development/mission-snapshot.json
+            artifacts/kaidance-network-development/latest.json
+            artifacts/kaidance-network-development/mission-snapshot.json
+            artifacts/event-opportunity-scout/latest.json
+            artifacts/event-opportunity-us-sam/latest.json
+            artifacts/event-opportunity-regional/latest.json
+            artifacts/kaidance-company-heartbeat/latest.json
+            artifacts/kaidance-company-heartbeat/learning-community/latest.json
+            artifacts/kaidance-company-heartbeat/learning-community/queue.json
+            artifacts/kaidance-company-heartbeat/mission-snapshot.json
+            artifacts/kaidance-company-heartbeat/queue.json
+            artifacts/kaidance-company-heartbeat/next-action.json
+            artifacts/kaidance-company-heartbeat/next-action-mission-snapshot.json
             artifacts/kaidance-frontier/latest.json
             artifacts/kaidance-frontier/receipts.jsonl
             artifacts/kaidance-frontier/runtime/receipts.jsonl
@@ -81,6 +417,40 @@ jobs:
             artifacts/portfolio-frontier/mission-snapshot.json
             artifacts/science-hazard-watch/latest.json
             artifacts/science-hazard-watch/mission-snapshot.json
+            artifacts/medical-evidence-radar/latest.json
+            artifacts/medical-evidence-radar/report.md
+            artifacts/medical-evidence-radar/research-radar.svg
+            artifacts/medical-evidence-radar/index.html
+            artifacts/medical-abstract-evidence/latest.json
+            artifacts/medical-abstract-evidence/abstract-review.md
+            artifacts/medical-abstract-evidence/index.html
+            artifacts/medical-evidence-triage/latest.json
+            artifacts/medical-evidence-triage/state.json
+            artifacts/medical-registered-trials/history/state.json
+            artifacts/medical-evidence-triage/review-queue.md
+            artifacts/medical-evidence-triage/index.html
+            artifacts/medical-review-packets/latest.json
+            artifacts/medical-review-packets/review.md
+            artifacts/medical-review-packets/index.html
+            artifacts/medical-registry-crosscheck/latest.json
+            artifacts/medical-registry-crosscheck/review.md
+            artifacts/medical-registry-crosscheck/index.html
+            artifacts/medical-registry-crosscheck/source-health.json
+            artifacts/medical-registered-trials/latest.json
+            artifacts/medical-registered-trials/review.json
+            artifacts/medical-registered-trials/registry.json
+            artifacts/medical-registered-trials/review.md
+            artifacts/medical-registered-trials/registry.md
+            artifacts/medical-registered-trials/index.html
+            artifacts/medical-registered-trials/outcome-audit/latest.json
+            artifacts/medical-registered-trials/outcome-audit/review.md
+            artifacts/medical-registered-trials/outcome-audit/index.html
+            artifacts/medical-registered-trials/history/latest.json
+            artifacts/medical-registered-trials/history/review.md
+            artifacts/medical-registered-trials/history/index.html
+            artifacts/medical-registered-trials/historical-review/latest.json
+            artifacts/medical-registered-trials/historical-review/review.md
+            artifacts/medical-registered-trials/historical-review/index.html
           if-no-files-found: warn
           retention-days: 14
 

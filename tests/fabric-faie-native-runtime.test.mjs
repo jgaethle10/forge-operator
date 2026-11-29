@@ -53,11 +53,14 @@ test('owned Fabric serves FAIE UI, public preview API, and native FAIE MCP witho
     assert.match(pageResponse.headers.get('content-type')||'',/^text\/html/);
     assert.match(pageResponse.headers.get('content-security-policy')||'',/connect-src 'self'/);
     const page=await pageResponse.text();
-    assert.match(page,/Evidence for the physical world/);
-    assert.match(page,/Underwrite the world beneath the thesis/);
-    assert.match(page,/Compare candidate regions/);
+    assert.match(page,/Make better decisions with real-world evidence/);
+    assert.match(page,/Ask my own question/);
+    assert.match(page,/Compare evidence for two places/);
     assert.match(page,/AgNormal \/ Yakima Valley/);
     assert.match(page,/Run live AgNormal brief/);
+    assert.match(page,/id="heroTryExample"/);
+    assert.match(page,/id="advancedScope"/);
+    assert.match(page,/id="compareExample"/);
     assert.match(page,/fetchWithTimeout/);
     assert.match(page,/FAIE did not answer within 15 seconds/);
     assert.match(page,/id="activityHud"/);
@@ -90,6 +93,35 @@ test('owned Fabric serves FAIE UI, public preview API, and native FAIE MCP witho
     const partnerPage=await partnerPageResponse.text();
     assert.match(partnerPage,/Prepared for AgNormal · design-partner room/);
 
+    assert.match(page,/id="soilPreviewPanel"/);
+    assert.match(page,/id="soilPreviewForm"/);
+    assert.match(page,/id="siteScanRun"/);
+    assert.match(page,/id="siteScanExample"/);
+    assert.match(page,/id="siteScanResult"/);
+    assert.match(page,/id="siteScanDownload"/);
+    assert.match(page,/id="femaFloodRun"/);
+    assert.match(page,/id="femaFloodResult"/);
+    const emptyFlood=await fetch(runtime.url+'/api/faie/flood/preview',{
+      method:'POST',headers:{'content-type':'application/json'},body:'{}'
+    });
+    assert.equal(emptyFlood.status,400,'FEMA flood preview rejects coordinates not explicitly supplied');
+    assert.match(page,/id="historicalClimateRun"/);
+    assert.match(page,/id="historicalClimateResult"/);
+    const absentSite=await fetch(runtime.url+'/api/faie/site/scan',{
+      method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({})
+    });
+    assert.equal(absentSite.status,400,'site scan must reject missing coordinates without calling upstream services');
+
+    const missingClimate=await fetch(runtime.url+'/api/faie/climate/history',{
+      method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({})
+    });
+    assert.equal(missingClimate.status,400,'NOAA history must reject absent coordinates before external requests');
+
+    const missingSoil=await fetch(runtime.url+'/api/faie/soil/preview',{
+      method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({})
+    });
+    assert.equal(missingSoil.status,400,'public USDA preview must reject absent explicit coordinates');
+
     const faieHealthResponse=await fetch(runtime.url+'/api/faie/health');
     assert.equal(faieHealthResponse.status,200);
     const faieHealth=await faieHealthResponse.json();
@@ -98,6 +130,22 @@ test('owned Fabric serves FAIE UI, public preview API, and native FAIE MCP witho
     assert.equal(faieHealth.design_partner_surface,'/faie/agnormal/');
     assert.equal(faieHealth.base44_transport_enabled,false);
     assert.equal(faieHealth.decision_authority,false);
+    assert.equal(faieHealth.land_history_archive.status,'active');
+    assert.equal(faieHealth.land_history_archive.public_region_history_only,true);
+    assert.equal(faieHealth.land_history_archive.visitor_point_queries_persisted,false);
+    const indexResponse=await fetch(runtime.url+'/api/faie/history/regions');
+    assert.equal(indexResponse.status,200);
+    const historyIndex=await indexResponse.json();
+    assert.equal(historyIndex.schema,'evercraft.faie.public-history-region-index.v1');
+    assert.equal(historyIndex.exhaustive_history,false);
+    const regionResponse=await fetch(runtime.url+'/api/faie/history/region?key=yakima-wa');
+    assert.equal(regionResponse.status,200);
+    const regionHistory=await regionResponse.json();
+    assert.equal(regionHistory.schema,'evercraft.faie.public-land-timeline.v1');
+    assert.equal(regionHistory.site_suitability_verdict,null);
+    const privateHistory=await fetch(runtime.url+'/api/faie/history/region?key=46.6021,-120.5059');
+    assert.equal(privateHistory.status,400);
+
 
     const investigateResponse=await fetch(runtime.url+'/api/faie/investigate',{
       method:'POST',

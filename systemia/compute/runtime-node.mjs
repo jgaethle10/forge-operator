@@ -10,6 +10,7 @@ import { bootstrapPrivateOrigin } from '../core/bootstrap/private-origin.mjs';
 import { KaidanceRuntime, startKaidanceHealthService } from '../collider/runtime.mjs';
 import { createNodeAttestation } from './device-identity.mjs';
 import { SystemiaCoreResidentSupervisor } from '../core/resident-supervisor.mjs';
+import { resolveLeilandCoreBindings } from '../leiland/core-admission.mjs';
 import { runRegisteredAssignment } from '../saban/registered-worker.mjs';
 import { startChumPublicOrigin } from '../chum/public-origin-runtime.mjs';
 import { startOutboundCapacityBroker } from '../network/outbound-capacity-broker.mjs';
@@ -37,6 +38,9 @@ import { validatePublicEdgeAdmission } from '../network/public-edge-tls.mjs';
 import { transcriptionCapabilityStatus } from '../forensiscope/transcription-engine.mjs';
 import { EvercraftRemoteOperator } from './remote-operator.mjs';
 import { NodeSeedMicroWorkloads, runNodeSeedRegisteredWorkload } from './nodeseed-registered-worker.mjs';
+import {createClassroomNodeProbeWorker,CLASSROOM_NODE_WORKLOAD} from '../classroom/node002-compute-probe.mjs';
+import {createCemeterySnapshotReceiver,CEMETERY_RESTORE_WORKLOAD} from '../evermaps/cemetery/snapshot-receiver.mjs';
+import {createCemeteryNodeWorker,CEMETERY_WORKLOAD} from '../evermaps/cemetery/node002-ingest-worker.mjs';
 import { detectHardwareCapacity } from './hardware-inventory.mjs';
 
 const CODE_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -548,6 +552,8 @@ export async function startEvercraftComputeNode({
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   maxStagedBlobBytes = Number(process.env.EVERCRAFT_MAX_STAGED_BLOB_BYTES || 2147483648),
+  classroomProbeEnabled = process.env.EVERCRAFT_CLASSROOM_NODE002_PROBE_ENABLED === 'true',
+  classroomProbePort = Number(process.env.EVERCRAFT_CLASSROOM_LLAMA_PORT || 8080),
 } = {}) {
   if (!root) throw new Error('root is required');
   const loopbackHost = host === '127.0.0.1' || host === '::1' || host === 'localhost';
@@ -912,6 +918,15 @@ export async function startEvercraftComputeNode({
 
   const stagedBlobFor = (leaseId, digest) =>
     stagedBlobs.get(leaseId)?.get(digest) || null;
+  const classroomProbeAdmitted = nodeId === 'evercraft-node002-nextgen' && classroomProbeEnabled === true;
+  const classroomProbe = classroomProbeAdmitted ? createClassroomNodeProbeWorker({
+    nodeId,stateDir:path.join(allowedRoot,'.evercraft','classroom-probe'),
+    port:classroomProbePort,enabled:true,
+  }) : null;
+  const cemeteryWarehouse=process.env.EVERCRAFT_CEMETERY_WAREHOUSE || '';
+  const cemeteryNode=nodeId==='evercraft-node002-nextgen';
+  const cemeteryRestore=cemeteryNode && process.env.EVERCRAFT_CEMETERY_RESTORE_ENABLED==='true' ? createCemeterySnapshotReceiver({nodeId,warehouse:cemeteryWarehouse,approvedDigest:process.env.EVERCRAFT_CEMETERY_APPROVED_DIGEST,enabled:true}) : null;
+  const cemeteryIngest=cemeteryNode && process.env.EVERCRAFT_CEMETERY_INGEST_ENABLED==='true' && !cemeteryRestore ? createCemeteryNodeWorker({nodeId,warehouse:cemeteryWarehouse,enabled:true}) : null;
   const supported = new Set([
     'systemia.private-core-origin.v1',
     'systemia.core-supervisor.v1',
@@ -937,6 +952,9 @@ export async function startEvercraftComputeNode({
   for (const workloadClass of NodeSeedMicroWorkloads) {
     supported.add(workloadClass);
   }
+  if (classroomProbeAdmitted) supported.add(CLASSROOM_NODE_WORKLOAD);
+  if (cemeteryRestore) supported.add(CEMETERY_RESTORE_WORKLOAD);
+  if (cemeteryIngest) supported.add(CEMETERY_WORKLOAD);
   if (browserRuntimeReady) {
     supported.add('systemia.evercraft-web-browser.v1');
   }
@@ -1330,6 +1348,57 @@ export async function startEvercraftComputeNode({
           return send(res, 422, { error: 'workload_not_admitted' });
         }
 
+        if (workloadClass === CEMETERY_RESTORE_WORKLOAD || workloadClass === CEMETERY_WORKLOAD) {
+          const worker=workloadClass===CEMETERY_RESTORE_WORKLOAD?cemeteryRestore:cemeteryIngest;
+          if(!worker)return send(res,403,{error:'cemetery_workload_disabled'});
+          const key=String(body.idempotency_key||body.input?.idempotency_key||'');
+          if(body.input?.idempotency_key && body.input.idempotency_key!==key)
+            return send(res,422,{error:'cemetery_job_identity_conflict'});
+          try{
+            const result=await worker.execute({payload:body.input?.payload,idempotencyKey:key});
+            return send(res,200,{ok:true,node_id:nodeId,workload_class:workloadClass,
+              result,receipt:chain.issue('cemetery.scoped.executed',{
+                lease_id:body.lease_id,workload_class:workloadClass,idempotency_key:key,
+                result_sha256:sha(JSON.stringify(result)),public_release:false
+              })});
+          }catch(error){
+            const code=String(error?.message||'');
+            return send(res,422,{error:/^(cemetery|migration)_[a-z0-9_]+$/.test(code)?code:'cemetery_execution_held'});
+          }
+        }
+
+        if (workloadClass === CLASSROOM_NODE_WORKLOAD) {
+          if (!classroomProbe) return send(res, 403, {error:'classroom_workload_disabled'});
+          const idempotencyKey=String(body.idempotency_key||body.input?.idempotency_key||'');
+          let worker;
+          try {
+            worker=await classroomProbe.execute({
+              payload:body.input?.payload??null,
+              idempotencyKey,
+            });
+          } catch(error) {
+            const code=String(error?.message||'classroom_probe_held');
+            return send(res,code==='classroom_idempotency_conflict'?409:422,{
+              error:/^classroom_[a-z0-9_]+$/.test(code)?code:'classroom_probe_held'
+            });
+          }
+          return send(res,200,{
+            ok:true,node_id:nodeId,workload_class:CLASSROOM_NODE_WORKLOAD,
+            result:worker.result,worker_receipt:worker,
+            deduplicated:worker.deduplicated===true,
+            idempotency_key:idempotencyKey,
+            receipt:chain.issue(
+              worker.deduplicated===true?'classroom.probe.reused':'classroom.probe.executed',{
+                lease_id:body.lease_id,
+                workload_class:CLASSROOM_NODE_WORKLOAD,
+                idempotency_key:idempotencyKey,
+                worker_receipt_hash:worker.receipt_hash,
+                student_data_used:false,
+                outbound_execution_granted:false,
+              }),
+          });
+        }
+
         if (NodeSeedMicroWorkloads.includes(workloadClass)) {
           const idempotencyKey = String(
             body.idempotency_key ||
@@ -1671,7 +1740,7 @@ export async function startEvercraftComputeNode({
               body.input?.public_snapshot_site_url || 'https://filescompanion.com/'
             ).trim();
             const apiOrigin = String(
-              body.input?.public_snapshot_api_origin || 'https://base44.app'
+              body.input?.public_snapshot_api_origin || ''
             ).trim();
             let site;
             let api;
@@ -1693,7 +1762,6 @@ export async function startEvercraftComputeNode({
             }
             if (
               !(
-                (api.protocol === 'https:' && api.hostname === 'base44.app') ||
                 (api.protocol === 'http:' && apiLoopback)
               )
             ) {
@@ -2757,6 +2825,18 @@ export async function startEvercraftComputeNode({
                 stale_after_seconds: 900,
               },
               {
+                source_key: 'evercraft-social-continuity-watch',
+                path: 'clip-social-continuity/mission-snapshot.json',
+                required: false,
+                stale_after_seconds: 900,
+              },
+              {
+                source_key: 'work-saban-clip-delivery-watch',
+                path: 'work-saban-clip-delivery-watch/mission-snapshot.json',
+                required: false,
+                stale_after_seconds: 900,
+              },
+              {
                 source_key: 'portfolio-sentinel',
                 path: 'portfolio-sentinel/mission-snapshot.json',
                 required: false,
@@ -2820,6 +2900,50 @@ export async function startEvercraftComputeNode({
             return send(res, 403, { error: 'core_provider_credential_state_outside_admitted_root' });
           }
 
+          // Work Saban Clip uses private state on the admitted owned Compute root.
+          // Account identity is supplied by the operator, never inferred or hard-coded.
+          const workSabanPassportValue = String(
+            body.input?.passport_state_dir || process.env.EVERCRAFT_PASSPORT_STATE_DIR || ''
+          ).trim();
+          const workSabanPassportRoot = workSabanPassportValue
+            ? path.resolve(workSabanPassportValue) : '';
+          if (workSabanPassportRoot && !isWithin(allowedRoot, workSabanPassportRoot)) {
+            return send(res, 403, { error: 'core_clip_passport_state_outside_admitted_root' });
+          }
+          const workSabanFacebookPageId = String(
+            body.input?.work_saban_facebook_page_id ||
+            process.env.EVERCRAFT_CLIP_WORK_SABAN_FACEBOOK_PAGE_ID || ''
+          ).trim();
+          if (workSabanFacebookPageId && !/^\d{5,30}$/.test(workSabanFacebookPageId)) {
+            return send(res, 422, { error: 'core_clip_facebook_page_id_invalid' });
+          }
+          const workSabanCredentialRef = String(
+            body.input?.work_saban_facebook_credential_ref ||
+            process.env.EVERCRAFT_CLIP_WORK_SABAN_FACEBOOK_CREDENTIAL_REF || ''
+          ).trim();
+          if (workSabanCredentialRef && !/^[A-Za-z0-9][A-Za-z0-9_.:-]{0,127}$/.test(workSabanCredentialRef)) {
+            return send(res, 422, { error: 'core_clip_facebook_credential_ref_invalid' });
+          }
+
+          // An admitted Core service may opt into the already-registered
+          // Leiland resident, but only with exact, pre-provisioned workspace
+          // and source-release bindings. No binding is inherited accidentally.
+          let leilandEnv;
+          try {
+            leilandEnv = resolveLeilandCoreBindings({
+              admission: body.input?.leiland_observatory,
+              releaseRef,
+              repoRoot: CODE_ROOT,
+              workspaceRoot,
+            });
+          } catch (error) {
+            const code = String(error?.message || '');
+            return send(res, 422, {
+              error: /^leiland_[a-z_]{3,90}$/.test(code)
+                ? code : 'leiland_admission_invalid',
+            });
+          }
+
           const serviceEnv = {
             NODE_ENV: String(process.env.NODE_ENV || 'production'),
             EVERCRAFT_RELEASE_REF: releaseRef,
@@ -2846,6 +2970,28 @@ export async function startEvercraftComputeNode({
             SYSTEMIA_COMPETITION_SABAN_CAPACITY_RECEIPT:
               path.join(competitionCapacityOut, 'latest.json'),
             SYSTEMIA_COMPETITION_BROWSER_RELEASE_REF: releaseRef,
+            SYSTEMIA_CLIP_SOCIAL_WATCH_RECEIPT: path.join(
+              workspaceRoot,
+              'clip-social-continuity',
+              'latest.json'
+            ),
+            SYSTEMIA_CLIP_SOCIAL_RECEIPTS_DIR: path.join(
+              workspaceRoot,
+              'clip-social-publish-receipts'
+            ),
+            SYSTEMIA_WORK_SABAN_CLIP_STATE_DIR: path.join(
+              workspaceRoot,
+              'work-saban-clip-publisher'
+            ),
+            SYSTEMIA_WORK_SABAN_DELIVERY_WATCH_OUT: path.join(
+              workspaceRoot,
+              'work-saban-clip-delivery-watch',
+              'latest.json'
+            ),
+            EVERCRAFT_CREDENTIAL_STATE_DIR: providerCredentialStateRoot,
+            EVERCRAFT_PASSPORT_STATE_DIR: workSabanPassportRoot,
+            EVERCRAFT_CLIP_WORK_SABAN_FACEBOOK_PAGE_ID: workSabanFacebookPageId,
+            EVERCRAFT_CLIP_WORK_SABAN_FACEBOOK_CREDENTIAL_REF: workSabanCredentialRef,
             SYSTEMIA_MISSION_SOURCES_CONFIG: missionSourcesConfig,
             SYSTEMIA_MISSION_PUBLISHER_LEDGER: publisherLedger,
             SYSTEMIA_SENTINEL_REGION_PROFILE: String(
@@ -2870,6 +3016,7 @@ export async function startEvercraftComputeNode({
             RAVEN_PRIVATE_PORT: ravenInference.configured ? '4321' : '',
             RAVEN_INFERENCE_GATEWAY_PORT: ravenInference.configured ? '4322' : '',
             RAVEN_OLLAMA_ORIGIN: ravenInference.ollama_origin,
+            ...leilandEnv,
           };
 
           if (serviceEnv.EVERCRAFT_CLIP_EPS_INGRESS_URL) {

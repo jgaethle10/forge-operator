@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#061627">
+<meta name="description" content="Explore physics through three interactive, simplified experiments. Change a variable, predict, and compare the model.">
+<title>Physics Atlas | Aiden's Lab</title>
+<style>
+:root{color-scheme:dark;--ink:#f4fbff;--mute:#b7cedb;--bg:#061627;--panel:#102b3a;--line:#416675;--lime:#c5f4ad;--gold:#ffd78b}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:radial-gradient(ellipse at 85% 0,#18445d,transparent 44%),var(--bg);font:16px/1.5 system-ui,-apple-system,sans-serif}
+button,input{font:inherit}a{color:var(--lime)}button{cursor:pointer}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--lime);outline-offset:3px}
+.wrap{max-width:1160px;padding-inline:clamp(18px,4vw,38px);margin:auto}
+header{border-bottom:1px solid var(--line);background:#061b2cd9}
+.head{display:flex;justify-content:space-between;align-items:center;gap:15px;min-height:65px;flex-wrap:wrap}
+.brand{font-weight:900;letter-spacing:.09em;text-decoration:none;color:var(--ink);font-size:13px}
+.breadcrumb{font-size:12px;color:var(--mute)}
+main{padding-block:42px 80px}
+.eyebrow{font-size:11px;letter-spacing:.16em;font-weight:900;color:var(--lime)}
+h1{font:500 clamp(46px,7vw,84px)/1.05 Georgia,serif;letter-spacing:-.05em;margin:13px 0}
+h1 em{color:var(--lime)}.intro{max-width:770px;color:var(--mute);font-size:17px;margin:0 0 28px}
+.tabs{display:flex;flex-wrap:wrap;gap:9px;margin-bottom:20px}
+.tab{border:1px solid #557989;border-radius:999px;background:#173342;color:#e2f3f7;padding:11px 17px;font-weight:800;min-height:45px}
+.tab[aria-pressed=true]{color:#092427;background:var(--lime);border-color:var(--lime);box-shadow:0 0 20px #c5f4ad3f}
+.lab{display:grid;grid-template-columns:minmax(0,1fr) 295px;gap:19px}
+.stage{background:linear-gradient(#102f44,#071a2b);border:1px solid #3d6b76;border-radius:24px;overflow:hidden;position:relative;box-shadow:0 25px 75px #0007,inset 0 1px 0 #9ce2db24}
+.stage-label{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:17px 20px;border-bottom:1px solid #345263;font-size:12px;color:#cae0e8;flex-wrap:wrap}
+.stage-label b{color:var(--lime);letter-spacing:.08em}
+canvas{display:block;width:100%;height:clamp(280px,38vw,440px);touch-action:pan-y}
+.stage-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:15px 20px;border-top:1px solid #345263}
+.stage-footer .hint{font-size:12px;color:var(--mute)}
+.stage-footer button{border-radius:10px;padding:10px 18px;background:var(--lime);border:0;color:#112828;font-weight:900}
+.controls{background:#0f2735;border:1px solid #365466;border-radius:22px;padding:22px;display:flex;flex-direction:column;gap:19px}
+.controls h2{font:500 27px Georgia,serif;margin:0 0 2px}
+.control{display:grid;gap:8px}.control label{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:#deedf3}
+.control output{color:var(--lime);font-weight:900;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:#c5f4ad;cursor:pointer;min-height:23px}
+.result{padding:18px;background:linear-gradient(120deg,#214d41,#173b42);border:1px solid #649d89;border-radius:15px;display:grid;gap:3px;box-shadow:inset 0 1px 0 #c5f4ad20}
+.result small{color:#b5dbcc}.result strong{font-size:26px;color:#eaffdb;line-height:1.15}
+.result span{color:#c4e3db;font-size:12px}
+.concept{margin-top:22px;background:#0d2431;border:1px solid #35576a;border-radius:18px;padding:24px;display:grid;grid-template-columns:1.25fr .75fr;gap:26px}
+.concept h2{font:500 29px Georgia,serif;margin:0 0 9px}
+.concept p{color:var(--mute);margin:0;line-height:1.7}
+.concept aside{border-left:2px solid var(--gold);padding-left:20px;color:#f1e6c4;font-size:13px}
+.concept aside strong{display:block;font-size:14px;margin-bottom:8px}
+.footnote{font-size:12px;color:#acc5d1;margin-top:20px}
+@media(max-width:800px){.lab,.concept{grid-template-columns:1fr}.controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.controls h2{grid-column:1/-1}.concept aside{border-left:0;border-top:2px solid var(--gold);padding:14px 0 0}}
+@media(max-width:460px){.controls{display:flex}.stage-label{padding:13px 14px}.stage-footer{padding:12px 14px}main{padding-top:30px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+
+.exhibit-quests{margin-top:24px;border:1px solid #477e86;border-radius:23px;padding:clamp(18px,3vw,29px);background:radial-gradient(ellipse at 90% 0,#1d525a5f,transparent 52%),linear-gradient(130deg,#122d3f,#0a2032)}
+.quest-intro{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap}
+.quest-intro h2{font:500 clamp(28px,4vw,40px)/1.05 Georgia,serif;letter-spacing:-.035em;margin:7px 0}
+.quest-intro p,.quest-copy{color:#c8dbe3;margin:0;font-size:14px;line-height:1.55}
+.quest-count{border:1px solid #7db4ac75;color:#bcf5d2;background:#173e41;padding:8px 12px;border-radius:999px;font-size:12px;font-weight:800}
+.quest-panel{border:1px solid #4f7c85;background:#082131d9;border-radius:17px;margin-top:20px;padding:clamp(17px,3vw,25px)}
+.quest-tag{color:#c5f4ad;letter-spacing:.12em;font-size:11px;font-weight:900}
+.quest-panel h3{font:500 28px/1.15 Georgia,serif;margin:8px 0}
+.quest-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px;align-items:center}
+.quest-actions button,.quest-actions a{border:1px solid #b2e5d0;color:#052d32;background:#bdf6d5;padding:11px 17px;border-radius:11px;font:800 14px system-ui;text-decoration:none;min-height:44px}
+.quest-actions a{border-color:#537884;background:#193848;color:#e8f7fa}
+.quest-actions button:hover{background:#e0ffe9}
+.quest-feedback{min-height:23px;margin:11px 0 0;color:#e3edb1;font-size:14px}
+.museum-passport{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:18px;color:#c8dce1;font-size:12px}
+.museum-passport label{display:flex;gap:9px;align-items:center;cursor:pointer}
+.museum-passport input{width:18px;height:18px;accent-color:#bdf6d5}
+.museum-passport button{color:#b5dfe3;background:transparent;border:1px solid #4e7481;border-radius:9px;padding:8px 10px;font-size:12px}
+.pass-state{font-variant-numeric:tabular-nums;color:#bbefcb}
+@media(max-width:460px){.quest-panel h3{font-size:25px}.quest-intro{align-items:start}.museum-passport{align-items:start;flex-direction:column}}
+
+.comparison{margin-top:23px;background:linear-gradient(125deg,#0b2839,#123c43);border:1px solid #4d8888;border-radius:23px;padding:clamp(18px,3vw,29px)}
+.comparison h2{font:500 clamp(29px,4vw,41px)/1.12 Georgia,serif;letter-spacing:-.04em;margin:8px 0}
+.comparison p{color:#c4dce1;font-size:14px;max-width:790px;margin:0 0 14px;line-height:1.6}
+.compare-tools{display:flex;gap:9px;flex-wrap:wrap;align-items:center;margin:14px 0}
+.compare-tools button{min-height:44px;padding:10px 15px;border:1px solid #8fc9bb;border-radius:11px;background:#c4f7db;color:#082c32;font-weight:900;font-size:13px}
+.compare-tools button:disabled{opacity:.46;cursor:not-allowed}
+.compare-tools button.subtle{color:#dbf2f2;background:#173e4a;border-color:#53868e}
+.predict-picks{display:flex;flex-wrap:wrap;gap:9px;margin-top:11px}
+.predict-picks button{padding:10px 13px;min-height:44px;border:1px solid #658e97;color:#def6f4;background:#173d4b;border-radius:999px;font-weight:800;font-size:13px}
+.predict-picks button[aria-pressed=true]{background:#c4f7db;color:#0b3030;border-color:#c4f7db}
+.predict-picks button:disabled{opacity:.4;cursor:not-allowed}
+.comparison-chart{display:grid;gap:13px;margin:17px 0;border:1px solid #427785;background:#082230;border-radius:16px;padding:18px}
+.compare-row{display:grid;grid-template-columns:minmax(80px,.32fr) minmax(0,1fr);gap:14px;align-items:center}
+.compare-row strong{font-size:12px;color:#dbf1f4}
+.compare-row small{font-size:12px;color:#e3ebce}
+.compare-bar-track{height:28px;border-radius:6px;background:#163f4e;position:relative;overflow:hidden}
+.compare-bar{height:100%;border-radius:6px;background:linear-gradient(90deg,#4aafc0,#c5e8e0)}
+.compare-row:nth-child(2) .compare-bar{background:linear-gradient(90deg,#a9cf7a,#f8dfa2)}
+.compare-foot{color:#e6f6f3;font-size:13px;font-variant-numeric:tabular-nums}
+.compare-feedback{font-size:14px;color:#e5eebc;min-height:24px}
+@media(max-width:460px){.compare-row{grid-template-columns:1fr;gap:4px}.comparison-chart{padding:13px}}
+</style>
+</head>
+<body>
+<header><div class="wrap head"><a class="brand" href="../">✳ AIDEN'S LAB / EVERCRAFT</a><span class="breadcrumb">LEARNING WORLDS · PHYSICS ATLAS</span></div></header>
+<main class="wrap">
+<p class="eyebrow">INTERACTIVE SCIENCE / OWNED MODEL PREVIEW</p>
+<h1>Make a prediction.<br><em>Test the universe.</em></h1>
+<p class="intro">What makes something fly, swing, or ripple? Change the numbers and watch the physics respond. The models are simplified on purpose, now with luminous motion trails and measured overlays that let you see the relationships clearly.</p>
+<nav class="tabs" aria-label="Choose an experiment">
+<button class="tab" type="button" data-mode="launch" aria-pressed="true">🚀 Launch Lab</button>
+<button class="tab" type="button" data-mode="pendulum" aria-pressed="false">🕰️ Pendulum</button>
+<button class="tab" type="button" data-mode="wave" aria-pressed="false">🌊 Wave Tank</button>
+</nav>
+<section class="lab" aria-label="Interactive physics experiment">
+<div class="stage">
+<div class="stage-label"><b id="stageName">01 / PROJECTILE MOTION</b><span id="stageHint">Ideal motion · no air resistance</span></div>
+<canvas id="view" role="img" aria-label="Animated physics model, with its current measurements described in the nearby result panel."></canvas>
+<div class="stage-footer"><span class="hint" id="stageQuestion">Predict: What launch angle sends a projectile farthest?</span><button id="toggle" type="button" aria-pressed="false">Pause animation</button></div>
+</div>
+<div class="controls">
+<h2 id="controlTitle">Set your launch</h2>
+<div class="control" id="controlA"><label for="a"><span id="labelA">Launch angle</span><output id="valueA" for="a">45°</output></label><input id="a" type="range" min="10" max="80" step="1" value="45"></div>
+<div class="control" id="controlB"><label for="b"><span id="labelB">Initial speed</span><output id="valueB" for="b">20 m/s</output></label><input id="b" type="range" min="5" max="35" step="1" value="20"></div>
+<div class="control" id="controlC"><label for="c"><span id="labelC">Gravity</span><output id="valueC" for="c">9.8 m/s²</output></label><input id="c" type="range" min="2" max="20" step=".1" value="9.8"></div>
+<div class="result" aria-live="polite"><small id="resultLabel">Predicted range</small><strong id="resultValue">40.8 m</strong><span id="resultDetail">Flight: 2.9 s</span></div>
+</div>
+</section>
+<section class="exhibit-quests" aria-labelledby="questHeading">
+  <div class="quest-intro">
+    <div><p class="eyebrow">SCIENCE MUSEUM · HANDS-ON EXHIBIT</p><h2 id="questHeading">The experiment challenge deck</h2>
+    <p>Three challenges in every station. Change the real model, test an idea, and collect a discovery.</p></div>
+    <span class="quest-count" id="questCount">0 of 9 discoveries</span>
+  </div>
+  <div class="quest-panel" aria-live="polite">
+    <span class="quest-tag" id="questNumber">CHALLENGE 01 / 03</span>
+    <h3 id="questTitle">Make your prediction.</h3>
+    <p class="quest-copy" id="questPrompt">Adjust the experiment controls, then test your solution.</p>
+    <div class="quest-actions">
+      <button type="button" id="tryQuest">Test my setup</button>
+      <button type="button" id="nextQuest" hidden>Next challenge</button>
+      <a href="../world/">Visit the Earth exhibit ↗</a>
+    </div>
+    <p class="quest-feedback" id="questFeedback" role="status"></p>
+  </div>
+  <div class="museum-passport">
+    <span class="pass-state" id="passportStatus">Your discoveries stay in this tab unless you choose otherwise.</span>
+    <label><input type="checkbox" id="rememberPass">Remember discoveries on this device</label>
+    <button type="button" id="clearPass">Clear museum passport</button>
+  </div>
+</section>
+
+<section class="comparison" aria-labelledby="compareHeading">
+ <p class="eyebrow">SCIENCE MUSEUM · INVESTIGATION BENCH</p>
+ <h2 id="compareHeading">Run two trials. Find the cause.</h2>
+ <p>Capture a first experiment, change at least one control, then predict how the measurement will respond. Run the second trial to compare the actual model outputs.</p>
+ <div class="compare-tools">
+  <button type="button" id="trialA">1 · Capture Trial A</button>
+  <button type="button" id="trialB" disabled>3 · Run Trial B</button>
+  <button type="button" class="subtle" id="clearComparison">Reset comparison</button>
+ </div>
+ <p id="predictPrompt">2 · First capture Trial A. Then predict whether the measurement will increase, decrease or stay similar.</p>
+ <div class="predict-picks" aria-label="Predict the model result">
+  <button type="button" data-predict="higher" aria-pressed="false" disabled>Increase ↑</button>
+  <button type="button" data-predict="lower" aria-pressed="false" disabled>Decrease ↓</button>
+  <button type="button" data-predict="same" aria-pressed="false" disabled>Stay similar ≈</button>
+ </div>
+ <div class="comparison-chart" id="compareChart" aria-label="Trial A and Trial B measurement bars"></div>
+ <p class="compare-feedback" id="compareFeedback" role="status" aria-live="polite">Your first trial hasn't been captured yet. Change the experiment above as freely as you like.</p>
+</section>
+<section class="concept" aria-labelledby="conceptTitle">
+<div><p class="eyebrow">UNDERSTAND THE MODEL</p><h2 id="conceptTitle">The arc is not magic.</h2><p id="conceptText">Without air resistance, horizontal speed stays constant while gravity changes vertical speed. Try keeping your speed fixed and changing only the launch angle.</p></div>
+<aside><strong>SCIENCE INTEGRITY</strong><span id="formula">Range = v² × sin(2θ) ÷ g</span><p id="limits">This is an ideal projectile model. Real launches also involve drag, wind, terrain and safety constraints.</p></aside>
+</section>
+<p class="footnote">Built as a self-contained educational preview on Evercraft-owned source. No account, remote inference, tracking, experiments on real equipment, or live field measurements. <a href="https://openstax.org/details/books/university-physics-volume-1" target="_blank" rel="noopener noreferrer">Read the OpenStax physics textbook ↗</a></p>
+</main>
+<script>
+(()=>{
+'use strict';
+// A completely local, opt-in museum passport. No names, student accounts, or network calls.
+const PASS_KEY='evercraft.aidens-lab.museum-pass.v1';
+const PASS_SCHEMA='evercraft.aidens-lab.museum-pass.v1';
+const validPhysics=new Set(['launch-1','launch-2','launch-3','pendulum-1','pendulum-2','pendulum-3','wave-1','wave-2','wave-3']);
+const validWorld=new Set(['water','tectonics','extremes']);
+let passport={physics:[],world:[]},remember=false;
+try{
+ const saved=JSON.parse(localStorage.getItem(PASS_KEY)||'null');
+ if(saved?.schema===PASS_SCHEMA&&Array.isArray(saved.physics)&&Array.isArray(saved.world)){
+  passport={physics:[...new Set(saved.physics.filter(x=>validPhysics.has(x)))],
+   world:[...new Set(saved.world.filter(x=>validWorld.has(x)))]};remember=true;
+ }
+}catch{/* Browser storage can be unavailable. Museum works in this tab. */}
+function writePassport(){
+ if(!remember)return;
+ try{localStorage.setItem(PASS_KEY,JSON.stringify({schema:PASS_SCHEMA,...passport}))}
+ catch{remember=false;$('rememberPass').checked=false;$('passportStatus').textContent='Storage unavailable. Your discoveries still work in this tab.'}
+}
+function passportView(){
+ $('questCount').textContent=passport.physics.length+' of 9 physics discoveries';
+ $('passportStatus').textContent=remember
+  ?'Saved on this device only · '+passport.world.length+' Earth expeditions completed'
+  :'This tab only · '+passport.world.length+' Earth expeditions completed';
+}
+function passportInit(){
+ $('rememberPass').checked=remember;
+ $('rememberPass').addEventListener('change',e=>{
+  remember=e.target.checked;
+  if(remember)writePassport();else try{localStorage.removeItem(PASS_KEY)}catch{}
+  passportView();
+ });
+ $('clearPass').addEventListener('click',()=>{
+  passport={physics:[],world:[]};
+  if(remember)writePassport();
+  questAdvancePending=false;
+  refreshQuest();passportView();
+ });
+ passportView();
+}
+
+const $=id=>document.getElementById(id);
+const TAU=Math.PI*2;
+const MODES={
+ launch:{heading:'01 / PROJECTILE MOTION',hint:'Ideal motion · no air resistance',title:'Set your launch',question:'Predict: What launch angle sends a projectile farthest?',labels:['Launch angle','Initial speed','Gravity'],units:['°',' m/s',' m/s²'],min:[10,5,2],max:[80,35,20],step:[1,1,.1],defaults:[45,20,9.8],concept:'The arc is not magic.',explain:'Without air resistance, horizontal speed stays constant while gravity changes vertical speed. Keep the speed fixed and change only the angle.',formula:'Range = v² × sin(2θ) ÷ g',limits:'Ideal projectile motion: no wind, air drag, changing elevation or obstacles.'},
+ pendulum:{heading:'02 / PENDULUM',hint:'Small-angle approximation · no friction',title:'Build a swing',question:'Predict: Which matters more for the period, mass or length?',labels:['Length','Starting angle','Gravity'],units:[' m','°',' m/s²'],min:[.4,5,2],max:[3,30,20],step:[.1,1,.1],defaults:[1.5,15,9.8],concept:'Time follows length.',explain:'For small swings, a longer pendulum takes more time to complete a cycle. In this approximation the mass cancels out.',formula:'Period ≈ 2π × √(length ÷ gravity)',limits:'This small-angle approximation becomes less accurate for large starting angles; the model ignores friction.'},
+ wave:{heading:'03 / WAVE TANK',hint:'Illustrative one-dimensional traveling wave',title:'Shape a ripple',question:'Predict: If wave speed stays fixed, what happens when frequency doubles?',labels:['Frequency','Wave speed','Amplitude'],units:[' Hz',' m/s',' m'],min:[.25,1,.2],max:[3,8,2],step:[.05,.25,.1],defaults:[1,4,1],concept:'Space and time dance together.',explain:'For a traveling wave, wavelength is speed divided by frequency. Higher frequency makes the wave crests closer together at fixed speed.',formula:'Wavelength = speed ÷ frequency',limits:'This is a one-dimensional sinusoid, not a fluid simulator or an ocean-wave prediction.'}
+};
+let mode='launch',playing=true,last=0,clock=0,w=600,h=360,ratio=1;
+const cvs=$('view'),ctx=cvs.getContext('2d',{alpha:false});
+const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
+const fmt=x=>Number(x.toFixed(2)).toString();
+function values(){return [Number($('a').value),Number($('b').value),Number($('c').value)]}
+function formatValue(i,v){return fmt(v)+MODES[mode].units[i]}
+function currentResult(){
+ const [a,b,c]=values();
+ if(mode==='launch'){
+  const rad=a*Math.PI/180,range=b*b*Math.sin(2*rad)/c,duration=2*b*Math.sin(rad)/c;
+  return {label:'Predicted range',value:fmt(range)+' m',detail:'Flight: '+fmt(duration)+' s',range,duration};
+ }
+ if(mode==='pendulum'){
+  const period=TAU*Math.sqrt(a/c);
+  return {label:'Approximate period',value:fmt(period)+' s',detail:'Small-angle model · starting angle '+fmt(b)+'°',period};
+ }
+ const wavelength=b/a;
+ return {label:'Wavelength',value:fmt(wavelength)+' m',detail:'At '+fmt(a)+' Hz, the wave moves at '+fmt(b)+' m/s',wavelength};
+}
+function text(x,y,string,color='#c9e1e8',size=12){
+ ctx.fillStyle=color;ctx.font='600 '+size+'px system-ui';ctx.fillText(string,x,y);
+}
+function line(x1,y1,x2,y2,color,width=1){
+ ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+}
+function dot(x,y,r,color){
+ ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fillStyle=color;ctx.fill();
+}
+function background(){
+ const sky=ctx.createLinearGradient(0,0,w,h);
+ sky.addColorStop(0,'#0d3449');sky.addColorStop(.48,'#071e30');sky.addColorStop(1,'#061426');
+ ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+ const bloom=ctx.createRadialGradient(w*.62,h*.25,0,w*.62,h*.25,h*.9);
+ bloom.addColorStop(0,'rgba(42,154,183,.16)');bloom.addColorStop(1,'rgba(5,16,30,0)');
+ ctx.fillStyle=bloom;ctx.fillRect(0,0,w,h);
+ // Subtle technical grid; strictly decorative, never a live sensor.
+ for(let x=0;x<=w;x+=42)line(x,0,x,h,'#b6e8f00c');
+ for(let y=0;y<=h;y+=42)line(0,y,w,y,'#b6e8f00c');
+ for(let i=0;i<32;i++){
+  const x=((Math.sin(i*37.5)*43758.55)%1+1)%1*w;
+  const y=((Math.sin(i*71.9)*28519.45)%1+1)%1*h;
+  dot(x,y,.5+i%3*.3,'rgba(225,252,255,.27)');
+ }
+}
+function glow(x,y,r,color){
+ const g=ctx.createRadialGradient(x,y,0,x,y,r);
+ g.addColorStop(0,color);g.addColorStop(1,'rgba(0,0,0,0)');
+ ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();
+}
+function labeledTick(x,y,label){
+ line(x,y-10,x,y+10,'#8cc6d3',1);
+ text(x+6,y-13,label,'#9bbfcc',11);
+}
+function paintLaunch(){
+ const [angle,speed,g]=values(),rad=angle*Math.PI/180,result=currentResult();
+ const x0=44,y0=h-53,land=w-83,top=50;
+ const maxY=speed*speed*Math.sin(rad)**2/(2*g),span=Math.max(9,maxY*1.28);
+ const k=Math.min(land/Math.max(1,result.range), (y0-top)/span);
+ const xAt=t=>x0+speed*Math.cos(rad)*t*k;
+ const yAt=t=>y0-(speed*Math.sin(rad)*t-.5*g*t*t)*k;
+ const time=Math.min(result.duration,clock%(result.duration+.64));
+ const activeFraction=time/result.duration;
+ // Scientific axes and ticks stay constant as the model parameters move.
+ line(x0,y0,w-24,y0,'#acdbe3',1.8);
+ line(x0,35,x0,y0,'#518398',1);
+ for(let i=0;i<=4;i++){
+  const x=x0+Math.min(land,result.range*k)*i/4;
+  labeledTick(x,y0,(result.range*i/4).toFixed(0)+' m');
+ }
+ const xPeak=xAt(result.duration/2),yPeak=yAt(result.duration/2);
+ ctx.setLineDash([3,6]);line(xPeak,yPeak,xPeak,y0,'#a4c9ca78',1);ctx.setLineDash([]);
+ glow(xPeak,yPeak,27,'rgba(166,238,197,.16)');
+ text(Math.min(w-128,xPeak+8),Math.max(28,yPeak-12),'MAX HEIGHT '+fmt(maxY)+' m','#9de4bc',10);
+ // Full predicted arc is a guide; the luminous part is the traveled distance.
+ ctx.beginPath();
+ for(let i=0;i<=128;i++){
+  const t=result.duration*i/128;if(i)ctx.lineTo(xAt(t),yAt(t));else ctx.moveTo(xAt(t),yAt(t));
+ }
+ ctx.setLineDash([4,8]);ctx.strokeStyle='rgba(135,222,239,.52)';ctx.lineWidth=2;ctx.stroke();ctx.setLineDash([]);
+ ctx.beginPath();
+ for(let i=0;i<=96;i++){
+  const t=time*i/96;if(i)ctx.lineTo(xAt(t),yAt(t));else ctx.moveTo(xAt(t),yAt(t));
+ }
+ ctx.strokeStyle='#7cece2';ctx.shadowColor='#57cfe5';ctx.shadowBlur=17;ctx.lineWidth=3;ctx.stroke();ctx.shadowBlur=0;
+ for(let i=0;i<8;i++){
+  const t=Math.max(0,time-i*result.duration*.012);
+  dot(xAt(t),yAt(t),1.5+i*.12,'rgba(142,239,212,'+(0.75-i*.09).toFixed(2)+')');
+ }
+ const px=xAt(time),py=yAt(time);
+ glow(px,py,36,'rgba(246,198,114,.35)');
+ dot(px,py,9,'#ffd990');dot(px-2.5,py-2.5,3.2,'#fff7dd');
+ dot(x0,y0,4.5,'#b5f5c4');
+ text(17,23,'IDEAL FLIGHT / MOTION STUDY','#accfdf',11);
+ text(Math.max(16,w-168),22,'FLIGHT  '+fmt(result.duration)+' s','#f7ddaa',11);
+}
+function paintPendulum(){
+ const [length,angle,g]=values(),result=currentResult();
+ const scale=Math.min((h-130)/3.15,(w-70)/2.5,126),pivotX=w/2,pivotY=56;
+ const theta=angle*Math.PI/180*Math.cos(TAU*clock/result.period);
+ const px=pivotX+length*scale*Math.sin(theta),py=pivotY+length*scale*Math.cos(theta);
+ // Arc of the possible motion and straight-down equilibrium guide.
+ ctx.beginPath();
+ ctx.arc(pivotX,pivotY,length*scale,Math.PI/2-angle*Math.PI/180,Math.PI/2+angle*Math.PI/180);
+ ctx.strokeStyle='#71c9d145';ctx.lineWidth=2;ctx.stroke();
+ ctx.setLineDash([5,8]);line(pivotX,pivotY,pivotX,pivotY+length*scale,'#b3e4e561',1);ctx.setLineDash([]);
+ for(let i=7;i>=1;i--){
+  const oldTheta=angle*Math.PI/180*Math.cos(TAU*(clock-i*.045)/result.period);
+  const x=pivotX+length*scale*Math.sin(oldTheta),y=pivotY+length*scale*Math.cos(oldTheta);
+  dot(x,y,3,'rgba(128,235,218,'+(0.39-i*.04).toFixed(2)+')');
+ }
+ ctx.beginPath();ctx.moveTo(pivotX,pivotY);ctx.lineTo(px,py);
+ ctx.strokeStyle='#a4edec';ctx.lineWidth=3;ctx.shadowColor='#7cece1';ctx.shadowBlur=12;ctx.stroke();ctx.shadowBlur=0;
+ dot(pivotX,pivotY,9,'#1c5867');dot(pivotX,pivotY,4,'#c2fbd2');
+ glow(px,py,42,'rgba(254,204,132,.27)');
+ dot(px,py,17,'#efb765');dot(px-5,py-5,6,'#fff0c5');
+ ctx.beginPath();ctx.arc(pivotX,pivotY,38,Math.PI/2-theta,Math.PI/2);
+ ctx.strokeStyle='#ffd88c99';ctx.lineWidth=2;ctx.stroke();
+ text(17,24,'SIMPLE HARMONIC MOTION','#accfdf',11);
+ text(w-158,24,'PERIOD  '+fmt(result.period)+' s','#f7ddaa',11);
+ text(16,h-18,'LENGTH  '+fmt(length)+' m · '+fmt(angle)+'° amplitude','#a9d4e2',11);
+}
+function paintWave(){
+ const [freq,speed,amp]=values(),r=currentResult();
+ const center=h/2,span=12,scale=w/span,amplitude=amp*Math.min(40,h/10);
+ // Baseline, metered x-axis, and faint historical phases.
+ line(0,center,w,center,'#91b9ca8a',1);
+ for(let x=0;x<w;x+=scale){
+  line(x,center-5,x,center+5,'#86b8c2',1);
+  text(x+3,h-17,String(Math.round(x/scale)),'#96bcca',10);
+ }
+ for(const lag of [0.17,.34,.51]){
+  ctx.beginPath();
+  for(let x=0;x<=w;x+=3){
+   const y=center-amplitude*Math.sin(TAU*((x/scale)/r.wavelength-freq*(clock-lag)));
+   if(!x)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+  ctx.strokeStyle='rgba(94,217,231,'+(0.11+(.51-lag)*.12).toFixed(2)+')';ctx.lineWidth=1.5;ctx.stroke();
+ }
+ ctx.beginPath();
+ for(let x=0;x<=w;x+=2){
+  const y=center-amplitude*Math.sin(TAU*((x/scale)/r.wavelength-freq*clock));
+  if(!x)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+ }
+ ctx.strokeStyle='#92f6e9';ctx.lineWidth=3.2;
+ ctx.shadowColor='#41cddb';ctx.shadowBlur=17;ctx.stroke();ctx.shadowBlur=0;
+ const xMark=w*.5;
+ const sample=center-amplitude*Math.sin(TAU*((xMark/scale)/r.wavelength-freq*clock));
+ glow(xMark,sample,30,'rgba(255,206,131,.19)');
+ dot(xMark,sample,7.5,'#f9dc9e');
+ line(xMark,center-amplitude-11,xMark,center+amplitude+11,'#bedce555',1);
+ text(17,24,'TRAVELING WAVE / ONE DIMENSION','#accfdf',11);
+ text(Math.max(17,w-189),24,'WAVELENGTH  '+fmt(r.wavelength)+' m','#f7ddaa',11);
+ text(17,h-18,'WINDOW  12 m','#a9d4e2',11);
+}
+function paint(){background();if(mode==='launch')paintLaunch();else if(mode==='pendulum')paintPendulum();else paintWave()}
+const CHALLENGES={
+ launch:[
+  {id:'launch-1',title:'Find the farthest angle',prompt:'Keep speed at 20 m/s and gravity at 9.8 m/s². What angle sends the ideal projectile farthest across level ground?',hint:'Try an angle halfway between horizontal and vertical. Keep the other two controls at their starting values.',pass:(v,r)=>Math.abs(v[0]-45)<=2&&v[1]===20&&Math.abs(v[2]-9.8)<.051&&r.range>40,success:'You found the 45° optimum for equal launch and landing elevation, with no drag.'},
+  {id:'launch-2',title:'Explore a weaker pull',prompt:'Keep angle at 45° and speed at 20 m/s. Lower gravity to 4 m/s² or less, then test the predicted range.',hint:'Only gravity should change. The arc reaches farther because it falls more slowly.',pass:(v,r)=>Math.abs(v[0]-45)<=2&&v[1]===20&&v[2]<=4&&r.range>=95,success:'Less gravity means more time aloft, so the ideal level-ground range increases.'},
+  {id:'launch-3',title:'Stretch the range',prompt:'With gravity near 9.8 m/s², find a speed and angle that produce a modeled range above 90 meters.',hint:'Speed matters a lot: range scales with the square of launch speed in this simplified model.',pass:(v,r)=>v[1]>=30&&Math.abs(v[2]-9.8)<.2&&r.range>90,success:'Doubling speed would quadruple ideal range if launch angle and gravity stayed fixed.'}
+ ],
+ pendulum:[
+  {id:'pendulum-1',title:'Make a gentle swing',prompt:'Set a length of at least 1.5 m and a small starting angle of 10° or less. Keep Earth-like gravity near 9.8 m/s².',hint:'The approximation is best for gentle angles. Try 1.5 m and 10°.',pass:(v,r)=>v[0]>=1.5&&v[1]<=10&&Math.abs(v[2]-9.8)<.2&&r.period>2.3,success:'Gentle swings help the small-angle formula match an ideal pendulum.'},
+  {id:'pendulum-2',title:'Slow the clock',prompt:'With Earth-like gravity, increase the length until your approximate period exceeds 3 seconds. Keep the angle small.',hint:'A length close to 2.5 m is a good starting point.',pass:(v,r)=>v[0]>=2.3&&v[1]<=10&&Math.abs(v[2]-9.8)<.2&&r.period>3,success:'A longer pendulum takes longer to complete a cycle.'},
+  {id:'pendulum-3',title:'A different gravity world',prompt:'Set gravity to 4 m/s² or less with a length of at least 2 m. What happens to the period?',hint:'Use the same length and a gentle angle. Decreasing gravity slows the swing.',pass:(v,r)=>v[0]>=2&&v[1]<=10&&v[2]<=4&&r.period>4.4,success:'With the same length, weaker gravity means a longer approximate period.'}
+ ],
+ wave:[
+  {id:'wave-1',title:'Make long waves',prompt:'Create a wavelength of at least 6 m by adjusting frequency and speed.',hint:'Wavelength equals speed divided by frequency. Try low frequency and higher speed.',pass:(v,r)=>r.wavelength>=6&&v[0]<=1&&v[1]>=4,success:'At fixed speed, lower frequency spreads wave crests farther apart.'},
+  {id:'wave-2',title:'Pack the ripples closer',prompt:'Create a wavelength of at most 2 m while keeping frequency at 2 Hz or higher.',hint:'Increase frequency or decrease speed. Watch the number of crests in the window.',pass:(v,r)=>r.wavelength<=2&&v[0]>=2,success:'Higher frequency places crests closer together when wave speed is fixed.'},
+  {id:'wave-3',title:'Build a big gentle wave',prompt:'Raise amplitude to at least 1.7 m while making wavelength 4 m or longer.',hint:'Amplitude controls crest height. Speed and frequency still set wavelength separately.',pass:(v,r)=>v[2]>=1.7&&r.wavelength>=4,success:'Amplitude and wavelength describe different features of the same sinusoidal model.'}
+ ]
+};
+let questAdvancePending=false;
+function refreshQuest(){
+ const lessons=CHALLENGES[mode],index=lessons.findIndex(x=>!passport.physics.includes(x.id));
+ const q=index<0?null:lessons[index];
+ questAdvancePending=false;
+ $('nextQuest').hidden=true;
+ $('tryQuest').hidden=!q;
+ $('questNumber').textContent=q?'CHALLENGE '+String(index+1).padStart(2,'0')+' / 03':'STATION COMPLETED';
+ $('questTitle').textContent=q?q.title:'All three discoveries collected!';
+ $('questPrompt').textContent=q?q.prompt:'Try a different experiment station, or take what you learned to Earth & World Atlas.';
+ $('questFeedback').textContent=q?'Change the sliders above. You decide when to test.':'This station is complete. Revisit and experiment as much as you like.';
+ passportView();
+}
+function checkQuest(){
+ const q=CHALLENGES[mode].find(x=>!passport.physics.includes(x.id));
+ if(!q||questAdvancePending)return;
+ if(q.pass(values(),currentResult())){
+  passport.physics.push(q.id);writePassport();passportView();questAdvancePending=true;
+  $('questFeedback').textContent='✓ Discovery collected. '+q.success;
+  $('tryQuest').hidden=true;$('nextQuest').hidden=false;
+ }else $('questFeedback').textContent='Not quite yet. '+q.hint;
+}
+
+// Scientific method comparison bench: capture A, predict, vary a model input,
+// then measure B. Readouts are deterministic ideal-model values, not sensors.
+const COMPARE_MODELS={
+ launch:{label:'Predicted range',unit:'m',metric:r=>r.range},
+ pendulum:{label:'Approximate period',unit:'s',metric:r=>r.period},
+ wave:{label:'Wavelength',unit:'m',metric:r=>r.wavelength}
+};
+let compareA=null,compareB=null,comparePrediction=null;
+function measurement(){
+ return {mode,values:values(),result:COMPARE_MODELS[mode].metric(currentResult())};
+}
+function compareRow(label,value,scale,unit){
+ const row=document.createElement('div');row.className='compare-row';
+ const title=document.createElement('strong');title.textContent=label+' · '+fmt(value)+' '+unit;
+ const track=document.createElement('div');track.className='compare-bar-track';
+ const bar=document.createElement('div');bar.className='compare-bar';
+ bar.style.width=Math.max(4,value/scale*100)+'%';track.append(bar);row.append(title,track);return row;
+}
+function renderComparison(){
+ const chart=$('compareChart');chart.replaceChildren();
+ if(compareA){
+  const model=COMPARE_MODELS[compareA.mode];
+  const largest=Math.max(compareA.result,compareB?.result||0,.00001);
+  chart.append(compareRow('TRIAL A',compareA.result,largest,model.unit));
+  if(compareB){
+   chart.append(compareRow('TRIAL B',compareB.result,largest,model.unit));
+   const difference=compareB.result-compareA.result;
+   const delta=document.createElement('div');delta.className='compare-foot';
+   delta.textContent=model.label+': '+(difference>=0?'+':'')+fmt(difference)+' '+model.unit
+     +' · ratio B/A = '+fmt(compareB.result/compareA.result)+'×';
+   chart.append(delta);
+  }
+ }else{
+  const empty=document.createElement('span');empty.className='compare-foot';
+  empty.textContent='Your trial measurements will appear here as two comparable bars.';
+  chart.append(empty);
+ }
+ for(const pick of document.querySelectorAll('[data-predict]')){
+  pick.disabled=!compareA||!!compareB;
+  pick.setAttribute('aria-pressed',String(comparePrediction===pick.dataset.predict));
+ }
+ $('trialB').disabled=!compareA||!comparePrediction||!!compareB;
+ $('predictPrompt').textContent=compareA
+  ?'2 · Now change one or more sliders, predict the result, then run Trial B.'
+  :'2 · Capture Trial A first. Then predict increase, decrease or no meaningful change.';
+}
+function resetComparison(){
+ compareA=null;compareB=null;comparePrediction=null;
+ $('compareFeedback').textContent='Ready to explore. Capture the current model as Trial A.';
+ renderComparison();
+}
+function captureTrialA(){
+ compareA=measurement();compareB=null;comparePrediction=null;
+ $('compareFeedback').textContent='Trial A recorded at '+fmt(compareA.result)+' '+COMPARE_MODELS[mode].unit+'. Change a slider and choose your prediction.';
+ renderComparison();
+}
+function captureTrialB(){
+ if(!compareA||!comparePrediction||compareB)return;
+ const next=measurement();
+ if(next.mode!==compareA.mode){resetComparison();return;}
+ if(next.values.every((n,i)=>Math.abs(n-compareA.values[i])<.000001)){
+  $('compareFeedback').textContent='Change at least one slider to run a meaningful second trial.';
+  return;
+ }
+ compareB=next;
+ const tolerance=Math.max(.05,compareA.result*.01),delta=compareB.result-compareA.result;
+ const outcome=Math.abs(delta)<=tolerance?'same':delta>0?'higher':'lower';
+ const word={higher:'increased',lower:'decreased',same:'stayed nearly the same'}[outcome];
+ const explanation={
+  launch:'Ideal level-ground range follows speed squared, launch angle and inverse gravity.',
+  pendulum:'The small-angle period increases with length and decreases with gravity; starting angle does not enter this approximation.',
+  wave:'Wavelength depends on speed divided by frequency; amplitude does not change it in this model.'
+ }[mode];
+ $('compareFeedback').textContent=(outcome===comparePrediction?'✓ Your prediction matched. ':'Your prediction was different. ')
+  +'The modeled '+COMPARE_MODELS[mode].label.toLowerCase()+' '+word+'. '+explanation;
+ renderComparison();
+}
+
+function refresh(){
+ const x=currentResult();$('resultLabel').textContent=x.label;$('resultValue').textContent=x.value;$('resultDetail').textContent=x.detail;
+ for(let i=0;i<3;i++)$('value'+['A','B','C'][i]).textContent=formatValue(i,values()[i]);
+ paint();
+}
+function select(next){
+ if(!Object.hasOwn(MODES,next))return;
+ mode=next;clock=0;last=0;
+ if(compareA&&compareA.mode!==next)resetComparison();
+ const m=MODES[next];$('stageName').textContent=m.heading;$('stageHint').textContent=m.hint;
+ $('controlTitle').textContent=m.title;$('stageQuestion').textContent=m.question;
+ $('conceptTitle').textContent=m.concept;$('conceptText').textContent=m.explain;$('formula').textContent=m.formula;$('limits').textContent=m.limits;
+ for(let i=0;i<3;i++){const key=['a','b','c'][i],letter=['A','B','C'][i],input=$(key);input.min=m.min[i];input.max=m.max[i];input.step=m.step[i];input.value=m.defaults[i];$('label'+letter).textContent=m.labels[i]}
+ for(const tab of document.querySelectorAll('.tab'))tab.setAttribute('aria-pressed',String(tab.dataset.mode===next));
+ refresh();refreshQuest();
+}
+function resize(){
+ const rect=cvs.getBoundingClientRect();w=Math.max(280,rect.width);h=Math.max(240,rect.height);ratio=Math.min(2,window.devicePixelRatio||1);
+ cvs.width=Math.floor(w*ratio);cvs.height=Math.floor(h*ratio);ctx.setTransform(ratio,0,0,ratio,0,0);paint();
+}
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+function step(time){
+ if(!last)last=time;
+ const elapsed=clamp((time-last)/1000,0,.055);last=time;
+ if(playing && !reduced.matches && !document.hidden)clock+=elapsed;
+ paint();
+ requestAnimationFrame(step);
+}
+for(const tab of document.querySelectorAll('.tab'))tab.addEventListener('click',()=>select(tab.dataset.mode));
+for(const key of ['a','b','c'])$(key).addEventListener('input',()=>{clock=0;refresh()});
+$('toggle').addEventListener('click',()=>{playing=!playing;$('toggle').setAttribute('aria-pressed',String(!playing));$('toggle').textContent=playing?'Pause animation':'Resume animation'});
+window.addEventListener('resize',resize,{passive:true});
+$('tryQuest').addEventListener('click',checkQuest);
+$('nextQuest').addEventListener('click',refreshQuest);
+passportInit();
+$('trialA').addEventListener('click',captureTrialA);
+$('trialB').addEventListener('click',captureTrialB);
+$('clearComparison').addEventListener('click',resetComparison);
+for(const btn of document.querySelectorAll('[data-predict]'))
+ btn.addEventListener('click',()=>{if(!compareA||compareB)return;comparePrediction=btn.dataset.predict;renderComparison()});
+resetComparison();
+select('launch');resize();requestAnimationFrame(step);
+})();
+</script>
+</body>
+</html>

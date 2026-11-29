@@ -8,6 +8,7 @@ import {
 } from './narrative-film-admission.js';
 import { renderTimelineExport, type TimelineExportReceipt } from './timeline-export.js';
 import { assessStudioMaster } from './master-qc.js';
+import { auditCommercialAudio, masterCommercialAudio } from './commercial-audio-lab.mjs';
 
 export type ClipDestination =
   | 'youtube'
@@ -16,7 +17,7 @@ export type ClipDestination =
   | 'linkedin'
   | 'tiktok';
 
-export type StudioQualityMode='standard'|'narrative_film';
+export type StudioQualityMode='standard'|'narrative_film'|'commercial';
 
 export interface StudioDeliveryRequest {
   schema:'evercraft.fallen.studio-delivery-request.v1';
@@ -33,6 +34,12 @@ export interface StudioDeliveryRequest {
   sourceApp?:string;
   qualityMode?:StudioQualityMode;
   narrativeFilmAdmission?:NarrativeFilmAdmissionReceipt;
+  commercialAudioFinishing?:'none'|'two_pass';
+  // Explicit technical dynamics floor; opt-in only for cinematic commercials.
+  commercialAudioMinLraLu?:number;
+  // Source-truthful photo-led ads keep freeze detection observable, but require
+  // human creative review instead of being treated as defective live-action.
+  photoEditorialMode?:'source-photographs';
 }
 
 export interface ClipDeliveryManifest {
@@ -73,6 +80,8 @@ export interface ClipDeliveryManifest {
     continuityDigests:string[];
     renderReceiptPath:string;
     masterQcReceiptPath:string;
+    commercialAudioQcReceiptPath?:string;
+    commercialAudioMasterReceiptPath?:string;
     narrativeFilmAdmissionDigest?:string;
   };
   boundaries:{
@@ -81,6 +90,8 @@ export interface ClipDeliveryManifest {
     platformPublishStateAsserted:false;
     downstreamClipGateRequired:true;
     narrativeFilmAdmissionRequired:boolean;
+    commercialAudioQcRequired:boolean;
+    photoOnlyEditorialReviewRequired?:boolean;
   };
   createdAt:string;
 }
@@ -92,6 +103,8 @@ export interface StudioDeliveryReceipt {
   videoPath:string;
   renderReceiptPath:string;
   masterQcReceiptPath:string;
+  commercialAudioQcReceiptPath?:string;
+  commercialAudioMasterReceiptPath?:string;
   clipManifestPath:string;
   mediaSha256:string;
   manifestSha256:string;
@@ -146,8 +159,33 @@ function validateRequest(request:StudioDeliveryRequest){
     if(!allowed.has(destination)) throw new Error('studio_delivery_destination_invalid:'+destination);
   }
   const qualityMode=request.qualityMode??'standard';
-  if(qualityMode!=='standard'&&qualityMode!=='narrative_film'){
+  if(qualityMode!=='standard'&&qualityMode!=='narrative_film'&&qualityMode!=='commercial'){
     throw new Error('studio_delivery_quality_mode_invalid');
+  }
+  if(request.commercialAudioFinishing && request.commercialAudioFinishing!=='none' &&
+     request.commercialAudioFinishing!=='two_pass'){
+    throw new Error('studio_delivery_commercial_audio_finishing_invalid');
+  }
+  if(request.commercialAudioFinishing==='two_pass'&&qualityMode!=='commercial'){
+    throw new Error('studio_delivery_commercial_audio_finishing_requires_commercial_mode');
+  }
+  if(request.commercialAudioMinLraLu!==undefined &&
+     (qualityMode!=='commercial' || !Number.isFinite(request.commercialAudioMinLraLu) ||
+      request.commercialAudioMinLraLu<0 || request.commercialAudioMinLraLu>20)){
+    throw new Error('studio_delivery_commercial_dynamics_policy_invalid');
+  }
+  if(request.photoEditorialMode!==undefined){
+    if(request.photoEditorialMode!=='source-photographs'||qualityMode!=='commercial'){
+      throw new Error('studio_delivery_photo_editorial_mode_invalid');
+    }
+    const project=request.project;
+    const assets=new Map(project.assets.map(asset=>[asset.id,asset]));
+    const visualClips=project.tracks
+      .filter(track=>track.kind==='video'||track.kind==='overlay')
+      .flatMap(track=>track.clips);
+    if(!visualClips.length||visualClips.some(clip=>assets.get(clip.assetId)?.kind!=='image')){
+      throw new Error('studio_delivery_photo_editorial_sources_invalid');
+    }
   }
   if(qualityMode==='narrative_film'){
     const validation=validateNarrativeFilmAdmissionForProject({
@@ -167,6 +205,8 @@ export function buildClipDeliveryManifest(input:{
   renderReceipt:TimelineExportReceipt;
   renderReceiptPath:string;
   masterQcReceiptPath:string;
+  commercialAudioQcReceiptPath?:string;
+  commercialAudioMasterReceiptPath?:string;
 }):ClipDeliveryManifest{
   validateRequest(input.request);
   const project=input.request.project;
@@ -175,6 +215,29 @@ export function buildClipDeliveryManifest(input:{
   }
   if(input.renderReceipt.projectVersion!==project.version){
     throw new Error('studio_delivery_render_version_mismatch');
+  }
+  // Commercial Clip intake must carry measured QC for these precise encoded bytes.
+  if(input.request.qualityMode==='commercial'){
+    if(!input.commercialAudioQcReceiptPath) throw new Error('studio_delivery_commercial_audio_qc_missing');
+    if(!fs.existsSync(input.commercialAudioQcReceiptPath)){
+      throw new Error('studio_delivery_commercial_audio_qc_receipt_missing');
+    }
+    const audioQc=JSON.parse(fs.readFileSync(input.commercialAudioQcReceiptPath,'utf8')) as {
+      schema?:string;status?:string;sha256?:string;path?:string;
+      policy?:{minLraLu?:number};measurements?:{loudnessRangeLu?:number|null};
+    };
+    if(audioQc.schema!=='evercraft.fallen.commercial-audio-qc.v1' ||
+       audioQc.status!=='accepted' ||
+       audioQc.sha256!==input.renderReceipt.sha256 ||
+       path.resolve(String(audioQc.path||''))!==path.resolve(input.renderReceipt.outputPath)){
+      throw new Error('studio_delivery_commercial_audio_qc_unbound_or_rejected');
+    }
+    if((input.request.commercialAudioMinLraLu??0)>0 &&
+       (audioQc.policy?.minLraLu!==input.request.commercialAudioMinLraLu ||
+        !Number.isFinite(audioQc.measurements?.loudnessRangeLu) ||
+        Number(audioQc.measurements?.loudnessRangeLu)<input.request.commercialAudioMinLraLu)){
+      throw new Error('studio_delivery_cinematic_audio_dynamics_not_verified');
+    }
   }
 
   const captions=captionAssets(project).map(asset=>({
@@ -222,6 +285,8 @@ export function buildClipDeliveryManifest(input:{
       continuityDigests,
       renderReceiptPath:path.resolve(input.renderReceiptPath),
       masterQcReceiptPath:path.resolve(input.masterQcReceiptPath),
+      commercialAudioQcReceiptPath:input.commercialAudioQcReceiptPath?path.resolve(input.commercialAudioQcReceiptPath):undefined,
+      commercialAudioMasterReceiptPath:input.commercialAudioMasterReceiptPath?path.resolve(input.commercialAudioMasterReceiptPath):undefined,
       narrativeFilmAdmissionDigest:input.request.narrativeFilmAdmission?.admissionDigest,
     },
     boundaries:{
@@ -230,6 +295,8 @@ export function buildClipDeliveryManifest(input:{
       platformPublishStateAsserted:false,
       downstreamClipGateRequired:true,
       narrativeFilmAdmissionRequired:(input.request.qualityMode??'standard')==='narrative_film',
+      commercialAudioQcRequired:input.request.qualityMode==='commercial',
+      photoOnlyEditorialReviewRequired:input.request.photoEditorialMode==='source-photographs',
     },
     createdAt:new Date().toISOString(),
   };
@@ -247,12 +314,33 @@ export function finalizeStudioDelivery(input:{
   const videoPath=path.join(outputDir,slug+'.mp4');
   const renderReceiptPath=path.join(outputDir,slug+'.render-receipt.json');
   const masterQcReceiptPath=path.join(outputDir,slug+'.master-qc.json');
+  const commercialAudioQcReceiptPath=input.request.qualityMode==='commercial'?path.join(outputDir,slug+'.commercial-audio-qc.json'):undefined;
+  const commercialAudioMasterReceiptPath=input.request.commercialAudioFinishing==='two_pass'?path.join(outputDir,slug+'.commercial-audio-master.json'):undefined;
   const clipManifestPath=path.join(outputDir,slug+'.clip-intake.json');
 
-  const renderReceipt=renderTimelineExport({
+  const draftVideoPath=commercialAudioMasterReceiptPath?path.join(outputDir,slug+'.premaster.mp4'):videoPath;
+  const preliminary=renderTimelineExport({
     project:input.request.project,
-    outputPath:videoPath,
+    outputPath:draftVideoPath,
   });
+  let renderReceipt=preliminary;
+  if(commercialAudioMasterReceiptPath){
+    try{
+      const finish=masterCommercialAudio({
+        input:draftVideoPath,output:videoPath,expectedSha256:preliminary.sha256,
+        ...(input.request.commercialAudioMinLraLu===undefined?{}:{standard:{minLraLu:input.request.commercialAudioMinLraLu}}),
+      });
+      fs.writeFileSync(commercialAudioMasterReceiptPath,JSON.stringify(finish,null,2)+'\n','utf8');
+      renderReceipt={
+        ...preliminary,
+        outputPath:videoPath,
+        sha256:finish.outputSha256,
+        sizeBytes:fs.statSync(videoPath).size,
+      };
+    } finally {
+      if(fs.existsSync(draftVideoPath))fs.rmSync(draftVideoPath,{force:true});
+    }
+  }
   fs.writeFileSync(
     renderReceiptPath,
     JSON.stringify(renderReceipt,null,2)+'\n',
@@ -262,7 +350,8 @@ export function finalizeStudioDelivery(input:{
   const masterQc=assessStudioMaster({
     filePath:videoPath,
     expectedSha256:renderReceipt.sha256,
-    policy:{expectedDurationSec:projectDuration(input.request.project)},
+    policy:{expectedDurationSec:projectDuration(input.request.project),
+      ...(input.request.photoEditorialMode==='source-photographs'?{maxFreezeRatio:1}:{} )},
   });
   fs.writeFileSync(
     masterQcReceiptPath,
@@ -273,11 +362,23 @@ export function finalizeStudioDelivery(input:{
     throw new Error('studio_delivery_master_qc_rejected:'+masterQc.reasons.join('|'));
   }
 
+  // Technical audio acceptance is mandatory for the commercial quality mode.
+  if(commercialAudioQcReceiptPath){
+    const qc=auditCommercialAudio({input:videoPath,expectedSha256:renderReceipt.sha256,
+      ...(input.request.commercialAudioMinLraLu===undefined?{}:{standard:{minLraLu:input.request.commercialAudioMinLraLu}})});
+    fs.writeFileSync(commercialAudioQcReceiptPath,JSON.stringify(qc,null,2)+'\n','utf8');
+    if(qc.status!=='accepted'){
+      throw new Error('studio_delivery_commercial_audio_qc_rejected:'+qc.reasons.join('|'));
+    }
+  }
+
   const manifest=buildClipDeliveryManifest({
     request:input.request,
     renderReceipt,
     renderReceiptPath,
     masterQcReceiptPath,
+    commercialAudioQcReceiptPath,
+    commercialAudioMasterReceiptPath,
   });
   fs.writeFileSync(
     clipManifestPath,
@@ -297,6 +398,8 @@ export function finalizeStudioDelivery(input:{
     videoPath,
     renderReceiptPath,
     masterQcReceiptPath,
+    commercialAudioQcReceiptPath,
+    commercialAudioMasterReceiptPath,
     clipManifestPath,
     mediaSha256:renderReceipt.sha256,
     manifestSha256:hashFile(clipManifestPath),

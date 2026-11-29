@@ -2,6 +2,61 @@
   "schema": "evercraft.systemia.resident-supervisor-config.v1",
   "services": [
     {
+      "service_key": "kaidance-worlds-saban-review",
+      "mode": "cycle",
+      "manifest": "systemia/organism/kaidance-worlds-saban-review.workflow.json",
+      "executable": "systemia/organism/kaidance-worlds-saban-runner.mjs",
+      "cadence_seconds": 300,
+      "optional_when_unconfigured": true,
+      "env_args": {
+        "--out": "SYSTEMIA_KAIDANCE_SABAN_WORLD_REVIEW_OUT_DIR"
+      }
+    },
+    {
+      "service_key": "kaidance-offer-checkout",
+      "mode": "cycle",
+      "manifest": "systemia/payments/kaidance-offer-checkout.workflow.json",
+      "executable": "systemia/payments/kaidance-checkout-cycle.mjs",
+      "cadence_seconds": 300,
+      "optional_when_unconfigured": true,
+      "env_args": {
+        "--out": "SYSTEMIA_KAIDANCE_CHECKOUT_OUT_DIR"
+      },
+      "optional_env_args": {
+        "--promotion-file": "SYSTEMIA_CLIP_PROMOTION_RECEIPT_FILE",
+        "--stripe-credentials-file": "SYSTEMIA_STRIPE_MERCHANT_KEY_FILES"
+      }
+    },
+    {
+      "service_key": "kaidance-company-heartbeat",
+      "mode": "cycle",
+      "manifest": "systemia/organism/kaidance-company-heartbeat.workflow.json",
+      "executable": "systemia/organism/kaidance-company-heartbeat-runner.mjs",
+      "cadence_seconds": 300,
+      "optional_when_unconfigured": true,
+      "static_args": [
+        "--prove-worlds",
+        "--events-resident"
+      ],
+      "env_args": {
+        "--out": "SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR"
+      },
+      "optional_env_args": {
+        "--aiw-receipt": "SYSTEMIA_AIW_EVIDENCE_RECEIPT_FILE"
+      }
+    },
+    {
+      "service_key": "aiw-evidence-watch",
+      "mode": "cycle",
+      "manifest": "systemia/organism/aiw-evidence-watch.workflow.json",
+      "executable": "systemia/infrastructure-watch/aiw-evidence-watch.mjs",
+      "cadence_seconds": 300,
+      "optional_when_unconfigured": true,
+      "env_args": {
+        "--out": "SYSTEMIA_AIW_EVIDENCE_OUT_DIR"
+      }
+    },
+    {
       "service_key": "portfolio-sentinel",
       "mode": "cycle",
       "manifest": "systemia/organism/portfolio-sentinel.workflow.json",
@@ -15,6 +70,18 @@
         "--github-owner": "PORTFOLIO_SENTINEL_GITHUB_OWNER",
         "--github-repo": "GITHUB_REPOSITORY",
         "--out": "SYSTEMIA_PORTFOLIO_SENTINEL_OUT_DIR"
+      }
+    },
+    {
+      "service_key": "evercraft-social-continuity-watch",
+      "mode": "cycle",
+      "manifest": "systemia/clip/social-continuity-watch.workflow.json",
+      "executable": "systemia/clip/social-continuity-watch.mjs",
+      "cadence_seconds": 300,
+      "optional_env_args": {
+        "--queue": "SYSTEMIA_EVERCRAFT_SOCIAL_QUEUE",
+        "--receipts-dir": "SYSTEMIA_CLIP_SOCIAL_RECEIPTS_DIR",
+        "--out": "SYSTEMIA_CLIP_SOCIAL_WATCH_RECEIPT"
       }
     },
     {
@@ -218,20 +285,6 @@
       "restart_backoff_ms": 5000
     },
     {
-      "service_key": "rivet-session-freshness",
-      "mode": "cycle",
-      "manifest": "systemia/organism/rivet-session-freshness.workflow.json",
-      "executable": "systemia/organism/rivet-session-freshness-runner.mjs",
-      "cadence_seconds": 3600,
-      "optional_when_unconfigured": true,
-      "env_args": {
-        "--url": "ALIEV_SESSION_REFRESH_URL"
-      },
-      "optional_env_args": {
-        "--secret-file": "SYSTEMIA_MACHINE_KEY_FILE"
-      }
-    },
-    {
       "service_key": "rivet-report-edge",
       "mode": "resident",
       "manifest": "systemia/organism/rivet-report-edge.workflow.json",
@@ -361,6 +414,54 @@
         "--campaign": "SYSTEMIA_SPACE_DUDZ_CAMPAIGN",
         "--authority-receipt-file": "SYSTEMIA_SPACE_DUDZ_CLIP_AUTHORITY_RECEIPT_FILE"
       }
+    },
+    {
+      "service_key": "work-saban-clip-facebook-company-publisher",
+      "mode": "cycle",
+      "manifest": "systemia/clip/work-saban-facebook-publisher.workflow.json",
+      "executable": "systemia/clip/work-saban-facebook-resident-runner.mjs",
+      "cadence_seconds": 3600,
+      "static_args": [
+        "--fire"
+      ],
+      "optional_when_unconfigured": true,
+      "env_args": {
+        "--state-dir": "SYSTEMIA_WORK_SABAN_CLIP_STATE_DIR",
+        "--credential-state-dir": "EVERCRAFT_CREDENTIAL_STATE_DIR",
+        "--passport-state-dir": "EVERCRAFT_PASSPORT_STATE_DIR",
+        "--expected-facebook-page-id": "EVERCRAFT_CLIP_WORK_SABAN_FACEBOOK_PAGE_ID"
+      }
+    },
+    {
+      "service_key": "work-saban-clip-delivery-watch",
+      "mode": "cycle",
+      "manifest": "systemia/clip/work-saban-delivery-watch.workflow.json",
+      "executable": "systemia/clip/work-saban-delivery-watch.mjs",
+      "cadence_seconds": 300,
+      "env_args": {
+        "--state-dir": "SYSTEMIA_WORK_SABAN_CLIP_STATE_DIR",
+        "--out": "SYSTEMIA_WORK_SABAN_DELIVERY_WATCH_OUT"
+      },
+      "optional_env_args": {
+        "--expected-facebook-page-id": "EVERCRAFT_CLIP_WORK_SABAN_FACEBOOK_PAGE_ID"
+      }
+    },
+    {
+      "service_key": "leiland-owned-observatory",
+      "mode": "resident",
+      "manifest": "systemia/organism/leiland-owned-observatory.workflow.json",
+      "executable": "systemia/leiland/resident-host-runner.mjs",
+      "optional_when_unconfigured": true,
+      "env_args": {
+        "--static-root": "LEILAND_STATIC_PUBLIC_ROOT",
+        "--publication-root": "LEILAND_PUBLICATION_ROOT",
+        "--release-sha": "LEILAND_RELEASE_SHA"
+      },
+      "optional_env_args": {
+        "--port": "LEILAND_PORT"
+      },
+      "max_restarts_per_hour": 8,
+      "restart_backoff_ms": 5000
     }
   ]
 }

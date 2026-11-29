@@ -20,8 +20,13 @@
     "source_tree_writable": false
   },
   "supervised_workflows": [
+    "kaidance-worlds-saban-review",
+    "kaidance-offer-checkout",
+    "kaidance-company-heartbeat",
+    "aiw-evidence-watch",
     "portfolio-sentinel",
     "eps-social-continuity",
+    "evercraft-social-continuity-watch",
     "raven-private-runtime",
     "raven-inference-gateway",
     "competition-control-plane",
@@ -41,9 +46,11 @@
     "kaidance-mission-publisher",
     "sentinel-life-safety-watch",
     "cfb-clip-publisher",
-    "rivet-session-freshness",
     "space-dudz-clip-publisher",
-    "people-layer-edge"
+    "people-layer-edge",
+    "work-saban-clip-facebook-company-publisher",
+    "work-saban-clip-delivery-watch",
+    "leiland-owned-observatory"
   ],
   "security": {
     "lease_required": true,
@@ -98,6 +105,12 @@
     "forensic_record_canonical_domain_cutover_remains_separate_gate",
     "space_dudz_clip_publisher_supervised",
     "people_layer_owned_runtime_resident_supervised",
-    "people_layer_base44_runtime_not_required"
+    "people_layer_base44_runtime_not_required",
+    "clip_social_coverage_watch_read_only_and_receipted",
+    "work_saban_clip_facebook_requires_current_passport_grant_and_verified_page_credential",
+    "work_saban_delivery_watch_registered_read_only_without_social_credentials",
+    "kaidance_company_heartbeat_optional_until_private_state_binding_present",
+    "kaidance_offer_checkout_private_merchant_credentials_optional_and_read_only",
+    "kaidance_worlds_saban_requires_private_durable_goal_storage_and_single_owned_scheduler"
   ]
 }

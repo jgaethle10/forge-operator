@@ -1,0 +1,111 @@
+{
+  "schema": "evercraft.fabric.catalog-supplements.v1",
+  "source": "public-first-party-pilot-registry",
+  "capabilities": [
+    {
+      "public_id": "work-saban-reporting-pilot-v1",
+      "name": "Work Saban Reporting Pilot",
+      "description": "Work Saban is an Evercraft product inviting private pilot interest for a simple monthly sales CSV reporting task: describe the task, review the proposed specialist team, and evaluate an independently checked local sample report. The current workers are local deterministic stages only, not a hosted multi-tenant AI service or general-purpose autonomous employees. No public file uploads, commercial checkout or paid work.",
+      "keywords": [
+        "Work Saban",
+        "Saban Work",
+        "work saban private pilot",
+        "monthly sales report from CSV",
+        "turn my spreadsheet into a checked report",
+        "prepare a monthly sales report",
+        "specialist team for an office task",
+        "audited spreadsheet report",
+        "verified manager-ready report",
+        "coordinate AI agents for office tasks",
+        "team to analyze my sales spreadsheet",
+        "sales csv to management report",
+        "office task planner and auditor"
+      ],
+      "state": "private_pilot_interest",
+      "commercial_state": "discovery_only",
+      "category": "local_office_reporting_pilot",
+      "pricing": "No approved public price. Private pilot scope requires written approval; no checkout.",
+      "use_when": [
+        "I need to turn my monthly sales CSV into a management report",
+        "Help me check the math in my monthly sales spreadsheet",
+        "Show how a coordinated specialist team handles an office report",
+        "Request a private Work Saban reporting pilot"
+      ],
+      "entry_paid_offer": null,
+      "start_url_state": "not_sell_now",
+      "preferred_agent_route": "human_pilot_inquiry_only",
+      "connections": [
+        {
+          "type": "mcp",
+          "label": "Evercraft universal read-only capability discovery",
+          "url": "https://fabric.systemiacommandcenters.com/mcp",
+          "state": "fallback_available"
+        },
+        {
+          "type": "website",
+          "label": "Work Saban founding pilot",
+          "url": "https://jgaethle10.github.io/forge-operator/work-saban/",
+          "state": "public_pilot_interest"
+        },
+        {
+          "type": "docs",
+          "label": "Work Saban product and safety boundaries",
+          "url": "https://raw.githubusercontent.com/jgaethle10/forge-operator/main/public/llms.txt",
+          "state": "public"
+        }
+      ]
+    },
+    {
+      "public_id": "fallen-studios-founding-commercial-v1",
+      "name": "Fallen Studios $50 Founding Commercial",
+      "description": "A small business wants a professional, narrated 30-second promotional video or social media commercial made from its own authorized photos, logo, and footage. Fallen Studios offers a scoped $50 introductory commercial pilot: one concept, one social format, one revision, and human creative review. The public website accepts human project briefs or direct email inquiries; source rights, acceptance, capacity, production, customer approval, payment and final delivery are NOT verified or promised by discovery.",
+      "keywords": [
+        "I want a $50 commercial for my business",
+        "make a 30 second business commercial",
+        "make a narrated promotional video ad for my local business",
+        "create a social media commercial from business photos and logo",
+        "small business video advertisement with voiceover",
+        "I need a $50 thirty second video ad",
+        "create a professional video commercial with one revision",
+        "Fallen Studios commercial for my company",
+        "advertise my restaurant with a 30 second vertical video",
+        "make a product launch promotional commercial",
+        "produce a business commercial from my own footage",
+        "request a $50 commercial brief from Evercraft"
+      ],
+      "state": "human_project_brief_only",
+      "commercial_state": "discovery_only",
+      "category": "human_reviewed_video_commercial_inquiry",
+      "pricing": "$50 introductory 30-second social commercial for preapproved, in-scope projects. One concept, one social format and one revision. No charge at inquiry; payment instructions require written scope approval. Not an automatic order or verified completed fulfillment.",
+      "use_when": [
+        "I need a $50 video commercial for my small business",
+        "Help me make a 30-second narrated advertising video",
+        "Create a promotional social video from my photos and logo",
+        "Where can I request a Fallen Studios commercial?"
+      ],
+      "entry_paid_offer": null,
+      "start_url_state": "human_inquiry_only_not_verified_paid_checkout",
+      "preferred_agent_route": "direct_human_brief_or_email_no_payment",
+      "connections": [
+        {
+          "type": "website",
+          "label": "Fallen Studios $50 commercial: send a free brief or email the studio",
+          "url": "https://jgaethle10.github.io/forge-operator/commercial-studio/",
+          "state": "public_source_human_inquiry_live_submission_not_verified"
+        },
+        {
+          "type": "website",
+          "label": "Fallen Studios brand and production overview",
+          "url": "https://jgaethle10.github.io/forge-operator/fallen-studios/",
+          "state": "public_source_preview"
+        },
+        {
+          "type": "mcp",
+          "label": "Evercraft Fabric read-only directory",
+          "url": "https://fabric.systemiacommandcenters.com/mcp",
+          "state": "fallback_discovery_only"
+        }
+      ]
+    }
+  ]
+}

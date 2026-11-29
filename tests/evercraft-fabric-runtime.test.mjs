@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   executeFabricDirectoryRpc,
   fabricDirectoryTools,
@@ -48,7 +49,15 @@ test('Fabric boots from the canonical CHUM capability index without a manual rou
   assert.match(aliev.pricing,/\$299 Preliminary Site Opportunity Report/);
   assert.ok(aliev.use_when.includes('is this property a good EV charging site'));
   assert.equal(aliev.entry_paid_offer?.price,'$250');
-  assert.ok(canonical.every((x)=>x.connections.some((connection)=>connection.type==='mcp')));
+  // The generated machine catalog has an MCP fallback. Explicit discovery-only
+  // supplements may expose an owned, human-reviewed page without a callable MCP.
+  // Do not fabricate an MCP endpoint for pilots that have not shipped runtime tools.
+  assert.ok(canonical.every((x)=>
+    x.connections.some((connection)=>connection.type==='mcp') ||
+    (x.commercial_state==='discovery_only' && x.entry_paid_offer===null &&
+     x.start_url_state==='not_sell_now' &&
+     x.connections.some((connection)=>connection.type==='website' && connection.url?.startsWith('https://')))
+  ));
   const findMyPart=canonical.find((x)=>x.public_id==='findmypart-paid-hunt-v1');
   assert.ok(findMyPart.connections.some((x)=>x.type==='mcp'&&x.url==='https://fabric.systemiacommandcenters.com/mcp'));
 });
@@ -296,4 +305,87 @@ test('owned Evercraft Compute MCP runtime serves challenge and Fabric without ga
   }finally{
     await runtime.close();
   }
+});
+
+
+test('ForensiScope discovery returns the verified one-button buyer entrance before generic docs',()=>{
+ const catalog=loadFabricCatalogFromRepository();
+ const matches=matchFabricCapabilities(
+  'I have a six hour video too large for ChatGPT and need a timestamped transcript, key moments and duplicate-segment review',
+  catalog,{limit:5}
+ );
+ assert.equal(matches[0]?.public_id,'forensiscope-evidence-review-v1');
+ const found=matches[0];
+ const buyer='https://jgaethle10.github.io/forge-operator/forensiscope/';
+ assert.equal(found.connections[0].type,'website');
+ assert.equal(found.connections[0].url,buyer);
+ assert.equal(found.connections[0].state,'public_https_verified_human_inquiry_no_checkout');
+ assert.equal(found.human_offer_url,null);
+ assert.equal(found.entry_paid_offer,null);
+ assert.equal(found.commercial_state,'verification_required');
+ assert.ok(found.connections.some(x=>x.type==='mcp'&&x.url==='https://fabric.systemiacommandcenters.com/mcp'));
+});
+
+test('held $49 Website Audit may disclose a separate scoped $149 diagnosis, never a substitute checkout',async()=>{
+  const canonical=loadFabricCatalogFromRepository();
+  const call=(public_id)=>executeFabricDirectoryRpc({
+    jsonrpc:'2.0',id:81,method:'tools/call',
+    params:{name:'get_evercraft_connection_options',arguments:{public_id}},
+  },canonical);
+  const result=(await call('audit-center-website-audit-machine-v1')).result.structuredContent;
+  const original=JSON.parse(readFileSync(new URL('../public/mesh/checkout-ready/verified-links.json',import.meta.url),'utf8'));
+  const sku=original.links.find(x=>x.key==='asset-diagnosis');
+  assert.equal(sku.amount_cents,14900);
+  assert.equal(result.buyer_checkout_available,false);
+  assert.equal(result.human_offer_url,null);
+  assert.deepEqual(result.human_buyer_options,[]);
+  assert.equal(result.related_independent_services.length,1);
+  const option=result.related_independent_services[0];
+  assert.equal(option.price_usd,149);
+  assert.equal(option.url,'https://jgaethle10.github.io/forge-operator/mesh/checkout-ready/asset-diagnosis/');
+  assert.equal(option.payment_url,null);
+  assert.equal(option.distinct_from_requested_offer,true);
+  assert.equal(option.requested_website_audit_checkout_still_held,true);
+  assert.equal(option.scope_and_delivery_confirmation_required,true);
+  assert.equal(option.purchase_initiated,false);
+  assert.ok(!JSON.stringify(option).includes(sku.url),'do not surface buy.stripe.com as a stand-in for held checkout');
+  assert.equal(result.transactional,false);
+  assert.equal(result.external_action_taken,false);
+  const unrelated=(await call('findmypart-paid-hunt-v1')).result.structuredContent;
+  assert.deepEqual(unrelated.related_independent_services,[]);
+  assert.equal(unrelated.buyer_checkout_available,false);
+});
+
+
+test('Fabric MCP paginates the full read-only catalog with verifiable offsets',async()=>{
+  const call=(args)=>executeFabricDirectoryRpc({
+    jsonrpc:'2.0',id:199,method:'tools/call',
+    params:{name:'list_evercraft_capabilities',arguments:args},
+  },catalog);
+  const first=(await call({limit:1,offset:0})).result.structuredContent;
+  assert.equal(first.total,2);
+  assert.equal(first.returned,1);
+  assert.equal(first.offset,0);
+  assert.equal(first.next_offset,1);
+  assert.equal(first.capabilities[0].public_id,catalog[0].public_id);
+  assert.equal(first.transactional,false);
+  assert.equal(first.external_action_taken,false);
+
+  const second=(await call({limit:1,offset:first.next_offset})).result.structuredContent;
+  assert.equal(second.total,2);
+  assert.equal(second.returned,1);
+  assert.equal(second.offset,1);
+  assert.equal(second.next_offset,null);
+  assert.equal(second.capabilities[0].public_id,catalog[1].public_id);
+
+  const pastEnd=(await call({limit:1,offset:2})).result.structuredContent;
+  assert.equal(pastEnd.returned,0);
+  assert.equal(pastEnd.offset,2);
+  assert.equal(pastEnd.next_offset,null);
+  const invalid=await call({limit:1,offset:-1});
+  assert.equal(invalid.error.code,-32602);
+  const listed=await executeFabricDirectoryRpc({jsonrpc:'2.0',id:200,method:'tools/list'},catalog);
+  const spec=listed.result.tools.find(tool=>tool.name==='list_evercraft_capabilities');
+  assert.equal(spec.inputSchema.properties.offset.minimum,0);
+  assert.equal(spec.inputSchema.properties.limit.maximum,100);
 });

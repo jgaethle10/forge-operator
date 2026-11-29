@@ -4,6 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { renderCfbRankingPoster } from '../graphics-command/ranking-poster-renderer.mjs';
+import { renderJournalHome } from './journal-home-design.mjs';
+import { journalArticleCss } from './journal-article-design.mjs';
+import { renderJournalArchivePage, renderJournalAboutPage } from './journal-reader-pages.mjs';
 
 const clean = (value) => String(value ?? '').trim();
 const unique = (values = []) => [...new Set(values.map(clean).filter(Boolean))];
@@ -227,9 +230,17 @@ function renderArticle(story, publicOrigin, { archived = false, rankingHeroUrl =
     ...(image ? { image: [imageUrl] } : {})
   };
 
-  const sections = story.sections.map((section) =>
-    `<section><h2>${escapeHtml(section.heading)}</h2><p>${escapeHtml(section.body)}</p></section>`
-  ).join('\n');
+  const readingWords = [story.title, story.dek, ...story.sections.map((section) => section.heading + " " + section.body)]
+    .join(" ").trim().split(/\s+/).filter(Boolean).length;
+  const readingMinutes = Math.max(1, Math.ceil(readingWords / 210));
+  const tocHtml = story.sections.map((section, index) =>
+    `<li><a href="#story-section-${index + 1}">${escapeHtml(section.heading)}</a></li>`
+  ).join("\n");
+  const sections = story.sections.map((section, index) => {
+    const paragraphs = String(section.body).split(/\n\s*\n/).map((part) => part.trim()).filter(Boolean)
+      .map((part) => `<p>${escapeHtml(part).replace(/\s*\n\s*/g, " ")}</p>`).join("\n");
+    return `<section id="story-section-${index + 1}"><h2>${escapeHtml(section.heading)}</h2>${paragraphs}</section>`;
+  }).join("\n");
 
   const uncertainty = unique(story.uncertainty_notes || []);
   const uncertaintyHtml = uncertainty.length
@@ -258,54 +269,54 @@ function renderArticle(story, publicOrigin, { archived = false, rankingHeroUrl =
 ${image ? `<meta property="og:image" content="${image}">` : ''}
 <script type="application/ld+json">${JSON.stringify(jsonLd).replaceAll('<', '\\u003c')}</script>
 <style>
-:root{color-scheme:dark;--bg:#080b0b;--panel:#101515;--text:#f5f5f2;--muted:#b7bdc5;--gold:#b79a56;--ice:#4fb8ff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.68}
-a{color:var(--ice)}header,main,footer{width:min(920px,calc(100% - 36px));margin:auto}
-header{padding:28px 0 16px;border-bottom:1px solid #222b2b}.brand{font-weight:800;letter-spacing:.08em;text-transform:uppercase}.brand span{color:var(--gold)}
-main{padding:52px 0 80px}.kicker{color:var(--ice);font-size:.86rem;font-weight:800;letter-spacing:.1em;text-transform:uppercase}.meta{color:var(--muted);margin-top:12px}
-h1{font-size:clamp(2.4rem,7vw,5rem);line-height:1.02;letter-spacing:-.045em;margin:.2em 0}.dek{font-size:clamp(1.1rem,2.4vw,1.45rem);color:#d8dddd;max-width:760px}
-.hero{margin:36px 0}.hero img{display:block;width:100%;border-radius:16px}.hero figcaption{color:var(--muted);font-size:.88rem;margin-top:9px}
-.ranking-surface{margin:38px 0}.ranking-heading{display:flex;align-items:end;justify-content:space-between;gap:18px;border-bottom:1px solid #2b3535;padding-bottom:14px}.ranking-heading h2,.ranking-heading p{margin:0}.ranking-heading p{color:var(--muted);max-width:520px;text-align:right}.ranking-list{list-style:none;padding:0;margin:0}.ranking-row{display:grid;grid-template-columns:64px minmax(0,1fr) 58px 92px 112px;gap:12px;align-items:center;padding:16px 0;border-bottom:1px solid #1f2929}.ranking-rank{font-size:1.12rem;font-weight:900;color:var(--gold)}.ranking-team{min-width:0;display:flex;flex-direction:column}.ranking-team strong{font-size:1.05rem;white-space:normal}.ranking-team span,.ranking-score span,.ranking-confidence span{color:var(--muted);font-size:.74rem;text-transform:uppercase;letter-spacing:.06em}.ranking-move{font-weight:800;text-align:center}.ranking-score,.ranking-confidence{display:flex;flex-direction:column;align-items:flex-end}.ranking-score strong,.ranking-confidence strong{font-variant-numeric:tabular-nums}
-@media(max-width:640px){.ranking-heading{display:block}.ranking-heading p{text-align:left;margin-top:6px}.ranking-row{grid-template-columns:48px minmax(0,1fr) 48px}.ranking-score,.ranking-confidence{grid-column:2;align-items:flex-start;display:inline-flex;flex-direction:row;gap:8px}.ranking-confidence{margin-top:-8px}.ranking-move{grid-column:3;grid-row:1 / span 3}.ranking-team strong{font-size:1rem}}
-section{margin:42px 0}h2{font-size:1.65rem;letter-spacing:-.02em}p{font-size:1.08rem}.evidence-box{border:1px solid #2b3535;background:var(--panel);padding:22px 24px;border-radius:14px;margin:40px 0}
-.sources{border-top:1px solid #263030;padding-top:24px}.source-publisher{color:var(--muted)}footer{padding:28px 0 50px;color:var(--muted);border-top:1px solid #222b2b}
+${journalArticleCss}
 </style>
+<script defer src="../assets/listen.js"></script>
 </head>
 <body>
-<header><div class="brand">Evercraft <span>Journal</span></div></header>
-<main>
-<article>
+<a class="skip-link" href="#article-body">Skip to article text</a>
+<header class="journal-site-header"><div class="site-header-inner">
+  <a class="site-mark" href="../" aria-label="Evercraft Journal home"><span class="site-seal" aria-hidden="true">E</span><span><span class="site-name">Evercraft <em>Journal</em></span><span class="site-tagline">Reporting / Evidence / Discovery</span></span></a>
+  <nav class="site-links" aria-label="Journal navigation"><a href="../">Home</a><a href="../#archive">Archive</a><a href="../about/">Standards</a></nav>
+</div></header>
+<main class="journal-main" id="main">
+<article class="journal-article">
+<div class="article-cover">
+<div class="article-issue">THE PERMANENT RECORD <span aria-hidden="true">/</span> EVERCRAFT JOURNAL</div>
 <div class="kicker">${archived ? 'Archive · ' : ''}${escapeHtml(story.desk)} · ${escapeHtml(story.story_type || 'Analysis')}</div>
-${archived ? '<aside class="evidence-box"><strong>Archived analysis.</strong> This story remains available for durable reporting and source history, but its live freshness window has expired. It is not part of the current live edition.</aside>' : ''}
+${archived ? '<aside class="archive-banner"><strong>Archived analysis.</strong> This story remains available for durable reporting and source history, but its live freshness window has expired. It is not part of the current live edition.</aside>' : ''}
 <h1>${escapeHtml(story.title)}</h1>
 <p class="dek">${description}</p>
-<p class="meta">Published ${escapeHtml(new Date(story.published_at).toLocaleString('en-US',{timeZone:'America/Los_Angeles',dateStyle:'long',timeStyle:'short'}))} PT · Evidence state: ${escapeHtml(story.evidence_state || 'source-grounded')}</p>
+<p class="meta"><strong>Published ${escapeHtml(new Date(story.published_at).toLocaleString('en-US',{timeZone:'America/Los_Angeles',dateStyle:'long',timeStyle:'short'}))} PT</strong><span aria-hidden="true">•</span>${readingMinutes} min read<span aria-hidden="true">•</span>Evidence state: ${escapeHtml(story.evidence_state || 'source-grounded')}</p>
+<div class="cover-bar" aria-hidden="true"></div>
+</div>
 ${heroHtml}
 ${rankingHtml}
-${sections}
+<div class="reading-room"><div class="reading-layout">
+<nav class="article-toc" aria-label="In this article"><strong>In this article</strong><ol>${tocHtml}</ol></nav>
+<div class="reading-main">
+<aside class="read-aloud" aria-label="Listen to this article">
+  <div><h2>Listen to this article</h2><p>Device-generated narration. Available when your browser supports speech synthesis.</p></div>
+  <div class="listen-controls">
+    <button type="button" id="play">Listen</button>
+    <button type="button" id="pause" disabled>Pause</button>
+    <button type="button" id="stop" disabled>Stop</button>
+    <label for="speed">Speed</label><select id="speed" aria-label="Read aloud speed"><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.2">1.2×</option></select>
+  </div>
+  <p id="listen-status" role="status" aria-live="polite">Press Listen to hear the article.</p>
+</aside>
+<div id="article-body" class="article-body">${sections}</div>
 ${uncertaintyHtml}
-<section class="sources"><h2>Sources and evidence</h2><ol>${renderSourceList(story)}</ol></section>
+<section class="sources" id="sources"><h2>Sources and evidence</h2><ol>${renderSourceList(story)}</ol></section>
+<p class="article-permalink">Permanent link: <a href="${canonical}" rel="bookmark">${canonical}</a></p>
+</div></div>
+<div class="article-outro"><p>Good questions deserve a permanent record.</p><a href="../">Explore more reporting ↗</a></div>
+</div>
 </article>
 </main>
-<footer>Evercraft Journal · Source-grounded reporting, analysis and education.</footer>
+<footer class="journal-footer"><div class="journal-footer-inner"><div><strong>Evercraft Journal</strong><p>Independent, source-grounded reporting. Published dates, evidence states and uncertainty remain visible.</p></div><div><p>Owned by Evercraft. Always ask one more question.</p></div></div></footer>
 </body>
 </html>`;
-}
-
-function renderIndex(stories, archivedStories = []) {
-  const cards = stories.map((story) => `<article><div class="kicker">${escapeHtml(story.desk)}</div><h2><a href="./${escapeHtml(story.slug)}/">${escapeHtml(story.title)}</a></h2><p>${escapeHtml(story.dek)}</p><div class="meta">${escapeHtml(new Date(story.published_at).toISOString().slice(0,10))}</div></article>`).join('\n');
-  const archiveCards = archivedStories.map((story) => `<article><div class="kicker">Archive · ${escapeHtml(story.desk)}</div><h2><a href="./${escapeHtml(story.slug)}/">${escapeHtml(story.title)}</a></h2><p>${escapeHtml(story.dek)}</p><div class="meta">Originally published ${escapeHtml(new Date(story.published_at).toISOString().slice(0,10))} · freshness window expired</div></article>`).join('\n');
-  const latest = stories[0] || null;
-  const edition = latest
-    ? `<div class="edition">Live edition ${escapeHtml(new Date(latest.published_at).toLocaleDateString('en-US',{timeZone:'America/Los_Angeles',weekday:'long',month:'long',day:'numeric',year:'numeric'}))}</div>`
-    : '<div class="edition">No current live edition · archived reporting remains available below.</div>';
-  const liveSection = latest
-    ? `<section><h2 class="section-title">Current</h2><div class="grid">${cards}</div></section>`
-    : '<section><h2 class="section-title">Current</h2><p class="sub">No source-grounded story is inside its live freshness window right now.</p></section>';
-  const archiveSection = archivedStories.length
-    ? `<section><h2 class="section-title">Archive</h2><p class="sub">Durable reporting preserved after its live freshness window closes.</p><div class="grid">${archiveCards}</div></section>`
-    : '';
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Evercraft Journal</title><meta name="description" content="Evercraft Journal is a source-grounded newsroom for the physical world, technology, science, infrastructure and local life."><meta property="og:site_name" content="Evercraft Journal"><meta property="og:title" content="Evercraft Journal"><meta property="og:description" content="Source-grounded reporting, analysis and education from Evercraft."><style>:root{color-scheme:dark;--bg:#080b0b;--text:#f5f5f2;--muted:#b7bdc5;--gold:#b79a56;--ice:#4fb8ff}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;line-height:1.65}main,header,footer{width:min(960px,calc(100% - 36px));margin:auto}header{padding:48px 0 24px;border-bottom:1px solid #222b2b}h1{font-size:clamp(3rem,8vw,6rem);letter-spacing:-.06em;line-height:.95;margin:0}.sub{color:var(--muted);font-size:1.15rem;max-width:720px}.edition{color:var(--gold);font-weight:800;margin-top:16px}.grid{display:grid;gap:28px;padding:18px 0 42px}section{padding-top:28px}.section-title{font-size:1rem;text-transform:uppercase;letter-spacing:.12em;color:var(--gold)}article{border-bottom:1px solid #222b2b;padding-bottom:28px}.kicker{color:var(--ice);font-size:.82rem;font-weight:800;text-transform:uppercase;letter-spacing:.1em}h2{font-size:clamp(1.6rem,4vw,2.5rem);line-height:1.08;margin:.35em 0}a{color:inherit;text-decoration:none}a:hover{color:var(--ice)}p,.meta{color:#d7dddd}.meta{font-size:.9rem}footer{border-top:1px solid #222b2b;padding:28px 0 50px;color:var(--muted)}</style></head><body><header><h1>Evercraft Journal</h1><p class="sub">A continuously refreshed, evidence-controlled newsroom built to explain what the world is doing, what changed and what the evidence can actually support.</p>${edition}</header><main>${liveSection}${archiveSection}</main><footer>Observed, reported, modeled and inferred are kept separate. Uncertainty stays visible.</footer></body></html>`;
 }
 
 function renderFeed(stories, publicOrigin) {
@@ -342,6 +353,8 @@ export function publishJournalStories(inputStories, {
   if (!stories.length && !archivedStories.length) throw new Error('At least one approved story is required.');
 
   fs.mkdirSync(outDir, { recursive: true });
+  fs.mkdirSync(path.join(outDir, "assets"), { recursive: true });
+  fs.copyFileSync(new URL("./assets/listen.js", import.meta.url), path.join(outDir, "assets", "listen.js"));
   const receipts = [];
 
   for (const story of [...stories, ...archivedStories]) {
@@ -454,11 +467,18 @@ export function publishJournalStories(inputStories, {
     receipts.push(receipt);
   }
 
-  fs.writeFileSync(path.join(outDir, 'index.html'), renderIndex(stories, archivedStories));
+  // Discovery pages only materialize stories which passed the existing publisher gates.
+  // This is not a shortcut for editorial candidates or Harbor-local manuscripts.
+  fs.mkdirSync(path.join(outDir, 'archive'), { recursive: true });
+  fs.mkdirSync(path.join(outDir, 'about'), { recursive: true });
+  fs.writeFileSync(path.join(outDir, 'archive', 'index.html'), renderJournalArchivePage(stories, archivedStories, origin));
+  fs.writeFileSync(path.join(outDir, 'about', 'index.html'), renderJournalAboutPage(origin));
+  fs.writeFileSync(path.join(outDir, 'index.html'), renderJournalHome(stories, archivedStories));
   fs.writeFileSync(path.join(outDir, 'index.json'), JSON.stringify({
     schema: 'evercraft.journal.index.v1',
     generated_at: now.toISOString(),
     live_edition: stories.length > 0,
+    reader_assets: [{ relative_path: 'assets/listen.js', sha256: sha256(fs.readFileSync(path.join(outDir, 'assets', 'listen.js'))) }],
     stories: stories.map((story) => ({
       story_id: story.story_id,
       slug: story.slug,

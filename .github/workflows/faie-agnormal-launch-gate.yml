@@ -8,6 +8,14 @@ on:
       - 'systemia/mcp/fabric-faie-runtime.mjs'
       - 'systemia/faie/**'
       - 'scripts/faie-agnormal-external-canary.mjs'
+      - 'scripts/faie-browser-partner-acceptance.mjs'
+      - 'scripts/faie-partner-end-to-end.mjs'
+      - 'scripts/faie-soil-live-acceptance.mjs'
+      - 'scripts/faie-site-scan-live-acceptance.mjs'
+      - 'scripts/faie-climate-live-acceptance.mjs'
+      - 'scripts/faie-fema-flood-live-acceptance.mjs'
+      - 'scripts/faie-nfip-wa-live-acceptance.mjs'
+      - 'scripts/faie-land-history-live-acceptance.mjs'
       - '.github/workflows/faie-agnormal-launch-gate.yml'
       - 'tests/faie-agnormal-external-canary-contract.test.mjs'
   workflow_dispatch:
@@ -25,7 +33,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     env:
       EVERCRAFT_OPERATOR_EDGE_ORIGIN: https://fabric.systemiacommandcenters.com
     steps:
@@ -113,21 +121,217 @@ jobs:
             exit "$status"
           fi
 
+      - name: Verify partner product end to end on owned HTTPS
+        id: partner
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 15); do
+            set +e
+            node scripts/faie-partner-end-to-end.mjs --require-ui-parity > artifacts/faie-partner-end-to-end.json
+            code=$?
+            set -e
+            if [ "$code" -eq 0 ]; then
+              cat artifacts/faie-partner-end-to-end.json
+              break
+            fi
+            stage="$(jq -r '.stage_failed // ""' artifacts/faie-partner-end-to-end.json)"
+            error="$(jq -r '.error // ""' artifacts/faie-partner-end-to-end.json)"
+            if [ "$attempt" -lt 15 ] && { \
+              { [ "$stage" = "public_pages" ] && [[ "$error" == source_live_parity_* ]]; } || \
+              { [[ "$stage" == "public_pages" || "$stage" == "live_health" ]] && \
+                [[ "$error" == "fetch failed" || "$error" == *"TimeoutError"* || "$error" == *"_http_502" || "$error" == *"_http_503" ]]; } || \
+              { [ "$stage" = "real_water_investigation" ] && [ "$error" = "usdm_drought_not_misclassified_as_soil_or_crop_evidence" ]; }; \
+            }; then
+              echo "FAIE partner gate retry for deployment convergence/transient edge ($stage: $error; $attempt/15)."
+              sleep 15
+              continue
+            fi
+            echo "FAIE partner acceptance failed at $stage: $error" >&2
+            cat artifacts/faie-partner-end-to-end.json >&2
+            exit "$code"
+          done
+          test "$(jq -r '.state' artifacts/faie-partner-end-to-end.json)" = 'PARTNER_TECHNICAL_GATE_PASSED'
+
+      - name: Test partner journey in a real browser
+        id: browser
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-package-lock --no-audit --no-fund playwright-core@1.56.1 >/dev/null
+          node scripts/faie-browser-partner-acceptance.mjs | tee artifacts/faie-browser-partner-acceptance.json
+          test "$(jq -r '.state' artifacts/faie-browser-partner-acceptance.json)" = 'BROWSER_UX_ACCEPTED'
+
+      - name: Verify official USDA site-soil preview from public edge
+        id: soil
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            set +e
+            node scripts/faie-soil-live-acceptance.mjs > artifacts/faie-soil-live-acceptance.json
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              cat artifacts/faie-soil-live-acceptance.json
+              break
+            fi
+            error="$(jq -r '.error // ""' artifacts/faie-soil-live-acceptance.json)"
+            stage="$(jq -r '.stage_failed // ""' artifacts/faie-soil-live-acceptance.json)"
+            if [ "$attempt" -lt 12 ] && [ "$stage" = "usda_soil_read" ] && \
+              { [[ "$error" == *"_http_404"* || "$error" == *"_http_502"* || "$error" == *"_http_503"* || "$error" == *"fetch failed"* ]]; }; then
+              echo "Public soil service not converged/temporarily unavailable: $error ($attempt/12)"
+              sleep 15
+              continue
+            fi
+            cat artifacts/faie-soil-live-acceptance.json >&2
+            exit "$status"
+          done
+          test "$(jq -r '.state' artifacts/faie-soil-live-acceptance.json)" = 'SOIL_LIVE_SOURCE_VERIFIED'
+
+      - name: Verify actual USDA + NWS point intelligence in live FAIE
+        id: site_scan
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 4); do
+            set +e
+            node scripts/faie-site-scan-live-acceptance.mjs > artifacts/faie-site-scan-live-acceptance.json
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              cat artifacts/faie-site-scan-live-acceptance.json
+              break
+            fi
+            error="$(jq -r '.error // ""' artifacts/faie-site-scan-live-acceptance.json)"
+            stage="$(jq -r '.stage_failed // ""' artifacts/faie-site-scan-live-acceptance.json)"
+            if [ "$attempt" -lt 4 ] && [ "$stage" = "site_point_scan" ] && \
+              { [[ "$error" == *"_http_404"* || "$error" == *"_http_429"* || "$error" == *"_http_502"* || "$error" == *"_http_503"* || "$error" == *"fetch failed"* ]]; }; then
+              echo "Source intake or edge unavailable; no success asserted ($error; $attempt/4)."
+              sleep 35
+              continue
+            fi
+            cat artifacts/faie-site-scan-live-acceptance.json >&2
+            exit "$status"
+          done
+          test "$(jq -r '.state' artifacts/faie-site-scan-live-acceptance.json)" = 'OFFICIAL_TWO_SOURCE_SITE_SCAN_VERIFIED'
+
+      - name: Verify official NOAA historical station observations on the public edge
+        id: climate_history
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 4); do
+            set +e
+            node scripts/faie-climate-live-acceptance.mjs > artifacts/faie-climate-live-acceptance.json
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              cat artifacts/faie-climate-live-acceptance.json
+              break
+            fi
+            stage="$(jq -r '.stage_failed // ""' artifacts/faie-climate-live-acceptance.json)"
+            error="$(jq -r '.error // ""' artifacts/faie-climate-live-acceptance.json)"
+            if [ "$attempt" -lt 4 ] && [ "$stage" = "official_station_history" ] && \
+              { [[ "$error" == *"_http_404"* || "$error" == *"_http_429"* || "$error" == *"_http_502"* || "$error" == *"_http_503"* || "$error" == *"fetch failed"* || "$error" == *"TimeoutError"* ]]; }; then
+              echo "NOAA archive edge unavailable or not converged: $error ($attempt/4)."
+              sleep 35
+              continue
+            fi
+            cat artifacts/faie-climate-live-acceptance.json >&2
+            exit "$status"
+          done
+          test "$(jq -r '.state' artifacts/faie-climate-live-acceptance.json)" = 'OFFICIAL_NOAA_STATION_HISTORY_VERIFIED'
+
+      - name: Verify owned historical preservation and public regional timeline
+        id: land_history
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 8); do
+            set +e
+            node scripts/faie-land-history-live-acceptance.mjs > artifacts/faie-land-history-live-acceptance.json
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              cat artifacts/faie-land-history-live-acceptance.json
+              break
+            fi
+            error="$(jq -r '.error // ""' artifacts/faie-land-history-live-acceptance.json)"
+            stage="$(jq -r '.stage_failed // ""' artifacts/faie-land-history-live-acceptance.json)"
+            if [ "$attempt" -lt 8 ] && \
+              { [[ "$stage" == "history_health" || "$stage" == "archived_region_index" || "$stage" == "sourced_historical_timeline" ]]; }; then
+              echo "FAIE owned history source has not converged: $error ($attempt/8)."
+              sleep 25
+              continue
+            fi
+            cat artifacts/faie-land-history-live-acceptance.json >&2
+            exit "$status"
+          done
+          test "$(jq -r '.state' artifacts/faie-land-history-live-acceptance.json)" = 'OWNED_SOURCE_LINKED_LAND_HISTORY_VERIFIED'
+
+      - name: Verify FEMA effective flood hazard and FIRM panel from owned public edge
+        id: fema_flood
+        shell: bash
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 4); do
+            set +e
+            node scripts/faie-fema-flood-live-acceptance.mjs > artifacts/faie-fema-flood-live-acceptance.json
+            status=$?
+            set -e
+            if [ "$status" -eq 0 ]; then
+              cat artifacts/faie-fema-flood-live-acceptance.json
+              break
+            fi
+            stage="$(jq -r '.failed_stage // ""' artifacts/faie-fema-flood-live-acceptance.json)"
+            error="$(jq -r '.error // ""' artifacts/faie-fema-flood-live-acceptance.json)"
+            if [ "$attempt" -lt 4 ] && [ "$stage" = "actual_fema_hazard_point" ] && \
+              { [[ "$error" == *"_http_404"* || "$error" == *"_http_429"* || "$error" == *"_http_502"* || "$error" == *"_http_503"* || "$error" == *"fetch failed"* || "$error" == *"TimeoutError"* ]]; }; then
+              echo "FEMA public map not yet converged or official service unavailable: $error ($attempt/4)."
+              sleep 35
+              continue
+            fi
+            cat artifacts/faie-fema-flood-live-acceptance.json >&2
+            exit "$status"
+          done
+          test "$(jq -r '.state' artifacts/faie-fema-flood-live-acceptance.json)" = 'OFFICIAL_FEMA_NFHL_POINT_VERIFIED'
+
+      - name: Verify actual FEMA NFIP Washington statewide historical claim aggregate from owned edge
+        id: nfip_area
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/faie-nfip-wa-live-acceptance.mjs > artifacts/faie-nfip-wa-live-acceptance.json || {
+            cat artifacts/faie-nfip-wa-live-acceptance.json >&2
+            exit 1
+          }
+          cat artifacts/faie-nfip-wa-live-acceptance.json
+          test "$(jq -r '.state' artifacts/faie-nfip-wa-live-acceptance.json)" = 'OFFICIAL_NFIP_WA_AREA_HISTORY_VERIFIED'
+
       - name: Publish FAIE launch status
         if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERIFY_OUTCOME: ${{ steps.verify.outcome }}
+          PARTNER_OUTCOME: ${{ steps.partner.outcome }}
+          BROWSER_OUTCOME: ${{ steps.browser.outcome }}
+          SOIL_OUTCOME: ${{ steps.soil.outcome }}
+          SITE_SCAN_OUTCOME: ${{ steps.site_scan.outcome }}
+          CLIMATE_OUTCOME: ${{ steps.climate_history.outcome }}
+          LAND_HISTORY_OUTCOME: ${{ steps.land_history.outcome }}
+          FLOOD_OUTCOME: ${{ steps.fema_flood.outcome }}
+          NFIP_OUTCOME: ${{ steps.nfip_area.outcome }}
         shell: bash
         run: |
           set -euo pipefail
-          if [ "$VERIFY_OUTCOME" = "success" ]; then
+          if [ "$VERIFY_OUTCOME" = "success" ] && [ "$PARTNER_OUTCOME" = "success" ] && [ "$BROWSER_OUTCOME" = "success" ] && [ "$SOIL_OUTCOME" = "success" ] && [ "$SITE_SCAN_OUTCOME" = "success" ] && [ "$CLIMATE_OUTCOME" = "success" ] && [ "$LAND_HISTORY_OUTCOME" = "success" ] && [ "$FLOOD_OUTCOME" = "success" ] && [ "$NFIP_OUTCOME" = "success" ]; then
             state="success"
-            description="FAIE AgNormal partner room externally verified"
+            description="FAIE official sources, archival history, FEMA NFHL and NFIP area data verified"
           else
             state="failure"
-            stage="$(jq -r '.stage // "unknown"' artifacts/faie-agnormal-launch-gate.json 2>/dev/null || echo unknown)"
-            error="$(jq -r '.error // "verification_failed"' artifacts/faie-agnormal-launch-gate.json 2>/dev/null || echo verification_failed)"
+            stage="verify=$VERIFY_OUTCOME partner=$PARTNER_OUTCOME browser=$BROWSER_OUTCOME soil=$SOIL_OUTCOME site=$SITE_SCAN_OUTCOME climate=$CLIMATE_OUTCOME archive=$LAND_HISTORY_OUTCOME flood=$FLOOD_OUTCOME nfip=$NFIP_OUTCOME"
+            error="$(jq -r '.error // "verification_failed"' artifacts/faie-partner-end-to-end.json 2>/dev/null || echo verification_failed)"
             description="FAIE launch failure: ${stage} (${error})"
             description="${description:0:140}"
           fi
@@ -139,6 +343,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: faie-agnormal-launch-gate
-          path: artifacts/faie-agnormal-launch-gate.json
+          path: |
+            artifacts/faie-agnormal-launch-gate.json
+            artifacts/faie-partner-end-to-end.json
+            artifacts/faie-browser-partner-acceptance.json
+            artifacts/faie-soil-live-acceptance.json
+            artifacts/faie-site-scan-live-acceptance.json
+            artifacts/faie-climate-live-acceptance.json
+            artifacts/faie-land-history-live-acceptance.json
+            artifacts/faie-fema-flood-live-acceptance.json
+            artifacts/faie-nfip-wa-live-acceptance.json
           if-no-files-found: error
           retention-days: 90

@@ -53,6 +53,24 @@ jobs:
       - name: Prove kernel recovery and sharding
         run: npm run proof:saban-kernel
 
+      - name: Fail closed on unverified delegated artifacts
+        run: node --test systemia/saban/declared-artifact-evidence.test.mjs
+
+      - name: Verify complete Remote Operator source pages before Saban evidence
+        run: node --test systemia/saban/remote-source-observation.test.mjs
+
+      - name: Prove Git-pinned live readback command holds without Yard authority
+        run: node --test systemia/saban/live-source-readback.test.mjs
+
+      - name: Observe real synthetic Linux dispatcher entrypoint without service changes
+        run: node --test systemia/saban/dispatch-entrypoint-witness.test.mjs
+
+      - name: Prove signed NodeSeed identity bound to complete source pages over Yard
+        run: node systemia/saban/attested-remote-source.proof.mjs
+
+      - name: Reconcile two shadow delegated sales artifacts and auditor receipts
+        run: node --test systemia/saban/shadow-delegated-sales-reconciliation.test.mjs
+
       - name: Execute bounded CHUM swarm
         run: npm run proof:saban-chum
 

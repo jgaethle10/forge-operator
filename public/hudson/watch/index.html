@@ -1,0 +1,962 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#040b13">
+<meta name="hudson-watch-release" content="river-current-v12-skyward-schooner"><meta name="description" content="Watch HUDSON's flowing knowledge currents and source-linked replay on Evercraft's owned public observatory.">
+<title>HUDSON | Enter the Current</title>
+<style>
+:root{color-scheme:dark;--aqua:#9affdc;--chalk:#e2f7f1;--soft:#9ebabb}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{font:12px "Segoe UI",Arial,sans-serif;background:#03080f;color:var(--chalk);-webkit-tap-highlight-color:transparent}
+button,a{font:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible{outline:2px solid var(--aqua);outline-offset:4px}
+#current{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:manipulation}
+.glass{background:linear-gradient(115deg,#071c27cb,#0a1822ad);border:1px solid #8cb8b435;backdrop-filter:blur(15px);-webkit-backdrop-filter:blur(15px);box-shadow:0 10px 45px #0004}
+.top{position:fixed;z-index:5;top:0;left:0;right:0;padding:calc(14px + env(safe-area-inset-top)) clamp(15px,4vw,45px) 23px;display:flex;justify-content:space-between;align-items:flex-start;gap:10px;background:linear-gradient(#040b13f0 0%,#040b1382 60%,transparent)}
+.brand small{display:block;color:#8bd8ca;font-size:9px;letter-spacing:.25em;margin-top:7px}
+.brand strong{display:block;font:normal clamp(22px,3.5vw,35px) Georgia,serif;letter-spacing:.42em;padding-left:3px;color:#ddfff5;text-shadow:0 0 20px #92ffe547}
+.controls{display:flex;gap:8px;align-items:center}.top button,.bottom button{border:1px solid #b3d8d057;border-radius:999px;background:#0b2630bf;color:#e7fdf8;padding:10px 14px;white-space:nowrap}
+.top button:hover,.bottom button:hover{background:#194150}
+.state{position:fixed;z-index:4;top:calc(91px + env(safe-area-inset-top));left:clamp(18px,4vw,46px);display:flex;align-items:center;gap:8px;color:#abd1c9;font-size:10px;letter-spacing:.1em;text-shadow:0 2px 8px #000}
+.state .dot{width:7px;height:7px;background:#8fb3b8;border-radius:50%;box-shadow:0 0 11px #9bdccb77}
+.state.fresh .dot{background:#96fbd2;box-shadow:0 0 13px #57ffb6}
+.state.delayed .dot{background:#ecb778;box-shadow:0 0 13px #e5a366}
+.readout{position:fixed;z-index:5;bottom:calc(18px + env(safe-area-inset-bottom));left:clamp(14px,3vw,36px);right:clamp(14px,3vw,36px);min-height:110px;border-radius:20px;padding:17px 19px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 12px;align-items:center}
+.eyebrow{display:block;font-size:9px;font-weight:800;color:#a1e5cf;letter-spacing:.17em;text-transform:uppercase}
+#story{font:normal clamp(18px,2.4vw,28px)/1.18 Georgia,serif;margin:6px 0;white-space:normal}
+#story-sub{font-size:10px;color:#a5c6cb;line-height:1.4}
+.readout a{color:#a6ffe1;text-decoration:none;font-size:11px;white-space:nowrap}
+.readout a[hidden]{display:none}
+.bottom{display:flex;align-items:center;gap:10px;grid-column:2;grid-row:2 / span 2;justify-self:end}
+.bottom button{font-size:11px;padding:8px 11px}
+.facts{grid-column:1 / -1;margin-top:6px;padding-top:8px;border-top:1px solid #9ccac523;color:#9bb4b8;font-size:9px;line-height:1.5}
+#topic-drawer{position:fixed;z-index:8;left:50%;top:50%;transform:translate(-50%,-50%);width:min(92vw,430px);max-height:80vh;overflow:auto;border-radius:21px;padding:20px}
+#topic-drawer[hidden]{display:none}
+#topic-drawer h2{font:normal 28px Georgia,serif;margin:6px 0 8px}
+#topic-drawer p{font-size:12px;color:#b5cfd1;line-height:1.6}
+.topic-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin-top:17px}
+.topic-buttons button{background:#112d34;color:#d8fff3;border:1px solid #629a8e80;border-radius:12px;padding:13px 10px;text-align:left;letter-spacing:.08em}
+#topic-close{position:absolute;top:10px;right:11px;background:transparent;border:0;color:#d6eee9;font-size:20px;padding:8px}
+body.drawer-open:after{content:"";position:fixed;z-index:7;inset:0;background:#03080cb6}
+#help{position:fixed;z-index:4;top:calc(90px + env(safe-area-inset-top));right:clamp(18px,4vw,46px);font-size:9px;color:#86acae;letter-spacing:.06em;text-align:right}
+#help b{display:block;color:#c0e2d9;font-weight:500;font-size:10px;margin-top:5px}
+@media(max-width:620px){
+ .top{padding:calc(14px + env(safe-area-inset-top)) 15px 25px}
+ .brand strong{font-size:22px;letter-spacing:.31em}.brand small{font-size:7px;letter-spacing:.13em}
+ .top button{padding:8px 10px;font-size:10px}
+ .state{top:calc(90px + env(safe-area-inset-top));font-size:8px}
+ #help{top:calc(110px + env(safe-area-inset-top));right:17px;font-size:8px}#help b{font-size:9px}
+ .readout{min-height:124px;display:block;bottom:calc(12px + env(safe-area-inset-bottom));padding:12px 14px;border-radius:16px}
+ #story{font-size:20px;margin:5px 0}#story-sub{font-size:10px;padding-right:70px}
+ .bottom{position:absolute;right:11px;top:38px;gap:6px}
+ .bottom button{padding:7px 9px;font-size:10px}
+ .readout a{display:inline-block;margin-top:8px;font-size:10px}
+ .facts{margin-top:7px;padding-top:5px;font-size:8px}
+}
+/* Capture layout is a browser frame, not a live broadcast service. */
+body.film-mode .top{background:linear-gradient(#040b13cc,transparent);pointer-events:none}
+body.film-mode .top .controls,body.film-mode #help{display:none}
+body.film-mode .state{top:calc(81px + env(safe-area-inset-top));letter-spacing:.14em}
+/* Immersive Watch: scenery occupies the canvas, not a dashboard card. */
+body.film-mode .readout{background:none;border:0;box-shadow:none;backdrop-filter:none;
+ min-height:0;width:auto;max-width:none;right:auto;left:16px;
+ bottom:calc(12px + env(safe-area-inset-bottom));padding:0;pointer-events:none}
+body.film-mode .readout .eyebrow{display:inline-block;background:#041522b8;
+ border:1px solid #91d9ca39;border-radius:7px;padding:6px 8px;
+ color:#c2f3e6;font-size:8px;letter-spacing:.11em}
+body.film-mode #story,body.film-mode #story-sub,
+body.film-mode .facts,body.film-mode #receipt,body.film-mode #next{display:none}
+body.film-mode .bottom{position:fixed;bottom:calc(12px + env(safe-area-inset-bottom));
+ right:16px;top:auto;pointer-events:auto}
+body.film-mode #film{background:#041522a8;border-color:#91d9ca3b;opacity:.73}
+body.film-mode #film:hover,body.film-mode #film:focus-visible{opacity:1}
+@media(max-width:620px){
+ body.film-mode .readout{bottom:calc(13px + env(safe-area-inset-bottom));left:12px;right:auto}
+ body.film-mode .bottom{bottom:calc(12px + env(safe-area-inset-bottom));right:12px}
+}
+@media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}}
+</style></head>
+<body><canvas id="current" aria-label="Animated river currents connecting HUDSON, SYSTEMIA, KAIDANCE, DISCOVERY, EVIDENCE, RAVEN and SABAN. Decorative water motion is not live mission telemetry." role="img"></canvas>
+<header class="top"><div class="brand"><strong>HUDSON</strong><small>THE LIVING KNOWLEDGE CURRENT</small></div><div class="controls"><button type="button" id="explore" aria-haspopup="dialog">Explore</button><button type="button" id="pause" aria-pressed="false">Pause</button><a href="../" style="color:#d9f5ef;text-decoration:none;border:1px solid #b3d8d057;padding:10px 13px;border-radius:999px;background:#0b2630bf">Exit</a></div></header>
+<div class="state" id="source-state" aria-live="polite"><span class="dot"></span><span id="source-label">CHECKING PUBLIC SOURCE</span></div>
+<div id="help">RIVER MOTION IS ILLUSTRATIVE<b>Tap a confluence to explore</b></div>
+<aside class="readout glass" aria-live="polite">
+ <div><span class="eyebrow" id="story-kind">SCENIC CURRENT</span><div id="story">The river remembers.</div><div id="story-sub">Tracing the architecture of Evercraft knowledge.</div><a href="#" id="receipt" target="_blank" rel="noopener noreferrer" hidden>Read verified source receipt ↗</a></div>
+ <div class="bottom"><button id="film" type="button" aria-pressed="false">Film view</button><button id="next" type="button">Next current ↗</button></div>
+ <div class="facts">Public Git history when available · Not live mission or AI inference telemetry · No private knowledge exposed</div>
+</aside>
+<section id="topic-drawer" class="glass" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+ <button id="topic-close" type="button" aria-label="Close topics">×</button>
+ <span class="eyebrow">THE HUDSON RIVER SYSTEM</span><h2 id="drawer-title">Explore the currents</h2>
+ <p id="drawer-description">Every confluence connects a part of Evercraft. Select one to follow its current through HUDSON.</p>
+ <div class="topic-buttons" id="topic-buttons"></div>
+</section>
+<script>
+(function(){
+"use strict";
+var canvas=document.getElementById("current"),ctx=canvas.getContext("2d",{alpha:false});
+if(!ctx){document.getElementById("story").textContent="This browser cannot render the river.";return;}
+var TOPICS={
+ hudson:{name:"HUDSON",x:.50,y:.49,r:60,color:[102,250,206],detail:"Knowledge and provenance converge here."},
+ systemia:{name:"SYSTEMIA",x:.22,y:.20,r:36,color:[70,236,216],detail:"Orchestration gives the current direction."},
+ kaidance:{name:"KAIDANCE",x:.78,y:.21,r:37,color:[187,146,255],detail:"Continuity carries lessons downstream."},
+ discovery:{name:"DISCOVERY",x:.12,y:.47,r:34,color:[252,210,112],detail:"New observations enter the watershed."},
+ evidence:{name:"EVIDENCE",x:.24,y:.78,r:36,color:[104,248,184],detail:"Source receipts anchor the current."},
+ raven:{name:"RAVEN",x:.88,y:.52,r:34,color:[95,177,252],detail:"Communications carry governed context."},
+ saban:{name:"SABAN",x:.76,y:.78,r:37,color:[187,137,255],detail:"Execution returns outcomes and evidence."}
+};
+var EDGES=[
+ ["discovery","hudson",-.19],["systemia","hudson",.13],["kaidance","hudson",-.16],
+ ["raven","hudson",.13],["saban","hudson",-.19],["evidence","hudson",.13],
+ ["discovery","evidence",-.09],["systemia","kaidance",.08],
+ ["kaidance","raven",-.1],["raven","saban",.08],
+ ["evidence","saban",-.09],["systemia","discovery",.08]
+];
+var VALID_TITLES={hudson:"HUDSON source lineage updated",systemia:"Evercraft orchestration source updated",kaidance:"Continuity source updated",raven:"Communications source updated",saban:"Execution coordination source updated",evidence:"Evidence and provenance source updated",discovery:"Public discovery source updated"};
+var SEQUENCE=["discovery","evidence","hudson","kaidance","raven","saban","hudson","systemia"];
+var width=1,height=1,dpr=1,scene={edges:[],stars:[],lights:[]},clock=0,last=0,frame=0,paused=matchMedia("(prefers-reduced-motion: reduce)").matches;
+var currentIndex=0,segmentStart=0,feed=[],feedFresh=false,seen=new Set(),selectedTopic=null,flashUntil=0;
+// Reuse 126 wake point objects indefinitely; long-running displays do not
+// generate a fresh temporary geometry graph at every animation frame.
+var wakeBands=Array.from({length:3},function(){
+ function points(){return Array.from({length:21},function(){return{x:0,y:0}})}
+ return {left:points(),right:points()};
+});
+var story=document.getElementById("story"),storyKind=document.getElementById("story-kind"),storySub=document.getElementById("story-sub"),receipt=document.getElementById("receipt"),sourceState=document.getElementById("source-state"),sourceLabel=document.getElementById("source-label");
+function seeded(n){var x=Math.sin(n*127.1+9.41)*43758.5453;return x-Math.floor(x)}
+function rgba(rgb,alpha){return "rgba("+rgb[0]+","+rgb[1]+","+rgb[2]+","+alpha+")"}
+function coordinates(key){var p=TOPICS[key];return {x:p.x*width,y:110+p.y*Math.max(180,height-240)}}
+function clamp(x,a,b){return Math.max(a,Math.min(b,x))}
+function bezier(v,a,b,c,d){var m=1-v;return m*m*m*a+3*m*m*v*b+3*m*v*v*c+v*v*v*d}
+function createEdge(from,to,bend){
+ var a=coordinates(from),d=coordinates(to),dx=d.x-a.x,dy=d.y-a.y,l=Math.hypot(dx,dy)||1;
+ var nx=-dy/l,ny=dx/l,dist=Math.min(width,height)*bend;
+ var b={x:a.x+dx*.32+nx*dist,y:a.y+dy*.32+ny*dist};
+ var c={x:a.x+dx*.68+nx*dist,y:a.y+dy*.68+ny*dist};
+ var samples=[];
+ for(var i=0;i<=90;i++){var t=i/90;samples.push({x:bezier(t,a.x,b.x,c.x,d.x),y:bezier(t,a.y,b.y,c.y,d.y)})}
+ return {from:from,to:to,points:samples,color:TOPICS[from].color};
+}
+function findEdge(from,to){return scene.edges.find(function(e){return e.from===from&&e.to===to})||scene.edges.find(function(e){return e.from===to&&e.to===from})}
+function locate(from,to,t){
+ var e=findEdge(from,to),a=coordinates(from),b=coordinates(to);
+ if(!e){var v=clamp(t,0,1);return{x:a.x+(b.x-a.x)*v,y:a.y+(b.y-a.y)*v,dx:b.x-a.x,dy:b.y-a.y}}
+ var reverse=e.from!==from,index=clamp(reverse?1-t:t,0,1)*90,k=Math.min(89,Math.floor(index)),f=index-k;
+ var p=e.points[k],q=e.points[k+1];
+ return{x:p.x+(q.x-p.x)*f,y:p.y+(q.y-p.y)*f,dx:(q.x-p.x)*(reverse?-1:1),dy:(q.y-p.y)*(reverse?-1:1)};
+}
+function sceneSize(){
+ var rect=canvas.getBoundingClientRect();width=Math.max(100,rect.width);height=Math.max(100,rect.height);
+ dpr=Math.min(window.devicePixelRatio||1,1.6);canvas.width=Math.ceil(width*dpr);canvas.height=Math.ceil(height*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);
+ scene.edges=EDGES.map(function(e){return createEdge(e[0],e[1],e[2])});
+ var count=width<=620?290:500;
+ scene.lights=Array.from({length:count},function(_,i){return {edge:i%EDGES.length,t:seeded(i*11+3),lane:(seeded(i*9+5)-.5)*37,speed:.018+seeded(i*6+2)*.05,r:.38+seeded(i*2+33)*1.1}});
+ scene.stars=Array.from({length:width<=620?210:310},function(_,i){return{x:seeded(i*29+3)*width,y:seeded(i*67+2)*height,r:.3+seeded(i*31+2)*1.05,a:.13+seeded(i*9)*.34}});
+}
+// Local pressure travels WITH the Presence. It is sculpted into the actual
+// current geometry, not an overlaid circular graphic or live mission claim.
+function presenceCurrentField(trip){
+ var position=locate(trip.from,trip.to,.04+trip.t*.92),beat=presencePulse(clock);
+ var nearness=Math.pow(clamp((trip.t-.73)/.27,0,1),2);
+ return {
+  x:position.x,y:position.y,
+  radius:Math.max(67,Math.min(width*.21,158)),
+  strength:(2.4+beat.energy*(width<=620?11:17))*(1+nearness*.33),
+  swirl:.24+Math.sin(clock*.29)*.085,
+  energy:beat.energy
+ };
+}
+function deflectCurrent(x,y,field){
+ var dx=x-field.x,dy=y-field.y,r2=field.radius*field.radius,d2=dx*dx+dy*dy;
+ if(d2>r2*3.6)return {x:x,y:y};
+ var distance=Math.sqrt(d2),falloff=Math.exp(-d2/r2);
+ // A small dark-flow pressure lifts the water away from the center while
+ // the tangential term makes the nearby channels curl around the mystery.
+ var force=Math.min(25,field.strength*falloff),inv=1/Math.max(12,distance);
+ var outward=force*.84,curl=force*field.swirl;
+ return {
+  x:x+dx*inv*outward-dy*inv*curl,
+  y:y+dy*inv*outward+dx*inv*curl
+ };
+}
+// The scenic vessel uses the SAME deformed samples as the water renderer.
+// Canonical edge points and pointer hit-testing remain unchanged.
+function locateScenic(from,to,t){
+ var edge=findEdge(from,to);
+ if(!edge)return locate(from,to,t);
+ var points=edge.warpedPoints||edge.points;
+ var reverse=edge.from!==from,index=clamp(reverse?1-t:t,0,1)*90;
+ var k=Math.min(89,Math.floor(index)),u=index-k,p=points[k],q=points[k+1];
+ return {x:p.x+(q.x-p.x)*u,y:p.y+(q.y-p.y)*u,
+   dx:(q.x-p.x)*(reverse?-1:1),dy:(q.y-p.y)*(reverse?-1:1)};
+}
+function shapeRiverChannels(field){
+ // Cache the 91 source points for each channel ONCE per frame. All seven
+ // river lanes and flowing particles share the exact same displaced water.
+ for(var i=0;i<scene.edges.length;i++){
+  var edge=scene.edges[i],points=edge.points,warped=edge.warpedPoints;
+  if(!warped || warped.length!==points.length){
+   warped=edge.warpedPoints=new Array(points.length);
+  }
+  for(var j=0;j<points.length;j++){
+   warped[j]=deflectCurrent(points[j].x,points[j].y,field);
+  }
+ }
+}
+function strokeSamples(points,offset){
+ ctx.beginPath();for(var j=0;j<points.length;j++){var p=points[j],a=points[Math.max(0,j-1)],b=points[Math.min(points.length-1,j+1)],dx=b.x-a.x,dy=b.y-a.y,m=Math.hypot(dx,dy)||1;var x=p.x-dy/m*offset,y=p.y+dx/m*offset;if(j===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.stroke();
+}
+function drawBackdrop(){
+ // Vast submerged atmosphere: deep navy, electric teal and violet light wells.
+ var bg=ctx.createLinearGradient(0,0,width,height);
+ bg.addColorStop(0,"#020611");bg.addColorStop(.46,"#041628");bg.addColorStop(1,"#04081a");
+ ctx.fillStyle=bg;ctx.fillRect(0,0,width,height);
+ var wells=[[.19,.32,[17,166,176],.38],[.82,.63,[82,74,190],.35],[.52,.52,[9,200,171],.37]];
+ for(var j=0;j<wells.length;j++){
+  var w=wells[j],x=width*w[0],y=height*w[1],r=Math.max(width*.33,height*.37);
+  var fog=ctx.createRadialGradient(x,y,0,x,y,r);
+  fog.addColorStop(0,rgba(w[2],w[3]));fog.addColorStop(.40,rgba(w[2],w[3]*.18));fog.addColorStop(1,rgba(w[2],0));
+  ctx.fillStyle=fog;ctx.fillRect(x-r,y-r,r*2,r*2);
+ }
+ for(var i=0;i<scene.stars.length;i++){
+  var p=scene.stars[i],w=.48+.52*Math.sin(clock*.27+i*2.13);
+  ctx.fillStyle="rgba(188,235,252,"+(p.a*w*.61).toFixed(3)+")";
+  ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,7);ctx.fill();
+ }
+ // The illuminated river fades toward deep black at the outer frame.
+ var shade=ctx.createRadialGradient(width*.5,height*.46,Math.min(width,height)*.13,width*.5,height*.46,Math.max(width,height)*.82);
+ shade.addColorStop(0,"rgba(0,1,10,0)");shade.addColorStop(1,"rgba(0,0,9,.53)");
+ ctx.fillStyle=shade;ctx.fillRect(0,0,width,height);
+}
+function drawWatershed(field){
+ // Long translucent streamlines form a river-shaped atmospheric current.
+ // These are generated geometry, never live mission activity.
+ var number=width<=620?43:78,segments=44;
+ ctx.save();ctx.globalCompositeOperation="lighter";ctx.lineWidth=.68;
+ for(var k=0;k<number;k++){
+  var seed=k/Math.max(1,number-1),base=height*(.085+seed*.79);
+  var group=k%4,tide=clock*.09*(group%2?1:-1),color=
+    group===0?"rgba(88,242,218,":"rgba(127,179,242,";
+  ctx.strokeStyle=color+(k%7===0?".095)":".04)");
+  ctx.beginPath();
+  for(var j=0;j<=segments;j++){
+   var x=-50+j/segments*(width+100),nx=x/width;
+   var y=base+
+      Math.sin(nx*6.0+seed*8+tide)*16+
+      Math.sin(nx*12.7-seed*11-clock*.055)*8+
+      (Math.sin(nx*Math.PI)*Math.cos(seed*11+clock*.12))*21;
+   // The strongest inflections occur around the knowledge confluences.
+   for(var topic of ["hudson","systemia","kaidance","discovery","raven","saban","evidence"]){
+    var b=coordinates(topic),dx=x-b.x,dy=y-b.y,range=Math.max(80,Math.min(width,height)*.26);
+    var strength=Math.exp(-(dx*dx+dy*dy)/(range*range));
+    y+=Math.sin((dx+dy)/range*3+clock*.12+k*.16)*strength*7;
+   }
+   var curved=deflectCurrent(x,y,field);
+   if(j===0)ctx.moveTo(curved.x,curved.y);else ctx.lineTo(curved.x,curved.y);
+  }
+  ctx.stroke();
+ }
+ ctx.restore();
+}
+function drawRivers(){
+ // Braided bands instead of hairline pipes: three optical depths per river.
+ for(var i=0;i<scene.edges.length;i++){
+  var e=scene.edges[i],rgb=e.color,major=i<6,water=e.warpedPoints||e.points;
+  ctx.save();ctx.lineCap="round";ctx.globalCompositeOperation="lighter";
+  ctx.strokeStyle=rgba(rgb,major?.052:.028);ctx.lineWidth=major?79:44;
+  ctx.shadowColor=rgba(rgb,.18);ctx.shadowBlur=major?34:17;strokeSamples(water,0);
+  ctx.shadowBlur=0;
+  ctx.strokeStyle=rgba(rgb,major?.075:.047);ctx.lineWidth=major?34:19;strokeSamples(water,0);
+  for(var lane=-3;lane<=3;lane++){
+   var shift=lane*(major?6.4:4.7)+Math.sin(clock*.19+i*.73+lane)*1.7;
+   ctx.lineWidth=lane===0?2.8:.9;
+   ctx.strokeStyle=rgba(rgb,lane===0?.79:major?.23:.16);
+   strokeSamples(water,shift);
+  }
+  // A moving seam flows inside the water, not a blinking road dashed line.
+  ctx.globalAlpha=.7;ctx.setLineDash([2,14,1,38]);ctx.lineDashOffset=-clock*(17+i%4*5);
+  ctx.strokeStyle=rgba(rgb,.65);ctx.lineWidth=1.5;
+  strokeSamples(water,0);ctx.setLineDash([]);ctx.restore();
+ }
+}
+function drawParticles(dt){
+ ctx.save();ctx.globalCompositeOperation="lighter";
+ for(var i=0;i<scene.lights.length;i++){
+  var p=scene.lights[i],e=scene.edges[p.edge];if(!e)continue;
+  if(!paused)p.t=(p.t+dt*p.speed)%1;
+  var water=e.warpedPoints||e.points;
+  var j=Math.min(89,Math.floor(p.t*90)),u=p.t*90-j,a=water[j],b=water[j+1],dx=b.x-a.x,dy=b.y-a.y,m=Math.hypot(dx,dy)||1;
+  var x=a.x+(b.x-a.x)*u-dy/m*p.lane,y=a.y+(b.y-a.y)*u+dx/m*p.lane;
+  var pulse=.35+.65*Math.pow(Math.sin(p.t*Math.PI),.4),radius=p.r*pulse;
+  ctx.fillStyle=rgba(e.color,clamp(.2+pulse*.55,0,.8));ctx.beginPath();ctx.arc(x,y,radius,0,7);ctx.fill();
+  if(i%18===0){ctx.strokeStyle=rgba(e.color,.17*pulse);ctx.lineWidth=.8;ctx.beginPath();ctx.moveTo(x-dx/m*7,y-dy/m*7);ctx.lineTo(x,y);ctx.stroke()}
+ }
+ ctx.restore();
+}
+
+// Public illustrative optics only, not live cognition or mission telemetry.
+// Drift layers are drawn behind the existing river and require no new assets.
+function drawDepthVeils(){
+ // Translucent celestial weather: the water has depth outside the nodes.
+ ctx.save();ctx.globalCompositeOperation="screen";
+ for(var layer=0;layer<5;layer++){
+  var sway=Math.sin(clock*(.055+layer*.013)+layer*1.9);
+  var y=height*(.13+layer*.18)+sway*height*.045;
+  var g=ctx.createLinearGradient(0,y-height*.08,width,y+height*.09);
+  g.addColorStop(0,"rgba(36,112,161,0)");
+  g.addColorStop(.29,layer%2?"rgba(106,132,219,.065)":"rgba(67,227,198,.073)");
+  g.addColorStop(.65,layer%2?"rgba(181,131,236,.09)":"rgba(94,245,211,.086)");
+  g.addColorStop(1,"rgba(21,116,164,0)");
+  ctx.beginPath();ctx.moveTo(-width*.22,y+height*.06);
+  ctx.bezierCurveTo(width*.22,y-height*.17,width*.65,y+height*.12,width*1.21,y-height*.06);
+  ctx.strokeStyle=g;ctx.lineWidth=Math.min(height*.16,145);ctx.stroke();
+  ctx.strokeStyle=layer%2?"rgba(198,154,255,.10)":"rgba(126,255,221,.12)";
+  ctx.lineWidth=1.15;ctx.stroke();
+ }
+ // Sparse distant, breathing starlets make the entire frame slowly alive.
+ for(var dust=0;dust<38;dust++){
+  var seed=seeded(dust*31+17),phase=clock*(.12+.13*seed)+dust*2.21;
+  var x=width*seeded(dust*53+3)+Math.sin(phase)*width*.007;
+  var y=height*seeded(dust*17+9)+Math.cos(phase*.74)*height*.007;
+  var glow=Math.pow(.5+.5*Math.sin(clock*(.38+seed*.27)+dust*1.61),6);
+  var radius=.30+glow*.85;
+  ctx.fillStyle=dust%5===0?"rgba(255,235,199,"+(.13+glow*.43).toFixed(3)+")":
+                      "rgba(184,246,241,"+(.10+glow*.35).toFixed(3)+")";
+  ctx.beginPath();ctx.arc(x,y,radius,0,7);ctx.fill();
+ }
+ ctx.restore();
+}
+// Only the destination confluence blooms, fading completely before a new leg.
+function junctionExcitation(trip,key){
+ if(!trip||trip.to!==key)return 0;
+ var x=clamp((trip.t-.61)/.39,0,1);
+ if(x<=0||x>=1)return 0;
+ return Math.sin(Math.PI*x)*Math.sqrt(x);
+}
+// Short translucent folding membranes follow the same canonical scenic route.
+// They never become insect legs or static, straight feelers.
+function drawFoldingWake(trip){
+ if(trip.t<.07)return;
+ var end=.04+trip.t*.92,span=Math.min(.24,trip.t*.29);
+ var size=shipPathPose(trip.from,trip.to,end).size;
+ ctx.save();ctx.globalCompositeOperation="source-over";
+ for(var band=0;band<3;band++){
+  var left=wakeBands[band].left,right=wakeBands[band].right;
+  for(var j=0;j<=20;j++){
+   var u=j/20,s=clamp(end-u*span,.01,.999),q=locateScenic(trip.from,trip.to,s);
+   var m=Math.hypot(q.dx,q.dy)||1,nx=-q.dy/m,ny=q.dx/m;
+   var wave=Math.sin(clock*.68+u*8.5+band*2.2)*(1-u)*size*(.06+band*.017);
+   var center=(band-1)*size*.16*(1-u)+wave,half=size*(.10+band*.016)*(1-u)*(.6+.4*Math.sin(u*Math.PI));
+   left[j].x=q.x+nx*(center+half);left[j].y=q.y+ny*(center+half);
+   right[j].x=q.x+nx*(center-half);right[j].y=q.y+ny*(center-half);
+  }
+  ctx.beginPath();
+  left.forEach(function(q,i){if(i===0)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y)});
+  for(var k=right.length-1;k>=0;k--)ctx.lineTo(right[k].x,right[k].y);
+  ctx.closePath();
+  var g=ctx.createLinearGradient(left[0].x,left[0].y,left[20].x,left[20].y);
+  g.addColorStop(0,band===1?"rgba(116,253,223,.23)":"rgba(166,162,255,.16)");
+  g.addColorStop(.46,band===1?"rgba(73,185,202,.13)":"rgba(117,128,228,.10)");
+  g.addColorStop(1,"rgba(48,103,156,0)");
+  ctx.fillStyle=g;ctx.fill();
+ }
+ ctx.restore();
+}
+// A temporary route-specific branching surge shares the deformed 91-point river.
+function drawBranchingSurge(trip){
+ var energy=junctionExcitation(trip,trip.to);
+ if(energy<.018)return;
+ var origin=coordinates(trip.to);
+ ctx.save();ctx.globalCompositeOperation="lighter";
+ for(var i=0;i<scene.edges.length;i++){
+  var edge=scene.edges[i];
+  if(edge.from!==trip.to&&edge.to!==trip.to)continue;
+  var points=edge.warpedPoints||edge.points,reverse=edge.to===trip.to;
+  var steps=Math.min(48,Math.floor(12+energy*36));
+  var far=points[reverse?90-steps:steps];
+  var g=ctx.createLinearGradient(origin.x,origin.y,far.x,far.y);
+  g.addColorStop(0,rgba(edge.color,.60*energy));
+  g.addColorStop(.55,rgba(edge.color,.25*energy));
+  g.addColorStop(1,rgba(edge.color,0));
+  ctx.strokeStyle=g;ctx.lineWidth=2.3+energy*3.4;
+  ctx.shadowColor=rgba(edge.color,.53*energy);ctx.shadowBlur=14;
+  ctx.beginPath();
+  for(var j=0;j<=steps;j++){
+   var q=points[reverse?90-j:j];
+   if(j===0)ctx.moveTo(q.x,q.y);else ctx.lineTo(q.x,q.y);
+  }
+  ctx.stroke();ctx.shadowBlur=0;
+ }
+ ctx.restore();
+}
+
+// A portal has its own bounded, slowly swirling inner weather.
+// Decorative source-history scenery, NEVER a live system or mission indicator.
+function drawConfluenceWeather(radius,tint,seedIndex,surge,central){
+ ctx.save();ctx.beginPath();ctx.arc(0,0,radius*.75,0,Math.PI*2);ctx.clip();
+ ctx.globalCompositeOperation="screen";
+ var plumes=central?5:3;
+ for(var n=0;n<plumes;n++){
+  var theta=clock*(n%2?-.083:.065)+n*2.40+seedIndex*.91;
+  var reach=radius*(.36+.16*Math.sin(clock*.21+n*1.7));
+  var x=Math.cos(theta)*reach,y=Math.sin(theta)*reach*.68;
+  var size=radius*(.31+(n%3)*.072+surge*.08);
+  var cloud=ctx.createRadialGradient(x,y,0,x,y,size);
+  cloud.addColorStop(0,rgba(tint,.19+surge*.14));
+  cloud.addColorStop(.38,rgba(tint,.095+surge*.075));
+  cloud.addColorStop(1,rgba(tint,0));
+  ctx.fillStyle=cloud;ctx.beginPath();ctx.arc(x,y,size,0,Math.PI*2);ctx.fill();
+ }
+ // Two gently rotating, incomplete undersea star-stream arcs.
+ for(var band=0;band<2;band++){
+  var a=clock*(band?-.12:.087)+seedIndex*.70+band*1.6;
+  ctx.beginPath();ctx.ellipse(0,0,radius*(.55+band*.09),
+     radius*(.33+band*.075),a,a+.15,a+2.4);
+  ctx.strokeStyle=rgba(tint,.19+surge*.24);ctx.lineWidth=central?2.2:1.25;
+  ctx.stroke();
+ }
+ // 18 deterministic sparks drift around each glass basin, not mission logs.
+ for(var speck=0;speck<18;speck++){
+  var seed=seeded(seedIndex*1003+speck*47+13);
+  var a=clock*(speck%3?-.064:.078)+speck*2.399963+seedIndex;
+  var r=radius*(.38+.27*seed);
+  var x=Math.cos(a)*r,y=Math.sin(a)*r*.78;
+  var twinkle=Math.pow(.5+.5*Math.sin(clock*.72+seed*9+speck),3);
+  ctx.fillStyle=speck%5?"rgba(216,255,244,"+(.20+.42*twinkle+surge*.20).toFixed(3)+")":
+                          "rgba(255,234,195,"+(.24+.55*twinkle).toFixed(3)+")";
+  ctx.beginPath();ctx.arc(x,y,(central?1.55:.95)*(.32+.66*twinkle),0,Math.PI*2);ctx.fill();
+ }
+ ctx.restore();
+}
+function drawConfluences(){
+ // Each confluence is a suspended deep-water lens, not an atomic icon.
+ var trip=routeAt();
+ Object.keys(TOPICS).forEach(function(key,i){
+  var p=TOPICS[key],o=coordinates(key),surge=junctionExcitation(trip,key),central=key==="hudson";
+  var r=central?clamp(width*.157,57,112):clamp(width*.088,31,58);
+  // Large atmospheric wells give every basin its own volume and color.
+  var well=ctx.createRadialGradient(o.x,o.y,r*.12,o.x,o.y,r*2.7);
+  well.addColorStop(0,"rgba(2,9,21,.91)");
+  well.addColorStop(.24,rgba(p.color,.16+surge*.16));
+  well.addColorStop(.50,rgba(p.color,.08+surge*.08));
+  well.addColorStop(1,rgba(p.color,0));
+  ctx.fillStyle=well;ctx.fillRect(o.x-r*2.7,o.y-r*2.7,r*5.4,r*5.4);
+  ctx.save();ctx.translate(o.x,o.y);ctx.globalCompositeOperation="source-over";
+  // A dark opening is edged by light so the lens has readable negative space.
+  var glass=ctx.createRadialGradient(-r*.18,-r*.23,0,0,0,r*.95);
+  glass.addColorStop(0,"rgba(1,6,20,.99)");glass.addColorStop(.7,"rgba(2,16,31,.92)");
+  glass.addColorStop(1,rgba(p.color,.17+surge*.11));
+  ctx.fillStyle=glass;ctx.beginPath();ctx.arc(0,0,r*.79*(1+surge*.08),0,Math.PI*2);ctx.fill();
+  drawConfluenceWeather(r,p.color,i,surge,central);
+  ctx.globalCompositeOperation="lighter";
+  // Three incomplete elliptical horizons move independently like refracted water.
+  for(var ring=0;ring<3;ring++){
+   var angle=clock*(ring===1?-.083:.05)+(i*1.37)+ring*2.06;
+   var outer=r*(.83+ring*.21),opening=.9+surge*.48;
+   ctx.beginPath();ctx.ellipse(0,0,outer,outer*(.53+ring*.075),angle,angle+.28,angle+.28+Math.PI*opening);
+   ctx.lineWidth=central?3.6-ring*.7:2.1-ring*.4;
+   ctx.strokeStyle=rgba(p.color,.47-ring*.095+surge*.18);
+   ctx.shadowBlur=central?21:12;ctx.shadowColor=rgba(p.color,.55);
+   ctx.stroke();ctx.shadowBlur=0;
+  }
+  // Broken light jaws and caustic fragments recur slowly with different phases.
+  var facets=central?11:7;
+  for(var shard=0;shard<facets;shard++){
+   var angle=shard*Math.PI*2/facets+clock*(shard%2?-.035:.047)+i*.55;
+   var dist=r*(.67+.15*Math.sin(clock*.39+shard*1.7));
+   var tip=dist+r*(.16+surge*.21),skew=(shard%3-1)*.18;
+   ctx.beginPath();ctx.moveTo(Math.cos(angle)*dist,Math.sin(angle)*dist*.75);
+   ctx.quadraticCurveTo(Math.cos(angle+skew)*tip,Math.sin(angle+skew)*tip*.83,
+     Math.cos(angle+.34)*tip,Math.sin(angle+.34)*tip*.75);
+   ctx.strokeStyle=rgba(p.color,.14+surge*.29+(central?.12:0));ctx.lineWidth=central?1.4:.85;ctx.stroke();
+  }
+  // The pupil is a void, not a claimed computing core.
+  ctx.globalCompositeOperation="source-over";
+  ctx.fillStyle="rgba(1,5,16,.98)";ctx.beginPath();ctx.arc(0,0,r*(central?.41:.34),0,7);ctx.fill();
+  ctx.strokeStyle=rgba(p.color,.28+surge*.29);ctx.lineWidth=central?2.1:1.1;
+  ctx.beginPath();ctx.arc(0,0,r*(central?.41:.34),clock*.12,clock*.12+Math.PI*1.35);ctx.stroke();
+  ctx.restore();
+  var selected=selectedTopic===key;
+  ctx.save();ctx.textAlign="center";
+  ctx.shadowColor=rgba(p.color,.82);ctx.shadowBlur=selected?18:8;
+  ctx.fillStyle=selected?"#ffffff":"#ecfff9";
+  ctx.font=(central?"bold 18px":"bold 11px")+" Georgia,serif";
+  ctx.fillText(p.name,o.x,o.y-r*1.35-8);ctx.restore();
+ });
+}
+// Eight articulated, short limbs replace the old straight filament fan.
+// Pair spacing and joint motion are scenic. No source or mission status is inferred.
+// HUDSON's Presence is intentionally unclassifiable: a dark, folding
+// fragment of the current, not a spider, an animal, or a mission indicator.
+// These deterministic forms are scenic only and never represent AI activity.
+// A quasi-periodic breath with occasional double beats. The pulse is
+// deterministic visual choreography, never a live source/mission heartbeat.
+function presencePulse(time){
+ var theta=time*1.43+Math.sin(time*.19)*.67+Math.sin(time*.47+.4)*.19;
+ var phase=((theta%(Math.PI*2))+(Math.PI*2))%(Math.PI*2);
+ var primary=Math.exp(-Math.pow(phase/.255,2));
+ var doubleStrength=.20+.70*(.5+.5*Math.sin(time*.092+.35));
+ var secondary=doubleStrength*.65*Math.exp(-Math.pow((phase-.78)/.245,2));
+ var energy=Math.min(1,primary+secondary);
+ return {
+  phase:phase,
+  energy:energy,
+  primary:primary,
+  secondary:secondary,
+  pressure:Math.exp(-phase*.73),
+  doubleStrength:doubleStrength
+ };
+}
+// A folded, non-animal traveler: broad translucent membranes, a dark aperture,
+// and constantly changing asymmetry. This is visual choreography, not AI life.
+function travelerState(time,progress){
+ var pulse=presencePulse(time);
+ var arrival=clamp((progress-.65)/.32,0,1);
+ arrival=arrival*arrival*(3-2*arrival);
+ var fold=.32+.20*Math.sin(time*.39+.4)+.10*Math.sin(time*.13+2.1);
+ return {
+  opening:clamp(fold+arrival*.49+pulse.energy*.18,.15,1),
+  arrival:arrival,
+  pulse:pulse.energy,
+  yaw:Math.sin(time*.19+.8)*.31+Math.sin(time*.53)*.085,
+  roll:time*.17+Math.sin(time*.27)*.38,
+  veil:.23+.27*(.5+.5*Math.sin(time*.16+1.8)),
+  integrity: .28+.72*Math.min(clamp(progress/.18,0,1),clamp((1-progress)/.16,0,1)),
+  scan:arrival*(.45+.55*Math.sin(time*.94+.7)**2)
+ };
+}
+function ribbonForm(time,layer,state){
+ var offset=layer*1.71;
+ var wave=Math.sin(time*(.22+layer*.023)+offset);
+ var delay=presencePulse(time-(layer%4)*.19);
+ return {
+  angle:offset+state.roll*(layer%2?-.53:.42)+Math.sin(time*.11+offset)*.23,
+  length:.68+layer*.075+state.opening*.58+wave*.23,
+  width:.19+state.opening*.27+delay.energy*.11,
+  bend:Math.sin(time*.35+offset)*.29+Math.sin(time*.16+layer)*.16,
+  opacity:clamp(.41+.21*Math.sin(time*.17+layer*1.9)+.13*state.arrival,.20,.78)
+ };
+}
+// The river answers quietly when the Presence pulses. These rings and
+// displaced motes are entirely scenic, separate from source-backed events.
+function drawPresenceRipple(from,to,t){
+ var pos=locate(from,to,t),pulse=presencePulse(clock);
+ var size=Math.max(17,Math.min(30,width*.052));
+ // A confluence amplifies the same scenic breath, not a claimed mission.
+ var nearness=Math.pow(clamp((t-.76)/.24,0,1),2),boost=1+nearness*.37;
+ if(pulse.phase>3.2&&pulse.energy<.045)return;
+ ctx.save();ctx.translate(pos.x,pos.y);ctx.globalCompositeOperation="lighter";
+ var radius=size*(.79+pulse.phase*.77);
+ var alpha=Math.max(0,(1-pulse.phase/3.2))*.16*boost;
+ if(alpha>.003){
+  ctx.beginPath();ctx.ellipse(0,0,radius,radius*.7,clock*.05,0,Math.PI*2);
+  ctx.lineWidth=.65;ctx.strokeStyle="rgba(125,236,217,"+alpha.toFixed(3)+")";ctx.stroke();
+ }
+ if(pulse.energy>.025){
+  var halo=ctx.createRadialGradient(0,0,size*.22,0,0,size*2.2);
+  halo.addColorStop(0,"rgba(117,248,214,0)");
+  halo.addColorStop(.60,"rgba(78,194,202,"+(pulse.energy*.085*boost).toFixed(3)+")");
+  halo.addColorStop(1,"rgba(62,163,226,0)");
+  ctx.fillStyle=halo;ctx.beginPath();ctx.arc(0,0,size*2.2,0,Math.PI*2);ctx.fill();
+  for(var echo=0;echo<6;echo++){
+   var a=echo*2.399963+clock*.14,dist=size*(1.04+pulse.energy*.50);
+   ctx.fillStyle="rgba(176,245,223,"+(.06+pulse.energy*.20).toFixed(3)+")";
+   ctx.beginPath();ctx.arc(Math.cos(a)*dist,Math.sin(a)*dist*.78,.55,0,Math.PI*2);ctx.fill();
+  }
+ }
+ ctx.restore();
+}
+
+// HUDSON'S ARCHIVE SHIP: a three-masted celestial flagship, not a floating
+// particle or a depiction of real AI thought. All ornament is first-party 2D
+// geometry and all movement belongs to the same illustrative river route.
+// Full, wind-filled sails have changing curvature and visible stitched panels.
+
+// MISTBOUND SHIP: a compact spectral vessel made of fog and starlight.
+// Scene geometry is illustrative only, never real inference or mission telemetry.
+// The ship is centered on the EXISTING river sample, not clamped somewhere else.
+function shipPathPose(from,to,t){
+ var pos=locateScenic(from,to,t);
+ var a=locateScenic(from,to,clamp(t-.024,0,1)),b=locateScenic(from,to,clamp(t+.024,0,1));
+ var dx=b.x-a.x,dy=b.y-a.y;
+ var angle=Math.atan2(dy,dx);
+ // The whole ship (sails, mist and sparkles) fits inside the tight river bends.
+ var base=width<=620?clamp(width*.086,27,38):clamp(Math.min(width,height)*.050,36,56);
+ var clearance=Math.min(pos.x,width-pos.x,pos.y,height-pos.y);
+ var size=Math.min(base,Math.max(9,clearance/3.15));
+ return {x:pos.x,y:pos.y,angle:angle,size:size};
+}
+
+// Spectral Navigator v11: a small carved hull clothed in luminous living mist.
+// The source remains public Git replay only. The ship is illustrative scenery.
+function drawMistySail(x,span,wind,tint){
+ var billow=Math.sin(clock*.76+x*4+wind)*.14;
+ var tip=-span*(1+.045*Math.sin(clock*.43+x*2));
+ ctx.save();ctx.globalCompositeOperation="screen";
+ ctx.beginPath();ctx.moveTo(x+.06,.02);
+ ctx.bezierCurveTo(x-.29,-span*.25,x-.36+billow*.20,-span*.79,x-.07,tip);
+ ctx.bezierCurveTo(x+.21+billow*.20,tip+.11,x+.43+billow*.38,-span*.64,x+.58+billow*.31,-span*.18);
+ ctx.quadraticCurveTo(x+.34,-.07,x+.06,.02);ctx.closePath();
+ var silk=ctx.createLinearGradient(x-.52,tip,x+.62,.10);
+ silk.addColorStop(0,"rgba(6,40,91,.09)");
+ silk.addColorStop(.22,tint%2?"rgba(158,125,239,.36)":"rgba(62,181,218,.37)");
+ silk.addColorStop(.49,"rgba(198,255,243,.60)");
+ silk.addColorStop(.75,tint%2?"rgba(185,161,252,.55)":"rgba(117,248,223,.61)");
+ silk.addColorStop(1,"rgba(29,69,121,.06)");
+ ctx.fillStyle=silk;ctx.shadowBlur=.21;ctx.shadowColor="rgba(124,255,231,.78)";
+ ctx.fill();ctx.shadowBlur=0;
+ // Layer several softly refracted cloud pillows INSIDE the clipped sail.
+ // Their drift and bright rim form low-cost pseudo-volumetric depth.
+ ctx.save();ctx.clip();
+ for(var fold=0;fold<4;fold++){
+  var fx=x-.32+fold*.23+Math.sin(clock*.43+fold*1.7+wind)*.055;
+  var fy=tip*(.23+fold*.17),radius=.22+fold*.044;
+  var nebula=ctx.createRadialGradient(fx,fy,0,fx,fy,radius);
+  nebula.addColorStop(0,fold%2?"rgba(194,179,255,.35)":"rgba(207,255,237,.46)");
+  nebula.addColorStop(.45,"rgba(136,230,238,.15)");
+  nebula.addColorStop(1,"rgba(70,119,207,0)");
+  ctx.fillStyle=nebula;ctx.beginPath();ctx.arc(fx,fy,radius,0,7);ctx.fill();
+ }
+ ctx.restore();
+ ctx.lineWidth=.032;ctx.strokeStyle="rgba(227,255,247,.97)";ctx.stroke();
+ // Cloud embroidery and moving silk folds make a sculptural, not flat, sail.
+ for(var rib=1;rib<=4;rib++){
+  var u=rib/5,y=tip*u;
+  ctx.beginPath();ctx.moveTo(x-.34+(1-u)*.20,y);
+  ctx.bezierCurveTo(x-.13,y+billow*.14,x+.26+billow*.23,y-.13,x+.47,y*.88);
+  ctx.strokeStyle=rib%2?"rgba(245,255,248,.39)":"rgba(106,246,227,.38)";
+  ctx.lineWidth=.019;ctx.stroke();
+ }
+ ctx.beginPath();ctx.moveTo(x,-.02);ctx.lineTo(x,tip-.02);
+ ctx.strokeStyle="rgba(243,255,251,.95)";ctx.lineWidth=.030;ctx.stroke();
+ for(var jewel=0;jewel<3;jewel++){
+  var v=.20+jewel*.27,shine=.5+.5*Math.sin(clock*(1+jewel*.2)+x*9+jewel);
+  ctx.fillStyle="rgba(255,242,203,"+(.26+.7*shine).toFixed(3)+")";
+  ctx.beginPath();ctx.arc(x+.16+billow*.2*v,tip*v,.018+shine*.013,0,7);ctx.fill();
+ }
+ ctx.restore();
+}
+// Ship's length always follows the river's tangent. Its masts, however,
+// rise vertically in the camera's sky, independent of the hull's route heading.
+// This prevents a ninety-degree river turn from turning a ship into a needle.
+function drawSkywardSail(x,height,wind,tint,heading){
+ ctx.save();ctx.translate(x,0);ctx.rotate(-heading);
+ drawMistySail(0,height,wind,tint);
+ ctx.restore();
+}
+function drawShipStardustWake(trip){
+ // Sparkling braided contrails are located on backward river samples, not a line.
+ var front=.04+trip.t*.92;
+ if(front<.04)return;
+ var span=Math.min(.24,front*.73),pose=shipPathPose(trip.from,trip.to,front);
+ ctx.save();ctx.globalCompositeOperation="lighter";
+ for(var thread=0;thread<3;thread++){
+  ctx.beginPath();
+  for(var i=0;i<=22;i++){
+   var u=i/22,v=clamp(front-span*u,.001,.999),q=locateScenic(trip.from,trip.to,v);
+   var m=Math.hypot(q.dx,q.dy)||1;
+   var offset=(thread-1)*pose.size*(.20+u*.50)+
+       Math.sin(clock*.8+u*11+thread*2)*pose.size*.05*(1-u);
+   var x=q.x-q.dy/m*offset,y=q.y+q.dx/m*offset;
+   if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);
+  }
+  var end=locateScenic(trip.from,trip.to,Math.max(.001,front-span));
+  var g=ctx.createLinearGradient(pose.x,pose.y,end.x,end.y);
+  g.addColorStop(0,thread===1?"rgba(211,255,235,.46)":"rgba(165,174,255,.32)");
+  g.addColorStop(.51,thread===1?"rgba(94,245,217,.23)":"rgba(145,158,244,.15)");
+  g.addColorStop(1,"rgba(93,222,214,0)");
+  ctx.strokeStyle=g;ctx.lineWidth=thread===1?2.2:1.3;
+  ctx.shadowColor="rgba(123,255,229,.58)";ctx.shadowBlur=8;
+  ctx.stroke();ctx.shadowBlur=0;
+ }
+ for(var star=0;star<23;star++){
+  var u=.03+((clock*(.042+star%4*.004)+seeded(star*43+5))%1)*.94;
+  var q=locateScenic(trip.from,trip.to,clamp(front-span*u,.001,.999));
+  var m=Math.hypot(q.dx,q.dy)||1;
+  var offset=(seeded(star*29+4)-.5)*pose.size*(.48+u*.77);
+  var x=q.x-q.dy/m*offset,y=q.y+q.dx/m*offset;
+  var alpha=(1-u)*(.5+.48*Math.sin(clock*1.7+star)**2);
+  ctx.fillStyle=star%5?"rgba(177,255,235,"+alpha.toFixed(3)+")":"rgba(255,238,203,"+alpha.toFixed(3)+")";
+  ctx.beginPath();ctx.arc(x,y,.46+1.1*seeded(star*13+2),0,7);ctx.fill();
+ }
+ ctx.restore();
+}
+function drawTraveler(from,to,t){
+ // Exact position and heading from shipPathPose, never screen clamped.
+ var pose=shipPathPose(from,to,t),state=travelerState(clock,t),pulse=presencePulse(clock);
+ ctx.save();ctx.translate(pose.x,pose.y);ctx.rotate(pose.angle);
+ ctx.scale(pose.size,pose.size);ctx.globalAlpha=.78+.22*state.integrity;
+ // Low-key occlusion is crucial at phone scale: light sails cannot vanish
+ // into bright blue currents. It is transparent at the outer boundary.
+ var contrast=ctx.createRadialGradient(-.05,-.38,.16,-.05,-.38,2.08);
+ contrast.addColorStop(0,"rgba(0,6,18,.89)");
+ contrast.addColorStop(.44,"rgba(1,12,33,.74)");
+ contrast.addColorStop(.77,"rgba(1,17,36,.32)");
+ contrast.addColorStop(1,"rgba(0,10,26,0)");
+ ctx.fillStyle=contrast;ctx.beginPath();ctx.ellipse(-.05,-.38,2.08,2.00,0,0,7);ctx.fill();
+ var aura=ctx.createRadialGradient(-.13,-.42,.04,-.13,-.42,1.90);
+ aura.addColorStop(0,"rgba(201,255,234,.21)");
+ aura.addColorStop(.35,"rgba(76,206,205,.18)");
+ aura.addColorStop(.68,"rgba(134,108,232,.14)");
+ aura.addColorStop(1,"rgba(8,29,72,0)");
+ ctx.fillStyle=aura;ctx.beginPath();ctx.arc(-.13,-.42,1.9,0,7);ctx.fill();
+ // Layered cloud volume, wind drift and translucent starlit spray.
+ for(var cloud=0;cloud<19;cloud++){
+  var seed=seeded(cloud*19+11),phase=clock*(.12+.10*seed)+cloud*1.73;
+  var x=-1.52+seeded(cloud*31+5)*2.75+Math.sin(phase)*.15;
+  var y=-1.41+seeded(cloud*17+2)*1.90+Math.cos(phase*.7)*.15;
+  var radius=.23+seeded(cloud*29+9)*.45;
+  var fog=ctx.createRadialGradient(x,y,0,x,y,radius);
+  fog.addColorStop(0,cloud%4?"rgba(188,255,239,.25)":"rgba(222,195,255,.24)");
+  fog.addColorStop(.49,cloud%4?"rgba(67,192,193,.11)":"rgba(127,99,220,.11)");
+  fog.addColorStop(1,"rgba(15,36,84,0)");
+  ctx.fillStyle=fog;ctx.beginPath();ctx.arc(x,y,radius,0,7);ctx.fill();
+ }
+ // Crescent keel: dark transparent underside, gold and silver glowing rails.
+ ctx.beginPath();ctx.moveTo(-1.59,-.09);
+ ctx.bezierCurveTo(-1.35,-.28,-.64,-.20,-.26,-.16);
+ ctx.bezierCurveTo(.51,-.15,1.15,-.23,1.64,-.32);
+ ctx.quadraticCurveTo(1.42,.17,1.05,.30);
+ ctx.bezierCurveTo(.36,.54,-.76,.49,-1.25,.27);
+ ctx.quadraticCurveTo(-1.49,.10,-1.59,-.09);ctx.closePath();
+ var hull=ctx.createLinearGradient(0,-.28,0,.48);
+ hull.addColorStop(0,"rgba(123,225,212,.57)");
+ hull.addColorStop(.26,"rgba(4,24,50,.97)");
+ hull.addColorStop(.67,"rgba(1,8,26,.99)");
+ hull.addColorStop(1,"rgba(90,204,221,.55)");
+ ctx.save();ctx.translate(-.08,.16);
+ ctx.fillStyle="rgba(0,3,16,.88)";
+ ctx.shadowColor="rgba(1,7,23,.84)";ctx.shadowBlur=.31;ctx.fill();ctx.restore();
+ ctx.fillStyle=hull;ctx.shadowColor="rgba(135,255,241,.60)";
+ ctx.shadowBlur=.13;ctx.fill();ctx.shadowBlur=0;
+ ctx.strokeStyle="rgba(225,255,243,.99)";ctx.lineWidth=.053;ctx.stroke();
+ for(var rail=0;rail<3;rail++){
+  ctx.beginPath();ctx.moveTo(-1.29,-.10+rail*.11);
+  ctx.bezierCurveTo(-.61,.01+rail*.08,.47,.03+rail*.08,1.40,-.18+rail*.14);
+  ctx.strokeStyle=rail===0?"rgba(255,237,196,.72)":rail===1?"rgba(111,251,224,.42)":"rgba(184,162,249,.38)";
+  ctx.lineWidth=rail===0?.031:.018;ctx.stroke();
+ }
+ ctx.beginPath();ctx.moveTo(-1.44,-.23);ctx.lineTo(-1.19,-.46);
+ ctx.lineTo(-.67,-.46);ctx.lineTo(-.50,-.16);ctx.closePath();
+ ctx.fillStyle="rgba(34,100,125,.64)";ctx.fill();
+ ctx.strokeStyle="rgba(253,246,211,.75)";ctx.lineWidth=.022;ctx.stroke();
+ ctx.beginPath();ctx.moveTo(1.18,-.23);ctx.quadraticCurveTo(1.65,-.55,1.95,-.53);
+ ctx.strokeStyle="rgba(250,249,212,.92)";ctx.lineWidth=.037;ctx.stroke();
+ var gleam=ctx.createRadialGradient(1.83,-.54,0,1.83,-.54,.26);
+ gleam.addColorStop(0,"rgba(255,243,205,.94)");
+ gleam.addColorStop(.33,"rgba(161,255,227,.55)");
+ gleam.addColorStop(1,"rgba(85,216,221,0)");
+ ctx.fillStyle=gleam;ctx.beginPath();ctx.arc(1.83,-.54,.26,0,7);ctx.fill();
+ // Skyward three-mast schooner: ship hull steers; the sail volume remains upright.
+ drawSkywardSail(-.84,.92,.4,0,pose.angle);
+ drawSkywardSail(.70,1.03,-.2,1,pose.angle);
+ drawSkywardSail(-.07,1.64,.8,2,pose.angle);
+ // Real projected rigging lines connect mastheads to stern, bow and side rails.
+ ctx.save();ctx.strokeStyle="rgba(216,252,241,.57)";ctx.lineWidth=.016;
+ var shrouds=[[-.84,.92,-1.39,-.12],[-.07,1.64,-1.24,-.16],
+   [-.07,1.64,1.49,-.19],[.70,1.03,1.34,-.14]];
+ for(var shroud of shrouds){
+  var sx=shroud[0]-shroud[1]*Math.sin(pose.angle);
+  var sy=-shroud[1]*Math.cos(pose.angle);
+  ctx.beginPath();ctx.moveTo(sx,sy);
+  ctx.quadraticCurveTo((sx+shroud[2])*.5,sy*.58,shroud[2],shroud[3]);ctx.stroke();
+ }
+ ctx.restore();
+ // The central pennant flickers in the same upright camera space as its mast.
+ ctx.save();ctx.translate(-.07,0);ctx.rotate(-pose.angle);
+ var flutter=Math.sin(clock*.75)*.12;
+ ctx.beginPath();ctx.moveTo(.02,-1.62);
+ ctx.bezierCurveTo(-.38,-1.78,-.76,-1.67+flutter,-1.10,-1.87+flutter);
+ ctx.quadraticCurveTo(-.58,-1.64,.02,-1.54);ctx.closePath();
+ ctx.fillStyle="rgba(174,249,235,.30)";ctx.fill();
+ ctx.strokeStyle="rgba(241,255,248,.66)";ctx.lineWidth=.018;ctx.stroke();
+ ctx.restore();
+ // A sharply illuminated prow streak breaks away from the bow for a moment.
+ var forward=.25+.24*Math.sin(clock*.71)**2;
+ ctx.save();ctx.globalCompositeOperation="lighter";
+ ctx.beginPath();ctx.moveTo(1.43,-.27);
+ ctx.quadraticCurveTo(1.96,-.39,2.45+forward,-.36);
+ ctx.strokeStyle="rgba(172,255,230,.44)";ctx.lineWidth=.035;ctx.stroke();
+ ctx.restore();
+ // A carved aftcastle and starlit deck make the translucent outline a ship.
+ ctx.beginPath();ctx.moveTo(-1.35,-.21);ctx.lineTo(-1.10,-.53);
+ ctx.quadraticCurveTo(-.79,-.55,-.52,-.38);ctx.lineTo(-.48,-.13);
+ ctx.closePath();ctx.fillStyle="rgba(2,19,41,.89)";ctx.fill();
+ ctx.strokeStyle="rgba(255,241,201,.87)";ctx.lineWidth=.035;ctx.stroke();
+ ctx.beginPath();ctx.moveTo(-1.12,-.31);ctx.lineTo(-.68,-.31);
+ ctx.strokeStyle="rgba(215,251,233,.91)";ctx.lineWidth=.023;ctx.stroke();
+ for(var prong=0;prong<9;prong++){
+  var xx=-1.10+prong*.29;ctx.beginPath();ctx.moveTo(xx,-.15);ctx.lineTo(xx,-.25);
+  ctx.strokeStyle="rgba(255,236,194,.55)";ctx.lineWidth=.012;ctx.stroke();
+ }
+ // The prow lifts two soft diffraction arcs into the surrounding current.
+ ctx.save();ctx.globalCompositeOperation="lighter";
+ for(var bow=0;bow<2;bow++){
+  var bobbing=.13*Math.sin(clock*.92+bow*.8);
+  ctx.beginPath();ctx.ellipse(1.67+bow*.20,-.01, .31+bow*.15,
+    .35+bow*.20+bobbing,0,-1.21,1.21);
+  ctx.strokeStyle=bow===0?"rgba(188,255,238,.41)":"rgba(151,162,255,.25)";
+  ctx.lineWidth=.018;ctx.stroke();
+ }
+ ctx.restore();
+ // Bridge lights reveal architecture through the glowing cloud.
+ for(var lamp=0;lamp<7;lamp++){
+  var x=-1.03+lamp*.31,y=.057+Math.sin(lamp*.8)*.015;
+  var alpha=.68+.32*Math.sin(clock*.76+lamp*2)**2;
+  ctx.fillStyle=lamp%3===0?"rgba(255,234,190,"+alpha.toFixed(3)+")":
+     "rgba(171,255,239,"+alpha.toFixed(3)+")";
+  ctx.beginPath();ctx.arc(x,y,.037,0,7);ctx.fill();
+ }
+ ctx.save();ctx.globalCompositeOperation="lighter";
+ for(var star=0;star<42;star++){
+  var k=seeded(star*31+1),phase=clock*(.18+.1*k)+star*1.77;
+  var x=-1.65+seeded(star*47+7)*3.27+Math.sin(phase)*.11;
+  var y=-1.70+seeded(star*23+5)*2.19+Math.cos(phase*.8)*.1;
+  var shimmer=Math.pow(.5+.5*Math.sin(clock*(1.05+k*.95)+star*2.7),4);
+  var alpha=.22+.75*shimmer,r=.012+.030*shimmer;
+  ctx.fillStyle=star%6===0?"rgba(255,247,211,"+alpha.toFixed(3)+")":
+     "rgba(194,255,244,"+alpha.toFixed(3)+")";
+  ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill();
+  if(star%8===0&&shimmer>.54){
+   ctx.strokeStyle="rgba(243,255,246,"+(.6*shimmer).toFixed(3)+")";
+   ctx.lineWidth=.012;ctx.beginPath();
+   ctx.moveTo(x-r*3,y);ctx.lineTo(x+r*3,y);
+   ctx.moveTo(x,y-r*3);ctx.lineTo(x,y+r*3);ctx.stroke();
+  }
+ }
+ ctx.restore();
+ if(pulse.energy>.05){
+  ctx.strokeStyle="rgba(181,255,235,"+(pulse.energy*.25).toFixed(3)+")";
+  ctx.lineWidth=.025;ctx.beginPath();ctx.ellipse(0,-.14,1.6+pulse.energy*.25,.6,0,.17,2.84);ctx.stroke();
+ }
+ ctx.restore();
+}
+function routeAt(){
+ // A public Git commit may drive historical replay; visual paths never claim a live mission.
+ if(feed.length){
+  var e=feed[currentIndex%feed.length],next=feed[(currentIndex+1)%feed.length];
+  var a=e.system==="hudson"?"discovery":e.system,b=next.system==="hudson"?"saban":next.system;
+  return {from:clock%18<9?a:"hudson",to:clock%18<9?"hudson":b,t:(clock%9)/9,event:e};
+ }
+ var k=Math.floor(clock/9)%SEQUENCE.length;
+ return {from:SEQUENCE[k],to:SEQUENCE[(k+1)%SEQUENCE.length],t:(clock%9)/9,event:null};
+}
+// The whole watershed slowly drifts beneath the observation camera.
+// This is ambient scenery, not evidence of a new mission or source event.
+function riverCamera(){
+ return {
+  dx:Math.sin(clock*.067)*Math.min(width*.012,14),
+  dy:Math.sin(clock*.051+.8)*Math.min(height*.009,10),
+  zoom:1.02+Math.sin(clock*.038)*.012
+ };
+}
+function paint(dt){
+ drawBackdrop();drawDepthVeils();
+ var camera=riverCamera();
+ ctx.save();
+ ctx.translate(width/2,height/2);ctx.scale(camera.zoom,camera.zoom);
+ ctx.translate(-width/2+camera.dx,-height/2+camera.dy);
+ var trip=routeAt(),field=presenceCurrentField(trip);
+ shapeRiverChannels(field);
+ drawWatershed(field);drawRivers();drawParticles(dt);drawConfluences();
+ drawBranchingSurge(trip);drawFoldingWake(trip);drawShipStardustWake(trip);
+ drawPresenceRipple(trip.from,trip.to,.04+trip.t*.92);drawTraveler(trip.from,trip.to,.04+trip.t*.92);
+ if(clock<flashUntil){
+  var p=coordinates(trip.to);ctx.strokeStyle="rgba(182,255,220,"+((flashUntil-clock)/3*.7)+")";ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y,40+(3-(flashUntil-clock))*30,0,7);ctx.stroke();
+ }
+ ctx.restore();
+}
+function loop(ts){
+ frame=0;if(document.hidden)return;
+ if(!last)last=ts-34;
+ var elapsed=ts-last;
+ // Cap rendering at about 30fps, even on 120Hz phones, for long watching sessions.
+ if(!paused&&elapsed<33){frame=requestAnimationFrame(loop);return}
+ var dt=Math.min(.08,elapsed/1000);last=ts;
+ if(!paused)clock+=dt;
+ paint(paused?0:dt);
+ if(!paused)frame=requestAnimationFrame(loop);
+}
+function wake(){if(!frame&&!document.hidden){last=0;frame=requestAnimationFrame(loop)}}
+function setPause(next){paused=Boolean(next);document.getElementById("pause").textContent=paused?"Resume":"Pause";document.getElementById("pause").setAttribute("aria-pressed",String(paused));if(frame){cancelAnimationFrame(frame);frame=0}wake()}
+document.getElementById("pause").addEventListener("click",function(){setPause(!paused)});
+var filmButton=document.getElementById("film");
+function setFilmMode(on){
+ document.body.classList.toggle("film-mode",Boolean(on));
+ filmButton.textContent=on?"Exit film":"Film view";
+ filmButton.setAttribute("aria-pressed",String(Boolean(on)));
+ var u=new URL(window.location.href);
+ if(on)u.searchParams.set("film","1");else u.searchParams.delete("film");
+ window.history.replaceState(null,"",u.pathname+u.search+u.hash);
+ wake();
+}
+filmButton.addEventListener("click",function(){setFilmMode(!document.body.classList.contains("film-mode"))});
+if(new URLSearchParams(window.location.search).get("film")==="1")setFilmMode(true);
+document.addEventListener("visibilitychange",function(){if(document.hidden&&frame){cancelAnimationFrame(frame);frame=0}else if(!document.hidden)wake()});
+window.addEventListener("resize",function(){sceneSize();wake()},{passive:true});
+canvas.addEventListener("click",function(ev){
+ var rect=canvas.getBoundingClientRect(),camera=riverCamera(),x=(ev.clientX-rect.left-width/2)/camera.zoom+width/2-camera.dx,y=(ev.clientY-rect.top-height/2)/camera.zoom+height/2-camera.dy,best=null,dist=1e9;
+ Object.keys(TOPICS).forEach(function(k){var p=coordinates(k),d=Math.hypot(p.x-x,p.y-y);if(d<dist){dist=d;best=k}});
+ if(dist<Math.max(45,Math.min(width*.13,70))&&best)chooseTopic(best);
+});
+function chooseTopic(key){
+ if(!TOPICS[key])return;selectedTopic=key;
+ storyKind.textContent="KNOWLEDGE CONFLUENCE";story.textContent=TOPICS[key].name;
+ storySub.textContent=TOPICS[key].detail+" · Illustrated architecture";
+ receipt.hidden=true;receipt.removeAttribute("href");wake();
+}
+function openDrawer(){
+ var drawer=document.getElementById("topic-drawer");drawer.hidden=false;document.body.classList.add("drawer-open");
+ document.getElementById("topic-close").focus();
+}
+function closeDrawer(){document.getElementById("topic-drawer").hidden=true;document.body.classList.remove("drawer-open");document.getElementById("explore").focus()}
+document.getElementById("explore").addEventListener("click",openDrawer);
+document.getElementById("topic-close").addEventListener("click",closeDrawer);
+document.addEventListener("keydown",function(ev){if(ev.key==="Escape"&&!document.getElementById("topic-drawer").hidden)closeDrawer()});
+var buttons=document.getElementById("topic-buttons");
+Object.keys(TOPICS).forEach(function(key){var b=document.createElement("button");b.type="button";b.textContent=TOPICS[key].name;b.addEventListener("click",function(){chooseTopic(key);closeDrawer()});buttons.appendChild(b)});
+function safeReceipt(e){
+ if(!e||e.public!==true||e.source_verified!==true||e.kind!=="public_git_source_change"||!Object.prototype.hasOwnProperty.call(TOPICS,e.system)||e.title!==VALID_TITLES[e.system])return null;
+ if(typeof e.id!=="string"||!/^[a-f0-9]{40}$/.test(e.id))return null;
+ if(!Number.isFinite(Date.parse(e.at))||Date.parse(e.at)>Date.now()+120000)return null;
+ var url="https://github.com/jgaethle10/forge-operator/commit/"+e.id;
+ return e.source_url===url?url:null;
+}
+function presentStory(){
+ selectedTopic=null;
+ if(!feed.length){
+  storyKind.textContent="SCENIC CURRENT · NOT A LIVE MISSION";story.textContent="The river remembers.";
+  storySub.textContent="The mistbound ship drifts through illustrative currents. This is not live mission telemetry.";
+  receipt.hidden=true;receipt.removeAttribute("href");return;
+ }
+ var e=feed[currentIndex%feed.length],url=safeReceipt(e);
+ if(!url){storyKind.textContent="SOURCE UNVERIFIED";receipt.hidden=true;return}
+ storyKind.textContent="PUBLIC GIT HISTORY · REPLAY";
+ story.textContent=e.title;
+ storySub.textContent=TOPICS[e.system].name+" · recorded "+new Date(e.at).toLocaleString()+" · source change, not mission telemetry";
+ receipt.href=url;receipt.hidden=false;
+ flashUntil=clock+3;
+}
+document.getElementById("next").addEventListener("click",function(){
+ if(feed.length)currentIndex=(currentIndex+1)%feed.length;
+ else clock+=9;
+ presentStory();wake();
+});
+function feedState(kind,label){sourceState.className="state "+kind;sourceLabel.textContent=label}
+async function updateFeed(){
+ var controller=new AbortController(),timeout=setTimeout(function(){controller.abort()},6500);
+ try{
+  var res=await fetch("../activity.json?watch="+Date.now(),{cache:"no-store",credentials:"omit",signal:controller.signal});
+  if(!res.ok)throw Error("public_source_unavailable");
+  var d=await res.json();
+  if(!d||d.schema!=="evercraft.hudson.public-activity.v1"||d.coverage!=="public_git_history_only_not_total_hudson_activity"||d.status!=="connected"||!Array.isArray(d.events)||d.events.length>200||!Array.isArray(d.sources)||d.sources.length!==1||d.sources[0]?.id!=="evercraft-git"||d.events.some(function(e){return !safeReceipt(e)}))throw Error("public_source_unverified");
+  var age=Date.now()-Date.parse(d.published_at),fresh=Number.isFinite(age)&&age>=-10000&&age<120000;
+  var next=d.events.slice(0,80);var old=feed.map(function(e){return e.id});
+  feed=next;feedFresh=fresh;feedState(fresh?"fresh":"delayed",fresh?"PUBLIC GIT SOURCE CURRENT":"PUBLIC GIT SOURCE DELAYED");
+  if(!old.length)presentStory();
+  else if(fresh&&next.some(function(e){return old.indexOf(e.id)<0})){currentIndex=0;presentStory()}
+ }catch(error){feedFresh=false;feedState("delayed","PUBLIC SOURCE UNAVAILABLE");feed=[];presentStory()}
+ finally{clearTimeout(timeout)}
+}
+sceneSize();setPause(paused);presentStory();updateFeed();
+setInterval(function(){if(!document.hidden)updateFeed()},25000);
+setInterval(function(){if(!paused&&!selectedTopic){if(feed.length)currentIndex=(currentIndex+1)%feed.length;presentStory()}},18000);
+})();
+</script></body></html>

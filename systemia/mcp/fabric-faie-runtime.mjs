@@ -4,6 +4,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createFaieRuntime } from '../faie/runtime.mjs';
 import { faieCollectorConfigFromEnv } from '../faie/collectors.mjs';
+import { collectUsdaSoilAtPoint } from '../faie/soil-source.mjs';
+import { buildFaieSiteScan } from '../faie/site-scan.mjs';
+import { collectFemaFloodAtPoint } from '../faie/fema-flood-point.mjs';
+import { collectNfipStateLossHistory } from '../faie/nfip-claims-v3.mjs';
+import { collectYakimaHistoricalClimate, eligibleYakimaClimatePoint } from '../faie/ncei-climate-history.mjs';
 import {
   executeFaieMcpRpc,
   faieMcpTools,
@@ -130,6 +135,22 @@ export function createFabricFaieSurface({
   if(ownsRuntime&&startResident) faieRuntime.start();
 
   const limit=createFixedWindowLimiter({limit:postLimit});
+  // Explicitly low-volume pilot: USDA Soil Data Access is a government service,
+  // not an unlimited anonymous upstream proxy. This preview is ephemeral.
+  const soilClientLimit=createFixedWindowLimiter({limit:4,windowMs:60_000});
+  const soilGlobalLimit=createFixedWindowLimiter({limit:12,windowMs:60_000});
+  let soilPreviewInFlight=0;
+  const climateClientLimit=createFixedWindowLimiter({limit:2,windowMs:60_000});
+  const climateGlobalLimit=createFixedWindowLimiter({limit:8,windowMs:60_000});
+  let climateInFlight=0;
+  const floodClientLimit=createFixedWindowLimiter({limit:4,windowMs:60_000});
+  const floodGlobalLimit=createFixedWindowLimiter({limit:12,windowMs:60_000});
+  let floodInFlight=0;
+  const nfipHistoryClientLimit=createFixedWindowLimiter({limit:2,windowMs:300_000});
+  const nfipHistoryGlobalLimit=createFixedWindowLimiter({limit:6,windowMs:300_000});
+  let nfipHistoryInFlight=false;
+  let nfipHistoryCache=null;
+
 
   function health(){
     const runtimeHealth=faieRuntime.health();
@@ -186,6 +207,44 @@ export function createFabricFaieSurface({
       return true;
     }
 
+    if(req.method==='GET'&&pathname==='/api/faie/history/regions'){
+      const allowance=limit(req);
+      if(!allowance.ok){
+        sendJson(res,429,{ok:false,error:'rate_limited'},
+          {'retry-after':String(allowance.retry_after)});
+        return true;
+      }
+      try{
+        sendJson(res,200,faieRuntime.historyPublicRegions({limit:100}));
+      }catch{
+        sendJson(res,503,{ok:false,error:'public_history_archive_unavailable'});
+      }
+      return true;
+    }
+
+    if(req.method==='GET'&&pathname==='/api/faie/history/region'){
+      // Public documentary history only. This route never accepts a property
+      // address, lat/lon, parcel ID, owner name or hidden private-site key.
+      const region=String(parsed.searchParams.get('key')||'').trim();
+      if(!/^[a-z0-9][a-z0-9._-]{1,80}$/.test(region)||
+         ['global','unknown'].includes(region)){
+        sendJson(res,400,{ok:false,error:'public_named_region_key_required'});
+        return true;
+      }
+      const allowance=limit(req);
+      if(!allowance.ok){
+        sendJson(res,429,{ok:false,error:'rate_limited'},
+          {'retry-after':String(allowance.retry_after)});
+        return true;
+      }
+      try{
+        sendJson(res,200,faieRuntime.historyForRegion(region,{limit:100}));
+      }catch{
+        sendJson(res,503,{ok:false,error:'public_history_archive_unavailable'});
+      }
+      return true;
+    }
+
     if(pathname==='/mcp/faie'){
       if(req.method==='GET'){
         if(parsed.searchParams.get('action')!=='health'){
@@ -233,6 +292,269 @@ export function createFabricFaieSurface({
         return true;
       }
       sendJson(res,200,response,{'access-control-allow-origin':'*'});
+      return true;
+    }
+
+    if(req.method==='GET'&&pathname==='/api/faie/nfip/wa-history'){
+      // Standalone Washington statewide historical context: never coupled
+      // to any user-provided coordinates, parcel, ZIP code, or insurer.
+      if(parsed.search||req.headers['content-length']){
+        sendJson(res,400,{ok:false,error:'nfip_fixed_public_region_accepts_no_query_or_body'});
+        return true;
+      }
+      const cached=nfipHistoryCache;
+      if(cached&&Date.now()<cached.expires_at){
+        sendJson(res,200,cached.result);
+        return true;
+      }
+      const globalAllowance=nfipHistoryGlobalLimit({headers:{},socket:{remoteAddress:'all-nfip-history-visitors'}});
+      const clientAllowance=nfipHistoryClientLimit(req);
+      if(!globalAllowance.ok||!clientAllowance.ok){
+        sendJson(res,429,{ok:false,error:'nfip_history_rate_limited'},
+          {'retry-after':String(Math.max(globalAllowance.retry_after,clientAllowance.retry_after))});
+        return true;
+      }
+      if(nfipHistoryInFlight){
+        sendJson(res,503,{ok:false,error:'nfip_history_source_busy'});
+        return true;
+      }
+      nfipHistoryInFlight=true;
+      try{
+        const result=await collectNfipStateLossHistory({
+          state:'WA',firstYear:2023,lastYear:2024,
+          pageSize:1000,maxPages:10,fetchImpl
+        });
+        // The receipt includes no row-level data, claim ids, or query point.
+        nfipHistoryCache={expires_at:Date.now()+60*60*1000,result};
+        sendJson(res,200,result);
+      }catch{
+        sendJson(res,502,{
+          ok:false,error:'Official statewide NFIP historical claims could not be completely verified.',
+          request_persisted:false,insurance_eligibility_decision:null
+        });
+      }finally{nfipHistoryInFlight=false;}
+      return true;
+    }
+
+    if(req.method==='POST'&&pathname==='/api/faie/flood/preview'){
+      const globalAllowance=floodGlobalLimit({headers:{},socket:{remoteAddress:'all-public-flood-visitors'}});
+      const clientAllowance=floodClientLimit(req);
+      if(!globalAllowance.ok||!clientAllowance.ok){
+        sendJson(res,429,{ok:false,error:'flood_preview_rate_limited'},
+          {'retry-after':String(Math.max(globalAllowance.retry_after,clientAllowance.retry_after))});
+        return true;
+      }
+      if(floodInFlight>=2){
+        sendJson(res,503,{ok:false,error:'flood_preview_busy_try_later'});
+        return true;
+      }
+      let body;
+      try{body=await readJson(req,{maxBytes:1024});}
+      catch{
+        sendJson(res,400,{ok:false,error:'invalid_flood_preview_input'});
+        return true;
+      }
+      const latitudeText=String(body?.latitude??'').trim();
+      const longitudeText=String(body?.longitude??'').trim();
+      const latitude=Number(latitudeText),longitude=Number(longitudeText);
+      if(!latitudeText||!longitudeText||!Number.isFinite(latitude)||!Number.isFinite(longitude)||
+         latitude<24||latitude>50||longitude< -125||longitude> -66){
+        sendJson(res,400,{ok:false,error:'Enter a valid explicit point within the contiguous United States.'});
+        return true;
+      }
+      floodInFlight++;
+      try{
+        const result=await collectFemaFloodAtPoint({
+          latitude,longitude,fetchImpl,retrievedAt:new Date().toISOString()
+        });
+        sendJson(res,200,result);
+      }catch{
+        sendJson(res,502,{
+          ok:false,error:'Official FEMA effective flood zone could not be verified; no safety result was inferred.',
+          request_persisted:false
+        });
+      }finally{floodInFlight--}
+      return true;
+    }
+
+    if(req.method==='POST'&&pathname==='/api/faie/climate/history'){
+      const globalAllowance=climateGlobalLimit({headers:{},socket:{remoteAddress:'all-climate-visitors'}});
+      const clientAllowance=climateClientLimit(req);
+      if(!globalAllowance.ok||!clientAllowance.ok){
+        sendJson(res,429,{ok:false,error:'climate_history_rate_limited'},{
+          'retry-after':String(Math.max(globalAllowance.retry_after,clientAllowance.retry_after))
+        });
+        return true;
+      }
+      if(climateInFlight>=1){
+        sendJson(res,503,{ok:false,error:'climate_history_busy_try_later'});
+        return true;
+      }
+      let body;
+      try{body=await readJson(req,{maxBytes:1024});}
+      catch{
+        sendJson(res,400,{ok:false,error:'invalid_climate_history_input'});
+        return true;
+      }
+      const latRaw=String(body?.latitude??'').trim();
+      const lonRaw=String(body?.longitude??'').trim();
+      const latitude=Number(latRaw),longitude=Number(lonRaw);
+      if(!latRaw||!lonRaw||!Number.isFinite(latitude)||!Number.isFinite(longitude)||
+         latitude<24||latitude>50||longitude< -125||longitude> -66){
+        sendJson(res,400,{ok:false,error:'Enter an explicit valid coordinate point in the contiguous United States.'});
+        return true;
+      }
+      if(!eligibleYakimaClimatePoint(latitude,longitude).station_eligible){
+        sendJson(res,422,{
+          ok:false,error:'No approved historical station within 40 km of this point. No site climate is inferred.',
+          request_persisted:false
+        });
+        return true;
+      }
+      climateInFlight++;
+      try{
+        const result=await collectYakimaHistoricalClimate({
+          latitude,longitude,fetchImpl,retrievedAt:new Date().toISOString()
+        });
+        if(result.status!=='historical_station_context_available'){
+          sendJson(res,503,{
+            ok:false,error:'Official daily records did not provide adequate observation coverage.',
+            station:result.station,metrics:result.metrics,request_persisted:false
+          });
+        }else sendJson(res,200,result);
+      }catch{
+        sendJson(res,502,{ok:false,error:'Official historical station records could not be verified. No climate result is inferred.',request_persisted:false});
+      }finally{climateInFlight--}
+      return true;
+    }
+
+    if(req.method==='POST'&&pathname==='/api/faie/site/scan'){
+      // Same shared limiter protects USDA from public soil-only and combined
+      // scans, preventing route-hopping around the low-volume upstream budget.
+      const globalAllowance=soilGlobalLimit({headers:{},socket:{remoteAddress:'all-public-soil-visitors'}});
+      const clientAllowance=soilClientLimit(req);
+      if(!globalAllowance.ok||!clientAllowance.ok){
+        sendJson(res,429,{ok:false,error:'site_scan_rate_limited'},{
+          'retry-after':String(Math.max(globalAllowance.retry_after,clientAllowance.retry_after))
+        });
+        return true;
+      }
+      if(soilPreviewInFlight>=2){
+        sendJson(res,503,{ok:false,error:'site_scan_busy_try_later'});
+        return true;
+      }
+      let body;
+      try{body=await readJson(req,{maxBytes:2048});}
+      catch{
+        sendJson(res,400,{ok:false,error:'invalid_site_scan_input'});
+        return true;
+      }
+      const latRaw=String(body?.latitude??'').trim();
+      const lonRaw=String(body?.longitude??'').trim();
+      const latitude=Number(latRaw),longitude=Number(lonRaw);
+      if(!latRaw||!lonRaw||!Number.isFinite(latitude)||!Number.isFinite(longitude)||
+         latitude<24||latitude>50||longitude< -125||longitude> -66){
+        sendJson(res,400,{ok:false,error:'Enter valid latitude and longitude inside the contiguous United States.'});
+        return true;
+      }
+      soilPreviewInFlight+=1;
+      try{
+        const scan=await buildFaieSiteScan({
+          latitude,longitude,fetchImpl,retrievedAt:new Date().toISOString()
+        });
+        if(scan.state==='insufficient_evidence'){
+          sendJson(res,502,{
+            ok:false,error:'Neither official point source returned usable evidence. No site report was inferred.',
+            source_receipts:scan.source_receipts,
+            request_persisted:false
+          });
+        }else{
+          sendJson(res,200,scan);
+        }
+      }catch{
+        sendJson(res,502,{ok:false,error:'Site scan did not complete with verifiable source data.'});
+      }finally{
+        soilPreviewInFlight-=1;
+      }
+      return true;
+    }
+
+    if(req.method==='POST'&&pathname==='/api/faie/soil/preview'){
+      const globalAllowance=soilGlobalLimit({headers:{},socket:{remoteAddress:'all-public-soil-visitors'}});
+      const clientAllowance=soilClientLimit(req);
+      if(!globalAllowance.ok||!clientAllowance.ok){
+        sendJson(res,429,{ok:false,error:'soil_preview_rate_limited'},{
+          'retry-after':String(Math.max(globalAllowance.retry_after,clientAllowance.retry_after))
+        });
+        return true;
+      }
+      if(soilPreviewInFlight>=2){
+        sendJson(res,503,{ok:false,error:'soil_preview_busy_try_later'});
+        return true;
+      }
+      let body;
+      try{
+        body=await readJson(req,{maxBytes:2048});
+      }catch(error){
+        sendJson(res,400,{ok:false,error:'invalid_soil_preview_input'});
+        return true;
+      }
+      const latRaw=String(body?.latitude??'').trim();
+      const lonRaw=String(body?.longitude??'').trim();
+      const latitude=Number(latRaw),longitude=Number(lonRaw);
+      if(!latRaw||!lonRaw||!Number.isFinite(latitude)||!Number.isFinite(longitude)||
+        latitude<24||latitude>50||longitude< -125||longitude> -66){
+        sendJson(res,400,{ok:false,error:'Enter valid latitude and longitude inside the contiguous United States.'});
+        return true;
+      }
+      soilPreviewInFlight+=1;
+      try{
+        const source=await collectUsdaSoilAtPoint({
+          latitude,longitude,regionKeys:[],fetchImpl,retrievedAt:new Date().toISOString()
+        });
+        // The result is returned directly to the visitor only. Never ingest
+        // coordinates, mapunits or visitor queries into shared FAIE memory.
+        const observed=source.observation;
+        const mapunits=(observed?.facts?.mapunits||[]).slice(0,6).map((row)=>({
+          name:row.muname,
+          survey_area_name:row.survey_area_name,
+          farmland_classification:row.farmland_classification,
+          survey_updated_at:row.source_updated_at,
+          source_version:row.source_version,
+          components:(row.components||[]).slice(0,3).map((component)=>({
+            name:component.name,
+            percentage:component.percent,
+            slope_percent:component.slope_percent,
+            major_component:component.major_component
+          }))
+        }));
+        sendJson(res,200,{
+          schema:'evercraft.faie.public-soil-preview.v1',
+          status:mapunits.length?'mapped_soil_available':'no_mapped_soil_found',
+          source:'USDA NRCS Soil Data Access / SSURGO',
+          evidence_state:'REPORTED',
+          retrieved_at:source.retrieved_at,
+          source_updated_at:observed?.facts?.source_updated_at||null,
+          coordinates:{latitude,longitude},
+          mapunit_count:source.mapunit_count,
+          mapunits,
+          provenance_urls:[
+            'https://sdmdataaccess.nrcs.usda.gov/WebServiceHelp.aspx',
+            'https://sdmdataaccess.nrcs.usda.gov/documents/AdvancedQueries.html'
+          ],
+          field_verification_required:true,
+          soil_testing_performed:false,
+          site_suitability_verdict:null,
+          decision_authority:false,
+          publication_authority:false,
+          request_persisted:false,
+          warning:'USDA mapped soil-survey context is not a field soil test, a guarantee of current conditions, an irrigation right, or a site approval.'
+        });
+      }catch(error){
+        sendJson(res,502,{ok:false,error:'Official USDA soil information could not be verified. No map unit is being inferred.'});
+      }finally{
+        soilPreviewInFlight-=1;
+      }
       return true;
     }
 
@@ -288,7 +610,8 @@ export function createFabricFaieSurface({
 
   async function close(){
     if(ownsRuntime){
-      faieRuntime.stop();
+      if(typeof faieRuntime.close==='function')faieRuntime.close();
+      else faieRuntime.stop();
     }
   }
 

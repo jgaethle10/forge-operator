@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 import { buyerOrderKey, verifyNativePaymentReturn } from './payment-return.mjs';
 import { publicPaymentOffer } from './public-payment-offers.mjs';
+import {renderForensiScopeBuyerPage} from './forensiscope-sales-page.mjs';
 import { ownedPaymentTransportConfig } from './owned-payment-transport.mjs';
+import {createWingCourierFabricProxy} from '../wing-courier/fabric-proxy.mjs';
+import {createFallenBootstrap,createHarborBootstrap} from '../wing-courier/enrollment-bootstrap.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -30,6 +33,7 @@ import {
   listHumanOffers,
   renderPaymentHandoffPage,
   renderPaymentHoldPage,
+  renderWebsiteAuditPaymentStatus,
   renderAliEvLanding,
 } from './fabric-public-site.mjs';
 import {
@@ -37,8 +41,19 @@ import {
   renderFabricMobileApp,
 } from './fabric-mobile-site.mjs';
 import { renderEarthWorksSimulator } from './earthworks-simulator-page.mjs';
+import { serveAidenLab } from './aiden-lab-public-route.mjs';
 import { createFabricFaieSurface } from './fabric-faie-runtime.mjs';
+import {gatherGitEntriesAsync,makePublicSnapshot} from '../hudson/publish-public-snapshot.mjs';
+import {createHudsonFeedCache} from '../hudson/public-feed-cache.mjs';
 import { resolveRomanContinuity } from '../domain-shield/roman-funnel.mjs';
+import { createStudioInquiryHandler } from './commercial-studio-inquiry.mjs';
+import {STUDIO_INTRO_PROJECT,STUDIO_PROJECT_OPTIONS} from './studio-offer-contract.mjs';
+import {createWebsiteAuditInquiryHandler,websiteAuditInquiryReadiness,createWebsiteAuditAlertDispatcher} from './website-audit-inquiry.mjs';
+import { createSignalBuyerInquiryHandler,signalBuyerIntakeReadiness,createSignalInquiryAlertDispatcher } from './signal-public-inquiry.mjs';
+import { createFindMyPartInquiryHandler, createFindMyPartInquiryAlertDispatcher, findMyPartInquiryReadiness } from './findmypart-public-inquiry.mjs';
+import { createStudioAlertDispatcher } from './studio-lead-relay.mjs';
+import {createPartnerApplicationHandler,createPartnerApplicationDispatcher} from './partners-public-inquiry.mjs';
+import {createCloseoutInquiryHandler,createCloseoutInquiryAlertDispatcher,closeoutInquiryReadiness} from './closeout-public-inquiry.mjs';
 import { buildVisualStory, normalizeVisualStory } from '../visual-desk/factory.mjs';
 import { buildCommercialCampaign } from '../graphics-command/commercial-renderer.mjs';
 
@@ -219,6 +234,20 @@ function resolveDemoAsset(demoDir, requestUrl) {
   if(target!==demoDir&&!target.startsWith(prefix)) return null;
   if(!fs.existsSync(target)||!fs.statSync(target).isFile()) return null;
   return target;
+}
+
+function resolveHudsonAsset(hudsonDir,requestUrl) {
+  const pathname=new URL(String(requestUrl||''),'http://fabric.local').pathname;
+  const name=pathname==='/hudson/'||pathname==='/hudson/index.html'?'index.html':
+    pathname==='/hudson/activity.json'?'activity.json':
+    pathname==='/hudson/watch/'||pathname==='/hudson/watch/index.html'?'watch/index.html':null;
+  if(!name)return null;
+  const file=path.join(hudsonDir,name);
+  try {
+    const stat=fs.lstatSync(file);
+    if(stat.isSymbolicLink()||!stat.isFile()||stat.size>350000)return null;
+    return file;
+  }catch{return null}
 }
 
 function buildVisualDeskMirror({moduleDir,outputDir,origin}) {
@@ -405,7 +434,39 @@ export async function startFabricLocalRuntime({
   purchaseIntentFetch=fetch,
   purchaseIntentUrl=process.env.EVERCRAFT_PURCHASE_INTENT_OWNED_URL||'',
   paymentOpsUrl=process.env.EVERCRAFT_PAYMENT_OPS_OWNED_URL||'',
+  studioLeadsDir='',
+  websiteAuditLeadsDir=process.env.EVERCRAFT_WEBSITE_AUDIT_LEADS_DIR||'',
+  signalLeadsDir=process.env.EVERCRAFT_SIGNAL_LEADS_DIR||'',
+  signalIntakeKey=process.env.EVERCRAFT_SIGNAL_INTAKE_KEY_B64||undefined,
+  findMyPartLeadsDir='',
+  findMyPartIntakeKey=process.env.EVERCRAFT_FINDMYPART_INTAKE_KEY_B64||'',
+  partnersLeadsDir=process.env.EVERCRAFT_PARTNERS_LEADS_DIR||'',
+  partnersIntakeKey=process.env.EVERCRAFT_PARTNERS_INTAKE_KEY_B64||'',
+  closeoutLeadsDir=process.env.EVERCRAFT_CLOSEOUT_LEADS_DIR||'',
+  closeoutNotify=null,
+  closeoutRecipient=process.env.EVERCRAFT_STUDIO_RELAY_OWNER_PRINCIPAL||'',
+  wingCourierRouteEnabled=process.env.EVERCRAFT_WING_COURIER_ROUTE_ENABLED==='1',
 }={}) {
+  const wingCourierProxy=createWingCourierFabricProxy({enabled:wingCourierRouteEnabled});
+  // Explicit owner-local opt-in; package and signer paths never come from clients.
+  const fallenBootstrap=createFallenBootstrap({
+    enabled:process.env.EVERCRAFT_FALLEN_BOOTSTRAP_ENABLED==='1',
+    packageFile:process.env.EVERCRAFT_FALLEN_BOOTSTRAP_PACKAGE||'',
+    signerPublicKeyFile:process.env.EVERCRAFT_FALLEN_BOOTSTRAP_SIGNER_PUB||'',
+    expectedSha256:process.env.EVERCRAFT_FALLEN_BOOTSTRAP_SHA256||'',
+    recipientFingerprint:process.env.EVERCRAFT_FALLEN_BOOTSTRAP_RECIPIENT_FP||'',
+    claimStateDir:process.env.EVERCRAFT_FALLEN_BOOTSTRAP_CLAIM_STATE_DIR||''
+  });
+  // Harbor is separately disabled by default. The package is encrypted for
+  // Harbor's pinned recipient identity and requires Harbor's enrolled signer.
+  const harborBootstrap=createHarborBootstrap({
+    enabled:process.env.EVERCRAFT_HARBOR_BOOTSTRAP_ENABLED==='1',
+    packageFile:process.env.EVERCRAFT_HARBOR_BOOTSTRAP_PACKAGE||'',
+    signerPublicKeyFile:process.env.EVERCRAFT_HARBOR_BOOTSTRAP_SIGNER_PUB||'',
+    expectedSha256:process.env.EVERCRAFT_HARBOR_BOOTSTRAP_SHA256||'',
+    recipientFingerprint:process.env.EVERCRAFT_HARBOR_BOOTSTRAP_RECIPIENT_FP||'',
+    claimStateDir:process.env.EVERCRAFT_HARBOR_BOOTSTRAP_CLAIM_STATE_DIR||''
+  });
   const instanceId='fabric_local_'+crypto.randomBytes(10).toString('hex');
   const resolvedReleaseRefFile=String(
     releaseRefFile||
@@ -416,6 +477,38 @@ export async function startFabricLocalRuntime({
   // resident mirrors, not whatever marker a later updater writes on disk.
   const sourceReleaseRef=readSourceReleaseRef(resolvedReleaseRefFile);
   let deploymentReceiptRef='';
+  const studioAlertDispatcher=createStudioAlertDispatcher({folder:studioLeadsDir||undefined});
+  const studioInquiry=createStudioInquiryHandler({storeDir:studioLeadsDir,
+    onAlertQueued:()=>{if(studioAlertDispatcher.enabled)void studioAlertDispatcher.dispatch().catch(()=>{});}});
+  const websiteAuditAlertDispatcher=createWebsiteAuditAlertDispatcher({storeDir:websiteAuditLeadsDir||undefined});
+  const websiteAuditInquiry=createWebsiteAuditInquiryHandler({
+    storeDir:websiteAuditLeadsDir||undefined,
+    onAlertQueued:()=>{if(websiteAuditAlertDispatcher.enabled)void websiteAuditAlertDispatcher.dispatch().catch(()=>{});},
+  });
+  const auditInquiryAvailable=()=>websiteAuditInquiryReadiness({storeDir:websiteAuditLeadsDir||undefined}).intake_available;
+  const signalAlertDispatcher=createSignalInquiryAlertDispatcher({folder:signalLeadsDir||undefined,key:signalIntakeKey});
+  const signalInquiry=createSignalBuyerInquiryHandler({storeDir:signalLeadsDir||undefined,key:signalIntakeKey,
+    onAlertQueued:()=>{if(signalAlertDispatcher.enabled)void signalAlertDispatcher.dispatch().catch(()=>{});}});
+  const findMyPartAlertDispatcher=createFindMyPartInquiryAlertDispatcher({folder:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey});
+  const findMyPartInquiry=createFindMyPartInquiryHandler({storeDir:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey,
+    onAlertQueued:()=>{if(findMyPartAlertDispatcher.enabled)void findMyPartAlertDispatcher.dispatch().catch(()=>{});}});
+  const partnerAlertDispatcher=createPartnerApplicationDispatcher({
+    folder:partnersLeadsDir||undefined,key:partnersIntakeKey,
+  });
+  const partnerApplication=createPartnerApplicationHandler({
+    storeDir:partnersLeadsDir||undefined,key:partnersIntakeKey,
+    onAlertQueued:()=>{if(partnerAlertDispatcher.enabled)void partnerAlertDispatcher.dispatch().catch(()=>{});},
+  });
+  const closeoutAlertDispatcher=createCloseoutInquiryAlertDispatcher({
+    storeDir:closeoutLeadsDir||undefined,
+    recipient:closeoutRecipient,
+    ...(closeoutNotify?{notify:closeoutNotify}:{})
+  });
+  const closeoutInquiry=createCloseoutInquiryHandler({
+    storeDir:closeoutLeadsDir||undefined,
+    notificationReady:()=>closeoutAlertDispatcher.enabled,
+    onAlertQueued:()=>{if(closeoutAlertDispatcher.enabled)void closeoutAlertDispatcher.dispatch().catch(()=>{});}
+  });
   const checkoutHandoffs=new Map();
   const createCheckoutHandoff=({slug,checkoutUrl,amountLabel,orderKey})=>{
     const now=Date.now();
@@ -562,6 +655,7 @@ export async function startFabricLocalRuntime({
   const moduleDir=path.dirname(fileURLToPath(import.meta.url));
   const pluginDir=path.resolve(moduleDir,'../../plugins/evercraft-fabric');
   const journalDir=path.resolve(moduleDir,'../../public/journal');
+  const hudsonDir=path.resolve(moduleDir,'../../public/hudson');
   const romanCampaignFile=path.resolve(moduleDir,'../../public/campaigns/roman/index.html');
   const romanPointerFile=path.resolve(moduleDir,'../../public/campaigns/roman/continuity.json');
   const romanCampaignPresent=()=>fs.existsSync(romanCampaignFile);
@@ -583,6 +677,17 @@ export async function startFabricLocalRuntime({
     ['www.sunshineandspotless.com','/sunshine-spotless/'],
   ]);
   const ownedPublicRoot=path.resolve(moduleDir,'../../');
+  // No synchronous Git calls in HTTP handlers: preserve health and privacy
+  // responses even if an owned node is busy reading public source history.
+  const hudsonSourceCache=createHudsonFeedCache({
+    loadSnapshot:async()=>{
+      const entries=await gatherGitEntriesAsync(ownedPublicRoot,80);
+      return makePublicSnapshot({
+        entries,publishedAt:new Date().toISOString(),limit:80,lookbackHours:72
+      });
+    },
+    intervalMs:60_000,waitMs:1500,
+  });
   const resolveOwnedServicePage=(pathname)=>{
     const key=String(pathname||'').replace(/\/+$/,'');
     const relative=ownedServicePages.get(key);
@@ -650,6 +755,7 @@ export async function startFabricLocalRuntime({
     human_offer_checkout_requires_explicit_confirmation:true,
     human_offer_checkout_handoff_mode:'explicit_evercraft_page',
     payment_authority:'Evercraft Payments',
+    website_audit_inquiry_available:auditInquiryAvailable(),
     payment_router:'Raven Nexus',
     // This legacy field covers read-only MCP connections only, not payment.
     base44_transport_enabled:false,
@@ -699,6 +805,11 @@ export async function startFabricLocalRuntime({
     roman_emergency_mirror_ready:romanCampaignPresent(),
     roman_emergency_mirror_owner_review_required:true,
     roman_domain_dns_cutover_verified:false,
+    hudson_public_path:'/hudson/',
+    hudson_public_source_ready:fs.existsSync(path.join(hudsonDir,'index.html')),
+    hudson_watch_path:'/hudson/watch/',
+    hudson_watch_source_ready:fs.existsSync(path.join(hudsonDir,'watch','index.html')),
+    hudson_public_feed_authority:'public_git_source_history_only',
     journal_mirror_path:'/journal/',
     journal_mirror_ready:fs.existsSync(path.join(journalDir,'index.html')),
     journal_mirror_indexing:'index_follow_canonical_public_origin',
@@ -761,6 +872,106 @@ export async function startFabricLocalRuntime({
         });
         if(req.method==='HEAD')return res.end();
         return res.end(payload);
+      }
+
+      // Private, optional department-to-department envelope relay over the
+      // already-owned Fabric HTTPS frontend. Disabled without an explicit
+      // owner-local flag; exact scoped routes and broker auth are enforced in
+      // Wing Courier. Never turns a package into publish/send authority.
+      if(await fallenBootstrap.handle(req,res))return;
+      if(await harborBootstrap.handle(req,res))return;
+      if(await wingCourierProxy.handle(req,res))return;
+
+      // Evidence-first public science atlas. Exact allowlisted static files only.
+      // A source commit is not a live deployment claim; external parity is separate.
+      if (serveAidenLab(req,res,{repoRoot:ownedPublicRoot})) return;
+
+      // Public-safe availability signal. Hides unconfigured intake before a
+      // buyer tries to submit PII. Never exposes paths, key, identity or volume.
+      if(new URL(String(req.url||'/'),'http://fabric.local').pathname==='/api/findmypart/readiness'){
+        if(req.method!=='GET')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
+        return sendJson(res,200,{schema:'evercraft.findmypart.intake-readiness.v1',
+          ...findMyPartInquiryReadiness({
+            storeDir:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey,
+          }),payment_ready:false,payment_verified:false});
+      }
+
+      // Founding-partner inquiries are encrypted before acknowledging receipt.
+      // A public application never activates an agent, contract, commission or payment.
+      const partnersRoute=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+      if(partnersRoute==='/api/partners/readiness'){
+        if(req.method!=='GET'&&req.method!=='OPTIONS')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
+        return await partnerApplication(req,res);
+      }
+      if(partnersRoute==='/api/partners/inquiry'){
+        if(req.method==='GET')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
+        return await partnerApplication(req,res);
+      }
+
+      // Signal buyer requests are encrypted intake receipts, NOT payment orders.
+      const signalRoute=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+      if(signalRoute==='/api/signal/readiness'){
+        if(req.method!=='GET')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
+        const state=signalBuyerIntakeReadiness({storeDir:signalLeadsDir||undefined,key:signalIntakeKey});
+        const caller=String(req.headers.origin||'');
+        const cors=(caller==='https://jgaethle10.github.io'||caller==='https://fabric.systemiacommandcenters.com')
+          ?{'access-control-allow-origin':caller,'vary':'origin'}:{'vary':'origin'};
+        return sendJson(res,200,{schema:'evercraft.signal.intake-readiness.v1',
+          ...state,payment_ready:false,payment_verified:false},cors);
+      }
+      if(signalRoute==='/api/signal/inquiry')return await signalInquiry(req,res);
+
+      // Customer-led Closeout inquiry is NOT a payment, signed acceptance or work order.
+      const closeoutRoute=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+      if(closeoutRoute==='/api/closeout/readiness'){
+        if(req.method!=='GET')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
+        const caller=String(req.headers.origin||'');
+        const cors=(caller==='https://jgaethle10.github.io'||caller==='https://fabric.systemiacommandcenters.com')
+          ?{'access-control-allow-origin':caller,'vary':'origin'}:{'vary':'origin'};
+        return sendJson(res,200,{schema:'evercraft.closeout.intake-readiness.v1',
+          ...closeoutInquiryReadiness({storeDir:closeoutLeadsDir||undefined,
+            notificationReady:closeoutAlertDispatcher.enabled})},cors);
+      }
+      if(closeoutRoute==='/api/closeout/inquiry')return await closeoutInquiry(req,res);
+
+      // A separately bounded owned route accepts only consented FindMyPart part briefs.
+      // Customer content cannot create a paid order or an executable mission.
+      if(new URL(String(req.url||'/'),'http://fabric.local').pathname==='/api/findmypart/inquiry'){
+        return await findMyPartInquiry(req,res);
+      }
+
+      // Human-reviewed audit interest, never a payment, order, or agent mission.
+      const auditRoute=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+      if(auditRoute==='/api/website-audit/readiness'){
+        if(req.method!=='GET')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
+        return sendJson(res,200,{schema:'evercraft.website-audit.intake-readiness.v1',
+          intake_available:auditInquiryAvailable(),payment_ready:false,payment_verified:false});
+      }
+      if(auditRoute==='/api/website-audit/inquiry')return await websiteAuditInquiry(req,res);
+
+      // Public-only, read-only version of the exact Studio project choices. This
+      // allows independent page-to-runtime acceptance checks without submitting
+      // a fake buyer or exposing private lead records. This is NOT intake health.
+      const studioRoute=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+      if(studioRoute==='/api/commercial-studio/offer-contract'){
+        if(req.method!=='GET')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
+        const caller=String(req.headers.origin||'');
+        const cors=(caller==='https://jgaethle10.github.io'||
+                    caller==='https://fabric.systemiacommandcenters.com')
+          ?{'access-control-allow-origin':caller,'vary':'origin'}:{'vary':'origin'};
+        return sendJson(res,200,{
+          schema:'evercraft.studio.public-offer-contract.v1',
+          default_project:STUDIO_INTRO_PROJECT,
+          project_options:STUDIO_PROJECT_OPTIONS,
+          inquiry_route:'/api/commercial-studio/inquiry',
+          scope:'human_review_only',intake_acceptance_proved:false,
+          payment_authority:false,production_authority:false
+        },cors);
+      }
+      // Only this bounded route accepts untrusted commercial inquiry data.
+      // It never invokes agents or checkout, sends email, or exposes stored leads.
+      if(studioRoute==='/api/commercial-studio/inquiry'){
+        return await studioInquiry(req,res);
       }
 
       if (req.method==='OPTIONS') {
@@ -1044,6 +1255,73 @@ export async function startFabricLocalRuntime({
         });
       }
 
+      // A first-party hosted copy uses the same static application as Pages and
+      // posts only to the controlled Partners API, never a payment handler.
+      const partnersPublicPath=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+      const partnerAssets=new Map([
+        ['/partners','public/partners/index.html'],
+        ['/partners/','public/partners/index.html'],
+        ['/partners/index.html','public/partners/index.html'],
+        ['/partners/app.mjs','public/partners/app.mjs'],
+        ['/partners/mark.svg','public/partners/mark.svg'],
+        ['/partners/social-card.svg','public/partners/social-card.svg'],
+        ['/partners/terms.html','public/partners/terms.html'],
+        ['/partners/llms.txt','public/partners/llms.txt'],
+      ]);
+      if(partnerAssets.has(partnersPublicPath)){
+        if(req.method!=='GET'&&req.method!=='HEAD')return sendJson(res,405,{ok:false,error:'partners_public_read_only'});
+        const target=path.resolve(ownedPublicRoot,partnerAssets.get(partnersPublicPath));
+        if(!target.startsWith(ownedPublicRoot+path.sep)||!fs.existsSync(target))return sendJson(res,503,{ok:false,error:'partners_asset_unavailable'});
+        const data=fs.readFileSync(target);
+        const ext=path.extname(target);
+        res.writeHead(200,{
+          'content-type':ext==='.mjs'?'text/javascript; charset=utf-8':journalContentType(target),
+          'content-length':data.length,'cache-control':'no-store','x-content-type-options':'nosniff',
+          'referrer-policy':'no-referrer',
+          'content-security-policy':ext==='.svg'?"default-src 'none'; sandbox":
+            "default-src 'none'; style-src 'unsafe-inline'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+        });
+        if(req.method==='HEAD')return res.end();
+        return res.end(data);
+      }
+
+      // FindMyPart brand frontage is staged on the owned Fabric origin only.
+      // No payment is processed here; no indexing until release acceptance.
+      const findMyPartPath=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+      const findMyPartAssets=new Map([
+        ['/findmypart','public/findmypart/index.html'],
+        ['/findmypart/','public/findmypart/index.html'],
+        ['/findmypart/index.html','public/findmypart/index.html'],
+        ['/findmypart/app.mjs','public/findmypart/app.mjs'],
+        ['/findmypart/sample-report','public/findmypart/sample-report/index.html'],
+        ['/findmypart/sample-report/','public/findmypart/sample-report/index.html'],
+        ['/findmypart/brand/mark.svg','public/findmypart/brand/mark.svg'],
+        ['/findmypart/brand/hero-gear.jpg','public/findmypart/brand/hero-gear.jpg'],
+        ['/findmypart/brand/wordmark.svg','public/findmypart/brand/wordmark.svg'],
+        ['/findmypart/brand/launch-landscape.svg','public/findmypart/brand/launch-landscape.svg'],
+        ['/findmypart/brand/launch-portrait.svg','public/findmypart/brand/launch-portrait.svg'],
+      ]);
+      if(findMyPartAssets.has(findMyPartPath)){
+        if(req.method!=='GET'&&req.method!=='HEAD')return sendJson(res,405,{ok:false,error:'findmypart_public_route_read_only'});
+        const target=path.resolve(ownedPublicRoot,findMyPartAssets.get(findMyPartPath));
+        if(!target.startsWith(ownedPublicRoot+path.sep)||!fs.existsSync(target))return sendJson(res,503,{ok:false,error:'findmypart_launch_artifact_unavailable'});
+        const payload=fs.readFileSync(target);
+        const svg=findMyPartPath.endsWith('.svg');
+        const script=findMyPartPath.endsWith('.mjs');
+        const photo=findMyPartPath.endsWith('.jpg');
+        res.writeHead(200,{
+          'content-type':svg?'image/svg+xml; charset=utf-8':photo?'image/jpeg':script?'text/javascript; charset=utf-8':'text/html; charset=utf-8',
+          'content-length':payload.length,
+          'cache-control':'no-store',
+          'x-content-type-options':'nosniff',
+          'x-robots-tag':'noindex, nofollow',
+          'referrer-policy':'no-referrer',
+          'content-security-policy':svg||photo?"default-src 'none'; style-src 'unsafe-inline'; sandbox":"default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", /* Read-only static assets, front-end JS only. */
+        });
+        if(req.method==='HEAD')return res.end();
+        return res.end(payload);
+      }
+
       if (req.method==='GET' && req.url==='/') {
         return sendText(
           res,
@@ -1062,6 +1340,10 @@ export async function startFabricLocalRuntime({
         );
       }
 
+      if(req.method==='GET' && (req.url==='/forensiscope'||req.url==='/forensiscope/')) {
+        return sendText(res,200,renderForensiScopeBuyerPage(),{contentType:'text/html; charset=utf-8'});
+      }
+
       if (req.method==='POST' && String(req.url||'').startsWith('/api/offers/')) {
         const parsed=new URL(String(req.url||''),'http://fabric.local');
         const match=parsed.pathname.match(/^\/api\/offers\/([a-z0-9-]+)\/checkout$/i);
@@ -1071,6 +1353,27 @@ export async function startFabricLocalRuntime({
         const directOffer=publicPaymentOffer(slug);
         const capabilityKey=offerPurchaseKeyForSlug(slug);
         if(!capabilityKey) return sendJson(res,404,{ok:false,error:'offer_not_found'});
+        // A published Signal SKU does not confer payment authority before scope
+        // approval and exact provider-accepted native checkout evidence.
+        if(directOffer?.native_order_enabled===false){
+          return sendJson(res,409,{
+            ok:false,
+            error:'offer_requires_scope_acceptance',
+            authority:'Evercraft Payments',
+            offer_key:directOffer.offer_key,
+            amount_cents:directOffer.amount_cents,
+            currency:directOffer.currency,
+            checkout_ready:false,
+            order_created:false,
+            fulfillment_release:false,
+            scope_url:slug==='signal-brief'
+              ?'https://jgaethle10.github.io/forge-operator/signal/#request'
+              :slug==='closeout-pilot'
+                ?'https://jgaethle10.github.io/forge-operator/closeout/#service'
+                :'https://fabric.systemiacommandcenters.com/offers/'+encodeURIComponent(slug)
+          });
+        }
+
 
         const body=await readOfferInput(req,{maxBytes:8192});
         const isForm=String(req.headers['content-type']||'').toLowerCase().includes('application/x-www-form-urlencoded');
@@ -1247,6 +1550,7 @@ export async function startFabricLocalRuntime({
         '/llms.txt':['../../public/llms.txt','text/plain; charset=utf-8'],
         '/llms-full.txt':['../../public/llms-full.txt','text/plain; charset=utf-8'],
         '/.well-known/evercraft-chum.json':['../../public/.well-known/evercraft-chum.json','application/json; charset=utf-8'],
+        '/.well-known/evercraft-commercial-readiness.json':['../../public/.well-known/evercraft-commercial-readiness.json','application/json; charset=utf-8'],
       };
       if(req.method==='GET'&&Object.hasOwn(discoveryFiles,req.url)){
         const [relative,contentType]=discoveryFiles[req.url];
@@ -1254,7 +1558,7 @@ export async function startFabricLocalRuntime({
       }
       if(req.method==='GET'&&req.url==='/robots.txt')return sendText(res,200,'User-agent: *\nAllow: /\nSitemap: https://fabric.systemiacommandcenters.com/sitemap.xml\n',{contentType:'text/plain; charset=utf-8'});
       if(req.method==='GET'&&req.url==='/sitemap.xml'){
-        const urls=['https://fabric.systemiacommandcenters.com/','https://fabric.systemiacommandcenters.com/offers',...listHumanOffers(preparedCatalog().capabilities).map(x=>x.url)];
+        const urls=['https://fabric.systemiacommandcenters.com/','https://fabric.systemiacommandcenters.com/offers','https://fabric.systemiacommandcenters.com/forensiscope',...listHumanOffers(preparedCatalog().capabilities).map(x=>x.url)];
         return sendText(res,200,'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+urls.map(url=>'<url><loc>'+url+'</loc></url>').join('')+'</urlset>',{contentType:'application/xml; charset=utf-8'});
       }
 
@@ -1270,13 +1574,14 @@ export async function startFabricLocalRuntime({
           if(!offer) return sendJson(res,404,{error:'offer_not_found'});
           if(parsed.searchParams.get('payment')==='processing'){
             const result=await verifyNativePaymentReturn(slug,parsed.searchParams,purchaseIntentFetch,directPaymentOpsEndpoint);
+            if(slug==='website-audit')return sendMobileHtml(res,result.status,renderWebsiteAuditPaymentStatus(result));
             const message=result.state==='paid'?'Payment verified. '+(result.queued?'Your work is queued.':'Delivery status is awaiting confirmation.'):
               result.state==='synthetic'?'QA payment verified. No fulfillment was released.':
               result.state==='invalid'?'Checkout return cannot be verified. Do not pay twice. Contact Evercraft using your checkout email.':
               'Payment verification pending. Do not pay again. Refresh this page later or contact Evercraft.';
             return sendText(res,result.status,'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Evercraft Payments</title></head><body style="background:#0b1120;color:#ecf1fa;font:18px/1.6 system-ui;padding:32px;max-width:720px;margin:auto"><h1>Evercraft Payments</h1><p>'+message+'</p><a style="color:#9debdc" href="/support">Contact support</a></body></html>',{contentType:'text/html; charset=utf-8'});
           }
-          const page=renderOfferPage(offer,{checkoutConfigured:commerceTransport.fully_configured});
+          const page=renderOfferPage(offer,{checkoutConfigured:commerceTransport.fully_configured,auditInquiryAvailable:auditInquiryAvailable()});
           if(!page) return sendJson(res,404,{error:'offer_not_found'});
           return sendText(res,200,page,{contentType:'text/html; charset=utf-8'});
         }
@@ -1455,6 +1760,39 @@ export async function startFabricLocalRuntime({
         }
       }
 
+      if((req.method==='GET'||req.method==='HEAD') &&
+         new URL(String(req.url||''),'http://fabric.local').pathname==='/hudson/watch'){
+        res.writeHead(308,{'location':'/hudson/watch/','cache-control':'no-store'});
+        return res.end();
+      }
+      if((req.method==='GET'||req.method==='HEAD') &&
+         new URL(String(req.url||''),'http://fabric.local').pathname==='/hudson'){
+        res.writeHead(308,{'location':'/hudson/','cache-control':'no-store'});
+        return res.end();
+      }
+      if((req.method==='GET'||req.method==='HEAD') &&
+         new URL(String(req.url||''),'http://fabric.local').pathname.startsWith('/hudson/')){
+        const asset=resolveHudsonAsset(hudsonDir,String(req.url||''));
+        if(!asset)return sendJson(res,404,{error:'hudson_public_asset_not_found'});
+        const isHtml=path.basename(asset)==='index.html';
+        const fresh=!isHtml?await hudsonSourceCache.read():null;
+        const body=fresh?Buffer.from(JSON.stringify(fresh)):fs.readFileSync(asset);
+        res.writeHead(200,{
+          'content-type':isHtml?'text/html; charset=utf-8':'application/json; charset=utf-8',
+          'content-length':body.length,
+          'cache-control':isHtml?'public, max-age=60, must-revalidate':'no-store',
+          'x-content-type-options':'nosniff',
+          'x-frame-options':'DENY',
+          'referrer-policy':'no-referrer',
+          'permissions-policy':'camera=(), microphone=(), geolocation=()',
+          'content-security-policy':isHtml
+            ?"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; frame-ancestors 'none'; form-action 'none'"
+            :"default-src 'none'; frame-ancestors 'none'",
+        });
+        if(req.method==='HEAD')return res.end();
+        return res.end(body);
+      }
+
       if ((req.method==='GET'||req.method==='HEAD') && String(req.url||'').startsWith('/journal')) {
         const asset=resolveJournalAsset(journalDir,String(req.url||''));
         if(!asset) return sendJson(res,404,{error:'journal_asset_not_found'});
@@ -1572,6 +1910,31 @@ export async function startFabricLocalRuntime({
     server.listen(port,host,resolve);
   });
 
+  if(closeoutAlertDispatcher.enabled){
+    closeoutAlertDispatcher.start();
+    void closeoutAlertDispatcher.dispatch().catch(()=>{});
+  }
+  if(studioAlertDispatcher.enabled){
+    studioAlertDispatcher.start();
+    void studioAlertDispatcher.dispatch().catch(()=>{});
+  }
+  if(websiteAuditAlertDispatcher.enabled){
+    websiteAuditAlertDispatcher.start();
+    void websiteAuditAlertDispatcher.dispatch().catch(()=>{});
+  }
+  if(signalAlertDispatcher.enabled){
+    signalAlertDispatcher.start();
+    void signalAlertDispatcher.dispatch().catch(()=>{});
+  }
+  if(findMyPartAlertDispatcher.enabled){
+    findMyPartAlertDispatcher.start();
+    void findMyPartAlertDispatcher.dispatch().catch(()=>{});
+  }
+  if(partnerAlertDispatcher.enabled){
+    partnerAlertDispatcher.start();
+    void partnerAlertDispatcher.dispatch().catch(()=>{});
+  }
+
   const address=server.address();
   const actualPort=typeof address==='object'&&address?address.port:port;
   const url=`http://${host}:${actualPort}`;
@@ -1591,6 +1954,12 @@ export async function startFabricLocalRuntime({
       return health();
     },
     close:async()=>{
+      closeoutAlertDispatcher.stop();
+      studioAlertDispatcher.stop();
+      websiteAuditAlertDispatcher.stop();
+      signalAlertDispatcher.stop();
+      findMyPartAlertDispatcher.stop();
+      partnerAlertDispatcher.stop();
       await faieSurface?.close();
       await new Promise((resolve,reject)=>
         server.close((error)=>error?reject(error):resolve())
