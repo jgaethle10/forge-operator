@@ -19,6 +19,10 @@ def match_images(reference, moving, *, max_features=1200, ratio=0.75):
     orb = cv2.ORB_create(nfeatures=max_features)
     kp_a, desc_a = orb.detectAndCompute(reference, None)
     kp_b, desc_b = orb.detectAndCompute(moving, None)
+    # ORB may return slightly more than its requested feature count.
+    kp_a, kp_b = kp_a[:max_features], kp_b[:max_features]
+    desc_a = None if desc_a is None else desc_a[:max_features]
+    desc_b = None if desc_b is None else desc_b[:max_features]
     matcher = cv2.BFMatcher(cv2.NORM_HAMMING)
 
     def candidates(a, b):
