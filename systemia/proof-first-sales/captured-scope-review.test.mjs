@@ -1,7 +1,10 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {reviewCapturedScope} from './captured-scope-review.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {reviewCapturedScope,retainCapturedScope} from './captured-scope-review.mjs';
 const sha=x=>createHash('sha256').update(x).digest('hex');
 const goalKey='public-demand-'+'a'.repeat(64),context='sha256:'+'a'.repeat(64);
 const source='https://www.find-tender.service.gov.uk/Notice/123456-2026';
@@ -32,4 +35,18 @@ test('navigation only, distant terms and tampered goal receipt do not qualify a 
  assert.throws(()=>reviewCapturedScope({...x,raw:Buffer.concat([x.raw,Buffer.from(' ')])}));
  assert.throws(()=>reviewCapturedScope({...x,source:'https://other.example/notice'}));
  assert.throws(()=>reviewCapturedScope({...x,now:new Date('2026-12-01T00:00:00Z')}));
+});
+
+test('scope evidence receipt is private and immutable across repeated observations',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'ec-scope-'));
+ try{
+  const r=reviewCapturedScope(fixture('Scope of work\nTechnical SEO audit'));
+  const a=retainCapturedScope({directory:dir,review:r});
+  const b=retainCapturedScope({directory:dir,review:{...r,observed_at:'2026-11-29T01:01:00Z'}});
+  assert.equal(a.created,true);assert.equal(b.created,false);
+  assert.equal(a.receipt_ref,b.receipt_ref);
+  const files=fs.readdirSync(path.join(dir,'scope-reviews'));
+  assert.equal(files.length,1);
+  assert.equal(fs.statSync(path.join(dir,'scope-reviews',files[0])).mode&0o777,0o600);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
