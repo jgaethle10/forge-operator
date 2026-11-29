@@ -62,11 +62,14 @@ class DenseSurfaceTests(unittest.TestCase):
         script = """
 import fs from 'node:fs';
 import {inspectDenseReview,exportDensePly} from './public/worlds/perception-lab/dense-review.mjs';
+import {proposeReconstructedAsset,verifyReconstructedAssetProposal} from './systemia/world-engine/reconstructed-asset-review.mjs';
 const packet=JSON.parse(fs.readFileSync(0,'utf8'));
 const r=inspectDenseReview(packet),ply=exportDensePly(packet);
 const lines=ply.trimEnd().split('\\n'),end=lines.indexOf('end_header');
 if(end<0 || lines.length-end-1!==r.vertexCount+r.triangleCount) throw Error('PLY row count');
-console.log(JSON.stringify({vertices:r.vertexCount,triangles:r.triangleCount,firstColor:r.vertices[0].rgb,persistence:r.persistenceAuthorized,bytes:Buffer.byteLength(ply)}));
+const candidate=proposeReconstructedAsset(packet,{worldId:'synthetic-review',baseWorldDigest:'1'.repeat(64),baseAssetManifestDigest:'2'.repeat(64)});
+if(candidate.ply!==ply || !verifyReconstructedAssetProposal(packet,candidate.proposal,ply) || candidate.proposal.transaction!==null || candidate.proposal.assetCandidate.provenance.rightsState!=='unknown') throw Error('asset proposal handoff');
+console.log(JSON.stringify({vertices:r.vertexCount,triangles:r.triangleCount,firstColor:r.vertices[0].rgb,persistence:r.persistenceAuthorized,bytes:Buffer.byteLength(ply),assetSha256:candidate.proposal.assetCandidate.sha256,assetStatus:candidate.proposal.reviewStatus}));
 """
         proc=subprocess.run(['node','--input-type=module','-e',script],input=json.dumps(r,allow_nan=False),text=True,capture_output=True,check=True,timeout=30,cwd=Path(__file__).resolve().parents[2])
         review=json.loads(proc.stdout)
@@ -74,6 +77,8 @@ console.log(JSON.stringify({vertices:r.vertexCount,triangles:r.triangleCount,fir
         self.assertEqual(review['triangles'],s['triangleCount'])
         self.assertEqual(review['firstColor'],s['vertexRGB'][0])
         self.assertFalse(review['persistence'])
+        self.assertEqual(review['assetStatus'],'held_for_review')
+        self.assertEqual(len(review['assetSha256']),64)
         print('DENSE_PLY',review)
 
 
