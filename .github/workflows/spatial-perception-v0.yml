@@ -80,6 +80,10 @@ jobs:
           python -m pip install --disable-pip-version-check --no-input \
             numpy==1.26.4 opencv-python-headless==4.10.0.84 \
             onnx==1.17.0 onnxruntime==1.20.1
+      - name: Prove local OpenCV feature matching with scientific runtime
+        run: |
+          python -c 'import cv2, numpy'
+          python -m unittest discover -s systemia/spatial-perception -p 'test_feature_matching.py' -v
       - name: Run synthetic ONNX stereo video, JS adapters, and field metric evaluation
         run: python3 -m unittest discover -s systemia/spatial-perception -p 'e2e_synthetic_stereo.py' -v
       - name: Run synthetic checkerboard calibration, independent held-out epipolar gates and video handoff
