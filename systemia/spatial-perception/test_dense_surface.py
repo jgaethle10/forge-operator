@@ -1,4 +1,8 @@
 import unittest
+import json
+import shutil
+import subprocess
+from pathlib import Path
 try:
     import numpy as np
     import cv2
@@ -53,5 +57,24 @@ class DenseSurfaceTests(unittest.TestCase):
         s=r['surface'];self.assertGreater(s['vertexCount'],3000);self.assertGreater(s['triangleCount'],5000)
         self.assertFalse(s['metricAccuracyVerified']);self.assertEqual(len(s['vertexRGB']),s['vertexCount'])
         print('DENSE',s['sampleCount'],s['vertexCount'],s['triangleCount'],len(r['registrationPacket']['matchIndices']))
+        if shutil.which('node') is None:
+            self.skipTest('Node required for dense browser import and export')
+        script = """
+import fs from 'node:fs';
+import {inspectDenseReview,exportDensePly} from './public/worlds/perception-lab/dense-review.mjs';
+const packet=JSON.parse(fs.readFileSync(0,'utf8'));
+const r=inspectDenseReview(packet),ply=exportDensePly(packet);
+const lines=ply.trimEnd().split('\\n'),end=lines.indexOf('end_header');
+if(end<0 || lines.length-end-1!==r.vertexCount+r.triangleCount) throw Error('PLY row count');
+console.log(JSON.stringify({vertices:r.vertexCount,triangles:r.triangleCount,firstColor:r.vertices[0].rgb,persistence:r.persistenceAuthorized,bytes:Buffer.byteLength(ply)}));
+"""
+        proc=subprocess.run(['node','--input-type=module','-e',script],input=json.dumps(r,allow_nan=False),text=True,capture_output=True,check=True,timeout=30,cwd=Path(__file__).resolve().parents[2])
+        review=json.loads(proc.stdout)
+        self.assertEqual(review['vertices'],s['vertexCount'])
+        self.assertEqual(review['triangles'],s['triangleCount'])
+        self.assertEqual(review['firstColor'],s['vertexRGB'][0])
+        self.assertFalse(review['persistence'])
+        print('DENSE_PLY',review)
+
 
 if __name__=='__main__': unittest.main()
