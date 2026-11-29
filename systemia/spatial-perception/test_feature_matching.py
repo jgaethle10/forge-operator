@@ -1,7 +1,11 @@
 import unittest
-import cv2
-import numpy as np
-from feature_matching import match_images
+try:
+    import cv2
+    import numpy as np
+except ImportError:
+    cv2 = np = None
+if cv2 is not None:
+    from feature_matching import match_images
 
 
 def fixture():
@@ -15,12 +19,15 @@ def fixture():
     return a, b
 
 
+@unittest.skipIf(cv2 is None, "scientific runtime unavailable; required in synthetic CI lane")
 class FeatureMatchingTests(unittest.TestCase):
     def test_translation(self):
         a, b = fixture()
         receipt = match_images(a, b)
         delta = np.array([np.subtract(m['movingPx'], m['referencePx']) for m in receipt['matches']])
         errors = np.linalg.norm(delta - [17, -9], axis=1)
+        self.assertLessEqual(receipt['referenceFeatureCount'], 1200)
+        self.assertLessEqual(receipt['movingFeatureCount'], 1200)
         self.assertGreater(len(delta), 60)
         self.assertGreater(float(np.mean(errors <= 2)), 0.85)
         self.assertFalse(receipt['poseVerified'])
