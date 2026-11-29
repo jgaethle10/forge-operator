@@ -90,6 +90,7 @@ jobs:
           python -m unittest discover -s systemia/spatial-perception -p 'test_feature_matching.py' -v
           python -m unittest discover -s systemia/spatial-perception -p 'test_metric_registration.py' -v
           python -m unittest discover -s systemia/spatial-perception -p 'test_metric_fusion_packet.py' -v
+          python -m unittest discover -s systemia/spatial-perception -p 'test_dense_surface.py' -v
       - name: Run synthetic ONNX stereo video, JS adapters, and field metric evaluation
         run: python3 -m unittest discover -s systemia/spatial-perception -p 'e2e_synthetic_stereo.py' -v
       - name: Run synthetic checkerboard calibration, independent held-out epipolar gates and video handoff
