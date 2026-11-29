@@ -58,7 +58,10 @@ export function formProposalReview({pages,sourceSha,now=new Date(),portfolio,cos
    return {task:t.key,hours:q.hours,labor_cents:q.hours*costs.hourly_cost_cents,external_cents:q.external_cost_cents,total_cents:q.hours*costs.hourly_cost_cents+q.external_cost_cents};
   });
   const total=details.reduce((s,t)=>s+t.total_cents,0);
-  economics={currency:'USD',assumptions_unverified:true,details,total_cost_cents:total,headroom_at_budget_min_cents:spec.budget.min*100-total,headroom_at_budget_max_cents:spec.budget.max*100-total,not_a_quote:true};
+  const reserveBps=costs.reserve_bps??0;
+  if(!Number.isSafeInteger(reserveBps)||reserveBps<0||reserveBps>10000)throw Error('proposal_cost_input_hold');
+  const reserve=Math.ceil(total*reserveBps/10000),planning=total+reserve;
+  economics={currency:'USD',assumptions_unverified:true,details,total_cost_cents:total,reserve_bps:reserveBps,reserve_cents:reserve,planning_cost_cents:planning,headroom_at_budget_min_cents:spec.budget.min*100-planning,headroom_at_budget_max_cents:spec.budget.max*100-planning,not_a_quote:true};
  }
  const gates=['current_amendments_and_eligibility','source_document_completeness_and_version','real_project_examples_or_permitted_references','named_staff_and_capacity','cms_and_migration_prototype','national_crm_access_and_integration_feasibility','accessibility_and_acceptance_plan','task_costs_and_payment_terms','interaction_ledger_and_exact_submission_review'];
  if(evidence.some(x=>x.anchor_check!=='present'))gates.unshift('missing_or_changed_document_anchor');

@@ -19,3 +19,10 @@ test('operator supplied cost scenario uses cents, no quote; incomplete assumptio
  assert.equal(r.economics.total_cost_cents,1040000);assert.equal(r.economics.headroom_at_budget_min_cents,860000);assert.equal(r.economics.not_a_quote,true);
  assert.throws(()=>formProposalReview({...args,costs:{...costs,tasks:{}}}));
 });
+
+test('cost reserve is included in planning headroom and invalid reserve is held',()=>{
+ const costs={hourly_cost_cents:5000,reserve_bps:2000,tasks:Object.fromEntries(DOCOMOMO.tasks.map(t=>[t.key,{hours:50,external_cost_cents:10000}]))};
+ const r=formProposalReview({...args,costs});
+ assert.equal(r.economics.reserve_cents,208000);assert.equal(r.economics.planning_cost_cents,1248000);assert.equal(r.economics.headroom_at_budget_min_cents,652000);
+ assert.throws(()=>formProposalReview({...args,costs:{...costs,reserve_bps:-1}}));
+});
