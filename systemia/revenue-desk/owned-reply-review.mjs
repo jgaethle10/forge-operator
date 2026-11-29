@@ -1,0 +1,92 @@
+// Owner-only read-only triage of recent replies to existing commercial conversations.
+// No mailbox changes, outreach authorization, qualification or full-history claims.
+import {createHash} from 'node:crypto';
+import {deriveDemandScopeHypotheses} from '../proof-first-sales/demand-portfolio-review.mjs';
+const BASE='https://gmail.googleapis.com/gmail/v1/users/me';
+const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,256}$/.test(x);
+const addr=x=>typeof x==='string'&&/^[a-z0-9.!#$%&'*+/=?^_{}|~-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(x.trim())?x.trim().toLowerCase():null;
+const mailbox=x=>{const s=String(x??'').trim(),m=/^[^<>,\r\n]*<([^<>]+)>$/.exec(s);return addr(m?m[1]:s);};
+const sha=x=>createHash('sha256').update(x).digest('hex');
+const labels=m=>Array.isArray(m?.labelIds)?m.labelIds:[];
+const ignored=m=>labels(m).some(x=>['DRAFT','SPAM','TRASH'].includes(x));
+const header=(m,n)=>{const h=m?.payload?.headers?.filter(x=>String(x.name).toLowerCase()===n.toLowerCase())??[];if(h.length>1)throw Error('duplicate_header');return h[0]?.value??'';};
+const auto=m=>{const a=header(m,'Auto-Submitted');return (a&&a.toLowerCase()!=='no')||header(m,'X-Autoreply')||header(m,'X-Autorespond')||header(m,'X-Failed-Recipients')||/^(mailer-daemon|postmaster|no-?reply)@/i.test(mailbox(header(m,'From'))||'');};
+const ask=/\b(?:can you|could you|would you|please (?:send|provide|quote|confirm|let me know)|how much|what (?:is|are|would)|interested in|we (?:need|want|would like)|i (?:need|want|would like)|send (?:me|us) (?:a|the)|price|pricing|quote|estimate|turnaround|availability|ready to (?:start|proceed))\b/i;
+const hold=/\b(?:unsubscribe|remove me|remove us|stop (?:emailing|contacting)|do not contact|don't contact|not interested|no thank you|no thanks|not at this time|not right now|already hired|already found|not moving forward|no budget|next spring|in the spring|spring 2027)\b/i;
+function plain(p){
+ if(p?.mimeType==='text/plain'&&typeof p.body?.data==='string'&&!p.body.attachmentId&&p.body.data.length<=40000)return Buffer.from(p.body.data,'base64url').toString('utf8');
+ if(['multipart/alternative','multipart/mixed'].includes(p?.mimeType)){
+  const parts=(p.parts??[]).filter(x=>x.mimeType==='text/plain'&&!x.filename);
+  if(parts.length===1)return plain(parts[0]);
+ }
+ return null;
+}
+export function currentReply(body){
+ if(typeof body!=='string'||body.length>20000)return '';
+ const lines=[];
+ for(const l of body.split(/\r?\n/)){
+  if(/^\s*(?:>|On .+wrote:|From:|Sent:|_{5,}|-{2,}\s*(?:Original Message|Forwarded message)|--\s*$)/i.test(l))break;
+  lines.push(l);
+ }
+ return lines.join('\n').trim().slice(0,4000);
+}
+export function selectReply(thread,owner,now=new Date()){
+ if(!id(thread?.id)||!addr(owner)||!Array.isArray(thread.messages)||thread.messages.length>100||!thread.messages.length)return null;
+ const seen=new Set();
+ for(const m of thread.messages){if(!id(m?.id)||m.threadId!==thread.id||seen.has(m.id)||!Array.isArray(m.labelIds)||!Number.isFinite(Number(m.internalDate))||Number(m.internalDate)<=0||Number(m.internalDate)>+now)return null;seen.add(m.id);}
+ const active=thread.messages.filter(m=>!ignored(m)).sort((a,b)=>Number(b.internalDate)-Number(a.internalDate));
+ const latest=active[0];if(!latest||labels(latest).includes('SENT')||auto(latest)||+now-Number(latest.internalDate)>14*86400000)return null;
+ if(active[1]&&Number(active[1].internalDate)===Number(latest.internalDate))return null;
+ const sent=active.find(m=>labels(m).includes('SENT'));if(!sent)return null;
+ const sender=mailbox(header(latest,'From'));
+ if(!sender||sender===owner||mailbox(header(latest,'To'))!==owner||mailbox(header(sent,'From'))!==owner||mailbox(header(sent,'To'))!==sender||['Cc','Bcc'].some(n=>header(latest,n)||header(sent,n)))return null;
+ return {thread_id:thread.id,message_id:latest.id,outbound_id:sent.id,recipient:sender,observed_at:new Date(Number(latest.internalDate)).toISOString()};
+}
+export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,now=new Date(),fetchImpl=fetch,clock=Date.now,onPrivateReview}={}){
+ if(typeof accessToken!=='string'||accessToken.length<16||!addr(owner)||!Number.isFinite(+now)||typeof onPrivateReview!=='function')throw Error('gmail_reply_input_hold');
+ owner=addr(owner);
+ const end=clock()+120000;
+ let requests=0;
+ async function get(p,query={}){
+  if(clock()>=end||requests>=65)throw Error('gmail_reply_budget_hold');
+  const url=new URL(BASE+p);url.search=new URLSearchParams(query);
+  requests++;
+  const res=await fetchImpl(url,{method:'GET',headers:{Authorization:'Bearer '+accessToken,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(Math.max(1,Math.min(10000,end-clock())))});
+  if(!res.ok)throw Error('gmail_reply_http_'+res.status);
+  const rd=res.body.getReader(),chunks=[];let n=0;
+  try{for(;;){const {done,value}=await rd.read();if(done)break;n+=value.byteLength;if(n>2000000)throw Error('gmail_reply_size_hold');chunks.push(Buffer.from(value));}}finally{await rd.cancel();}
+  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+ }
+ const q='in:sent newer_than:30d {subject:quote subject:proposal subject:estimate subject:invoice subject:project subject:website subject:commercial subject:parts subject:pilot subject:service subject:request subject:offer}';
+ const list=await get('/threads',{q,maxResults:'30'});
+ if(list.threads!==undefined&&!Array.isArray(list.threads))throw Error('gmail_reply_list_hold');
+ const threads=list.threads??[];
+ if(threads.length>30||threads.some(t=>!id(t.id))||new Set(threads.map(t=>t.id)).size!==threads.length)throw Error('gmail_reply_list_hold');
+ const rows=[],counts={listed:threads.length,thread_metadata_read:0,latest_reply_candidates:0,body_read:0,explicit_asks:0,scope_matches:0,suppression_clues:0,read_holds:0};
+ for(const t of threads){
+  try{
+   const meta=await get('/threads/'+t.id,{format:'metadata'});
+   if(meta.id!==t.id)throw Error('thread_identity');
+   counts.thread_metadata_read++;
+   const selected=selectReply(meta,owner,now);if(!selected)continue;
+   counts.latest_reply_candidates++;
+   const m=await get('/messages/'+selected.message_id,{format:'full'});
+   const metadata=meta.messages.find(x=>x.id===selected.message_id);
+   if(m.id!==selected.message_id||m.threadId!==selected.thread_id||String(m.internalDate)!==String(metadata.internalDate)||ignored(m)||labels(m).includes('SENT')||auto(m)||mailbox(header(m,'From'))!==selected.recipient||mailbox(header(m,'To'))!==owner||header(m,'Cc')||header(m,'Bcc'))throw Error('message_identity');
+   const raw=plain(m.payload),excerpt=currentReply(raw);
+   counts.body_read++;
+   const ref='gmail-message:'+selected.message_id;
+   const blocked=hold.test(excerpt),explicit=!blocked&&ask.test(excerpt)&&excerpt.length>=12;
+   if(blocked)counts.suppression_clues++;
+   if(explicit)counts.explicit_asks++;
+   const hypotheses=explicit?deriveDemandScopeHypotheses({source_kind:'client_reply',observed_at:selected.observed_at,evidence_refs:[ref],demand_evidence_ref:ref,demand_text:excerpt},{portfolio,painIndex,now}).filter(h=>h.match_score>=100):[];
+   if(hypotheses.length)counts.scope_matches++;
+   rows.push({...selected,evidence_ref:ref,body_sha256:typeof raw==='string'?sha(raw):null,excerpt,excerpt_sha256:sha(excerpt),hypotheses,state:blocked?'suppression_review':explicit?'current_request_review':'relationship_review',contact_authorized:false,qualified:false,payment_verified:false});
+  }catch{counts.read_holds++;if(clock()>=end||requests>=65)break;}
+ }
+ const rank=x=>x.state==='suppression_review'?0:x.hypotheses.some(h=>h.key.startsWith('findmypart-'))?1:x.hypotheses.length?2:x.state==='current_request_review'?3:4;
+ rows.sort((a,b)=>rank(a)-rank(b)||Date.parse(b.observed_at)-Date.parse(a.observed_at));
+ const flags={review_only:true,external_effects_authorized:false,send_authority:false,provider_write_performed:false,full_history_confirmed:false,payment_verified:false};
+ await onPrivateReview({schema:'evercraft.systemia.owned-reply-review.v1',observed_at:now.toISOString(),rows,...flags});
+ return {schema:'evercraft.systemia.owned-reply-review-summary.v1',observed_at:now.toISOString(),counts,requests,pagination_remaining:!!list.nextPageToken,coverage_complete:false,private_review_saved:true,...flags};
+}

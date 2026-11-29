@@ -11,7 +11,7 @@ const PINNED={
  'owned-gmail-binding.mjs':'a8218cbe8b41005a52e23ac6494d4bd0acbdc255',
  'owned-gmail-import.mjs':'107500309dbb4925f86a8886b3d607f506081ead'
 };
-function verifySource(directory){
+export function verifySource(directory){
  if(!path.isAbsolute(directory)||fs.realpathSync(directory)!==directory)throw Error('gmail_binding_source_hold');
  for(const [name,want] of Object.entries(PINNED)){
   const file=path.join(directory,name);
@@ -22,7 +22,7 @@ function verifySource(directory){
   if(actual!==want)throw Error('gmail_binding_source_mismatch');
  }
 }
-function privateOutput(file){
+export function privateOutput(file){
  if(typeof file!=='string'||!path.isAbsolute(file)||path.normalize(file)!==file)throw Error('gmail_review_output_path_hold');
  const parent=path.dirname(file),st=fs.lstatSync(parent);
  if(fs.realpathSync(parent)!==parent||!st.isDirectory()||st.isSymbolicLink()||st.uid!==process.getuid()||(st.mode&0o077)||fs.existsSync(file))throw Error('gmail_review_output_path_hold');
