@@ -5,6 +5,7 @@ on:
       - 'public/partners/**'
       - 'public/opportunity-directory/**'
       - 'tests/opportunity-directory.test.mjs'
+      - 'systemia/partners/directory-interest-intake*.mjs'
       - 'systemia/mcp/partners-public-inquiry.mjs'
       - 'systemia/mcp/fabric-local-runtime.mjs'
       - 'scripts/partners-owner-inbox.mjs'
@@ -17,6 +18,7 @@ on:
       - 'public/partners/**'
       - 'public/opportunity-directory/**'
       - 'tests/opportunity-directory.test.mjs'
+      - 'systemia/partners/directory-interest-intake*.mjs'
       - 'systemia/mcp/partners-public-inquiry.mjs'
       - 'systemia/mcp/fabric-local-runtime.mjs'
       - 'scripts/partners-owner-inbox.mjs'
@@ -38,7 +40,7 @@ jobs:
         with:
           node-version: 22
       - name: Saban durable private application and failure gauntlet
-        run: node --test tests/evercraft-partners-launch.test.mjs tests/evercraft-partners-end-to-end.test.mjs tests/opportunity-directory.test.mjs
+        run: node --test tests/evercraft-partners-launch.test.mjs tests/evercraft-partners-end-to-end.test.mjs tests/opportunity-directory.test.mjs systemia/partners/directory-interest-intake.test.mjs
       - name: Existing customer FindMyPart isolation regression
         run: node --test tests/findmypart-public-inquiry.test.mjs
 
