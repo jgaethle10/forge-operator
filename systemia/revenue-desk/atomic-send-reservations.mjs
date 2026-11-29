@@ -115,6 +115,10 @@ export function reserveColdOutreach({
     !Array.isArray(verifiedProspect.reasons)||verifiedProspect.reasons.length!==0||
     ['opted_out','bounced','blocked','do_not_contact','customer_hold','declined'].includes(verifiedProspect.contact_state))
   return {state:'held',reasons:['signed_contact_preference_or_readiness_hold'],send_performed:false};
+ // The signed Gmail mailbox must bind to the same Passport contact,
+ // not a separately caller-selected clear subject.
+ if(verifiedProspect.ledger_subject_fingerprint!==sha(subjectRef))
+  return {state:'held',reasons:['signed_ledger_subject_binding_missing_or_mismatch'],send_performed:false};
  const q=report.quota;
  const providerCap=requireInt(q.provider_daily_cap,'provider_cap');
  const sent=requireInt(q.rolling_24h_units,'gmail_sent_units');
@@ -129,6 +133,20 @@ export function reserveColdOutreach({
  try{fs.mkdirSync(lock,{mode:0o700});}
  catch(e){if(e.code==='EEXIST')return {state:'held',reasons:['reservation_lock_busy_or_stale'],send_performed:false};throw e;}
  try{
+  // Fail closed if the canonical private ledger registry differs from
+  // the exact signed reconciliation revision. Do not trust stale clearance.
+  let currentRegistry;
+  try{
+   const file=ledger.organizationRegistryFile;
+   const st=fs.lstatSync(file);
+   if(!st.isFile()||st.isSymbolicLink()||(st.mode&0o077)!==0)throw Error('unsafe_registry');
+   currentRegistry=JSON.parse(fs.readFileSync(file,'utf8')).organizations;
+   if(!Array.isArray(currentRegistry)||
+      report.organization_registry_fingerprint!==sha(JSON.stringify(currentRegistry)))
+    throw Error('registry_revision_mismatch');
+  }catch{
+   return {state:'held',reasons:['organization_registry_revision_unverified'],send_performed:false};
+  }
   const entries=readRecords(dir);
   // Prevent replay across Grok/Harbor/Saban, even if Gmail sends have not yet
   // appeared in a new export or an agent changes its "prospect_key".

@@ -28,9 +28,11 @@ function setup(){
  const passport=new EvercraftPassport({stateDir:passDir});
  const ledger=new EvercraftInteractionLedger({stateDir:path.join(dir,'ledger'),passportStateDir:passDir});
  fs.mkdirSync(ledger.stateDir,{recursive:true,mode:0o700});
- fs.writeFileSync(ledger.organizationRegistryFile,JSON.stringify({organizations:[{
+ const organizationRegistry=[{
   organization_key:'fixture-org',state:'clear',contact_emails:['buyer@firm.example'],
-  contact_subject_refs:['contact:fixture-buyer'],evidence_ref:'fixture:review'}]}),{mode:0o600});
+  contact_subject_refs:['contact:fixture-buyer'],evidence_ref:'fixture:review',
+  contact_bindings:[{email:'buyer@firm.example',subject_ref:'contact:fixture-buyer'}]}];
+ fs.writeFileSync(ledger.organizationRegistryFile,JSON.stringify({organizations:organizationRegistry}),{mode:0o600});
  const secretFile=path.join(dir,'signer.key');fs.writeFileSync(secretFile,verifyKey,{mode:0o600});
  const report=reconcileGmailOutreach({
   messages:[],prospects:[{
@@ -39,7 +41,7 @@ function setup(){
    official_contact_verified:true,provider_status_verified:true,
    legal_requirements_verified:true,delivery_scope_verified:true,
    passport_exact_message_permit_verified:true}],
-  organizationRegistry:[{organization_key:'fixture-org',state:'clear',contact_emails:['buyer@firm.example'],evidence_ref:'fixture:review'}],
+  organizationRegistry,
   now:NOW,hmacKey,historyComplete:true,providerDailyCap:500,
   coldTarget:400,replyReserve:100,
  });
@@ -96,7 +98,10 @@ test('no verified Passport grant or buyer opt-out blocks the reservation',()=>{
  try{
   const hold=reserveColdOutreach({...c.kwargs,subjectRef:'contact:not-granted'});
   assert.equal(hold.state,'held');
-  assert.ok(hold.reasons.includes('passport_contact_scope_missing'));
+  assert.ok(hold.reasons.includes('signed_ledger_subject_binding_missing_or_mismatch'));
+  const unauthorized=reserveColdOutreach({...c.kwargs,actorRef:'agent:ungranted'});
+  assert.equal(unauthorized.state,'held');
+  assert.ok(unauthorized.reasons.includes('passport_contact_scope_missing'));
   assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
   c.ledger.recordEvent({idempotency_key:'opt-out',subject_ref:c.kwargs.subjectRef,
    channel:'email',direction:'inbound',event_type:'opt_out',
@@ -249,6 +254,40 @@ test('signed organization hold and missing registry deny even a contact-ready ro
    assert.equal(r.state,'held');
    assert.deepEqual(r.reasons,['signed_organization_identity_or_hold']);
   }
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
+ }finally{dispose(c);}
+});
+
+test('signed mailbox cannot be substituted with a different Passport contact or legacy binding',()=>{
+ const c=setup();
+ try{
+  const row=c.report.prospects[0];
+  for(const ledger_subject_fingerprint of [null,undefined,'sha256:'+'0'.repeat(64)]){
+   const report={...c.report,prospects:[{...row,ledger_subject_fingerprint}]};
+   const r=reserveColdOutreach({...c.kwargs,report,reportProof:c.sign(report)});
+   assert.equal(r.state,'held');
+   assert.deepEqual(r.reasons,['signed_ledger_subject_binding_missing_or_mismatch']);
+  }
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
+ }finally{dispose(c);}
+});
+
+test('fresh signed clear report cannot reserve after private registry revision changes',()=>{
+ const c=setup();
+ try{
+  const file=c.ledger.organizationRegistryFile;
+  const original=fs.readFileSync(file,'utf8');
+  const registry=JSON.parse(original);
+  for(const state of ['clear','customer_hold']){
+   registry.organizations[0].state=state;
+   registry.organizations[0].evidence_ref='fixture:new-review';
+   fs.writeFileSync(file,JSON.stringify(registry),{mode:0o600});
+   const r=reserveColdOutreach(c.kwargs);
+   assert.equal(r.state,'held');
+   assert.deepEqual(r.reasons,['organization_registry_revision_unverified']);
+  }
+  fs.unlinkSync(file);
+  assert.equal(reserveColdOutreach(c.kwargs).state,'held');
   assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
  }finally{dispose(c);}
 });

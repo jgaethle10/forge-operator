@@ -33,11 +33,25 @@ function organizationIndex(registry){
      !clean(org?.evidence_ref)||!Array.isArray(org?.contact_emails)||!org.contact_emails.length)
    return {map:new Map(),valid:false};
   keys.add(key);
+  // Optional explicit email-to-Passport bindings; legacy rows remain
+  // observation-only at the reservation gate. Never infer array alignment.
+  const bindings=new Map();
+  if(org.contact_bindings!==undefined){
+   if(!Array.isArray(org.contact_bindings)||!Array.isArray(org.contact_subject_refs))
+    return {map:new Map(),valid:false};
+   for(const entry of org.contact_bindings){
+    const email=canonicalEmail(entry?.email),subject=clean(entry?.subject_ref);
+    if(!email||bindings.has(email)||!org.contact_emails.some(x=>canonicalEmail(x)===email)||
+       !/^contact:[A-Za-z0-9_.:-]{1,120}$/.test(subject)||!org.contact_subject_refs.includes(subject))
+     return {map:new Map(),valid:false};
+    bindings.set(email,subject);
+   }
+  }
   for(const addr of org.contact_emails){
    const email=canonicalEmail(addr);
    if(!email)return {map:new Map(),valid:false};
    if(map.has(email)&&map.get(email).key!==key)return {map:new Map(),valid:false};
-   map.set(email,{key,state});
+   map.set(email,{key,state,subject:bindings.get(email)||null});
   }
  }
  return {map,valid:true};
@@ -170,6 +184,7 @@ export function reconcileGmailOutreach({
     prospect_ref:digest(hmacKey,prospectKey),contact_ref:emailKey,source_ref_hash:clean(p.source_ref)?digest(hmacKey,clean(p.source_ref)):null,
     organization_ref:org?digest(hmacKey,'organization:'+org.key):null,
     organization_contact_state:org?.state||'unresolved',
+    ledger_subject_fingerprint:org?.subject?fingerprint(org.subject):null,
     stage:latestBuyerReply?'replied':priorContact?'sent':stage,
     last_contact_ref:latest?'gmail:'+latest.id:null,
     last_contact_at:latest?new Date(latest.time).toISOString():null,
@@ -196,6 +211,7 @@ export function reconcileGmailOutreach({
     newly_paid_orders_verified:0},
   prospects:keyedProspects,
   organization_registry_valid:organizations.valid,
+  organization_registry_fingerprint:organizations.valid?fingerprint(JSON.stringify(organizationRegistry)):null,
   private_identifiers_exported:false,private_body_exported:false,
   provider_delivery_verified:false,customer_acceptance_verified:false,paid_revenue_verified:false,
   advisory_only:true,send_performed:false
