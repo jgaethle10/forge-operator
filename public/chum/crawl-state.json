@@ -2,7 +2,7 @@
   "schema": "evercraft.chum.crawl-state.v1",
   "provider": "Evercraft LLC",
   "coordinator": "CHUM",
-  "updated_at": "2026-11-29T11:01:24.628Z",
+  "updated_at": "2026-11-29T16:38:58.129Z",
   "url_count": 3020,
   "doctrine": {
     "crawl_can_be_requested_not_forced": true,
@@ -141,8 +141,8 @@
     },
     "/chum/hot/index.json": {
       "path": "/chum/hot/index.json",
-      "content_sha256": "28f0d5d12a2dc905656964428aa5918a59dd4362aca4520ef2a23ff9a0d65736",
-      "last_changed": "2026-11-29T11:01:24.628Z",
+      "content_sha256": "6f252541d6717978e561f21e3e7d25876d32ddec03f6c7ad13c98fe125c505aa",
+      "last_changed": "2026-11-29T16:38:58.129Z",
       "priority": 80
     },
     "/chum/strike/": {
