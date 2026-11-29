@@ -1,6 +1,8 @@
 // Existing Revenue Desk -> existing Proof-First Sales portfolio lookup.
 // Fixed loopback GET only. No CRM writes, new contacts, prices or permissions.
 import http from 'node:http';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
@@ -27,7 +29,7 @@ function dueDate(x,today){
  const s=x.slice(0,10);
  return /^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s&&s<=today;
 }
-export function reviewDeskSnapshot(payload,{portfolio,painIndex,now=new Date()}={}){
+export function reviewDeskSnapshot(payload,{portfolio,painIndex,now=new Date(),source='existing_revenue_desk_loopback'}={}){
  if(!Number.isFinite(+now))throw Error('desk_clock_hold');
  const data=entries(payload);
  if(data.length>1000)throw Error('desk_row_limit');
@@ -65,12 +67,12 @@ export function reviewDeskSnapshot(payload,{portfolio,painIndex,now=new Date()}=
  rows.sort((a,b)=>rank(a)-rank(b)||a.source_id.localeCompare(b.source_id));
  const counts={source_rows:data.length,invalid,duplicate_rows_held:conflicts,review_rows:rows.length,scope_lookup_matches:rows.filter(x=>x.scope_lookup_keys.length).length,findmypart_matches:rows.filter(x=>x.findmypart_priority).length,actions:{}};
  for(const x of rows)counts.actions[x.action]=(counts.actions[x.action]??0)+1;
- return {schema:'evercraft.systemia.owned-desk-scope-review.v1',observed_at:now.toISOString(),source:'existing_revenue_desk_loopback',counts,rows,review_only:true,source_claims_unverified:true,coverage_complete:false,send_authority:false,payment_verified:false,production_modified:false};
+ return {schema:'evercraft.systemia.owned-desk-scope-review.v1',observed_at:now.toISOString(),source,counts,rows,review_only:true,source_claims_unverified:true,coverage_complete:false,send_authority:false,payment_verified:false,production_modified:false};
 }
 export function readDesk(){
  return new Promise((resolve,reject)=>{
   const req=http.get('http://127.0.0.1:8795/api/opportunities',{agent:false,headers:{Accept:'application/json'}},res=>{
-   if(res.statusCode!==200){res.destroy();reject(Error('desk_http_hold'));return;}
+   if(res.statusCode!==200){res.destroy();reject(Error('desk_http_'+String(res.statusCode)));return;}
    let n=0;const chunks=[];
    res.on('data',b=>{n+=b.length;if(n>8*1024*1024){req.destroy(Error('desk_size_hold'));return;}chunks.push(b);});
    res.on('error',reject);
@@ -80,13 +82,20 @@ export function readDesk(){
  });
 }
 async function main(){
- const [out]=process.argv.slice(2);
- if(process.argv.length!==3)throw Error('desk_review_usage');
+ const [out,mode]=process.argv.slice(2);
+ if(![3,4].includes(process.argv.length)||(mode!==undefined&&mode!=='--local-db'))throw Error('desk_review_usage');
  const save=privateOutput(out);
  const read=p=>JSON.parse(fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8'));
- const portfolio=buildScopedPortfolio({catalog:read('public/.well-known/evercraft-machine-catalog.json'),registry:read('registry/catalog.json')});
- const review=reviewDeskSnapshot(await readDesk(),{portfolio,painIndex:read('public/.well-known/evercraft-pain-index.json')});
+ let portfolio,painIndex;
+ try{portfolio=buildScopedPortfolio({catalog:read('public/.well-known/evercraft-machine-catalog.json'),registry:read('registry/catalog.json')});painIndex=read('public/.well-known/evercraft-pain-index.json');}
+ catch{throw Error('desk_portfolio_hold');}
+ let payload;
+ if(mode==='--local-db'){
+  try{payload=JSON.parse(execFileSync('python3',[fileURLToPath(new URL('./owned-desk-sqlite-read.py',import.meta.url))],{encoding:'utf8',timeout:15000,maxBuffer:8*1024*1024,stdio:['ignore','pipe','pipe']}));}
+  catch(e){const code=String(e.stderr??'').trim();throw Error(/^desk_db_[a-z_]+$/.test(code)?code:'desk_db_reader_hold');}
+ }else payload=await readDesk();
+ const review=reviewDeskSnapshot(payload,{portfolio,painIndex,source:mode==='--local-db'?'existing_revenue_desk_sqlite_read_only':'existing_revenue_desk_loopback'});
  save(review);
- console.log(JSON.stringify({schema:review.schema,counts:review.counts,private_review_saved:true,source_claims_unverified:true,send_authority:false,payment_verified:false,production_modified:false}));
+ console.log(JSON.stringify({schema:review.schema,source:review.source,counts:review.counts,private_review_saved:true,source_claims_unverified:true,send_authority:false,payment_verified:false,production_modified:false}));
 }
-if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url)main().catch(()=>{console.error('OWNED_DESK_SCOPE_REVIEW_HELD');process.exitCode=1});
+if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url)main().catch(e=>{const m=String(e?.message??''),c=String(e?.code??'');const reason=/^desk_(?:[a-z_]+|http_\d{3})$/.test(m)?m:m==='gmail_review_output_path_hold'?'desk_private_output_hold':c==='ECONNREFUSED'?'desk_loopback_not_listening':c==='ECONNRESET'?'desk_loopback_reset':'desk_unclassified_local_hold';console.error(JSON.stringify({state:'held',reason,send_authority:false,payment_verified:false,production_modified:false}));process.exitCode=1});
