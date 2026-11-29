@@ -8,7 +8,7 @@ import {createHash} from 'node:crypto';
 import {buildScopedPortfolio} from '../saban/revenue-swarm.mjs';
 import {readCapturedScope,retainCapturedScope} from './captured-scope-review.mjs';
 import {privateOutput} from '../revenue-desk/owned-draft-review-runner.mjs';
-const SCOUT_PIN='ee76fd832b07714310299a6b8a482e94c2747d56';
+const SCOUT_PIN='bc768b3e6f581c40b0e30348dad62079f5835bf4';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const seeds=[
  {key:'docomomo-website',url:'https://www.docomomo-us-mn.org/news/docomomo-usmn-announces-formal-request-for-proposals-for-website-overhaul',title:'Docomomo US/MN website migration RFP',lane:'software',deadline:'2026-12-02T05:59:00Z'},

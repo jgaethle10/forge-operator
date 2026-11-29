@@ -8,9 +8,9 @@ import {readPrivateCheckpoint,projectRevenuePulse} from './kaidance-revenue-puls
 import {readCapturedScope,retainCapturedScope} from './captured-scope-review.mjs';
 import {advanceRevenueResearch} from './revenue-research-bridge.mjs';
 import {buildScopedPortfolio} from '../saban/revenue-swarm.mjs';
-const SCOUT_PIN='ee76fd832b07714310299a6b8a482e94c2747d56';
+const SCOUT_PIN='bc768b3e6f581c40b0e30348dad62079f5835bf4';
 const root=fileURLToPath(new URL('../../',import.meta.url));
-export function checkpointRefreshDecision(checkpoint,now=new Date()){
+export function checkpointRefreshDecision(checkpoint,now=new Date(),{requireCurrentRevision=false}={}){
  const stamp=Date.parse(checkpoint?.last_cycle_at);
  const age=+now-stamp;
  if(checkpoint?.schema!=='evercraft.kaidance.discovery-checkpoint.v1'||
@@ -20,7 +20,7 @@ export function checkpointRefreshDecision(checkpoint,now=new Date()){
     checkpoint.receipt.crm_write_performed!==false||
     !Array.isArray(checkpoint.records)||!Number.isFinite(age)||age<0)
   return {state:'invalid_checkpoint',age_seconds:null};
- return {state:age>=55*60*1000?'refresh_due':'fresh',age_seconds:Math.floor(age/1000)};
+ return {state:age>=55*60*1000?'refresh_due':requireCurrentRevision&&checkpoint.receipt.collector_revision!==SCOUT_PIN?'collector_revision_refresh_due':'fresh',age_seconds:Math.floor(age/1000)};
 }
 function privateRoot(dir){
  if(!path.isAbsolute(dir)||path.resolve(dir)!==dir||fs.realpathSync(dir)!==dir)throw Error('unsafe_run_root');
@@ -37,17 +37,17 @@ async function main(){
  const load=p=>import(pathToFileURL(path.join(scout,p)).href);
  const directory=path.join(runRoot,'discovery');
  let checkpoint=readPrivateCheckpoint(directory);
- const before=checkpointRefreshDecision(checkpoint);
+ const before=checkpointRefreshDecision(checkpoint,new Date(),{requireCurrentRevision:option==='--refresh-evidence'});
  let refresh='not_needed';
  if(before.state==='invalid_checkpoint')throw Error('invalid_checkpoint');
  const legacyEvidence=checkpoint.records.some(c=>c.candidate_ref?.startsWith('ca:')&&c.last_seen_at===checkpoint.last_cycle_at&&c.source_evidence===undefined);
- if(before.state==='refresh_due'||(option==='--refresh-evidence'&&legacyEvidence)){
+ if(before.state==='refresh_due'||before.state==='collector_revision_refresh_due'||(option==='--refresh-evidence'&&legacyEvidence)){
   const {checkpointCycle}=await load('systemia/revenue-desk/buyer-discovery-checkpoint.mjs');
   const {sourceRegistry}=await load('systemia/revenue-desk/buyer-discovery-cycle.mjs');
-  const receipt=await checkpointCycle({directory,sources:sourceRegistry({samKey:process.env.SAM_API_KEY||process.env.SAM_GOV_API_KEY})});
-  refresh='performed';
+  const receipt=await checkpointCycle({directory,collectorRevision:actual,sources:sourceRegistry({samKey:process.env.SAM_API_KEY||process.env.SAM_GOV_API_KEY})});
+  refresh=receipt.reused_current_revision===true?'reused_current_revision':'performed';
   checkpoint=readPrivateCheckpoint(directory);
-  console.log(JSON.stringify({phase:'source_refresh',observed_at:receipt.observed_at,
+  console.log(JSON.stringify({phase:'source_refresh',refresh,collector_revision:receipt.collector_revision??null,observed_at:receipt.observed_at,
     sources:receipt.sources.map(x=>({source:x.source,state:x.state,records:x.records,candidates:x.candidates})),
     retained_candidates:receipt.retained_candidates,send_performed:false}));
  }
@@ -56,7 +56,7 @@ async function main(){
  const painIndex=read('public/.well-known/evercraft-pain-index.json');
  const now=new Date();
  const pulse=projectRevenuePulse({checkpoint,portfolio,painIndex,now});
- console.log(JSON.stringify({phase:'commercial_projection',refresh,prior_checkpoint_age_seconds:before.age_seconds,summary:pulse.summary}));
+ console.log(JSON.stringify({phase:'commercial_projection',refresh,collector_revision:checkpoint.receipt.collector_revision??null,prior_checkpoint_age_seconds:before.age_seconds,summary:pulse.summary}));
  if(!pulse.candidates.length)return;
  const {planPublicDemandResearch}=await load('systemia/revenue-desk/public-demand-intake.mjs');
  const {runPublicDemandGoal}=await load('systemia/revenue-desk/public-demand-durable.mjs');
