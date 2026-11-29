@@ -47,7 +47,7 @@ export async function advanceRevenueResearch({checkpoint,portfolio,painIndex,dir
    if(result.dispatched===false)summary.reused++;
    if(result.capture_state!=='captured_requires_research'){hold('original_source_capture_held');continue;}
    summary.captured++;
-   rows.push({work_key:row.work_key,state:'captured_requires_scope_review',goal_key:result.goal_key,artifact:result.artifact});
+   rows.push({work_key:row.work_key,state:'captured_requires_scope_review',goal_key:result.goal_key,artifact:result.artifact,source_url:u.href,deadline:row.deadline});
   }catch{hold('durable_goal_held')}
  }
  return {...summary,state:'reconciled',rows};
