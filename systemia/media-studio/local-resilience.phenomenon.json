@@ -77,7 +77,7 @@
     ]
   },
   "encoding": {
-    "motionLabel": "Direction only; particles are not dollar amounts",
+    "motionLabel": "Direction only; particle count is not a dollar amount",
     "color": {
       "label": "Illustrative route type",
       "min": 0,
