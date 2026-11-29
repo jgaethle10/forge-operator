@@ -1,6 +1,7 @@
 // Owner-only read-only triage of recent replies to existing commercial conversations.
 // No mailbox changes, outreach authorization, qualification or full-history claims.
 import {createHash} from 'node:crypto';
+import {classifyBuyerText} from './buyer-message-classification.mjs';
 import {deriveDemandScopeHypotheses} from '../proof-first-sales/demand-portfolio-review.mjs';
 const BASE='https://gmail.googleapis.com/gmail/v1/users/me';
 const id=x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,256}$/.test(x);
@@ -11,7 +12,6 @@ const labels=m=>Array.isArray(m?.labelIds)?m.labelIds:[];
 const ignored=m=>labels(m).some(x=>['DRAFT','SPAM','TRASH'].includes(x));
 const header=(m,n)=>{const h=m?.payload?.headers?.filter(x=>String(x.name).toLowerCase()===n.toLowerCase())??[];if(h.length>1)throw Error('duplicate_header');return h[0]?.value??'';};
 const auto=m=>{const a=header(m,'Auto-Submitted');return (a&&a.toLowerCase()!=='no')||header(m,'X-Autoreply')||header(m,'X-Autorespond')||header(m,'X-Failed-Recipients')||/^(mailer-daemon|postmaster|no-?reply)@/i.test(mailbox(header(m,'From'))||'');};
-const ask=/\b(?:can you|could you|would you|please (?:send|provide|quote|confirm|let me know)|how much|what (?:is|are|would)|interested in|we (?:need|want|would like)|i (?:need|want|would like)|send (?:me|us) (?:a|the)|price|pricing|quote|estimate|turnaround|availability|ready to (?:start|proceed))\b/i;
 const hold=/\b(?:unsubscribe|remove me|remove us|stop (?:emailing|contacting)|do not contact|don't contact|not interested|no thank you|no thanks|not at this time|not right now|already hired|already found|not moving forward|no budget|next spring|in the spring|spring 2027)\b/i;
 function plain(p){
  if(p?.mimeType==='text/plain'&&typeof p.body?.data==='string'&&!p.body.attachmentId&&p.body.data.length<=40000)return Buffer.from(p.body.data,'base64url').toString('utf8');
@@ -70,7 +70,7 @@ export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,n
  if(list.threads!==undefined&&!Array.isArray(list.threads))throw Error('gmail_reply_list_hold');
  const threads=list.threads??[];
  if(threads.length>30||threads.some(t=>!id(t.id))||new Set(threads.map(t=>t.id)).size!==threads.length)throw Error('gmail_reply_list_hold');
- const rows=[],counts={listed:threads.length,thread_metadata_read:0,latest_reply_candidates:0,body_read:0,explicit_asks:0,scope_matches:0,suppression_clues:0,read_holds:0};
+ const rows=[],counts={listed:threads.length,thread_metadata_read:0,latest_reply_candidates:0,body_read:0,explicit_asks:0,scope_matches:0,suppression_clues:0,nonbuyer_notifications:0,read_holds:0};
  for(const t of threads){
   try{
    const meta=await get('/threads/'+t.id,{format:'metadata'});
@@ -84,7 +84,9 @@ export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,n
    const raw=plain(m.payload),excerpt=currentReply(raw);
    counts.body_read++;
    const ref='gmail-message:'+selected.message_id;
-   const blocked=hold.test(excerpt),explicit=!blocked&&ask.test(excerpt)&&excerpt.length>=12;
+   const classification=classifyBuyerText({text:excerpt,sender:selected.recipient,listId:header(m,'List-Id'),precedence:header(m,'Precedence')});
+   if(['employment_or_job_notification','bulk_or_list_notification'].includes(classification)){counts.nonbuyer_notifications++;continue;}
+   const blocked=hold.test(excerpt),explicit=!blocked&&classification==='buyer_request_clue'&&excerpt.length>=12;
    if(blocked)counts.suppression_clues++;
    if(explicit)counts.explicit_asks++;
    if(lane==='inbound'&&!explicit&&!blocked)continue;

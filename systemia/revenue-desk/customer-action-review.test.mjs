@@ -20,3 +20,9 @@ test('tampered, conflicting and authority-bearing records held',()=>{
  const r=projectCustomerActions([packet([x,y,{...row('2','buyer2@example.test'),excerpt:'tamper'},{...row('3','buyer3@example.test'),qualified:true}])],{now});
  assert.equal(r.actions.length,0);assert.equal(r.counts.conflicts,1);assert.equal(r.counts.rejected,2);
 });
+
+test('old false-positive employment notification removed from commercial actions',()=>{
+ const x=row('1','alerts@indeed.com','current_request_review','Your background is a match. If interested in applying, apply now.\nJob type: Freelance\nSalary: $20 per hour');
+ const r=projectCustomerActions([packet([x])],{now});
+ assert.equal(r.counts.nonbuyer_messages_excluded,1);assert.equal(r.counts.unmatched_requests,0);
+});

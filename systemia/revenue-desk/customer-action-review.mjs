@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {classifyBuyerText} from './buyer-message-classification.mjs';
 import {pathToFileURL} from 'node:url';
 import {privateOutput} from './owned-draft-review-runner.mjs';
 const hash=x=>createHash('sha256').update(x).digest('hex');
@@ -11,12 +12,15 @@ const fresh=(x,now,ms)=>Number.isFinite(Date.parse(x))&&Date.parse(x)<=+now&&+no
 const safe=x=>x?.contact_authorized===false&&x.qualified===false&&x.payment_verified===false;
 export function projectCustomerActions(packets,{now=new Date()}={}){
  if(!Array.isArray(packets)||packets.length>100||!Number.isFinite(+now))throw Error('invalid_customer_packets');
- const rows=new Map(),conflicts=new Set(),suppressed=new Set();let rejected=0,replays=0;
+ const rows=new Map(),conflicts=new Set(),suppressed=new Set();let rejected=0,replays=0;const excluded=new Set();
  for(const p of packets){
   if(p?.schema!=='evercraft.systemia.owned-reply-review.v1'||!fresh(p.observed_at,now,24*3600000)||p.review_only!==true||p.external_effects_authorized!==false||p.send_authority!==false||p.provider_write_performed!==false||!Array.isArray(p.rows)||p.rows.length>30){rejected++;continue;}
   for(const x of p.rows){
    if(!safe(x)||!id(x.message_id)||!id(x.thread_id)||x.evidence_ref!=='gmail-message:'+x.message_id||typeof x.recipient!=='string'||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x.recipient)||!fresh(x.observed_at,now,14*86400000)||typeof x.excerpt!=='string'||x.excerpt.length>4000||hash(x.excerpt)!==x.excerpt_sha256||!Array.isArray(x.hypotheses)||x.hypotheses.length>3||!['suppression_review','current_request_review','relationship_review'].includes(x.state)){rejected++;continue;}
    const recipient=x.recipient.toLowerCase();
+   const classification=classifyBuyerText({text:x.excerpt,sender:recipient});
+   if(['employment_or_job_notification','bulk_or_list_notification'].includes(classification)){excluded.add(x.message_id);continue;}
+   if(x.state==='current_request_review'&&classification!=='buyer_request_clue'){excluded.add(x.message_id);continue;}
    if(x.state==='suppression_review')suppressed.add(recipient);
    const old=rows.get(x.message_id);
    if(old){
@@ -45,7 +49,7 @@ export function projectCustomerActions(packets,{now=new Date()}={}){
  for(const x of actions)if(x.state==='verify_scope_and_prepare_offer'&&!x.offer_keys.length)x.state='interpret_unmatched_current_request';
  const rank=x=>x.state==='suppression_review'?0:x.offer_keys.some(k=>k.startsWith('findmypart-'))?1:x.state==='verify_scope_and_prepare_offer'?2:3;
  actions.sort((a,b)=>rank(a)-rank(b)||Date.parse(b.observed_at)-Date.parse(a.observed_at));
- const counts={packets:packets.length,unique_messages:rows.size,replays,conflicts:conflicts.size,rejected,suppression_reviews:actions.filter(x=>x.state==='suppression_review').length,scope_reviews:actions.filter(x=>x.state==='verify_scope_and_prepare_offer').length,unmatched_requests:actions.filter(x=>x.state==='interpret_unmatched_current_request').length};
+ const counts={packets:packets.length,unique_messages:rows.size,nonbuyer_messages_excluded:excluded.size,replays,conflicts:conflicts.size,rejected,suppression_reviews:actions.filter(x=>x.state==='suppression_review').length,scope_reviews:actions.filter(x=>x.state==='verify_scope_and_prepare_offer').length,unmatched_requests:actions.filter(x=>x.state==='interpret_unmatched_current_request').length};
  return {schema:'evercraft.systemia.customer-action-review.v1',observed_at:now.toISOString(),counts,actions,review_only:true,send_authority:false,external_effects_authorized:false,payment_verified:false};
 }
 function readPrivate(file){

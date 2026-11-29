@@ -52,3 +52,10 @@ test('inbound lane admits direct request without prior send, private cursor resu
  assert.equal(second.continuation_saved,false);
  assert.equal(selectReply(direct,owner,now),null);
 });
+
+test('generic job recommendation is not a buyer request or suppression clue',async()=>{
+ let packet;
+ const m=msg('in1','alerts@indeed.com',owner,1000,['INBOX'],'Your background could be a match. If interested in applying, apply now.\nJob type: Freelance\nSalary: $20 per hour\nView job: https://example.test/job');
+ const s=await scoutOwnedReplies({accessToken:'fixture-token-123456',owner,now,portfolio,painIndex,lane:'inbound',onPrivateReview:r=>{packet=r},fetchImpl:async u=>Response.json(u.pathname.endsWith('/threads')?{threads:[{id:'thread1'}]}:u.pathname.endsWith('/threads/thread1')?{...thread,messages:[m]}:m)});
+ assert.equal(s.counts.nonbuyer_notifications,1);assert.equal(s.counts.explicit_asks,0);assert.equal(packet.rows.length,0);
+});
