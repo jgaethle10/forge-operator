@@ -30,21 +30,30 @@ export function currentReply(body){
  }
  return lines.join('\n').trim().slice(0,4000);
 }
-export function selectReply(thread,owner,now=new Date()){
+export function selectReply(thread,owner,now=new Date(),{allowNew=false}={}){
  if(!id(thread?.id)||!addr(owner)||!Array.isArray(thread.messages)||thread.messages.length>100||!thread.messages.length)return null;
  const seen=new Set();
  for(const m of thread.messages){if(!id(m?.id)||m.threadId!==thread.id||seen.has(m.id)||!Array.isArray(m.labelIds)||!Number.isFinite(Number(m.internalDate))||Number(m.internalDate)<=0||Number(m.internalDate)>+now)return null;seen.add(m.id);}
  const active=thread.messages.filter(m=>!ignored(m)).sort((a,b)=>Number(b.internalDate)-Number(a.internalDate));
  const latest=active[0];if(!latest||labels(latest).includes('SENT')||auto(latest)||+now-Number(latest.internalDate)>14*86400000)return null;
  if(active[1]&&Number(active[1].internalDate)===Number(latest.internalDate))return null;
- const sent=active.find(m=>labels(m).includes('SENT'));if(!sent)return null;
+ const sent=active.find(m=>labels(m).includes('SENT'));if(!sent&&!allowNew)return null;
  const sender=mailbox(header(latest,'From'));
- if(!sender||sender===owner||mailbox(header(latest,'To'))!==owner||mailbox(header(sent,'From'))!==owner||mailbox(header(sent,'To'))!==sender||['Cc','Bcc'].some(n=>header(latest,n)||header(sent,n)))return null;
- return {thread_id:thread.id,message_id:latest.id,outbound_id:sent.id,recipient:sender,observed_at:new Date(Number(latest.internalDate)).toISOString()};
+ if(!sender||sender===owner||mailbox(header(latest,'To'))!==owner||(sent&&(mailbox(header(sent,'From'))!==owner||mailbox(header(sent,'To'))!==sender))||['Cc','Bcc'].some(n=>header(latest,n)||(sent&&header(sent,n))))return null;
+ return {thread_id:thread.id,message_id:latest.id,outbound_id:sent?.id??null,recipient:sender,observed_at:new Date(Number(latest.internalDate)).toISOString()};
 }
-export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,now=new Date(),fetchImpl=fetch,clock=Date.now,onPrivateReview}={}){
+export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,now=new Date(),fetchImpl=fetch,clock=Date.now,onPrivateReview,lane='replies',continuation=null}={}){
  if(typeof accessToken!=='string'||accessToken.length<16||!addr(owner)||!Number.isFinite(+now)||typeof onPrivateReview!=='function')throw Error('gmail_reply_input_hold');
  owner=addr(owner);
+ if(!['replies','inbound'].includes(lane))throw Error('gmail_reply_lane_hold');
+ // Freeze the search window for resumable pagination. A cursor is private,
+ // short-lived, and never treated as complete mailbox or contact history.
+ const anchor=continuation?.anchor??now.toISOString();
+ const at=Date.parse(anchor);
+ if(!Number.isFinite(at)||at>+now||+now-at>24*3600000)throw Error('gmail_reply_cursor_expired');
+ const q=(lane==='replies'?'in:sent':'in:inbox -category:promotions -category:social')+' after:'+Math.floor((at-30*86400000)/1000)+' before:'+Math.floor(at/1000)+' {subject:quote subject:proposal subject:estimate subject:invoice subject:project subject:website subject:commercial subject:parts subject:pilot subject:service subject:request subject:offer}';
+ const queryDigest=sha(q);
+ if(continuation&&(continuation.lane!==lane||continuation.query_sha256!==queryDigest||typeof continuation.page_token!=='string'||!continuation.page_token||continuation.page_token.length>4096))throw Error('gmail_reply_cursor_hold');
  const end=clock()+120000;
  let requests=0;
  async function get(p,query={}){
@@ -57,8 +66,7 @@ export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,n
   try{for(;;){const {done,value}=await rd.read();if(done)break;n+=value.byteLength;if(n>2000000)throw Error('gmail_reply_size_hold');chunks.push(Buffer.from(value));}}finally{await rd.cancel();}
   return JSON.parse(Buffer.concat(chunks).toString('utf8'));
  }
- const q='in:sent newer_than:30d {subject:quote subject:proposal subject:estimate subject:invoice subject:project subject:website subject:commercial subject:parts subject:pilot subject:service subject:request subject:offer}';
- const list=await get('/threads',{q,maxResults:'30'});
+ const list=await get('/threads',{q,maxResults:'30',...(continuation?{pageToken:continuation.page_token}:{})});
  if(list.threads!==undefined&&!Array.isArray(list.threads))throw Error('gmail_reply_list_hold');
  const threads=list.threads??[];
  if(threads.length>30||threads.some(t=>!id(t.id))||new Set(threads.map(t=>t.id)).size!==threads.length)throw Error('gmail_reply_list_hold');
@@ -68,7 +76,7 @@ export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,n
    const meta=await get('/threads/'+t.id,{format:'metadata'});
    if(meta.id!==t.id)throw Error('thread_identity');
    counts.thread_metadata_read++;
-   const selected=selectReply(meta,owner,now);if(!selected)continue;
+   const selected=selectReply(meta,owner,now,{allowNew:lane==='inbound'});if(!selected||(lane==='inbound'&&selected.outbound_id))continue;
    counts.latest_reply_candidates++;
    const m=await get('/messages/'+selected.message_id,{format:'full'});
    const metadata=meta.messages.find(x=>x.id===selected.message_id);
@@ -79,14 +87,19 @@ export async function scoutOwnedReplies({accessToken,owner,portfolio,painIndex,n
    const blocked=hold.test(excerpt),explicit=!blocked&&ask.test(excerpt)&&excerpt.length>=12;
    if(blocked)counts.suppression_clues++;
    if(explicit)counts.explicit_asks++;
-   const hypotheses=explicit?deriveDemandScopeHypotheses({source_kind:'client_reply',observed_at:selected.observed_at,evidence_refs:[ref],demand_evidence_ref:ref,demand_text:excerpt},{portfolio,painIndex,now}).filter(h=>h.match_score>=100):[];
+   if(lane==='inbound'&&!explicit&&!blocked)continue;
+   const hypotheses=explicit?deriveDemandScopeHypotheses({source_kind:lane==='inbound'?'client_request':'client_reply',observed_at:selected.observed_at,evidence_refs:[ref],demand_evidence_ref:ref,demand_text:excerpt},{portfolio,painIndex,now}).filter(h=>h.match_score>=100):[];
    if(hypotheses.length)counts.scope_matches++;
    rows.push({...selected,evidence_ref:ref,body_sha256:typeof raw==='string'?sha(raw):null,excerpt,excerpt_sha256:sha(excerpt),hypotheses,state:blocked?'suppression_review':explicit?'current_request_review':'relationship_review',contact_authorized:false,qualified:false,payment_verified:false});
   }catch{counts.read_holds++;if(clock()>=end||requests>=65)break;}
  }
  const rank=x=>x.state==='suppression_review'?0:x.hypotheses.some(h=>h.key.startsWith('findmypart-'))?1:x.hypotheses.length?2:x.state==='current_request_review'?3:4;
  rows.sort((a,b)=>rank(a)-rank(b)||Date.parse(b.observed_at)-Date.parse(a.observed_at));
+ const next=list.nextPageToken??null;
+ if(next!==null&&(typeof next!=='string'||!next||next.length>4096||next===continuation?.page_token))throw Error('gmail_reply_cursor_hold');
+ // On a failed or partially read page retry the same page rather than skipping evidence.
+ const cursor=counts.read_holds?null:next?{lane,anchor,query_sha256:queryDigest,page_token:next}:null;
  const flags={review_only:true,external_effects_authorized:false,send_authority:false,provider_write_performed:false,full_history_confirmed:false,payment_verified:false};
- await onPrivateReview({schema:'evercraft.systemia.owned-reply-review.v1',observed_at:now.toISOString(),rows,...flags});
- return {schema:'evercraft.systemia.owned-reply-review-summary.v1',observed_at:now.toISOString(),counts,requests,pagination_remaining:!!list.nextPageToken,coverage_complete:false,private_review_saved:true,...flags};
+ await onPrivateReview({schema:'evercraft.systemia.owned-reply-review.v1',observed_at:now.toISOString(),lane,rows,continuation:cursor,page_retry_required:counts.read_holds>0,...flags});
+ return {schema:'evercraft.systemia.owned-reply-review-summary.v1',observed_at:now.toISOString(),lane,counts,requests,pagination_remaining:!!next,continuation_saved:!!cursor,page_retry_required:counts.read_holds>0,coverage_complete:false,private_review_saved:true,...flags};
 }

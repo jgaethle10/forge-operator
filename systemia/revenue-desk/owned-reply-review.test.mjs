@@ -37,3 +37,18 @@ test('opt-out wins over pricing and quoted pitch is not buyer demand',async()=>{
   assert.equal(s.counts.scope_matches,0);assert.equal(s.counts.explicit_asks,0);assert.equal(packet.rows[0].contact_authorized,false);
  }
 });
+
+test('inbound lane admits direct request without prior send, private cursor resumes exact query',async()=>{
+ let packet;const calls=[];
+ const direct={...thread,messages:[inbound]};
+ const args={accessToken:'fixture-token-123456',owner,now,portfolio,painIndex,lane:'inbound',onPrivateReview:r=>{packet=r}};
+ const first=await scoutOwnedReplies({...args,fetchImpl:async u=>{
+  calls.push(u.searchParams.get('q'));return Response.json(u.pathname.endsWith('/threads')?{threads:[{id:'thread1'}],nextPageToken:'page2'}:u.pathname.endsWith('/threads/thread1')?direct:inbound);
+ }});
+ assert.equal(first.counts.scope_matches,1);assert.equal(packet.rows[0].outbound_id,null);
+ assert.equal(first.continuation_saved,true);assert.ok(!JSON.stringify(first).includes('page2'));
+ const cursor=packet.continuation;
+ const second=await scoutOwnedReplies({...args,continuation:cursor,fetchImpl:async u=>{assert.equal(u.searchParams.get('pageToken'),'page2');assert.equal(u.searchParams.get('q'),calls[0]);return Response.json({threads:[]});}});
+ assert.equal(second.continuation_saved,false);
+ assert.equal(selectReply(direct,owner,now),null);
+});
