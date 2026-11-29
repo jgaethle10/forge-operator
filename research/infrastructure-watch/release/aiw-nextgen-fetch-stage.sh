@@ -51,17 +51,20 @@ fi
 [[ "$(git -C "$GIT" rev-parse --is-inside-work-tree)" == "true" ]] ||
   { echo "STOP: invalid local courier git"; exit 1; }
 
+# Pin all revisions in ONE fetch transaction. Repeated unrelated shallow
+# fetches into one repo can fail with a concurrent-shallow-file error.
+git -C "$GIT" fetch --no-tags --depth=1 "$REMOTE"   "$COURIER_SHA" "$EXPORTER_SHA" "$STAGER_SHA"
+for PIN in "$COURIER_SHA" "$EXPORTER_SHA" "$STAGER_SHA"; do
+  git -C "$GIT" cat-file -e "$PIN^{commit}" ||
+    { echo "STOP: missing GitHub commit pin $PIN" >&2; exit 1; }
+done
+
 fetch_one() {
   local pin="$1" stored="$2" source="$3"
   local tmp
   if [[ -e "$stored" || -L "$stored" ]]; then
     test -f "$stored" && test ! -L "$stored" ||
       { echo "STOP: unsafe previously saved input $stored" >&2; exit 1; }
-  fi
-  if ! git -C "$GIT" cat-file -e "$pin^{commit}" 2>/dev/null; then
-    git -C "$GIT" fetch --no-tags --depth=1 "$REMOTE" "$pin"
-    [[ "$(git -C "$GIT" rev-parse FETCH_HEAD)" == "$pin" ]] ||
-      { echo "STOP: fetched commit pin mismatch" >&2; exit 1; }
   fi
   tmp="$(mktemp "$INPUT/.aiw-input.XXXXXXXX")"
   git -C "$GIT" show "$pin:$source" > "$tmp"
