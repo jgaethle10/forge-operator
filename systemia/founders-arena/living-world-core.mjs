@@ -56,6 +56,17 @@ function livingWorldCore(){
    w.geography={...w.geography,id:'earth-relief-v1',source:relief.evidence,reliefSha256:relief.sourceSha256??null,seaLevelM,landMask:'relief center samples compared with uniform sea-level offset',terrain:'sampled elevation; simulated vegetation and mountain threshold',historicalReconstruction:false};
    return w;
  }
+ // Abstract district plots, not geographic parcels. Zero reserved for settlement.
+ // Existing saves derive deterministic positions without changing stored state.
+ function districtLayout(t){
+   const rows=[];
+   if(t.settlement||t.construction?.kind==='town')rows.push({plot:0,kind:t.construction?'town':t.town?'town':t.colony?'colony':'capital',state:t.construction?'constructing':'built'});
+   const kinds=[['farm',1],['housing',2],[t.facility,3],['rail',4],['port',5],['road',6]].filter(([kind])=>kind&&(kind===t.facility||t[kind]===true));
+   const used=new Set([0]);
+   for(const [kind] of kinds){const plot=t.plots?.[kind];if(integer(plot,1,11)&&!used.has(plot)){rows.push({plot,kind,state:'built'});used.add(plot)}}
+   for(const [kind,preferred] of kinds){if(rows.some(x=>x.kind===kind))continue;let plot=preferred;if(used.has(plot))plot=Array.from({length:11},(_,i)=>i+1).find(i=>!used.has(i));rows.push({plot,kind,state:'built'});used.add(plot)}
+   return rows.sort((a,b)=>a.plot-b.plot);
+ }
  const validateActor=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
  function claimable(tile){return tile&&tile.owner===null&&!tile.settlement&&(tile.terrain==='forest'||tile.terrain==='plains')}
  function available(w){
@@ -162,7 +173,21 @@ function livingWorldCore(){
      const t=w.tiles[key(command.q,command.r)];
      if(!t||t.owner!==actor)fail('facility_site_unavailable');
      const kind=command.facility;
-     if(kind==='town'){
+     const priorLayout=districtLayout(t);let plot=null;
+     if(['farm','housing','mine','smelter','rail','port','road'].includes(kind)){
+       const taken=new Set(priorLayout.map(x=>x.plot));taken.add(0);
+       if(command.plot!==undefined){if(!integer(command.plot,1,11))fail('invalid_plot');if(taken.has(command.plot))fail('plot_occupied');plot=command.plot;}
+       else{const preferred={farm:1,housing:2,mine:3,smelter:3,rail:4,port:5,road:6}[kind];plot=taken.has(preferred)?Array.from({length:11},(_,i)=>i+1).find(i=>!taken.has(i)):preferred;}
+       if(plot===undefined)fail('plot_occupied');
+     }else if(command.plot!==undefined&&(kind!=='town'||command.plot!==0))fail('invalid_plot');
+     if(kind==='road'){
+       if(!p.civic)fail('civic_charter_required');
+       if(t.road||!t.settlement||!['forest','plains'].includes(t.terrain))fail('road_site_unavailable');
+       if(p.gold<3)fail('insufficient_gold');
+       if(p.timber<1)fail('insufficient_goods');
+       p.gold-=3;p.timber--;t.road=true;p.lastActionTick=w.tick;
+       Object.assign(log,{q:t.q,r:t.r,facility:kind,goldCost:3,timberCost:1});
+     }else if(kind==='town'){
        if(!p.civic)fail('civic_charter_required');
        if(t.settlement||t.construction||!['plains','forest'].includes(t.terrain))fail('town_site_unavailable');
        if(!Object.values(w.tiles).some(n=>n.owner===actor&&n.settlement&&distance(n.q-t.q,n.r-t.r)<=2))fail('town_network_required');
@@ -204,6 +229,7 @@ function livingWorldCore(){
      p.gold-=gold;p.timber-=timber;t.facility=kind;p.lastActionTick=w.tick;
      Object.assign(log,{q:t.q,r:t.r,facility:kind,goldCost:gold,timberCost:timber});
      }
+     if(plot!==null){t.plots??={};for(const row of priorLayout){if(row.plot!==0)t.plots[row.kind]=row.plot}t.plots[kind]=plot;log.plot=plot;}
    }else if(command.type==='research_space'){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
      const p=w.players[actor];
@@ -343,7 +369,7 @@ function livingWorldCore(){
      const industrial=[],logistics=[];
      for(const [id,p] of Object.entries(w.players)){
        const tiles=Object.values(w.tiles).filter(t=>t.owner===id);
-       p.food=Math.min(10000,p.food+tiles.length+2*tiles.filter(t=>t.farm===true).length);p.gold=Math.min(10000,p.gold+1+tiles.filter(t=>t.terrain==='plains').length);
+       p.food=Math.min(10000,p.food+tiles.length+2*tiles.filter(t=>t.farm===true).length);p.gold=Math.min(10000,p.gold+1+tiles.filter(t=>t.terrain==='plains').length+tiles.filter(t=>t.road===true&&t.settlement).length);
        const network=railNetwork(w,id);
        const railTimber=tiles.filter(t=>t.rail&&network.has(key(t.q,t.r))&&t.terrain==='forest').length;
        const railOre=tiles.filter(t=>t.rail&&network.has(key(t.q,t.r))&&t.facility==='mine').length;
@@ -421,7 +447,7 @@ function livingWorldCore(){
    w.revision++;w.history.push(log);return w;
  }
  function publicSnapshot(world){
-   return {schema:world.schema,seed:world.seed,radius:world.radius,...(world.geography?{geography:clone(world.geography)}:{}),revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r,...(p.civic?{population:p.civic.population,wellbeing:p.civic.wellbeing}:{}) ,...(p.space?{space:clone(p.space)}:{})})),offers:(world.offers||[]).filter(o=>o.expires>world.tick).map(({seller,...o})=>({...o,sellerName:world.players[seller].name})),shipments:(world.shipments||[]).map(({seller,buyer,...s})=>({...s,sellerName:world.players[seller].name,buyerName:world.players[buyer].name,status:world.tick>=s.arrive?'awaiting_storage':'in_transit'})),expeditions:(world.expeditions||[]).map(({actor,...e})=>({...e,civilization:world.players[actor].name})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
+   return {schema:world.schema,seed:world.seed,radius:world.radius,...(world.geography?{geography:clone(world.geography)}:{}),revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,...(t.owner?{district:districtLayout(t)}:{}),owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r,...(p.civic?{population:p.civic.population,wellbeing:p.civic.wellbeing}:{}) ,...(p.space?{space:clone(p.space)}:{})})),offers:(world.offers||[]).filter(o=>o.expires>world.tick).map(({seller,...o})=>({...o,sellerName:world.players[seller].name})),shipments:(world.shipments||[]).map(({seller,buyer,...s})=>({...s,sellerName:world.players[seller].name,buyerName:world.players[buyer].name,status:world.tick>=s.arrive?'awaiting_storage':'in_transit'})),expeditions:(world.expeditions||[]).map(({actor,...e})=>({...e,civilization:world.players[actor].name})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
  }
  return {createWorld,createEarthWorld,createReliefWorld,apply,publicSnapshot};
 }
