@@ -10,7 +10,8 @@ The October 8, 2026 internal software census recorded 135 legacy app entries and
 ## Workstreams
 | Family | Existing evidence | Owned target |
 | --- | --- | --- |
-| Infinite Classroom | Builder-era record; public GitHub discovery-only | Core learner shell, curriculum, progress, optional governed tutor |
+| Infinite Classroom | Builder-era record; owned preview, tutor core and Kaidance source proof | Core learner shell, curriculum, progress, optional governed tutor |
+| EverNest Atlas | Builder-era record; public discovery contract | Separate adult household planning app with browser-local 30/60/90 planning and future gated private accounts |
 | Nepal Deep Learning Academy | Existing offline curriculum and teacher materials | Low-bandwidth versioned courses with Foundation/Builder/Frontier |
 | Physics/energy and subject deep-learning builds | Capability book names education across the physical sciences; exact source inventory unresolved | Modules in shared learning engine |
 | Systemia University | Separate evidence-centered operator and agent proving materials | Mission and credential layer with appropriate authority gates |
@@ -37,3 +38,11 @@ Track migration stages as source_owned_preview -> owned_staging_proven -> owned_
 Keep education as a dedicated lane. Do not displace P0 Evercraft Payments and customer revenue recovery. Systemia coordination is not assumed merely because GitHub files were changed.
 
 Current Infinite Classroom state: source_owned_preview; no production cutover asserted.
+
+## November 30 owned rebuild wave
+
+- Infinite Classroom remains the distinct age-sensitive learning product. Its current owned preview and tutor core are preserved; the rebuild contract makes child-safety, consent, accessibility, source-grounded evaluation and owned-model dialogue receipts explicit gates.
+- EverNest Atlas is not an education reskin. It is an adult household stability planner with a separate product contract and owned browser-local preview at `public/apps/evernest-atlas/index.html`.
+- EverNest Atlas now supports six-domain self-assessment, priority and constraint capture, 30/60/90 actions, contingency planning, device-local persistence and portable JSON import/export without server submission.
+- Both products are bound to the existing Kaidance five-minute learning/community cycle. No duplicate timer, autonomous code writer, publication authority, student data access or legacy-provider contact was added.
+- Production, authenticated accounts, server persistence, Android packaging and Google Play testing remain gated and unclaimed.
