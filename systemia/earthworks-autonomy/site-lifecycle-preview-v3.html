@@ -155,9 +155,8 @@ try {
  const play=document.querySelector('#play'),seek=document.querySelector('#seek'),shot=document.querySelector('#shot'),restart=document.querySelector('#restart'),stage=document.querySelector('#stage');let playing=false,started=0,offset=0;
  for(const b of [play,seek,shot,restart,stage])b.disabled=false;
 
- const record=document.querySelector('#record');let recording=null,recordStarted=0;
+ const record=document.querySelector('#record');let recording=null,recordStarted=0,recordCanvas=null,recordContext=null;
  function filmCamera(t){
-   const s=current;
    // Fixed conceptual shots share one site coordinate system; movement is cinematic, not telemetry.
    const target=new THREE.Vector3(),pos=new THREE.Vector3();
    if(t<8||t>=80){target.set(0,.3,0);pos.set(7,8.5,11);}
@@ -168,20 +167,29 @@ try {
    else{target.set(.3,.5,1);pos.set(7,6,8);}
    camera.position.copy(origin).add(pos.multiplyScalar(span));camera.lookAt(target.multiplyScalar(span).add(origin));
  }
+ function drawFilmFrame(){
+   if(!recordContext)return;
+   const canvas=renderer.domElement,w=1280,h=720,ratio=Math.min(w/canvas.width,h/canvas.height),dw=canvas.width*ratio,dh=canvas.height*ratio;
+   recordContext.fillStyle='#10171b';recordContext.fillRect(0,0,w,h);recordContext.drawImage(canvas,(w-dw)/2,(h-dh)/2,dw,dh);
+   recordContext.fillStyle='rgba(12,20,24,.84)';recordContext.fillRect(0,0,w,45);recordContext.fillRect(0,h-48,w,48);
+   recordContext.fillStyle='#fff';recordContext.font='bold 18px sans-serif';recordContext.fillText('EVERCRAFT / EARTHWORKS    SYNTHETIC SITE VISUALIZATION',20,29);
+   recordContext.font='16px sans-serif';recordContext.fillText(current.phase+'   |   '+current.time.toFixed(1)+' / 84 conceptual seconds',20,h-18);
+ }
  function stop(){playing=false;play.textContent='Play project';}
  function setRecordingUI(on){for(const b of [play,seek,restart,stage,aBtn,cBtn,fBtn,shot,save,record])b.disabled=on;controls.enabled=!on;}
  if(typeof MediaRecorder!=='undefined'&&renderer.domElement.captureStream&&MediaRecorder.isTypeSupported('video/webm')){
  record.disabled=false;record.onclick=()=>{
    if(recording)return;stop();flyStart=null;applyProject(0);filmCamera(0);renderer.render(scene,camera);
-   const stream=renderer.domElement.captureStream(24),chunks=[];
+   recordCanvas=document.createElement('canvas');recordCanvas.width=1280;recordCanvas.height=720;recordContext=recordCanvas.getContext('2d');drawFilmFrame();
+   const stream=recordCanvas.captureStream(24),chunks=[];let failed=false;
    try{
      const mime=MediaRecorder.isTypeSupported('video/webm;codecs=vp9')?'video/webm;codecs=vp9':'video/webm';
      const mr=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:5000000});
      mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-     mr.onstop=()=>{stream.getTracks().forEach(t=>t.stop());recording=null;setRecordingUI(false);aerial();
-       if(!chunks.length){details.textContent='Recording produced no data';return;}
+     mr.onstop=()=>{stream.getTracks().forEach(t=>t.stop());recording=null;recordContext=null;recordCanvas=null;setRecordingUI(false);aerial();
+       if(failed||!chunks.length){details.textContent='Recording incomplete; no film exported';return;}
        const url=URL.createObjectURL(new Blob(chunks,{type:mr.mimeType})),a=document.createElement('a');a.href=url;a.download='earthworks-site-001-concept.webm';a.click();setTimeout(()=>URL.revokeObjectURL(url),3000);};
-     mr.onerror=()=>{details.textContent='Recording error';if(mr.state!=='inactive')mr.stop();else{stream.getTracks().forEach(t=>t.stop());recording=null;setRecordingUI(false);}};
+     mr.onerror=()=>{failed=true;details.textContent='Recording error';if(mr.state!=='inactive')mr.stop();else{stream.getTracks().forEach(t=>t.stop());recording=null;setRecordingUI(false);}};
      setRecordingUI(true);mr.start(1000);recordStarted=performance.now();recording=mr;
    }catch(e){stream.getTracks().forEach(t=>t.stop());recording=null;setRecordingUI(false);details.textContent='Recording unavailable: '+e.message;}
  };
@@ -193,10 +201,10 @@ try {
  restart.onclick=()=>{stop();applyProject(0);aerial();offset=0;started=performance.now();playing=true;play.textContent='Pause';};
 
  shot.onclick=()=>{renderer.render(scene,camera);renderer.domElement.toBlob(blob=>{if(!blob)return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='site-001-'+current.time.toFixed(1)+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);},'image/png');};
- applyProject(26);aerial();renderer.render(scene,camera);
- Object.assign(receipt,{schema:'evercraft.earthworks.project-lifecycle-preview.v3',sceneKind:'synthetic_warehouse_concept',projectSeconds:84,terrainVertices:attr.count,treeInstances:n,initialPreviewTime:26,excavatorInstances:1,distinctEquipmentTypes:4,fleetEvidence,assetSource:'https://tevy.dev/models/excavator',assetDeclaredLicense:'CC0-1.0',materialSource:'https://polyhaven.com/a/muddy_tracks',placeholderBuildingsAndSiteProps:true,rigMotionVerified:false,physicalScheduleVerified:false,actualFootage:false,renderedVideo:false,publicationAuthorized:false});
+ applyProject(26);controls.target.copy(origin).add(new THREE.Vector3(0,span*.35,span*2));camera.position.copy(origin).add(new THREE.Vector3(span*4.8,span*4.4,span*6.7));controls.update();renderer.render(scene,camera);
+ Object.assign(receipt,{schema:'evercraft.earthworks.project-lifecycle-preview.v3',sceneKind:'synthetic_warehouse_concept',projectSeconds:84,terrainVertices:attr.count,treeInstances:n,initialPreviewTime:26,excavatorInstances:1,distinctEquipmentTypes:4,fleetEvidence,assetSource:'https://tevy.dev/models/excavator',assetDeclaredLicense:'CC0-1.0',materialSource:'https://polyhaven.com/a/muddy_tracks',placeholderBuildingsAndSiteProps:true,rigMotionVerified:false,physicalScheduleVerified:false,actualFootage:false,renderedVideo:false,recordingFeature:'local_720p_webm_preview_variable_frame_rate',publicationAuthorized:false});
  status.textContent='SYNTHETIC PROJECT / REVIEW ONLY';details.textContent='Active earthworks · 3 visible machines · synthetic review';
  save.disabled=false;save.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({...receipt,reviewTime:current.time,reviewPhase:current.phase},null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='earthworks-site-001-v3-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
- renderer.setAnimationLoop(()=>{if(recording){const t=Math.min(84,(performance.now()-recordStarted)/500);applyProject(t);filmCamera(t);renderer.render(scene,camera);if(t>=84&&recording.state==='recording')recording.stop();return;}if(playing){applyProject(Math.min(84,offset+(performance.now()-started)/1000));if(current.time>=84)stop();}cameraTick();renderer.render(scene,camera);});
+ renderer.setAnimationLoop(()=>{if(recording){const t=Math.min(84,(performance.now()-recordStarted)/500);applyProject(t);filmCamera(t);renderer.render(scene,camera);drawFilmFrame();if(t>=84&&recording.state==='recording')recording.stop();return;}if(playing){applyProject(Math.min(84,offset+(performance.now()-started)/1000));if(current.time>=84)stop();}cameraTick();renderer.render(scene,camera);});
 }catch(e){status.textContent='HOLD / '+e.message;details.textContent='No import authorized';console.error(e);}
 </script></body></html>
