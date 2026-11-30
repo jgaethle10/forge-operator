@@ -63,7 +63,7 @@ export MEDICAL_ROOT="$HOME/.local/state/evercraft/organism/compute/services/syst
 node --input-type=module -e '
  import {inspectMedicalNextgenReadback} from "./systemia/organism/kaidance-medical-nextgen-cycle.mjs";
  console.log(JSON.stringify(inspectMedicalNextgenReadback({
-   companyOutDir:process.env.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR || process.env.MEDICAL_ROOT.replace(/\\/kaidance-medical-discovery$/, '/kaidance-company-heartbeat'),
+   companyOutDir:process.env.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR || process.env.MEDICAL_ROOT.replace('kaidance-medical-discovery', 'kaidance-company-heartbeat'),
    medicalOutDir:process.env.MEDICAL_ROOT
  }),null,2));
 '
