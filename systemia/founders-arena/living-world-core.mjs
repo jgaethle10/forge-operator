@@ -42,30 +42,43 @@ function livingWorldCore(){
    }
    return reached;
  }
- // Peaceful pilot freight may transit any dry tile. No sea lanes or borders yet.
- // Dijkstra with integer edge weights: linked rail=1, ordinary land=2.
- function freightRoute(w,seller,buyer){
+ // Peaceful pilot freight permits dry-land transit; sea entry/exit requires
+ // respectively seller and buyer ports. Integer edge costs: rail/sea 1, land 2, port transfer 3.
+ function freightRoute(w,seller,buyer,maritime=false){
    const a=w.players[seller],b=w.players[buyer],start=key(a.q,a.r),end=key(b.q,b.r);
-   const dist=new Map([[start,0]]),prev=new Map(),buckets=[[start]];
+   const begin='0|'+start;
+   const dist=new Map([[begin,0]]),prev=new Map(),buckets=[[begin]];
    const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]];
    const networks=new Map();
    const linked=t=>{if(!t.owner)return false;if(!networks.has(t.owner))networks.set(t.owner,railNetwork(w,t.owner));return networks.get(t.owner).has(key(t.q,t.r))};
    for(let d=0;d<buckets.length;d++){
-     for(const k of buckets[d]||[]){
-       if(dist.get(k)!==d)continue;
-       if(k===end){
-         const route=[];let v=end;
-         while(v!==undefined){const t=w.tiles[v];route.push({q:t.q,r:t.r});v=prev.get(v)}
+     for(const state of buckets[d]||[]){
+       if(dist.get(state)!==d)continue;
+       const [phaseText,k]=state.split('|'),phase=Number(phaseText);
+       if(k===end&&(!maritime||phase===2)){
+         const route=[];let v=state;
+         while(v!==undefined){const [p,loc]=v.split('|'),t=w.tiles[loc];route.push({q:t.q,r:t.r,...(maritime?{mode:Number(p)===1?'sea':'land'}:{})});v=prev.get(v)}
          return {route:route.reverse(),travelTicks:Math.max(1,Math.ceil(d/4)),travelCost:d};
        }
        const t=w.tiles[k];
        for(const [dq,dr] of dirs){
          const next=key(t.q+dq,t.r+dr),n=w.tiles[next];
-         if(!n||n.terrain==='water')continue;
-         const rail=t.owner&&t.owner===n.owner&&linked(t)&&linked(n);
-         const nd=d+(rail?1:2);
-         if(nd>=(dist.get(next)??Infinity))continue;
-         dist.set(next,nd);prev.set(next,k);(buckets[nd]??=[]).push(next);
+         if(!n)continue;
+         let nextPhase=phase,cost;
+         if(n.terrain==='water'){
+           if(!maritime||phase===2)continue;
+           if(phase===0&&!(t.port===true&&t.owner===seller))continue;
+           nextPhase=1;cost=phase===0?3:1;
+         }else if(phase===1){
+           if(!(n.port===true&&n.owner===buyer))continue;
+           nextPhase=2;cost=3;
+         }else{
+           const rail=t.owner&&t.owner===n.owner&&linked(t)&&linked(n);
+           cost=rail?1:2;
+         }
+         const ns=nextPhase+'|'+next,nd=d+cost;
+         if(nd>=(dist.get(ns)??Infinity))continue;
+         dist.set(ns,nd);prev.set(ns,state);(buckets[nd]??=[]).push(ns);
        }
      }
    }
@@ -110,7 +123,13 @@ function livingWorldCore(){
      const t=w.tiles[key(command.q,command.r)];
      if(!t||t.owner!==actor)fail('facility_site_unavailable');
      const kind=command.facility;
-     if(kind==='rail'){
+     if(kind==='port'){
+       if(t.port||!['forest','plains'].includes(t.terrain)||!Object.values(w.tiles).some(n=>n.terrain==='water'&&distance(n.q-t.q,n.r-t.r)===1))fail('port_site_unavailable');
+       if(p.gold<8)fail('insufficient_gold');
+       if(p.timber<4)fail('insufficient_goods');
+       p.gold-=8;p.timber-=4;t.port=true;p.lastActionTick=w.tick;
+       Object.assign(log,{q:t.q,r:t.r,facility:'port',goldCost:8,timberCost:4});
+     }else if(kind==='rail'){
        if(t.rail||t.settlement||t.terrain==='water')fail('rail_site_unavailable');
        const network=railNetwork(w,actor);
        if(!Object.values(w.tiles).some(n=>network.has(key(n.q,n.r))&&distance(n.q-t.q,n.r-t.r)===1))fail('rail_disconnected');
@@ -151,13 +170,13 @@ function livingWorldCore(){
        if(!seller||seller[o.goods]<o.quantity)fail('insufficient_goods');
        if(buyer.gold<o.price)fail('insufficient_gold');
        if(seller.gold+o.price>10000||buyer[o.goods]+o.quantity>10000)fail('resource_capacity');
-       if(command.delivery!==undefined&&!['instant','freight'].includes(command.delivery))fail('invalid_delivery');
-       if(command.delivery==='freight'){
+       if(command.delivery!==undefined&&!['instant','freight','maritime'].includes(command.delivery))fail('invalid_delivery');
+       if(command.delivery==='freight'||command.delivery==='maritime'){
          if(w.shipments.length>=512||w.shipments.filter(s=>s.buyer===actor).length>=4)fail('freight_capacity');
-         const route=freightRoute(w,o.seller,actor);
+         const route=freightRoute(w,o.seller,actor,command.delivery==='maritime');
          seller[o.goods]-=o.quantity;buyer.gold-=o.price;seller.gold+=o.price;
-         w.shipments.push({id:w.revision+1,seller:o.seller,buyer:actor,goods:o.goods,quantity:o.quantity,price:o.price,depart:w.tick,arrive:w.tick+route.travelTicks,route:route.route,travelCost:route.travelCost});
-         log.delivery='freight';log.shipmentId=w.revision+1;log.arrive=w.tick+route.travelTicks;
+         w.shipments.push({id:w.revision+1,seller:o.seller,buyer:actor,goods:o.goods,quantity:o.quantity,price:o.price,depart:w.tick,arrive:w.tick+route.travelTicks,route:route.route,travelCost:route.travelCost,transport:command.delivery});
+         log.delivery=command.delivery;log.shipmentId=w.revision+1;log.arrive=w.tick+route.travelTicks;
        }else{
          seller[o.goods]-=o.quantity;buyer[o.goods]+=o.quantity;
          buyer.gold-=o.price;seller.gold+=o.price;
