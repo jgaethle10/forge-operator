@@ -11,6 +11,7 @@ import {writeMedicalEvidenceTriage} from './medical-evidence-triage.mjs';
 import {writeMedicalReviewPacket} from './medical-review-packet.mjs';
 import {writeRegistryCrosscheck} from './medical-registry-crosscheck.mjs';
 import {runRegisteredTrialLane} from './medical-registered-trial-lane.mjs';
+import {validateRegistryLedgerState} from './medical-registry-observation-ledger.mjs';
 
 export const MEDICAL_SOURCE_REFRESH_MS=6*60*60*1000;
 export const MEDICAL_RETRY_MS=30*60*1000;
@@ -91,11 +92,47 @@ export function decideMedicalRefresh({previous=null,now=new Date(),companyTick}=
  return diff>=window?{status:'source_refresh_due',due:true}:
   {status:'heartbeat_reconciliation_only',due:false};
 }
+// The owner must move BOTH prior research state ledgers into NextGen's durable
+// private folder before source polling. Missing state is not an empty archive.
+// Untrusted/broken imports freeze the lane, leaving originals untouched.
+export function verifyMedicalHistoryHandoff(root) {
+ const paths=[
+  {file:path.join(root,'medical-evidence-triage','state.json'),family:'triage'},
+  {file:path.join(root,'medical-registered-trials','history','state.json'),family:'registry'}
+ ];
+ const status={};
+ for(const item of paths){
+  if(!fs.existsSync(item.file))return {
+   status:'existing_research_history_handoff_required',family:item.family
+  };
+  try{
+   const parent=fs.lstatSync(path.dirname(item.file));
+   const st=fs.lstatSync(item.file);
+   if(parent.isSymbolicLink()||!parent.isDirectory()||(parent.mode&0o077)!==0||
+    !st.isFile()||st.isSymbolicLink()||(st.mode&0o077)!==0||st.size>3000000||
+    typeof process.getuid!=='function'||st.uid!==process.getuid())
+    return{status:'untrusted_research_history_hold',family:item.family};
+   const data=JSON.parse(fs.readFileSync(item.file,'utf8'));
+   if(item.family==='triage'){
+    if(data?.schema!=='evercraft.medical.evidence-triage-state.v1'||
+       !Array.isArray(data.records)||data.records.length>500)
+     return{status:'invalid_triage_handoff_hold',family:item.family};
+   }else if(!validateRegistryLedgerState(data))
+     return{status:'invalid_registry_handoff_hold',family:item.family};
+   status[item.family]='validated';
+  }catch{return{status:'unreadable_research_history_hold',family:item.family};}
+ }
+ return {status:'research_history_handoff_verified',families:status};
+}
+
 export async function refreshMedicalResearchSources({
  root,now=new Date(),fetcher=globalThis.fetch
 }={}){
- // Reuse the ENTIRE v1-v9 source and scientific-review chain. Each writer gets
- // a durable private path on NextGen; none defaults into public source checkout.
+ // Reuse the ENTIRE v1-v9 source and scientific-review chain. Never treat a
+ // missing historical ledger as a fresh discovery just because this is a new host.
+ const handoff=verifyMedicalHistoryHandoff(root);
+ if(handoff.status!=='research_history_handoff_verified')
+  throw Error(handoff.status);
  const dir=name=>path.join(root,name);
  const watch=await runScienceHazardWatch({fetcher,now,outDir:dir('science-hazard-watch')});
  const brief=writeMedicalEvidenceBrief({watch:watch.report,now,outDir:dir('medical-evidence-radar')});
