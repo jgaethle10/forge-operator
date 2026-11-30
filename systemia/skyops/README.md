@@ -13,6 +13,10 @@ data authority.
   fail-closed actor authorization contract.
 - `buyer-discovery.mjs` converts explicit public-source evidence into held
   Systemia review candidates. It does not crawl, contact or enroll prospects.
+- `registry/skyops-prospect-evidence.v1.json` preserves the first four public
+  operator observations. Ajax and Spotted Road currently carry the strongest
+  visible workflow-fit signals; all buyer need, authority and budget remain
+  unverified.
 - The previous Base44 application is reference material, not runtime authority.
 
 ## Production gates still held
