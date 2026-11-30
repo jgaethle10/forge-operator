@@ -66,7 +66,7 @@ A tick performs one bounded source proof: lifetime ownership → walkable geomet
 ## Product safety, capacity and activation gates
 
 - Existing company revenue and FindMyPart P0 capacity take priority over Becoming creative polish.
-- Enforce one bounded proof per 300-second tick with ≤30-second subprocess timeout, no model inference in the current phase, no external network in the source-review phase.
+- Enforce one bounded proof per 300-second tick with ≤30-second subprocess timeout and no model inference in the current phase. The reviewed source tests are intended to be offline and receive no provider credentials; however, OS-level network isolation is **not yet proven** and must be enforced before approving any untrusted source or autonomous writer.
 - No routine shared source mutation and no automated direct writes to `main`, the live NextGen checkout or the existing World Engine assets.
 - The pinned source must be a clean Git checkout of the exact founder-reviewed SHA; any mismatch is a hold, not an auto-pull.
 - Output must be a protected, absolute owner-private path with `0700` directory and `0600` receipt files. Never send sobriety check-ins, health data, private JSON backups or live user state to the heartbeat or Saban review.
