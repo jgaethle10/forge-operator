@@ -11,6 +11,7 @@ import { KaidanceRuntime, startKaidanceHealthService } from '../collider/runtime
 import { createNodeAttestation } from './device-identity.mjs';
 import { COMPLETION_WORKLOAD, validCompletionNonce, signContentHashCompletion } from './signed-content-hash-completion.mjs';
 import { SystemiaCoreResidentSupervisor } from '../core/resident-supervisor.mjs';
+import {planCompanyHeartbeatResidentAdmission} from './company-heartbeat-resident-admission.mjs';
 import { resolveLeilandCoreBindings } from '../leiland/core-admission.mjs';
 import { runRegisteredAssignment } from '../saban/registered-worker.mjs';
 import { startChumPublicOrigin } from '../chum/public-origin-runtime.mjs';
@@ -2840,6 +2841,13 @@ export async function startEvercraftComputeNode({
           }
 
           const workspaceRoot = path.join(stateRoot, 'workspace');
+          // The existing Yard-managed Core is the ONE company heartbeat host.
+          // No second systemd service, timer or automatic owner opt-in.
+          const companyHeartbeatAdmission=planCompanyHeartbeatResidentAdmission({
+            enabled:body.input?.kaidance_company_heartbeat_enabled===true,
+            kennedyQualityEnabled:body.input?.kaidance_kennedy_quality_enabled===true,
+            workspaceRoot
+          });
           const legacyOut = path.join(workspaceRoot, 'legacy-rescue-watch');
           const portfolioSentinelOut = path.join(workspaceRoot, 'portfolio-sentinel');
           const node001Field = path.join(workspaceRoot, 'node001-field', 'evernode-one');
@@ -2911,6 +2919,8 @@ export async function startEvercraftComputeNode({
                 required: false,
                 stale_after_seconds: 900,
               },
+              ...(companyHeartbeatAdmission.mission_source
+                ? [companyHeartbeatAdmission.mission_source]:[]),
             ],
           });
 
@@ -3062,6 +3072,7 @@ export async function startEvercraftComputeNode({
             RAVEN_INFERENCE_GATEWAY_PORT: ravenInference.configured ? '4322' : '',
             RAVEN_OLLAMA_ORIGIN: ravenInference.ollama_origin,
             ...leilandEnv,
+            ...companyHeartbeatAdmission.environment,
           };
 
           if (serviceEnv.EVERCRAFT_CLIP_EPS_INGRESS_URL) {
