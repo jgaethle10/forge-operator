@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {buildJobEstimateReviewPackage} from './delivery-review.mjs';
+import {buildJobEstimateReviewPackage,buildProductReviewPackage} from './delivery-review.mjs';
 import {verifyMaterializedRelease} from '../shipping/release-station.mjs';
 test('existing Shipping materializes exact bytes without implying sale, render or delivery',()=>{
  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'microcommerce-shipping-')));
@@ -20,4 +20,17 @@ test('reject public output directory and relative path',()=>{
  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'microcommerce-shipping-public-')));
  try{fs.chmodSync(root,0o755);assert.throws(()=>buildJobEstimateReviewPackage({outputRoot:root}),/private_output_required/);assert.throws(()=>buildJobEstimateReviewPackage({outputRoot:'.'}),/absolute_private_output_required/);}
  finally{fs.rmSync(root,{recursive:true,force:true})}
+});
+
+test('both products share Shipping but preserve distinct release keys and digests',()=>{
+ const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'microcommerce-two-products-')));
+ try{
+ const estimate=buildProductReviewPackage({outputRoot:root,productId:'job-estimate-kit'});
+ const profit=buildProductReviewPackage({outputRoot:root,productId:'job-profit-check'});
+ assert.equal(profit.product_id,'job-profit-check');assert.equal(profit.artifact_count,2);
+ assert.notEqual(estimate.package_digest,profit.package_digest);assert.notEqual(estimate.release_dir,profit.release_dir);
+ assert.equal(profit.browser_render_verified,false);assert.equal(profit.customer_delivery_verified,false);
+ assert.equal(verifyMaterializedRelease({release_dir:profit.release_dir}).verified,true);
+ assert.throws(()=>buildProductReviewPackage({outputRoot:root,productId:'../unknown'}),/unknown_review_product/);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
