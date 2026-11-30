@@ -85,6 +85,7 @@ on:
       - 'tests/kaidance-rd-continuity.test.mjs'
       - 'tests/kaidance-flight-sentinel-continuity.test.mjs'
       - 'systemia/organism/kaidance-flight-sentinel-continuity.mjs'
+      - 'systemia/organism/flight-sentinel-nextgen-preflight.sh'
       - 'registry/kaidance-flight-sentinel-continuity.v1.json'
       - 'systemia/organism/kaidance-rd-continuity.mjs'
       - 'systemia/organism/kaidance-gems-research-continuity.mjs'
@@ -176,6 +177,7 @@ on:
       - 'tests/kaidance-rd-continuity.test.mjs'
       - 'tests/kaidance-flight-sentinel-continuity.test.mjs'
       - 'systemia/organism/kaidance-flight-sentinel-continuity.mjs'
+      - 'systemia/organism/flight-sentinel-nextgen-preflight.sh'
       - 'registry/kaidance-flight-sentinel-continuity.v1.json'
       - 'systemia/organism/kaidance-rd-continuity.mjs'
       - 'systemia/organism/kaidance-gems-research-continuity.mjs'
@@ -274,6 +276,11 @@ jobs:
 
       - name: Verify worldwide source polling, 300-second queue reuse and outreach deny-by-default
         run: node --test tests/kaidance-global-opportunity-scout.test.mjs
+
+      - name: Validate NextGen Flight Sentinel source-only preflight
+        run: |
+          bash -n systemia/organism/flight-sentinel-nextgen-preflight.sh
+          bash systemia/organism/flight-sentinel-nextgen-preflight.sh --help
 
       - name: Validate KAIDANCE company heartbeat safety and truthful progress
         run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-rd-continuity.test.mjs tests/kaidance-earth-pulse-source.test.mjs tests/earth-pulse-photo-observation.test.mjs tests/earth-pulse-repeat-review.test.mjs tests/earth-pulse-waterway-context.test.mjs tests/kaidance-gems-research-continuity.test.mjs tests/kaidance-flight-sentinel-continuity.test.mjs
