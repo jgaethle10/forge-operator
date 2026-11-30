@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {buildJobEstimateReviewPackage} from './delivery-review.mjs';
-import {verifyMaterializedRelease} from '../../shipping/release-station.mjs';
+import {verifyMaterializedRelease} from '../shipping/release-station.mjs';
 test('existing Shipping materializes exact bytes without implying sale, render or delivery',()=>{
  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'microcommerce-shipping-')));
  try{
