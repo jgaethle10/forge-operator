@@ -1,0 +1,78 @@
+{
+  "schema": "evercraft.microcommerce.niche-observations.v1",
+  "classification": "public_source_observations_not_verified_sales_or_demand_volume",
+  "observations": [
+    {
+      "niche_id": "small-engine-parts",
+      "kind": "buyer_problem_report",
+      "url": "https://www.reddit.com/r/smallengines/comments/1u7e6ch/cant_find_carburetor/",
+      "observation": "A repair discussion describes difficulty sourcing a discontinued carburetor. This is an anecdote, not demand volume.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "small-engine-parts",
+      "kind": "buyer_problem_report",
+      "url": "https://www.reddit.com/r/smallengines/comments/1rognlu/no_connecting_rod_available/",
+      "observation": "A separate repair thread describes missing parts for a snowblower. Route any compatibility decision through FindMyPart; no buyer outreach.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "compact-drawer-dividers",
+      "kind": "competing_offer",
+      "url": "https://www.walmart.com/ip/1154619140",
+      "observation": "An expandable six-divider product exists with published dimensions. Retail listing is not wholesale sourcing permission.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "compact-drawer-dividers",
+      "kind": "competing_offer",
+      "url": "https://www.wayfair.com/home/pdp/simplify-adjustable-multi-purpose-drawer-organizer-w002921602.html",
+      "observation": "Listing and review summary indicate adjustability and organization as useful features. No sales count verified.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "woodworking-patterns",
+      "kind": "competing_offer",
+      "url": "https://rusticedgeco.com/products/transformation-vertical-back-print",
+      "observation": "Existing niche woodworking apparel advertises print-on-order fulfillment; no demand or sales quantity verified.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "woodworking-patterns",
+      "kind": "competing_offer",
+      "url": "https://www.threadless.com/shop/%40Hausof1000creations/design/woodworking",
+      "observation": "A different merchant lists woodworking-themed on-demand apparel. Do not copy design or assume sales.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "job-estimate-kit",
+      "kind": "competing_offer",
+      "url": "https://www.getjobber.com/free-tools/estimate-template/contractor/",
+      "observation": "Free contractor estimate templates are available. A paid generic estimate is not differentiated on its own.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "job-estimate-kit",
+      "kind": "competing_offer",
+      "url": "https://www.invoicesimple.com/estimate-template/",
+      "observation": "Free downloadable estimates and mobile builder are offered. Test offline operation, closeout and evidence workflow as differentiators before pricing.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    }
+  ]
+}
