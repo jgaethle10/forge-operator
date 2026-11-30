@@ -21,6 +21,10 @@ data authority.
 - `http-service.mjs` supplies a bounded JSON booking surface plus signed staff
   reservation and audit routes. Health output explicitly states that the
   product is not yet production-ready.
+- `security.mjs` requires an exact configured origin on booking mutations, uses
+  a trusted runtime-supplied client address instead of forwarding headers,
+  separates booking and staff rate buckets, and adds restrictive cache, frame,
+  content-type, referrer and content-security headers.
 - The persistence proof now races two independent Node processes for one space,
   verifies one winner and one sold-out result, creates a mode-0600 SQLite
   snapshot, verifies its digest and successfully reopens the restored copy.
@@ -36,7 +40,7 @@ data authority.
 
 1. Versioned migration runner beyond the initial schema and scheduled encrypted off-host backups.
 2. Identity-provider exchange, secret rotation/revocation and server middleware.
-3. Reverse-proxy hardening, rate limits, CSRF/origin policy and failure-injection proof.
+3. Reverse-proxy deployment proof, distributed rate-limit state and overload testing.
 4. Stripe checkout, verified webhooks, refunds and receipts.
 5. Twilio consent, delivery, STOP/HELP and failure handling.
 6. Two consecutive phone-based end-to-end acceptance runs.
