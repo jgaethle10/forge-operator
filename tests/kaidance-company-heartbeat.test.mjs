@@ -288,3 +288,35 @@ test('owned resident runs event sources in existing private sibling roots; CI an
   assert.equal(seen.length,3);
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
+
+test('MicroCommerce opt-in: real company runner writes bounded proposals, dedupes tick, and never admits paid work',()=>{
+ const base=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'kaidance-microcommerce-proof-')));
+ const out=path.join(base,'kaidance-company-heartbeat'),input=path.join(base,'kaidance-microcommerce');
+ const at=new Date('2026-11-30T04:00:00Z');
+ const evidence={schema:'evercraft.microcommerce.private-input.v1',observed_at:at.toISOString(),candidates:[{
+ id:'synthetic-commission',lane:'affiliate',evidence:[{url:'https://example.com/terms',observedAt:at.toISOString()}],
+ channelEligibility:'documented',assetRights:'documented',fulfillment:'documented',consumerTerms:'documented',
+ unitReceiptCents:500,supplierCostCents:0,shippingCents:0,feesCents:25,refundReserveCents:50,otherVariableCents:0,peakCashCents:0,prepMinutes:10,payoutLagDays:14}]};
+ try{
+  fs.mkdirSync(input,{mode:0o700});fs.writeFileSync(path.join(input,'review-input.json'),JSON.stringify(evidence),{mode:0o600});
+  const disabled=runCompanyHeartbeat({root:'.',outDir:path.join(base,'disabled'),now:at,proveWorlds:false});
+  assert.equal(disabled.report.microcommerce.status,'not_enabled');
+  assert.equal(disabled.queue.candidates.some(x=>x.work_key.startsWith('microcommerce:')),false);
+  const run=now=>runCompanyHeartbeat({root:'.',outDir:out,now,proveWorlds:false,microcommerceEnabled:true});
+  const a=run(at);
+  assert.equal(a.report.microcommerce.reviewable_count,1);assert.equal(a.report.microcommerce_market.candidate_count,11);
+  assert.equal(a.report.microcommerce_niches.niche_count,64);assert.equal(a.report.microcommerce_niche_evidence.observation_count,25);
+  const proposals=x=>x.queue.candidates.filter(c=>c.work_key.startsWith('microcommerce:niche:'));
+  assert.equal(proposals(a).length,8);
+  assert.ok(proposals(a).every(c=>c.execution_authorized===false&&c.dispatch_authorized===false&&c.spend_authorized===false&&c.publication_authorized===false));
+  assert.equal(a.report.microcommerce.actual_revenue_cents,null);assert.equal(a.next_action.execution_performed,false);
+  assert.ok(a.queue.candidates.some(c=>c.work_key==='microcommerce:verify-owner-review-candidates'));
+  assert.equal(run(at).duplicate,true);
+  const b=run(new Date(at.getTime()+300000));
+  assert.equal(proposals(b).length,8);assert.equal(new Set([...proposals(a),...proposals(b)].map(c=>c.work_key)).size,16);
+  assert.equal(b.report.microcommerce_niches.workers_launched,0);
+  const stale=run(new Date(at.getTime()+1200000));
+  assert.equal(stale.report.microcommerce.status,'stale_input');assert.equal(stale.queue.candidates.some(c=>c.work_key==='microcommerce:verify-owner-review-candidates'),false);
+  assert.equal(fs.statSync(path.join(out,'latest.json')).mode&0o777,0o600);
+ }finally{fs.rmSync(base,{recursive:true,force:true})}
+});
