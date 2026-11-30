@@ -144,3 +144,15 @@ test('admission remains a child of existing Systemia Saban Worlds service, never
  assert.match(runner,/runBecomingWorldsContinuity/);
  assert.doesNotMatch(runner,/(setInterval|node-cron|scheduleJob|spawn\(.*becoming)/);
 });
+
+test('the existing Kaidance mission fabric optionally observes Becoming receipts without a new clock',()=>{
+ const manifest=JSON.parse(fs.readFileSync(path.join(ROOT,'systemia/collider/mission-sources.json'),'utf8'));
+ const sources=manifest.sources.filter(s=>s.source_key==='kaidance-becoming-worlds-continuity');
+ assert.equal(sources.length,1);
+ assert.equal(sources[0].required,false);
+ assert.equal(sources[0].stale_after_seconds,900);
+ assert.equal(sources[0].path,'../../artifacts/kaidance-becoming-worlds-continuity/mission-snapshot.json');
+ const frontier=fs.readFileSync(path.join(ROOT,'systemia/organism/kaidance-frontier-cycle.mjs'),'utf8');
+ assert.match(frontier,/source_key: 'kaidance-becoming-worlds-continuity'/);
+ assert.match(frontier,/path: '\.\.\/kaidance-becoming-worlds-continuity\/mission-snapshot\.json'/);
+});
