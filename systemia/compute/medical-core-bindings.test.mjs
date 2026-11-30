@@ -17,6 +17,7 @@ test('existing Core has no medical authority by default; no directories created'
   const result=prepareMedicalCoreBindings({workspaceRoot:f.workspaceRoot});
   assert.equal(result.status,'not_admitted');
   assert.deepEqual(result.env,{});
+  assert.deepEqual(result.missionSources,[]);
   assert.equal(fs.existsSync(path.join(f.workspaceRoot,'.private-medical-discovery')),false);
  }finally{f.cleanup();}
 });
@@ -37,6 +38,15 @@ test('explicit owner intent derives fixed private sibling paths in the current C
   assert.equal(path.basename(medical),'kaidance-medical-discovery');
   assert.equal(path.dirname(company),path.dirname(medical));
   assert.equal(result.env.SYSTEMIA_MEDICAL_DISCOVERY_ENABLED,'true');
+  assert.deepEqual(result.missionSources.map(x=>x.source_key),[
+   'kaidance-company-heartbeat','kaidance-medical-discovery'
+  ]);
+  for(const source of result.missionSources){
+   assert.equal(source.required,false);
+   assert.equal(source.stale_after_seconds,900);
+   assert.ok(source.path.startsWith('.private-medical-discovery/'));
+   assert.ok(source.path.endsWith('/mission-snapshot.json'));
+  }
   for(const dir of [path.dirname(company),company,medical]){
    assert.equal(fs.lstatSync(dir).mode&0o777,0o700);
    assert.equal(fs.lstatSync(dir).uid,process.getuid());
