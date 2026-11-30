@@ -1,0 +1,51 @@
+# Flight Sentinel NextGen | current-mainline shadow preflight
+
+Owner context: the NextGen WSL2 installed evercraft-local-organism.service is active, but installed source revision 12a70de4a149a33ab67169fa4fec2c3f80f87067 has only 25 registered services, and its supervisor has not reported kaidance-company-heartbeat. The source-only Flight Sentinel research kit already passed 74 offline tests in isolated NextGen staging. This is **not** deployment or mission admission.
+
+## Purpose
+
+The systemia/organism/flight-sentinel-nextgen-preflight.sh script verifies the **review branch against the existing installed organism**, produces an owner-private JSON readiness report and runs current Kaidance source-level tests. It never changes installed checkout or service registry, creates a Systemia mission or timer, publishes material, or touches aircraft/ATC/network systems.
+
+**Invoke ONLY from a commit-pinned checkout** of the reviewed integration successor PR #2681. Sample below uses a placeholder because code review updates the commit SHA. Replace with exact GitHub PR head after CI.
+
+~~~bash
+(
+set -Eeuo pipefail
+umask 077
+PIN="REPLACE_WITH_VERIFIED_PR_2681_HEAD_SHA"
+BASE="$HOME/.local/share/evercraft/storage/engineering"
+mkdir -p "$BASE"
+RUN="$(mktemp -d "$BASE/flight-sentinel-mainline.XXXXXXXX")"
+git -C "$RUN" init -q
+timeout 180s git -C "$RUN" fetch --depth=1 --filter=blob:none --no-tags \
+  https://github.com/jgaethle10/forge-operator.git "$PIN"
+test "$(git -C "$RUN" rev-parse FETCH_HEAD)" = "$PIN"
+git -C "$RUN" checkout -q --detach FETCH_HEAD
+bash -n "$RUN/systemia/organism/flight-sentinel-nextgen-preflight.sh"
+bash "$RUN/systemia/organism/flight-sentinel-nextgen-preflight.sh"
+)
+~~~
+
+Expected markers after successful rehearsal:
+
+- CANDIDATE_COMPANY_REGISTRATION_VALID=True and TWO_SOURCE_REVIEW_CANDIDATES=TRUE.
+- NEXTGEN_PREFLIGHT=PASS, LIVE_DEPLOYMENT=NOT_PERFORMED.
+- PRODUCTION_MODIFIED=FALSE, SERVICES_RESTARTED=FALSE, NEW_SCHEDULER_CREATED=FALSE.
+- It is normal for both source statuses to be source_not_in_checkout until reviewed research branches are reconciled.
+- Existing NextGen state may remain INSTALLED_COMPANY_REGISTERED=False and NESTED_COMPANY_SERVICE_ROWS=0. This is a **release hold**, not a reason to create a second heartbeat.
+- Private JSON report is written in the generated NextGen engineering preflight directory, mode 0600. Do not copy unrelated private Systemia state or secrets into PR comments.
+
+## Release boundary
+
+The preflight proves only **source compatibility, isolated tests and runtime inventory**. It does not authorize production upgrade, merge draft PR, create private Systemia mission, or verify work receipt.
+
+Before moving beyond rehearsal:
+
+1. Obtain review and CI on exact current-mainline integration revision and check for conflicts with latest main.
+2. Confirm installed organism source state, active user service, and existing Yard/Systemia supervisor/admission authority. Record backup, installation SHA, and rollback plan without leaking private paths/secrets.
+3. Validate **one** existing 300-second company heartbeat configuration and owner-private output directory, not a second systemd timer. The registry's company row is optional until configured.
+4. Preserve the **complete** existing all-R&D Systemia private export and goal checkpoints. Do not invent Flight Sentinel mission IDs from public PR numbers.
+5. Require an approved release process and three genuinely observed resident heartbeat receipts on installed SHA. Treat unverified source or no completed-work receipt as HOLD.
+6. Keep Flight Sentinel **offline-only**, with no airframe/autopilot/ATC network linkage or automated protection claims.
+
+The existing Kaidance source observer and both Flight Sentinel research PRs remain research/review only.
