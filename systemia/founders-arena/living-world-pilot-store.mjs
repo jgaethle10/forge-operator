@@ -36,7 +36,7 @@ export function openPilot(path,{seed=42}={}){
   const actor=auth(token);requestKey(requestId);
   if(!input||!['join','claim','governor','offer','buy','cancel_offer','build'].includes(input.type))fail('player_command_denied');
   // Construct allowlisted commands; never accept browser-supplied actor or clock.
-  const c=input.type==='join'?{type:'join',expectedRevision:input.expectedRevision,name:input.name}:input.type==='governor'?{type:'governor',expectedRevision:input.expectedRevision,mode:input.mode,duration:input.duration}:input.type==='build'?{type:'build',expectedRevision:input.expectedRevision,q:input.q,r:input.r,facility:input.facility}:input.type==='offer'?{type:'offer',expectedRevision:input.expectedRevision,goods:input.goods,quantity:input.quantity,price:input.price}:['buy','cancel_offer'].includes(input.type)?{type:input.type,expectedRevision:input.expectedRevision,offerId:input.offerId}:{type:'claim',expectedRevision:input.expectedRevision,q:input.q,r:input.r};
+  const c=input.type==='join'?{type:'join',expectedRevision:input.expectedRevision,name:input.name}:input.type==='governor'?{type:'governor',expectedRevision:input.expectedRevision,mode:input.mode,duration:input.duration}:input.type==='build'?{type:'build',expectedRevision:input.expectedRevision,q:input.q,r:input.r,facility:input.facility}:input.type==='offer'?{type:'offer',expectedRevision:input.expectedRevision,goods:input.goods,quantity:input.quantity,price:input.price}:['buy','cancel_offer'].includes(input.type)?{type:input.type,expectedRevision:input.expectedRevision,offerId:input.offerId,...(input.type==='buy'&&input.delivery!==undefined?{delivery:input.delivery}:{})}:{type:'claim',expectedRevision:input.expectedRevision,q:input.q,r:input.r};
   return receipt(actor,requestId,c,()=>{const {w,slot}=read();if(c.type==='buy'){const o=(w.offers||[]).find(x=>x.id===c.offerId&&x.expires>w.tick);if(o&&!db.prepare('SELECT actor FROM invites WHERE actor=? AND revoked=0').get(o.seller))fail('offer_unavailable')}const n=apply(w,c,actor);commit(n,slot);return {revision:n.revision,tick:n.tick}});
  })}
  // Operator-only method. Systemia must establish admission and pass its real slot.
@@ -51,8 +51,9 @@ export function openPilot(path,{seed=42}={}){
   const recent=w.history.slice(-30);
   const claims=recent.flatMap(e=>(e.stewardship||[]).filter(a=>a.civilization===p?.name));
   const founded=recent.filter(e=>e.type==='join').length;
+  const cargo=(w.shipments||[]).filter(s=>s.buyer===actor).length;
   const trades=recent.filter(e=>e.type==='buy'&&(e.actor===actor||e.sellerName===p?.name)).length;
-  const briefing=p?{scope:'recent_retained_events_not_since_last_login',text:p.name+' holds '+Object.values(w.tiles).filter(t=>t.owner===actor).length+' hexes at world tick '+w.tick+'. Treasury: '+p.gold+' gold. Food: '+p.food+'. Timber: '+(p.timber??0)+'. Ore: '+(p.ore??0)+'. Iron: '+(p.iron??0)+'. Recent completed trades: '+trades+'. Recorded governor land claims in the latest '+recent.length+' events: '+claims.length+'. New civilizations in that window: '+founded+'.',narration_voice:'af_bella',audio_available:false}:null;
+  const briefing=p?{scope:'recent_retained_events_not_since_last_login',text:p.name+' holds '+Object.values(w.tiles).filter(t=>t.owner===actor).length+' hexes at world tick '+w.tick+'. Treasury: '+p.gold+' gold. Food: '+p.food+'. Timber: '+(p.timber??0)+'. Ore: '+(p.ore??0)+'. Iron: '+(p.iron??0)+'. Incoming freight shipments: '+cargo+'. Recent recorded purchases and sales: '+trades+'. Recorded governor land claims in the latest '+recent.length+' events: '+claims.length+'. New civilizations in that window: '+founded+'.',narration_voice:'af_bella',audio_available:false}:null;
   return {revision:w.revision,tick:w.tick,civilization:p,briefing}
  }
  return {issueInvite,revoke,command,advanceAdmittedSlot,inspect,player,close:()=>db.close()};
