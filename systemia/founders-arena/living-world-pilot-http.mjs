@@ -2,6 +2,7 @@
 // No public ingress, no clock/admin HTTP routes, no background scheduler.
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
+import {districtScene} from './district-scene.mjs';
 const MAX_BODY=4096;
 const errors=new Set(['invalid_plot','plot_occupied','road_site_unavailable','town_site_unavailable','town_network_required','construction_capacity','founding_site_unavailable','fixed_earth_geography','civic_charter_required','charter_already_adopted','civic_site_unavailable','space_research_complete','space_technology_required','ark_already_launched','insufficient_population','expedition_site_unavailable','settlement_spacing','expedition_capacity','frontier_port_required','radius_limit','port_site_unavailable','invalid_delivery','freight_capacity','freight_route_unavailable','rail_site_unavailable','rail_disconnected','facility_site_unavailable','invalid_facility','facility_terrain','invalid_offer','offer_capacity','insufficient_goods','offer_unavailable','offer_authority_required','self_trade_denied','resource_capacity','invalid_governor','invalid_governor_duration','invalid_token','unauthorized','invalid_request_id','player_command_denied','request_id_conflict','revision_conflict','already_joined','world_capacity','invalid_name','name_taken','frontier_full','not_joined','action_already_used','invalid_coordinates','tile_unavailable','not_adjacent','insufficient_gold','pilot_revision_limit']);
 const conflicts=new Set(['freight_capacity','freight_route_unavailable','offer_unavailable','resource_capacity','offer_capacity','request_id_conflict','revision_conflict','already_joined','name_taken','tile_unavailable','action_already_used','frontier_full','world_capacity','pilot_revision_limit']);
@@ -24,7 +25,8 @@ export async function startLivingWorldPilot(store,{port=0,regionalEvidence=null}
    if(req.method==='GET'&&req.url==='/api/readiness')return send(res,200,{scenario:store.inspect().geography?.id||'fictional',regionalTerrain:regionalEvidence?.summary||{status:'not_configured'},researchAtlas:'read_only',clock:'owner_admitted_company_slot',space:'abstract_habitat',productionDeployment:false});
    if(req.method==='GET'&&req.url==='/terrain'&&!regionalEvidence)return send(res,404,{error:'regional_evidence_not_configured'});
    if(req.method==='GET'&&(req.url==='/'||req.url==='/atlas'||req.url==='/terrain')){
-    const html=req.url==='/terrain'?regionalEvidence.html:await readFile(new URL(req.url==='/atlas'?'./research-atlas.html':'./living-world-pilot.html',import.meta.url));
+    let html=req.url==='/terrain'?regionalEvidence.html:await readFile(new URL(req.url==='/atlas'?'./research-atlas.html':'./living-world-pilot.html',import.meta.url),'utf8');
+    if(req.url==='/')html=html.replace('/* DISTRICT_SCENE_SOURCE */',()=>districtScene.toString());
     res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",'x-content-type-options':'nosniff','referrer-policy':'no-referrer'});return res.end(html);
    }
    if(req.method==='GET'&&req.url==='/api/world')return send(res,200,store.inspect());
