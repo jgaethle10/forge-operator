@@ -12,6 +12,7 @@ import { createNodeAttestation } from './device-identity.mjs';
 import { COMPLETION_WORKLOAD, validCompletionNonce, signContentHashCompletion } from './signed-content-hash-completion.mjs';
 import { SystemiaCoreResidentSupervisor } from '../core/resident-supervisor.mjs';
 import { resolveLeilandCoreBindings } from '../leiland/core-admission.mjs';
+import { prepareMedicalCoreBindings } from './medical-core-bindings.mjs';
 import { runRegisteredAssignment } from '../saban/registered-worker.mjs';
 import { startChumPublicOrigin } from '../chum/public-origin-runtime.mjs';
 import { startOutboundCapacityBroker } from '../network/outbound-capacity-broker.mjs';
@@ -2860,6 +2861,16 @@ export async function startEvercraftComputeNode({
           const publisherLedger = path.join(workspaceRoot, 'mission-publisher', 'ledger.json');
           const missionSourcesConfig = path.join(workspaceRoot, 'mission-sources.json');
           fs.mkdirSync(workspaceRoot, { recursive: true, mode: 0o750 });
+          // The private medical binding is granted only from an explicit
+          // owner-supplied Core admission, never inherited from a host env.
+          let medicalCoreBindings;
+          try {
+            medicalCoreBindings = prepareMedicalCoreBindings({
+              admission:body.input?.medical_discovery,workspaceRoot
+            });
+          } catch (error) {
+            return send(res,422,{error:'medical_core_private_admission_held'});
+          }
           atomicJson(missionSourcesConfig, {
             schema: 'evercraft.kaidance.mission-fabric-config.v1',
             sources: [
@@ -3062,6 +3073,7 @@ export async function startEvercraftComputeNode({
             RAVEN_INFERENCE_GATEWAY_PORT: ravenInference.configured ? '4322' : '',
             RAVEN_OLLAMA_ORIGIN: ravenInference.ollama_origin,
             ...leilandEnv,
+            ...medicalCoreBindings.env,
           };
 
           if (serviceEnv.EVERCRAFT_CLIP_EPS_INGRESS_URL) {
