@@ -30,31 +30,35 @@ export function readHostedOfferRegistry(file='public/mesh/checkout-ready/verifie
     stripe_price_id:x.stripe_price_id,stripe_product_id:x.stripe_product_id,amount_cents:x.amount_cents}));
 }
 
-export function evaluateHostedSettlement({accountId,approvedAccountId,offer,session,lineItems,intent,charge}={}){
+export function evaluateHostedSettlement(input={}){
+  return evaluateExactHostedSettlement(input,input.offer?.amount_cents);
+}
+
+function evaluateExactHostedSettlement({accountId,approvedAccountId,offer,session,lineItems,intent,charge}={},grossCents){
   if(!id(accountId,'acct_')||accountId!==approvedAccountId)return held('merchant_account_not_approved');
   if(!offer||!id(offer.payment_link_id,'plink_'))return held('offer_not_in_exact_catalog');
   if(!session||!id(session.id,'cs_live_')||session.livemode!==true||session.mode!=='payment'||
     ref(session.payment_link)!==offer.payment_link_id||session.status!=='complete'||
     session.payment_status!=='paid'||session.currency!=='usd'||
     session.amount_subtotal!==offer.amount_cents||
-    session.amount_total!==offer.amount_cents)
+    session.amount_total!==grossCents)
     return held('hosted_checkout_identity_or_paid_state_mismatch');
   if(!lineItems||lineItems.has_more!==false||!Array.isArray(lineItems.data)||lineItems.data.length!==1)
     return held('checkout_line_items_not_exactly_one');
   const item=lineItems.data[0],price=item?.price;
   if(ref(price)!==offer.stripe_price_id||ref(price?.product)!==offer.stripe_product_id||
     price?.unit_amount!==offer.amount_cents||price?.currency!=='usd'||
-    item.quantity!==1||item.amount_total!==offer.amount_cents||item.amount_subtotal!==offer.amount_cents)
+    item.quantity!==1||item.amount_total!==grossCents||item.amount_subtotal!==offer.amount_cents)
     return held('checkout_price_product_or_quantity_mismatch');
   const intentId=ref(session.payment_intent);
   if(!id(intentId,'pi_')||!intent||intent.id!==intentId||intent.livemode!==true||
     intent.status!=='succeeded'||intent.currency!=='usd'||
-    intent.amount_received!==offer.amount_cents||intent.amount!==offer.amount_cents)
+    intent.amount_received!==grossCents||intent.amount!==grossCents)
     return held('payment_intent_unconfirmed');
   const chargeId=ref(intent.latest_charge);
   if(!id(chargeId,'ch_')||!charge||charge.id!==chargeId||ref(charge.payment_intent)!==intentId||
     charge.livemode!==true||charge.paid!==true||charge.captured!==true||
-    charge.status!=='succeeded'||charge.currency!=='usd'||charge.amount!==offer.amount_cents)
+    charge.status!=='succeeded'||charge.currency!=='usd'||charge.amount!==grossCents)
     return held('charge_not_verified');
   const reversed=charge.disputed===true||charge.refunded===true||
     (Number.isSafeInteger(charge.amount_refunded)&&charge.amount_refunded>0);
@@ -83,6 +87,43 @@ export function evaluateHostedSettlement({accountId,approvedAccountId,offer,sess
     entitlement_issued:false,
     reversible:true
   };
+}
+
+/**
+ * Offline exact-SKU tax-exclusive digital order inspection. No registry entry,
+ * provider call, journal row, entitlement, or fulfillment authorization.
+ * Inputs must come from the same authenticated provider read boundary as the
+ * existing evaluator. The caller must independently approve the offer binding.
+ * The result is deliberately NOT a hosted-provider-order.v1 journal record.
+ */
+export function inspectTaxExclusiveDigitalOrder(input={}){
+  const {offer,session,lineItems,charge}=input;
+  const deny={schema:'evercraft.payments.tax-exclusive-digital-review.v1',
+    fulfillment_authorized:false,journal_write_authorized:false,payout_verified:false,
+    actual_revenue_cents:null};
+  const hold=reason=>({...deny,status:'held',reason});
+  if(offer?.key!=='field-tools-bundle'||offer.tax_behavior!=='exclusive'||
+    !id(offer.stripe_product_id,'prod_')||!id(offer.stripe_price_id,'price_')||
+    !id(offer.payment_link_id,'plink_')||
+    !Number.isSafeInteger(offer.amount_cents)||offer.amount_cents<=0)
+    return hold('exact_tax_exclusive_offer_required');
+  const td=session?.total_details,tax=td?.amount_tax;
+  if(session?.automatic_tax?.enabled!==true||session.automatic_tax.status!=='complete'||
+    !Number.isSafeInteger(tax)||tax<0||td.amount_discount!==0||td.amount_shipping!==0)
+    return hold('tax_or_adjustment_evidence_unconfirmed');
+  const gross=offer.amount_cents+tax;
+  if(!Number.isSafeInteger(gross))return hold('gross_amount_invalid');
+  const item=lineItems?.data?.[0];
+  if(item?.price?.tax_behavior!=='exclusive'||item.amount_tax!==tax||item.amount_discount!==0)
+    return hold('line_tax_evidence_mismatch');
+  if(typeof charge?.refunded!=='boolean'||typeof charge?.disputed!=='boolean'||
+    !Number.isSafeInteger(charge.amount_refunded)||charge.amount_refunded<0||charge.amount_refunded>gross)
+    return hold('reversal_state_unconfirmed');
+  const result=evaluateExactHostedSettlement(input,gross);
+  if(result.state==='held')return hold(result.reason);
+  return {...deny,status:result.state==='reversal_review_hold'?'reversal_review_required':'paid_evidence_review_only',
+    offer_key:offer.key,order_key:result.order_key,subtotal_cents:offer.amount_cents,tax_cents:tax,
+    charged_total_cents:gross,refunded_cents:charge.amount_refunded,currency:'usd'};
 }
 
 /** Single-node journal. Explicit file lock avoids simultaneous writers. */
