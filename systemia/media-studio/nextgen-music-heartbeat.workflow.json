@@ -1,0 +1,38 @@
+{
+  "schema": "evercraft.systemia.workflow-manifest.v1",
+  "workflow_key": "kaidance-music-nextgen-review",
+  "mission_key": "evercraft-music-sound-fallen-nextgen-2026-11",
+  "runtime": "existing-systemia-core-resident-supervisor-nextgen",
+  "cadence_seconds": 300,
+  "material_change_only": true,
+  "entrypoint": "systemia/media-studio/nextgen-music-heartbeat.mjs",
+  "proof": "tests/nextgen-music-heartbeat.test.mjs",
+  "authority": {
+    "company_heartbeat_owner": "penguin-existing-kaidance-company-heartbeat",
+    "execution_authorized": false,
+    "production_mutation": false,
+    "automatic_code_changes": false,
+    "automatic_audio_render": false,
+    "automatic_publishing": false,
+    "new_scheduler": false,
+    "remote_access": false
+  },
+  "inputs": {
+    "company_heartbeat_receipt": "SYSTEMIA_MUSIC_COMPANY_HEARTBEAT_FILE",
+    "v16_quality_receipt": "SYSTEMIA_MUSIC_V16_QA_FILE",
+    "nextgen_private_audio_directory_optional": "SYSTEMIA_MUSIC_V16_AUDIO_DIR"
+  },
+  "outputs": {
+    "status": "SYSTEMIA_MUSIC_NEXTGEN_OUT_DIR/latest.json",
+    "queue": "SYSTEMIA_MUSIC_NEXTGEN_OUT_DIR/queue.json",
+    "state": "SYSTEMIA_MUSIC_NEXTGEN_OUT_DIR/state.json"
+  },
+  "limits": {
+    "max_source_json_bytes": 1048576,
+    "max_audio_bytes_per_changed_snapshot": 180000000,
+    "max_instrument_wavs": 11,
+    "raw_audio_regeneration": false,
+    "max_work_actions": 4,
+    "external_api_calls": 0
+  }
+}
