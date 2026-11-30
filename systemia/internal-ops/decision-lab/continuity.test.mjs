@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {proveDecisionLab} from './source-proof.mjs';
+import {runInternalOpsContinuity} from './continuity.mjs';
+const root=fileURLToPath(new URL('../../../',import.meta.url));
+const base=path.join(root,'systemia/internal-ops/decision-lab');
+const html=fs.readFileSync(path.join(base,'index.html'),'utf8');
+const at=new Date('2026-11-29T20:00:00Z');
+test('exact shipped source: six simulator proofs',()=>assert.equal(proveDecisionLab(html).checks.length,6));
+test('existing tick dedupe, proof cadence, persistent memory and bounded AI',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'internal-ops-proof-'));
+ try{
+  const outDir=path.join(dir,'kaidance-company-heartbeat');
+  const calls=[];
+  const advice='Check demand and recurring expenses.';
+  const spawn=(cmd,args,opts)=>{
+   calls.push({script:path.basename(args[0]),timeout:opts.timeout});
+   const data=args[0].endsWith('source-proof.mjs')?proveDecisionLab(html):{
+    schema:'evercraft.systemia.internal-ops.local-review.v1',synthetic_only:true,provider:'llama.cpp',model:'synthetic-test-model',
+    advice,advice_sha256:createHash('sha256').update(advice).digest('hex'),receipt:'sha256:'+'a'.repeat(64)};
+   return {status:0,stdout:JSON.stringify(data)};
+  };
+  const args={root,outDir,now:at,spawn};
+  assert.equal(runInternalOpsContinuity(args).state,'not_admitted');
+  assert.equal(fs.existsSync(outDir),false);
+  const first=runInternalOpsContinuity({...args,enabled:true,allowAI:true});
+  assert.equal(first.simulator_status,'passed');assert.equal(first.ai_status,'completed');
+  assert.equal(first.memory_records,1);assert.equal(calls.length,2);
+  assert.equal(runInternalOpsContinuity({...args,enabled:true,allowAI:true}).state,'duplicate_tick');
+  assert.equal(calls.length,2);
+  const second=runInternalOpsContinuity({...args,enabled:true,allowAI:true,now:new Date(+at+300000)});
+  assert.equal(second.memory_records,2);assert.equal(second.simulator_proof_this_tick,false);assert.equal(calls.length,2);
+  const third=runInternalOpsContinuity({...args,enabled:true,allowAI:true,now:new Date(+at+3600000)});
+  assert.equal(third.memory_records,3);assert.equal(calls.length,4);
+  assert.equal(runInternalOpsContinuity({...args,enabled:true,allowAI:true}).state,'held');
+  const memory=path.join(outDir,'internal-ops','memory.json');
+  assert.equal(fs.statSync(memory).mode&0o777,0o600);
+  assert.equal(JSON.parse(fs.readFileSync(memory,'utf8')).ai.advice,advice);
+  assert.equal(JSON.stringify(third).includes(advice),false);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+test('AI disabled and source failure hold without inference',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'internal-ops-held-'));
+ try{
+  let calls=0;
+  const outDir=path.join(dir,'kaidance-company-heartbeat');
+  const r=runInternalOpsContinuity({root,outDir,now:at,enabled:true,allowAI:true,spawn:()=>{calls++;return {status:1}}});
+  assert.equal(r.simulator_status,'held');assert.equal(r.ai_status,'held_simulator_proof');assert.equal(calls,1);
+  const next=runInternalOpsContinuity({root,outDir,now:new Date(+at+300000),enabled:true,allowAI:false,spawn:()=>{throw Error('unexpected')}});
+  assert.equal(next.ai_status,'not_admitted');
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
