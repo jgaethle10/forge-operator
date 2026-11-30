@@ -16,6 +16,7 @@ import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mj
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
 import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
 import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
+import {reviewKaidanceExternalSkills} from './kaidance-external-skill-intake.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
@@ -409,6 +410,9 @@ export function runCompanyHeartbeat({
  }:{state:aircore?.held?'held':'not_executed',reason:aircore?.reason||null,
   physical_prototype_built:false,worker_dispatched:false};
  const researchContinuity=runPrivateResearchContinuity({enabled:rdContinuityEnabled,root:repo,outDir:out,now});
+ // Review the fixed, quarantined source catalog on this EXISTING 300-second clock.
+ // No third-party fetch, skill execution, install, admission or outreach.
+ const externalSkills=reviewKaidanceExternalSkills({root:repo,now});
  // Source presence is not a research receipt or private Systemia admission.
  const earthPulse=inspectEarthPulseSource({root:repo});
  // Research stays on the existing company tick; an issue reference is never a
@@ -424,7 +428,8 @@ export function runCompanyHeartbeat({
    external_work_performed:false,source_regions:['United Kingdom','United States'],
    any_buyer_contact:false,any_sponsor_commitment:false};
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
-  research_continuity:researchContinuity,gems_research:gemsResearch,earth_pulse:earthPulse,
+  research_continuity:researchContinuity,external_skill_intake:externalSkills,
+  gems_research:gemsResearch,earth_pulse:earthPulse,
   global_opportunities:global,network_development:network,
   learning_community:learningSummary,aircore_development:aircoreSummary};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
@@ -477,6 +482,7 @@ export function runCompanyHeartbeat({
    })),
    ...gemsResearch.review_candidates,
    earthPulseReviewCandidate(earthPulse),
+   ...externalSkills.review_candidates.map(row=>({...row,dispatch_authorized:false})),
    ...report.company_portfolio.products_not_yet_named.slice(0,12).map(key=>({
     work_key:'product:'+key+':adapter-admission',lane_key:null,priority:3,
     action:'bind_existing_systemia_capability_or_admit_bounded_new_adapter',authority:'source_review_required'
@@ -485,7 +491,8 @@ export function runCompanyHeartbeat({
   no_remote_work_dispatched:true,no_code_changes_made:true};
  const snapshot={...planned.snapshot,
   counts:{...planned.snapshot.counts,
-   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+(network.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0),
+   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+(network.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0)+
+    externalSkills.candidate_count+externalSkills.technology_candidate_count,
    changed:planned.snapshot.counts.changed+(global.newly_seen||0)+(network.newly_seen||0)+(aircore?.report?.newly_seen||0),
    held:planned.snapshot.counts.held+aiw.review_candidates.length+global.review_candidates.length+network.review_candidates.length+(learning?.report?.counts?.failed||0)+
     (aircore?.held||['source_proof_failed','missing_source_hold'].includes(aircore?.report?.source_status)?1:0)},
@@ -501,7 +508,9 @@ export function runCompanyHeartbeat({
     ...(global.status==='verified_source_receipt'?[
       'source:registry/kaidance-global-opportunity-sources.v1.json',global.receipt_hash]:[]),
     ...(network.status==='verified_receipt'?[
-      'source:registry/kaidance-network-development.v1.json',network.decision_ref]:[])
+      'source:registry/kaidance-network-development.v1.json',network.decision_ref]:[]),
+    ...(externalSkills.source_fingerprint?[
+      'source:systemia/saban/external-skill-candidates.json',externalSkills.source_fingerprint]:[])
   ].slice(0,30)};
  fs.mkdirSync(out,{recursive:true,mode:0o700});
  // Commit the cycle watermark LAST. An interrupted write must be retryable
@@ -598,6 +607,10 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    learning_community_state:result.report?.learning_community?.state||null,
    learning_source_proofs_run:result.report?.learning_community?.source_proofs_run||0,
    aircore_source_status:result.report?.aircore_development?.source_status||null,
+   external_skill_intake_status:result.report?.external_skill_intake?.status||null,
+   external_skills_quarantined:result.report?.external_skill_intake?.quarantined||0,
+   external_technologies_quarantined:result.report?.external_skill_intake?.technology_quarantined||0,
+   external_skills_installed:0,
    gems_research_source_status:result.report?.gems_research?.status||null,
    gems_scientific_validation_verified:false,gems_capture_retried:false,
    aircore_verified_cadr_cfm:null,aircore_prototype_built:false,
