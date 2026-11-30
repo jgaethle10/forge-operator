@@ -55,6 +55,8 @@ jobs:
         run: npx playwright install chromium
       - name: Browser scene, movement, editing, reload, mobile layout
         run: node scripts/probe-evercraft-worlds-browser.mjs && node scripts/probe-worlds-heritage-browser.mjs && node scripts/probe-hidden-world-browser.mjs && node scripts/probe-worlds-wayfinder-browser.mjs
+      - name: Founders terrain actual pixel and fallback checks
+        run: node scripts/probe-founders-terrain-browser.mjs
       - name: Preserve screenshots and measurement receipt
         uses: actions/upload-artifact@v4
         if: always()
