@@ -302,6 +302,7 @@ test('fresh exact buyer-direct public RFPs reach existing Events review queue an
   assert.equal(candidates.length,3);
   assert(candidates.every(x=>x.source_region==='United States'&&x.outreach_authorized===false&&x.dispatch_authorized===false&&x.prior_outreach_history_checked===false));
   assert.equal(result.next_action.candidates.filter(x=>x.lane_key==='events').length,3);
+  assert(result.next_action.candidates.filter(x=>x.lane_key==='events').every(x=>x.plan_and_design_review_required===true&&x.release_review_state==='not_reviewed'&&x.external_release_authorized===false));
   assert.equal(result.next_action.customer_contacts,0);
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });

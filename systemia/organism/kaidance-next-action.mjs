@@ -309,9 +309,11 @@ export function planKaidanceNextAction({
    }catch{return false}
   })())||[];
  for(const candidate of eventCandidates.slice(0,4)){
-  choices.push(action(3,candidate.work_key,'events',
+  choices.push({...action(3,candidate.work_key,'events',
    'check_original_event_tender_and_eligibility_before_founder_approved_pitch',
-   'company',candidate.evidence_ref,'founder_review_required'));
+   'company',candidate.evidence_ref,'founder_review_required'),
+   plan_and_design_review_required:true,release_review_state:'not_reviewed',
+   external_release_authorized:false});
  }
  const unbound=companyQueue.candidates?.filter(x=>
   x?.action==='bind_existing_systemia_capability_or_admit_bounded_new_adapter'&&
