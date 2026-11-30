@@ -6,8 +6,10 @@ import os from 'node:os';
 import path from 'node:path';
 import {
  MEDICAL_SOURCE_REFRESH_MS,MEDICAL_RETRY_MS,decideMedicalRefresh,
- validateMedicalNextgenPaths,validateMedicalResidentState,runMedicalNextgenPulse
+ validateMedicalNextgenPaths,validateMedicalResidentState,verifyMedicalHistoryHandoff,
+ refreshMedicalResearchSources,runMedicalNextgenPulse
 } from './kaidance-medical-nextgen-cycle.mjs';
+import {updateRegistryObservationLedger} from './medical-registry-observation-ledger.mjs';
 
 const start=new Date('2026-11-29T23:00:00.000Z');
 const tick=d=>Math.floor(d.getTime()/300000);
@@ -171,5 +173,46 @@ test('bounded source reporting never turns a model result into publication autho
   assert.equal(report.clip_publications,0);
   assert.equal(report.journal_publications,0);
   assert.equal(report.source_states,null);
+ }finally{f.cleanup();}
+});
+
+test('NextGen live source refresh refuses to reset either v1-v9 evidence ledger',async()=>{
+ const f=fixture();let network=0;
+ try{
+  fs.mkdirSync(f.medicalOutDir,{mode:0o700});
+  const pre=verifyMedicalHistoryHandoff(f.medicalOutDir);
+  assert.equal(pre.status,'existing_research_history_handoff_required');
+  assert.equal(pre.family,'triage');
+  await assert.rejects(
+   ()=>refreshMedicalResearchSources({root:f.medicalOutDir,now:start,fetcher:async()=>{
+     network++;throw Error('network_must_remain_off_before_handoff');
+   }}),
+   /existing_research_history_handoff_required/
+  );
+  assert.equal(network,0);
+  const triageDir=path.join(f.medicalOutDir,'medical-evidence-triage');
+  fs.mkdirSync(triageDir,{mode:0o700});
+  fs.writeFileSync(path.join(triageDir,'state.json'),
+   JSON.stringify({schema:'evercraft.medical.evidence-triage-state.v1',records:[]}),{mode:0o600});
+  assert.equal(verifyMedicalHistoryHandoff(f.medicalOutDir).family,'registry');
+  const historyDir=path.join(f.medicalOutDir,'medical-registered-trials','history');
+  fs.mkdirSync(historyDir,{recursive:true,mode:0o700});
+  const state=updateRegistryObservationLedger({now:start,registry:{
+   source_status:'source_bound',receipt_hash:hash,
+   checks:[{nct_id:'NCT00000001',check_status:'registry_identifier_confirmed',
+    record:{nct_id:'NCT00000001',
+      metadata_identity:'NCT_identifier_matches_registry_record',
+      protocol_outcomes_status:'observed_current_registry',
+      protocol_primary_outcomes:[{measure:'Original trial endpoint'}],
+      protocol_secondary_outcomes:[],overall_status:'COMPLETED',
+      registry_results_posted:false,last_update_posted:'2026-11-29'}}]
+  }}).state;
+  const file=path.join(historyDir,'state.json');
+  fs.writeFileSync(file,JSON.stringify(state),{mode:0o600});
+  assert.equal(verifyMedicalHistoryHandoff(f.medicalOutDir).status,'research_history_handoff_verified');
+  const tampered=structuredClone(state);
+  tampered.records[0].last_snapshot.primary_outcomes[0].measure='Altered historical claim';
+  fs.writeFileSync(file,JSON.stringify(tampered),{mode:0o600});
+  assert.equal(verifyMedicalHistoryHandoff(f.medicalOutDir).status,'invalid_registry_handoff_hold');
  }finally{f.cleanup();}
 });
