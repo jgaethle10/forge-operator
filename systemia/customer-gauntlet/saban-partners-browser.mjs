@@ -9,10 +9,11 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 
 const publicUrl='https://jgaethle10.github.io/forge-operator/partners/';
-const frontendDir=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../public/partners');
+const frontendDir=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../../public');
 const local=http.createServer((req,res)=>{
- const allowed={'/':'index.html','/index.html':'index.html','/app.mjs':'app.mjs',
-  '/terms.html':'terms.html','/mark.svg':'mark.svg','/social-card.svg':'social-card.svg'};
+ const allowed={'/partners/':'partners/index.html','/partners/index.html':'partners/index.html','/partners/app.mjs':'partners/app.mjs',
+  '/partners/terms.html':'partners/terms.html','/partners/mark.svg':'partners/mark.svg','/partners/social-card.svg':'partners/social-card.svg',
+  '/opportunity-directory/':'opportunity-directory/index.html','/opportunity-directory/interest-context.mjs':'opportunity-directory/interest-context.mjs'};
  const file=allowed[new URL(req.url,'http://local').pathname];
  if(!file||!['GET','HEAD'].includes(req.method)){res.writeHead(404);return res.end()}
  const target=path.join(frontendDir,file);
@@ -22,7 +23,7 @@ const local=http.createServer((req,res)=>{
  res.end(req.method==='HEAD'?null:bytes);
 });
 await new Promise(resolve=>local.listen(0,'127.0.0.1',resolve));
-const url='http://127.0.0.1:'+local.address().port+'/';
+const url='http://127.0.0.1:'+local.address().port+'/partners/';
 const targetDir=path.resolve('artifacts/saban/partners-browser');
 fs.mkdirSync(targetDir,{recursive:true});
 const scenarios=[
@@ -31,6 +32,9 @@ const scenarios=[
  {name:'mobile-offline',viewport:{width:390,height:844},mode:'offline',mobile:true},
  {name:'desktop-rejected',viewport:{width:1365,height:850},mode:'rejected'},
  {name:'mobile-duplicate',viewport:{width:375,height:812},mode:'duplicate',mobile:true},
+ {name:'directory-mobile-received',viewport:{width:390,height:844},mode:'received',mobile:true,directory:true},
+ {name:'directory-desktop-legacy-fallback',viewport:{width:1365,height:850},mode:'offline',directory:true,legacy:true},
+ {name:'directory-missing-context-receipt',viewport:{width:390,height:844},mode:'rejected',directory:true,missingContext:true},
 ];
 const receipt={schema:'evercraft.saban.partners-browser-gauntlet.v1',
  verified_at:new Date().toISOString(),
@@ -50,7 +54,7 @@ try{
 function digest(p){return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex')}
 try{
  for(const scenario of scenarios){
-  const errors=[];
+  const errors=[];let postedContext=null;
   const context=await browser.newContext({viewport:scenario.viewport,
     isMobile:Boolean(scenario.mobile),hasTouch:Boolean(scenario.mobile),
     deviceScaleFactor:1,acceptDownloads:false,serviceWorkers:'block'});
@@ -66,24 +70,36 @@ try{
     return route.fulfill({status:200,contentType:'application/json',
      headers:{'access-control-allow-origin':'*'},
      body:JSON.stringify({schema:'evercraft.partners.intake-readiness.v1',
-      intake_available:scenario.mode!=='offline'})});
+      intake_available:scenario.legacy||scenario.mode!=='offline',opportunity_context_v1:!scenario.legacy})});
    }
    if(request.method()==='POST'&&request.url().endsWith('/inquiry')){
-    if(scenario.mode==='rejected')return route.fulfill({status:503,contentType:'application/json',
+    postedContext=request.postDataJSON()?.opportunity_context||null;
+    if(scenario.mode==='rejected'&&!scenario.missingContext)return route.fulfill({status:503,contentType:'application/json',
       headers:{'access-control-allow-origin':'*'},
       body:JSON.stringify({ok:false,error:'intake_unavailable'})});
     return route.fulfill({status:scenario.mode==='duplicate'?200:201,
      contentType:'application/json',headers:{'access-control-allow-origin':'*'},
      body:JSON.stringify({ok:true,received:true,reference:'EVP-AABBCCDDEEFF001122334455',
-      duplicate:scenario.mode==='duplicate'})});
+      duplicate:scenario.mode==='duplicate',opportunity_context_recorded:!scenario.missingContext})});
    }
    return route.abort();
   });
   let status=0,overflow=false,caption='',shot='';
   try{
-   const response=await page.goto(url,{waitUntil:'domcontentloaded',timeout:35000});
+   const response=await page.goto(scenario.directory?new URL('../opportunity-directory/',url).href:url,{waitUntil:'domcontentloaded',timeout:35000});
    status=response?.status()||0;
    if(status!==200)throw Error('public page returned '+status);
+   if(scenario.directory){
+    await page.locator('#query').fill('FindMyPart');
+    const card=page.locator('article').filter({has:page.getByRole('heading',{name:'FindMyPart',exact:true})});
+    await card.getByRole('button').click();
+    await page.locator('#role').selectOption({label:'Sales or referrals'});
+    if(await page.evaluate(()=>document.documentElement.scrollWidth>window.innerWidth+3))throw Error('directory horizontal overflow');
+    await page.screenshot({path:path.join(targetDir,scenario.name+'-directory.png'),fullPage:true,animations:'disabled'});
+    await page.locator('#partner-link').click();
+    await page.waitForURL('**/partners/#interest=*');
+    if(!/product:findmypart/.test(await page.locator('#opportunity-interest-review').innerText()))throw Error('selection lost');
+   }
    await page.waitForSelector('#partner-application button:not([disabled])',{timeout:12000});
    await page.locator('#full-name').fill('Synthetic Browser Applicant');
    await page.locator('#email').fill('synthetic@example.test');
@@ -93,12 +109,14 @@ try{
    if(scenario.mode==='offline'){
     caption=await page.locator('#send-note').innerText();
     if(!/email/i.test(caption)||!/Send/i.test(caption))throw Error('offline fallback not clearly stated');
+    if(postedContext)throw Error('offline application unexpectedly posted');
     if(!/Prepare my application email/.test(await page.locator('button[type=submit]').innerText()))
       throw Error('offline submit mislabeled');
    }else{
     await page.locator('button[type=submit]').click();
     await page.waitForFunction(()=>/received|could not confirm/.test(document.querySelector('#send-note')?.textContent||''),{timeout:12000});
     caption=await page.locator('#send-note').innerText();
+    if(scenario.directory&&(!postedContext||postedContext.ids?.[0]!=='product:findmypart'))throw Error('context missing from submitted payload');
     if(scenario.mode==='rejected'){
      if(!/could not confirm/i.test(caption))throw Error('failure falsely acknowledged');
      if(!await page.locator('#partner-application').isVisible())throw Error('lost application inputs after failure');

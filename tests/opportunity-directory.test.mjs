@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {DIRECTORY_IDS,validateOpportunityContext,makePartnerLink,parsePartnerFragment} from '../public/opportunity-directory/interest-context.mjs';
+import {validatePartnerApplication} from '../systemia/mcp/partners-public-inquiry.mjs';
+const load=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const good={schema:'evercraft.opportunity-interest.v1',role:'Sales or referrals',ids:['product:findmypart']};
+const base={name:'Synthetic Tester',email:'test@example.invalid',audience:'Repair shops & trades',region:'US',profile:'',request_id:'5a461bcd-51d5-4db3-9dc8-5bb8f48176de',consent:true};
+test('directory and allowlist match, no held or investment entries',()=>{
+ const rows=JSON.parse(load('public/opportunity-directory/index.html').match(/const rows=(.*);\nfunction filterRows/)[1]);
+ assert.equal(rows.length,86); assert.deepEqual(rows.map(x=>x.id),DIRECTORY_IDS);
+ assert.equal(new Set(DIRECTORY_IDS).size,86);assert.equal(new Set(rows.map(x=>x.name)).size,86);
+ assert.ok(!DIRECTORY_IDS.some(id=>/aliev|rivet|income-war-map|deck-capital-fit|daytrade/i.test(id)));
+});
+test('selection handoff round trip uses fragment and public ids only',()=>{const link=makePartnerLink(good.ids,good.role);assert.ok(link.startsWith('../partners/#interest='));assert.deepEqual(parsePartnerFragment(link.slice(link.indexOf('#'))),good);});
+test('reject unknown ids, invalid roles, duplicate ids, oversized and malformed selections',()=>{
+ for(const value of [{...good,ids:['secret:private']},{...good,role:'Potential customer'},{...good,ids:[good.ids[0],good.ids[0]]},{...good,ids:DIRECTORY_IDS.slice(0,13)},{...good,ids:[]},null])assert.equal(validateOpportunityContext(value),null);
+ assert.equal(parsePartnerFragment('#interest=%ZZ'),null);assert.equal(makePartnerLink(good.ids,'Potential customer'),null);
+});
+test('existing intake validates and preserves optional context and legacy payloads',()=>{
+ assert.deepEqual(validatePartnerApplication({...base,opportunity_context:good}).value.opportunity_context,good);
+ assert.ok(!('opportunity_context' in validatePartnerApplication(base).value));
+ assert.equal(validatePartnerApplication({...base,opportunity_context:{...good,ids:['secret:private']}}).error,'invalid_opportunity_context');
+ assert.equal(validatePartnerApplication({...base,opportunity_context:good,consent:false}).error,'consent_required');
+});
+test('client fails closed unless context support and receipt are confirmed',()=>{const app=load('public/partners/app.mjs');assert.match(app,/data\.opportunity_context_v1===true/);assert.match(app,/data\.opportunity_context_recorded!==true/);assert.match(app,/Directory interests:/);assert.match(app,/form\.reportValidity\(\)/);});
+test('server compares context on both replay paths and keeps alert reference-only',()=>{const backend=load('systemia/mcp/partners-public-inquiry.mjs');assert.match(backend,/JSON\.stringify\(prior\.opportunity_context\)!==JSON\.stringify\(checked\.value\.opportunity_context\)/);assert.match(backend,/JSON\.stringify\(prior\.opportunity_context\)===JSON\.stringify\(checked\.value\.opportunity_context\)/);assert.match(backend,/contains_customer_pii:false/);});
