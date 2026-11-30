@@ -27,7 +27,18 @@ export function reviewMicrocommerce(candidates, { nowMs, budgetCents = 0 } = {})
       contributionCents = c.unitReceiptCents - c.supplierCostCents - c.shippingCents - c.feesCents - c.refundReserveCents - c.otherVariableCents;
       if (contributionCents <= 0) blockers.push("nonpositive_contribution");
       if (c.peakCashCents > budgetCents) blockers.push("cash_gate");
-      if (["dropship","print-on-demand"].includes(c.lane) && c.peakCashCents < c.supplierCostCents + c.shippingCents) blockers.push("cash_reserve_understated");
+      // Only allow documented customer-funded POD models as review hypotheses.
+      // Provider documentation does not establish account enrollment or actual cash exposure.
+      const fundingTerms = {
+        "printify-pop-up": "https://help.printify.com/hc/en-us/articles/12051129478417-What-is-Printify-Pop-Up-Store",
+        "printful-quick-stores": "https://help.printful.com/hc/en-us/articles/50265775755281-How-do-Quick-Stores-payments-work"
+      };
+      const fundingUrl = Object.hasOwn(fundingTerms,c.fundingProvider) ? fundingTerms[c.fundingProvider] : null;
+      const customerFunded = c.lane === "print-on-demand" && c.fundingModel === "customer_payment_provider_deducts" &&
+        c.fundingAccountTerms === "documented" && evidence && fundingUrl !== null &&
+        c.evidence.some(e=>e.url===fundingUrl);
+      if (c.fundingModel === "customer_payment_provider_deducts" && !customerFunded) blockers.push("unverified_funding_model");
+      if (["dropship","print-on-demand"].includes(c.lane) && !customerFunded && c.peakCashCents < c.supplierCostCents + c.shippingCents) blockers.push("cash_reserve_understated");
     }
     if (!Number.isSafeInteger(c.prepMinutes) || c.prepMinutes < 1 || c.prepMinutes > 100000) blockers.push("unknown_preparation_time");
     if (!Number.isSafeInteger(c.payoutLagDays) || c.payoutLagDays < 0 || c.payoutLagDays > 365) blockers.push("unknown_payout_lag");
