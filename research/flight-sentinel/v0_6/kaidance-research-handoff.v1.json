@@ -6,7 +6,7 @@
   "existing_research_branch": "research/flight-sentinel-v0-2",
   "existing_kaidance_lane": "science-research",
   "canonical_anti_dormancy_issue": 1426,
-  "kaidance_integration_review_pr": 2592,
+  "kaidance_integration_review_pr": 2689,
   "public_source_paths": [
     "research/flight-sentinel/v0_6/recovery_reference.py",
     "research/flight-sentinel/v0_6/test_recovery_reference.py"
