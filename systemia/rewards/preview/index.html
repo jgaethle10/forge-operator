@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Evercraft Rewards | Local preview</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,sans-serif;background:#101813;color:#eef4eb;--accent:#d4ef99;--card:#1b2a20;--muted:#b0c5b2}
+*{box-sizing:border-box}body{margin:0}main{max-width:1080px;margin:auto;padding:clamp(16px,4vw,40px)}
+header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+header{padding:12px 0 24px}header strong{letter-spacing:.12em;font-size:14px}small,.muted{color:var(--muted)}
+.hero{border:1px solid #465e41;border-radius:24px;background:linear-gradient(135deg,#263b28,#152019);padding:clamp(24px,5vw,48px);margin:16px 0 24px}
+h1{font-size:clamp(32px,6vw,60px);line-height:1.05;margin:12px 0;max-width:700px;letter-spacing:-.04em}
+h2{font-size:24px;margin:0 0 10px}p{line-height:1.6}button,select{font:inherit;padding:12px 15px;min-height:44px;border-radius:10px;border:1px solid #597356;color:inherit;background:#152419;cursor:pointer}
+button.primary{color:#14210c;background:var(--accent);font-weight:700;border:0}button[aria-pressed=true]{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.6;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #f2c66e;outline-offset:3px}
+.badge{padding:6px 10px;border:1px solid #82906a;border-radius:20px;font-size:12px;color:#e4eecc}
+nav{justify-content:flex-start;padding:8px 0 24px}nav a{color:var(--accent);padding:10px 0;margin-right:18px}
+section.panel{background:var(--card);border:1px solid #324b35;border-radius:18px;padding:24px;margin-bottom:16px;scroll-margin-top:16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:12px;margin-top:20px}
+.card{border:1px solid #426046;border-radius:14px;padding:18px;background:#142219}.card h3{margin:12px 0;font-size:20px}
+label{display:block;font-size:14px;margin:8px 0;color:var(--muted)}select{width:100%}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.notice{padding:12px;border-left:3px solid #d4ef99;background:#263b28;margin:12px 0}
+footer{color:var(--muted);font-size:13px;padding:24px 0}.count{font-size:40px;font-weight:800;color:var(--accent)}
+</style></head><body><main>
+<header><strong>EVERCRAFT / REWARDS</strong><span class="badge">PRIVATE LOCAL PREVIEW</span></header>
+<div class="hero"><small>YOUR COMMUNITY. YOUR JOURNEY.</small><h1>More reasons to explore where you live.</h1><p>Discover local places, find community opportunities, and build a passport of experiences.</p><button class="primary" id="demo" aria-pressed="false">Enable fictional demo</button><p class="muted" id="mode">No verified live merchant feed is connected. Nothing here awards points or activates offers.</p></div>
+<nav aria-label="Rewards sections"><a href="#discover">Discover</a><a href="#passport">Passport</a><a href="#merchant">For businesses</a></nav>
+<section class="panel" id="discover"><h2>Explore your city</h2><p class="muted">City selection is manual; location access is not required.</p><div class="controls"><div><label for="city">Market preview</label><select id="city"></select></div><div><label for="category">Category</label><select id="category"><option>All</option><option>Food &amp; drink</option><option>Shopping</option><option>Services</option><option>Community</option></select></div></div><div class="grid" id="results" aria-live="polite"></div></section>
+<section class="panel" id="passport"><div class="row"><h2>Community passport</h2><span class="count" id="count">0</span></div><p>Collect fictional discovery stamps in demo mode. They have no redemption or monetary value and are not verified visits.</p><div id="stamps" aria-live="polite"></div></section>
+<section class="panel" id="merchant"><h2>Bring your business into the network</h2><p>Try the first step of merchant enrollment using fictional data. No accounts or partner records are created.</p><form id="draft-form"><label for="business-category">Business category</label><select id="business-category"><option>Food &amp; drink</option><option>Shopping</option><option>Services</option><option>Community</option></select><p><button class="primary" type="submit" id="prepare" disabled>Prepare example draft</button></p></form><p class="notice" id="draft-status" role="status">Enable demo mode to prepare a sample draft.</p></section>
+<footer>Evercraft Community Fabric • Local review only • No network calls, payments, points, merchant publication, or personal-data collection.</footer>
+</main><script type="module">
+import {markets,discover,addPassportStamp,merchantDraft} from './model.mjs';
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
+let demo=false,stamps=[];
+for(const market of markets){const option=el('option',market.name);option.value=market.id;$('city').append(option)}
+function render(){
+ const market=$('city').value,category=$('category').value;
+ $('demo').textContent=demo?'Exit fictional demo':'Enable fictional demo';$('demo').setAttribute('aria-pressed',String(demo));
+ $('mode').textContent=demo?'Fictional examples only. These are not participating businesses or real opportunities.':'No verified live merchant feed is connected. Nothing here awards points or activates offers.';
+ $('prepare').disabled=!demo;
+ const rows=discover({market,category,demo});$('results').replaceChildren();
+ if(!rows.length)$('results').append(el('p',demo?'No fictional examples match this filter.':'No verified participating listings are available in this preview.','muted'));
+ for(const row of rows){
+  const card=el('article','','card');card.append(el('small','FICTIONAL • '+row.category),el('h3',row.name),el('p',row.activity));
+  const button=el('button',stamps.includes(row.id)?'Demo stamp collected':'Collect demo stamp');
+  button.disabled=stamps.includes(row.id);
+  button.addEventListener('click',()=>{stamps=addPassportStamp(stamps,{market,id:row.id,demo});render();$('stamps').focus()});
+  card.append(button);$('results').append(card);
+ }
+ $('count').textContent=String(stamps.length);$('stamps').tabIndex=-1;$('stamps').replaceChildren(el('p',stamps.length?stamps.length+' fictional discovery stamps collected. No real visits recorded.':'Your demo passport is empty.','muted'));
+}
+$('demo').addEventListener('click',()=>{demo=!demo;stamps=[];$('draft-status').textContent=demo?'No sample draft prepared.':'Enable demo mode to prepare a sample draft.';render()});
+$('city').addEventListener('change',()=>{$('draft-status').textContent='Market changed. No sample draft prepared.';render()});
+$('category').addEventListener('change',render);
+$('draft-form').addEventListener('submit',e=>{e.preventDefault();const draft=merchantDraft({market:$('city').value,category:$('business-category').value,demo});$('draft-status').textContent=draft?'Sample draft prepared for '+$('city').selectedOptions[0].textContent+' / '+draft.category+'. Not submitted, published or activated.':'Demo is not enabled.'});
+render();
+</script></body></html>
