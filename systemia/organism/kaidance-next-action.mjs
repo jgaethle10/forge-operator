@@ -3,11 +3,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomBytes} from 'node:crypto';
+import {readHostedOfferRegistry} from '../payments/hosted-link-settlement-bridge.mjs';
+import {fileURLToPath} from 'node:url';
 
 const HASH=/^sha256:[a-f0-9]{64}$/;
 const safeKey=/^[a-z0-9][a-z0-9-]{1,90}$/;
 const hash=v=>'sha256:'+createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const SOURCE={
+ paymentReview:{file:'payments/systemia-review-inbox.json',
+  schema:'evercraft.systemia.hosted-payment-review-inbox.v1',timestamp_field:'generated_at'},
  worlds:{file:'kaidance-worlds-saban-review/latest.json',
   schema:'evercraft.kaidance.saban-world-review.v1'},
  candidate:{file:'kaidance-source-candidate/latest.json',
@@ -35,7 +39,7 @@ function readSource(base,entry,now){
   const data=JSON.parse(fs.readFileSync(file,'utf8'));
   if(data?.schema!==entry.schema)return {status:STATUS.invalid,reason:'schema_mismatch'};
   if(entry.timestamp_required!==false){
-   const age=new Date(now).getTime()-Date.parse(data.observed_at);
+   const age=new Date(now).getTime()-Date.parse(data[entry.timestamp_field||'observed_at']);
    if(!Number.isFinite(age)||age< -60000||age>MAX_AGE_MS)
     return {status:STATUS.stale,reason:'receipt_not_current'};
   }
@@ -70,8 +74,36 @@ function verifyCandidate(row,proof){
    r.canonical_source_changes===0&&r.remote_prs_created===0&&
    p.publisher_authority_granted===false&&p.git_branch_created===false;
 }
+// Review-only: a local journal projection is NOT proof of current settlement,
+// unfulfilled status, accepted scope, available resources, or permission to execute.
+function checkPaymentReview(v,approvedAccountId,now){
+ const at=Date.parse(v?.generated_at),age=new Date(now).getTime()-at;
+ if(!/^acct_[A-Za-z0-9]+$/.test(approvedAccountId||'')||
+    v?.merchant_account_id!==approvedAccountId||
+    v.source!=='evercraft_payments_private_provider_journal'||
+    !Number.isFinite(age)||age< -60000||age>MAX_AGE_MS||
+    !Array.isArray(v.orders)||v.orders.length>1000||v.total!==v.orders.length||
+    v.fulfillment_jobs_created!==0||v.customer_messages_sent!==0)return null;
+ const offers=new Map(readHostedOfferRegistry(fileURLToPath(new URL('../../public/mesh/checkout-ready/verified-links.json',import.meta.url))).map(o=>[o.key,o]));
+ const seen=new Set(),valid=[];
+ for(const row of v.orders){
+  const session=/^stripe:checkout:(cs_live_[A-Za-z0-9_]+)$/.exec(row?.provider_receipt_ref||'');
+  const key=session?'hosted-'+createHash('sha256').update(JSON.stringify([approvedAccountId,session[1]])).digest('hex').slice(0,32):null;
+  const offer=offers.get(row?.offer_key);
+  if(!key||!offer||seen.has(key)||row.schema!=='evercraft.systemia.hosted-payment-review.v1'||
+     row.canonical_payment_order_key!==key||row.review_key!=='review:'+key||
+     row.merchant_account_id!==approvedAccountId||row.amount_cents!==offer.amount_cents||row.currency!=='usd'||
+     !['payment_verified_scope_and_capacity_review_required','payment_reversal_attention_required'].includes(row.state)||
+     row.customer_contact_present!==false||row.scope_accepted!==false||row.capacity_approved!==false||
+     row.fulfillment_job_created!==false||row.entitlement_issued!==false||row.operator_action_required!==true||row.payout_verified!==false)return null;
+  seen.add(key);valid.push({key,state:row.state});
+ }
+ if(v.paid_pending_scope_review!==valid.filter(x=>x.state==='payment_verified_scope_and_capacity_review_required').length||
+    v.reversal_attention!==valid.filter(x=>x.state==='payment_reversal_attention_required').length)return null;
+ return valid;
+}
 export function planKaidanceNextAction({
- now=new Date(),companyReport,companyQueue,sources={},previous=null
+ now=new Date(),companyReport,companyQueue,sources={},previous=null,approvedAccountId=''
 }={}){
  const at=new Date(now);
  if(!Number.isFinite(at.getTime()))throw Error('kaidance_next_action_clock_invalid');
@@ -98,6 +130,25 @@ export function planKaidanceNextAction({
   if(value.status==='invalid'){
    choices.push(action(0,'receipts:'+key+':investigate','systemia-core',
     'reconcile_untrusted_source_receipt',key,null,'existing_systemia_operator_review'));
+  }
+ }
+ const paid=verified.paymentReview;
+ if(paid.status==='fresh'){
+  let rows=null;
+  try{rows=checkPaymentReview(paid.data,approvedAccountId,at)}catch{}
+  if(rows===null){
+   sourceStatus.paymentReview='invalid';
+   choices.push(action(0,'payments:review-inbox-reconcile','revenue',
+    'reconcile_private_merchant_review_inbox','paymentReview',null,'existing_payments_review'));
+  }else{
+   for(const row of rows){
+    const reversal=row.state==='payment_reversal_attention_required';
+    // Only opaque order fingerprint leaves this private reader; no provider IDs.
+    const opaque=hash([row.key,row.state]);
+    choices.push(action(reversal?0:0.5,'payments:review:'+opaque.slice(7,31),'revenue',
+     reversal?'hold_and_reconcile_reversed_payment':'reconcile_current_payment_scope_delivery_and_capacity_before_admission',
+     'paymentReview',opaque,'existing_payments_review'));
+   }
   }
  }
  const checkout=verified.checkout,checkoutActions=verified.checkoutActions;
@@ -309,7 +360,7 @@ function atomicJson(file,value){
  finally{if(fs.existsSync(temp))fs.unlinkSync(temp)}
 }
 export function writeKaidanceNextAction({
- outDir,companyReport,companyQueue,now=new Date()
+ outDir,companyReport,companyQueue,now=new Date(),approvedAccountId=process.env.EVERCRAFT_APPROVED_STRIPE_ACCOUNT_ID||''
 }={}){
  if(!outDir||!path.isAbsolute(outDir))throw Error('kaidance_next_action_absolute_output_required');
  const dir=path.resolve(outDir),parent=path.dirname(dir),sources={};
@@ -331,7 +382,7 @@ export function writeKaidanceNextAction({
    throw Error('kaidance_next_action_state_schema_invalid');
  }
  const {report,state,snapshot}=planKaidanceNextAction({
-  now,companyReport,companyQueue,sources,previous});
+  now,companyReport,companyQueue,sources,previous,approvedAccountId});
  atomicJson(path.join(dir,'next-action.json'),report);
  atomicJson(path.join(dir,'next-action-mission-snapshot.json'),snapshot);
  atomicJson(stateFile,state);

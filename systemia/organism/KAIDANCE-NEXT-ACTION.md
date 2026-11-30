@@ -5,7 +5,7 @@ The existing five-minute `kaidance-company-heartbeat` service now includes a
 existing heartbeat, not as another scheduler, resident, provider client, or
 privileged dispatcher.
 
-It reads only five known sibling receipt paths beneath the same configured
+It reads only six known sibling receipt paths beneath the same configured
 owner-private state parent:
 
 - `kaidance-worlds-saban-review/latest.json`
@@ -13,6 +13,7 @@ owner-private state parent:
 - `kaidance-source-candidate/candidate.json`
 - `kaidance-offer-checkout/latest.json`
 - `kaidance-offer-checkout/actions.json`
+- `payments/systemia-review-inbox.json` (optional existing private payment review projection; explicit `EVERCRAFT_APPROVED_STRIPE_ACCOUNT_ID` required, no credentials read)
 
 The current company report and previously computed company queue are passed in
 memory, so the reconciler never invents a source report. Missing optional
@@ -68,3 +69,7 @@ These run in the existing KAIDANCE field-cycle CI, before the company heartbeat
 and the existing Saban/offer lanes. On that first CI cycle a newly produced Saban
 or offer receipt is typically observed on the **next** company heartbeat,
 because this reconciler does not reorder or duplicate the existing workers.
+
+## Paid-work-first review
+
+A fresh, privately generated existing payment review inbox with exact merchant, order fingerprint, catalog amount and aggregate count reconciliation ranks ahead of prospective checkout distribution and speculative work; reversal/invalid receipt holds rank first. This is a **local review candidate**, not a fresh Stripe attestation or proof of an undelivered order. The existing inbox does not reconcile completion, scope, resource reservations or payouts. Recheck current payment, delivery history, accepted scope and actual free resources through the existing Systemia/Yard authority before any fulfillment. Missing/stale source does not imply zero sales. No provider traffic, new scheduling, customer communication, spending or workload dispatch is introduced.
