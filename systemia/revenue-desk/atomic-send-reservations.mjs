@@ -99,6 +99,26 @@ export function reserveColdOutreach({
  if(report?.generated_at!==now && Math.abs(Date.parse(report?.generated_at)-at)>MAX_SNAPSHOT_AGE_MS)
   throw Error('snapshot_outside_reservation_window');
  const signedAt=signedSnapshot(report,reportProof,{secretFile:coverageSecretFile,nowMs:at});
+ // Use the authenticated row, never a caller-supplied readiness flag.
+ // A second row sharing either identity is ambiguous and must hold.
+ const matching=Array.isArray(report.prospects)?report.prospects.filter(row=>
+   row?.contact_ref===prospect.contact_ref||row?.prospect_ref===opportunityRef):[];
+ if(matching.length!==1||matching[0].contact_ref!==prospect.contact_ref||
+    matching[0].prospect_ref!==opportunityRef)
+  return {state:'held',reasons:['signed_contact_or_opportunity_unresolved'],send_performed:false};
+ const verifiedProspect=matching[0];
+ if(report.organization_registry_valid!==true||
+    !OPAQUE.test(verifiedProspect.organization_ref||'')||
+    verifiedProspect.organization_contact_state!=='clear')
+  return {state:'held',reasons:['signed_organization_identity_or_hold'],send_performed:false};
+ if(verifiedProspect.actionable_as_new_cold_target!==true||
+    !Array.isArray(verifiedProspect.reasons)||verifiedProspect.reasons.length!==0||
+    ['opted_out','bounced','blocked','do_not_contact','customer_hold','declined'].includes(verifiedProspect.contact_state))
+  return {state:'held',reasons:['signed_contact_preference_or_readiness_hold'],send_performed:false};
+ // The signed Gmail mailbox must bind to the same Passport contact,
+ // not a separately caller-selected clear subject.
+ if(verifiedProspect.ledger_subject_fingerprint!==sha(subjectRef))
+  return {state:'held',reasons:['signed_ledger_subject_binding_missing_or_mismatch'],send_performed:false};
  const q=report.quota;
  const providerCap=requireInt(q.provider_daily_cap,'provider_cap');
  const sent=requireInt(q.rolling_24h_units,'gmail_sent_units');
@@ -106,13 +126,27 @@ export function reserveColdOutreach({
  const maxCold=Math.min(400,requireInt(q.cold_target,'cold_target'),providerCap-reserve);
  if(providerCap<reserve||maxCold<1)throw Error('insufficient_provider_capacity');
  const exactMessage=subject+'\n\n'+body;
- const permitCheck=checkOutboundCandidate({row:prospect,quota:q,sender,message:exactMessage,opportunity,now});
+ const permitCheck=checkOutboundCandidate({row:verifiedProspect,quota:q,sender,message:exactMessage,opportunity,now});
  if(permitCheck.decision!=='candidate_passed_non_authoritative_preflight')
   return {state:'held',reasons:permitCheck.reasons,send_performed:false};
  const dir=privateDir(stateDir),lock=path.join(dir,'.reservation-lock');
  try{fs.mkdirSync(lock,{mode:0o700});}
  catch(e){if(e.code==='EEXIST')return {state:'held',reasons:['reservation_lock_busy_or_stale'],send_performed:false};throw e;}
  try{
+  // Fail closed if the canonical private ledger registry differs from
+  // the exact signed reconciliation revision. Do not trust stale clearance.
+  let currentRegistry;
+  try{
+   const file=ledger.organizationRegistryFile;
+   const st=fs.lstatSync(file);
+   if(!st.isFile()||st.isSymbolicLink()||(st.mode&0o077)!==0)throw Error('unsafe_registry');
+   currentRegistry=JSON.parse(fs.readFileSync(file,'utf8')).organizations;
+   if(!Array.isArray(currentRegistry)||
+      report.organization_registry_fingerprint!==sha(JSON.stringify(currentRegistry)))
+    throw Error('registry_revision_mismatch');
+  }catch{
+   return {state:'held',reasons:['organization_registry_revision_unverified'],send_performed:false};
+  }
   const entries=readRecords(dir);
   // Prevent replay across Grok/Harbor/Saban, even if Gmail sends have not yet
   // appeared in a new export or an agent changes its "prospect_key".
@@ -160,4 +194,53 @@ export function inspectReservations({stateDir}={}){
   count:data.length,pending:data.filter(x=>!x.provider_confirmed).length,
   confirmed:data.filter(x=>x.provider_confirmed).length,
   send_performed:false,identifiers_exported:false};
+}
+
+/** Owner-private, suspension-only queue review. It is intentionally not a
+ * release, cancellation, provider queue enumeration, or dispatch operation.
+ * A missing reservation file is UNKNOWN, never an empty verified queue.
+ * The returned opaque IDs stay in the owner-private runtime. */
+export function reviewSuspendedReservations({stateDir,ledger}={}){
+ if(!(ledger instanceof EvercraftInteractionLedger))throw Error('owned_interaction_ledger_required');
+ if(!stateDir||!path.isAbsolute(stateDir)||!fs.existsSync(stateDir))
+  throw Error('existing_private_reservation_directory_required');
+ const dir=privateDir(stateDir),lock=path.join(dir,'.reservation-lock');
+ const held=(reason)=>({schema:'evercraft.systemia.suspended-reservation-review.v1',
+  state:'coverage_unknown',reason,reservations_reviewed:null,cancellation_candidates:null,
+  provider_queue_coverage:false,provider_cancellations_performed:0,
+  dispatch_authorized:false,send_performed:false,rows:[]});
+ try{fs.mkdirSync(lock,{mode:0o700});}
+ catch(e){if(e.code==='EEXIST')return held('reservation_lock_busy_or_stale');throw e;}
+ try{
+  if(!fs.existsSync(path.join(dir,'reservation-events.jsonl')))
+   return held('reservation_journal_missing');
+  const entries=readRecords(dir);
+  const seen=new Set();
+  const rows=[];
+  for(const row of entries){
+   if(seen.has(row.reservation_id))throw Error('duplicate_reservation_identity');
+   seen.add(row.reservation_id);
+   const reasons=['founder_outbound_suspension'];
+   try{
+    const input={subject_ref:row.ledger_subject_ref,actor_ref:row.actor_ref,
+     channel:'email',content_fingerprint:row.message_fingerprint};
+    // Preserve the original cold-outreach 72-hour cooldown; the generic
+    // ledger recheck has a shorter default and cannot replace this check.
+    const relationship=ledger.preflightContact({...input,minimum_cooldown_minutes:72*60});
+    const permit=ledger.recheckContactBeforeDispatch({...input,permit_id:row.passport_permit_id});
+    reasons.push(...relationship.reasons,...permit.reasons);
+   }catch{reasons.push('current_contact_authority_unverified');}
+   rows.push({reservation_id:row.reservation_id,state:'quarantine_review_required',
+    reasons:[...new Set(reasons)],dispatch_authorized:false,
+    provider_cancellation_verified:false});
+  }
+  const reasonCounts={};
+  for(const row of rows)for(const reason of row.reasons)
+   reasonCounts[reason]=(reasonCounts[reason]||0)+1;
+  return {schema:'evercraft.systemia.suspended-reservation-review.v1',
+   state:'local_reservations_reviewed_outbound_held',observed_at:new Date().toISOString(),
+   reservations_reviewed:rows.length,cancellation_candidates:rows.length,
+   reason_counts:reasonCounts,provider_queue_coverage:false,
+   provider_cancellations_performed:0,dispatch_authorized:false,send_performed:false,rows};
+ }finally{fs.rmdirSync(lock);}
 }

@@ -7,7 +7,7 @@ import {createHmac} from 'node:crypto';
 import {EvercraftPassport} from '../passport/passport.mjs';
 import {EvercraftInteractionLedger} from '../interaction-ledger/ledger.mjs';
 import {reconcileGmailOutreach} from './gmail-reconciliation.mjs';
-import {reserveColdOutreach,inspectReservations} from './atomic-send-reservations.mjs';
+import {reserveColdOutreach,inspectReservations,reviewSuspendedReservations} from './atomic-send-reservations.mjs';
 
 const NOW='2026-11-19T21:12:00-08:00';
 const hmacKey='fixture-hmac-key-20261119-more-than-thirty-two-bytes';
@@ -21,12 +21,18 @@ const messageBody='Hello, we saw your organization specifically request a six-pa
 const opportunity={buyer_specific_opening:'You posted a six-page website acceptance-QA request.',
  fixed_scope_deliverables:'Six page QA and one documented report',verified_offer_ref:'evercraft:qa:pilot'};
 
-function setup(){
+function setup(now=NOW){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-reserve-'));
  const stateDir=path.join(dir,'reservation');fs.mkdirSync(stateDir,{mode:0o700});
  const passDir=path.join(dir,'passport');
  const passport=new EvercraftPassport({stateDir:passDir});
  const ledger=new EvercraftInteractionLedger({stateDir:path.join(dir,'ledger'),passportStateDir:passDir});
+ fs.mkdirSync(ledger.stateDir,{recursive:true,mode:0o700});
+ const organizationRegistry=[{
+  organization_key:'fixture-org',state:'clear',contact_emails:['buyer@firm.example'],
+  contact_subject_refs:['contact:fixture-buyer'],evidence_ref:'fixture:review',
+  contact_bindings:[{email:'buyer@firm.example',subject_ref:'contact:fixture-buyer'}]}];
+ fs.writeFileSync(ledger.organizationRegistryFile,JSON.stringify({organizations:organizationRegistry}),{mode:0o600});
  const secretFile=path.join(dir,'signer.key');fs.writeFileSync(secretFile,verifyKey,{mode:0o600});
  const report=reconcileGmailOutreach({
   messages:[],prospects:[{
@@ -35,7 +41,8 @@ function setup(){
    official_contact_verified:true,provider_status_verified:true,
    legal_requirements_verified:true,delivery_scope_verified:true,
    passport_exact_message_permit_verified:true}],
-  now:NOW,hmacKey,historyComplete:true,providerDailyCap:500,
+  organizationRegistry,
+  now,hmacKey,historyComplete:true,providerDailyCap:500,
   coldTarget:400,replyReserve:100,
  });
  const actorRef='agent:systemia-grok';
@@ -44,15 +51,15 @@ function setup(){
   idempotency_key:'grant:email',grant_id:'grant_contact_email',
   subject_ref:actorRef,issuer_ref:'evercraft:identity-authority',product:'evercraft-relationship',
   scopes:['contact.email'],resource_refs:[subjectRef],
-  starts_at:'2026-11-01T00:00:00Z',ends_at:'2026-12-01T00:00:00Z',
+  starts_at:new Date(Date.parse(now)-86400000).toISOString(),ends_at:new Date(Date.parse(now)+86400000).toISOString(),
   authority_state:'verified_identity_authority',
   authority_receipt_ref:'fixture:verified-operator'
  });
  const sign=r=>({hmac_sha256:createHmac('sha256',verifyKey).update(JSON.stringify(r)).digest('hex')});
  const kwargs={
   stateDir,ledger,report,reportProof:sign(report),coverageSecretFile:secretFile,
-  prospect:report.prospects[0],opportunityRef:'hmac256:'+'f'.repeat(64),
-  subjectRef,actorRef,subject:'Re: Website QA proposal',body:messageBody,sender,opportunity,now:NOW
+  prospect:report.prospects[0],opportunityRef:report.prospects[0].prospect_ref,
+  subjectRef,actorRef,subject:'Re: Website QA proposal',body:messageBody,sender,opportunity,now
  };
  return {dir,stateDir,ledger,passport,secretFile,report,sign,kwargs};
 }
@@ -91,7 +98,10 @@ test('no verified Passport grant or buyer opt-out blocks the reservation',()=>{
  try{
   const hold=reserveColdOutreach({...c.kwargs,subjectRef:'contact:not-granted'});
   assert.equal(hold.state,'held');
-  assert.ok(hold.reasons.includes('passport_contact_scope_missing'));
+  assert.ok(hold.reasons.includes('signed_ledger_subject_binding_missing_or_mismatch'));
+  const unauthorized=reserveColdOutreach({...c.kwargs,actorRef:'agent:ungranted'});
+  assert.equal(unauthorized.state,'held');
+  assert.ok(unauthorized.reasons.includes('passport_contact_scope_missing'));
   assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
   c.ledger.recordEvent({idempotency_key:'opt-out',subject_ref:c.kwargs.subjectRef,
    channel:'email',direction:'inbound',event_type:'opt_out',
@@ -132,7 +142,7 @@ test('a second mission cannot evade exact scoped buyer identity with another age
   const other={...c.kwargs,opportunityRef:'hmac256:'+'a'.repeat(64)};
   const r=reserveColdOutreach(other);
   assert.equal(r.state,'held');
-  assert.deepEqual(r.reasons,['contact_or_opportunity_already_reserved']);
+  assert.deepEqual(r.reasons,['signed_contact_or_opportunity_unresolved']);
  }finally{dispose(c);}
 });
 
@@ -189,5 +199,149 @@ test('corrupt persisted reservation cannot change shared quota or impersonate a 
   const repeat=reserveColdOutreach(c.kwargs);
   assert.equal(repeat.state,'held');
   assert.deepEqual(repeat.reasons,['contact_or_opportunity_already_reserved']);
+ }finally{dispose(c);}
+});
+
+test('a caller cannot override a signed customer hold with a contact-ready row',()=>{
+ const c=setup();
+ try{
+  const signed={...c.report,prospects:[{...c.report.prospects[0],
+   contact_state:'customer_hold',actionable_as_new_cold_target:false,
+   reasons:['suppressed_or_customer_hold']}]};
+  const r=reserveColdOutreach({...c.kwargs,report:signed,reportProof:c.sign(signed)});
+  assert.equal(r.state,'held');
+  assert.deepEqual(r.reasons,['signed_contact_preference_or_readiness_hold']);
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
+ }finally{dispose(c);}
+});
+
+test('a signed report must cover exactly one matching contact and opportunity',()=>{
+ const c=setup();
+ try{
+  for(const prospects of [[],[c.report.prospects[0],{...c.report.prospects[0],
+    contact_ref:'hmac256:'+'c'.repeat(64),contact_state:'customer_hold'}]]){
+   const signed={...c.report,prospects};
+   const r=reserveColdOutreach({...c.kwargs,report:signed,reportProof:c.sign(signed)});
+   assert.equal(r.state,'held');
+   assert.deepEqual(r.reasons,['signed_contact_or_opportunity_unresolved']);
+   assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
+  }
+ }finally{dispose(c);}
+});
+
+test('inconsistent signed readiness cannot release explicit suppression',()=>{
+ const c=setup();
+ try{
+  for(const contact_state of ['customer_hold','opted_out','do_not_contact','declined','blocked','bounced']){
+   const signed={...c.report,prospects:[{...c.report.prospects[0],contact_state}]};
+   const r=reserveColdOutreach({...c.kwargs,report:signed,reportProof:c.sign(signed)});
+   assert.equal(r.state,'held');
+   assert.deepEqual(r.reasons,['signed_contact_preference_or_readiness_hold']);
+  }
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
+ }finally{dispose(c);}
+});
+
+test('signed organization hold and missing registry deny even a contact-ready row',()=>{
+ const c=setup();
+ try{
+  for(const signed of [
+   {...c.report,organization_registry_valid:false},
+   {...c.report,prospects:[{...c.report.prospects[0],organization_contact_state:'customer_hold'}]},
+   {...c.report,prospects:[{...c.report.prospects[0],organization_ref:null}]}
+  ]){
+   const r=reserveColdOutreach({...c.kwargs,report:signed,reportProof:c.sign(signed)});
+   assert.equal(r.state,'held');
+   assert.deepEqual(r.reasons,['signed_organization_identity_or_hold']);
+  }
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
+ }finally{dispose(c);}
+});
+
+test('signed mailbox cannot be substituted with a different Passport contact or legacy binding',()=>{
+ const c=setup();
+ try{
+  const row=c.report.prospects[0];
+  for(const ledger_subject_fingerprint of [null,undefined,'sha256:'+'0'.repeat(64)]){
+   const report={...c.report,prospects:[{...row,ledger_subject_fingerprint}]};
+   const r=reserveColdOutreach({...c.kwargs,report,reportProof:c.sign(report)});
+   assert.equal(r.state,'held');
+   assert.deepEqual(r.reasons,['signed_ledger_subject_binding_missing_or_mismatch']);
+  }
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
+ }finally{dispose(c);}
+});
+
+test('fresh signed clear report cannot reserve after private registry revision changes',()=>{
+ const c=setup();
+ try{
+  const file=c.ledger.organizationRegistryFile;
+  const original=fs.readFileSync(file,'utf8');
+  const registry=JSON.parse(original);
+  for(const state of ['clear','customer_hold']){
+   registry.organizations[0].state=state;
+   registry.organizations[0].evidence_ref='fixture:new-review';
+   fs.writeFileSync(file,JSON.stringify(registry),{mode:0o600});
+   const r=reserveColdOutreach(c.kwargs);
+   assert.equal(r.state,'held');
+   assert.deepEqual(r.reasons,['organization_registry_revision_unverified']);
+  }
+  fs.unlinkSync(file);
+  assert.equal(reserveColdOutreach(c.kwargs).state,'held');
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
+ }finally{dispose(c);}
+});
+
+test('suspension review never interprets absent journal or busy lock as zero queue',()=>{
+ const c=setup();
+ try{
+  const review=()=>reviewSuspendedReservations({stateDir:c.stateDir,ledger:c.ledger});
+  assert.equal(review().state,'coverage_unknown');
+  assert.equal(review().cancellation_candidates,null);
+  fs.mkdirSync(path.join(c.stateDir,'.reservation-lock'));
+  assert.equal(review().reason,'reservation_lock_busy_or_stale');
+  assert.equal(review().dispatch_authorized,false);
+  assert.equal(review().provider_queue_coverage,false);
+ }finally{dispose(c);}
+});
+
+test('all known reservations remain held, including otherwise current authority; registry changes surface without mutation',()=>{
+ const c=setup(new Date().toISOString());
+ try{
+  const reserved=reserveColdOutreach(c.kwargs);
+  assert.equal(reserved.state,'reserved_not_sent');
+  const journal=path.join(c.stateDir,'reservation-events.jsonl');
+  const before=fs.readFileSync(journal,'utf8');
+  const review=()=>reviewSuspendedReservations({stateDir:c.stateDir,ledger:c.ledger});
+  const first=review();
+  assert.equal(first.reservations_reviewed,1);
+  assert.equal(first.cancellation_candidates,1);
+  assert.equal(first.rows[0].reservation_id,reserved.reservation_id);
+  assert.deepEqual(first.rows[0].reasons,['founder_outbound_suspension']);
+  assert.equal(first.dispatch_authorized,false);
+  assert.equal(first.provider_cancellations_performed,0);
+  assert.equal(first.provider_queue_coverage,false);
+  const registry=JSON.parse(fs.readFileSync(c.ledger.organizationRegistryFile,'utf8'));
+  registry.organizations[0].state='customer_hold';
+  fs.writeFileSync(c.ledger.organizationRegistryFile,JSON.stringify(registry),{mode:0o600});
+  const next=review();
+  assert.equal(next.reason_counts.organization_contact_hold,1);
+  assert.equal(next.rows[0].provider_cancellation_verified,false);
+  assert.equal(fs.readFileSync(journal,'utf8'),before);
+  const serialized=JSON.stringify(next);
+  for(const sensitive of ['buyer@firm.example','contact:fixture-buyer',messageBody])
+   assert.ok(!serialized.includes(sensitive));
+ }finally{dispose(c);}
+});
+
+test('expired or duplicate reservations cannot be treated as executable queue entries',()=>{
+ const c=setup();
+ try{
+  assert.equal(reserveColdOutreach(c.kwargs).state,'reserved_not_sent');
+  const review=()=>reviewSuspendedReservations({stateDir:c.stateDir,ledger:c.ledger});
+  assert.ok(review().rows[0].reasons.includes('contact_permit_inactive_or_mismatched'));
+  const journal=path.join(c.stateDir,'reservation-events.jsonl');
+  fs.appendFileSync(journal,fs.readFileSync(journal,'utf8'));
+  assert.throws(review,/duplicate_reservation_identity/);
  }finally{dispose(c);}
 });
