@@ -1,0 +1,23 @@
+name: Rewards Community Fabric
+on:
+  pull_request:
+    paths:
+      - 'systemia/rewards/**'
+      - '.github/workflows/rewards-community-fabric.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'systemia/rewards/**'
+      - '.github/workflows/rewards-community-fabric.yml'
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test systemia/rewards/community-activity.test.mjs
