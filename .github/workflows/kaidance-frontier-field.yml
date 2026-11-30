@@ -79,6 +79,10 @@ on:
       - 'tests/kaidance-offer-checkout.test.mjs'
       - 'registry/kaidance-company-lanes.v1.json'
       - 'tests/kaidance-company-heartbeat.test.mjs'
+      - 'tests/kaidance-owned-company-admission.test.mjs'
+      - 'systemia/compute/kaidance-company-resident-admission.mjs'
+      - 'systemia/compute/local-organism.mjs'
+      - 'systemia/compute/runtime-node.mjs'
       - 'tests/kaidance-earth-pulse-source.test.mjs'
       - 'systemia/organism/kaidance-earth-pulse-source.mjs'
       - 'systemia/earth-pulse/**'
@@ -167,6 +171,10 @@ on:
       - 'tests/kaidance-offer-checkout.test.mjs'
       - 'registry/kaidance-company-lanes.v1.json'
       - 'tests/kaidance-company-heartbeat.test.mjs'
+      - 'tests/kaidance-owned-company-admission.test.mjs'
+      - 'systemia/compute/kaidance-company-resident-admission.mjs'
+      - 'systemia/compute/local-organism.mjs'
+      - 'systemia/compute/runtime-node.mjs'
       - 'tests/kaidance-earth-pulse-source.test.mjs'
       - 'systemia/organism/kaidance-earth-pulse-source.mjs'
       - 'systemia/earth-pulse/**'
@@ -270,7 +278,7 @@ jobs:
         run: node --test tests/kaidance-global-opportunity-scout.test.mjs
 
       - name: Validate KAIDANCE company heartbeat safety and truthful progress
-        run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-rd-continuity.test.mjs tests/kaidance-earth-pulse-source.test.mjs tests/earth-pulse-photo-observation.test.mjs tests/earth-pulse-repeat-review.test.mjs tests/earth-pulse-waterway-context.test.mjs tests/kaidance-gems-research-continuity.test.mjs
+        run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-owned-company-admission.test.mjs tests/kaidance-rd-continuity.test.mjs tests/kaidance-earth-pulse-source.test.mjs tests/earth-pulse-photo-observation.test.mjs tests/earth-pulse-repeat-review.test.mjs tests/earth-pulse-waterway-context.test.mjs tests/kaidance-gems-research-continuity.test.mjs
 
       - name: Prove existing mission continuity assessor
         run: node systemia/organism/mission-continuity-readonly.proof.mjs
