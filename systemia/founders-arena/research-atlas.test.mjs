@@ -129,3 +129,24 @@ test('GPU regional preview preserves samples and separates water from smoothed t
  assert.match(html,/not a connected-ocean or flood model/);
  assert.throws(()=>smoothRegionalPreview({...grid,elevations:[0]},'a'.repeat(64)),/regional_preview_input/);
 });
+
+test('Earth town construction spends resources, completes once and supports food-dependent growth',()=>{
+ let w=createEarthWorld(atlas);
+ const act=(type,params={})=>{w=apply(w,{...params,type,expectedRevision:w.revision},'p1')};
+ const tick=()=>{w=apply(w,{type:'advance',expectedRevision:w.revision},'world-clock')};
+ act('join',{name:'Cascadia',q:-19,r:5});act('civic_charter');act('claim',{q:-18,r:4});
+ for(let i=0;i<12;i++)tick();
+ const before={...w.players.p1};act('build',{facility:'town',q:-18,r:4});
+ assert.equal(w.players.p1.gold,before.gold-10);assert.equal(w.players.p1.timber,before.timber-5);assert.equal(w.players.p1.food,before.food-4);
+ assert.equal(w.tiles['-18,4'].settlement,false);assert.equal(w.tiles['-18,4'].construction.complete,14);
+ tick();assert.equal(w.tiles['-18,4'].settlement,false);
+ assert.throws(()=>act('build',{facility:'town',q:-18,r:4}),/town_site_unavailable/);
+ tick();assert.equal(w.tiles['-18,4'].town,true);assert.equal(w.tiles['-18,4'].construction,undefined);
+ assert.equal(w.history.at(-1).completedConstruction.length,1);assert.equal(w.history.at(-1).demographics[0].housing,16);
+ const pop=w.players.p1.civic.population;
+ act('build',{facility:'farm',q:-18,r:4});tick();assert.deepEqual(w.history.at(-1).completedConstruction,[]);
+ for(let i=0;i<19;i++)tick();
+ assert.ok(w.players.p1.civic.population>pop);assert.equal(w.players.p1.civic.population,12);
+ assert.equal(w.players.p1.q,-19);assert.equal(w.players.p1.r,5);
+ assert.equal(publicSnapshot(w).tiles.find(t=>t.cellId==='earth-v1:-18:4').owner,'Cascadia');
+});
