@@ -3,6 +3,7 @@
 import {mkdirSync,lstatSync,realpathSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {openPilot} from './living-world-pilot-store.mjs';
+import {loadRegionalEvidence} from './regional-evidence.mjs';
 import {startLivingWorldPilot} from './living-world-pilot-http.mjs';
 const [rawAction,dirArg,value]=process.argv.slice(2);
 const earth=rawAction?.startsWith('earth-');const action=earth?rawAction.slice(6):rawAction;
@@ -14,7 +15,7 @@ const st=lstatSync(dir);
 if(!st.isDirectory()||st.isSymbolicLink()||realpathSync(dir)!==dir||(process.getuid&&st.uid!==process.getuid())||(st.mode&0o077))throw Error('private_directory_required');
 const store=openPilot(join(dir,earth?'earth-pilot.db':'pilot.db'),{scenario:earth?'earth':'fictional'});
 if(action==='serve'){
- try{const port=value===undefined?(earth?8799:8798):Number(value);const server=await startLivingWorldPilot(store,{port});console.log(JSON.stringify({origin:server.origin,mode:'private_loopback_only',automatic_clock:false}));
+ try{const port=value===undefined?(earth?8799:8798):Number(value);let regionalEvidence=null;if(process.env.SYSTEMIA_FOUNDERS_ARENA_REGIONAL_EVIDENCE){try{regionalEvidence=await loadRegionalEvidence(process.env.SYSTEMIA_FOUNDERS_ARENA_REGIONAL_EVIDENCE)}catch(e){console.error(JSON.stringify({regionalTerrain:'held',reason:e.message}))}}const server=await startLivingWorldPilot(store,{port,regionalEvidence});console.log(JSON.stringify({origin:server.origin,mode:'private_loopback_only',automatic_clock:false}));
  let closing=false;const stop=async()=>{if(closing)return;closing=true;await server.close();store.close()};process.once('SIGINT',stop);process.once('SIGTERM',stop);
  }catch(e){store.close();throw e}
 }else{try{
