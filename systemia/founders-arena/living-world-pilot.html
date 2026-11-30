@@ -1,0 +1,29 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Founders Arena | Living World pilot</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#101b23;color:#ece5d5;font:15px system-ui}main{max-width:1100px;margin:auto;padding:16px}h1{font:30px Georgia;color:#e7c183;margin:8px 0}p{color:#b3c0c4}section{border:1px solid #42535b;background:#192a34;padding:12px;border-radius:9px;margin:12px 0}button,input{font:inherit;padding:9px;background:#253c48;color:#fff;border:1px solid #5b727c;border-radius:5px;margin:4px;max-width:100%}button{cursor:pointer}button:disabled{opacity:.4;cursor:default}canvas{width:100%;height:auto;background:#132936;touch-action:manipulation;border-radius:8px}.layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(220px,1fr);gap:12px}ul{padding-left:22px}li{margin:6px 0}#status{min-height:26px;color:#f0cd88}@media(max-width:700px){.layout{grid-template-columns:1fr}} </style>
+<main><small>EVERCRAFT WORLDS · PRIVATE PILOT</small><h1>Founders Arena | Living World</h1><p>One shared world. Observe without an invite, or found a civilization using an operator-issued token. This prototype has land claims and basic resource production, not the classic campaign's full simulation.</p>
+<section><label>Invite token <input id="token" type="password" autocomplete="off" maxlength="64"></label><button id="connect">Connect</button><button id="disconnect">Observe only</button><div id="joinpanel" hidden><label>Civilization <input id="name" maxlength="32"></label><button id="found">Found civilization</button></div><p id="player">Observer</p><div id="status" role="status"></div></section>
+<div class="layout"><section><div id="worldstat"></div><canvas id="map" width="900" height="780" aria-label="Shared world terrain"></canvas><p id="tile">Tap a hex to inspect it.</p><button id="claim" disabled>Claim selected land · 3 gold</button><button id="refresh">Refresh world</button></section><section><h2>Civilizations</h2><ul id="nations"></ul><h2>Recent history</h2><ul id="history"></ul></section></div></main>
+<script>
+const $=id=>document.getElementById(id);let credential='',w=null,me=null,selection=null,points=[],busy=false;
+const color={water:'#325e76',mountain:'#817d79',forest:'#355e48',plains:'#9a9d62'};
+const status=t=>{$('status').textContent=t};
+async function api(path,options={}){const headers={...(options.headers||{})};if(credential&&path!='/api/world')headers.Authorization='Bearer '+credential;const r=await fetch(path,{...options,headers,cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'request_failed');return data}
+function list(id,rows){$(id).replaceChildren(...rows.map(t=>{const el=document.createElement('li');el.textContent=t;return el}))}
+function render(){if(!w)return;const ctx=$('map').getContext('2d'),R=360/(Math.sqrt(3)*(w.radius+1));ctx.clearRect(0,0,900,780);points=[];for(const t of w.tiles){const x=450+Math.sqrt(3)*R*(t.q+t.r/2),y=390+1.5*R*t.r;points.push({t,x,y});ctx.beginPath();for(let i=0;i<6;i++){const a=(60*i-30)*Math.PI/180;const px=x+R*Math.cos(a),py=y+R*Math.sin(a);i?ctx.lineTo(px,py):ctx.moveTo(px,py)}ctx.closePath();ctx.fillStyle=color[t.terrain];ctx.fill();ctx.strokeStyle=t.owner?'#ecd09a':'#243b42';ctx.lineWidth=t.owner?2:0.7;ctx.stroke();if(t.settlement){ctx.fillStyle='#f4d49a';ctx.beginPath();ctx.arc(x,y,Math.max(2,R*.28),0,Math.PI*2);ctx.fill()}if(selection&&selection.q===t.q&&selection.r===t.r){ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke()}}
+ $('worldstat').textContent='World tick '+w.tick+' · Revision '+w.revision+' · '+w.tiles.length+' hexes';
+ list('nations',w.civilizations.map(p=>p.name+' · '+p.q+', '+p.r));list('history',w.history.slice().reverse().map(e=>'T'+e.tick+' · '+e.civilization+' · '+e.type));
+ $('joinpanel').hidden=!credential||!!me?.civilization;
+ const p=me?.civilization;$('player').textContent=p?p.name+' · Gold '+p.gold+' · Food '+p.food:credential?'Invited · no civilization yet':'Observer';
+ const t=selection&&w.tiles.find(t=>t.q===selection.q&&t.r===selection.r);$('tile').textContent=t?t.terrain+' · '+t.q+', '+t.r+' · '+(t.owner||'unclaimed'):'Tap a hex to inspect it.';
+ $('claim').disabled=busy||!p||!t||!!t.owner||!['forest','plains'].includes(t.terrain);
+}
+async function refresh(){w=await api('/api/world');me=credential?await api('/api/player'):null;render()}
+async function action(command){if(busy)return;busy=true;render();try{const id=crypto.randomUUID();await api('/api/action',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({requestId:id,command:{...command,expectedRevision:w.revision}})});status('Action accepted.')}catch(e){status(e.message+' · Refresh and try again.')}finally{busy=false;try{await refresh()}catch(e){status(e.message)}}}
+$('connect').onclick=async()=>{credential=$('token').value.trim();$('token').value='';try{await refresh();status('Connected.')}catch(e){credential='';me=null;render();status(e.message)}};
+$('disconnect').onclick=()=>{credential='';me=null;render();status('Observer mode.')};
+$('refresh').onclick=()=>refresh().catch(e=>status(e.message));
+$('found').onclick=()=>action({type:'join',name:$('name').value.trim()});
+$('claim').onclick=()=>selection&&action({type:'claim',q:selection.q,r:selection.r});
+$('map').onclick=e=>{const b=$('map').getBoundingClientRect(),x=(e.clientX-b.left)*900/b.width,y=(e.clientY-b.top)*780/b.height;let best=null,d=Infinity;for(const p of points){const n=(x-p.x)**2+(y-p.y)**2;if(n<d){best=p;d=n}}if(best){selection=best.t;render()}};
+refresh().catch(e=>status(e.message));
+</script></html>
