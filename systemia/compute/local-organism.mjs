@@ -87,6 +87,7 @@ export async function startLocalOrganism({
   ravenOllamaOrigin = '',
   // Explicitly requested owner-controlled admission; off by default.
   leilandObservatory = null,
+  forestGrowth = false,
   zeroSpendCapacity = true,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
@@ -263,6 +264,7 @@ export async function startLocalOrganism({
         provider_credential_state_dir: String(ravenProviderCredentialStateDir || '').trim(),
         raven_ollama_origin: String(ravenOllamaOrigin || '').trim(),
         ...(leilandObservatory ? {leiland_observatory:leilandObservatory} : {}),
+        ...(forestGrowth === true ? {forest_growth:true} : {}),
       },
       rollbackTarget: 'local-organism:core-previous',
       leaseTtlMs: 3_600_000,
@@ -548,6 +550,7 @@ if (isCli) {
     ravenOllamaOrigin: process.env.RAVEN_OLLAMA_ORIGIN || '',
     // Service manager must explicitly enable and supply both bindings;
     // no default publication root or guessed release is ever authorized.
+    forestGrowth: process.env.EVERCRAFT_LOCAL_FOREST_GROWTH_ENABLED === 'true',
     leilandObservatory:
       process.env.LEILAND_SUPERVISED_ADMISSION === 'true'
         ? {
