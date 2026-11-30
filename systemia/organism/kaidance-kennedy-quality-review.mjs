@@ -27,7 +27,9 @@ function held(status,action){
 // Absent, stale and untrusted inputs never become "improvement complete".
 export function classifyKennedyQualityReceipt(value,now=new Date()){
  if(value===null||value===undefined)
-  return held('not_connected','connect_owned_kennedy_ci_visual_proof_to_private_heartbeat');
+  return {...held('not_connected','connect_owned_kennedy_ci_visual_proof_to_private_heartbeat'),
+   // Missing optional producer is a HOLD status, not a new company task every tick.
+   review_candidates:[]};
  const clock=+new Date(now);
  const age=clock-Date.parse(value?.observed_at||'');
  if(!Number.isFinite(clock)||!Number.isFinite(age)||age< -60000)
