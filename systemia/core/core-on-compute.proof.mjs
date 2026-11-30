@@ -230,7 +230,7 @@ try {
     'mission-snapshot.json'
   );
   assert.equal(
-    fs.existsSync(path.join(workspace, 'legacy-rescue-watch', 'mission-snapshot.json')),
+    await waitForPath(path.join(workspace, 'legacy-rescue-watch', 'mission-snapshot.json')),
     true
   );
   assert.equal(
@@ -238,7 +238,7 @@ try {
     true
   );
   assert.equal(
-    fs.existsSync(path.join(workspace, 'node001-field', 'evernode-one-status', 'mission-snapshot.json')),
+    await waitForPath(path.join(workspace, 'node001-field', 'evernode-one-status', 'mission-snapshot.json')),
     true
   );
   assert.equal(
