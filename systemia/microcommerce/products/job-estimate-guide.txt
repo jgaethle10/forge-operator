@@ -1,0 +1,12 @@
+EVERCRAFT | JOB ESTIMATE & CLOSEOUT KIT
+Review edition - not yet a commercial release.
+
+1. Save the HTML file to your device and open it in a modern browser.
+2. Load the fictional sample. Confirm the estimate totals $277.80 and the balance due is $177.80.
+3. Replace the sample with your own job details, rates, scope and applicable tax settings.
+4. Export a CSV or print/save a PDF before closing. Entries are not automatically saved.
+5. Inspect exported or printed data before sharing it. Internal notes and the closeout checklist may be included.
+
+No internet connection, account or subscription is needed to run the HTML file.
+This is an estimating aid, not accounting software, a legal contract or tax advice.
+Browser compatibility, final usage license, support terms and refund policy remain subject to release review.
