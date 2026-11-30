@@ -2874,6 +2874,7 @@ export async function startEvercraftComputeNode({
           atomicJson(missionSourcesConfig, {
             schema: 'evercraft.kaidance.mission-fabric-config.v1',
             sources: [
+              ...medicalCoreBindings.missionSources,
               {
                 source_key: 'legacy-rescue-opportunity-watch',
                 path: 'legacy-rescue-watch/mission-snapshot.json',
