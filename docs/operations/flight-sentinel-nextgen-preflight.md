@@ -6,13 +6,13 @@ Owner context: the NextGen WSL2 installed evercraft-local-organism.service is ac
 
 The systemia/organism/flight-sentinel-nextgen-preflight.sh script verifies the **review branch against the existing installed organism**, produces an owner-private JSON readiness report and runs current Kaidance source-level tests. It never changes installed checkout or service registry, creates a Systemia mission or timer, publishes material, or touches aircraft/ATC/network systems.
 
-**Invoke ONLY from a commit-pinned checkout** of the reviewed integration successor PR #2681. Sample below uses a placeholder because code review updates the commit SHA. Replace with exact GitHub PR head after CI.
+**Invoke ONLY from a commit-pinned checkout** of the unified offline-research and integration candidate PR #2689. Sample below uses a placeholder because code review updates the commit SHA. Replace with exact GitHub PR head after CI.
 
 ~~~bash
 (
 set -Eeuo pipefail
 umask 077
-PIN="REPLACE_WITH_VERIFIED_PR_2681_HEAD_SHA"
+PIN="REPLACE_WITH_VERIFIED_PR_2689_HEAD_SHA"
 BASE="$HOME/.local/share/evercraft/storage/engineering"
 mkdir -p "$BASE"
 RUN="$(mktemp -d "$BASE/flight-sentinel-mainline.XXXXXXXX")"
@@ -29,9 +29,9 @@ bash "$RUN/systemia/organism/flight-sentinel-nextgen-preflight.sh"
 Expected markers after successful rehearsal:
 
 - CANDIDATE_COMPANY_REGISTRATION_VALID=True and TWO_SOURCE_REVIEW_CANDIDATES=TRUE.
-- NEXTGEN_PREFLIGHT=PASS, LIVE_DEPLOYMENT=NOT_PERFORMED.
+- SYNTHETIC_RESEARCH_REGRESSIONS=PASS, NEXTGEN_PREFLIGHT=PASS, LIVE_DEPLOYMENT=NOT_PERFORMED. The preflight runs the aircraft v0.6 and infrastructure v0.1/v0.2 synthetic regression suites.
 - PRODUCTION_MODIFIED=FALSE, SERVICES_RESTARTED=FALSE, NEW_SCHEDULER_CREATED=FALSE.
-- It is normal for both source statuses to be source_not_in_checkout until reviewed research branches are reconciled.
+- This unified candidate includes both synthetic research source trees. Both source statuses must be source_present_not_runtime_verified, not source_not_in_checkout. Neither status verifies resident execution.
 - Existing NextGen state may remain INSTALLED_COMPANY_REGISTERED=False and NESTED_COMPANY_SERVICE_ROWS=0. This is a **release hold**, not a reason to create a second heartbeat.
 - Private JSON report is written in the generated NextGen engineering preflight directory, mode 0600. Do not copy unrelated private Systemia state or secrets into PR comments.
 
