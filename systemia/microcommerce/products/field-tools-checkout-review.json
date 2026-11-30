@@ -1,0 +1,45 @@
+{
+  "schema": "evercraft.microcommerce.checkout-review.v1",
+  "offer_key": "field-tools-bundle",
+  "display_name": "Evercraft Field Tools",
+  "seller": "Evercraft LLC",
+  "currency": "usd",
+  "proposed_amount_cents": 1500,
+  "price_approved": false,
+  "billing": "one_time",
+  "fulfillment": {
+    "product_id": "field-tools-bundle",
+    "channel": "existing_shipping",
+    "artifact_count": 4,
+    "exact_bundle_digest": null,
+    "paid_delivery_smoke_verified": false
+  },
+  "merchant_observation": {
+    "source": "authorized_stripe_live_catalog_read",
+    "observed_on": "2026-11-29",
+    "search_scope": "Field Tools, Job Estimate, Job Profit product names",
+    "matching_products": 0,
+    "search_exhaustive": false,
+    "provider_writes": 0
+  },
+  "checkout": {
+    "provider": "stripe",
+    "strategy": "existing_hosted_payment_links_and_settlement_bridge",
+    "product_id": null,
+    "price_id": null,
+    "payment_link_id": null,
+    "live_checkout_authorized": false
+  },
+  "holds": [
+    "owner_price_and_usage_license",
+    "sales_tax_collection_and_product_tax_classification",
+    "support_refund_terms",
+    "bundle_shipping_receipt_and_paid_fulfillment_proof",
+    "exact_sku_and_payment_link_binding",
+    "owner_live_release_authorization"
+  ],
+  "publication_authorized": false,
+  "outreach_authorized": false,
+  "spend_authorized": false,
+  "actual_revenue_cents": null
+}
