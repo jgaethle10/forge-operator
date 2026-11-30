@@ -12,7 +12,15 @@
     "channel": "existing_shipping",
     "artifact_count": 4,
     "exact_bundle_digest": null,
-    "paid_delivery_smoke_verified": false
+    "paid_delivery_smoke_verified": false,
+    "owner_review_zip": {
+      "sha256": "41b602e1f29dc7118b6eab8cf4344a962e3cecfaf1d82a2f2c209ebd943e3d0d",
+      "artifact_count": 4,
+      "crc_verified": true,
+      "artifact_hashes_match_individual_review_manifests": true,
+      "uploaded_profit_check_hash_matches": true,
+      "customer_delivery_verified": false
+    }
   },
   "merchant_observation": {
     "source": "authorized_stripe_live_catalog_read",
@@ -28,7 +36,12 @@
     "product_id": null,
     "price_id": null,
     "payment_link_id": null,
-    "live_checkout_authorized": false
+    "live_checkout_authorized": false,
+    "proposed_tax_behavior": "exclusive",
+    "proposed_tax_code": "txcd_10202003",
+    "tax_code_approved": false,
+    "reconciliation_blocker": "Existing hosted-link settlement bridge is restricted to seven exact links and requires subtotal and total equal to the offer price. Do not use it unchanged for a new tax-exclusive digital SKU. Require explicit approved binding and independently verified subtotal, tax, charged total and reversal handling before automated fulfillment.",
+    "manual_fulfillment_review_only": "Owner-approved manual exact SKU/payment verification and separate delivery receipt may be designed using existing Payments/Shipping; not yet authorized or proven."
   },
   "holds": [
     "owner_price_and_usage_license",
