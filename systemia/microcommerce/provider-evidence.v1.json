@@ -1,0 +1,103 @@
+{
+  "schema": "evercraft.microcommerce.provider-evidence.v1",
+  "sources": [
+    {
+      "lane": "affiliate",
+      "id": "tiktok-shop",
+      "url": "https://seller-us.tiktok.com/university/essay?knowledge_id=6939143037667118",
+      "observation": "Creator eligibility is account-specific; approval and identity checks required",
+      "next": "Verify account access, commission, SKU rights and permitted creative",
+      "observed_on": "2026-11-29",
+      "classification": "public_provider_documentation_not_qualified_sku",
+      "eligibility": "unknown",
+      "unit_margin_cents": null,
+      "dispatch_authorized": false
+    },
+    {
+      "lane": "affiliate",
+      "id": "tiktok-ai-content",
+      "url": "https://seller-us.tiktok.com/university/essay?knowledge_id=491489038501663&lang=en",
+      "observation": "AI content must meet disclosure and deception restrictions",
+      "next": "Review actual creative against current policy",
+      "observed_on": "2026-11-29",
+      "classification": "public_provider_documentation_not_qualified_sku",
+      "eligibility": "unknown",
+      "unit_margin_cents": null,
+      "dispatch_authorized": false
+    },
+    {
+      "lane": "dropship",
+      "id": "albany-distributing",
+      "url": "https://albanydistributing.net/dropship-faqs/",
+      "observation": "Supplier describes a no-monthly-fee wholesale dropship program",
+      "next": "Confirm permitted SKU, reseller approval, landed quote, shipping, returns and cash requirement",
+      "observed_on": "2026-11-29",
+      "classification": "public_provider_documentation_not_qualified_sku",
+      "eligibility": "unknown",
+      "unit_margin_cents": null,
+      "dispatch_authorized": false
+    },
+    {
+      "lane": "dropship",
+      "id": "flipo-wholesale",
+      "url": "https://www.flipowholesale.com/Drop-Shipping_ep_41.html",
+      "observation": "Supplier describes direct wholesale fulfillment",
+      "next": "Confirm exact organization SKU, marketplace permission and order economics",
+      "observed_on": "2026-11-29",
+      "classification": "public_provider_documentation_not_qualified_sku",
+      "eligibility": "unknown",
+      "unit_margin_cents": null,
+      "dispatch_authorized": false
+    },
+    {
+      "lane": "print-on-demand",
+      "id": "printify-pop-up",
+      "url": "https://help.printify.com/hc/en-us/articles/4483626302609-How-will-Printify-charge-me",
+      "observation": "Pop-Up Store differs from ordinary integrations: production not separately charged",
+      "next": "Check seller eligibility, product quote, terms, returns and merchant tax obligations",
+      "observed_on": "2026-11-29",
+      "classification": "public_provider_documentation_not_qualified_sku",
+      "eligibility": "unknown",
+      "unit_margin_cents": null,
+      "dispatch_authorized": false
+    },
+    {
+      "lane": "print-on-demand",
+      "id": "printify-payout",
+      "url": "https://help.printify.com/hc/en-us/articles/12051908094993-How-will-my-Pop-Up-Store-earnings-be-paid-out",
+      "observation": "US merchants paid previous-month earnings on the 15th with no minimum",
+      "next": "Verify payout account and reserve before any live offer",
+      "observed_on": "2026-11-29",
+      "classification": "public_provider_documentation_not_qualified_sku",
+      "eligibility": "unknown",
+      "unit_margin_cents": null,
+      "dispatch_authorized": false
+    },
+    {
+      "lane": "print-on-demand",
+      "id": "printful-quick-store",
+      "url": "https://help.printful.com/hc/en-us/articles/50265763155217-How-much-does-using-Quick-Stores-cost",
+      "observation": "No setup or monthly fee; monthly payout threshold $25",
+      "next": "Verify product quote, legal setup and payout eligibility",
+      "observed_on": "2026-11-29",
+      "classification": "public_provider_documentation_not_qualified_sku",
+      "eligibility": "unknown",
+      "unit_margin_cents": null,
+      "dispatch_authorized": false
+    },
+    {
+      "lane": "digital",
+      "id": "stripe-payment-links",
+      "url": "https://stripe.com/payments/payment-links",
+      "observation": "Payment Links supports product sales; account-specific approval not established",
+      "next": "Use existing Evercraft payment authority; test delivery and checkout in sandbox only",
+      "observed_on": "2026-11-29",
+      "classification": "public_provider_documentation_not_qualified_sku",
+      "eligibility": "unknown",
+      "unit_margin_cents": null,
+      "dispatch_authorized": false
+    }
+  ],
+  "actual_revenue_cents": null,
+  "publication_authorized": false
+}
