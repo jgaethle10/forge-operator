@@ -162,7 +162,17 @@ function livingWorldCore(){
      const t=w.tiles[key(command.q,command.r)];
      if(!t||t.owner!==actor)fail('facility_site_unavailable');
      const kind=command.facility;
-     if(kind==='farm'||kind==='housing'){
+     if(kind==='town'){
+       if(!p.civic)fail('civic_charter_required');
+       if(t.settlement||t.construction||!['plains','forest'].includes(t.terrain))fail('town_site_unavailable');
+       if(!Object.values(w.tiles).some(n=>n.owner===actor&&n.settlement&&distance(n.q-t.q,n.r-t.r)<=2))fail('town_network_required');
+       if(Object.values(w.tiles).some(n=>n.owner===actor&&n.construction))fail('construction_capacity');
+       if(p.gold<10)fail('insufficient_gold');
+       if(p.timber<5||p.food<4)fail('insufficient_goods');
+       p.gold-=10;p.timber-=5;p.food-=4;p.lastActionTick=w.tick;
+       t.construction={kind:'town',started:w.tick,complete:w.tick+2};
+       Object.assign(log,{q:t.q,r:t.r,facility:'town',complete:w.tick+2,goldCost:10,timberCost:5,foodCost:4});
+     }else if(kind==='farm'||kind==='housing'){
        if(!p.civic)fail('civic_charter_required');
        if(!['plains','forest'].includes(t.terrain)||t[kind])fail('civic_site_unavailable');
        const gold=kind==='farm'?4:5,timber=kind==='farm'?1:3;
@@ -320,6 +330,16 @@ function livingWorldCore(){
      w.tick++;
      for(const p of Object.values(w.players))if(p.governor&&p.governor.mode!=='manual'&&p.governor.until<=w.tick)p.governor={mode:'manual',until:w.tick};
      log.stewardship=stewardship;
+     const completedConstruction=[];
+     for(const t of Object.values(w.tiles)){
+       if(t.construction?.kind!=='town'||t.construction.complete>w.tick)continue;
+       if(t.owner&&w.players[t.owner]&&!t.settlement&&['plains','forest'].includes(t.terrain)){
+         t.settlement=true;t.town=true;
+         completedConstruction.push({civilization:w.players[t.owner].name,q:t.q,r:t.r,kind:'town',housingAdded:8});
+       }
+       delete t.construction;
+     }
+     log.completedConstruction=completedConstruction;
      const industrial=[],logistics=[];
      for(const [id,p] of Object.entries(w.players)){
        const tiles=Object.values(w.tiles).filter(t=>t.owner===id);
