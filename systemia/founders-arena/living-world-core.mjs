@@ -24,7 +24,8 @@ function livingWorldCore(){
  const validateActor=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
  function claimable(tile){return tile&&tile.owner===null&&!tile.settlement&&(tile.terrain==='forest'||tile.terrain==='plains')}
  function available(w){
-   return Object.values(w.tiles).filter(t=>distance(t.q,t.r)>=Math.max(1,w.radius-1)&&claimable(t)&&Object.values(w.tiles).every(p=>!p.settlement||distance(t.q-p.q,t.r-p.r)>=3)).sort((a,b)=>distance(b.q,b.r)-distance(a.q,a.r)||a.q-b.q||a.r-b.r);
+   const settlements=Object.values(w.tiles).filter(t=>t.settlement);
+   return Object.values(w.tiles).filter(t=>distance(t.q,t.r)>=Math.max(1,w.radius-1)&&claimable(t)&&settlements.every(p=>distance(t.q-p.q,t.r-p.r)>=3)).sort((a,b)=>distance(b.q,b.r)-distance(a.q,a.r)||a.q-b.q||a.r-b.r);
  }
  // Rail network is anchored at the capital, and never crosses another
  // civilization's land. Connectivity is recomputed from authoritative tiles.
