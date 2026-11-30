@@ -355,6 +355,10 @@ export async function startOutboundNodeAgent({
           continue;
         }
         if (polled.status === 204) {
+          // Authenticated empty polls prove the broker connection recovered.
+          // A past transient fetch error cannot permanently mark an otherwise
+          // running outbound agent as disconnected until a command arrives.
+          lastError = null;
           backoff = pollBackoffMs;
           continue;
         }
