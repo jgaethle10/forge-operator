@@ -1,5 +1,6 @@
 // Isolated demo initialization; never called on a live world.
 export function seedDistrictDemo(store){
+ const initial=store.inspect();if(initial.revision!==0||initial.tick!==0||initial.geography?.id!=='earth-coastline-v1'||initial.civilizations.length)throw Error('fresh_earth_demo_required');
  const invite=store.issueInvite();
  const cmd=(id,type,params={})=>store.command(invite.token,id,{...params,type,expectedRevision:store.inspect().revision});
  let slot=0;const tick=()=>store.advanceAdmittedSlot(++slot);
