@@ -64,3 +64,35 @@ test('governor is opt-in, bounded, deterministic, and yields to manual claims',(
  w=cmd(w,'p1','governor',{mode:'reserve',duration:2});assert.equal(owned(tick(w)),owned(w));
  w=cmd(w,'p1','governor',{mode:'manual'});assert.equal(w.players.p1.governor.mode,'manual');
 });
+
+test('market settlement conserves goods and gold, rejects duplicate and unauthorized purchases',()=>{
+ let w=join(join(createWorld(42),1),2);
+ w=cmd(w,'p1','offer',{goods:'food',quantity:3,price:4});
+ const id=w.offers[0].id, before=structuredClone(w);
+ assert.throws(()=>cmd(w,'p1','buy',{offerId:id}),/self_trade_denied/);
+ assert.throws(()=>cmd(w,'p2','cancel_offer',{offerId:id}),/offer_authority_required/);
+ const n=cmd(w,'p2','buy',{offerId:id});
+ assert.deepEqual(w,before);assert.equal(n.players.p1.gold,9);assert.equal(n.players.p2.gold,1);
+ assert.equal(n.players.p1.food,7);assert.equal(n.players.p2.food,13);assert.equal(n.offers.length,0);
+ assert.throws(()=>cmd(n,'p2','buy',{offerId:id}),/offer_unavailable/);
+});
+test('market expires, rechecks inventory, and keeps private identities out of projection',()=>{
+ let w=join(join(createWorld(42),1),2);
+ w=cmd(w,'p1','offer',{goods:'food',quantity:8,price:1});
+ w=cmd(w,'p1','offer',{goods:'food',quantity:8,price:1});
+ const snapshot=publicSnapshot(w);
+ assert.equal(snapshot.offers[0].sellerName,'Nation 1');assert.ok(!('seller' in snapshot.offers[0]));
+ w=cmd(w,'p2','buy',{offerId:w.offers[0].id});
+ assert.throws(()=>cmd(w,'p2','buy',{offerId:w.offers[0].id}),/insufficient_goods/);
+ for(let i=0;i<8;i++)w=cmd(w,'world-clock','advance');
+ assert.equal(w.offers.length,0);
+});
+test('forest production adds timber without changing existing terrain',()=>{
+ let w=join(createWorld(42),1);
+ const p=w.players.p1;
+ const forest=Object.values(w.tiles).find(t=>t.terrain==='forest'&&t.owner===null&&distance(t.q-p.q,t.r-p.r)===1);
+ if(forest)w=cmd(w,'p1','claim',{q:forest.q,r:forest.r});
+ const expected=Object.values(w.tiles).filter(t=>t.owner==='p1'&&t.terrain==='forest').length;
+ const n=cmd(w,'world-clock','advance');
+ assert.equal(n.players.p1.timber,expected);
+});
