@@ -1,0 +1,31 @@
+name: YTP prelaunch checks
+on:
+  pull_request:
+    paths:
+      - 'public/ytp/**'
+      - 'public/ytp-preview/**'
+      - 'systemia/ytp/**'
+      - 'tests/ytp-*.test.mjs'
+      - '.github/workflows/ytp-prelaunch.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate static pages and referral safety gates
+        run: node --test tests/ytp-*.test.mjs
+      - name: Confirm no sensitive uploads in public YTP HTML
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -s public/ytp/index.html
+          test -s public/ytp-preview/index.html
+          ! grep -Eiq '<form|<input[^>]*(type="file"|type="password")' public/ytp/index.html
+          ! grep -Eiq 'distler' public/ytp/index.html
