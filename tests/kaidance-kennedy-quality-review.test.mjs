@@ -20,11 +20,10 @@ const base=()=>({
 });
 const signed=body=>({...body,receipt_hash:kennedyQualityHash({...body,receipt_hash:null})});
 
-test('Kennedy absent input becomes a stable, review-only onboarding candidate',()=>{
+test('Kennedy absent input stays HOLD without injecting phantom heartbeat work',()=>{
  const r=classifyKennedyQualityReceipt(null,now);
  assert.equal(r.status,'not_connected');
- assert.equal(r.review_candidates.length,1);
- assert.equal(r.review_candidates[0].execution_authorized,false);
+ assert.equal(r.review_candidates.length,0);
  assert.equal(r.actual_development_completed,false);
 });
 test('synthetic render success does not claim historical quality or real site readiness',()=>{
