@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read-only bounded cell preview of the captured county workbook. Not validated observations."""
+"""Read-only bounded cell preview of captured Ecology workbooks. Not validated observations."""
 import hashlib
 import io
 import json
@@ -18,14 +18,24 @@ PKG = "{http://schemas.openxmlformats.org/package/2006/relationships}"
 LIMIT = 32 * 1024 * 1024
 KEY = "wa-county-disposal-1994-2024"
 
-def preview(directory, digest):
+SHEET_NAMES = {
+    KEY: {"Disposal Trends Summary", "2024", "2023", "2020", "2018"},
+    "wa-generation-recovery-2024": {"1-Waste Gen Recovery Data", "3-Info-Notes"},
+    "wa-material-sector-2024": {"Trend Summary", "Separated non-org 2024", "Commingled non-org 2024", "Organics 2024"},
+    "wa-facility-disposal-2024": {"2024", "Notes"},
+}
+MATERIAL_PATTERN = r"plastic|polymer|rubber|tire|wood|yard debris|food waste|organic|biomass|construction|demolition|concrete|asphalt|metal|glass|yakima|confidential|suppressed"
+
+def preview(directory, digest, source_key=KEY):
+    if source_key not in SHEET_NAMES:
+        raise ValueError("source not allowlisted")
     if not re.fullmatch(r"[a-f0-9]{64}", digest):
         raise ValueError("invalid digest")
     root = pathlib.Path(directory)
     s = root.lstat()
     if not root.is_absolute() or root.resolve() != root or not stat.S_ISDIR(s.st_mode) or s.st_uid != os.getuid() or s.st_mode & 0o077:
         raise ValueError("private directory required")
-    with os.fdopen(os.open(root / (KEY + "-" + digest + ".xlsx"), os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
+    with os.fdopen(os.open(root / (source_key + "-" + digest + ".xlsx"), os.O_RDONLY | os.O_NOFOLLOW), "rb") as f:
         s = os.fstat(f.fileno())
         if not stat.S_ISREG(s.st_mode) or s.st_uid != os.getuid() or s.st_mode & 0o077 or s.st_size > LIMIT:
             raise ValueError("unsafe workbook")
@@ -60,38 +70,56 @@ def preview(directory, digest):
         sheets = []
         for sheet in wb.findall(NS + "sheets/" + NS + "sheet"):
             name = sheet.attrib["name"]
-            if name not in {"Disposal Trends Summary", "2024", "2023", "2020", "2018"}:
+            if name not in SHEET_NAMES[source_key]:
                 continue
             rows = xml(targets[sheet.attrib[REL + "id"]]).findall(NS + "sheetData/" + NS + "row")
             headers, matches, notes = [], [], []
+            note_sheet = "notes" in name.lower()
+            pattern = r"yakima|\b2019\b" if source_key == KEY else MATERIAL_PATTERN
+            header_limit = 30 if note_sheet else (8 if source_key == KEY else 12)
+            match_limit = 16 if source_key == KEY else 28
+            note_limit = 4 if source_key == KEY else 12
+            cell_limit = 48 if source_key == KEY else 64
+            text_limit = 2000 if note_sheet else 240
+            omitted_rows = 0
             for row in rows:
                 cells = []
                 for c in row.findall(NS + "c"):
                     v = c.findtext(NS + "v")
                     kind = c.attrib.get("t", "n")
                     if kind == "s" and v is not None:
-                        v = shared[int(v)]
+                        index = int(v)
+                        if index < 0 or index >= len(shared):
+                            raise ValueError("invalid shared string index")
+                        v = shared[index]
                     elif kind == "inlineStr":
                         v = "".join(t.text or "" for t in c.iter(NS + "t"))
                     if v is None or not v.strip():
                         continue
-                    cells.append({"cell": c.attrib.get("r"), "value": v[:240], "type": kind,
-                                  "formulaCached": c.find(NS + "f") is not None})
+                    cells.append({"cell": c.attrib.get("r"), "value": v[:text_limit], "type": kind,
+                                  "formulaCached": c.find(NS + "f") is not None,
+                                  "textTruncated": len(v) > text_limit})
                 if not cells:
                     continue
-                entry = {"row": row.attrib.get("r"), "cells": cells[:48]}
-                if len(headers) < 8:
+                entry = {"row": row.attrib.get("r"), "cells": cells[:cell_limit],
+                         "omittedNonemptyCells": max(0, len(cells) - cell_limit)}
+                if len(headers) < header_limit:
                     headers.append(entry)
-                elif any(re.search(r"yakima|\b2019\b", c["value"], re.I) for c in cells) and len(matches) < 16:
+                elif any(re.search(pattern, cell["value"], re.I) for cell in cells) and len(matches) < match_limit:
                     matches.append(entry)
-                elif any(re.search(r"\btons?\b|\btonnes?\b", c["value"], re.I) for c in cells) and len(notes) < 4:
+                elif any(re.search(r"\btons?\b|\btonnes?\b|method|reporting|estimate|exclud", cell["value"], re.I) for cell in cells) and len(notes) < note_limit:
                     notes.append(entry)
-            sheets.append({"sheet": name, "preview": headers + matches + notes})
-    return {"schema": "evercraft.circular-recovery.county-preview.v1", "sha256": digest,
+                else:
+                    omitted_rows += 1
+            sheets.append({"sheet": name, "preview": headers + matches + notes,
+                           "omittedNonemptyRows": omitted_rows})
+        if {s["sheet"] for s in sheets} != SHEET_NAMES[source_key]:
+            raise ValueError("expected sheet inventory changed")
+    return {"schema": "evercraft.circular-recovery.county-preview.v1" if source_key == KEY else "evercraft.circular-recovery.material-preview.v1", "sourceKey": source_key, "sha256": digest,
             "sheets": sheets, "unitsVerified": False, "rowsVerified": 0, "availableSupplyVerified": False,
             "formulasEvaluated": False, "productionChanged": False}
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
-        sys.exit("usage: wa-county-preview.py PRIVATE_DIRECTORY SHA256")
+    if len(sys.argv) not in (3, 4):
+        sys.exit("usage: wa-county-preview.py PRIVATE_DIRECTORY SHA256 [SOURCE_KEY]")
     print(json.dumps(preview(*sys.argv[1:]), ensure_ascii=True, indent=2))
