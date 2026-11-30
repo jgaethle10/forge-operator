@@ -102,6 +102,8 @@ test('existing Kaidance cycle observes research without admission or dispatch',t
  assert.ok(candidates.every(x=>!x.execution_authorized&&!x.admission_authorized));
  assert.equal(a.queue.execution_authorized,false);
  assert.equal(a.mission_snapshot.counts.admitted,0);
+ assert.equal(a.mission_snapshot.counts.held,0,
+  'source-only Flight Sentinel review must not inflate action holds');
  assert.equal(a.report.advancement.autonomous_development_workers_launched,0);
  assert.equal(runCompanyHeartbeat({root:'.',outDir:out,now}).duplicate,true);
  const next=runCompanyHeartbeat({root:'.',outDir:out,
