@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {openSkyOpsStore} from '../systemia/skyops/store.mjs';
+import {DatabaseSync} from 'node:sqlite';
 
 const facility=(overrides={})=>({tenant_key:'operator-one',facility_key:'sea-lot',
  capacity:2,timezone:'America/Los_Angeles',rate_cents_per_day:1299,
@@ -80,3 +81,20 @@ test('invalid facility configuration rolls back and closed handles reject use',(
  store.close();
  assert.throws(()=>store.configureFacility(facility()),/skyops_store_closed/);
 });
+
+test('forced database insert failure rolls back reservation and audit atomically',()=>fixture(({file})=>{
+ let store=openSkyOpsStore({databasePath:file});
+ store.configureFacility(facility());store.close();
+ let raw=new DatabaseSync(file);
+ raw.exec("CREATE TRIGGER fail_reservation BEFORE INSERT ON reservations BEGIN SELECT RAISE(ABORT,'forced'); END;");
+ raw.close();
+ store=openSkyOpsStore({databasePath:file});
+ assert.throws(()=>store.createReservation({tenant_key:'operator-one',facility_key:'sea-lot',request:request()}),/forced/);
+ assert.equal(store.listReservations({actor:actor(),tenant_key:'operator-one',facility_key:'sea-lot'}).length,0);
+ assert.equal(store.listAudit({actor:actor(),tenant_key:'operator-one',facility_key:'sea-lot'}).length,0);
+ store.close();
+ raw=new DatabaseSync(file);raw.exec('DROP TRIGGER fail_reservation');raw.close();
+ store=openSkyOpsStore({databasePath:file});
+ assert.equal(store.createReservation({tenant_key:'operator-one',facility_key:'sea-lot',request:request()}).accepted,true);
+ store.close();
+}));
