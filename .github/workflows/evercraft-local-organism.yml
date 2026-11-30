@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'systemia/compute/local-organism.mjs'
+      - 'systemia/compute/company-heartbeat-resident-admission.mjs'
+      - 'tests/company-heartbeat-resident-admission.test.mjs'
       - 'systemia/compute/runtime-node.mjs'
       - 'systemia/compute/node-seed.mjs'
       - 'systemia/evercraft-web/browser-worker/native-runtime.mjs'
@@ -28,6 +30,8 @@ on:
       - main
     paths:
       - 'systemia/compute/local-organism.mjs'
+      - 'systemia/compute/company-heartbeat-resident-admission.mjs'
+      - 'tests/company-heartbeat-resident-admission.test.mjs'
       - 'systemia/compute/node-seed.mjs'
       - 'systemia/evercraft-web/browser-worker/native-runtime.mjs'
       - 'systemia/compute/local-organism-health-watch.mjs'
@@ -60,5 +64,7 @@ jobs:
         run: node --test systemia/compute/browser-start-shutdown.test.mjs
       - name: Prove current-stack local organism and restart continuity
         run: node systemia/compute/local-organism.proof.mjs
+      - name: Test optional company heartbeat path on the existing organism
+        run: node --test tests/company-heartbeat-resident-admission.test.mjs
       - name: Prove local-organism self-healing health watch
         run: node --test tests/local-organism-health-watch.test.mjs
