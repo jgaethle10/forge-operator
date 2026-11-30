@@ -8,6 +8,7 @@ on:
       - 'systemia/compute/install-local-organism-user.sh'
       - 'systemia/compute/LOCAL_ORGANISM.md'
       - 'systemia/compute/local-organism-remote-admission.proof.mjs'
+      - 'tests/local-organism-remote-retry.test.mjs'
       - '.github/workflows/local-organism-remote-admission.yml'
   push:
     branches:
@@ -18,6 +19,7 @@ on:
       - 'systemia/compute/install-local-organism-user.sh'
       - 'systemia/compute/LOCAL_ORGANISM.md'
       - 'systemia/compute/local-organism-remote-admission.proof.mjs'
+      - 'tests/local-organism-remote-retry.test.mjs'
       - '.github/workflows/local-organism-remote-admission.yml'
 
 jobs:
@@ -31,5 +33,7 @@ jobs:
           node-version: '22'
       - name: Syntax-check installer
         run: bash -n systemia/compute/install-local-organism-user.sh
+      - name: Prove offline broker retry timer and close cancellation
+        run: node --test tests/local-organism-remote-retry.test.mjs
       - name: Prove resilient outbound admission
         run: node systemia/compute/local-organism-remote-admission.proof.mjs
