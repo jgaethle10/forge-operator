@@ -31,12 +31,12 @@ export function openPilot(path,{seed=42}={}){
   const out=fn();db.prepare('INSERT INTO receipts VALUES(?,?,?,?)').run(actor,id,h,JSON.stringify(out));return {...out,duplicate:false};
  }
  function issueInvite(){return tx(()=>{if(db.prepare('SELECT count(*) AS n FROM invites').get().n>=128)fail('invite_capacity');const actor='p_'+randomBytes(12).toString('hex'),token=secret();db.prepare('INSERT INTO invites(actor,token_hash) VALUES(?,?)').run(actor,tokenHash(token));return {actor,token}})}
- function revoke(actor){return tx(()=>{if(typeof actor!=='string')fail('invalid_actor');return db.prepare('UPDATE invites SET revoked=1 WHERE actor=?').run(actor).changes===1})}
+ function revoke(actor){return tx(()=>{if(typeof actor!=='string')fail('invalid_actor');const changed=db.prepare('UPDATE invites SET revoked=1 WHERE actor=? AND revoked=0').run(actor).changes===1;if(changed){const {w,slot}=read();if(w.players[actor]?.governor?.mode&&w.players[actor].governor.mode!=='manual')commit(apply(w,{type:'governor',mode:'manual',expectedRevision:w.revision},actor),slot)}return changed})}
  function command(token,requestId,input){return tx(()=>{
   const actor=auth(token);requestKey(requestId);
-  if(!input||!['join','claim'].includes(input.type))fail('player_command_denied');
+  if(!input||!['join','claim','governor'].includes(input.type))fail('player_command_denied');
   // Construct allowlisted commands; never accept browser-supplied actor or clock.
-  const c=input.type==='join'?{type:'join',expectedRevision:input.expectedRevision,name:input.name}:{type:'claim',expectedRevision:input.expectedRevision,q:input.q,r:input.r};
+  const c=input.type==='join'?{type:'join',expectedRevision:input.expectedRevision,name:input.name}:input.type==='governor'?{type:'governor',expectedRevision:input.expectedRevision,mode:input.mode,duration:input.duration}:{type:'claim',expectedRevision:input.expectedRevision,q:input.q,r:input.r};
   return receipt(actor,requestId,c,()=>{const {w,slot}=read();const n=apply(w,c,actor);commit(n,slot);return {revision:n.revision,tick:n.tick}});
  })}
  // Operator-only method. Systemia must establish admission and pass its real slot.
