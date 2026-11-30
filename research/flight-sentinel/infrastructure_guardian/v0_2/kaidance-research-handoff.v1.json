@@ -6,7 +6,7 @@
   "existing_research_branch": "research/flight-sentinel-infrastructure-guardian-001",
   "existing_kaidance_lane": "infrastructure-watch",
   "canonical_anti_dormancy_issue": 1426,
-  "kaidance_integration_review_pr": 2592,
+  "kaidance_integration_review_pr": 2689,
   "public_source_paths": [
     "research/flight-sentinel/infrastructure_guardian/v0_2/dependency_lab.py",
     "research/flight-sentinel/infrastructure_guardian/v0_2/test_dependency_lab.py"
