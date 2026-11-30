@@ -87,6 +87,7 @@ export async function startLocalOrganism({
   ravenOllamaOrigin = '',
   // Explicitly requested owner-controlled admission; off by default.
   leilandObservatory = null,
+  companyHeartbeatEnabled = false,
   zeroSpendCapacity = true,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
@@ -256,6 +257,8 @@ export async function startLocalOrganism({
         state_root: coreRoot,
         yard_state_dir: yardState,
         kaidance_deployment_id: 'kaidance-local-resident',
+        // Only owner-approved activation; existing Systemia Core supervisor owns this cadence.
+        company_heartbeat_enabled: companyHeartbeatEnabled === true,
         clip_eps_ingress_url: String(clipEpsIngressUrl || '').trim(),
         clip_shared_secret_file: admittedClipSecretFile,
         raven_inference_provider: String(ravenInferenceProvider || '').trim(),
@@ -546,6 +549,7 @@ if (isCli) {
       process.env.EVERCRAFT_CREDENTIAL_STATE_DIR ||
       '',
     ravenOllamaOrigin: process.env.RAVEN_OLLAMA_ORIGIN || '',
+    companyHeartbeatEnabled: process.env.SYSTEMIA_KAIDANCE_COMPANY_HEARTBEAT_ENABLED === 'true',
     // Service manager must explicitly enable and supply both bindings;
     // no default publication root or guessed release is ever authorized.
     leilandObservatory:
