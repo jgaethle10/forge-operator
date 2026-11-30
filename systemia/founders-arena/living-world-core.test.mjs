@@ -43,3 +43,24 @@ test('public projection maps internal IDs to public civilization names',()=>{
  assert.equal(s.civilizations[0].name,'Nation 1');assert.ok(s.tiles.every(t=>t.owner===null||t.owner==='Nation 1'));
  assert.ok(s.history.every(e=>!('actor' in e)));
 });
+
+test('governor is opt-in, bounded, deterministic, and yields to manual claims',()=>{
+ let w=join(createWorld(42),1);
+ const tick=x=>cmd(x,'world-clock','advance');
+ for(let i=0;i<4;i++)w=tick(w);
+ const owned=x=>Object.values(x.tiles).filter(t=>t.owner==='p1').length;
+ assert.equal(owned(w),1);
+ assert.throws(()=>cmd(w,'p1','governor',{mode:'growth',duration:13}),/invalid_governor_duration/);
+ w=cmd(w,'p1','governor',{mode:'growth',duration:1});
+ const next=tick(w);
+ assert.deepEqual(next,tick(JSON.parse(JSON.stringify(w))));
+ assert.equal(owned(next),2);
+ assert.equal(next.players.p1.governor.mode,'manual');
+ assert.equal(owned(tick(next)),2);
+ w=cmd(next,'p1','governor',{mode:'growth',duration:3});
+ const t=Object.values(w.tiles).find(t=>t.owner===null&&['plains','forest'].includes(t.terrain)&&Object.values(w.tiles).some(n=>n.owner==='p1'&&distance(t.q-n.q,t.r-n.r)===1));
+ assert.ok(t);w=cmd(w,'p1','claim',{q:t.q,r:t.r});
+ assert.equal(owned(tick(w)),owned(w));
+ w=cmd(w,'p1','governor',{mode:'reserve',duration:2});assert.equal(owned(tick(w)),owned(w));
+ w=cmd(w,'p1','governor',{mode:'manual'});assert.equal(w.players.p1.governor.mode,'manual');
+});
