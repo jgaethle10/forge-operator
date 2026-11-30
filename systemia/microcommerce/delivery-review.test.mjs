@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {buildJobEstimateReviewPackage} from './delivery-review.mjs';
+import {verifyMaterializedRelease} from '../../shipping/release-station.mjs';
+test('existing Shipping materializes exact bytes without implying sale, render or delivery',()=>{
+ const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'microcommerce-shipping-')));
+ try{
+ const r=buildJobEstimateReviewPackage({outputRoot:root});
+ assert.equal(r.status,'bytes_verified_review_only');assert.equal(r.artifact_count,2);
+ assert.equal(r.payment_verified,false);assert.equal(r.customer_delivery_verified,false);assert.equal(r.browser_render_verified,false);assert.equal(r.actual_revenue_cents,null);assert.equal(r.external_send_authorized,false);
+ assert.throws(()=>buildJobEstimateReviewPackage({outputRoot:root}),/release_directory_exists/);
+ fs.appendFileSync(path.join(r.release_dir,'Evercraft Quick Start.txt'),'tampered');
+ assert.equal(verifyMaterializedRelease({release_dir:r.release_dir}).verified,false);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
+test('reject public output directory and relative path',()=>{
+ const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'microcommerce-shipping-public-')));
+ try{fs.chmodSync(root,0o755);assert.throws(()=>buildJobEstimateReviewPackage({outputRoot:root}),/private_output_required/);assert.throws(()=>buildJobEstimateReviewPackage({outputRoot:'.'}),/absolute_private_output_required/);}
+ finally{fs.rmSync(root,{recursive:true,force:true})}
+});
