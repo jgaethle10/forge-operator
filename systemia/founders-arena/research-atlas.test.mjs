@@ -74,3 +74,14 @@ test('relief sensitivity exposes shallow synthetic shelves, not deep ocean, and 
  assert.throws(()=>createReliefWorld(atlas,fixture,-151),/invalid_sea_level/);
  for(const bad of [{...fixture,samples:samples.slice(1)},{...fixture,samples:[samples[0],...samples.slice(0,-1)]},{...fixture,evidence:'candidate_etopo2022'},{...fixture,evidence:'owner_reviewed_etopo2022'},{...fixture,samples:[{...samples[0],elevationM:NaN},...samples.slice(1)]}])assert.throws(()=>createReliefWorld(atlas,bad,0));
 });
+
+test('compact ETOPO subset parser maps native cell centers to all 1152 stable game cells',async()=>{
+ const {parseReliefSubset,makeCandidate}=await import('./etopo-subset.mjs');
+ const rows=['latitude,longitude,z','degrees_north,degrees_east,meters'];
+ for(let r=0;r<24;r++)for(let j=0;j<96;j++)rows.push([-86.25+r*7.5+1/120,j*3.75+1/120,r*100+j-1000].join(','));
+ const csv=rows.join('\n')+'\n',candidate=makeCandidate(csv,'a'.repeat(64));
+ assert.equal(candidate.samples.length,1152);assert.equal(candidate.reviewed,false);
+ for(const s of candidate.samples)assert.equal(s.elevationM,(s.r+12)*100+Math.round(((s.lon+360)%360)/3.75)-1000);
+ for(const bad of [rows.slice(0,-1).join('\n'),[...rows.slice(0,-1),rows[2]].join('\n'),csv.replace(',-1000\n',',-99999\n'),csv.replace('degrees_north','degrees_south'),csv.replace(rows[2],'-85,0,-1000')])assert.throws(()=>parseReliefSubset(bad));
+ assert.throws(()=>createReliefWorld(atlas,candidate,-125),/invalid_relief_samples/);
+});
