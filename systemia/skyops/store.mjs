@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {DatabaseSync} from 'node:sqlite';
+import {createHash} from 'node:crypto';
 import {admitReservation,authorizeSkyOpsActor,validateSkyOpsTenant}
  from './domain.mjs';
 
@@ -143,6 +144,28 @@ export function openSkyOpsStore({databasePath}={}){
    if(!auth.authorized)fail('access_denied');
    return listAudit.all(tenant_key,facility_key,
     Math.max(1,Math.min(1000,Number(limit)||200))).map(row=>({...row,metadata:parse(row.metadata_json),metadata_json:undefined}));
+  },
+  createBackup({backupPath}){
+   check();
+   if(databasePath===':memory:')fail('backup_requires_file_database');
+   if(typeof backupPath!=='string'||!path.isAbsolute(backupPath)||fs.existsSync(backupPath))
+    fail('invalid_backup_path');
+   const parent=path.dirname(backupPath);
+   fs.mkdirSync(parent,{recursive:true,mode:0o700});
+   if(fs.lstatSync(parent).isSymbolicLink()||(fs.statSync(parent).mode&0o077)!==0)
+    fail('unsafe_backup_parent');
+   const escaped=backupPath.replaceAll("'","''");
+   db.exec(`VACUUM INTO '${escaped}'`);
+   fs.chmodSync(backupPath,0o600);
+   const verify=new DatabaseSync(backupPath,{readOnly:true});
+   const restoredVersion=Number(verify.prepare('SELECT version FROM schema_meta LIMIT 1').get()?.version);
+   const counts=verify.prepare('SELECT COUNT(*) AS reservations FROM reservations').get();
+   verify.close();
+   if(restoredVersion!==SCHEMA_VERSION)fail('backup_verification_failed');
+   const digest=createHash('sha256').update(fs.readFileSync(backupPath)).digest('hex');
+   return {schema:'evercraft.skyops.backup-receipt.v1',schema_version:restoredVersion,
+    reservations:Number(counts.reservations),bytes:fs.statSync(backupPath).size,
+    sha256:digest,mode:fs.statSync(backupPath).mode&0o777};
   },
   close(){if(!closed){db.close();closed=true}}
  };
