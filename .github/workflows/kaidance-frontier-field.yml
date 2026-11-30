@@ -22,6 +22,8 @@ on:
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
+      - 'docs/operations/medical-discovery-nextgen-v10.md'
       - 'systemia/events/event-opportunity-*.mjs'
       - 'tests/event-opportunity-scout.test.mjs'
       - 'tests/event-opportunity-us-sam.test.mjs'
@@ -108,6 +110,8 @@ on:
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
+      - 'docs/operations/medical-discovery-nextgen-v10.md'
       - 'systemia/events/event-opportunity-*.mjs'
       - 'tests/event-opportunity-scout.test.mjs'
       - 'tests/event-opportunity-us-sam.test.mjs'
@@ -350,6 +354,9 @@ jobs:
 
       - name: Reconcile this heartbeat's promoted offers with provider-backed checkout candidates
         run: node systemia/payments/kaidance-checkout-cycle.mjs --out artifacts/kaidance-offer-checkout
+
+      - name: Prove NextGen medical admission uses only the owned company heartbeat
+        run: node --test systemia/organism/kaidance-medical-nextgen-cycle.test.mjs
 
       - name: Prove historical clinical protocol reviewer queue and ledger integrity
         run: node systemia/organism/medical-historical-review-queue.test.mjs
