@@ -156,6 +156,31 @@ function livingWorldCore(){
      p.gold-=gold;p.timber-=timber;t.facility=kind;p.lastActionTick=w.tick;
      Object.assign(log,{q:t.q,r:t.r,facility:kind,goldCost:gold,timberCost:timber});
      }
+   }else if(command.type==='research_space'){
+     if(!Object.hasOwn(w.players,actor))fail('not_joined');
+     const p=w.players[actor];
+     if(!p.civic)fail('civic_charter_required');
+     if(p.lastActionTick===w.tick)fail('action_already_used');
+     p.space??={level:0,mission:null,habitat:null};
+     const costs=[{gold:12,iron:2},{gold:20,iron:4},{gold:30,iron:6}];
+     const cost=costs[p.space.level];
+     if(!cost)fail('space_research_complete');
+     if(p.gold<cost.gold)fail('insufficient_gold');
+     if(p.iron<cost.iron)fail('insufficient_goods');
+     p.gold-=cost.gold;p.iron-=cost.iron;p.space.level++;p.lastActionTick=w.tick;
+     Object.assign(log,{level:p.space.level,technology:['orbital engineering','closed-loop life support','planetary settlement'][p.space.level-1],goldCost:cost.gold,ironCost:cost.iron});
+   }else if(command.type==='launch_ark'){
+     if(!Object.hasOwn(w.players,actor))fail('not_joined');
+     const p=w.players[actor],s=p.space;
+     if(!p.civic||!s||s.level!==3)fail('space_technology_required');
+     if(p.lastActionTick===w.tick)fail('action_already_used');
+     if(s.mission||s.habitat)fail('ark_already_launched');
+     if(p.civic.population<6)fail('insufficient_population');
+     if(p.gold<40)fail('insufficient_gold');
+     if(p.iron<12||p.timber<8||p.food<16)fail('insufficient_goods');
+     p.gold-=40;p.iron-=12;p.timber-=8;p.food-=16;p.civic.population-=2;p.lastActionTick=w.tick;
+     s.mission={planet:'Aster',depart:w.tick,arrive:w.tick+6,crew:2,food:16};
+     Object.assign(log,{planet:'Aster',crew:2,arrive:s.mission.arrive});
    }else if(command.type==='civic_charter'){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
      const p=w.players[actor];
@@ -303,6 +328,22 @@ function livingWorldCore(){
        }
        demographics.push({civilization:p.name,population:c.population,change:c.population-before,housing,foodDemand:demand,foodConsumed:consumed,wellbeing:c.wellbeing});
      }
+     // Aster is an abstract second planetary home, with its own isolated
+     // closed-loop stocks. No Earth resource credit or automatic evacuation.
+     const spaceEvents=[];
+     for(const p of Object.values(w.players)){
+       const s=p.space;if(!s)continue;
+       if(s.mission&&s.mission.arrive<=w.tick){
+         s.habitat={planet:s.mission.planet,population:s.mission.crew,food:s.mission.food,capacity:8,established:w.tick};
+         s.mission=null;spaceEvents.push({civilization:p.name,event:'habitat_founded',planet:'Aster',population:s.habitat.population});
+       }else if(s.habitat){
+         const h=s.habitat,demand=Math.ceil(h.population/2);
+         h.food=Math.min(100,Math.max(0,h.food+2-demand));
+         if(w.tick%6===0&&h.food>=12&&h.population<4&&h.population<h.capacity)h.population++;
+         spaceEvents.push({civilization:p.name,event:'habitat_cycle',planet:h.planet,population:h.population,food:h.food});
+       }
+     }
+     log.spaceEvents=spaceEvents;
      log.demographics=demographics;
      const landings=[];
      w.expeditions=w.expeditions.filter(e=>{
@@ -321,7 +362,7 @@ function livingWorldCore(){
    w.revision++;w.history.push(log);return w;
  }
  function publicSnapshot(world){
-   return {schema:world.schema,seed:world.seed,radius:world.radius,revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r,...(p.civic?{population:p.civic.population,wellbeing:p.civic.wellbeing}:{})})),offers:(world.offers||[]).filter(o=>o.expires>world.tick).map(({seller,...o})=>({...o,sellerName:world.players[seller].name})),shipments:(world.shipments||[]).map(({seller,buyer,...s})=>({...s,sellerName:world.players[seller].name,buyerName:world.players[buyer].name,status:world.tick>=s.arrive?'awaiting_storage':'in_transit'})),expeditions:(world.expeditions||[]).map(({actor,...e})=>({...e,civilization:world.players[actor].name})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
+   return {schema:world.schema,seed:world.seed,radius:world.radius,revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r,...(p.civic?{population:p.civic.population,wellbeing:p.civic.wellbeing}:{}) ,...(p.space?{space:clone(p.space)}:{})})),offers:(world.offers||[]).filter(o=>o.expires>world.tick).map(({seller,...o})=>({...o,sellerName:world.players[seller].name})),shipments:(world.shipments||[]).map(({seller,buyer,...s})=>({...s,sellerName:world.players[seller].name,buyerName:world.players[buyer].name,status:world.tick>=s.arrive?'awaiting_storage':'in_transit'})),expeditions:(world.expeditions||[]).map(({actor,...e})=>({...e,civilization:world.players[actor].name})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
  }
  return {createWorld,apply,publicSnapshot};
 }
