@@ -5,7 +5,7 @@ set -Eeuo pipefail
 umask 077
 
 REPO="https://github.com/jgaethle10/forge-operator.git"
-KAIDANCE_PIN="6452aee40d39f51f6f33664e93552b26af528ab2"
+KAIDANCE_PIN="b095f358e9f80a66bb652c5cd66d4f77cc620a2f"
 KENNEDY_PIN="b1a287cf7f6420a0b9bb3547eacba2e41e6df675"
 ROOT="$HOME/.local/share/evercraft/storage/engineering"
 for c in git node python3 pdfinfo pdftoppm; do
@@ -96,7 +96,7 @@ if(k?.status!=='verified_review_receipt'||!candidate||
    candidate.production_release_authorized!==false||
    output.report.advancement.autonomous_development_workers_launched!==0)
  throw Error('kennedy_heartbeat_review_contract_failed');
-console.log(JSON.stringify({kennnedy_quality_status:k.status,
+console.log(JSON.stringify({kennedy_quality_status:k.status,
  next_review_action:candidate.action,source_commit:k.source_commit,
  qa_receipt_verified:true,real_site_ready:false,
  autonomous_engineering_launched:false,production_changed:false}));
