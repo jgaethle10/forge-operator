@@ -189,6 +189,61 @@ export async function refreshMedicalResearchSources({
   publication_disposition:brief.publication_disposition
  };
 }
+// Read-only sanity proof for the ACTUAL owner host. This does not attest node
+// identity, prove a supervisor service ran, or prove mission publisher ingress.
+export function inspectMedicalNextgenReadback({
+ companyOutDir,medicalOutDir,now=new Date()
+}={}){
+ let root;
+ try{
+  if(!companyOutDir||!medicalOutDir)return{status:'private_host_paths_missing'};
+  const company=path.resolve(companyOutDir),medical=path.resolve(medicalOutDir);
+  if(path.basename(company)!=='kaidance-company-heartbeat'||
+     path.basename(medical)!=='kaidance-medical-discovery'||
+     path.dirname(company)!==path.dirname(medical)||
+     !fs.existsSync(medical))return {status:'medical_private_host_binding_missing'};
+  ownPrivateDir(path.dirname(company));ownPrivateDir(company);ownPrivateDir(medical);
+  root=medical;
+  const state=privateState(path.join(root,'state.json'));
+  if(!state)return{status:'medical_resident_state_missing'};
+  const readReport=file=>{
+   const st=fs.lstatSync(file);
+   if(st.isSymbolicLink()||!st.isFile()||(st.mode&0o077)!==0||
+      typeof process.getuid()!=='number'||st.uid!==process.getuid()||
+      st.size>800000)throw Error('unsafe_resident_readback');
+   return JSON.parse(fs.readFileSync(file,'utf8'));
+  };
+  const report=readReport(path.join(root,'latest.json'));
+  const snapshot=readReport(path.join(root,'mission-snapshot.json'));
+  const {receipt_hash,...body}=report;
+  if(report.schema!==REPORT_SCHEMA||sha(body)!==receipt_hash||
+     report.new_state_receipt!==state.receipt_hash||
+     report.company_tick!==state.last_company_tick||
+     report.clinical_outcomes_verified!==0 ||
+     report.journal_publications!==0||report.clip_publications!==0||
+     report.publication_authorized!==false||
+     snapshot.schema!=='evercraft.kaidance.mission-snapshot.v1'||
+     snapshot.snapshot_ref!==receipt_hash || snapshot.counts?.admitted!==0)
+    return{status:'medical_resident_receipt_mismatch'};
+  const age=+new Date(now)-Date.parse(report.observed_at);
+  if(!Number.isFinite(age)||age< -60000||age>15*60000)
+   return{status:'medical_resident_receipt_stale'};
+  return {
+   status:'local_medical_receipts_consistent',
+   last_company_tick:state.last_company_tick,
+   last_source_status:state.last_source_status,
+   latest_report_receipt:receipt_hash,
+   state_receipt:state.receipt_hash,
+   source_receipt:state.last_source_receipt,
+   source_last_success_at:state.last_success_at,
+   publisher_ingress_verified:false,
+   supervisor_cycle_verified:false,
+   owner_node_attestation_verified:false,
+   clinical_claims_verified:0,publication_authorized:false
+  };
+ }catch{return{status:'medical_resident_private_readback_hold'};}
+}
+
 export async function runMedicalNextgenPulse({
  enabled=false,githubActions=false,companyOutDir,medicalOutDir,
  companyTick,companyDuplicate=false,now=new Date(),
