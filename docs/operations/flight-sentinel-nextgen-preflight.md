@@ -35,6 +35,16 @@ Expected markers after successful rehearsal:
 - Existing NextGen state may remain INSTALLED_COMPANY_REGISTERED=False and NESTED_COMPANY_SERVICE_ROWS=0. This is a **release hold**, not a reason to create a second heartbeat.
 - Private JSON report is written in the generated NextGen engineering preflight directory, mode 0600. Do not copy unrelated private Systemia state or secrets into PR comments.
 
+## Verified supervisor registry migration HOLD
+
+A GitHub SHA-bound comparison between installed NextGen source `12a70de4a149a33ab67169fa4fec2c3f80f87067` and the unified mainline candidate found **25** previously registered services versus **32** candidate registrations. This is **nine new entries and two removed entries**, not merely seven additive services:
+
+- Removed from candidate registry: `rivet-session-freshness` (optional hourly cycle), `kaidance-public-demand-documents` (optional 300-second cycle).
+- Added with `optional_when_unconfigured` **not set to true**: `evercraft-social-continuity-watch` (300-second cycle), `work-saban-clip-delivery-watch` (300-second cycle).
+- Seven further entries are optional, including the desired `kaidance-company-heartbeat` (300 seconds). They do **not** necessarily start until the owner-managed private configuration is present.
+
+This delta is an **unresolved unrelated service migration**. Do not overwrite the running NextGen organism or activate a new 300-second cycle until Systemia explicitly reconciles those two historical removals, two new non-optional cycles, current owner configuration, and rollback. A happy source-only preflight is **not release authorization**. The preflight must report `SERVICE_REGISTRY_MIGRATION_REVIEW_REQUIRED=True` and `LIVE_RELEASE_GATE=HOLD_PENDING_SERVICE_REGISTRY_MIGRATION_AND_OWNER_APPROVAL` on this known NextGen installation.
+
 ## Release boundary
 
 The preflight proves only **source compatibility, isolated tests and runtime inventory**. It does not authorize production upgrade, merge draft PR, create private Systemia mission, or verify work receipt.
