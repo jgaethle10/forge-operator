@@ -541,6 +541,22 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
+  // Optional private gameplay mutation only on the existing configured resident.
+  // The company watermark is committed above. A retry of this same slot is safe.
+  let foundersArena={status:'disabled',advanced:false};
+  if(process.env.SYSTEMIA_FOUNDERS_ARENA_PILOT_ENABLED==='true'){
+   try{
+    const configured=process.env.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR;
+    const resolved=path.resolve(outDir);
+    if(process.env.GITHUB_ACTIONS==='true'||!configured||resolved!==path.resolve(configured)||
+       !resolved.startsWith(os.homedir()+path.sep)||resolved.startsWith(sourceRoot+path.sep)||
+       fs.realpathSync(resolved)!==resolved||(fs.statSync(resolved).mode&0o077))
+     throw Error('private_resident_output_required');
+    const {advanceFromCompanyHeartbeat}=await import('../founders-arena/living-world-heartbeat.mjs');
+    foundersArena=advanceFromCompanyHeartbeat(result,{enabled:true});
+   }catch{foundersArena={status:'held',reason:'resident_gate_or_adapter_unavailable',advanced:false}}
+  }
+  console.log(JSON.stringify({schema:'evercraft.founders-arena.heartbeat.v1',...foundersArena}));
   // The same company heartbeat owns Leiland + visual art-direction review.
   // This is not another scheduler or a remote code-generation worker.
   let creative={status:'held',reviewed_this_tick:0};
