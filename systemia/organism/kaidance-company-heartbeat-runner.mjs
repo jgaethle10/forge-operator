@@ -16,6 +16,7 @@ import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mj
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
 import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
 import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
+import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
@@ -545,6 +546,22 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
+  // The medical desk is a private SUB-LANE of the existing 300-second company
+  // cycle, not a second resident service or another scheduler. CI stays inert.
+  let medical={status:'not_admitted',source_queries:0};
+  if(process.env.SYSTEMIA_MEDICAL_DISCOVERY_ENABLED==='true'){
+   try{
+    medical=await runMedicalNextgenPulse({
+     enabled:true,githubActions:process.env.GITHUB_ACTIONS==='true',
+     companyOutDir:outDir,
+     medicalOutDir:process.env.SYSTEMIA_MEDICAL_DISCOVERY_OUT_DIR||'',
+     companyTick:result.report?.tick,companyDuplicate:result.duplicate,
+     now:new Date()
+    });
+   }catch{
+    medical={status:'research_sub_lane_hold',source_queries:0};
+   }
+  }
   // The same company heartbeat owns Leiland + visual art-direction review.
   // This is not another scheduler or a remote code-generation worker.
   let creative={status:'held',reviewed_this_tick:0};
@@ -586,6 +603,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    aircore_verified_cadr_cfm:null,aircore_prototype_built:false,
    next_action_execution_authorized:false,
    creative_development:creative,
+   medical_discovery:{status:medical.status,source_queries:medical.source_queries,
+    publication_authorized:false,verified_clinical_outcomes:0,
+    evidence_receipt:medical.receipt_hash||null},
    creative_code_changes:0,creative_auto_publication:false,
    worker_launches:0,production_mutations:0,
    output_directory:'configured_private_runtime_or_ci_artifacts'}));

@@ -90,6 +90,13 @@ try{
    status=response?.status()||0;
    if(status!==200)throw Error('public page returned '+status);
    if(scenario.directory){
+    if(await page.locator('#cards article').count()!==12)throw Error('initial directory must be bounded');
+    await page.locator('#show-more').click();
+    if(await page.locator('#cards article').count()!==24)throw Error('show more failed');
+    await page.locator('#fit-fields summary').click();
+    await page.locator('#fit-intent').selectOption({label:'Short-term paid work'});
+    await page.locator('#fit-experience').fill('Synthetic warehouse experience');
+    await page.locator('#fit-fields summary').click();
     await page.getByRole('button',{name:/Warehouse & logistics/}).click();
     if(!await page.locator('article').filter({has:page.getByRole('heading',{name:'FindMyPart',exact:true})}).count())throw Error('warehouse fit misses sourcing');
     if(await page.locator('article').filter({has:page.getByRole('heading',{name:'Evercraft AI Boardroom',exact:true})}).count())throw Error('warehouse fit admits unrelated AI boardroom');
