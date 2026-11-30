@@ -18,3 +18,11 @@ const checks=[
 ()=>reviewMicrocommerce([{...base,id:"slower",payoutLagDays:30},base],{nowMs}).next_review_id===base.id
 ];
 checks.forEach((fn,i)=>test('synthetic review check '+(i+1),()=>assert.equal(fn(),true)));
+
+const pod={...base,id:'test-pod',lane:'print-on-demand',unitReceiptCents:2500,supplierCostCents:900,shippingCents:500,refundReserveCents:200,
+ fundingModel:'customer_payment_provider_deducts',fundingProvider:'printify-pop-up',fundingAccountTerms:'documented',
+ evidence:[{url:'https://help.printify.com/hc/en-us/articles/12051129478417-What-is-Printify-Pop-Up-Store',observedAt:'2026-11-29T00:00:00Z'}]};
+test('documented customer-funded POD permits zero-cash review only',()=>{const r=reviewMicrocommerce([pod],{nowMs});assert.equal(r.next_review_id,pod.id);assert.equal(r.candidates[0].simulatedContributionCents,875);assert.equal(r.publication_authorized,false);assert.equal(r.actual_revenue_cents,null)});
+test('merchant-funded POD remains cash gated',()=>assert.ok(reviewMicrocommerce([{...pod,fundingModel:'merchant_prepays'}],{nowMs}).candidates[0].blockers.includes('cash_reserve_understated')));
+test('missing account-specific funding evidence held',()=>assert.ok(reviewMicrocommerce([{...pod,fundingAccountTerms:'unknown'}],{nowMs}).candidates[0].blockers.includes('unverified_funding_model')));
+test('unapproved funding source and dropship bypass held',()=>{for(const p of [{...pod,fundingProvider:'unknown'},{...pod,lane:'dropship'},{...pod,evidence:base.evidence}])assert.equal(reviewMicrocommerce([p],{nowMs}).next_review_id,null)});
