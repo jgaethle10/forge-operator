@@ -2,14 +2,15 @@
 // Requires Node >=22.13 with node:sqlite. Store on an owned local disk, not a shared filesystem.
 import {DatabaseSync} from 'node:sqlite';
 import {randomBytes,createHash} from 'node:crypto';
-import {lstatSync,openSync,closeSync} from 'node:fs';
-import {createWorld,apply,publicSnapshot} from './living-world-core.mjs';
+import {lstatSync,openSync,closeSync,readFileSync} from 'node:fs';
+import {createWorld,createEarthWorld,apply,publicSnapshot} from './living-world-core.mjs';
 const fail=s=>{throw Error(s)};
 const digest=s=>createHash('sha256').update(s).digest('hex');
 const secret=()=>randomBytes(32).toString('hex');
 const tokenHash=t=>{if(typeof t!=='string'||!/^[a-f0-9]{64}$/.test(t))fail('invalid_token');return digest(t)};
 const requestKey=k=>{if(typeof k!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(k))fail('invalid_request_id');return k};
-export function openPilot(path,{seed=42}={}){
+export function openPilot(path,{seed=42,scenario='fictional'}={}){
+ if(!['fictional','earth'].includes(scenario))fail('invalid_scenario');
  if(typeof path!=='string'||!path||path===':memory:')fail('private_database_path_required');
  try{const fd=openSync(path,'wx',0o600);closeSync(fd)}catch(e){if(e.code!=='EEXIST')throw e}
  const st=lstatSync(path);if(!st.isFile()||st.isSymbolicLink()||(process.getuid&&st.uid!==process.getuid())||(st.mode&0o077))fail('private_database_required');
@@ -19,8 +20,10 @@ export function openPilot(path,{seed=42}={}){
  db.exec(`CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY CHECK(id=1), snapshot TEXT NOT NULL, digest TEXT NOT NULL, slot INTEGER NOT NULL);
  CREATE TABLE IF NOT EXISTS invites(actor TEXT PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, revoked INTEGER NOT NULL DEFAULT 0);
  CREATE TABLE IF NOT EXISTS receipts(actor TEXT NOT NULL, request_id TEXT NOT NULL, input_hash TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(actor,request_id));`);
- const initial=JSON.stringify(createWorld(seed));
- db.prepare('INSERT OR IGNORE INTO state VALUES(1,?,?,-1)').run(initial,digest(initial));
+ if(!db.prepare('SELECT id FROM state WHERE id=1').get()){
+ const initial=JSON.stringify(scenario==='earth'?createEarthWorld(JSON.parse(readFileSync(new URL('./research-atlas.v1.json',import.meta.url),'utf8')),seed):createWorld(seed));
+ db.prepare('INSERT OR IGNORE INTO state VALUES(1,?,?,-1)').run(initial,digest(initial));}
+ const persisted=read().w;if((persisted.geography?.id==='earth-coastline-v1')!==(scenario==='earth'))fail('scenario_mismatch');
  function tx(fn){db.exec('BEGIN IMMEDIATE');try{const out=fn();db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}
  function read(){const r=db.prepare('SELECT * FROM state WHERE id=1').get();if(!r||digest(r.snapshot)!==r.digest)fail('snapshot_integrity');const w=JSON.parse(r.snapshot);if(w.schema!=='evercraft.founders-arena.living-world.v1'||!Number.isSafeInteger(w.revision)||!Number.isSafeInteger(r.slot))fail('snapshot_schema');return {w,slot:r.slot}}
  function commit(w,slot){if(w.revision>20000)fail('pilot_revision_limit');w.history=w.history.slice(-500);for(const p of Object.values(w.players)){p.gold=Math.min(p.gold,10000);p.food=Math.min(p.food,10000);p.timber=Math.min(p.timber??0,10000);p.ore=Math.min(p.ore??0,10000);p.iron=Math.min(p.iron??0,10000)}const raw=JSON.stringify(w);db.prepare('UPDATE state SET snapshot=?,digest=?,slot=? WHERE id=1').run(raw,digest(raw),slot)}
@@ -36,7 +39,7 @@ export function openPilot(path,{seed=42}={}){
   const actor=auth(token);requestKey(requestId);
   if(!input||!['join','claim','governor','offer','buy','cancel_offer','build','expedition','survey','civic_charter','research_space','launch_ark'].includes(input.type))fail('player_command_denied');
   // Construct allowlisted commands; never accept browser-supplied actor or clock.
-  const c=input.type==='join'?{type:'join',expectedRevision:input.expectedRevision,name:input.name}:input.type==='governor'?{type:'governor',expectedRevision:input.expectedRevision,mode:input.mode,duration:input.duration}:['survey','civic_charter','research_space','launch_ark'].includes(input.type)?{type:input.type,expectedRevision:input.expectedRevision}:input.type==='expedition'?{type:'expedition',expectedRevision:input.expectedRevision,q:input.q,r:input.r}:input.type==='build'?{type:'build',expectedRevision:input.expectedRevision,q:input.q,r:input.r,facility:input.facility}:input.type==='offer'?{type:'offer',expectedRevision:input.expectedRevision,goods:input.goods,quantity:input.quantity,price:input.price}:['buy','cancel_offer'].includes(input.type)?{type:input.type,expectedRevision:input.expectedRevision,offerId:input.offerId,...(input.type==='buy'&&input.delivery!==undefined?{delivery:input.delivery}:{})}:{type:'claim',expectedRevision:input.expectedRevision,q:input.q,r:input.r};
+  const c=input.type==='join'?{type:'join',expectedRevision:input.expectedRevision,name:input.name,...(input.q!==undefined||input.r!==undefined?{q:input.q,r:input.r}:{})}:input.type==='governor'?{type:'governor',expectedRevision:input.expectedRevision,mode:input.mode,duration:input.duration}:['survey','civic_charter','research_space','launch_ark'].includes(input.type)?{type:input.type,expectedRevision:input.expectedRevision}:input.type==='expedition'?{type:'expedition',expectedRevision:input.expectedRevision,q:input.q,r:input.r}:input.type==='build'?{type:'build',expectedRevision:input.expectedRevision,q:input.q,r:input.r,facility:input.facility}:input.type==='offer'?{type:'offer',expectedRevision:input.expectedRevision,goods:input.goods,quantity:input.quantity,price:input.price}:['buy','cancel_offer'].includes(input.type)?{type:input.type,expectedRevision:input.expectedRevision,offerId:input.offerId,...(input.type==='buy'&&input.delivery!==undefined?{delivery:input.delivery}:{})}:{type:'claim',expectedRevision:input.expectedRevision,q:input.q,r:input.r};
   return receipt(actor,requestId,c,()=>{const {w,slot}=read();if(c.type==='buy'){const o=(w.offers||[]).find(x=>x.id===c.offerId&&x.expires>w.tick);if(o&&!db.prepare('SELECT actor FROM invites WHERE actor=? AND revoked=0').get(o.seller))fail('offer_unavailable')}const n=apply(w,c,actor);commit(n,slot);return {revision:n.revision,tick:n.tick}});
  })}
  // Operator-only method. Systemia must establish admission and pass its real slot.
