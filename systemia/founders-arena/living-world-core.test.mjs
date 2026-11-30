@@ -96,3 +96,22 @@ test('forest production adds timber without changing existing terrain',()=>{
  const n=cmd(w,'world-clock','advance');
  assert.equal(n.players.p1.timber,expected);
 });
+
+test('industrial chain is reachable through normal actions and balances material inputs',()=>{
+ let w=join(createWorld(1),1);
+ const near=Object.values(w.tiles).filter(t=>distance(t.q-w.players.p1.q,t.r-w.players.p1.r)===1);
+ const f=near.find(t=>t.terrain==='forest'),m=near.find(t=>t.terrain==='mountain'),p=near.find(t=>t.terrain==='plains');assert.ok(f&&m&&p);
+ const tick=()=>{w=cmd(w,'world-clock','advance')};
+ const claim=t=>{w=cmd(w,'p1','claim',{q:t.q,r:t.r})};
+ const build=(t,facility)=>{w=cmd(w,'p1','build',{q:t.q,r:t.r,facility})};
+ claim(f);for(let i=0;i<8;i++)tick();claim(m);tick();claim(p);for(let i=0;i<8;i++)tick();
+ assert.throws(()=>cmd(w,'p1','build',{q:f.q,r:f.r,facility:'mine'}),/facility_terrain/);
+ build(m,'mine');assert.throws(()=>cmd(w,'p1','build',{q:p.q,r:p.r,facility:'smelter'}),/action_already_used/);
+ tick();build(p,'smelter');
+ const before=w.players.p1,forests=Object.values(w.tiles).filter(t=>t.owner==='p1'&&t.terrain==='forest').length;
+ tick();assert.equal(w.players.p1.iron,before.iron+1);assert.equal(w.players.p1.ore,before.ore);assert.equal(w.players.p1.timber,before.timber+forests-1);
+ assert.deepEqual(w.history.at(-1).industry,[{civilization:'Nation 1',oreProduced:2,oreConsumed:2,timberConsumed:1,ironProduced:1}]);
+ assert.ok(publicSnapshot(w).tiles.some(t=>t.facility==='mine'));
+ const dry=structuredClone(w);dry.players.p1.timber=0;for(const t of Object.values(dry.tiles))if(t.owner==='p1'&&t.terrain==='forest')t.owner=null;
+ assert.equal(cmd(dry,'world-clock','advance').players.p1.iron,dry.players.p1.iron);
+});
