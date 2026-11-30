@@ -115,3 +115,25 @@ test('industrial chain is reachable through normal actions and balances material
  const dry=structuredClone(w);dry.players.p1.timber=0;for(const t of Object.values(dry.tiles))if(t.owner==='p1'&&t.terrain==='forest')t.owner=null;
  assert.equal(cmd(dry,'world-clock','advance').players.p1.iron,dry.players.p1.iron);
 });
+
+test('rail investment consumes manufactured goods and improves connected mine production',()=>{
+ let w=join(createWorld(1),1);
+ const near=Object.values(w.tiles).filter(t=>distance(t.q-w.players.p1.q,t.r-w.players.p1.r)===1);
+ const f=near.find(t=>t.terrain==='forest'),m=near.find(t=>t.terrain==='mountain'),p=near.find(t=>t.terrain==='plains');assert.ok(f&&m&&p);
+ const tick=()=>{w=cmd(w,'world-clock','advance')};
+ const claim=t=>{w=cmd(w,'p1','claim',{q:t.q,r:t.r})};
+ const build=(t,facility)=>{w=cmd(w,'p1','build',{q:t.q,r:t.r,facility})};
+ claim(f);for(let i=0;i<8;i++)tick();claim(m);tick();claim(p);for(let i=0;i<8;i++)tick();
+ build(m,'mine');tick();build(p,'smelter');tick();
+ assert.throws(()=>cmd(w,'p1','build',{q:m.q,r:m.r,facility:'rail'}),/insufficient_goods/);
+ tick();tick();const before=w.players.p1;
+ build(m,'rail');assert.equal(w.players.p1.iron,before.iron-2);assert.equal(w.players.p1.gold,before.gold-4);assert.equal(w.players.p1.timber,before.timber-1);
+ assert.equal(w.tiles[m.q+','+m.r].facility,'mine');
+ tick();assert.equal(w.history.at(-1).industry[0].oreProduced,3);
+ assert.deepEqual(w.history.at(-1).logistics,[{civilization:'Nation 1',connectedRailHexes:1,extraTimber:0,extraOre:1}]);
+ assert.ok(publicSnapshot(w).tiles.some(t=>t.rail));
+ assert.deepEqual(cmd(w,'world-clock','advance'),cmd(JSON.parse(JSON.stringify(w)),'world-clock','advance'));
+ assert.throws(()=>cmd(w,'p1','build',{q:m.q,r:m.r,facility:'rail'}),/rail_site_unavailable/);
+ const isolated=structuredClone(w),site=Object.values(isolated.tiles).find(t=>!t.owner&&t.terrain!=='water'&&distance(t.q-w.players.p1.q,t.r-w.players.p1.r)>2&&distance(t.q-m.q,t.r-m.r)>1);
+ assert.ok(site);site.owner='p1';assert.throws(()=>cmd(isolated,'p1','build',{q:site.q,r:site.r,facility:'rail'}),/rail_disconnected/);
+});
