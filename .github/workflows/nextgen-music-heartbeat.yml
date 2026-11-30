@@ -9,6 +9,7 @@ on:
       - 'systemia/media-studio/stage-unified-music-integration.sh'
       - 'systemia/media-studio/nextgen-music-v16-source-pins.json'
       - 'tests/nextgen-music-heartbeat.test.mjs'
+      - 'tests/nextgen-music-unified-stage.sh'
       - '.github/workflows/nextgen-music-heartbeat.yml'
   workflow_dispatch:
 permissions:
@@ -81,7 +82,10 @@ jobs:
         run: |
           bash -n systemia/media-studio/stage-unified-music-integration.sh
           bash -n systemia/media-studio/nextgen-music-stage.sh
+          bash -n tests/nextgen-music-unified-stage.sh
           echo 'LOCAL_RECOVERY_COMMIT_NOT_AVAILABLE_IN_CI=TRUE'
           echo 'ACTUAL_35_TO_36_INTEGRATION_REQUIRES_NEXTGEN_READBACK=TRUE'
+      - name: Synthetic dirty-worktree 35-to-36 integration proof
+        run: bash tests/nextgen-music-unified-stage.sh
       - name: Company heartbeat continuity
         run: node --test tests/kaidance-company-heartbeat.test.mjs
