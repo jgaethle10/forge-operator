@@ -2,40 +2,44 @@
 # Isolated One Body recovery integration. NEVER mutate live sources or services.
 set -Eeuo pipefail
 umask 077
-usage(){ echo "Usage: bash $0 --base /ABS/one-body/repo [--output-root /ABS/engineering]" >&2; exit 2; }
+usage(){ echo "Usage: bash $0 --base /ABS/one-body/repo --base-pin 40_HEX_SHA [--output-root /ABS/engineering]" >&2; exit 2; }
 BASE=""
+BASE_PIN=""
 OUTPUT_ROOT="$HOME/.local/share/evercraft/storage/engineering"
 while (($#)); do
   case "$1" in
     --base) (($#>=2)) || usage; BASE="$2"; shift 2 ;;
+    --base-pin) (($#>=2)) || usage; BASE_PIN="$2"; shift 2 ;;
     --output-root) (($#>=2)) || usage; OUTPUT_ROOT="$2"; shift 2 ;;
     *) usage ;;
   esac
 done
-test -n "$BASE" || usage
+test -n "$BASE" && [[ "$BASE_PIN" =~ ^[0-9a-f]{40}$ ]] || usage
 command -v git >/dev/null
 command -v node >/dev/null
 command -v python3 >/dev/null
 MUSIC="$(cd "$(dirname "$0")/../.." && pwd -P)"
 BASE="$(cd "$BASE" && pwd -P)"
-BASE_PIN="6aec295c8f6c12a6bd9238d966e53997e63a91bc"
 test "$BASE" != "$MUSIC" || { echo "ERROR: base and source are the same" >&2; exit 1; }
+test "$BASE" != "$(cd "$HOME/.local/share/evercraft/forge-operator" 2>/dev/null && pwd -P)" || { echo "ERROR: live checkout cannot be a staging base" >&2; exit 1; }
 test "$(git -C "$BASE" rev-parse HEAD)" = "$BASE_PIN" || {
   echo "ERROR: recovery release HEAD changed" >&2; exit 1;
 }
-# The recovered checkout may contain important current work. Never mutate it.
-# Clone from its pinned committed HEAD, not from its dirty working tree.
-# In-progress work remains local-only and MUST be separately reconciled before release.
+# A linked Git worktree can have a .git FILE. Never require a .git directory.
+# Snapshot all TRACKED worktree modifications on top of the pinned local commit,
+# but never mutate the recovered original, or import unknown untracked files.
+RECOVERY_TRACKED_COUNT="$(git -C "$BASE" diff --name-only HEAD | wc -l | tr -d '[:space:]')"
+RECOVERY_UNTRACKED_COUNT="$(git -C "$BASE" ls-files --others --exclude-standard | wc -l | tr -d '[:space:]')"
 RECOVERY_DIRTY=FALSE
-RECOVERY_CHANGED_FILES="$(git -C "$BASE" status --porcelain --untracked-files=all | wc -l | tr -d '[:space:]')"
-if (( RECOVERY_CHANGED_FILES > 0 )); then
+if (( RECOVERY_TRACKED_COUNT + RECOVERY_UNTRACKED_COUNT > 0 )); then
   RECOVERY_DIRTY=TRUE
-  echo "RECOVERY_DIRTY=TRUE"
-  echo "RECOVERY_UNCOMMITTED_PATH_COUNT=$RECOVERY_CHANGED_FILES"
-  echo "UNCOMMITTED_CHANGES_INCLUDED=FALSE"
-  echo "SOURCE_ONLY_INTEGRATION=TRUE"
-  echo "RELEASE_RECONCILIATION_REQUIRED=TRUE"
 fi
+echo "RECOVERY_BASE_HEAD=$BASE_PIN"
+echo "RECOVERY_TRACKED_CHANGES=$RECOVERY_TRACKED_COUNT"
+echo "RECOVERY_UNTRACKED_PATHS=$RECOVERY_UNTRACKED_COUNT"
+echo "INTEGRATION_SCOPE=COMMITTED_BASE_PLUS_TRACKED_WORKTREE_CHANGES"
+echo "UNTRACKED_FILES_INCLUDED=FALSE"
+echo "PRODUCTION_ACTIVATION_ALLOWED=FALSE"
 test -z "$(git -C "$MUSIC" status --porcelain)" || {
   echo "ERROR: music checkout is not clean" >&2; exit 1;
 }
@@ -53,6 +57,24 @@ test "$(git -C "$DEST" rev-parse HEAD)" = "$BASE_PIN"
 test -z "$(git -C "$DEST" status --porcelain)" || {
   echo "ERROR: isolated committed baseline checkout is unexpectedly dirty" >&2; exit 1;
 }
+# Captures staged AND unstaged tracked changes. Private patch never leaves
+# the staging area and is removed once applied. No source tree modification.
+PATCH="$RUN/recovery-tracked.patch"
+git -C "$BASE" diff --binary HEAD -- > "$PATCH"
+PATCH_SHA="$(sha256sum "$PATCH" | awk '{print $1}')"
+if (( RECOVERY_TRACKED_COUNT > 0 )); then
+  git -C "$DEST" apply --binary "$PATCH" || {
+    echo "ERROR: unable to apply recovered tracked worktree changes to isolated copy" >&2; exit 1;
+  }
+fi
+rm -f -- "$PATCH"
+# Fail if another engineering process changed the source during snapshot.
+AFTER_PATCH_SHA="$(git -C "$BASE" diff --binary HEAD -- | sha256sum | awk '{print $1}')"
+test "$PATCH_SHA" = "$AFTER_PATCH_SHA" || {
+  echo "ERROR: recovery checkout changed while staging; reconcile manually" >&2; exit 1;
+}
+echo "RECOVERY_TRACKED_CHANGES_REPLAYED=$RECOVERY_TRACKED_COUNT"
+echo "UNTRACKED_INPUTS_EXCLUDED=$RECOVERY_UNTRACKED_COUNT"
 for f in \
  systemia/media-studio/nextgen-music-heartbeat.mjs \
  systemia/media-studio/nextgen-music-heartbeat.workflow.json \
@@ -113,6 +135,7 @@ echo "LIVE_SERVICE_RESTARTS=0"
 echo "NEW_SCHEDULERS=0"
 echo "PRODUCTION_DEPLOYED=FALSE"
 echo "RECOVERY_WORKTREE_WAS_DIRTY=$RECOVERY_DIRTY"
-echo "UNCOMMITTED_CHANGES_INCLUDED=FALSE"
-echo "RELEASE_RECONCILIATION_REQUIRED=$RECOVERY_DIRTY"
+echo "TRACKED_UNCOMMITTED_CHANGES_INCLUDED=TRUE"
+echo "RELEASE_RECONCILIATION_REQUIRED=TRUE"
+echo "INTEGRATION_IS_REVIEW_ONLY=TRUE"
 echo "HEARTBEAT_TRANSPORT_VERIFIED=FALSE"
