@@ -71,3 +71,20 @@ test('two connections settle a listing once, survive restart and withdraw revoke
  assert.equal(b.inspect().offers.length,1);
  assert.equal(a.revoke(p.actor),true);assert.equal(b.inspect().offers.length,0);
 });
+
+test('freight survives database restart and repeated purchase or clock slot cannot duplicate cargo',t=>{
+ const path=fixture(t);let a=openPilot(path);const p=a.issueInvite(),q=a.issueInvite();
+ a.command(p.token,'join',{type:'join',name:'Alpha',expectedRevision:0});
+ a.command(q.token,'join',{type:'join',name:'Beta',expectedRevision:1});
+ a.command(p.token,'list',{type:'offer',goods:'food',quantity:3,price:4,expectedRevision:2});
+ const buy={type:'buy',offerId:a.inspect().offers[0].id,delivery:'freight',expectedRevision:3};
+ a.command(q.token,'buy',buy);const snapshot=a.inspect();a.close();a=openPilot(path);t.after(()=>a.close());
+ assert.deepEqual(a.inspect(),snapshot);assert.equal(a.command(q.token,'buy',buy).duplicate,true);
+ assert.equal(a.inspect().shipments.length,1);assert.equal(a.player(q.token).civilization.food,10);
+ a.advanceAdmittedSlot(100);assert.equal(a.inspect().shipments.length,1);
+ assert.equal(a.advanceAdmittedSlot(100).duplicate,true);
+ a.advanceAdmittedSlot(101);assert.equal(a.inspect().shipments.length,0);
+ assert.equal(a.player(q.token).civilization.food,15);
+ assert.equal(a.advanceAdmittedSlot(101).duplicate,true);
+ assert.equal(a.player(q.token).civilization.food,15);
+});
