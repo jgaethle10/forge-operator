@@ -35,7 +35,7 @@ input,textarea,select{background:#11151b;border-color:#49515b}dialog{background:
 @media(max-width:760px){.shell{display:block}aside{position:static;height:auto;padding:12px}.brand{padding:4px 4px 12px}.brand small{margin-top:4px}.sidefoot{display:none}.nav{display:flex;overflow:auto}.nav button{padding:9px}main{padding:18px}.cycle{grid-template-columns:repeat(2,minmax(0,1fr))}.hero:after{display:none}}
 @media(max-width:360px){.cycle{grid-template-columns:1fr}}
 </style>
-<body><div class="shell"><aside><div class="brand"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 3 45 24 24 45 3 24Z" stroke="currentColor" stroke-width="1.6"/><path d="m24 11 13 13-13 13-13-13z" stroke="currentColor" stroke-width="1.6"/><path d="M24 3v8m21 13h-8M24 45v-8M3 24h8" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg><div><strong>SYSTEMIA</strong><small>Internal Ops · Evercraft</small></div></div><nav class="nav" aria-label="Workspace"></nav><div class="sidefoot">DECISION LAB / R3<br>Private preview · proposed identity<br>Owned infrastructure / human authority</div></aside><main id="main"></main></div><dialog id="modal"><form id="form"></form></dialog><input hidden type="file" id="upload" accept=".json,application/json"><script>
+<body><div class="shell"><aside><div class="brand"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 3 45 24 24 45 3 24Z" stroke="currentColor" stroke-width="1.6"/><path d="m24 11 13 13-13 13-13-13z" stroke="currentColor" stroke-width="1.6"/><path d="M24 3v8m21 13h-8M24 45v-8M3 24h8" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg><div><strong>SYSTEMIA</strong><small>Internal Ops · Evercraft</small></div></div><nav class="nav" aria-label="Workspace"></nav><div class="sidefoot">DECISION LAB / R4<br>Private preview · proposed identity<br>Owned infrastructure / human authority</div></aside><main id="main"></main></div><dialog id="modal"><form id="form"></form></dialog><input hidden type="file" id="upload" accept=".json,application/json"><script>
 'use strict';
 const repo='https://github.com/jgaethle10/forge-operator';
 const key='evercraft.systemia.internal-ops.v1';
@@ -48,8 +48,8 @@ const seed={version:1,scenarios:[{id:'showcase',name:'Quote follow-up triage',co
 {id:'cap',type:'Capabilities',name:'Systemia receipt intake',detail:'Proposed owned integration. This workspace records evidence URLs supplied by the reviewer.',status:'Experimental idea',owner:'Engineering',next:'Confirm the existing Systemia route and receipt schema.',source:repo,scenario:''}
 ],materials:[]};
 const main=document.querySelector('#main'), nav=document.querySelector('.nav'), modal=document.querySelector('#modal'), form=document.querySelector('#form'), upload=document.querySelector('#upload');
-const pages=['Overview','Company simulator','Scenarios','Compare','Verification','Capabilities','Customer pain points','Commercial opportunities','Demo library','Blockers','Next actions'];
-const recordTypes=pages.slice(5,10);
+const pages=['Overview','Company simulator','Scenario studio','Scenarios','Compare','Verification','Capabilities','Customer pain points','Commercial opportunities','Demo library','Blockers','Next actions'];
+const recordTypes=pages.slice(6,11);
 const recordStatuses=['Assumption','Experimental idea','Demo ready · simulated','Engineering needed','Verified evidence','Complete'];
 const numberKeys=['baseline','budget','deadline','cost','days','predicted','actual'];
 const read=()=>{try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):structuredClone(seed)}catch{return structuredClone(seed)}};
@@ -78,7 +78,7 @@ function overview(){
  return title('Decision Lab','Test the decision before you risk the business.',btn('New scenario','new-s','','primary'))+
  '<div class="cycle"><div><b>01 / MODEL</b><strong>Define reality</strong><small>Baseline, constraints, assumptions</small></div><div><b>02 / COMPARE</b><strong>Explore options</strong><small>Cost, time, expected outcomes</small></div><div><b>03 / TEST</b><strong>Freeze a forecast</strong><small>Human-approved experiment plan</small></div><div><b>04 / REVIEW</b><strong>Learn from evidence</strong><small>Observed result and reviewer</small></div></div><section class="panel hero"><div class="eyebrow">Next best action</div><h2>'+e(pending().length?'Review a pending experiment':'Scope a real pilot')+'</h2><p>'+e(pending().length?'Compare the forecast with an observed value and attach the evidence.':'Use quote follow-up triage as a starting point. Set a measured baseline with an operator and agree on a short verification window.')+'</p>'+btn(pending().length?'Open verification':'Open scenario',pending().length?'nav':'scenario',pending().length?'Verification':(db.scenarios[0]?.id||''),'primary')+'</section>'+
  '<div class="grid">'+[['Active scenarios',db.scenarios.length,'Scenarios'],['Awaiting verification',pending().length,'Verification'],['Reviewed outcomes',real.length,'Verification'],['Commercial opportunities',db.records.filter(r=>r.type==='Commercial opportunities').length,'Commercial opportunities']].map(([label,n,p])=>'<section class="panel"><span class="metric">'+n+'</span>'+btn(label,'nav',p)+'</section>').join('')+'</div>'+
- section('Company simulator','<p>Explore modeled revenue, margin, costs, upfront investment and cash over twelve months.</p>'+btn('Open simulator','nav','Company simulator','primary'))+section('Fastest path to a paid pilot','<p>Test the quote follow-up sprint with one service operator. Compare manual options first, collect a baseline and a receipt-backed outcome, then confirm willingness to pay for a repeatable delivery.</p>'+btn('Review commercial opportunities','nav','Commercial opportunities'))+
+ section('Company simulator','<p>Explore modeled revenue, margin, costs, upfront investment and cash over twelve months.</p>'+btn('Open simulator','nav','Company simulator','primary'))+section('Scenario studio','<p>Advance a simulated company through 24 months, fork futures and compare demand shocks and capacity limits.</p>'+btn('Explore futures','nav','Scenario studio','primary'))+section('Fastest path to a paid pilot','<p>Test the quote follow-up sprint with one service operator. Compare manual options first, collect a baseline and a receipt-backed outcome, then confirm willingness to pay for a repeatable delivery.</p>'+btn('Review commercial opportunities','nav','Commercial opportunities'))+
  '<div class="boundary">Forecasts are modeled, not guarantees. Reviewed outcomes are self-reported with evidence links; Systemia receipt validation and shared storage are not connected. No autonomous execution or customer-system changes.</div>'+section('Operating model','<dl>'+info('GitHub','Canonical source and engineering work')+info('Systemia','Existing orchestration and execution receipts')+info('Kaidance','Existing five-minute heartbeat for future integration')+'</dl>'+link(repo,'Open forge-operator')+'<p class="muted">Integration status · planned. This workspace saves to this browser and generates portable exports.</p>');
 }
 function scenarioView(){
@@ -289,9 +289,64 @@ function financeEdit(m){
  },'Enter explicit assumptions. Negative recurring cost changes represent savings. No real transaction is executed.');
 }
 
+
+const worldFields=[['growth','Monthly demand growth (%)',-30,30],['capacity','Monthly sales capacity ($; zero = unlimited)',0,1e9],['shockMonth','Stress starts in month',1,24],['duration','Stress duration (zero = disabled)',0,24],['shockDemand','Stress demand change (%)',-100,100],['extraCost','Extra monthly stress expense ($)',0,1e9],['shockOutlay','One-time stress expense ($)',0,1e9]];
+const worldDefaults={growth:0,capacity:0,shockMonth:4,duration:3,shockDemand:-30,extraCost:500,shockOutlay:2000};
+const worldSample={id:'sample-world',name:'Expansion under pressure',model:financeSeed,...worldDefaults};
+let worldSelected='sample-world',worldMonth=0;
+function validWorld(w){return !!(w&&typeof w.id==='string'&&w.id!=='sample-world'&&typeof w.name==='string'&&w.name.trim()&&w.name.length<=200&&validFinance({...w.model,id:'frozen-model'})&&worldFields.every(([k,_,lo,hi])=>typeof w[k]==='number'&&Number.isFinite(w[k])&&w[k]>=lo&&w[k]<=hi)&&Number.isInteger(w.shockMonth)&&Number.isInteger(w.duration));}
+function projectWorld(w){
+ const {result:r}=calculateFinance(w.model),a=r.baseline,b=r.scenario;
+ let cash=b.cash_after_one_time_outlay,base=a.cash_on_hand;
+ const rows=[{month:0,base,proposal:cash,demand:null,revenue:null,contribution:null,expense:0,stress:false}];
+ for(let month=1;month<=24;month++){
+  const stress=month>=w.shockMonth&&month<w.shockMonth+w.duration;
+  const demand=round2(b.monthly_revenue*Math.pow(1+w.growth/100,month-1)*(stress?1+w.shockDemand/100:1));
+  const revenue=w.capacity>0?Math.min(demand,w.capacity):demand;
+  const outlay=month===w.shockMonth&&w.duration>0?w.shockOutlay:0;
+  const contribution=round2(revenue*b.gross_margin_percent/100-b.recurring_costs_monthly-(stress?w.extraCost:0));
+  cash=round2(cash+contribution-outlay);base=round2(base+a.operating_contribution_monthly);
+  rows.push({month,base,proposal:cash,demand,revenue,contribution,expense:(stress?w.extraCost:0)+outlay,stress});
+ }
+ return {rows,firstDeficit:rows.find(x=>x.proposal<0)?.month??null,lowestCash:Math.min(...rows.map(x=>x.proposal)),source:r};
+}
+
+function worlds(){return [worldSample,...(Array.isArray(db.worlds)?db.worlds.filter(validWorld):[])];}
+function worldChart(rows,month){
+ const vals=rows.flatMap(r=>[r.base,r.proposal,0]),lo=Math.min(...vals),hi=Math.max(...vals),span=hi-lo||1,x=i=>72+i*628/24,y=v=>24+(hi-v)/span*194;
+ const line=(k,list)=>list.map(r=>(r.month?'L':'M')+x(r.month).toFixed(2)+' '+y(r[k]).toFixed(2)).join(' ');
+ return '<svg role="img" aria-label="Twenty-four month modeled cash trajectory at month '+month+'" viewBox="0 0 730 252" style="width:100%;height:auto">'+[lo,(lo+hi)/2,hi].map(v=>'<line x1="72" x2="700" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#454b54"/><text x="66" y="'+(y(v)+4)+'" text-anchor="end" font-size="10" fill="#a7afb9">'+e(new Intl.NumberFormat('en-US',{notation:'compact',style:'currency',currency:'USD'}).format(v))+'</text>').join('')+'<line x1="72" x2="700" y1="'+y(0)+'" y2="'+y(0)+'" stroke="#d7a6a6" stroke-dasharray="3 4"/><path d="'+line('base',rows)+'" fill="none" stroke="#9cbdd5" stroke-width="2" stroke-dasharray="7 4"/><path d="'+line('proposal',rows)+'" fill="none" stroke="#e9ba76" stroke-opacity=".25" stroke-width="2"/><path d="'+line('proposal',rows.slice(0,month+1))+'" fill="none" stroke="#e9ba76" stroke-width="3"/><line x1="'+x(month)+'" x2="'+x(month)+'" y1="20" y2="220" stroke="#e9ba76"/><circle cx="'+x(month)+'" cy="'+y(rows[month].proposal)+'" r="4" fill="#e9ba76"/>'+[0,6,12,18,24].map(i=>'<text x="'+x(i)+'" y="242" fill="#a7afb9" font-size="11" text-anchor="middle">'+(i?'M'+i:'Start')+'</text>').join('')+'</svg><p class="muted">Dashed blue: unchanged baseline · Brass: stress-tested proposal · Vertical line: simulation clock</p>';
+}
+function worldView(){
+ const all=worlds(),w=all.find(x=>x.id===worldSelected)||worldSample;worldSelected=w.id;
+ const {rows,firstDeficit}=projectWorld(w),r=rows[worldMonth];
+ const flow=(label,v,sub)=>'<div><small>'+e(label)+'</small><br><strong>'+e(v)+'</strong><br><small>'+e(sub)+'</small></div>';
+ return title('Scenario studio','Explore branching business futures on a reversible simulation clock.',btn('New branch','world-new','','primary'))+
+ '<div class="actions tabs">'+all.map(b=>btn(b.name,'world-select',b.id)).join('')+'</div>'+
+ '<section class="panel hero"><div class="row">'+badge(w.model.origin)+' '+badge(r.proposal<0?'Unfunded gap':r.stress?'Stress active':'Modeled operations',r.proposal<0?'warn':'')+'</div><h2>'+e(w.name)+'</h2><p>Frozen company model: '+e(w.model.name)+'</p><div class="actions">'+btn('Fork this future','world-fork',w.id,'primary')+(w.id!=='sample-world'?btn('Edit branch','world-edit',w.id):'')+btn('Export replay','world-export',w.id)+'</div></section>'+
+ section('Simulation clock','<div class="row"><strong style="font-size:1.7rem">Month '+worldMonth+' / 24</strong><div class="actions">'+btn('Reset','world-clock','0')+btn('Previous','world-clock',String(Math.max(0,worldMonth-1)))+btn('Advance month','world-clock',String(Math.min(24,worldMonth+1)),'primary')+btn('Advance year','world-clock',String(Math.min(24,worldMonth+12)))+'</div></div><label>Scrub timeline<input type="range" min="0" max="24" step="1" value="'+worldMonth+'" data-world-clock></label>'+worldChart(rows,worldMonth))+
+ '<div class="grid">'+[['Cash balance',usd(r.proposal)],['Unchanged baseline cash',usd(r.base)],['Monthly contribution',r.contribution===null?'Before operations':usd(r.contribution)],['First projected deficit',firstDeficit===null?'None in 24 months':'Month '+firstDeficit]].map(([l,v])=>'<section class="panel"><small>'+e(l)+'</small><span class="metric" style="font-size:1.55rem">'+e(v)+'</span></section>').join('')+'</div>'+
+ section('Operating flow','<div class="cycle">'+flow('01 / DEMAND',r.demand===null?'—':usd(r.demand),'Modeled sales demand')+flow('02 / CAPACITY',r.revenue===null?'—':usd(r.revenue),'Sales served within limit')+flow('03 / OPERATIONS',r.contribution===null?'—':usd(r.contribution),'After margin and recurring costs')+flow('04 / TREASURY',usd(r.proposal),'End-of-month cash')+'</div><p class="muted">Unserved demand: '+(r.demand===null?'—':usd(r.demand-r.revenue))+' · Stress expenses this month: '+usd(r.expense)+'</p>')+
+ section('Branch assumptions','<div class="grid">'+worldFields.map(([k,l])=>'<div><small>'+e(l)+'</small><br><strong>'+e(w[k])+'</strong></div>').join('')+'</div>')+
+ section('Branch comparison','<div class="table"><table><thead><tr><th>Future</th><th>Month '+worldMonth+' cash</th><th>Month 24 cash</th><th>Minimum cash</th><th>First deficit</th></tr></thead><tbody>'+all.map(b=>{const p=projectWorld(b);return '<tr><th>'+btn(b.name,'world-select',b.id)+'</th><td>'+usd(p.rows[worldMonth].proposal)+'</td><td>'+usd(p.rows[24].proposal)+'</td><td>'+usd(p.lowestCash)+'</td><td>'+(p.firstDeficit??'None')+'</td></tr>'}).join('')+'</tbody></table></div><p class="muted">Fork the same starting assumptions for controlled comparisons.</p>')+
+ '<div class="boundary">Deterministic modeled futures, not predictions. Growth compounds from month 2. Capacity limits revenue, not physical production. Stress affects only the proposal. Cash assumes immediate collection/payment and excludes taxes, working capital and new financing inflows. Negative balances represent unfunded gaps; arithmetic continues, not actual viable operations.</div>';
+}
+function worldEdit(w,fork=false){
+ const models=financeModels(),fields=[field('name','Branch name')];
+ if(!w)fields.push(field('modelId','Starting company model','select',true,models.map(m=>[m.id,m.name])));
+ fields.push(...worldFields.map(([k,l])=>field(k,l,'number')));
+ edit(fork?'Fork future':w?'Edit branch':'Create future',fields,{...worldDefaults,...w,name:w?(fork?w.name+' · fork':w.name):'New future',modelId:financeSelected},v=>{
+ const {modelId,...inputs}=v,model=w?w.model:models.find(m=>m.id===modelId);
+ if(!model)throw Error('Choose a company model.');
+ const row={...inputs,id:w&&!fork?w.id:uid(),model:structuredClone(model)};
+ if(!validWorld(row))throw Error('Check numeric limits, integer months 1–24, duration 0–24, growth ±30% and demand shock ±100%.');
+ db.worlds=worlds().slice(1).filter(x=>x.id!==row.id).concat(row);worldSelected=row.id;worldMonth=0;page='Scenario studio';save('Future saved. Starting company assumptions are frozen.');
+ },'Fork to preserve the original. Duration zero disables the stress event.');
+}
+
 function render(){
  nav.innerHTML=pages.map(p=>'<button type="button" data-cmd="nav" data-id="'+e(p)+'" '+(p===page?'aria-current="page"':'')+'>'+e(p)+'</button>').join('');
- const views={Overview:overview,'Company simulator':financeView,Scenarios:scenarioView,Compare:comparison,Verification:verification,'Next actions':nextActions};
+ const views={Overview:overview,'Company simulator':financeView,'Scenario studio':worldView,Scenarios:scenarioView,Compare:comparison,Verification:verification,'Next actions':nextActions};
  main.innerHTML=views[page]?.()??records();
  main.insertAdjacentHTML('beforeend','<div class="status" role="status">'+e(message)+'</div><footer class="row"><span>Browser workspace · export snapshots to move or back up records</span><div class="actions">'+btn('Export JSON','export')+btn('Import JSON','import')+'</div></footer>');
 }
@@ -312,7 +367,7 @@ function edit(title,fields,values,submit,caption=''){
   for(const f of fields){
    v[f.name]=v[f.name].trim();
    if((f.required&&!v[f.name])||(f.kind==='url'&&v[f.name]&&!safeUrl(v[f.name]))||(f.kind==='number'&&!Number.isFinite(Number(v[f.name])))){form.querySelector('#error').textContent='Check '+f.label+'. Use an HTTP or HTTPS URL for evidence.';return}
-   if(numberKeys.includes(f.name)||financeFields.some(([k])=>k===f.name))v[f.name]=Number(v[f.name]);
+   if(numberKeys.includes(f.name)||financeFields.some(([k])=>k===f.name)||worldFields.some(([k])=>k===f.name))v[f.name]=Number(v[f.name]);
   }
   try{submit(v);modal.close()}catch(err){form.querySelector('#error').textContent=err.message}
  };
@@ -344,6 +399,11 @@ function material(s,r){
 function handle(cmd,id){
  const [sid,item]=id.split('/'),s=find(sid),a=s?.actions.find(x=>x.id===item),r=s?.runs.find(x=>x.id===item);
  switch(cmd){
+ case 'world-select':worldSelected=id;return go('Scenario studio');
+ case 'world-clock':worldMonth=Math.min(24,Math.max(0,Number(id)||0));return render();
+ case 'world-new':return worldEdit();
+ case 'world-fork':case 'world-edit':return worldEdit(worlds().find(x=>x.id===id),cmd==='world-fork');
+ case 'world-export':{const w=worlds().find(x=>x.id===id);if(w)download('systemia-future-replay.json',JSON.stringify({inputs:w,...projectWorld(w)},null,2),'application/json');return;}
  case 'finance-select':financeSelected=id;return go('Company simulator');
  case 'finance-new':return financeEdit();
  case 'finance-edit':return financeEdit(financeModels().find(x=>x.id===id));
@@ -380,10 +440,11 @@ function validSnapshot(data){
  const scenario=x=>txt(x,['id','name','company','problem','metric','direction','assumptions','constraints','source'])&&nums(x,['baseline','budget','deadline'])&&typeof x.sample==='boolean'&&list(x.actions,action)&&list(x.runs,run)&&x.runs.every(r=>r.sample===x.sample);
  const record=x=>txt(x,['id','type','name','detail','status','owner','next','source','scenario'])&&recordTypes.includes(x.type);
  const draft=x=>txt(x,['id','name','kind','body','scenario','run']);
- return obj(data)&&data.version===1&&list(data.scenarios,scenario)&&list(data.records,record)&&list(data.materials,draft)&&(data.financialModels===undefined||list(data.financialModels,validFinance));
+ return obj(data)&&data.version===1&&list(data.scenarios,scenario)&&list(data.records,record)&&list(data.materials,draft)&&(data.financialModels===undefined||list(data.financialModels,validFinance))&&(data.worlds===undefined||list(data.worlds,validWorld));
 }
 document.addEventListener('click',ev=>{const target=ev.target.closest('[data-cmd]');if(target)handle(target.dataset.cmd,target.dataset.id||'')});
 document.addEventListener('change',ev=>{
+ if(ev.target.matches('[data-world-clock]')){worldMonth=Number(ev.target.value);render();return;}
  if(ev.target.matches('[data-compare]')){chosen=Array.from(main.querySelectorAll('[data-compare]:checked'),el=>el.dataset.compare);render()}
 });
 upload.addEventListener('change',async()=>{
