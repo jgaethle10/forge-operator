@@ -20,8 +20,9 @@ export async function startLivingWorldPilot(store,{port=0}={}){
   try{
    if(req.headers.host!==origin.slice(7)|| (req.headers.origin&&req.headers.origin!==origin))return send(res,403,{error:'origin_denied'});
    if(req.headers['sec-fetch-site']&& !['same-origin','none'].includes(req.headers['sec-fetch-site']))return send(res,403,{error:'cross_site_denied'});
-   if(req.method==='GET'&&req.url==='/'){
-    const html=await readFile(new URL('./living-world-pilot.html',import.meta.url));
+   if(req.method==='GET'&&req.url==='/api/research-atlas')return send(res,200,JSON.parse(await readFile(new URL('./research-atlas.v1.json',import.meta.url),'utf8')));
+   if(req.method==='GET'&&(req.url==='/'||req.url==='/atlas')){
+    const html=await readFile(new URL(req.url==='/atlas'?'./research-atlas.html':'./living-world-pilot.html',import.meta.url));
     res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",'x-content-type-options':'nosniff','referrer-policy':'no-referrer'});return res.end(html);
    }
    if(req.method==='GET'&&req.url==='/api/world')return send(res,200,store.inspect());
