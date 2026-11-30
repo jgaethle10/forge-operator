@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {buildMarketReview,readMarketReview} from './market-review.mjs';
+const now=new Date('2026-11-30T01:00:00Z'),hash='sha256:'+'a'.repeat(64);
+const item={key:'example-product',lane:'dropship',url:'https://example.com/product',observed_on:'2026-11-29'};
+const registry={schema:'evercraft.microcommerce.market-shortlist.v1',candidates:[item]};
+test('source-only candidates have no authority or economics',()=>{const r=buildMarketReview(registry,now,hash);assert.equal(r.candidate_count,2);assert.equal(r.next_review.id,'job-estimate-kit');assert.equal(r.actual_revenue_cents,null);assert.ok(r.candidates.every(x=>!x.dispatch_authorized&&!x.publication_authorized&&!x.spend_authorized&&x.actual_margin_cents===null));});
+test('stale source needs refresh',()=>assert.equal(buildMarketReview(registry,new Date('2026-12-08')).candidates[0].stage,'refresh_required'));
+test('reject duplicate, insecure and future source records',()=>{for(const candidates of [[item,item],[{...item,url:'http://example.com'}],[{...item,observed_on:'2026-12-01'}]])assert.throws(()=>buildMarketReview({...registry,candidates},now));});
+test('actual registry contains all four lanes with digital product hash',()=>{const r=readMarketReview(new URL('../../../',import.meta.url).pathname,now);assert.equal(r.status,'source_review');assert.equal(r.candidate_count,10);assert.equal(r.lanes.length,4);assert.ok(r.lanes.every(l=>l.research_candidates>0));});
