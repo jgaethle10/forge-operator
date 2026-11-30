@@ -14,6 +14,42 @@ Source integrated, **NextGen activation is not asserted**. The existing Systemia
 - Healthy official source refresh is bounded to at most once per six hours, with a 30-minute retry floor after a held source. Every intervening company heartbeat may reconcile receipts without new HTTP research. No source calls on duplicate ticks, corrupt state or unverified clock.
 - This runs the original PubMed abstracts, longitudinal triage, source review, official registry crosscheck, NCT cohort, v7 outcome audit, v8 registry history, and v9 historical-review work queue. It creates private per-stage evidence and a compact medical mission snapshot; publication is always HELD. The snapshot's existence does not prove separate resident mission publisher ingress.
 
+## NextGen 25-service continuity gate (owner host verified 2026-11-30)
+
+The current owner's running Systemia Core reports 25 registered services:
+17 healthy, seven disabled, one failed portfolio-sentinel. It reports a
+running kaidance-mission-publisher, a successfully completed
+kaidance-public-demand-documents service at 300 seconds, and a disabled
+rivet-session-freshness service with
+`optional_environment_not_configured`.
+
+The original Medical Discovery v10 staged release omitted BOTH old service
+registrations and the public-demand module chain. This v10.1 candidate
+restores the exact archived private document receipt pipeline and its tests,
+restores the registered demand service with owner-only existing inbox
+admission, and preserves the Rivet registration. The **current Rivet
+implementation deliberately rejects every legacy external endpoint**;
+restoring its disabled registration does NOT re-authorize Base44 egress.
+
+The document cycle remains an owner-admitted private source-processing lane.
+Legacy browser-driven automatic source refresh is deliberately NOT
+re-enabled by this candidate. Do not claim uninterrupted browser-source
+capture until the owner verifies that separate source authority. No
+outreach, application, payment or new prospect conversion is authorized.
+
+The existing portfolio-sentinel runner deliberately exits 1 on critical or
+high findings under health enforcement. A failed supervisor exit code alone
+cannot distinguish a genuine process error from intended blocking-finding
+signaling. Inspect the actual private latest.json and safe service stderr
+before deciding on a repair; never silence health enforcement for a green
+service count.
+
+DO NOT replace the actively installed `12a70de4` revision with the
+old `30a1030` medical-only staging pin. Only consider a new, fully
+reviewed, reconciled upgrade candidate with all legacy continuity checks
+green, private state backed up and rollback ready. The newer registry
+contains additional optional services; source registration is NOT activation.
+
 ## Historical memory migration: mandatory before source refresh
 
 Move the TWO most recent trusted pre-migration state files from a reviewed artifact bundle or existing owner-local backup, preserving an offline copy:
