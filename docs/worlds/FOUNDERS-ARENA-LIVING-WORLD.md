@@ -1,0 +1,21 @@
+# Founders Arena II: Living World (optional mode)
+Keep the public standalone campaign in PR #2663 unchanged. This new mode is a shared persistent strategy world, not a replacement for private campaigns. Start with a single owned authoritative world on NextGen; no new timer or third-party runtime. Systemia admits and verifies work, Kaidance supplies existing five-minute opportunities for bounded world progression. Never equate a company heartbeat with an already executed game tick.
+
+## Source prototype
+- Deterministic axial hex map, frontier admission and append-only map expansion as space becomes scarce.
+- Existing cities and terrain preserved. New capitals spaced at least 3 hexes apart.
+- Bounded maximum radius 24, 128 participants; actual admission may hit terrain capacity earlier. No unlimited scaling claim.
+- Pure revision-checked state transitions: join, adjacent land claim, authorized clock advance, basic resource production and public redacted snapshot.
+- No live multiplayer, networking, durable database, browser integration, independent LLM civilizations, narration, or production changes in this slice.
+- Eight direct pure-core checks passed in the authoring environment; 64 admissions yielded radius 16 and 817 tiles. Committed Node regression suite awaits execution in CI/owned hardware.
+
+## Integration gates
+1. Reuse the World Engine's canonical snapshot/replay concepts; implement schema-validated durable snapshots, transactional append-only command ledger, unique command IDs and exact-once heartbeat slot admission. JSON round-trip alone is not persistence.
+2. Use a distinct server-authoritative strategy contract, not the existing 40-object Worlds vault schema. Authenticate player sessions and bind actor server-side; never trust actor, resources, revision or clock authority supplied by browsers. Reject stale writes, apply atomic transactions, bound history and resource counters, backup/restore, rate-limit, enforce moderation and recovery. Keep the clock identity private. Use owner-approved test participants only until security gates pass.
+3. Add separate opt-in Living World entry in existing game, start with private invites. Read-only public observer projection; join requests, revision-aware commands, frontier map rendering. Do not embed credentials or private infrastructure addresses. Preserve offline campaign behavior.
+4. Register bounded review work with existing Systemia/Kaidance runner after inspecting current canonical integration; no parallel scheduler. Deduplicate using admitted heartbeat slot and ledger transaction. Keep manual player actions responsive; clock progression separate. Pause world growth when capacity or safety thresholds trip.
+5. Add offline protection (bounded resource accrual, no irreversible unattended conquest during initial pilot); add diplomacy, AI stewardship, seasonal worlds and fair conflict rules only after multiplayer persistence and fairness tests.
+6. Add optional Bella narration and sovereign model influence through private service boundaries, not arbitrary public requests. Publish only approved game narration and safe public state.
+7. Verify two independent clients, simultaneous join, stale and forged requests, restart recovery, backup restore, duplicate tick, mobile UX and HTTPS. Do not advertise a live persistent world until receipts support it.
+
+Public static release remains independent; no dependency on this draft.
