@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { setTimeout as delay } from 'node:timers/promises';
 import { RemoteAdmissionKeeper } from '../systemia/compute/remote-admission-keeper.mjs';
+import { startOutboundNodeAgent } from '../systemia/network/outbound-node-agent.mjs';
 
 test('unavailable broker retries with real callback timer and close cancels further attempts', async () => {
   // Force a deterministic local transport refusal. No network, service, or
@@ -40,6 +41,39 @@ test('unavailable broker retries with real callback timer and close cancels furt
     assert.equal(keeper.status().running, false);
   } finally {
     await keeper.close();
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test('an indefinitely stalled initial fetch is aborted before the retry window expires', async () => {
+  const originalFetch = globalThis.fetch;
+  let observedAbort = false;
+  let requestCount = 0;
+  globalThis.fetch = (_url, { signal } = {}) => new Promise((_, reject) => {
+    requestCount++;
+    const abort = () => {
+      observedAbort = true;
+      reject(signal?.reason || new Error('registration_aborted'));
+    };
+    if (signal?.aborted) return abort();
+    signal?.addEventListener('abort', abort, { once: true });
+  });
+  try {
+    await assert.rejects(
+      startOutboundNodeAgent({
+        brokerUrl:'http://127.0.0.1:1',
+        localCapacityEndpoint:'http://127.0.0.1:1',
+        localAllocatorToken:'TEST_ONLY_NOT_A_REAL_SECRET',
+        registrationTimeoutMs: 1_000,
+      }),
+      (error) => error?.name === 'TimeoutError' || error?.name === 'AbortError'
+    );
+    assert.equal(observedAbort, true,
+      'initial registration must cancel stalled requests instead of hanging');
+    assert.equal(requestCount, 1,
+      'failed initial capacity request must not attempt broker authorization');
+  } finally {
     globalThis.fetch = originalFetch;
   }
 });
