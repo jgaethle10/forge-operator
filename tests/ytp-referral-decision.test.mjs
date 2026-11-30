@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {evaluateInquiry,prepareIntroduction} from '../systemia/ytp/referral-decision.mjs';
+const provider={id:'tax_01',active:true,verified:true,available:true,approvedForPublication:true,services:['individual_tax'],regions:['Yakima']};
+const request={service:'individual_tax',region:'Yakima',consentToIntroduction:true};
+test('requires explicit consent',()=>assert.equal(evaluateInquiry({...request,consentToIntroduction:false},[provider]).reason,'no_explicit_consent'));
+test('rejects sensitive data',()=>assert.equal(evaluateInquiry({...request,ssn:'123'},[provider]).reason,'sensitive_payload_not_allowed'));
+test('rejects unverified/unavailable providers',()=>{for(const flag of ['active','verified','available','approvedForPublication'])assert.equal(evaluateInquiry(request,[{...provider,[flag]:false}]).status,'held')});
+test('requires region and service match',()=>{assert.equal(evaluateInquiry({...request,region:'Seattle'},[provider]).status,'held');assert.equal(evaluateInquiry({...request,service:'bookkeeping'},[provider]).status,'held')});
+test('does not endorse or route unapproved BBSI partner',()=>{const p={...provider,id:'bbsi_proposed',services:['employer_support'],partnerApproval:false};assert.equal(evaluateInquiry({...request,service:'employer_support'},[],[p]).status,'held');assert.equal(evaluateInquiry({...request,service:'employer_support'},[],[{...p,partnerApproval:true}]).status,'review_required')});
+test('qualified suggestion still needs human authorization',()=>{const d=evaluateInquiry(request,[provider]);assert.deepEqual(d.candidates,['tax_01']);assert.equal(d.status,'review_required');assert.equal(prepareIntroduction(d,{}).status,'held');assert.deepEqual(prepareIntroduction(d,{humanApproved:true,customerConsentCurrent:true,selectedParticipantId:'tax_01'}),{status:'authorized_not_sent',participantId:'tax_01'})});
+test('prevents choosing a different participant',()=>{const d=evaluateInquiry(request,[provider]);assert.equal(prepareIntroduction(d,{humanApproved:true,customerConsentCurrent:true,selectedParticipantId:'other'}).status,'held')});
