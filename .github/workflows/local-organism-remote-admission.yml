@@ -5,6 +5,7 @@ on:
     paths:
       - 'systemia/compute/local-organism.mjs'
       - 'systemia/compute/remote-admission-keeper.mjs'
+      - 'systemia/network/outbound-node-agent.mjs'
       - 'systemia/compute/install-local-organism-user.sh'
       - 'systemia/compute/LOCAL_ORGANISM.md'
       - 'systemia/compute/local-organism-remote-admission.proof.mjs'
@@ -16,6 +17,7 @@ on:
     paths:
       - 'systemia/compute/local-organism.mjs'
       - 'systemia/compute/remote-admission-keeper.mjs'
+      - 'systemia/network/outbound-node-agent.mjs'
       - 'systemia/compute/install-local-organism-user.sh'
       - 'systemia/compute/LOCAL_ORGANISM.md'
       - 'systemia/compute/local-organism-remote-admission.proof.mjs'
