@@ -44,8 +44,10 @@ input,textarea,select{background:#11151b;border-color:#49515b}dialog{background:
 
 .quick-shell{max-width:920px;margin:0 auto;padding:clamp(8px,3vw,32px) 0}.quick-shell h1{max-width:22ch;font-size:clamp(2rem,5vw,3.5rem);line-height:1.1;margin:14px 0}.quick-lead{font-size:1.14rem;max-width:60ch;color:var(--muted)}.quick-goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:28px 0}.goal-card{text-align:left;position:relative;padding:20px 44px 20px 20px;min-height:112px;background:var(--panel);border-color:var(--line);display:grid;gap:6px;align-content:center}.goal-card strong{font-size:1.12rem}.goal-card span{color:var(--muted);font-size:.92rem}.goal-card .goal-arrow{position:absolute;right:16px;top:20px;color:var(--accent);font-size:1.2rem}.quick-example{display:flex;gap:16px;align-items:center;justify-content:space-between;flex-wrap:wrap}.quick-example p{margin:0;color:var(--muted)}.quick-progress{display:flex;align-items:center;gap:12px;font-size:.85rem;color:var(--muted);margin:20px 0}.quick-progress progress{accent-color:var(--accent);width:160px;height:8px}.quick-form{max-width:620px;padding:24px}.quick-form label{margin-bottom:9px}.quick-form label small{font-weight:400}.money-input{display:flex;align-items:center;background:#11151b;border:1px solid #49515b;border-radius:5px;padding-left:12px}.money-input input{border:0;background:transparent;font-size:1.1rem}.quick-results{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.quick-results .metric{font-size:clamp(1.25rem,3vw,2rem)}.advanced-nav{margin-top:20px;border-top:1px solid var(--line);padding-top:12px}.advanced-nav summary{cursor:pointer;color:var(--muted);padding:8px}.advanced-nav .nav{margin-top:8px}.quick-shell summary{cursor:pointer}
 @media(max-width:760px){.quick-goals,.quick-results{grid-template-columns:1fr}.quick-form{padding:16px}.goal-card{min-height:88px}.advanced-nav{margin-top:8px;padding-top:4px}.advanced-nav .nav{display:flex;overflow:auto}.quick-shell{padding:8px 0}}
+
+.idea-entry{padding:clamp(16px,3vw,28px);margin-top:24px;border-color:#62503a}.idea-entry textarea{min-height:92px;font-size:1.12rem;resize:vertical}.idea-entry .primary{padding:11px 18px}.quick-browse summary{font-weight:650}.quick-browse .quick-goals{margin:16px 0 0}.quick-browse{padding:16px 20px}.idea-entry form{gap:10px}
 </style>
-<body><div class="shell"><aside><div class="brand"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 3 45 24 24 45 3 24Z" stroke="currentColor" stroke-width="1.6"/><path d="m24 11 13 13-13 13-13-13z" stroke="currentColor" stroke-width="1.6"/><path d="M24 3v8m21 13h-8M24 45v-8M3 24h8" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg><div><strong>SYSTEMIA</strong><small>Internal Ops · Evercraft</small></div></div><nav class="nav" aria-label="Workspace"></nav><div class="sidefoot">DECISION LAB / R6<br>Private preview · proposed identity<br>Owned infrastructure / human authority</div></aside><main id="main"></main></div><dialog id="modal"><form id="form"></form></dialog><input hidden type="file" id="upload" accept=".json,application/json"><script>
+<body><div class="shell"><aside><div class="brand"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 3 45 24 24 45 3 24Z" stroke="currentColor" stroke-width="1.6"/><path d="m24 11 13 13-13 13-13-13z" stroke="currentColor" stroke-width="1.6"/><path d="M24 3v8m21 13h-8M24 45v-8M3 24h8" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg><div><strong>SYSTEMIA</strong><small>Internal Ops · Evercraft</small></div></div><nav class="nav" aria-label="Workspace"></nav><div class="sidefoot">DECISION LAB / R7<br>Private preview · proposed identity<br>Owned infrastructure / human authority</div></aside><main id="main"></main></div><dialog id="modal"><form id="form"></form></dialog><input hidden type="file" id="upload" accept=".json,application/json"><script>
 'use strict';
 const repo='https://github.com/jgaethle10/forge-operator';
 const key='evercraft.systemia.internal-ops.v1';
@@ -440,6 +442,54 @@ function estimateQuick(q){
  return {base,proposal,rows,firstDeficit:rows.find(x=>x.proposal<0)?.month??null,requiredExtra:round2(Math.max(0,-Math.min(...rows.map(x=>x.proposal)))),difference:round2(rows[12].proposal-rows[12].base)};
 }
 
+
+/* R7: local intent suggestions, explicitly confirmed by the user. */
+let ideaDraft='',ideaChoices=null;
+function suggestGoal(text){
+ const t=String(text).toLowerCase();
+ const rules=[
+ ['start',/\b(start(?:ing)?|launch(?:ing)?|open(?:ing)?|set up)\s+(?:(?:my|a|an|the|new|small|own|first)\s+){0,4}(?:business|company|shop|store|restaurant|service|[a-z-]+ (?:business|company|service|shop|store))\b|\bself.employ|\bwork for myself/],
+ ['hire',/\b(hire|hiring|employee|employees|staffing|recruit|payroll|new worker|new helper)\b/],
+ ['price',/\b(pric(?:e|es|ing)|charge more|charge less|rais(?:e|ing) rates|discount)\b/],
+ ['buy',/\b(equipment|machinery|machine|truck|tractor|excavator|vehicle|tools|purchase)\b/],
+ ['grow',/\b(expand|expansion|grow|growth|second location|another location|new location|new service|new product|scale up)\b/],
+ ['risk',/\b(slow|recession|downturn|lost customers|lose customers|emergency|surviv|cash shortfall|sales drop)\b/]
+ ];
+ return rules.filter(([_,re])=>re.test(t)).map(([g])=>g);
+}
+function stressQuick(q){
+ const cases=[['As entered',q],['Sales 10% lower',{...q,nextRevenue:round2(q.nextRevenue*.9)}],['Costs 10% higher',{...q,nextExpenses:round2(q.nextExpenses*1.1)}],['Both happen',{...q,nextRevenue:round2(q.nextRevenue*.9),nextExpenses:round2(q.nextExpenses*1.1)}]];
+ return cases.map(([label,inputs])=>({label,inputs,estimate:estimateQuick(inputs)}));
+}
+const goalHints={
+ start:['What might your new business collect each month?','Include all monthly costs once open.','Equipment, licenses, setup, deposits and opening supplies.'],
+ hire:['Total monthly receipts after hiring; include added sales only if you expect them.','Include pay, payroll taxes, benefits, training and other recurring costs.','Recruiting, tools and initial setup.'],
+ price:['Expected total monthly receipts after price and customer-volume changes.','Include the costs of serving the expected number of customers.','Any one-time cost of changing prices.'],
+ buy:['Total monthly receipts with the equipment; no extra sales unless you expect them.','Include maintenance, operating costs and any monthly payments.','Cash paid upfront; do not double-count financed amounts.'],
+ grow:['Total expected monthly receipts across the expanded business.','Include added rent, staff, supplies and recurring costs.','Setup, deposits, equipment and launch costs.'],
+ risk:['Expected monthly receipts during the slow period.','Include costs you would still need to pay.','Any immediate emergency expenses.'],
+ other:['Your estimate of total monthly receipts.','Your estimate of all regular monthly payments.','One-time spending before the first month.']
+};
+
+function ideaEntry(){
+ const input='<form id="idea-form"><label for="idea-input">Tell us in your own words</label><textarea id="idea-input" name="idea" maxlength="120" required placeholder="I want to start a landscaping company…">'+e(ideaDraft)+'</textarea><div class="actions"><button class="primary" type="submit">Explore my idea</button></div></form>';
+ if(ideaChoices===null)return '<section class="panel idea-entry">'+input+'</section>';
+ const options=ideaChoices.length?ideaChoices: ['other'];
+ return '<section class="panel idea-entry">'+input+'<div class="boundary"><strong>'+e(ideaChoices.length===1?'Does this describe your decision?':ideaChoices.length>1?'Your idea could fit a few decisions. Choose one to explore first.':'Let’s use a general business estimate.')+'</strong><div class="actions" style="margin-top:10px">'+options.map(g=>btn(quickGoals.find(x=>x[0]===g)[1],'idea-confirm',g,'primary')).join('')+'</div><p class="muted" style="margin:10px 0 0">You can choose any other option below. No financial numbers are guessed from your description.</p></div></section>';
+}
+function ideaSubmit(ev){
+ if(ev.target.id!=='idea-form')return;
+ ev.preventDefault();
+ ideaDraft=String(new FormData(ev.target).get('idea')||'').trim().slice(0,120);
+ if(!ideaDraft)return;
+ ideaChoices=suggestGoal(ideaDraft);render();
+ document.querySelector('.idea-entry .boundary button')?.focus();
+}
+function quickStressView(q){
+ const rows=stressQuick(q);
+ return '<details class="panel"><summary>What if things do not go to plan?</summary><p class="muted">Illustrative 10% changes, not predictions. Your saved estimate stays unchanged.</p><div class="table"><table><thead><tr><th>What happens</th><th>Cash after a year</th><th>First cash shortfall</th></tr></thead><tbody>'+rows.map(({label,estimate:p})=>'<tr><th>'+e(label)+'</th><td>'+usd(p.rows[12].proposal)+'</td><td>'+e(p.firstDeficit===null?'None in 12 months':p.firstDeficit===0?'Before month 1':'Month '+p.firstDeficit)+'</td></tr>').join('')+'</tbody></table></div></details>';
+}
+
 function quickRecords(){return Array.isArray(db.quickEstimates)?db.quickEstimates.filter(validQuick):[];}
 function quickForm(fields,step){
  return '<form id="quick-form" data-step="'+step+'">'+fields.map(([k,label,hint])=>'<label>'+e(label)+(k==='name'?'<input name="name" maxlength="120" required value="'+e(quick[k])+'">':'<div class="money-input"><span aria-hidden="true">$</span><input name="'+k+'" type="number" inputmode="decimal" min="0" max="1000000000" step=".01" required value="'+e(quick[k])+'" placeholder="0"></div>')+'<small>'+e(hint)+'</small></label>').join('')+'<div class="actions">'+btn('Back','quick-back')+'<button class="primary" type="submit">'+(step===1?'Next: what could change?':'See my estimate')+'</button></div><div role="alert" id="quick-error"></div></form>';
@@ -447,16 +497,16 @@ function quickForm(fields,step){
 function quickView(){
  const shell=(heading,sub,body)=>'<div class="quick-shell"><div class="quick-brand eyebrow">SYSTEMIA / BY EVERCRAFT</div><h1>'+e(heading)+'</h1><p class="quick-lead">'+e(sub)+'</p>'+body+'</div>';
  if(quickStep===0)return shell('What are you thinking about doing?','Explore a business decision before spending real money. No business degree required.',
- '<div class="quick-goals">'+quickGoals.map(([id,label,desc])=>'<button type="button" class="goal-card" data-cmd="quick-goal" data-id="'+id+'"><strong>'+e(label)+'</strong><span>'+e(desc)+'</span><span class="goal-arrow" aria-hidden="true">→</span></button>').join('')+'</div><section class="panel quick-example"><div><h2>Just looking around?</h2><p>Try an example with made-up numbers. Nothing is sent or changed.</p></div>'+btn('Try an example','quick-example','','primary')+'</section><p class="muted">Private preview. Your estimates stay in this browser. '+btn('My saved estimates','nav','My estimates')+'</p>');
+ ideaEntry()+'<details class="panel quick-browse" '+(ideaChoices!==null?'open':'')+'><summary>Or choose a common decision</summary><div class="quick-goals">'+quickGoals.map(([id,label,desc])=>'<button type="button" class="goal-card" data-cmd="quick-goal" data-id="'+id+'"><strong>'+e(label)+'</strong><span>'+e(desc)+'</span><span class="goal-arrow" aria-hidden="true">→</span></button>').join('')+'</div></details><section class="panel quick-example"><div><h2>Just looking around?</h2><p>Try an example with made-up numbers. Nothing is sent or changed.</p></div>'+btn('Try an example','quick-example','','primary')+'</section><p class="muted">Private preview. Your estimates stay in this browser. '+btn('My saved estimates','nav','My estimates')+'</p>');
  const progress='<div class="quick-progress"><span>Step '+Math.min(quickStep,3)+' of 3</span><progress max="3" value="'+Math.min(quickStep,3)+'"></progress></div>';
- const goal=quickGoals.find(g=>g[0]===quick.goal)?.[1]||'Business decision';
+ const goal=quickGoals.find(g=>g[0]===quick.goal)?.[1]||'Business decision',hints=goalHints[quick.goal]||goalHints.other;
  if(quickStep===1)return shell('First, what does today look like?',goal+' · Rough estimates are fine. Enter zero if there is nothing yet.',progress+'<section class="panel quick-form">'+quickForm([['name','Give this decision a name','Something you will recognize later.'],['cash','Cash available now','Money available for this decision.'],['revenue','Money coming in each month','Expected cash received, not unpaid invoices.'],['expenses','Money going out each month','All regular cash costs, including materials, wages, rent and debt payments.']],1)+'</section>');
- if(quickStep===2)return shell('What would change?',goal+' · Enter what you think the monthly totals could be after the decision.',progress+'<section class="panel quick-form">'+quickForm([['nextRevenue','Money coming in each month afterward','Your estimate of total monthly receipts.'],['nextExpenses','Money going out each month afterward','Your estimate of all regular monthly payments.'],['upfront','One-time money you would spend','Equipment, setup or other costs paid before the first month.']],2)+'</section>');
+ if(quickStep===2)return shell('What would change?',goal+' · Enter what you think the monthly totals could be after the decision.',progress+'<section class="panel quick-form">'+quickForm([['nextRevenue','Money coming in each month afterward',hints[0]],['nextExpenses','Money going out each month afterward',hints[1]],['upfront','One-time money you would spend',hints[2]]],2)+'</section>');
  const p=estimateQuick(quick),last=p.rows[12],delta=p.proposal-p.base;
  const statement=p.firstDeficit!==null?'This version runs short of cash '+(p.firstDeficit===0?'before the first month.':'by month '+p.firstDeficit+'.'):p.difference<0?'This version leaves less cash after a year.':p.difference>0?'This version leaves more cash after a year.':'Both versions leave the same cash after a year.';
  return shell('Here is what could happen.',quick.name,progress+'<section class="panel hero">'+badge(quick.origin)+'<h2>'+e(statement)+'</h2><p>'+ (p.firstDeficit!==null?'Modeled additional cash needed to avoid a negative balance: <strong>'+usd(p.requiredExtra)+'</strong>.': 'Under these assumptions, the proposed option does not go below zero within 12 months.')+'</p><p class="muted">This is an estimate, not a recommendation or prediction.</p></section>'+
  '<div class="quick-results"><section class="panel"><small>Monthly cash change after decision</small><span class="metric">'+usd(p.proposal)+'</span><small>Compared with today: '+usd(delta)+' / month</small></section><section class="panel"><small>Cash after 12 months · proposed</small><span class="metric">'+usd(last.proposal)+'</span><small>Without the change: '+usd(last.base)+'</small></section><section class="panel"><small>Difference after 12 months</small><span class="metric">'+usd(p.difference)+'</span><small>Includes '+usd(quick.upfront)+' upfront spending</small></section></div>'+
- section('See the two possible futures',cashChart(p.rows))+
+ section('See the two possible futures',cashChart(p.rows))+quickStressView(quick)+
  '<div class="actions">'+btn('Change my numbers','quick-back')+btn(quickSavedId?'Update saved estimate':'Save estimate','quick-save','','primary')+btn('Download estimate','quick-export')+btn('Try another decision','quick-reset')+'</div>'+
  '<details class="panel"><summary>See all assumptions and limitations</summary><dl>'+info('Opening cash',usd(quick.cash))+info('Current monthly receipts / payments',usd(quick.revenue)+' / '+usd(quick.expenses))+info('Proposed monthly receipts / payments',usd(quick.nextRevenue)+' / '+usd(quick.nextExpenses))+info('Upfront cash spend',usd(quick.upfront))+'</dl><p>Monthly receipts and expenses stay constant for a year. All cash is received and paid in the same month; no new financing or unexpected costs are included unless you model them. Taxes must be included in your estimates if applicable. Negative cash means a funding gap, not an available loan. Real results may differ.</p></details><p class="muted">Want to model staffing, inventory, capacity or monthly disruptions? '+btn('Open advanced tools','nav','Overview')+'</p>');
 }
@@ -530,10 +580,11 @@ function material(s,r){
 function handle(cmd,id){
  const [sid,item]=id.split('/'),s=find(sid),a=s?.actions.find(x=>x.id===item),r=s?.runs.find(x=>x.id===item);
  switch(cmd){
+ case 'idea-confirm':quick={...quickBlank(id),name:ideaDraft};quickSavedId=null;quickStep=1;return go('Start here');
  case 'quick-goal':quick=quickBlank(id);quickSavedId=null;quickStep=1;return go('Start here');
  case 'quick-example':quick={...quickSample};quickSavedId=null;quickStep=3;return go('Start here');
- case 'quick-reset':quickStep=0;quickSavedId=null;quick=quickBlank('hire');return go('Start here');
- case 'quick-back':quickStep=Math.max(0,quickStep-1);return go('Start here');
+ case 'quick-reset':ideaDraft='';ideaChoices=null;quickStep=0;quickSavedId=null;quick=quickBlank('hire');return go('Start here');
+ case 'quick-back':{const f=document.querySelector('#quick-form');if(f){const draft=Object.fromEntries(new FormData(f));for(const [k,v] of Object.entries(draft)){if(k==='name')quick[k]=String(v);else if(quickNumbers.includes(k))quick[k]=String(v).trim()===''?'':Number(v);}}quickStep=Math.max(0,quickStep-1);return go('Start here');}
  case 'quick-open':{const q=quickRecords().find(x=>x.id===id);if(q){quick={...q};quickSavedId=q.id;quickStep=3;return go('Start here');}return;}
  case 'quick-save':{const q={...quick,id:quickSavedId||uid()};if(!validQuick(q))return;quickSavedId=q.id;db.quickEstimates=quickRecords().filter(x=>x.id!==q.id).concat(q);return save('Estimate saved in this browser.');}
  case 'quick-export':return exportQuick(quick);
@@ -588,6 +639,7 @@ function validSnapshot(data){
  return obj(data)&&data.version===1&&list(data.scenarios,scenario)&&list(data.records,record)&&list(data.materials,draft)&&(data.financialModels===undefined||list(data.financialModels,validFinance))&&(data.worlds===undefined||list(data.worlds,validWorld))&&(data.livingModels===undefined||list(data.livingModels,validLiving))&&(data.quickEstimates===undefined||list(data.quickEstimates,validQuick));
 }
 document.addEventListener('submit',quickSubmit);
+document.addEventListener('submit',ideaSubmit);
 document.addEventListener('click',ev=>{const target=ev.target.closest('[data-cmd]');if(target)handle(target.dataset.cmd,target.dataset.id||'')});
 document.addEventListener('change',ev=>{
  if(ev.target.matches('[data-living-clock]')){livingMonth=Number(ev.target.value);render();return;}
