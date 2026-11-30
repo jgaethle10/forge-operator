@@ -34,3 +34,21 @@ test('both products share Shipping but preserve distinct release keys and digest
  assert.throws(()=>buildProductReviewPackage({outputRoot:root,productId:'../unknown'}),/unknown_review_product/);
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
+
+test('bundle contains exactly the four separately verified product artifacts and no external authority',()=>{
+ const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'microcommerce-bundle-')));
+ try{
+ const a=buildProductReviewPackage({outputRoot:root,productId:'job-estimate-kit'});
+ const b=buildProductReviewPackage({outputRoot:root,productId:'job-profit-check'});
+ const bundle=buildProductReviewPackage({outputRoot:root,productId:'field-tools-bundle'});
+ assert.equal(bundle.product_id,'field-tools-bundle');assert.equal(bundle.artifact_count,4);
+ const manifest=r=>JSON.parse(fs.readFileSync(path.join(r.release_dir,'manifest.json'),'utf8'));
+ const entries=r=>manifest(r).artifacts.map(x=>[x.client_filename,x.sha256,x.size_bytes]);
+ const expected=[...entries(a),...entries(b)].sort((x,y)=>x[0].localeCompare(y[0]));
+ assert.deepEqual(entries(bundle).sort((x,y)=>x[0].localeCompare(y[0])),expected);
+ assert.equal(verifyMaterializedRelease({release_dir:bundle.release_dir}).verified,true);
+ assert.equal(bundle.payment_verified,false);assert.equal(bundle.customer_delivery_verified,false);
+ assert.equal(bundle.publication_authorized,false);assert.equal(bundle.external_send_authorized,false);assert.equal(bundle.actual_revenue_cents,null);
+ assert.throws(()=>buildProductReviewPackage({outputRoot:root,productId:'field-tools-bundle'}),/release_directory_exists/);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
