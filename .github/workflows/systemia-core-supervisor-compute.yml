@@ -8,6 +8,8 @@ on:
       - 'systemia/core/supervisor.evercraft.compute.json'
       - 'systemia/core/core-on-compute.proof.mjs'
       - 'systemia/compute/runtime-node.mjs'
+      - 'systemia/compute/company-heartbeat-resident-admission.mjs'
+      - 'tests/company-heartbeat-resident-admission.test.mjs'
       - 'systemia/yard/operator.mjs'
       - '.github/workflows/systemia-core-supervisor-compute.yml'
   push:
@@ -19,6 +21,8 @@ on:
       - 'systemia/core/supervisor.evercraft.compute.json'
       - 'systemia/core/core-on-compute.proof.mjs'
       - 'systemia/compute/runtime-node.mjs'
+      - 'systemia/compute/company-heartbeat-resident-admission.mjs'
+      - 'tests/company-heartbeat-resident-admission.test.mjs'
       - 'systemia/yard/operator.mjs'
       - '.github/workflows/systemia-core-supervisor-compute.yml'
 
@@ -33,5 +37,7 @@ jobs:
           node-version: '22'
       - name: Prove Systemia Core resident placement on Evercraft Compute
         run: node systemia/core/core-on-compute.proof.mjs
+      - name: Prove off-by-default NextGen company pulse admission
+        run: node --test tests/company-heartbeat-resident-admission.test.mjs
       - name: Prove Files Companion public staging wiring
         run: node systemia/core/forensic-record-public-staging-wiring.proof.mjs
