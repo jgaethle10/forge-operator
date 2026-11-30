@@ -115,9 +115,9 @@ export function verifyMedicalHistoryHandoff(root) {
    const data=JSON.parse(fs.readFileSync(item.file,'utf8'));
    if(item.family==='triage'){
     if(data?.schema!=='evercraft.medical.evidence-triage-state.v1'||
-       !Array.isArray(data.records)||data.records.length>500)
+       !Array.isArray(data.records)||data.records.length<1||data.records.length>500)
      return{status:'invalid_triage_handoff_hold',family:item.family};
-   }else if(!validateRegistryLedgerState(data))
+   }else if(!validateRegistryLedgerState(data)||!Array.isArray(data.records)||data.records.length<1)
      return{status:'invalid_registry_handoff_hold',family:item.family};
    status[item.family]='validated';
   }catch{return{status:'unreadable_research_history_hold',family:item.family};}
