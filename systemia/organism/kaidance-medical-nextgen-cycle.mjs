@@ -258,6 +258,11 @@ export async function runMedicalNextgenPulse({
  let previous;
  try{previous=privateState(path.join(root,'state.json'));}
  catch{return {status:'invalid_existing_state_hold',source_queries:0};}
+ // Do not spend a source request or mint first-run research state before the
+ // two original v1-v9 archives have been securely imported on the owner host.
+ const handoff=verifyMedicalHistoryHandoff(root);
+ if(handoff.status!=='research_history_handoff_verified')
+  return {status:handoff.status,source_queries:0};
  const decision=decideMedicalRefresh({previous,companyTick,now});
  if(['unverified_company_tick','invalid_prior_state','clock_rollback','same_company_tick'].includes(decision.status))
   return {status:decision.status,source_queries:0};
