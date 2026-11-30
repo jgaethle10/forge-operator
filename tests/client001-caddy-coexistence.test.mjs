@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {composeCandidate,readScopedEdgeEnv,hostnameRoutes,
- assertCoexistence,syntheticHost,sha256,evaluatePhysicalEdge} from '../scripts/client001-caddy-coexistence.mjs';
+ assertCoexistence,syntheticHost,syntheticTenantHost,sha256,evaluatePhysicalEdge} from '../scripts/client001-caddy-coexistence.mjs';
 
 const fragment=readFileSync('infra/evercraft-edge/client001-on-the-go/Caddyfile.example','utf8');
 const base=[
@@ -112,4 +112,23 @@ test('empty, oversized and NUL-bearing piped Caddyfile content fails closed',()=
   assert.equal(result.production_config_modified,false);
   assert.equal(result.state,'HOLD_PUBLIC_PROMOTION');
  }
+});
+
+
+test('shared hosting candidate removes the unnecessary www tenant alias, keeps the exact static route',()=>{
+ const combined=composeCandidate(base,fragment,{singleHost:true});
+ assert.ok(combined.startsWith(base));
+ assert.ok(combined.includes('{$CLIENT001_DOMAIN} {'));
+ assert.ok(!combined.includes('www.{$CLIENT001_DOMAIN}'));
+ assert.ok(combined.includes('root * /srv/evercraft/client001/current'));
+ assert.ok(combined.includes('X-Robots-Tag "noindex, nofollow, noarchive"'));
+});
+test('one tenant hostname only; unexpected or wildcard routes fail closed',()=>{
+ const fabric='fabric.systemiacommandcenters.invalid';
+ const route=host=>({match:[{host:[host]}],handle:[{handler:'static_response'}],terminal:true});
+ const config=(...hosts)=>({apps:{http:{servers:{srv0:{routes:hosts.map(route)}}}}});
+ const before=config(fabric), opts={fabricHost:fabric,clientHost:syntheticTenantHost,singleHost:true};
+ assert.deepEqual(assertCoexistence(before,config(fabric,syntheticTenantHost),opts).added_hosts,[syntheticTenantHost]);
+ assert.throws(()=>assertCoexistence(before,config(fabric,syntheticTenantHost,'www.'+syntheticTenantHost),opts),/unexpected_tenant_host_added/);
+ assert.throws(()=>assertCoexistence(config(fabric,'*.evercraftsites.invalid'),config(fabric,'*.evercraftsites.invalid',syntheticTenantHost),opts),/client_host_conflicts/);
 });
