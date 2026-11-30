@@ -23,9 +23,19 @@ test "$BASE" != "$MUSIC" || { echo "ERROR: base and source are the same" >&2; ex
 test "$(git -C "$BASE" rev-parse HEAD)" = "$BASE_PIN" || {
   echo "ERROR: recovery release HEAD changed" >&2; exit 1;
 }
-test -z "$(git -C "$BASE" status --porcelain)" || {
-  echo "ERROR: recovery checkout has uncommitted changes, cannot reconcile automatically" >&2; exit 1;
-}
+# The recovered checkout may contain important current work. Never mutate it.
+# Clone from its pinned committed HEAD, not from its dirty working tree.
+# In-progress work remains local-only and MUST be separately reconciled before release.
+RECOVERY_DIRTY=FALSE
+RECOVERY_CHANGED_FILES="$(git -C "$BASE" status --porcelain --untracked-files=all | wc -l | tr -d '[:space:]')"
+if (( RECOVERY_CHANGED_FILES > 0 )); then
+  RECOVERY_DIRTY=TRUE
+  echo "RECOVERY_DIRTY=TRUE"
+  echo "RECOVERY_UNCOMMITTED_PATH_COUNT=$RECOVERY_CHANGED_FILES"
+  echo "UNCOMMITTED_CHANGES_INCLUDED=FALSE"
+  echo "SOURCE_ONLY_INTEGRATION=TRUE"
+  echo "RELEASE_RECONCILIATION_REQUIRED=TRUE"
+fi
 test -z "$(git -C "$MUSIC" status --porcelain)" || {
   echo "ERROR: music checkout is not clean" >&2; exit 1;
 }
@@ -40,6 +50,9 @@ echo "=== COPY EXACT 35-SERVICE RECOVERY INTO ISOLATED CHECKOUT ==="
 git clone -q --local --no-hardlinks "$BASE" "$DEST"
 git -C "$DEST" checkout -q --detach "$BASE_PIN"
 test "$(git -C "$DEST" rev-parse HEAD)" = "$BASE_PIN"
+test -z "$(git -C "$DEST" status --porcelain)" || {
+  echo "ERROR: isolated committed baseline checkout is unexpectedly dirty" >&2; exit 1;
+}
 for f in \
  systemia/media-studio/nextgen-music-heartbeat.mjs \
  systemia/media-studio/nextgen-music-heartbeat.workflow.json \
@@ -99,4 +112,7 @@ echo "MUSIC_SOURCE_MODIFIED=FALSE"
 echo "LIVE_SERVICE_RESTARTS=0"
 echo "NEW_SCHEDULERS=0"
 echo "PRODUCTION_DEPLOYED=FALSE"
+echo "RECOVERY_WORKTREE_WAS_DIRTY=$RECOVERY_DIRTY"
+echo "UNCOMMITTED_CHANGES_INCLUDED=FALSE"
+echo "RELEASE_RECONCILIATION_REQUIRED=$RECOVERY_DIRTY"
 echo "HEARTBEAT_TRANSPORT_VERIFIED=FALSE"
