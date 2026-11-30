@@ -98,6 +98,15 @@
       "priority": 2
     },
     {
+      "lane_key": "kennedy-design-quality",
+      "description": "Source-verified private Kennedy spatial-design QA and quality-gap reviews",
+      "mode": "observe_existing_workflows",
+      "cadence_seconds": 300,
+      "products": [],
+      "services": [],
+      "priority": 2
+    },
+    {
       "lane_key": "energy-infrastructure",
       "description": "AliEV, infrastructure intelligence and site planning",
       "mode": "observe_existing_workflows",
