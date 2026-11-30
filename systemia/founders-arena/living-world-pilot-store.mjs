@@ -23,7 +23,7 @@ export function openPilot(path,{seed=42}={}){
  db.prepare('INSERT OR IGNORE INTO state VALUES(1,?,?,-1)').run(initial,digest(initial));
  function tx(fn){db.exec('BEGIN IMMEDIATE');try{const out=fn();db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}
  function read(){const r=db.prepare('SELECT * FROM state WHERE id=1').get();if(!r||digest(r.snapshot)!==r.digest)fail('snapshot_integrity');const w=JSON.parse(r.snapshot);if(w.schema!=='evercraft.founders-arena.living-world.v1'||!Number.isSafeInteger(w.revision)||!Number.isSafeInteger(r.slot))fail('snapshot_schema');return {w,slot:r.slot}}
- function commit(w,slot){if(w.revision>20000)fail('pilot_revision_limit');w.history=w.history.slice(-500);for(const p of Object.values(w.players)){p.gold=Math.min(p.gold,10000);p.food=Math.min(p.food,10000)}const raw=JSON.stringify(w);db.prepare('UPDATE state SET snapshot=?,digest=?,slot=? WHERE id=1').run(raw,digest(raw),slot)}
+ function commit(w,slot){if(w.revision>20000)fail('pilot_revision_limit');w.history=w.history.slice(-500);for(const p of Object.values(w.players)){p.gold=Math.min(p.gold,10000);p.food=Math.min(p.food,10000);p.timber=Math.min(p.timber??0,10000)}const raw=JSON.stringify(w);db.prepare('UPDATE state SET snapshot=?,digest=?,slot=? WHERE id=1').run(raw,digest(raw),slot)}
  function auth(token){const row=db.prepare('SELECT actor FROM invites WHERE token_hash=? AND revoked=0').get(tokenHash(token));if(!row)fail('unauthorized');return row.actor}
  function receipt(actor,id,input,fn){
   const h=digest(JSON.stringify(input));const prior=db.prepare('SELECT input_hash,result FROM receipts WHERE actor=? AND request_id=?').get(actor,id);
@@ -31,13 +31,13 @@ export function openPilot(path,{seed=42}={}){
   const out=fn();db.prepare('INSERT INTO receipts VALUES(?,?,?,?)').run(actor,id,h,JSON.stringify(out));return {...out,duplicate:false};
  }
  function issueInvite(){return tx(()=>{if(db.prepare('SELECT count(*) AS n FROM invites').get().n>=128)fail('invite_capacity');const actor='p_'+randomBytes(12).toString('hex'),token=secret();db.prepare('INSERT INTO invites(actor,token_hash) VALUES(?,?)').run(actor,tokenHash(token));return {actor,token}})}
- function revoke(actor){return tx(()=>{if(typeof actor!=='string')fail('invalid_actor');const changed=db.prepare('UPDATE invites SET revoked=1 WHERE actor=? AND revoked=0').run(actor).changes===1;if(changed){const {w,slot}=read();if(w.players[actor]?.governor?.mode&&w.players[actor].governor.mode!=='manual')commit(apply(w,{type:'governor',mode:'manual',expectedRevision:w.revision},actor),slot)}return changed})}
+ function revoke(actor){return tx(()=>{if(typeof actor!=='string')fail('invalid_actor');const changed=db.prepare('UPDATE invites SET revoked=1 WHERE actor=? AND revoked=0').run(actor).changes===1;if(changed){const {w,slot}=read();let next=w;if(w.players[actor]?.governor?.mode&&w.players[actor].governor.mode!=='manual')next=apply(next,{type:'governor',mode:'manual',expectedRevision:next.revision},actor);for(const o of (next.offers||[]).filter(o=>o.seller===actor&&o.expires>next.tick))next=apply(next,{type:'cancel_offer',offerId:o.id,expectedRevision:next.revision},actor);if(next!==w)commit(next,slot)}return changed})}
  function command(token,requestId,input){return tx(()=>{
   const actor=auth(token);requestKey(requestId);
-  if(!input||!['join','claim','governor'].includes(input.type))fail('player_command_denied');
+  if(!input||!['join','claim','governor','offer','buy','cancel_offer'].includes(input.type))fail('player_command_denied');
   // Construct allowlisted commands; never accept browser-supplied actor or clock.
-  const c=input.type==='join'?{type:'join',expectedRevision:input.expectedRevision,name:input.name}:input.type==='governor'?{type:'governor',expectedRevision:input.expectedRevision,mode:input.mode,duration:input.duration}:{type:'claim',expectedRevision:input.expectedRevision,q:input.q,r:input.r};
-  return receipt(actor,requestId,c,()=>{const {w,slot}=read();const n=apply(w,c,actor);commit(n,slot);return {revision:n.revision,tick:n.tick}});
+  const c=input.type==='join'?{type:'join',expectedRevision:input.expectedRevision,name:input.name}:input.type==='governor'?{type:'governor',expectedRevision:input.expectedRevision,mode:input.mode,duration:input.duration}:input.type==='offer'?{type:'offer',expectedRevision:input.expectedRevision,goods:input.goods,quantity:input.quantity,price:input.price}:['buy','cancel_offer'].includes(input.type)?{type:input.type,expectedRevision:input.expectedRevision,offerId:input.offerId}:{type:'claim',expectedRevision:input.expectedRevision,q:input.q,r:input.r};
+  return receipt(actor,requestId,c,()=>{const {w,slot}=read();if(c.type==='buy'){const o=(w.offers||[]).find(x=>x.id===c.offerId&&x.expires>w.tick);if(o&&!db.prepare('SELECT actor FROM invites WHERE actor=? AND revoked=0').get(o.seller))fail('offer_unavailable')}const n=apply(w,c,actor);commit(n,slot);return {revision:n.revision,tick:n.tick}});
  })}
  // Operator-only method. Systemia must establish admission and pass its real slot.
  // Monotonic slot high-water mark, no catch-up loop, no client clock input.
@@ -51,7 +51,8 @@ export function openPilot(path,{seed=42}={}){
   const recent=w.history.slice(-30);
   const claims=recent.flatMap(e=>(e.stewardship||[]).filter(a=>a.civilization===p?.name));
   const founded=recent.filter(e=>e.type==='join').length;
-  const briefing=p?{scope:'recent_retained_events_not_since_last_login',text:p.name+' holds '+Object.values(w.tiles).filter(t=>t.owner===actor).length+' hexes at world tick '+w.tick+'. Treasury: '+p.gold+' gold. Food: '+p.food+'. Recorded governor land claims in the latest '+recent.length+' events: '+claims.length+'. New civilizations in that window: '+founded+'.',narration_voice:'af_bella',audio_available:false}:null;
+  const trades=recent.filter(e=>e.type==='buy'&&(e.actor===actor||e.sellerName===p?.name)).length;
+  const briefing=p?{scope:'recent_retained_events_not_since_last_login',text:p.name+' holds '+Object.values(w.tiles).filter(t=>t.owner===actor).length+' hexes at world tick '+w.tick+'. Treasury: '+p.gold+' gold. Food: '+p.food+'. Timber: '+(p.timber??0)+'. Recent completed trades: '+trades+'. Recorded governor land claims in the latest '+recent.length+' events: '+claims.length+'. New civilizations in that window: '+founded+'.',narration_voice:'af_bella',audio_available:false}:null;
   return {revision:w.revision,tick:w.tick,civilization:p,briefing}
  }
  return {issueInvite,revoke,command,advanceAdmittedSlot,inspect,player,close:()=>db.close()};
