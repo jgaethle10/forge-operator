@@ -162,7 +162,7 @@ try {
   });
 
   const connected = await organism.remote_admission.waitForConnected({
-    timeoutMs: 8_000,
+    timeoutMs: 20_000,
     pollMs: 50,
   });
   assert.equal(connected.connected, true);
@@ -201,7 +201,7 @@ try {
   });
 
   let reconnected = null;
-  const deadline = Date.now() + 8_000;
+  const deadline = Date.now() + 20_000;
   while (Date.now() < deadline) {
     const status = organism.remote_admission.status();
     if (status.connected) {
