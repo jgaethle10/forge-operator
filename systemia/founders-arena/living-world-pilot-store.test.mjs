@@ -50,3 +50,24 @@ test('delegation persists, duplicate slot does not act twice, revocation cancels
  assert.equal(a.inspect().tiles.filter(t=>t.owner==='Alpha').length,2);
  assert.throws(()=>a.player(p.token),/unauthorized/);
 });
+
+test('two connections settle a listing once, survive restart and withdraw revoked offers',t=>{
+ const path=fixture(t);let a=openPilot(path);let b=openPilot(path);
+ const p=a.issueInvite(),q=a.issueInvite();
+ a.command(p.token,'join',{type:'join',name:'Alpha',expectedRevision:0});
+ b.command(q.token,'join',{type:'join',name:'Beta',expectedRevision:1});
+ a.command(p.token,'list',{type:'offer',goods:'food',quantity:3,price:4,expectedRevision:2});
+ const id=b.inspect().offers[0].id;
+ const buy={type:'buy',offerId:id,expectedRevision:3};
+ assert.equal(b.command(q.token,'buy',buy).revision,4);
+ assert.equal(a.command(q.token,'buy',buy).duplicate,true);
+ assert.equal(a.player(p.token).civilization.gold,9);
+ assert.equal(b.player(q.token).civilization.food,13);
+ assert.throws(()=>a.command(q.token,'retry',{...buy,expectedRevision:4}),/offer_unavailable/);
+ a.close();b.close();a=openPilot(path);b=openPilot(path);t.after(()=>{b.close();a.close()});
+ assert.equal(a.player(p.token).civilization.food,7);
+ assert.equal(b.inspect().offers.length,0);
+ a.command(p.token,'next',{type:'offer',goods:'food',quantity:1,price:1,expectedRevision:4});
+ assert.equal(b.inspect().offers.length,1);
+ assert.equal(a.revoke(p.actor),true);assert.equal(b.inspect().offers.length,0);
+});
