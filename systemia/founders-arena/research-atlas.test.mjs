@@ -150,3 +150,25 @@ test('Earth town construction spends resources, completes once and supports food
  assert.equal(w.players.p1.q,-19);assert.equal(w.players.p1.r,5);
  assert.equal(publicSnapshot(w).tiles.find(t=>t.cellId==='earth-v1:-18:4').owner,'Cascadia');
 });
+
+test('district plots persist explicit placement, reject collisions and project old saves',()=>{
+ let w=createEarthWorld(atlas);
+ const act=(type,params={})=>{w=apply(w,{...params,type,expectedRevision:w.revision},'p1')};
+ const tick=()=>{w=apply(w,{type:'advance',expectedRevision:w.revision},'world-clock')};
+ const build=(facility,plot)=>act('build',{facility,q:-18,r:4,...(plot!==undefined?{plot}:{})});
+ const district=()=>publicSnapshot(w).tiles.find(t=>t.q===-18&&t.r===4).district;
+ act('join',{name:'Cascadia',q:-19,r:5});act('civic_charter');act('claim',{q:-18,r:4});
+ for(let i=0;i<12;i++)tick();
+ build('town',0);assert.equal(district()[0].state,'constructing');
+ tick();tick();assert.equal(district()[0].state,'built');
+ build('farm',9);tick();const before=structuredClone(w);
+ assert.throws(()=>build('housing',9),/plot_occupied/);
+ assert.throws(()=>build('housing',0),/invalid_plot/);
+ assert.deepEqual(w,before);
+ build('housing',7);tick();build('road',6);
+ const gold=w.players.p1.gold;tick();assert.equal(w.players.p1.gold-gold,3);
+ assert.deepEqual(district().map(a=>[a.plot,a.kind]),[[0,'town'],[6,'road'],[7,'housing'],[9,'farm']]);
+ const legacy=structuredClone(w);delete legacy.tiles['-18,4'].plots;
+ assert.deepEqual(publicSnapshot(legacy).tiles.find(t=>t.q===-18&&t.r===4).district.map(x=>x.plot),[0,1,2,6]);
+ assert.equal(legacy.tiles['-18,4'].plots,undefined);
+});
