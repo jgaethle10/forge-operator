@@ -34,8 +34,15 @@ input,textarea,select{background:#11151b;border-color:#49515b}dialog{background:
 :focus-visible{outline:2px solid var(--accent)}
 @media(max-width:760px){.shell{display:block}aside{position:static;height:auto;padding:12px}.brand{padding:4px 4px 12px}.brand small{margin-top:4px}.sidefoot{display:none}.nav{display:flex;overflow:auto}.nav button{padding:9px}main{padding:18px}.cycle{grid-template-columns:repeat(2,minmax(0,1fr))}.hero:after{display:none}}
 @media(max-width:360px){.cycle{grid-template-columns:1fr}}
+
+.living-map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;position:relative;padding:12px;background:radial-gradient(ellipse at center,#292720 0,#11171d 65%);border:1px solid var(--line);border-radius:8px}
+.living-node,.living-core{display:grid;gap:6px;align-content:center;min-height:128px;padding:14px;text-align:left;border:1px solid #4b5159;background:#1a2028;border-radius:7px;min-width:0}
+.living-node strong{font-size:clamp(1rem,2vw,1.4rem);overflow-wrap:anywhere}.living-node small{color:var(--muted)}.node-edit{font-size:.72rem;color:var(--accent)}
+.living-core{grid-column:1/-1;text-align:center;border-color:#96754b;background:#2a251f;min-height:110px}.living-core strong{font-size:2.5rem;line-height:1.1;color:var(--accent)}
+@media(max-width:760px){.living-map{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:8px}.living-node{padding:10px;min-height:110px}}
+@media(max-width:360px){.living-map{grid-template-columns:1fr}}
 </style>
-<body><div class="shell"><aside><div class="brand"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 3 45 24 24 45 3 24Z" stroke="currentColor" stroke-width="1.6"/><path d="m24 11 13 13-13 13-13-13z" stroke="currentColor" stroke-width="1.6"/><path d="M24 3v8m21 13h-8M24 45v-8M3 24h8" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg><div><strong>SYSTEMIA</strong><small>Internal Ops · Evercraft</small></div></div><nav class="nav" aria-label="Workspace"></nav><div class="sidefoot">DECISION LAB / R4<br>Private preview · proposed identity<br>Owned infrastructure / human authority</div></aside><main id="main"></main></div><dialog id="modal"><form id="form"></form></dialog><input hidden type="file" id="upload" accept=".json,application/json"><script>
+<body><div class="shell"><aside><div class="brand"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 3 45 24 24 45 3 24Z" stroke="currentColor" stroke-width="1.6"/><path d="m24 11 13 13-13 13-13-13z" stroke="currentColor" stroke-width="1.6"/><path d="M24 3v8m21 13h-8M24 45v-8M3 24h8" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg><div><strong>SYSTEMIA</strong><small>Internal Ops · Evercraft</small></div></div><nav class="nav" aria-label="Workspace"></nav><div class="sidefoot">DECISION LAB / R5<br>Private preview · proposed identity<br>Owned infrastructure / human authority</div></aside><main id="main"></main></div><dialog id="modal"><form id="form"></form></dialog><input hidden type="file" id="upload" accept=".json,application/json"><script>
 'use strict';
 const repo='https://github.com/jgaethle10/forge-operator';
 const key='evercraft.systemia.internal-ops.v1';
@@ -48,8 +55,8 @@ const seed={version:1,scenarios:[{id:'showcase',name:'Quote follow-up triage',co
 {id:'cap',type:'Capabilities',name:'Systemia receipt intake',detail:'Proposed owned integration. This workspace records evidence URLs supplied by the reviewer.',status:'Experimental idea',owner:'Engineering',next:'Confirm the existing Systemia route and receipt schema.',source:repo,scenario:''}
 ],materials:[]};
 const main=document.querySelector('#main'), nav=document.querySelector('.nav'), modal=document.querySelector('#modal'), form=document.querySelector('#form'), upload=document.querySelector('#upload');
-const pages=['Overview','Company simulator','Scenario studio','Scenarios','Compare','Verification','Capabilities','Customer pain points','Commercial opportunities','Demo library','Blockers','Next actions'];
-const recordTypes=pages.slice(6,11);
+const pages=['Overview','Company simulator','Scenario studio','Living company','Scenarios','Compare','Verification','Capabilities','Customer pain points','Commercial opportunities','Demo library','Blockers','Next actions'];
+const recordTypes=pages.slice(7,12);
 const recordStatuses=['Assumption','Experimental idea','Demo ready · simulated','Engineering needed','Verified evidence','Complete'];
 const numberKeys=['baseline','budget','deadline','cost','days','predicted','actual'];
 const read=()=>{try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):structuredClone(seed)}catch{return structuredClone(seed)}};
@@ -78,7 +85,7 @@ function overview(){
  return title('Decision Lab','Test the decision before you risk the business.',btn('New scenario','new-s','','primary'))+
  '<div class="cycle"><div><b>01 / MODEL</b><strong>Define reality</strong><small>Baseline, constraints, assumptions</small></div><div><b>02 / COMPARE</b><strong>Explore options</strong><small>Cost, time, expected outcomes</small></div><div><b>03 / TEST</b><strong>Freeze a forecast</strong><small>Human-approved experiment plan</small></div><div><b>04 / REVIEW</b><strong>Learn from evidence</strong><small>Observed result and reviewer</small></div></div><section class="panel hero"><div class="eyebrow">Next best action</div><h2>'+e(pending().length?'Review a pending experiment':'Scope a real pilot')+'</h2><p>'+e(pending().length?'Compare the forecast with an observed value and attach the evidence.':'Use quote follow-up triage as a starting point. Set a measured baseline with an operator and agree on a short verification window.')+'</p>'+btn(pending().length?'Open verification':'Open scenario',pending().length?'nav':'scenario',pending().length?'Verification':(db.scenarios[0]?.id||''),'primary')+'</section>'+
  '<div class="grid">'+[['Active scenarios',db.scenarios.length,'Scenarios'],['Awaiting verification',pending().length,'Verification'],['Reviewed outcomes',real.length,'Verification'],['Commercial opportunities',db.records.filter(r=>r.type==='Commercial opportunities').length,'Commercial opportunities']].map(([label,n,p])=>'<section class="panel"><span class="metric">'+n+'</span>'+btn(label,'nav',p)+'</section>').join('')+'</div>'+
- section('Company simulator','<p>Explore modeled revenue, margin, costs, upfront investment and cash over twelve months.</p>'+btn('Open simulator','nav','Company simulator','primary'))+section('Scenario studio','<p>Advance a simulated company through 24 months, fork futures and compare demand shocks and capacity limits.</p>'+btn('Explore futures','nav','Scenario studio','primary'))+section('Fastest path to a paid pilot','<p>Test the quote follow-up sprint with one service operator. Compare manual options first, collect a baseline and a receipt-backed outcome, then confirm willingness to pay for a repeatable delivery.</p>'+btn('Review commercial opportunities','nav','Commercial opportunities'))+
+ section('Company simulator','<p>Explore modeled revenue, margin, costs, upfront investment and cash over twelve months.</p>'+btn('Open simulator','nav','Company simulator','primary'))+section('Scenario studio','<p>Advance a simulated company through 24 months, fork futures and compare demand shocks and capacity limits.</p>'+btn('Explore futures','nav','Scenario studio','primary'))+section('Living company','<p>Inspect and change workforce, equipment, inventory, facility, market and treasury assumptions in a unit-level operating model.</p>'+btn('Open living company','nav','Living company','primary'))+section('Fastest path to a paid pilot','<p>Test the quote follow-up sprint with one service operator. Compare manual options first, collect a baseline and a receipt-backed outcome, then confirm willingness to pay for a repeatable delivery.</p>'+btn('Review commercial opportunities','nav','Commercial opportunities'))+
  '<div class="boundary">Forecasts are modeled, not guarantees. Reviewed outcomes are self-reported with evidence links; Systemia receipt validation and shared storage are not connected. No autonomous execution or customer-system changes.</div>'+section('Operating model','<dl>'+info('GitHub','Canonical source and engineering work')+info('Systemia','Existing orchestration and execution receipts')+info('Kaidance','Existing five-minute heartbeat for future integration')+'</dl>'+link(repo,'Open forge-operator')+'<p class="muted">Integration status · planned. This workspace saves to this browser and generates portable exports.</p>');
 }
 function scenarioView(){
@@ -344,9 +351,79 @@ function worldEdit(w,fork=false){
  },'Fork to preserve the original. Duration zero disables the stress event.');
 }
 
+
+/* R5: unit-level operating model, separate from aggregate financial scenario. */
+const livingGroups=[
+ ['market','Customers / demand',[['demand','Monthly orders (units)',0,1e7],['growth','Monthly demand growth (%)',-30,30],['price','Selling price per unit ($)',0,1e6]]],
+ ['facility','Facility / storage',[['storage','Storage capacity (units)',0,1e7],['rent','Monthly facility cost ($)',0,1e9]]],
+ ['people','Workforce',[['staff','Employees',0,10000],['staffHours','Productive hours per employee / month',0,744],['staffRate','Units per labor hour',0,1e5],['wage','Cost per employee / month ($)',0,1e6]]],
+ ['equipment','Equipment',[['machines','Equipment count',0,10000],['machineHours','Available hours per machine / month',0,744],['machineRate','Units per machine hour',0,1e5],['maintenance','Maintenance cost per machine / month ($)',0,1e6]]],
+ ['supply','Inventory / suppliers',[['stock','Opening inventory (units)',0,1e7],['supply','Monthly supplier availability (units)',0,1e7],['material','Material purchase price per unit ($)',0,1e6]]],
+ ['treasury','Treasury',[['cash','Opening cash ($)',0,1e9],['upfront','One-time investment ($)',0,1e9],['other','Other monthly operating costs ($)',0,1e9],['fulfillment','Other variable cost per fulfilled unit ($)',0,1e6]]]
+];
+const livingFields=livingGroups.flatMap(g=>g[2]);
+const livingSample={id:'sample-living',name:'Sample fabrication workshop',origin:'Sample simulation',notes:'Illustrative one-product workshop; one purchased material unit per fulfilled order. No financing or customer data.',demand:500,growth:2,price:120,storage:800,rent:2800,staff:3,staffHours:140,staffRate:1.5,wage:4000,machines:2,machineHours:160,machineRate:2,maintenance:450,stock:100,supply:550,material:35,cash:40000,upfront:5000,other:1500,fulfillment:10};
+let livingSelected='sample-living',livingMonth=1;
+function validLiving(m){
+ return !!(m&&typeof m.id==='string'&&m.id!=='sample-living'&&typeof m.name==='string'&&m.name.trim()&&m.name.length<=200&&typeof m.notes==='string'&&m.notes.length<=4000&&['Sample simulation','Real operating assumptions'].includes(m.origin)&&livingFields.every(([k,_,lo,hi])=>typeof m[k]==='number'&&Number.isFinite(m[k])&&m[k]>=lo&&m[k]<=hi)&&['staff','machines','storage','stock','supply','demand'].every(k=>Number.isInteger(m[k]))&&m.stock<=m.storage);
+}
+function simulateLiving(m){
+ let stock=m.stock,cash=round2(m.cash-m.upfront);
+ const labor=Math.floor(m.staff*m.staffHours*m.staffRate),machine=Math.floor(m.machines*m.machineHours*m.machineRate);
+ const fixed=round2(m.rent+m.staff*m.wage+m.machines*m.maintenance+m.other);
+ const rows=[{month:0,cash,stock,opening:m.stock,demand:0,served:0,lost:0,purchased:0,labor,machine,revenue:0,materials:0,variable:0,fixed:0,net:0,bottlenecks:[]}];
+ for(let month=1;month<=24;month++){
+  const demand=Math.max(0,Math.round(m.demand*Math.pow(1+m.growth/100,month-1)));
+  const opening=stock,purchased=Math.min(m.supply,m.storage-opening),available=opening+purchased;
+  const served=Math.min(demand,labor,machine,available);
+  stock=available-served;
+  const revenue=round2(served*m.price),materials=round2(purchased*m.material),variable=round2(served*m.fulfillment);
+  const net=round2(revenue-materials-variable-fixed);cash=round2(cash+net);
+  const bottlenecks=demand>served?[['Workforce',labor],['Equipment',machine],['Inventory',available]].filter(x=>x[1]===served).map(x=>x[0]):[];
+  rows.push({month,cash,stock,opening,demand,served,lost:demand-served,purchased,labor,machine,revenue,materials,variable,fixed,net,bottlenecks});
+ }
+ return {rows,firstDeficit:rows.find(r=>r.cash<0)?.month??null,totalServed:rows.reduce((n,r)=>n+r.served,0),totalLost:rows.reduce((n,r)=>n+r.lost,0)};
+}
+
+function livingModels(){return [livingSample,...(Array.isArray(db.livingModels)?db.livingModels.filter(validLiving):[])];}
+function livingView(){
+ const all=livingModels(),m=all.find(x=>x.id===livingSelected)||livingSample;livingSelected=m.id;
+ const p=simulateLiving(m),r=p.rows[livingMonth],fmt=n=>new Intl.NumberFormat('en-US').format(n);
+ const nodes=[
+ ['market','01','Customers',fmt(r.demand)+' orders',fmt(r.lost)+' unfulfilled','market'],
+ ['supply','02','Supply',fmt(r.purchased)+' received',fmt(r.opening)+' opening units','supply'],
+ ['facility','03','Facility',fmt(r.stock)+' stored',fmt(m.storage)+' maximum units','facility'],
+ ['people','04','Workforce',fmt(m.staff)+' employees',fmt(r.labor)+' units / month','people'],
+ ['equipment','05','Equipment',fmt(m.machines)+' machines',fmt(r.machine)+' units / month','equipment'],
+ ['treasury','06','Treasury',usd(r.cash),usd(r.net)+' operating cash movement','treasury']
+ ];
+ const cards=nodes.map(([key,num,label,value,sub])=>'<button class="living-node node-'+key+'" type="button" data-cmd="living-node" data-id="'+key+'"><span class="eyebrow">'+num+' / '+e(label)+'</span><strong>'+e(value)+'</strong><small>'+e(sub)+'</small><span class="node-edit">Inspect / change assumptions →</span></button>').join('');
+ const compare=all.map(x=>{const q=simulateLiving(x);return '<tr><th>'+btn(x.name,'living-select',x.id)+'</th><td>'+usd(q.rows[livingMonth].cash)+'</td><td>'+usd(q.rows[24].cash)+'</td><td>'+fmt(q.totalLost)+'</td><td>'+(q.firstDeficit??'None')+'</td></tr>'}).join('');
+ return title('Living company','An operating map driven by units, capacity, inventory and cash.',btn('New company','living-new','','primary'))+
+ '<div class="actions tabs">'+all.map(x=>btn(x.name,'living-select',x.id)).join('')+'</div>'+
+ '<section class="panel hero"><div class="row">'+badge(m.origin)+' '+badge(r.cash<0?'Unfunded gap':'Modeled operations',r.cash<0?'warn':'')+'</div><h2>'+e(m.name)+'</h2><p>'+e(m.notes)+'</p><div class="actions">'+btn('Fork company','living-fork',m.id,'primary')+(m.id!=='sample-living'?btn('Edit company','living-edit',m.id):'')+btn('Export replay','living-export',m.id)+'</div></section>'+
+ section('Operating clock','<div class="row"><strong style="font-size:1.7rem">Month '+livingMonth+' / 24</strong><div class="actions">'+btn('Reset','living-clock','0')+btn('Previous','living-clock',String(Math.max(0,livingMonth-1)))+btn('Advance month','living-clock',String(Math.min(24,livingMonth+1)),'primary')+btn('Advance 6 months','living-clock',String(Math.min(24,livingMonth+6)))+'</div></div><label>Scrub timeline<input type="range" min="0" max="24" step="1" value="'+livingMonth+'" data-living-clock></label>')+
+ section('Interactive operating map','<p class="muted">Select any part of the company to change its real model inputs. Editing the sample creates a copy.</p><div class="living-map">'+cards+'<div class="living-core"><span class="eyebrow">PRODUCTION / DELIVERY</span><strong>'+fmt(r.served)+'</strong><small>Units fulfilled this month</small><span>'+e(r.bottlenecks.length?'Limited by '+r.bottlenecks.join(' + '):livingMonth===0?'Before operations':'No unserved demand')+'</span></div></div>')+
+ '<div class="grid">'+[['Sales receipts',usd(r.revenue)],['Inventory purchases',usd(r.materials)],['Other variable costs',usd(r.variable)],['Recurring costs',usd(r.fixed)]].map(([l,v])=>'<section class="panel"><small>'+e(l)+'</small><span class="metric" style="font-size:1.5rem">'+e(v)+'</span></section>').join('')+'</div>'+
+ section('Cash replay',worldChart(p.rows.map(x=>({month:x.month,base:m.cash,proposal:x.cash})),livingMonth).replace('Dashed blue: unchanged baseline · Brass: stress-tested proposal','Dashed blue: opening cash reference · Brass: operating cash'))+
+ section('Compare operating companies','<div class="table"><table><thead><tr><th>Company</th><th>Selected month cash</th><th>Month 24 cash</th><th>24-month lost orders</th><th>First deficit</th></tr></thead><tbody>'+compare+'</tbody></table></div>')+
+ section('Monthly operating ledger','<div class="table"><table><thead><tr><th>Month</th><th>Demand</th><th>Fulfilled</th><th>Ending inventory</th><th>Net cash movement</th><th>Cash balance</th></tr></thead><tbody>'+p.rows.map(x=>'<tr><th>'+x.month+'</th><td>'+fmt(x.demand)+'</td><td>'+fmt(x.served)+'</td><td>'+fmt(x.stock)+'</td><td>'+usd(x.net)+'</td><td>'+usd(x.cash)+'</td></tr>').join('')+'</tbody></table></div>')+
+ '<div class="boundary">Separate unit-based model, not a physical or market forecast. One material unit per fulfilled order; supplies arrive before sales and purchases cannot exceed storage. Labor and equipment are both required; unfulfilled orders are lost, not backlogged. Opening stock is already paid for. Purchases, sales and costs settle in the same month. Upfront investment applies at month zero. No taxes, debt, payment terms, disruptions or financing are inferred. Negative cash is an unfunded gap; modeled operations continue arithmetically. Changes apply from the start of a replay, not at the displayed month.</div>';
+}
+function livingEdit(m,fork=false,group=''){
+ const source=m||livingSample,copy=!m||fork||m.id==='sample-living';
+ const fields=group?(livingGroups.find(g=>g[0]===group)?.[2]||livingFields):livingFields;
+ const meta=[field('name','Company name'),field('origin','Input classification','select',true,['Sample simulation','Real operating assumptions']),field('notes','Assumptions and limitations','textarea')];
+ edit(group?'Operating assumptions · '+livingGroups.find(g=>g[0]===group)?.[1]:'Company operating assumptions',[...meta,...fields.map(([k,l])=>field(k,l,'number'))],{...source,name:copy?(m?m.name+' · copy':'New company'):source.name},v=>{
+ const row={...source,...v,id:copy?uid():m.id};
+ if(!validLiving(row))throw Error('Check numeric limits, whole counts, and opening inventory no greater than storage.');
+ db.livingModels=livingModels().slice(1).filter(x=>x.id!==row.id).concat(row);livingSelected=row.id;page='Living company';save('Company model saved. Replay recalculated from month zero.');
+ },'All changes are modeled. Fork before changing a company to preserve its previous assumptions.');
+}
+
 function render(){
  nav.innerHTML=pages.map(p=>'<button type="button" data-cmd="nav" data-id="'+e(p)+'" '+(p===page?'aria-current="page"':'')+'>'+e(p)+'</button>').join('');
- const views={Overview:overview,'Company simulator':financeView,'Scenario studio':worldView,Scenarios:scenarioView,Compare:comparison,Verification:verification,'Next actions':nextActions};
+ const views={Overview:overview,'Company simulator':financeView,'Scenario studio':worldView,'Living company':livingView,Scenarios:scenarioView,Compare:comparison,Verification:verification,'Next actions':nextActions};
  main.innerHTML=views[page]?.()??records();
  main.insertAdjacentHTML('beforeend','<div class="status" role="status">'+e(message)+'</div><footer class="row"><span>Browser workspace · export snapshots to move or back up records</span><div class="actions">'+btn('Export JSON','export')+btn('Import JSON','import')+'</div></footer>');
 }
@@ -367,7 +444,7 @@ function edit(title,fields,values,submit,caption=''){
   for(const f of fields){
    v[f.name]=v[f.name].trim();
    if((f.required&&!v[f.name])||(f.kind==='url'&&v[f.name]&&!safeUrl(v[f.name]))||(f.kind==='number'&&!Number.isFinite(Number(v[f.name])))){form.querySelector('#error').textContent='Check '+f.label+'. Use an HTTP or HTTPS URL for evidence.';return}
-   if(numberKeys.includes(f.name)||financeFields.some(([k])=>k===f.name)||worldFields.some(([k])=>k===f.name))v[f.name]=Number(v[f.name]);
+   if(numberKeys.includes(f.name)||financeFields.some(([k])=>k===f.name)||worldFields.some(([k])=>k===f.name)||livingFields.some(([k])=>k===f.name))v[f.name]=Number(v[f.name]);
   }
   try{submit(v);modal.close()}catch(err){form.querySelector('#error').textContent=err.message}
  };
@@ -399,6 +476,12 @@ function material(s,r){
 function handle(cmd,id){
  const [sid,item]=id.split('/'),s=find(sid),a=s?.actions.find(x=>x.id===item),r=s?.runs.find(x=>x.id===item);
  switch(cmd){
+ case 'living-select':livingSelected=id;return go('Living company');
+ case 'living-clock':livingMonth=Math.min(24,Math.max(0,Math.trunc(Number(id)||0)));return render();
+ case 'living-new':return livingEdit();
+ case 'living-fork':case 'living-edit':return livingEdit(livingModels().find(x=>x.id===id),cmd==='living-fork');
+ case 'living-node':return livingEdit(livingModels().find(x=>x.id===livingSelected),false,id);
+ case 'living-export':{const m=livingModels().find(x=>x.id===id);if(m)download('systemia-living-company.json',JSON.stringify({inputs:m,...simulateLiving(m)},null,2),'application/json');return;}
  case 'world-select':worldSelected=id;return go('Scenario studio');
  case 'world-clock':worldMonth=Math.min(24,Math.max(0,Number(id)||0));return render();
  case 'world-new':return worldEdit();
@@ -440,10 +523,11 @@ function validSnapshot(data){
  const scenario=x=>txt(x,['id','name','company','problem','metric','direction','assumptions','constraints','source'])&&nums(x,['baseline','budget','deadline'])&&typeof x.sample==='boolean'&&list(x.actions,action)&&list(x.runs,run)&&x.runs.every(r=>r.sample===x.sample);
  const record=x=>txt(x,['id','type','name','detail','status','owner','next','source','scenario'])&&recordTypes.includes(x.type);
  const draft=x=>txt(x,['id','name','kind','body','scenario','run']);
- return obj(data)&&data.version===1&&list(data.scenarios,scenario)&&list(data.records,record)&&list(data.materials,draft)&&(data.financialModels===undefined||list(data.financialModels,validFinance))&&(data.worlds===undefined||list(data.worlds,validWorld));
+ return obj(data)&&data.version===1&&list(data.scenarios,scenario)&&list(data.records,record)&&list(data.materials,draft)&&(data.financialModels===undefined||list(data.financialModels,validFinance))&&(data.worlds===undefined||list(data.worlds,validWorld))&&(data.livingModels===undefined||list(data.livingModels,validLiving));
 }
 document.addEventListener('click',ev=>{const target=ev.target.closest('[data-cmd]');if(target)handle(target.dataset.cmd,target.dataset.id||'')});
 document.addEventListener('change',ev=>{
+ if(ev.target.matches('[data-living-clock]')){livingMonth=Number(ev.target.value);render();return;}
  if(ev.target.matches('[data-world-clock]')){worldMonth=Number(ev.target.value);render();return;}
  if(ev.target.matches('[data-compare]')){chosen=Array.from(main.querySelectorAll('[data-compare]:checked'),el=>el.dataset.compare);render()}
 });
