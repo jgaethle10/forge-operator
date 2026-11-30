@@ -5,6 +5,10 @@ on:
       - 'research/forest-restoration/forest-005-growth-worker.mjs'
       - 'research/forest-restoration/qcew-baseline.mjs'
       - 'tests/forest-005-growth-worker.test.mjs'
+      - 'tests/forest-005-core-admission.test.mjs'
+      - 'systemia/compute/company-heartbeat-admission.mjs'
+      - 'systemia/compute/runtime-node.mjs'
+      - 'systemia/compute/local-organism.mjs'
       - '.github/workflows/forest-growth-worker-proof.yml'
   push:
     branches: [research/forest-growth-worker-20261127]
@@ -20,4 +24,4 @@ jobs:
         with:
           node-version: '22'
       - run: node research/forest-restoration/qcew-baseline.mjs --self-test
-      - run: node --test tests/forest-005-growth-worker.test.mjs
+      - run: node --test tests/forest-005-growth-worker.test.mjs tests/forest-005-core-admission.test.mjs
