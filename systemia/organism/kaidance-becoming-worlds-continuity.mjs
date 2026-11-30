@@ -126,7 +126,8 @@ export function runBecomingWorldsContinuity({
   status,hold_reason:reason,proof_key:task.key,proof_executed_this_tick:proofExecuted,
   proof_passed_this_tick:successful,proof_receipt_ref:proofReceipt,
   actual_code_changes:0,generated_world_assets:0,github_pr_created:false,
-  model_calls:0,network_calls:0,services_added:0,production_deployed:false,
+  model_calls:0,network_usage_not_measured:true,network_isolation_verified:false,
+  services_added:0,production_deployed:false,
   next_action:task.next,requires_systemia_code_write_admission:true,
   automatically_improved_source:false};
  const queue={schema:'evercraft.kaidance.becoming-worlds-queue.v1',
