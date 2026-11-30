@@ -86,8 +86,6 @@ jobs:
           RUN="$(mktemp -d)"
           git clone -q . "$RUN/base"
           git -C "$RUN/base" checkout -q --detach "$BASE_PIN"
-          bash systemia/media-studio/stage-unified-music-integration.sh \\
-            --base "$RUN/base" \\
-            --output-root "$RUN"
+          bash systemia/media-studio/stage-unified-music-integration.sh --base "$RUN/base" --output-root "$RUN"
       - name: Company heartbeat continuity
         run: node --test tests/kaidance-company-heartbeat.test.mjs
