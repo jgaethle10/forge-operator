@@ -22,3 +22,14 @@ Public static release remains independent; no dependency on this draft.
 
 ## Persistent pilot store (next slice)
 `systemia/founders-arena/living-world-pilot-store.mjs` adds a native Node 22 SQLite transaction boundary, private 0600 database, hashed invite credentials, revocation, compare-and-set revision checks via the core, idempotent request receipts, monotonic admitted clock slots, bounded resources and recent history, and snapshot digest verification. The operator methods are NOT exposed through HTTP. The actual Systemia admission hook, service transport, browser clients, protected backup/restore and two-client hardware proof are still pending. Snapshot digest detects accidental corruption, not malicious rewriting by an administrator. Existing Worlds CI now explicitly invokes the core and pilot-store test files. Run locally with `node --test systemia/founders-arena/living-world-core.test.mjs systemia/founders-arena/living-world-pilot-store.test.mjs` on an approved Node 22.13+ host. Do not activate against production data or announce multiplayer before review.
+
+## Private two-client transport
+The next slice adds a loopback-only HTTP listener, same-origin invite-gated actions, public-safe observer snapshot, and a lightweight browser map for joining and claiming land. Credentials are held in memory by the browser; never share them in a URL or chat. There are no HTTP admin, invite or clock endpoints. A standalone operator CLI supports serve, invite, revoke and inspect. On reviewed source, Node 22.13+, use a new dedicated test directory:
+
+```bash
+node --test systemia/founders-arena/living-world-*.test.mjs
+node systemia/founders-arena/living-world-pilot-cli.mjs serve "$HOME/.local/state/evercraft/founders-arena-pilot" 8798
+# second private terminal (token printed once, do not paste in logs):
+node systemia/founders-arena/living-world-pilot-cli.mjs invite "$HOME/.local/state/evercraft/founders-arena-pilot"
+```
+Open http://127.0.0.1:8798/ on the same host; invite a second local browser profile separately. Manual refresh is intentional; no automatic progression. Test both clients and restart. Do not expose the listener via the public edge: production auth/session lifecycle, rate limits, backup drills, real device acceptance, clock admission integration and full game simulation remain separate gates. Existing CI now invokes the HTTP test; earlier core/store CI step passed, latest transport CI pending at commit time.
