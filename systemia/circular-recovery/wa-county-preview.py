@@ -63,7 +63,7 @@ def preview(directory, digest):
             if name not in {"Disposal Trends Summary", "2024", "2023", "2020", "2018"}:
                 continue
             rows = xml(targets[sheet.attrib[REL + "id"]]).findall(NS + "sheetData/" + NS + "row")
-            result = []
+            headers, matches, notes = [], [], []
             for row in rows:
                 cells = []
                 for c in row.findall(NS + "c"):
@@ -79,12 +79,14 @@ def preview(directory, digest):
                                   "formulaCached": c.find(NS + "f") is not None})
                 if not cells:
                     continue
-                match = any(re.search(r"yakima|\b2019\b|\btons?\b|\btonnes?\b", c["value"], re.I) for c in cells)
-                if len(result) < 10 or match:
-                    result.append({"row": row.attrib.get("r"), "cells": cells[:48]})
-                if len(result) >= 24:
-                    break
-            sheets.append({"sheet": name, "preview": result})
+                entry = {"row": row.attrib.get("r"), "cells": cells[:48]}
+                if len(headers) < 8:
+                    headers.append(entry)
+                elif any(re.search(r"yakima|\b2019\b", c["value"], re.I) for c in cells) and len(matches) < 16:
+                    matches.append(entry)
+                elif any(re.search(r"\btons?\b|\btonnes?\b", c["value"], re.I) for c in cells) and len(notes) < 4:
+                    notes.append(entry)
+            sheets.append({"sheet": name, "preview": headers + matches + notes})
     return {"schema": "evercraft.circular-recovery.county-preview.v1", "sha256": digest,
             "sheets": sheets, "unitsVerified": False, "rowsVerified": 0, "availableSupplyVerified": False,
             "formulasEvaluated": False, "productionChanged": False}
