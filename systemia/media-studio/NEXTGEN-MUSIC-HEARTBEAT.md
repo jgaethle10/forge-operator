@@ -2,7 +2,7 @@
 
 Status: staging only. Production admission and NextGen activation NOT verified.
 
-- Company five-minute Kaidance heartbeat stays authoritative on Penguin. NextGen is a compute/storage worker that reads an authentic, fresh, private company receipt. There is no duplicate company scheduler.
+- The existing canonical five-minute Kaidance company heartbeat remains the only authority, wherever the owner-approved release actually runs. Do not assume the heartbeat is running on Penguin or NextGen without an owner-host, fresh private receipt. NextGen music is a read-only worker, not a duplicate company scheduler.
 - Existing Systemia Core resident-services.json gains one optional, default-disabled 300-second cycle: kaidance-music-nextgen-review. Core automatically disables it until its private input bindings are configured.
 - Worker: systemia/media-studio/nextgen-music-heartbeat.mjs. Source proof tests: tests/nextgen-music-heartbeat.test.mjs. No network, model calls, code writes, rendered audio, service control, outreach, or publication.
 - Input: authoritative company heartbeat latest.json younger than 15 minutes, and V16_REGISTER_QA_RECEIPT.json. Optional 11 WAV files: hashes verified once on change. The approved 35s piano SHA256 630efc0e8206ec7a6f4f0dac41634ab2a34da7f518f9f90be0b339b4e5a2015e remains immutable and untouched.
@@ -16,9 +16,51 @@ On coach@NextGen WSL2, from a dedicated checkout of this exact draft branch/comm
 
 This performs safety tests and 11 real WAV SHA checks and stores 24-bit assets under /home/coach/.local/state/evercraft/music-engineering/v16-registered-sources. It does NOT update a live service, edit resident environment, or create a timer. No Penguin storage is needed.
 
+## Real NextGen staging readback, November 30, 2026
+
+Owner readback: `evercraft-local-organism.service` was running from
+`/home/coach/.local/share/evercraft/forge-operator` at
+`12a70de4a149a33ab67169fa4fec2c3f80f87067`, with **25** services
+and NO company, Worlds, or music child registered in its live supervisor.
+This does NOT prove the authoritative company pulse is absent elsewhere.
+
+Owner scan of 46 separate engineering checkouts found the One Body recovery
+at `/home/coach/.local/share/evercraft/storage/engineering/one-body-recovery.HT097dfl/repo`.
+It is a linked Git worktree (`.git` is a FILE), actual HEAD
+`1664fd116b1c4fc668804928e783a3a867b95b7a`, 35 services in the
+WORKING tree, with **5 tracked modifications**. Do not reset this worktree.
+Neither the earlier pin `6aec295c...` nor the live 25-service checkout
+is a valid automatic target for overwriting.
+
+`stage-unified-music-integration.sh` accepts a user-verified `--base-pin`;
+it clones that exact local commit into a NEW isolated engineering checkout,
+replays the source's staged and unstaged TRACKED modifications there,
+and appends the optional music review child. It never modifies its source,
+does not import untracked files, and refuses code-file collisions.
+Only when the resulting base has precisely 35 services does it produce
+a 36-service review-only candidate and run music and company QA.
+If untracked files exist, they are excluded and explicitly counted.
+This is **NOT** an approved release, authenticated receipt transport,
+or proof of a running five-minute music workflow.
+
+Operator call from the reviewed pinned music source checkout:
+
+```bash
+bash systemia/media-studio/stage-unified-music-integration.sh \
+  --base "$HOME/.local/share/evercraft/storage/engineering/one-body-recovery.HT097dfl/repo" \
+  --base-pin 1664fd116b1c4fc668804928e783a3a867b95b7a \
+  --output-root "$HOME/.local/share/evercraft/storage/engineering"
+```
+
+Synthetic CI verifies that a dirty local 35-service fixture becomes an
+isolated 36-service candidate while preserving tracked changes and excluding
+untracked files; it cannot assert the actual NextGen sources have passed.
+Production deployment and the existing Systemia Core private environment
+remain unchanged until separately reviewed and authorized.
+
 ## Existing resident supervisor admission (only after live readbacks)
 
-Approved private Fabric/Wing Courier must already forward authentic company heartbeat latest.json from Penguin to NextGen on the existing five-minute cycle. This **transport is not established by the draft code**. Do not generate a second company pulse on NextGen to fake it.
+The approved existing private Fabric/Wing Courier must supply an authentic company heartbeat latest.json to NextGen if that authority is remote. Alternatively, the music worker may read the authoritative private receipt locally if it is actually produced by the admitted NextGen supervisor. This **transport is not established by the draft code**. Do not generate a second company pulse on NextGen to fake it.
 
 After confirming the bridge, installed release and live environment, configure these in the existing NextGen local-organism/Core supervisor through the standard One Body release and private configuration path, not a second unit:
 
