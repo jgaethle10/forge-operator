@@ -19,7 +19,7 @@ function privateDir(dir,{create=false,allowWorkspace=false}={}){
 
 export function prepareMedicalCoreBindings({admission=null,workspaceRoot}={}){
  if(admission===null||admission===undefined)
-  return {status:'not_admitted',env:{}};
+  return {status:'not_admitted',env:{},missionSources:[]};
  if(admission?.enabled!==true||Object.keys(admission).some(k=>k!=='enabled'))
   throw Error('medical_core_explicit_admission_required');
  if(typeof workspaceRoot!=='string'||!path.isAbsolute(workspaceRoot))
@@ -40,6 +40,16 @@ export function prepareMedicalCoreBindings({admission=null,workspaceRoot}={}){
    SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR:companyDir,
    SYSTEMIA_MEDICAL_DISCOVERY_OUT_DIR:medicalDir,
    SYSTEMIA_MEDICAL_DISCOVERY_ENABLED:'true'
-  }
+  },
+  // Optional existing mission publisher sources; a missing file is SKIPPED,
+  // not a synthetic medical claim or proof of a live owned resident.
+  missionSources:[
+   {source_key:'kaidance-company-heartbeat',
+    path:PRIVATE_ROOT+'/'+COMPANY+'/mission-snapshot.json',
+    required:false,stale_after_seconds:900},
+   {source_key:'kaidance-medical-discovery',
+    path:PRIVATE_ROOT+'/'+MEDICAL+'/mission-snapshot.json',
+    required:false,stale_after_seconds:900}
+  ]
  };
 }
