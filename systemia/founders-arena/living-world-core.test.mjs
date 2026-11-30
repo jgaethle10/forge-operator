@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createWorld,apply,publicSnapshot} from './living-world-core.mjs';
+const cmd=(w,actor,type,params={})=>apply(w,{...params,type,expectedRevision:w.revision},actor);
+const join=(w,i)=>cmd(w,'p'+i,'join',{name:'Nation '+i});
+const distance=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
+test('seed deterministic; join does not mutate source',()=>{
+ const w=createWorld(42),before=JSON.stringify(w);
+ assert.deepEqual(w,createWorld(42));assert.equal(join(w,1).revision,1);assert.equal(JSON.stringify(w),before);
+});
+test('revision, actor and name boundaries',()=>{
+ const w=join(createWorld(),1);
+ assert.throws(()=>apply(w,{type:'join',name:'Two',expectedRevision:0},'p2'),/revision_conflict/);
+ assert.throws(()=>join(w,1),/already_joined/);
+ assert.throws(()=>cmd(w,'__proto__','join',{name:'Two'}),/invalid_actor/);
+ assert.throws(()=>cmd(w,'world-clock','join',{name:'Clock'}),/reserved_identity/);
+ assert.throws(()=>cmd(w,'p2','join',{name:'nation 1'}),/name_taken/);
+});
+test('64 entrants expand the world without modifying prior settlements or terrain',()=>{
+ let w=join(createWorld(42),1);const before=structuredClone(w.tiles);
+ for(let i=2;i<=64;i++)w=join(w,i);
+ assert.equal(Object.keys(w.players).length,64);assert.equal(w.radius,16);assert.equal(Object.keys(w.tiles).length,817);
+ for(const [k,t] of Object.entries(before)){assert.equal(w.tiles[k].terrain,t.terrain);if(t.owner)assert.deepEqual(w.tiles[k],t)}
+ const ps=Object.values(w.players);
+ for(let i=0;i<ps.length;i++)for(let j=0;j<i;j++)assert.ok(distance(ps[i].q-ps[j].q,ps[i].r-ps[j].r)>=3);
+});
+test('clock authority, economy and deterministic JSON round trip',()=>{
+ const w=join(createWorld(),1);
+ assert.throws(()=>cmd(w,'p1','advance'),/clock_authority_required/);
+ const next=cmd(w,'world-clock','advance');assert.equal(next.tick,1);assert.ok(next.players.p1.gold>w.players.p1.gold);
+ assert.deepEqual(next,cmd(JSON.parse(JSON.stringify(w)),'world-clock','advance'));
+});
+test('claim requires adjacent available land and is limited to one per tick',()=>{
+ const w=join(createWorld(),1),p=w.players.p1;
+ const t=Object.values(w.tiles).find(t=>t.owner===null&&['plains','forest'].includes(t.terrain)&&distance(t.q-p.q,t.r-p.r)===1);
+ assert.ok(t);const next=cmd(w,'p1','claim',{q:t.q,r:t.r});
+ assert.equal(next.tiles[t.q+','+t.r].owner,'p1');
+ assert.equal(next.players.p1.gold,p.gold-3);
+ assert.throws(()=>cmd(next,'p1','claim',{q:t.q,r:t.r}),/action_already_used/);
+});
+test('public projection maps internal IDs to public civilization names',()=>{
+ const w=join(createWorld(),1),s=publicSnapshot(w);
+ assert.equal(s.civilizations[0].name,'Nation 1');assert.ok(s.tiles.every(t=>t.owner===null||t.owner==='Nation 1'));
+ assert.ok(s.history.every(e=>!('actor' in e)));
+});
