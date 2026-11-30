@@ -227,3 +227,37 @@ test('frontier survey and overseas settlement preserve old geography and capital
  assert.equal(w.history.at(-1).landings[0].outcome,'founded');
  assert.deepEqual(cmd(w,'world-clock','advance').history.at(-1).landings,[]);
 });
+
+test('civic charter adds food demand and bounded wellbeing without changing legacy players',()=>{
+ let w=join(createWorld(1),1);w=cmd(w,'p1','civic_charter');
+ assert.throws(()=>cmd(w,'p1','civic_charter'),/charter_already_adopted/);
+ const before=w.players.p1.food;
+ w=cmd(w,'world-clock','advance');assert.equal(w.players.p1.food,before);
+ assert.equal(w.players.p1.civic.lastFoodConsumed,1);
+ const crisis=structuredClone(w);crisis.players.p1.food=0;for(const t of Object.values(crisis.tiles))if(t.owner==='p1')t.owner=null;
+ let x=crisis;for(let i=0;i<4;i++)x=cmd(x,'world-clock','advance');
+ assert.ok(x.players.p1.civic.population<4);assert.ok(x.players.p1.civic.wellbeing<70);
+});
+test('ordinary industrial and civic development unlocks an independently supplied planetary habitat',()=>{
+ let w=join(createWorld(1),1);
+ const near=Object.values(w.tiles).filter(t=>distance(t.q-w.players.p1.q,t.r-w.players.p1.r)===1);
+ const f=near.find(t=>t.terrain==='forest'),m=near.find(t=>t.terrain==='mountain'),p=near.find(t=>t.terrain==='plains');
+ const act=(type,params={})=>{w=cmd(w,'p1',type,params)};
+ const tick=()=>{w=cmd(w,'world-clock','advance')};
+ act('civic_charter');assert.throws(()=>cmd(w,'p1','launch_ark'),/space_technology_required/);
+ act('claim',f);for(let i=0;i<8;i++)tick();act('claim',m);tick();act('claim',p);for(let i=0;i<8;i++)tick();
+ act('build',{q:m.q,r:m.r,facility:'mine'});tick();act('build',{q:p.q,r:p.r,facility:'smelter'});
+ for(let i=0;i<50;i++)tick();for(let i=0;i<3;i++){act('research_space');tick()}
+ const before=structuredClone(w.players.p1);act('launch_ark');
+ assert.equal(w.players.p1.civic.population,before.civic.population-2);
+ assert.equal(w.players.p1.gold,before.gold-40);assert.equal(w.players.p1.iron,before.iron-12);
+ assert.equal(w.players.p1.food,before.food-16);assert.equal(w.players.p1.space.habitat,null);
+ const arrival=w.players.p1.space.mission.arrive;while(w.tick<arrival)tick();
+ assert.equal(w.tick,77);assert.equal(w.players.p1.space.habitat.population,2);
+ assert.equal(w.players.p1.space.habitat.food,16);assert.equal(w.players.p1.space.mission,null);
+ assert.throws(()=>cmd(w,'p1','launch_ark'),/ark_already_launched/);
+ const crisis=structuredClone(w);crisis.players.p1.food=0;for(const t of Object.values(crisis.tiles))if(t.owner==='p1')t.owner=null;
+ let x=crisis;for(let i=0;i<24;i++)x=cmd(x,'world-clock','advance');
+ assert.equal(x.players.p1.civic.wellbeing,0);assert.equal(x.players.p1.space.habitat.population,4);
+ assert.ok(x.players.p1.space.habitat.food>0);assert.equal(publicSnapshot(x).civilizations[0].space.habitat.planet,'Aster');
+});
