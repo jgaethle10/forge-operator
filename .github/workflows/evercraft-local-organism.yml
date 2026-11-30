@@ -5,6 +5,11 @@ on:
     paths:
       - 'systemia/compute/local-organism.mjs'
       - 'systemia/compute/medical-core-bindings*.mjs'
+      - 'systemia/revenue-desk/public-demand-*.mjs'
+      - 'systemia/revenue-desk/kaidance-public-demand-documents.workflow.json'
+      - 'systemia/core/resident-services.json'
+      - 'tests/public-demand-*.test.mjs'
+      - 'tests/nextgen-v10-upgrade-continuity.test.mjs'
       - 'systemia/compute/runtime-node.mjs'
       - 'systemia/compute/node-seed.mjs'
       - 'systemia/evercraft-web/browser-worker/native-runtime.mjs'
@@ -30,6 +35,11 @@ on:
     paths:
       - 'systemia/compute/local-organism.mjs'
       - 'systemia/compute/medical-core-bindings*.mjs'
+      - 'systemia/revenue-desk/public-demand-*.mjs'
+      - 'systemia/revenue-desk/kaidance-public-demand-documents.workflow.json'
+      - 'systemia/core/resident-services.json'
+      - 'tests/public-demand-*.test.mjs'
+      - 'tests/nextgen-v10-upgrade-continuity.test.mjs'
       - 'systemia/compute/node-seed.mjs'
       - 'systemia/evercraft-web/browser-worker/native-runtime.mjs'
       - 'systemia/compute/local-organism-health-watch.mjs'
@@ -62,6 +72,8 @@ jobs:
         run: node --test systemia/compute/browser-start-shutdown.test.mjs
       - name: Prove owner-private Medical Discovery Core admission
         run: node --test systemia/compute/medical-core-bindings.test.mjs systemia/organism/kaidance-medical-nextgen-cycle.test.mjs
+      - name: Prove NextGen legacy cycle preservation, private demand and Rivet freeze
+        run: node --test tests/nextgen-v10-upgrade-continuity.test.mjs tests/public-demand-*.test.mjs
       - name: Prove current-stack local organism and restart continuity
         run: node systemia/compute/local-organism.proof.mjs
       - name: Prove local-organism self-healing health watch
