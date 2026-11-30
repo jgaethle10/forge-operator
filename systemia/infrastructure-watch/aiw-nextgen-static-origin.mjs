@@ -144,7 +144,7 @@ export function createAiWOriginServer(verified){
     out(res,200,{'Content-Type':'application/json; charset=utf-8',
       'Content-Length':body.length,...headers},req.method==='HEAD'?'':body);return;
    }
-   if(u.search||u.hash)throw Error('query_not_allowed');
+   // Preserve ?state=WA deep links; queries never select filesystem paths.
    let rel=raw.startsWith(prefix+'/')?raw.slice(prefix.length+1):raw.startsWith('/')?raw.slice(1):raw;
    rel=decodeURIComponent(rel||'');
    if(!rel)rel='index.html';
@@ -190,7 +190,7 @@ async function main(){
  }
  const bind=getArg('--bind','127.0.0.1');
  assert(['127.0.0.1','0.0.0.0'].includes(bind),'unsupported_bind_address');
- if(bind==='0.0.0.0')assert(process.argv.includes('--admit-wsl-nat-listener'),
+ if(bind==='0.0.0.0')assert(getArg('--admit-wsl-nat-listener')==='true',
   'wsl_interface_binding_requires_explicit_admission');
  const port=Number(getArg('--port','8896'));
  assert(Number.isInteger(port)&&port===8896,'unexpected_origin_port');
