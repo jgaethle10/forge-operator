@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {runRegionalEventReview} from '../systemia/events/event-opportunity-regional-review-runner.mjs';
-import {normalizeRegionalEventNotice,reviewRegionalEventCandidates,REGIONAL_OFFICIAL_PORTALS}
+import {normalizeRegionalEventNotice,reviewRegionalEventCandidates,REGIONAL_OFFICIAL_PORTALS,normalizeBuyerEventNotice,validBuyerEventCandidate}
  from '../systemia/events/event-opportunity-regional-review.mjs';
 const at=new Date('2026-11-26T07:45:00.000Z');
 const seed=JSON.parse(fs.readFileSync('systemia/events/regional-official-notices.review.v1.json','utf8'));
@@ -83,5 +83,33 @@ test('regional offline review writes private source-backed receipts without brow
    now:new Date('2026-11-29T12:00:00Z')});
   assert.equal(expired.candidate_count,0);
   assert.equal(expired.status,'no_current_manual_source_evidence');
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('buyer-direct notices expire, preserve cutoff semantics, and reject unsafe or invented authority',()=>{
+ const now=new Date('2026-11-30T18:00:00Z');
+ const rows=seed.buyer_sources;
+ assert.equal(rows.length,3);
+ const r=reviewRegionalEventCandidates([...seed.sources,...rows,rows[0]],{now});
+ assert.equal(r.candidates.length,3);
+ for(const x of r.candidates){
+  assert(validBuyerEventCandidate(x,now));
+  assert.equal(x.outreach_authorized,false);
+  assert.equal(x.prior_outreach_history_checked,false);
+  assert.equal(x.budget,null);
+  assert(!validBuyerEventCandidate({...x,dispatch_authorized:true},now));
+  assert(!validBuyerEventCandidate({...x,opportunity_key:'event:'+'a'.repeat(20)},now));
+ }
+ assert.equal(r.candidates.filter(x=>x.deadline_kind==='conservative_review_cutoff_not_actual_deadline').length,2);
+ assert.equal(normalizeBuyerEventNotice({...rows[0],source_url:rows[0].source_url+'?x=1'},{now}),null);
+ assert.equal(normalizeBuyerEventNotice({...rows[0],buyer:'Not the issuer'},{now}),null);
+ assert.equal(normalizeBuyerEventNotice({...rows[0],reviewed_on:'2026-12-01'},{now}),null);
+ assert.equal(reviewRegionalEventCandidates(rows,{now:new Date('2026-12-03T01:00:00Z')}).candidates.length,0);
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'buyer-event-review-'));
+ try{
+  const receipt=runRegionalEventReview({rootDir:'.',outDir:dir,now});
+  assert.equal(receipt.candidate_count,3);
+  assert.equal(receipt.official_portal_live_crawl,false);
+  assert.equal(receipt.revenue_earned,0);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });

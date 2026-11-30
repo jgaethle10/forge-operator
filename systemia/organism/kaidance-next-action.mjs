@@ -5,6 +5,7 @@ import path from 'node:path';
 import {createHash,randomBytes} from 'node:crypto';
 import {readHostedOfferRegistry} from '../payments/hosted-link-settlement-bridge.mjs';
 import {fileURLToPath} from 'node:url';
+import {isReviewedBuyerNoticeUrl} from '../events/event-opportunity-regional-review.mjs';
 
 const HASH=/^sha256:[a-f0-9]{64}$/;
 const safeKey=/^[a-z0-9][a-z0-9-]{1,90}$/;
@@ -294,6 +295,7 @@ export function planKaidanceNextAction({
   typeof x.evidence_ref==='string'&&(()=>{
    try{const u=new URL(x.evidence_ref);
     if(u.protocol!=='https:'||u.username||u.password||u.hash)return false;
+    if(isReviewedBuyerNoticeUrl(x.evidence_ref))return x.prior_outreach_history_checked===false;
     if(u.hostname==='www.find-tender.service.gov.uk')return true;
     if(u.hostname==='oregonbuys.gov')
      return u.pathname==='/bso/external/bidDetail.sda'&&
