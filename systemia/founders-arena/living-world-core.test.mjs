@@ -164,3 +164,30 @@ test('freight debits inventory on dispatch, preserves cargo and delivers once',(
  const sold=cmd(freed,'p1','buy',{offerId:freed.offers[0].id});
  assert.equal(cmd(sold,'world-clock','advance').shipments.length,0);
 });
+
+test('coastal ports enable an actual sea crossing and refuse shipment without both ports',()=>{
+ let w=join(join(createWorld(70),1),2);
+ const a=w.players.p1,b=w.players.p2;
+ const forest=Object.values(w.tiles).find(t=>t.owner===null&&t.terrain==='forest'&&distance(t.q-a.q,t.r-a.r)===1);
+ assert.ok(forest);w=cmd(w,'p1','claim',{q:forest.q,r:forest.r});
+ for(let i=0;i<12;i++)w=cmd(w,'world-clock','advance');
+ w=cmd(w,'p1','offer',{goods:'food',quantity:3,price:2});
+ const offerId=w.offers[0].id;
+ assert.throws(()=>cmd(w,'p2','buy',{offerId,delivery:'maritime'}),/freight_route_unavailable/);
+ const prior=w.players.p1;
+ w=cmd(w,'p1','build',{q:a.q,r:a.r,facility:'port'});
+ assert.equal(w.players.p1.gold,prior.gold-8);assert.equal(w.players.p1.timber,prior.timber-4);
+ assert.throws(()=>cmd(w,'p2','buy',{offerId,delivery:'maritime'}),/freight_route_unavailable/);
+ w=cmd(w,'p2','build',{q:b.q,r:b.r,facility:'port'});
+ const before=w.players.p2.food;
+ w=cmd(w,'p2','buy',{offerId,delivery:'maritime'});
+ const s=w.shipments[0];
+ assert.equal(s.transport,'maritime');assert.equal(s.arrive-s.depart,2);
+ assert.deepEqual(s.route.map(t=>t.mode),['land','sea','sea','land']);
+ assert.ok(s.route.filter(t=>t.mode==='sea').every(t=>w.tiles[t.q+','+t.r].terrain==='water'));
+ assert.equal(w.players.p2.food,before);assert.equal(publicSnapshot(w).tiles.filter(t=>t.port).length,2);
+ w=cmd(w,'world-clock','advance');assert.equal(w.shipments.length,1);
+ const preDelivery=w.players.p2.food;
+ w=cmd(w,'world-clock','advance');assert.equal(w.shipments.length,0);assert.equal(w.players.p2.food,preDelivery+4);
+ assert.equal(w.history.at(-1).delivered[0].quantity,3);
+});
