@@ -102,3 +102,17 @@ test('relief preview v2 embeds inherited geography and offline inspection contro
  assert.equal(payload.heritage.length,7);
  assert.throws(()=>reliefPreview({...candidate,reviewed:true},atlas),/candidate_required/);
 });
+
+test('regional terrain capture validates every native sample and produces bounded offline 3D mesh',async()=>{
+ const {parseRegional}=await import('./regional-relief.mjs');
+ const {regionalPreview}=await import('./regional-preview.mjs');
+ const rows=['latitude,longitude,z','degrees_north,degrees_east,meters'];
+ for(let i=0;i<41;i++)for(let j=0;j<91;j++)rows.push([46+1/120+i*.1,236+1/120+j*.1,i*100+j-2000].join(','));
+ const grid=parseRegional(rows.join('\n'));
+ assert.equal(grid.elevations.length,3731);assert.equal(2*(grid.rows-1)*(grid.cols-1),7200);
+ for(let i=0;i<grid.elevations.length;i++)assert.equal(grid.elevations[i],Math.floor(i/91)*100+i%91-2000);
+ for(const bad of [rows.slice(0,-1),[...rows.slice(0,-1),rows[2]],[...rows.slice(0,2),'46,236,999999',...rows.slice(3)]])assert.throws(()=>parseRegional(bad.join('\n')));
+ const html=regionalPreview(grid,'a'.repeat(64)),script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+ assert.doesNotThrow(()=>new Function(script));assert.doesNotMatch(script,/fetch\(|XMLHttpRequest|WebSocket/);
+ assert.match(html,/Vertical exaggeration/);assert.match(html,/7,200 triangular faces/);assert.equal(grid.reviewed,false);
+});
