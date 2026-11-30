@@ -25,7 +25,7 @@ function fixture({seedHistory=true}={}){
   fs.mkdirSync(path.join(medicalOutDir,'medical-evidence-triage'),{recursive:true,mode:0o700});
   fs.mkdirSync(path.join(medicalOutDir,'medical-registered-trials','history'),{recursive:true,mode:0o700});
   fs.writeFileSync(path.join(medicalOutDir,'medical-evidence-triage','state.json'),
-   JSON.stringify({schema:'evercraft.medical.evidence-triage-state.v1',records:[]}),{mode:0o600});
+   JSON.stringify({schema:'evercraft.medical.evidence-triage-state.v1',records:[{pmid:'12345678',title:'Preserved earlier abstract'}]}),{mode:0o600});
   const registry=updateRegistryObservationLedger({now:start,registry:{
    source_status:'source_bound',receipt_hash:hash,
    checks:[{nct_id:'NCT00000001',check_status:'registry_identifier_confirmed',
@@ -202,6 +202,13 @@ test('NextGen live source refresh refuses to reset either v1-v9 evidence ledger'
   const pre=verifyMedicalHistoryHandoff(f.medicalOutDir);
   assert.equal(pre.status,'existing_research_history_handoff_required');
   assert.equal(pre.family,'triage');
+  const triageDirEmpty=path.join(f.medicalOutDir,'medical-evidence-triage');
+  fs.mkdirSync(triageDirEmpty,{mode:0o700});
+  fs.writeFileSync(path.join(triageDirEmpty,'state.json'),
+   JSON.stringify({schema:'evercraft.medical.evidence-triage-state.v1',records:[]}),{mode:0o600});
+  assert.equal(verifyMedicalHistoryHandoff(f.medicalOutDir).status,'invalid_triage_handoff_hold');
+  fs.rmSync(path.join(triageDirEmpty,'state.json'));
+
   await assert.rejects(
    ()=>refreshMedicalResearchSources({root:f.medicalOutDir,now:start,fetcher:async()=>{
      network++;throw Error('network_must_remain_off_before_handoff');
@@ -212,7 +219,7 @@ test('NextGen live source refresh refuses to reset either v1-v9 evidence ledger'
   const triageDir=path.join(f.medicalOutDir,'medical-evidence-triage');
   fs.mkdirSync(triageDir,{mode:0o700});
   fs.writeFileSync(path.join(triageDir,'state.json'),
-   JSON.stringify({schema:'evercraft.medical.evidence-triage-state.v1',records:[]}),{mode:0o600});
+   JSON.stringify({schema:'evercraft.medical.evidence-triage-state.v1',records:[{pmid:'12345678',title:'Preserved earlier abstract'}]}),{mode:0o600});
   assert.equal(verifyMedicalHistoryHandoff(f.medicalOutDir).family,'registry');
   const historyDir=path.join(f.medicalOutDir,'medical-registered-trials','history');
   fs.mkdirSync(historyDir,{recursive:true,mode:0o700});
