@@ -1,0 +1,13 @@
+{
+  "schema": "evercraft.circular-recovery.owner-reconciliation-receipt.v1",
+  "sourceRevision": "4c420300c6ab25e5d653fdda0dd8ed33c18d20dc",
+  "packetSha256": "1ef0e3bb8c8b4b0c023195c25c4df6059eecfa1818097b85ac63730675713d9e",
+  "selectedCellsMatched": 27,
+  "derivedValuesMatched": 1,
+  "evidenceState": "owner_reported_reconciliation_pass",
+  "rawWorkbookReadByThisTool": false,
+  "wholeDatasetVerified": false,
+  "availableSupplyVerified": false,
+  "commercialCommitment": false,
+  "productionChanged": false
+}
