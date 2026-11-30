@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {buildReleasePlan,materializeReleasePackage,verifyMaterializedRelease} from '../shipping/release-station.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const products=Object.freeze({
+ 'field-tools-bundle':{release:'microcommerce-field-tools-bundle-review',files:[['job-estimate-kit.html','Evercraft Job Estimate Kit.html','text/html'],['job-estimate-guide.txt','Evercraft Quick Start.txt','text/plain'],['job-profit-check.html','Evercraft Job Profit Check.html','text/html'],['job-profit-guide.txt','Evercraft Job Profit Quick Start.txt','text/plain']]},
  'job-estimate-kit':{release:'microcommerce-job-estimate-review',files:[['job-estimate-kit.html','Evercraft Job Estimate Kit.html','text/html'],['job-estimate-guide.txt','Evercraft Quick Start.txt','text/plain']]},
  'job-profit-check':{release:'microcommerce-job-profit-review',files:[['job-profit-check.html','Evercraft Job Profit Check.html','text/html'],['job-profit-guide.txt','Evercraft Job Profit Quick Start.txt','text/plain']]}
 });
