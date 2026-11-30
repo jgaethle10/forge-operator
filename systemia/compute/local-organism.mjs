@@ -76,6 +76,9 @@ export async function startLocalOrganism({
   releaseRef = sourceReleaseRef(),
   heartbeatTargetSeconds = 300,
   graceSeconds = 90,
+  // Disabled unless the owner explicitly admits the 300-second company lane.
+  companyHeartbeatEnabled = false,
+  kennedyQualityEnabled = false,
   remoteBrokerUrl = '',
   remoteAdmissionRetryMs = 5_000,
   remoteOperatorEnabled = false,
@@ -256,6 +259,9 @@ export async function startLocalOrganism({
         state_root: coreRoot,
         yard_state_dir: yardState,
         kaidance_deployment_id: 'kaidance-local-resident',
+        kaidance_company_heartbeat_enabled: companyHeartbeatEnabled === true,
+        kaidance_kennedy_quality_enabled: companyHeartbeatEnabled === true &&
+          kennedyQualityEnabled === true,
         clip_eps_ingress_url: String(clipEpsIngressUrl || '').trim(),
         clip_shared_secret_file: admittedClipSecretFile,
         raven_inference_provider: String(ravenInferenceProvider || '').trim(),
@@ -531,6 +537,8 @@ if (isCli) {
     remoteOperatorEnabled: String(
       process.env.EVERCRAFT_REMOTE_OPERATOR_ENABLED || ''
     ).toLowerCase() === 'true',
+    companyHeartbeatEnabled: process.env.EVERCRAFT_LOCAL_COMPANY_HEARTBEAT_ENABLED === 'true',
+    kennedyQualityEnabled: process.env.EVERCRAFT_LOCAL_KENNEDY_QUALITY_ENABLED === 'true',
     clipEpsIngressUrl: arg(
       '--clip-eps-ingress-url',
       process.env.EVERCRAFT_CLIP_EPS_INGRESS_URL || ''
