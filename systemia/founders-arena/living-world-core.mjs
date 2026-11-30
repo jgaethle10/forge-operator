@@ -21,11 +21,30 @@ function livingWorldCore(){
    const w={schema:'evercraft.founders-arena.living-world.v1',seed,radius:0,revision:0,tick:0,players:{},tiles:{},history:[],offers:[],shipments:[],expeditions:[]};
    expand(w,4);return w;
  }
+ // Fixed modern-Earth scenario. Grid centers sample generalized land polygons.
+ // q/r remain axial coordinates; longitude seam is intentionally not wrapped.
+ function createEarthWorld(atlas,seed=42){
+   if(atlas?.schema!=='evercraft.founders-arena.research-atlas.v1'||atlas.version!==1||!Array.isArray(atlas.geometry?.rings))fail('earth_atlas_required');
+   const w=createWorld(seed);w.tiles={};w.radius=24;
+   w.geography={id:'earth-coastline-v1',atlasVersion:1,sourceBlob:atlas.geometry.upstreamBlob,landMask:'Natural Earth 1:110m modern center samples',terrain:'synthetic gameplay classes',longitudeWrap:false,cellDegrees:7.5};
+   const inside=(lon,lat,ring)=>{let hit=false;for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const [x,y]=ring[i],[u,v]=ring[j];if((y>lat)!==(v>lat)&&lon<(u-x)*(lat-y)/(v-y)+x)hit=!hit;
+   }return hit};
+   for(let r=-12;r<12;r++)for(let q=-31;q<=31;q++){
+     const lon=(q+r/2+.5)*7.5,lat=(r+.5)*7.5;
+     if(lon< -180||lon>=180)continue;
+     const land=atlas.geometry.rings.some(ring=>inside(lon,lat,ring));
+     const n=hash(seed,q,r)%100;
+     const kind=!land?'water':n<15?'mountain':n<45?'forest':'plains';
+     w.tiles[key(q,r)]={q,r,lon,lat,cellId:'earth-v1:'+q+':'+r,terrain:kind,owner:null,settlement:false};
+   }
+   return w;
+ }
  const validateActor=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
  function claimable(tile){return tile&&tile.owner===null&&!tile.settlement&&(tile.terrain==='forest'||tile.terrain==='plains')}
  function available(w){
    const settlements=Object.values(w.tiles).filter(t=>t.settlement);
-   return Object.values(w.tiles).filter(t=>distance(t.q,t.r)>=Math.max(1,w.radius-1)&&claimable(t)&&settlements.every(p=>distance(t.q-p.q,t.r-p.r)>=3)).sort((a,b)=>distance(b.q,b.r)-distance(a.q,a.r)||a.q-b.q||a.r-b.r);
+   return Object.values(w.tiles).filter(t=>(w.geography?.id==='earth-coastline-v1'||distance(t.q,t.r)>=Math.max(1,w.radius-1))&&claimable(t)&&settlements.every(p=>distance(t.q-p.q,t.r-p.r)>=3)).sort((a,b)=>distance(b.q,b.r)-distance(a.q,a.r)||a.q-b.q||a.r-b.r);
  }
  // Rail network is anchored at the capital, and never crosses another
  // civilization's land. Connectivity is recomputed from authoritative tiles.
@@ -100,7 +119,10 @@ function livingWorldCore(){
      if(typeof command.name!=='string'||! /^[A-Za-z0-9][A-Za-z0-9 _-]{0,31}$/.test(command.name))fail('invalid_name');
      if(Object.values(w.players).some(p=>p.name.toLowerCase()===command.name.toLowerCase()))fail('name_taken');
      let candidates=available(w);
-     if(candidates.length<3&&w.radius<MAX_RADIUS){expand(w,Math.min(MAX_RADIUS,w.radius+2));candidates=available(w)}
+     if(w.geography?.id==='earth-coastline-v1'&&(command.q!==undefined||command.r!==undefined)){
+       const chosen=candidates.find(t=>t.q===command.q&&t.r===command.r);if(!chosen)fail('founding_site_unavailable');candidates=[chosen];
+     }
+     if(!w.geography&&candidates.length<3&&w.radius<MAX_RADIUS){expand(w,Math.min(MAX_RADIUS,w.radius+2));candidates=available(w)}
      if(!candidates.length)fail('frontier_full');
      const t=candidates[0];
      t.owner=actor;t.settlement=true;
@@ -110,7 +132,7 @@ function livingWorldCore(){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
      const p=w.players[actor];
      if(p.lastActionTick===w.tick)fail('action_already_used');
-     if(!integer(command.q,-MAX_RADIUS,MAX_RADIUS)||!integer(command.r,-MAX_RADIUS,MAX_RADIUS))fail('invalid_coordinates');
+     if(!integer(command.q,w.geography?-31:-MAX_RADIUS,w.geography?31:MAX_RADIUS)||!integer(command.r,-MAX_RADIUS,MAX_RADIUS))fail('invalid_coordinates');
      const t=w.tiles[key(command.q,command.r)];
      if(!t||t.owner!==null||t.settlement||!['forest','plains','mountain'].includes(t.terrain))fail('tile_unavailable');
      if(!Object.values(w.tiles).some(n=>n.owner===actor&&distance(n.q-t.q,n.r-t.r)===1))fail('not_adjacent');
@@ -120,7 +142,7 @@ function livingWorldCore(){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
      const p=w.players[actor];
      if(p.lastActionTick===w.tick)fail('action_already_used');
-     if(!integer(command.q,-MAX_RADIUS,MAX_RADIUS)||!integer(command.r,-MAX_RADIUS,MAX_RADIUS))fail('invalid_coordinates');
+     if(!integer(command.q,w.geography?-31:-MAX_RADIUS,w.geography?31:MAX_RADIUS)||!integer(command.r,-MAX_RADIUS,MAX_RADIUS))fail('invalid_coordinates');
      const t=w.tiles[key(command.q,command.r)];
      if(!t||t.owner!==actor)fail('facility_site_unavailable');
      const kind=command.facility;
@@ -192,7 +214,7 @@ function livingWorldCore(){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
      const p=w.players[actor];
      if(p.lastActionTick===w.tick)fail('action_already_used');
-     if(!integer(command.q,-MAX_RADIUS,MAX_RADIUS)||!integer(command.r,-MAX_RADIUS,MAX_RADIUS))fail('invalid_coordinates');
+     if(!integer(command.q,w.geography?-31:-MAX_RADIUS,w.geography?31:MAX_RADIUS)||!integer(command.r,-MAX_RADIUS,MAX_RADIUS))fail('invalid_coordinates');
      const t=w.tiles[key(command.q,command.r)];
      if(!claimable(t)||!Object.values(w.tiles).some(n=>n.terrain==='water'&&distance(n.q-t.q,n.r-t.r)===1))fail('expedition_site_unavailable');
      if(Object.values(w.tiles).some(n=>n.settlement&&distance(n.q-t.q,n.r-t.r)<3))fail('settlement_spacing');
@@ -208,6 +230,7 @@ function livingWorldCore(){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
      const p=w.players[actor];
      if(p.lastActionTick===w.tick)fail('action_already_used');
+     if(w.geography)fail('fixed_earth_geography');
      if(w.radius>=MAX_RADIUS)fail('radius_limit');
      if(!Object.values(w.tiles).some(t=>t.owner===actor&&t.port&&distance(t.q,t.r)>=w.radius-1))fail('frontier_port_required');
      if(p.gold<10)fail('insufficient_gold');
@@ -362,8 +385,8 @@ function livingWorldCore(){
    w.revision++;w.history.push(log);return w;
  }
  function publicSnapshot(world){
-   return {schema:world.schema,seed:world.seed,radius:world.radius,revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r,...(p.civic?{population:p.civic.population,wellbeing:p.civic.wellbeing}:{}) ,...(p.space?{space:clone(p.space)}:{})})),offers:(world.offers||[]).filter(o=>o.expires>world.tick).map(({seller,...o})=>({...o,sellerName:world.players[seller].name})),shipments:(world.shipments||[]).map(({seller,buyer,...s})=>({...s,sellerName:world.players[seller].name,buyerName:world.players[buyer].name,status:world.tick>=s.arrive?'awaiting_storage':'in_transit'})),expeditions:(world.expeditions||[]).map(({actor,...e})=>({...e,civilization:world.players[actor].name})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
+   return {schema:world.schema,seed:world.seed,radius:world.radius,...(world.geography?{geography:clone(world.geography)}:{}),revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r,...(p.civic?{population:p.civic.population,wellbeing:p.civic.wellbeing}:{}) ,...(p.space?{space:clone(p.space)}:{})})),offers:(world.offers||[]).filter(o=>o.expires>world.tick).map(({seller,...o})=>({...o,sellerName:world.players[seller].name})),shipments:(world.shipments||[]).map(({seller,buyer,...s})=>({...s,sellerName:world.players[seller].name,buyerName:world.players[buyer].name,status:world.tick>=s.arrive?'awaiting_storage':'in_transit'})),expeditions:(world.expeditions||[]).map(({actor,...e})=>({...e,civilization:world.players[actor].name})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
  }
- return {createWorld,apply,publicSnapshot};
+ return {createWorld,createEarthWorld,apply,publicSnapshot};
 }
-export const {createWorld,apply,publicSnapshot}=livingWorldCore();
+export const {createWorld,createEarthWorld,apply,publicSnapshot}=livingWorldCore();
