@@ -5,15 +5,35 @@
   "sources": [
     {
       "key": "wa-generation-recovery-2024",
-      "url": "https://ecology.wa.gov/waste-generations-and-recovery",
+      "url": "https://ecology.wa.gov/getattachment/e6ac336e-0d78-41bc-a332-30a02d42618b/Waste-Generation-and-Recovery-Data-2024-updated-23-July-2026.xlsx",
       "scope": "state material generation and recovery",
-      "year": 2024
+      "year": 2024,
+      "catalogAlias": "https://ecology.wa.gov/waste-generations-and-recovery",
+      "endpointEvidence": {
+        "state": "owner_reported_http_301",
+        "host": "ecology.wa.gov",
+        "https": true,
+        "queryPresent": false,
+        "credentialsPresent": false,
+        "bodyCaptured": false,
+        "diagnosticSourceRevision": "05ae035e555350197f0f8ee0739305ec9c063110"
+      }
     },
     {
       "key": "wa-material-sector-2024",
-      "url": "https://ecology.wa.gov/materials-collection-type-and-sector-2024",
+      "url": "https://ecology.wa.gov/getattachment/14608503-73f5-420e-a43e-311fc7ab1354/data-Sector-CollectionType-2024.xlsx",
       "scope": "state recovered material by collection type and sector",
-      "year": 2024
+      "year": 2024,
+      "catalogAlias": "https://ecology.wa.gov/materials-collection-type-and-sector-2024",
+      "endpointEvidence": {
+        "state": "owner_reported_http_301",
+        "host": "ecology.wa.gov",
+        "https": true,
+        "queryPresent": false,
+        "credentialsPresent": false,
+        "bodyCaptured": false,
+        "diagnosticSourceRevision": "05ae035e555350197f0f8ee0739305ec9c063110"
+      }
     },
     {
       "key": "wa-county-disposal-1994-2024",
@@ -33,13 +53,23 @@
     },
     {
       "key": "wa-facility-disposal-2024",
-      "url": "https://ecology.wa.gov/disposal-by-facility",
+      "url": "https://ecology.wa.gov/getattachment/bf6272b9-7a57-407b-9d7b-bc53a3593d4a/solid-waste-disposal-data-by-facility-2024-updated-24-Feb-2026.xlsx",
       "scope": "facility disposal",
-      "year": 2024
+      "year": 2024,
+      "catalogAlias": "https://ecology.wa.gov/disposal-by-facility",
+      "endpointEvidence": {
+        "state": "owner_reported_http_301",
+        "host": "ecology.wa.gov",
+        "https": true,
+        "queryPresent": false,
+        "credentialsPresent": false,
+        "bodyCaptured": false,
+        "diagnosticSourceRevision": "05ae035e555350197f0f8ee0739305ec9c063110"
+      }
     }
   ],
-  "captureState": "pending_owner_host",
-  "workbookBytesCaptured": 0,
+  "captureState": "registry_pinned_owner_capture_pending",
+  "workbookBytesCaptured": 1105057,
   "rowsVerified": 0,
   "interpretationGate": [
     "Verify source reporting period and methodology notes",
@@ -47,5 +77,12 @@
     "Keep state recovery distinct from county disposal",
     "Do not equate disposal with collectable supply"
   ],
-  "maxBytes": 33554432
+  "maxBytes": 33554432,
+  "ownerReportedCapture": {
+    "sourceKey": "wa-county-disposal-1994-2024",
+    "bytes": 1105057,
+    "sha256": "e4e8e151fe889f859f15207de9a9624ffda97ee506303c0bfc0e7fe281e0020d",
+    "metadataInspected": true,
+    "sourceBytesIndependentlyRead": false
+  }
 }
