@@ -1,0 +1,53 @@
+// Invite-only pilot persistence. No HTTP listener, background timer or public ingress.
+// Requires Node >=22.13 with node:sqlite. Store on an owned local disk, not a shared filesystem.
+import {DatabaseSync} from 'node:sqlite';
+import {randomBytes,createHash} from 'node:crypto';
+import {lstatSync,openSync,closeSync} from 'node:fs';
+import {createWorld,apply,publicSnapshot} from './living-world-core.mjs';
+const fail=s=>{throw Error(s)};
+const digest=s=>createHash('sha256').update(s).digest('hex');
+const secret=()=>randomBytes(32).toString('hex');
+const tokenHash=t=>{if(typeof t!=='string'||!/^[a-f0-9]{64}$/.test(t))fail('invalid_token');return digest(t)};
+const requestKey=k=>{if(typeof k!=='string'||!/^[A-Za-z0-9_-]{1,80}$/.test(k))fail('invalid_request_id');return k};
+export function openPilot(path,{seed=42}={}){
+ if(typeof path!=='string'||!path||path===':memory:')fail('private_database_path_required');
+ try{const fd=openSync(path,'wx',0o600);closeSync(fd)}catch(e){if(e.code!=='EEXIST')throw e}
+ const st=lstatSync(path);if(!st.isFile()||st.isSymbolicLink()||(process.getuid&&st.uid!==process.getuid())||(st.mode&0o077))fail('private_database_required');
+ const db=new DatabaseSync(path);
+ try{
+ db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=DELETE; PRAGMA synchronous=FULL;');
+ db.exec(`CREATE TABLE IF NOT EXISTS state(id INTEGER PRIMARY KEY CHECK(id=1), snapshot TEXT NOT NULL, digest TEXT NOT NULL, slot INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS invites(actor TEXT PRIMARY KEY, token_hash TEXT UNIQUE NOT NULL, revoked INTEGER NOT NULL DEFAULT 0);
+ CREATE TABLE IF NOT EXISTS receipts(actor TEXT NOT NULL, request_id TEXT NOT NULL, input_hash TEXT NOT NULL, result TEXT NOT NULL, PRIMARY KEY(actor,request_id));`);
+ const initial=JSON.stringify(createWorld(seed));
+ db.prepare('INSERT OR IGNORE INTO state VALUES(1,?,?,-1)').run(initial,digest(initial));
+ function tx(fn){db.exec('BEGIN IMMEDIATE');try{const out=fn();db.exec('COMMIT');return out}catch(e){db.exec('ROLLBACK');throw e}}
+ function read(){const r=db.prepare('SELECT * FROM state WHERE id=1').get();if(!r||digest(r.snapshot)!==r.digest)fail('snapshot_integrity');const w=JSON.parse(r.snapshot);if(w.schema!=='evercraft.founders-arena.living-world.v1'||!Number.isSafeInteger(w.revision)||!Number.isSafeInteger(r.slot))fail('snapshot_schema');return {w,slot:r.slot}}
+ function commit(w,slot){if(w.revision>20000)fail('pilot_revision_limit');w.history=w.history.slice(-500);for(const p of Object.values(w.players)){p.gold=Math.min(p.gold,10000);p.food=Math.min(p.food,10000)}const raw=JSON.stringify(w);db.prepare('UPDATE state SET snapshot=?,digest=?,slot=? WHERE id=1').run(raw,digest(raw),slot)}
+ function auth(token){const row=db.prepare('SELECT actor FROM invites WHERE token_hash=? AND revoked=0').get(tokenHash(token));if(!row)fail('unauthorized');return row.actor}
+ function receipt(actor,id,input,fn){
+  const h=digest(JSON.stringify(input));const prior=db.prepare('SELECT input_hash,result FROM receipts WHERE actor=? AND request_id=?').get(actor,id);
+  if(prior){if(prior.input_hash!==h)fail('request_id_conflict');return {...JSON.parse(prior.result),duplicate:true}}
+  const out=fn();db.prepare('INSERT INTO receipts VALUES(?,?,?,?)').run(actor,id,h,JSON.stringify(out));return {...out,duplicate:false};
+ }
+ function issueInvite(){return tx(()=>{if(db.prepare('SELECT count(*) AS n FROM invites').get().n>=128)fail('invite_capacity');const actor='p_'+randomBytes(12).toString('hex'),token=secret();db.prepare('INSERT INTO invites(actor,token_hash) VALUES(?,?)').run(actor,tokenHash(token));return {actor,token}})}
+ function revoke(actor){return tx(()=>{if(typeof actor!=='string')fail('invalid_actor');return db.prepare('UPDATE invites SET revoked=1 WHERE actor=?').run(actor).changes===1})}
+ function command(token,requestId,input){return tx(()=>{
+  const actor=auth(token);requestKey(requestId);
+  if(!input||!['join','claim'].includes(input.type))fail('player_command_denied');
+  // Construct allowlisted commands; never accept browser-supplied actor or clock.
+  const c=input.type==='join'?{type:'join',expectedRevision:input.expectedRevision,name:input.name}:{type:'claim',expectedRevision:input.expectedRevision,q:input.q,r:input.r};
+  return receipt(actor,requestId,c,()=>{const {w,slot}=read();const n=apply(w,c,actor);commit(n,slot);return {revision:n.revision,tick:n.tick}});
+ })}
+ // Operator-only method. Systemia must establish admission and pass its real slot.
+ // Monotonic slot high-water mark, no catch-up loop, no client clock input.
+ function advanceAdmittedSlot(slot){return tx(()=>{
+  if(!Number.isSafeInteger(slot)||slot<0)fail('invalid_slot');
+  const r=read();if(slot<=r.slot)return {revision:r.w.revision,tick:r.w.tick,duplicate:true};
+  const n=apply(r.w,{type:'advance',expectedRevision:r.w.revision},'world-clock');commit(n,slot);return {revision:n.revision,tick:n.tick,duplicate:false};
+ })}
+ function inspect(){const {w}=read();return publicSnapshot(w)}
+ function player(token){const actor=auth(token);const {w}=read();return {revision:w.revision,tick:w.tick,civilization:w.players[actor]??null}}
+ return {issueInvite,revoke,command,advanceAdmittedSlot,inspect,player,close:()=>db.close()};
+ }catch(e){db.close();throw e}
+}
