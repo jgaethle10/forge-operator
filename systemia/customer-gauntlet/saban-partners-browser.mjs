@@ -90,6 +90,12 @@ try{
    status=response?.status()||0;
    if(status!==200)throw Error('public page returned '+status);
    if(scenario.directory){
+    await page.locator('#business-open').click();
+    if(!await page.locator('#business-prepare').isDisabled())throw Error('empty resource inquiry enabled');
+    await page.locator('#business-need').selectOption('payroll');
+    await page.locator('#business-region').selectOption('Yakima');
+    if(!await page.locator('#business-prepare').isEnabled())throw Error('valid business inquiry unavailable');
+    await page.locator('#business-open').click();
     if(await page.locator('#cards article').count()!==12)throw Error('initial directory must be bounded');
     await page.locator('#show-more').click();
     if(await page.locator('#cards article').count()!==24)throw Error('show more failed');

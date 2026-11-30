@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#163b36">
+<meta name="description" content="EverNest Atlas turns household priorities and constraints into a private, practical 30/60/90-day stability plan.">
+<title>EverNest Atlas | Plan the next right move</title>
+<style>
+:root{--ink:#16352f;--forest:#163b36;--sage:#e3f0e9;--mint:#f3faf6;--gold:#d7a94b;--line:#cadfd4;--muted:#5f756d;--white:#fff;--danger:#8f3f35;--shadow:0 14px 38px #173d3220}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:linear-gradient(#f7fbf8,#eef6f1);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",sans-serif}
+button,input,textarea,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #27816c;outline-offset:3px}[hidden]{display:none!important}
+.wrap{width:min(1120px,calc(100% - 34px));margin-inline:auto}header{background:var(--forest);color:white}nav{min-height:70px;display:flex;align-items:center;justify-content:space-between;gap:16px}.brand{display:flex;align-items:center;gap:11px;color:inherit;text-decoration:none}.mark{width:43px;height:43px;border-radius:14px;background:#bce4d2;color:#103d31;display:grid;place-items:center;font-size:23px;font-weight:900}.brand b{display:block;letter-spacing:.07em;font-size:.9rem}.brand small{display:block;color:#c9e7dc;font-size:.64rem;letter-spacing:.09em}.nav-actions{display:flex;gap:8px;flex-wrap:wrap}.nav-actions button{border:1px solid #769f92;border-radius:999px;padding:8px 13px;color:white;background:transparent;font-size:.78rem;font-weight:800}
+.hero{padding:clamp(42px,7vw,78px) 0;background:radial-gradient(circle at 85% 15%,#376e61 0,transparent 43%),linear-gradient(130deg,#133730,#214f45);color:white}.hero-grid{display:grid;grid-template-columns:1.2fr .8fr;gap:30px;align-items:center}.eyebrow{text-transform:uppercase;letter-spacing:.16em;font-size:.74rem;font-weight:900;color:#bde9d8}h1{font-size:clamp(2.4rem,5.5vw,4.7rem);line-height:1.03;letter-spacing:-.055em;margin:12px 0 18px}.hero p{max-width:670px;color:#dbeee7;font-size:1.06rem}.promise{padding:23px;border:1px solid #87aa9e66;border-radius:22px;background:#ffffff12;box-shadow:0 14px 35px #081b1736}.promise strong{font-size:1.15rem;display:block;margin-bottom:8px}.promise p{font-size:.88rem;margin:0}.promise ul{padding-left:20px;margin:15px 0 0;color:#d7eae3;font-size:.84rem}
+main{padding:30px 0 70px}.notice{background:#fff8e8;border:1px solid #e6cc8b;border-radius:16px;padding:15px 18px;color:#684f1e;margin-bottom:22px}.notice strong{display:block}.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(310px,.95fr);gap:20px}.panel{background:white;border:1px solid var(--line);border-radius:22px;padding:clamp(20px,4vw,31px);box-shadow:var(--shadow)}.panel h2{margin:0 0 7px;font-size:1.55rem;letter-spacing:-.035em}.panel>p{color:var(--muted);margin:0 0 20px}.step{display:inline-flex;align-items:center;gap:7px;color:#28705e;background:#e6f5ee;border-radius:999px;padding:5px 10px;font-size:.75rem;font-weight:900;margin-bottom:11px}.domains{display:grid;gap:13px}.domain{border:1px solid #d4e5dc;border-radius:15px;padding:15px}.domain-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.domain-head label{font-weight:850}.score{font-size:.76rem;color:#3d685c;font-weight:800}.domain input[type=range]{width:100%;accent-color:#26735f;margin-top:12px}.domain textarea{width:100%;min-height:70px;margin-top:10px;border:1px solid #c8ddd2;border-radius:10px;padding:10px;resize:vertical;color:var(--ink)}
+.field{display:grid;gap:6px;margin-bottom:15px}.field label{font-weight:800;font-size:.9rem}.field input,.field textarea,.field select{width:100%;border:1px solid #bfd7ca;border-radius:11px;padding:11px 12px;background:white;color:var(--ink)}.field textarea{min-height:84px;resize:vertical}.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:18px}.primary,.secondary,.danger{min-height:44px;border-radius:11px;padding:11px 16px;font-weight:850;border:1px solid transparent}.primary{background:#1f6957;color:white}.primary:hover{background:#155143}.secondary{background:white;border-color:#a8cabc;color:#205c4d}.secondary:hover{background:#eff8f3}.danger{background:white;border-color:#d6a9a3;color:var(--danger)}
+.summary{position:sticky;top:18px}.scorecard{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin:18px 0}.metric{background:var(--mint);border:1px solid #d3e6dc;border-radius:13px;padding:13px}.metric small{color:var(--muted);display:block}.metric strong{font-size:1.35rem}.focus{background:#163b36;color:white;border-radius:15px;padding:17px}.focus small{color:#bfe3d7;display:block;text-transform:uppercase;letter-spacing:.12em;font-weight:850}.focus strong{display:block;font-size:1.18rem;margin-top:5px}.plan{display:grid;gap:12px;margin-top:15px}.horizon{border-left:4px solid #3d8a74;background:#f5faf7;border-radius:0 13px 13px 0;padding:13px 14px}.horizon:nth-child(2){border-color:#d2a245}.horizon:nth-child(3){border-color:#637fc0}.horizon strong{display:block}.horizon p{margin:5px 0 0;color:#506a61;font-size:.9rem;white-space:pre-wrap}.empty{color:var(--muted);font-style:italic}.privacy{font-size:.78rem;color:var(--muted);margin-top:15px}.saved{color:#23634f;font-weight:800;font-size:.82rem;margin-top:10px}.file-input{display:none}footer{border-top:1px solid var(--line);padding:25px 0 40px;color:var(--muted);font-size:.82rem}
+@media(max-width:850px){.hero-grid,.grid{grid-template-columns:1fr}.summary{position:static}.promise{max-width:520px}}@media(max-width:550px){.row{grid-template-columns:1fr}.scorecard{grid-template-columns:1fr}.nav-actions{justify-content:flex-end}.nav-actions button{font-size:.7rem;padding:7px 9px}}@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="#top"><span class="mark" aria-hidden="true">⌂</span><span><b>EVERNEST ATLAS</b><small>EVERCRAFT HOUSEHOLD PLANNING</small></span></a><div class="nav-actions"><button id="export" type="button">Export plan</button><button id="import" type="button">Import plan</button><button id="reset" type="button">Reset</button></div></nav></header>
+<section class="hero" id="top"><div class="wrap hero-grid"><div><div class="eyebrow">See the whole household · choose the next right move</div><h1>Turn uncertainty into a practical path.</h1><p>Map the parts of life that are competing for attention, choose what matters most now, and build a realistic 30/60/90-day plan with contingencies instead of false certainty.</p></div><aside class="promise"><strong>Your plan stays yours.</strong><p>This owned preview works entirely in your browser. Nothing is submitted to Evercraft, no account is required, and you can export a portable copy.</p><ul><li>No ads or analytics</li><li>No guarantees or automated applications</li><li>No legal, medical, financial or emergency advice</li></ul></aside></div></section>
+<main class="wrap">
+<div class="notice"><strong>Planning tool, not a promise.</strong> EverNest Atlas helps you organize decisions and prepare questions. Verify important choices with qualified people and use emergency services when immediate safety is at risk.</div>
+<div class="grid">
+<section class="panel" aria-labelledby="map-title"><span class="step">STEP 1 · MAP THE PRESENT</span><h2 id="map-title">How steady does each area feel?</h2><p>Move each slider honestly. Add only the context you want stored on this device.</p><div class="domains" id="domains"></div></section>
+<div>
+<section class="panel" aria-labelledby="direction-title"><span class="step">STEP 2 · CHOOSE DIRECTION</span><h2 id="direction-title">Define the next season</h2><p>Focus narrows the plan. Constraints keep it honest.</p>
+<div class="field"><label for="priority">Primary focus</label><select id="priority"></select></div>
+<div class="field"><label for="outcome">What would meaningful progress look like?</label><textarea id="outcome" placeholder="Describe a concrete improvement, not a perfect ending."></textarea></div>
+<div class="field"><label for="constraints">Constraints we must respect</label><textarea id="constraints" placeholder="Time, money, transportation, health, care duties, legal boundaries, energy…"></textarea></div>
+<div class="field"><label for="support">People, skills or resources already available</label><textarea id="support" placeholder="Trusted people, experience, documents, transportation, programs, tools…"></textarea></div>
+<div class="field"><label for="contingency">If the first path fails, what is the safer fallback?</label><textarea id="contingency" placeholder="Name the trigger and the backup path."></textarea></div>
+</section>
+<section class="panel" style="margin-top:20px" aria-labelledby="actions-title"><span class="step">STEP 3 · BUILD THE PATH</span><h2 id="actions-title">One action per horizon</h2><p>Small enough to execute, specific enough to verify.</p>
+<div class="field"><label for="day30">Next 30 days</label><textarea id="day30" placeholder="The first stabilizing move…"></textarea></div>
+<div class="field"><label for="day60">Days 31–60</label><textarea id="day60" placeholder="What becomes possible after the first move?"></textarea></div>
+<div class="field"><label for="day90">Days 61–90</label><textarea id="day90" placeholder="What durable system or decision should exist?"></textarea></div>
+<div class="actions"><button class="primary" id="save" type="button">Save on this device</button><button class="secondary" id="review" type="button">Review my plan</button></div><div class="saved" id="saved" role="status" aria-live="polite"></div>
+</section></div>
+</div>
+<section class="panel summary" id="summary" style="margin-top:20px" aria-labelledby="summary-title"><span class="step">YOUR ATLAS</span><h2 id="summary-title">Household stability view</h2><p>Scores are self-reported planning signals, not diagnoses or eligibility decisions.</p>
+<div class="scorecard"><div class="metric"><small>Average steadiness</small><strong id="average">—</strong></div><div class="metric"><small>Lowest-scored area</small><strong id="lowest">—</strong></div></div>
+<div class="focus"><small>Current focus</small><strong id="focusText">Choose a focus to build the path.</strong></div>
+<div class="plan"><div class="horizon"><strong>30 days</strong><p id="p30" class="empty">No action written yet.</p></div><div class="horizon"><strong>60 days</strong><p id="p60" class="empty">No action written yet.</p></div><div class="horizon"><strong>90 days</strong><p id="p90" class="empty">No action written yet.</p></div></div>
+<p class="privacy">Storage: browser-local only. Exported JSON may contain whatever you typed, so protect it like a private planning document.</p>
+</section>
+<input class="file-input" id="file" type="file" accept="application/json">
+</main>
+<footer><div class="wrap">© Evercraft · EverNest Atlas owned source preview · Adult household planning · No server submission, ads or analytics.</div></footer>
+<script>
+const KEY='evercraft.evernest-atlas.plan.v1';
+const domainDefs=[
+ ['housing','Housing','Where and how securely the household can live.'],
+ ['income','Income','Reliable money, benefits and near-term earning path.'],
+ ['work','Work & skills','Employment, training, tools and usable experience.'],
+ ['transport','Transportation','Access to work, care, school and essentials.'],
+ ['health','Health & energy','Capacity, appointments and sustainable routines.'],
+ ['support','Family & support','Trusted help, care duties and communication.']
+];
+const fields=['priority','outcome','constraints','support','contingency','day30','day60','day90'];
+const $=id=>document.getElementById(id);
+const domains=$('domains'),priority=$('priority');
+function safeText(value,max=3000){return typeof value==='string'?value.slice(0,max):''}
+function blank(){
+ const d={}; for(const [key] of domainDefs)d[key]={score:5,note:''};
+ return {schema:'evercraft.evernest-atlas.local-plan.v1',version:1,updated_at:null,domains:d,...Object.fromEntries(fields.map(x=>[x,'']))};
+}
+function normalize(raw){
+ const value=blank();
+ if(!raw||raw.schema!==value.schema)return value;
+ for(const [key] of domainDefs){
+  const score=Number(raw.domains?.[key]?.score);
+  value.domains[key].score=Number.isFinite(score)?Math.max(1,Math.min(10,Math.round(score))):5;
+  value.domains[key].note=safeText(raw.domains?.[key]?.note,1200);
+ }
+ for(const key of fields)value[key]=safeText(raw[key]);
+ value.updated_at=typeof raw.updated_at==='string'?raw.updated_at:null;
+ return value;
+}
+function read(){
+ try{return normalize(JSON.parse(localStorage.getItem(KEY)))}catch{return blank()}
+}
+function renderInputs(data){
+ domains.innerHTML=''; priority.innerHTML='<option value="">Choose an area</option>';
+ for(const [key,label,description] of domainDefs){
+  const item=document.createElement('div');item.className='domain';
+  item.innerHTML='<div class="domain-head"><label for="score-'+key+'">'+label+'</label><span class="score" id="value-'+key+'">'+data.domains[key].score+' / 10</span></div><small>'+description+'</small><input id="score-'+key+'" type="range" min="1" max="10" value="'+data.domains[key].score+'" aria-label="'+label+' steadiness"><textarea id="note-'+key+'" aria-label="'+label+' context" placeholder="Optional context…"></textarea>';
+  domains.append(item);$('note-'+key).value=data.domains[key].note;
+  $('score-'+key).addEventListener('input',e=>{$('value-'+key).textContent=e.target.value+' / 10';updateSummary(collect())});
+  priority.insertAdjacentHTML('beforeend','<option value="'+key+'">'+label+'</option>');
+ }
+ for(const key of fields)if($(key))$(key).value=data[key]||'';
+}
+function collect(){
+ const data=blank();
+ for(const [key] of domainDefs)data.domains[key]={score:Number($('score-'+key).value),note:safeText($('note-'+key).value,1200)};
+ for(const key of fields)data[key]=safeText($(key).value);
+ data.updated_at=new Date().toISOString(); return data;
+}
+function updateSummary(data){
+ const rows=domainDefs.map(([key,label])=>({key,label,score:data.domains[key].score}));
+ const avg=rows.reduce((a,b)=>a+b.score,0)/rows.length;
+ const low=[...rows].sort((a,b)=>a.score-b.score||a.label.localeCompare(b.label))[0];
+ $('average').textContent=avg.toFixed(1)+' / 10';$('lowest').textContent=low.label;
+ const selected=rows.find(x=>x.key===data.priority);
+ $('focusText').textContent=selected?(selected.label+(data.outcome?' · '+data.outcome:'')):'Choose a focus to build the path.';
+ for(const [id,key] of [['p30','day30'],['p60','day60'],['p90','day90']]){
+  $(id).textContent=data[key]||'No action written yet.';$(id).classList.toggle('empty',!data[key]);
+ }
+}
+function save(){
+ const data=collect();localStorage.setItem(KEY,JSON.stringify(data));updateSummary(data);
+ $('saved').textContent='Saved privately on this device at '+new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'})+'.';
+}
+function load(data){renderInputs(data);updateSummary(data);$('saved').textContent=data.updated_at?'Recovered the plan saved on this device.':'Start anywhere. Your plan has not been saved yet.'}
+$('save').addEventListener('click',save);
+$('review').addEventListener('click',()=>{updateSummary(collect());$('summary').scrollIntoView({behavior:'smooth',block:'start'})});
+$('export').addEventListener('click',()=>{
+ const data=collect(),blob=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'}),a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download='evernest-atlas-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+});
+$('import').addEventListener('click',()=>$('file').click());
+$('file').addEventListener('change',async e=>{
+ const f=e.target.files?.[0];if(!f||f.size>200000)return;
+ try{const data=normalize(JSON.parse(await f.text()));localStorage.setItem(KEY,JSON.stringify(data));load(data);$('saved').textContent='Imported and saved locally. Review every field before relying on it.'}catch{$('saved').textContent='That file could not be safely imported.'}
+ e.target.value='';
+});
+$('reset').addEventListener('click',()=>{if(confirm('Clear this device-only plan?')){localStorage.removeItem(KEY);load(blank())}});
+document.addEventListener('input',e=>{if(e.target.matches('textarea,select'))updateSummary(collect())});
+load(read());
+</script>
+</body>
+</html>
