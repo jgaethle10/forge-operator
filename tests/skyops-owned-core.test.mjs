@@ -82,3 +82,16 @@ test('buyer discovery requires evidence and never authorizes outreach',()=>{
  assert.throws(()=>qualifySkyOpsProspect({name:'x',source_url:'http://bad.example',
   observed_signals:['email_reservations'],evidence_excerpt:'not enough'}),/skyops_buyer_invalid_name/);
 });
+
+test('the initial public-source buyer registry is deduped and held for Systemia review',()=>{
+ const source=JSON.parse(fs.readFileSync('registry/skyops-prospect-evidence.v1.json'));
+ const queue=buildSkyOpsBuyerQueue(source.prospects,{observed_at:source.observed_at});
+ assert.equal(queue.candidates.length,4);
+ assert.equal(new Set(queue.candidates.map(row=>row.prospect_key)).size,4);
+ assert.equal(queue.candidates[0].name,'Ajax Parking R Us');
+ assert.equal(queue.candidates[0].qualification,'priority_review');
+ assert.equal(queue.outreach_authorized,false);
+ assert.ok(queue.candidates.every(row=>row.authority==='systemia_operator_review_required'));
+ assert.ok(queue.candidates.every(row=>row.buyer_contact_verified===false));
+ assert.ok(queue.candidates.every(row=>row.production_need_verified===false));
+});
