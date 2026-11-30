@@ -10,6 +10,9 @@ git rev-parse HEAD
 node --version
 node --check systemia/organism/kaidance-company-heartbeat-runner.mjs
 node --check "$LAB/local-review.mjs"
+node --check systemia/compute/local-organism.mjs
+node --check systemia/compute/runtime-node.mjs
+node --check "$LAB/core-bindings.mjs"
 node "$LAB/source-proof.mjs"
 node --test "$LAB/continuity.test.mjs"
 echo "=== INSTALLED R8 HTTP INTEGRITY ==="
@@ -54,6 +57,20 @@ for proc in pathlib.Path('/proc').iterdir():
                             data=json.loads(f.read_text())
                             if name=='state.json': item['heartbeat_tick']=data.get('tick')
                             else: item['heartbeat_observed_at']=data.get('observed_at')
+        if any(a.rsplit(b'/',1)[-1]==b'local-organism.mjs' for a in args) and b'--root' in args:
+            root=pathlib.Path(args[args.index(b'--root')+1].decode())
+            item['organism_root']=str(root)
+            health=root/'compute/services/systemia-core/supervisor/health.json'
+            if health.is_file() and not health.is_symlink() and health.stat().st_uid==uid and health.stat().st_size<=2_000_000:
+                data=json.loads(health.read_text())
+                row=next((r for r in data.get('services',[]) if r.get('service_key')=='kaidance-company-heartbeat'),None)
+                item['embedded_core_running_reported']=data.get('running')
+                item['embedded_core_observed_at']=data.get('observed_at')
+                item['company_cycle']=({k:row.get(k) for k in ('service_key','status','hold_reason','run_count','last_completed_at','last_exit_code')} if row else 'not_registered_in_installed_release')
+            target=root/'compute/services/systemia-core/workspace/kaidance-company-heartbeat'
+            item['candidate_state_path']=str(target)
+            item['candidate_state_exists']=target.exists()
+            item['candidate_state_symlink']=target.is_symlink()
         matches.append(item)
     except (OSError,ValueError,IndexError): continue
 print(json.dumps({'observed_processes':matches,'runtime_binding_verified':False},indent=2))
@@ -68,6 +85,14 @@ try{
 }catch{console.log(JSON.stringify({local_model:'held',reason:'existing_loopback_model_not_validated'}));}
 JS
 )"
+echo "=== INSTALLED SOURCE IDENTITY ==="
+INSTALLED="$(systemctl --user show evercraft-local-organism.service -p WorkingDirectory --value)"
+if [[ -d "$INSTALLED" ]]; then
+  git -C "$INSTALLED" rev-parse HEAD 2>/dev/null || true
+  for F in systemia/compute/local-organism.mjs systemia/compute/runtime-node.mjs systemia/organism/kaidance-company-heartbeat-runner.mjs systemia/core/resident-services.json; do
+    if [[ -f "$INSTALLED/$F" ]]; then printf '%s ' "$F"; git hash-object "$INSTALLED/$F"; fi
+  done
+fi
 echo "PRODUCTION_MODIFIED=FALSE"
 echo "SERVICES_RESTARTED=FALSE"
 echo "SCHEDULERS_CREATED=FALSE"
