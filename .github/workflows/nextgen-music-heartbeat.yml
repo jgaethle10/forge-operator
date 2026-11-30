@@ -6,6 +6,7 @@ on:
       - 'systemia/media-studio/nextgen-music-heartbeat.workflow.json'
       - 'systemia/core/resident-services.json'
       - 'systemia/media-studio/nextgen-music-stage.sh'
+      - 'systemia/media-studio/stage-unified-music-integration.sh'
       - 'systemia/media-studio/nextgen-music-v16-source-pins.json'
       - 'tests/nextgen-music-heartbeat.test.mjs'
       - '.github/workflows/nextgen-music-heartbeat.yml'
@@ -76,5 +77,17 @@ jobs:
             exit 1
           fi
           echo 'EXPECTED: SPOOFED OR INCOMPLETE SOURCE ZIP DENIED'
+      - name: Isolated integration against pinned 35-service One Body recovery
+        run: |
+          set -Eeuo pipefail
+          BASE_PIN=6aec295c8f6c12a6bd9238d966e53997e63a91bc
+          git fetch --depth=1 origin "$BASE_PIN"
+          git branch -f music-integration-ci-base "$BASE_PIN"
+          RUN="$(mktemp -d)"
+          git clone -q . "$RUN/base"
+          git -C "$RUN/base" checkout -q --detach "$BASE_PIN"
+          bash systemia/media-studio/stage-unified-music-integration.sh \\
+            --base "$RUN/base" \\
+            --output-root "$RUN"
       - name: Company heartbeat continuity
         run: node --test tests/kaidance-company-heartbeat.test.mjs
