@@ -553,7 +553,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
        fs.realpathSync(resolved)!==resolved||(fs.statSync(resolved).mode&0o077))
      throw Error('private_resident_output_required');
     const {advanceFromCompanyHeartbeat}=await import('../founders-arena/living-world-heartbeat.mjs');
-    foundersArena=advanceFromCompanyHeartbeat(result,{enabled:true});
+    foundersArena=advanceFromCompanyHeartbeat(result,{enabled:true,scenario:process.env.SYSTEMIA_FOUNDERS_ARENA_SCENARIO||'fictional'});
    }catch{foundersArena={status:'held',reason:'resident_gate_or_adapter_unavailable',advanced:false}}
   }
   console.log(JSON.stringify({schema:'evercraft.founders-arena.heartbeat.v1',...foundersArena}));
