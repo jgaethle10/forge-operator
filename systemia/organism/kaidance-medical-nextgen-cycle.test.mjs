@@ -7,7 +7,7 @@ import path from 'node:path';
 import {
  MEDICAL_SOURCE_REFRESH_MS,MEDICAL_RETRY_MS,decideMedicalRefresh,
  validateMedicalNextgenPaths,validateMedicalResidentState,verifyMedicalHistoryHandoff,
- refreshMedicalResearchSources,runMedicalNextgenPulse
+ refreshMedicalResearchSources,inspectMedicalNextgenReadback,runMedicalNextgenPulse
 } from './kaidance-medical-nextgen-cycle.mjs';
 import {updateRegistryObservationLedger} from './medical-registry-observation-ledger.mjs';
 
@@ -214,5 +214,33 @@ test('NextGen live source refresh refuses to reset either v1-v9 evidence ledger'
   tampered.records[0].last_snapshot.primary_outcomes[0].measure='Altered historical claim';
   fs.writeFileSync(file,JSON.stringify(tampered),{mode:0o600});
   assert.equal(verifyMedicalHistoryHandoff(f.medicalOutDir).status,'invalid_registry_handoff_hold');
+ }finally{f.cleanup();}
+});
+
+test('read-only owner-host check verifies local source receipts, not node identity',async()=>{
+ const f=fixture();
+ try{
+  await pulse(f,start,goodRefresh);
+  const proof=inspectMedicalNextgenReadback({
+   companyOutDir:f.companyOutDir,medicalOutDir:f.medicalOutDir,
+   now:new Date(start.getTime()+60000)
+  });
+  assert.equal(proof.status,'local_medical_receipts_consistent');
+  assert.equal(proof.publisher_ingress_verified,false);
+  assert.equal(proof.supervisor_cycle_verified,false);
+  assert.equal(proof.owner_node_attestation_verified,false);
+  const stale=inspectMedicalNextgenReadback({
+   companyOutDir:f.companyOutDir,medicalOutDir:f.medicalOutDir,
+   now:new Date(start.getTime()+16*60000)
+  });
+  assert.equal(stale.status,'medical_resident_receipt_stale');
+  const file=path.join(f.medicalOutDir,'mission-snapshot.json');
+  const snap=JSON.parse(fs.readFileSync(file,'utf8'));
+  snap.snapshot_ref='sha256:'+'0'.repeat(64);
+  fs.writeFileSync(file,JSON.stringify(snap),{mode:0o600});
+  const broken=inspectMedicalNextgenReadback({
+   companyOutDir:f.companyOutDir,medicalOutDir:f.medicalOutDir,now:start
+  });
+  assert.equal(broken.status,'medical_resident_receipt_mismatch');
  }finally{f.cleanup();}
 });
