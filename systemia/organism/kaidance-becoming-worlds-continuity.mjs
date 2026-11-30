@@ -79,9 +79,10 @@ export function runBecomingWorldsContinuity({
 }={}){
  if(!PIN.test(expectedCommit||''))throw Error('becoming_explicit_source_pin_required');
  if(typeof sourceDir!=='string'||!path.isAbsolute(sourceDir))throw Error('becoming_absolute_stage_required');
- const root=path.resolve(sourceDir),out=privateOut(outDir),at=new Date(now);
+ const root=path.resolve(sourceDir),outPath=path.resolve(outDir),at=new Date(now);
  if(!Number.isFinite(+at))throw Error('becoming_bad_clock');
- if(root===out||out.startsWith(root+path.sep))throw Error('becoming_output_inside_source_refused');
+ if(root===outPath||outPath.startsWith(root+path.sep))throw Error('becoming_output_inside_source_refused');
+ const out=privateOut(outDir);
  const tick=Math.floor(+at/300000),statePath=path.join(out,'state.json');
  const prior=fs.existsSync(statePath)?JSON.parse(fs.readFileSync(statePath,'utf8')):null;
  if(prior&&(prior.schema!==STATE_SCHEMA||!Number.isInteger(prior.tick)||prior.tick>tick))
