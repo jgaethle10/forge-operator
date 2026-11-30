@@ -311,6 +311,19 @@ export function planKaidanceNextAction({
    'check_original_event_tender_and_eligibility_before_founder_approved_pitch',
    'company',candidate.evidence_ref,'founder_review_required'));
  }
+ // A source lead is not paid work, and a review candidate is not authorization.
+ const market=companyReport.microcommerce_market;
+ const lead=market?.next_review;
+ const allowedMicroActions=new Set(['verify_creator_eligibility_and_exact_sku','verify_supplier_channel_rights_landed_cost_and_returns','verify_seller_eligibility_quote_and_customer_funded_terms','verify_offline_delivery_and_approved_merchant_terms','refresh_public_source_before_review']);
+ if(market?.status==='source_review'&&market.dispatch_authorized===false&&market.actual_revenue_cents===null&&
+    Number.isSafeInteger(market.candidate_count)&&market.candidate_count>0&&market.candidate_count<=101&&
+    /^[a-z0-9][a-z0-9-]{0,79}$/.test(lead?.id||'')&&allowedMicroActions.has(lead?.action)){
+  const row=companyQueue.candidates?.find(x=>x?.work_key==='microcommerce:qualify:'+lead.id&&
+    x.lane_key==='revenue'&&x.action===lead.action&&x.authority==='systemia_operator_review_required'&&
+    x.dispatch_authorized===false&&x.execution_authorized===false&&x.publication_authorized===false&&x.spend_authorized===false);
+  if(row)choices.push(action(3.5,row.work_key,'revenue',lead.action,'company',
+   'source:systemia/microcommerce/market-shortlist.v1.json','systemia_operator_review_required'));
+ }
  const unbound=companyQueue.candidates?.filter(x=>
   x?.action==='bind_existing_systemia_capability_or_admit_bounded_new_adapter'&&
   /^product:[a-z0-9-]+:adapter-admission$/.test(x.work_key||'')&&
