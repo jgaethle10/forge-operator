@@ -1,0 +1,248 @@
+{
+  "schema": "evercraft.microcommerce.niche-observations.v1",
+  "classification": "public_source_observations_not_verified_sales_or_demand_volume",
+  "observations": [
+    {
+      "niche_id": "small-engine-parts",
+      "kind": "buyer_problem_report",
+      "url": "https://www.reddit.com/r/smallengines/comments/1u7e6ch/cant_find_carburetor/",
+      "observation": "A repair discussion describes difficulty sourcing a discontinued carburetor. This is an anecdote, not demand volume.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "small-engine-parts",
+      "kind": "buyer_problem_report",
+      "url": "https://www.reddit.com/r/smallengines/comments/1rognlu/no_connecting_rod_available/",
+      "observation": "A separate repair thread describes missing parts for a snowblower. Route any compatibility decision through FindMyPart; no buyer outreach.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "compact-drawer-dividers",
+      "kind": "competing_offer",
+      "url": "https://www.walmart.com/ip/1154619140",
+      "observation": "An expandable six-divider product exists with published dimensions. Retail listing is not wholesale sourcing permission.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "compact-drawer-dividers",
+      "kind": "competing_offer",
+      "url": "https://www.wayfair.com/home/pdp/simplify-adjustable-multi-purpose-drawer-organizer-w002921602.html",
+      "observation": "Listing and review summary indicate adjustability and organization as useful features. No sales count verified.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "woodworking-patterns",
+      "kind": "competing_offer",
+      "url": "https://rusticedgeco.com/products/transformation-vertical-back-print",
+      "observation": "Existing niche woodworking apparel advertises print-on-order fulfillment; no demand or sales quantity verified.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "woodworking-patterns",
+      "kind": "competing_offer",
+      "url": "https://www.threadless.com/shop/%40Hausof1000creations/design/woodworking",
+      "observation": "A different merchant lists woodworking-themed on-demand apparel. Do not copy design or assume sales.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "job-estimate-kit",
+      "kind": "competing_offer",
+      "url": "https://www.getjobber.com/free-tools/estimate-template/contractor/",
+      "observation": "Free contractor estimate templates are available. A paid generic estimate is not differentiated on its own.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "job-estimate-kit",
+      "kind": "competing_offer",
+      "url": "https://www.invoicesimple.com/estimate-template/",
+      "observation": "Free downloadable estimates and mobile builder are offered. Test offline operation, closeout and evidence workflow as differentiators before pricing.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null
+    },
+    {
+      "niche_id": "cleaning-estimator",
+      "kind": "buyer_problem_report",
+      "url": "https://www.reddit.com/r/cleaningbusiness/comments/1y1bg2d/cleaning_business_owners_how_do_you_calculate/",
+      "observation": "A cleaning business discussion asks how to calculate job-level profit, including labor, supplies, travel and overhead. Anecdotal, not measured demand.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "cleaning-estimator",
+      "kind": "competing_offer",
+      "url": "https://directory.mycleanbid.com/commercial-cleaning-calculator",
+      "observation": "Free commercial bid calculator already exists; test differentiation by tracking estimated versus actual job costs.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "cleaning-estimator",
+      "kind": "competing_offer",
+      "url": "https://www.getjobber.com/free-tools/estimate-template/cleaning/",
+      "observation": "Free cleaning estimate templates in PDF and Excel. Generic paid templates face free competition.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "landscape-job-planner",
+      "kind": "buyer_problem_report",
+      "url": "https://www.reddit.com/r/landscaping/comments/1xlkk4m/building_a_quote/",
+      "observation": "Discussion covers fully loaded labor, materials and phased scopes. Anecdotal, not a verified price or market size.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "landscape-job-planner",
+      "kind": "competing_offer",
+      "url": "https://www.getjobber.com/free-tools/estimate-template/landscaping/",
+      "observation": "Free landscape estimate template covers labor, materials and taxes.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "small-shop-inventory",
+      "kind": "competing_offer",
+      "url": "https://www.snapfind.app/business/templates/auto-parts-inventory",
+      "observation": "Free parts inventory spreadsheet includes part identity and shelf/bin locations.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "small-shop-inventory",
+      "kind": "competing_offer",
+      "url": "https://www.cleverence.com/inventory/templates/spare-parts-inventory/",
+      "observation": "Free spare-parts template includes min/max, alternate parts and vendor. Evaluate linkage to existing FindMyPart rather than generic stock tables.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "tool-rental-decisions",
+      "kind": "competing_offer",
+      "url": "https://www.compactpowerrents.com/rental-equipment/?pp=1",
+      "observation": "Home Depot rental site offers a rent-or-buy calculator. Existing merchant decline stays in force; source is competition, not affiliate approval.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "tool-rental-decisions",
+      "kind": "competing_offer",
+      "url": "https://www.homedepot.com/c/The_Home_Depot_Rental_Center",
+      "observation": "Rental service exists as a direct alternative to tool purchase.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "pet-toy-rotation",
+      "kind": "educational_guidance",
+      "url": "https://www.thehumanesociety.org/dog-toys/",
+      "observation": "Humane society guidance recommends rotating dog toys and supervised appropriate play. Editorial usefulness, not purchase intent.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "pet-toy-rotation",
+      "kind": "educational_guidance",
+      "url": "https://www.americanhumane.org/public-education/choosing-safe-toys-for-pets/",
+      "observation": "Animal welfare guidance covers safe selection and toy rotation. Do not infer product safety or demand from the general guide.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "workbench-small-parts",
+      "kind": "competing_offer",
+      "url": "https://akro-mils.com/product/portable-organizer-06118/",
+      "observation": "Manufacturer lists portable organizer for small parts. Wholesale terms, permission and actual landed price remain unknown.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "workbench-small-parts",
+      "kind": "competing_offer",
+      "url": "https://www.homedepot.com/p/203538887",
+      "observation": "Retail listing for a 24-compartment organizer. Not an authorized dropship supply source.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "board-game-component-trays",
+      "kind": "competing_offer",
+      "url": "https://www.gamegenic.com/product/token-silo-convertible/",
+      "observation": "Manufacturer lists modular game token trays. Benchmark tray sizes and usability without copying protected designs.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "board-game-component-trays",
+      "kind": "competing_offer",
+      "url": "https://boardgamegeekstore.com/collections/containers",
+      "observation": "Retail category includes multiple token and component containers. No sales volume verified.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "night-sky-geometry",
+      "kind": "competing_offer",
+      "url": "https://www.posterva.com/posters?c=space&s=astronomy",
+      "observation": "Existing astronomy art category offers print-on-demand posters.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    },
+    {
+      "niche_id": "night-sky-geometry",
+      "kind": "competing_offer",
+      "url": "https://nerdplusart.com/",
+      "observation": "Existing science and astronomy art seller advertises printed-to-order art. Original artwork and demand evidence still required.",
+      "observed_on": "2026-11-29",
+      "demand_volume": null,
+      "verified_sales": null,
+      "source_capture": "public_search_result_readback_not_full_page_or_account_verification"
+    }
+  ]
+}

@@ -20,6 +20,10 @@ import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs'
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
 import {runSAMEventScout} from '../events/event-opportunity-us-sam-runner.mjs';
 import {runRegionalEventReview} from '../events/event-opportunity-regional-review-runner.mjs';
+import {readMicrocommerce} from '../microcommerce/heartbeat-review.mjs';
+import {readMarketReview} from '../microcommerce/market-review.mjs';
+import {readNicheBatch} from '../microcommerce/niche-batch.mjs';
+import {readNicheEvidence} from '../microcommerce/niche-evidence.mjs';
 const sourceRoot=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const sha=value=>'sha256:'+createHash('sha256').update(value).digest('hex');
 function readJson(file){return JSON.parse(fs.readFileSync(file,'utf8'))}
@@ -325,7 +329,7 @@ export function runCompanyHeartbeat({
  root=sourceRoot,outDir=path.join(sourceRoot,'artifacts/kaidance-company-heartbeat'),
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
- spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,rdContinuityEnabled=false
+ spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,rdContinuityEnabled=false,microcommerceEnabled=false
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -379,6 +383,10 @@ export function runCompanyHeartbeat({
  const aiw=classifyAiWReceipt(aiwReceipt,now);
  const global=classifyGlobalOpportunityReceipt(globalOpportunityReceipt,now);
  const network=classifyNetworkDevelopmentReceipt(networkDevelopmentReceipt,now);
+ const microcommerce=readMicrocommerce({outDir:out,now:new Date(now),enabled:microcommerceEnabled});
+ const microMarket=microcommerceEnabled?readMarketReview(repo,new Date(now)):null;
+ const microNiches=microcommerceEnabled?readNicheBatch(repo,new Date(now)):null;
+ const microEvidence=microcommerceEnabled?readNicheEvidence(repo,new Date(now)):null;
  const learningSummary=learning?.report?{
   state:'source_reconciled',tracked:learning.report.counts.tracked,
   source_proofs_run:learning.report.counts.source_proofs_run,
@@ -422,7 +430,9 @@ export function runCompanyHeartbeat({
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
   research_continuity:researchContinuity,gems_research:gemsResearch,
   global_opportunities:global,network_development:network,
-  learning_community:learningSummary,aircore_development:aircoreSummary};
+  learning_community:learningSummary,aircore_development:aircoreSummary,microcommerce,microcommerce_market:microMarket?{status:microMarket.status,candidate_count:microMarket.candidate_count,lanes:microMarket.lanes,next_review:microMarket.next_review,actual_revenue_cents:null,dispatch_authorized:false}:null};
+ if(microEvidence)report.microcommerce_niche_evidence={status:microEvidence.status,niche_count:microEvidence.niche_count,observed_niches:microEvidence.observed_niches,fresh_observed_niches:microEvidence.fresh_observed_niches,observation_count:microEvidence.observation_count,actual_revenue_cents:null,dispatch_authorized:false};
+ if(microNiches)report.microcommerce_niches={status:microNiches.status,niche_count:microNiches.niche_count,proposed_count:microNiches.proposed_count,lane_counts:microNiches.lane_counts,workers_launched:0,dispatch_authorized:false,actual_revenue_cents:null};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
   execution_authorized:false,
   candidates:[
@@ -472,6 +482,13 @@ export function runCompanyHeartbeat({
     partner_contact_authorized:false,authority:'systemia_operator_review_required'
    })),
    ...gemsResearch.review_candidates,
+   ...(microcommerce.reviewable_count>0?[{work_key:'microcommerce:verify-owner-review-candidates',lane_key:'revenue',priority:4,
+    action:'verify_microcommerce_source_eligibility_and_cash_before_approval',authority:'systemia_operator_review_required',
+    dispatch_authorized:false,execution_authorized:false,publication_authorized:false,spend_authorized:false}]:[]),
+   ...(microMarket?.next_review?[{work_key:'microcommerce:qualify:'+microMarket.next_review.id,lane_key:'revenue',priority:4,
+    action:microMarket.next_review.action,authority:'systemia_operator_review_required',
+    dispatch_authorized:false,execution_authorized:false,publication_authorized:false,spend_authorized:false}]:[]),
+   ...(microNiches?.proposed||[]).map(n=>({work_key:n.work_key,lane_key:'revenue',priority:5,action:n.action,niche_lane:n.lane,existing_property:n.existing_property,research_query:n.query,evidence_next_action:microEvidence?.rows.find(r=>r.id===n.id)?.next_action||'reconcile_missing_evidence',fresh_observations:microEvidence?.rows.find(r=>r.id===n.id)?.fresh_observations??null,authority:'systemia_operator_review_required',dispatch_authorized:false,execution_authorized:false,publication_authorized:false,spend_authorized:false})),
    ...report.company_portfolio.products_not_yet_named.slice(0,12).map(key=>({
     work_key:'product:'+key+':adapter-admission',lane_key:null,priority:3,
     action:'bind_existing_systemia_capability_or_admit_bounded_new_adapter',authority:'source_review_required'
@@ -540,7 +557,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,
-    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
+    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
+    microcommerceEnabled:process.env.SYSTEMIA_KAIDANCE_MICROCOMMERCE_ENABLED==='true'});
   // The same company heartbeat owns Leiland + visual art-direction review.
   // This is not another scheduler or a remote code-generation worker.
   let creative={status:'held',reviewed_this_tick:0};
@@ -580,6 +598,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    gems_research_source_status:result.report?.gems_research?.status||null,
    gems_scientific_validation_verified:false,gems_capture_retried:false,
    aircore_verified_cadr_cfm:null,aircore_prototype_built:false,
+   microcommerce_status:result.report?.microcommerce?.status||null,
+   microcommerce_reviewable_count:result.report?.microcommerce?.reviewable_count??null,
+   microcommerce_dispatch_authorized:false,
    next_action_execution_authorized:false,
    creative_development:creative,
    creative_code_changes:0,creative_auto_publication:false,

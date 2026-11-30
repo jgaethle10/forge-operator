@@ -1,0 +1,11 @@
+EVERCRAFT | JOB PROFIT CHECK
+Owner review edition - not a released commercial product.
+
+1. Download the HTML file and open it in a modern browser.
+2. Load the fictional example: $240 quoted revenue, $140 estimated cost, $170 actual cost, $70 actual contribution.
+3. Enter your own job reference, quote excluding sales tax, target margin and estimated costs. Crew hours means total person-hours. Include labor burden and allocated overhead in the loaded rate once, not twice.
+4. When the work is complete, check the actual-cost option and enter recorded costs and earned revenue. This is not necessarily cash collected.
+5. Export JSON or print before closing. The tool does not save entries automatically.
+6. Keep the exported internal cost data private. This is a job-costing aid, not a customer quote, accounting service, tax advice or promise of profit.
+
+Browser testing, usage license, price, merchant terms and final release approval are still outstanding.

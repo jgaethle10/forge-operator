@@ -206,3 +206,16 @@ test('actual canonical payment sibling is optional, private, and stale snapshots
   assert.equal(read().report.current_next_action.work_key,'product:aliev:adapter-admission');
  }finally{fs.rmSync(base,{recursive:true,force:true})}
 });
+
+test('MicroCommerce held research is actionable but never outranks paid work',()=>{
+ const id='job-estimate-kit',action='verify_offline_delivery_and_approved_merchant_terms';
+ const market={status:'source_review',dispatch_authorized:false,actual_revenue_cents:null,candidate_count:10,next_review:{id,lane:'digital',action}};
+ const row={work_key:'microcommerce:qualify:'+id,lane_key:'revenue',action,authority:'systemia_operator_review_required',dispatch_authorized:false,execution_authorized:false,publication_authorized:false,spend_authorized:false};
+ const review=(sources={},overrides={})=>planKaidanceNextAction({now,companyReport:{...companyReport,microcommerce_market:market},companyQueue:{...companyQueue,candidates:[...companyQueue.candidates,{...row,...overrides}]},approvedAccountId:merchant,sources});
+ const first=review();
+ assert.equal(first.report.current_next_action.work_key,row.work_key);
+ assert.equal(first.report.current_next_action.dispatch_authorized,false);
+ assert.equal(first.snapshot.counts.admitted,0);
+ assert.equal(review({paymentReview:fresh(paymentInbox())}).report.current_next_action.action_key,'reconcile_current_payment_scope_delivery_and_capacity_before_admission');
+ assert.equal(review({}, {spend_authorized:true}).report.current_next_action.work_key,'product:aliev:adapter-admission');
+});
