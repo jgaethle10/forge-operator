@@ -14,14 +14,33 @@ import {updateRegistryObservationLedger} from './medical-registry-observation-le
 const start=new Date('2026-11-29T23:00:00.000Z');
 const tick=d=>Math.floor(d.getTime()/300000);
 const hash='sha256:'+'a'.repeat(64);
-function fixture(){
+function fixture({seedHistory=true}={}){
  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-medical-nextgen-'));
  const privateParent=path.join(tmp,'owner-private');
  fs.mkdirSync(privateParent,{mode:0o700});
  const companyOutDir=path.join(privateParent,'kaidance-company-heartbeat');
  fs.mkdirSync(companyOutDir,{mode:0o700});
+ const medicalOutDir=path.join(privateParent,'kaidance-medical-discovery');
+ if(seedHistory){
+  fs.mkdirSync(path.join(medicalOutDir,'medical-evidence-triage'),{recursive:true,mode:0o700});
+  fs.mkdirSync(path.join(medicalOutDir,'medical-registered-trials','history'),{recursive:true,mode:0o700});
+  fs.writeFileSync(path.join(medicalOutDir,'medical-evidence-triage','state.json'),
+   JSON.stringify({schema:'evercraft.medical.evidence-triage-state.v1',records:[]}),{mode:0o600});
+  const registry=updateRegistryObservationLedger({now:start,registry:{
+   source_status:'source_bound',receipt_hash:hash,
+   checks:[{nct_id:'NCT00000001',check_status:'registry_identifier_confirmed',
+    record:{nct_id:'NCT00000001',
+      metadata_identity:'NCT_identifier_matches_registry_record',
+      protocol_outcomes_status:'observed_current_registry',
+      protocol_primary_outcomes:[{measure:'Original trial endpoint'}],
+      protocol_secondary_outcomes:[],overall_status:'COMPLETED',
+      registry_results_posted:false,last_update_posted:'2026-11-29'}}]
+  }}).state;
+  fs.writeFileSync(path.join(medicalOutDir,'medical-registered-trials','history','state.json'),
+   JSON.stringify(registry),{mode:0o600});
+ }
  return {
-  tmp,companyOutDir,medicalOutDir:path.join(privateParent,'kaidance-medical-discovery'),
+  tmp,companyOutDir,medicalOutDir,
   cleanup:()=>fs.rmSync(tmp,{recursive:true,force:true})
  };
 }
@@ -36,7 +55,7 @@ const pulse=(f,at,sourceRefresh=goodRefresh)=>runMedicalNextgenPulse({
  medicalOutDir:f.medicalOutDir,now:at,sourceRefresh
 });
 test('inert until explicit owner admission; CI never claims local residency',async()=>{
- const f=fixture();
+ const f=fixture({seedHistory:false});
  try{
   const r=await runMedicalNextgenPulse({
    enabled:false,companyOutDir:f.companyOutDir,medicalOutDir:f.medicalOutDir,
@@ -177,7 +196,7 @@ test('bounded source reporting never turns a model result into publication autho
 });
 
 test('NextGen live source refresh refuses to reset either v1-v9 evidence ledger',async()=>{
- const f=fixture();let network=0;
+ const f=fixture({seedHistory:false});let network=0;
  try{
   fs.mkdirSync(f.medicalOutDir,{mode:0o700});
   const pre=verifyMedicalHistoryHandoff(f.medicalOutDir);
@@ -242,5 +261,16 @@ test('read-only owner-host check verifies local source receipts, not node identi
    companyOutDir:f.companyOutDir,medicalOutDir:f.medicalOutDir,now:start
   });
   assert.equal(broken.status,'medical_resident_receipt_mismatch');
+ }finally{f.cleanup();}
+});
+
+test('missing historical sources hold before any new resident state or requests',async()=>{
+ const f=fixture({seedHistory:false});let calls=0;
+ try{
+  const result=await pulse(f,start,async()=>{calls++;return goodRefresh();});
+  assert.equal(result.status,'existing_research_history_handoff_required');
+  assert.equal(result.source_queries,0);
+  assert.equal(calls,0);
+  assert.equal(fs.existsSync(path.join(f.medicalOutDir,'state.json')),false);
  }finally{f.cleanup();}
 });
