@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-const allowedKinds=new Set(['buyer_problem_report','competing_offer','merchant_terms','supplier_quote','trend_measurement']);
+const allowedKinds=new Set(['buyer_problem_report','competing_offer','merchant_terms','supplier_quote','trend_measurement','educational_guidance']);
 const denied={dispatch_authorized:false,publication_authorized:false,spend_authorized:false,checkout_authorized:false};
 export function assessNicheEvidence(seeds,evidence,now=new Date()){
  if(seeds?.schema!=='evercraft.microcommerce.niche-seeds.v1'||!Array.isArray(seeds.niches)||seeds.niches.length>256||
