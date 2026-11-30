@@ -1,0 +1,21 @@
+#!/usr/bin/env node
+import {readFile,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
+import {join} from 'node:path';
+import {makeCandidate,MAX_BYTES,SOURCE_URL} from './etopo-subset.mjs';
+import {reliefPreview} from './relief-preview.mjs';
+const [dir,expectedSha]=process.argv.slice(2);
+if(!dir||!/^[a-f0-9]{64}$/.test(expectedSha||'')||process.argv.length!==4)throw Error('usage: build-relief-preview.mjs CAPTURE_DIR EXPECTED_RAW_SHA256');
+const bytes=await readFile(join(dir,'source.csv'));
+if(bytes.length>MAX_BYTES)throw Error('subset_size');
+const sha=createHash('sha256').update(bytes).digest('hex');
+if(sha!==expectedSha)throw Error('source_digest_mismatch');
+const candidate=makeCandidate(new TextDecoder('utf-8',{fatal:true}).decode(bytes),sha);
+const saved=JSON.parse(await readFile(join(dir,'candidate.json'),'utf8'));
+if(JSON.stringify(saved)!==JSON.stringify(candidate))throw Error('candidate_raw_mismatch');
+const receipt=JSON.parse(await readFile(join(dir,'receipt.json'),'utf8'));
+if(receipt.sha256!==sha||receipt.bytes!==bytes.length||receipt.samples!==1152||receipt.status!=='candidate_review_required'||receipt.httpStatus!==200||receipt.sourceUrl!==SOURCE_URL||receipt.reviewed!==false)throw Error('receipt_mismatch');
+const atlas=JSON.parse(await readFile(new URL('./research-atlas.v1.json',import.meta.url),'utf8'));
+const output=join(dir,'earth-through-time-v2.html');
+await writeFile(output,reliefPreview(candidate,atlas),{flag:'wx',mode:0o600});
+console.log(JSON.stringify({status:'local_preview_created',output,sha256:sha,samples:candidate.samples.length,reviewed:false,productionModified:false}));
