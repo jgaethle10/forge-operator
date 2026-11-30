@@ -89,6 +89,8 @@ export async function startLocalOrganism({
   leilandObservatory = null,
   // Explicit owner-only admission; never enabled by installing a release.
   medicalDiscoveryEnabled = false,
+  // Preserve the old owner-admitted 300s private document cycle only.
+  publicDemandDocuments = false,
   zeroSpendCapacity = true,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
@@ -267,6 +269,8 @@ export async function startLocalOrganism({
         ...(leilandObservatory ? {leiland_observatory:leilandObservatory} : {}),
         ...(medicalDiscoveryEnabled === true
           ? {medical_discovery:{enabled:true}} : {}),
+        ...(publicDemandDocuments === true
+          ? {public_demand_documents:true} : {}),
       },
       rollbackTarget: 'local-organism:core-previous',
       leaseTtlMs: 3_600_000,
@@ -553,6 +557,7 @@ if (isCli) {
     // Service manager must explicitly enable and supply both bindings;
     // no default publication root or guessed release is ever authorized.
     medicalDiscoveryEnabled: process.env.SYSTEMIA_MEDICAL_DISCOVERY_ENABLED === 'true',
+    publicDemandDocuments: process.env.EVERCRAFT_PUBLIC_DEMAND_DOCUMENTS_ADMISSION === 'true',
     leilandObservatory:
       process.env.LEILAND_SUPERVISED_ADMISSION === 'true'
         ? {
