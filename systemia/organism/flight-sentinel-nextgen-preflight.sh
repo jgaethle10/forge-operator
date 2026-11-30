@@ -78,6 +78,14 @@ health=load(state/"compute/services/systemia-core/supervisor/health.json")
 organism=load(state/"local-organism-receipt.json")
 installed=reg(install)
 proposed=reg(candidate)
+installed_keys=set(installed or {})
+candidate_keys=set(proposed or {})
+added_service_keys=sorted(candidate_keys-installed_keys)
+removed_service_keys=sorted(installed_keys-candidate_keys)
+new_nonoptional_keys=sorted(
+    key for key in added_service_keys
+    if proposed[key].get("optional_when_unconfigured") is not True
+)
 company="kaidance-company-heartbeat"
 publisher="kaidance-mission-publisher"
 state_rows=health.get("services",[]) if isinstance(health,dict) else []
@@ -99,6 +107,12 @@ report={
   "candidate_sha":gitsha(candidate),
   "installed_registry_count":len(installed) if installed is not None else None,
   "candidate_registry_count":len(proposed) if proposed is not None else None,
+  "candidate_added_service_count":len(added_service_keys),
+  "candidate_removed_service_count":len(removed_service_keys),
+  "candidate_removed_service_keys":removed_service_keys,
+  "candidate_new_nonoptional_service_keys":new_nonoptional_keys,
+  "service_registry_migration_review_required":bool(
+       removed_service_keys or new_nonoptional_keys),
   "installed_company_registered":bool(installed and company in installed),
   "candidate_company_registration_valid":bool(candidate_valid),
   "nested_supervisor_present":isinstance(health,dict),
@@ -163,6 +177,7 @@ echo "=== INDEPENDENT SYNTHETIC RESEARCH TESTS ==="
 echo "SYNTHETIC_RESEARCH_REGRESSIONS=PASS"
 echo "NEXTGEN_PREFLIGHT=PASS"
 echo "LIVE_DEPLOYMENT=NOT_PERFORMED"
+echo "LIVE_RELEASE_GATE=HOLD_PENDING_SERVICE_REGISTRY_MIGRATION_AND_OWNER_APPROVAL"
 echo "PRODUCTION_MODIFIED=FALSE"
 echo "SERVICES_RESTARTED=FALSE"
 echo "NEW_SCHEDULER_CREATED=FALSE"
