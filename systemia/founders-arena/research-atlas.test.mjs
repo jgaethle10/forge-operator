@@ -116,3 +116,16 @@ test('regional terrain capture validates every native sample and produces bounde
  assert.doesNotThrow(()=>new Function(script));assert.doesNotMatch(script,/fetch\(|XMLHttpRequest|WebSocket/);
  assert.match(html,/Vertical exaggeration/);assert.match(html,/7,200 triangular faces/);assert.equal(grid.reviewed,false);
 });
+
+test('GPU regional preview preserves samples and separates water from smoothed terrain',async()=>{
+ const {smoothRegionalPreview}=await import('./regional-preview-v2.mjs');
+ const grid={schema:'evercraft.founders-arena.regional-relief.v1',rows:41,cols:91,lat0:46+1/120,lon0:-124+1/120,stepDegrees:.1,elevations:Array.from({length:3731},(_,i)=>i-1000)};
+ const html=smoothRegionalPreview(grid,'a'.repeat(64)),script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+ assert.doesNotThrow(()=>new Function(script));
+ assert.deepEqual(JSON.parse(script.match(/const g=(.*?),\$=id/)[1]).z,grid.elevations);
+ assert.match(script,/gl.enable\(gl.DEPTH_TEST\)/);assert.match(script,/normalize\(vec3\(-aSlope\*exag,1\.\)\)/);
+ assert.match(script,/gl.bindVertexArray\(plane.vao\)/);
+ assert.doesNotMatch(script,/fetch\(|XMLHttpRequest|WebSocket/);
+ assert.match(html,/not a connected-ocean or flood model/);
+ assert.throws(()=>smoothRegionalPreview({...grid,elevations:[0]},'a'.repeat(64)),/regional_preview_input/);
+});
