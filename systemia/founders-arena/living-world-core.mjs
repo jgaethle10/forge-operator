@@ -124,7 +124,15 @@ function livingWorldCore(){
      const t=w.tiles[key(command.q,command.r)];
      if(!t||t.owner!==actor)fail('facility_site_unavailable');
      const kind=command.facility;
-     if(kind==='port'){
+     if(kind==='farm'||kind==='housing'){
+       if(!p.civic)fail('civic_charter_required');
+       if(!['plains','forest'].includes(t.terrain)||t[kind])fail('civic_site_unavailable');
+       const gold=kind==='farm'?4:5,timber=kind==='farm'?1:3;
+       if(p.gold<gold)fail('insufficient_gold');
+       if(p.timber<timber)fail('insufficient_goods');
+       p.gold-=gold;p.timber-=timber;t[kind]=true;p.lastActionTick=w.tick;
+       Object.assign(log,{q:t.q,r:t.r,facility:kind,goldCost:gold,timberCost:timber});
+     }else if(kind==='port'){
        if(t.port||!['forest','plains'].includes(t.terrain)||!Object.values(w.tiles).some(n=>n.terrain==='water'&&distance(n.q-t.q,n.r-t.r)===1))fail('port_site_unavailable');
        if(p.gold<8)fail('insufficient_gold');
        if(p.timber<4)fail('insufficient_goods');
@@ -148,6 +156,13 @@ function livingWorldCore(){
      p.gold-=gold;p.timber-=timber;t.facility=kind;p.lastActionTick=w.tick;
      Object.assign(log,{q:t.q,r:t.r,facility:kind,goldCost:gold,timberCost:timber});
      }
+   }else if(command.type==='civic_charter'){
+     if(!Object.hasOwn(w.players,actor))fail('not_joined');
+     const p=w.players[actor];
+     if(p.civic)fail('charter_already_adopted');
+     // Explicit, one-way pilot opt-in. Existing worlds retain legacy economy.
+     p.civic={population:4,wellbeing:70,shortageStreak:0,lastFoodDemand:0,lastFoodConsumed:0};
+     log.population=4;
    }else if(command.type==='expedition'){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
      const p=w.players[actor];
@@ -244,7 +259,7 @@ function livingWorldCore(){
      const industrial=[],logistics=[];
      for(const [id,p] of Object.entries(w.players)){
        const tiles=Object.values(w.tiles).filter(t=>t.owner===id);
-       p.food=Math.min(10000,p.food+tiles.length);p.gold=Math.min(10000,p.gold+1+tiles.filter(t=>t.terrain==='plains').length);
+       p.food=Math.min(10000,p.food+tiles.length+2*tiles.filter(t=>t.farm===true).length);p.gold=Math.min(10000,p.gold+1+tiles.filter(t=>t.terrain==='plains').length);
        const network=railNetwork(w,id);
        const railTimber=tiles.filter(t=>t.rail&&network.has(key(t.q,t.r))&&t.terrain==='forest').length;
        const railOre=tiles.filter(t=>t.rail&&network.has(key(t.q,t.r))&&t.facility==='mine').length;
@@ -271,6 +286,24 @@ function livingWorldCore(){
        delivered.push({shipmentId:s.id,buyerName:p.name,sellerName:w.players[s.seller].name,goods:s.goods,quantity:s.quantity});
        return false;
      });
+     // Citizens eat after freight arrives; all arithmetic uses integer game units.
+     const demographics=[];
+     for(const [id,p] of Object.entries(w.players)){
+       if(!p.civic)continue;
+       const c=p.civic,tiles=Object.values(w.tiles).filter(t=>t.owner===id);
+       const housing=Math.min(10000,8*tiles.filter(t=>t.settlement).length+4*tiles.filter(t=>t.housing===true).length);
+       const before=c.population,demand=Math.ceil(before/4),consumed=Math.min(p.food,demand);
+       p.food-=consumed;c.lastFoodDemand=demand;c.lastFoodConsumed=consumed;
+       if(consumed<demand){
+         c.shortageStreak=Math.min(3,c.shortageStreak+1);c.wellbeing=Math.max(0,c.wellbeing-8);
+         if(c.shortageStreak>=3)c.population=Math.max(1,before-1);
+       }else{
+         c.shortageStreak=0;c.wellbeing=Math.min(100,c.wellbeing+2);
+         if(w.tick%4===0&&p.food>=demand*2&&before<housing&&c.wellbeing>=60)c.population=before+1;
+       }
+       demographics.push({civilization:p.name,population:c.population,change:c.population-before,housing,foodDemand:demand,foodConsumed:consumed,wellbeing:c.wellbeing});
+     }
+     log.demographics=demographics;
      const landings=[];
      w.expeditions=w.expeditions.filter(e=>{
        if(e.arrive>w.tick)return true;
@@ -288,7 +321,7 @@ function livingWorldCore(){
    w.revision++;w.history.push(log);return w;
  }
  function publicSnapshot(world){
-   return {schema:world.schema,seed:world.seed,radius:world.radius,revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r})),offers:(world.offers||[]).filter(o=>o.expires>world.tick).map(({seller,...o})=>({...o,sellerName:world.players[seller].name})),shipments:(world.shipments||[]).map(({seller,buyer,...s})=>({...s,sellerName:world.players[seller].name,buyerName:world.players[buyer].name,status:world.tick>=s.arrive?'awaiting_storage':'in_transit'})),expeditions:(world.expeditions||[]).map(({actor,...e})=>({...e,civilization:world.players[actor].name})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
+   return {schema:world.schema,seed:world.seed,radius:world.radius,revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r,...(p.civic?{population:p.civic.population,wellbeing:p.civic.wellbeing}:{})})),offers:(world.offers||[]).filter(o=>o.expires>world.tick).map(({seller,...o})=>({...o,sellerName:world.players[seller].name})),shipments:(world.shipments||[]).map(({seller,buyer,...s})=>({...s,sellerName:world.players[seller].name,buyerName:world.players[buyer].name,status:world.tick>=s.arrive?'awaiting_storage':'in_transit'})),expeditions:(world.expeditions||[]).map(({actor,...e})=>({...e,civilization:world.players[actor].name})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
  }
  return {createWorld,apply,publicSnapshot};
 }
