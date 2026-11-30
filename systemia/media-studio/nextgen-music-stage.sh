@@ -15,10 +15,12 @@ ROOT="$HOME/.local/state/evercraft/music-engineering"
 mkdir -p "$ROOT"
 chmod 700 "$ROOT"
 test ! -L "$ROOT"
-python3 - "$ZIP" "$ROOT" <<'PY'
+python3 - "$ZIP" "$ROOT" "$REPO/systemia/media-studio/nextgen-music-v16-source-pins.json" <<'PY'
 import sys,hashlib,json,zipfile,tempfile,pathlib,shutil,stat
 zip_path=pathlib.Path(sys.argv[1])
 root=pathlib.Path(sys.argv[2])
+pins=json.loads(pathlib.Path(sys.argv[3]).read_text())
+assert pins["schema"]=="evercraft.music.nextgen.v16-source-pins.v1"
 expected={
  "LISTEN_FIRST.txt","V16_REGISTER_QA_RECEIPT.json",
  "V16_bassoon_REGISTER_QA_UNAPPROVED.wav",
@@ -37,7 +39,9 @@ with zipfile.ZipFile(zip_path) as z:
  names=z.namelist()
  assert len(names)==len(set(names)) and set(names)==expected,"unexpected_archive_members"
  assert all(not stat.S_ISLNK(i.external_attr>>16) for i in z.infolist()),"symlink_not_allowed"
- r=json.loads(z.read("V16_REGISTER_QA_RECEIPT.json"))
+ raw_qa=z.read("V16_REGISTER_QA_RECEIPT.json")
+ assert hashlib.sha256(raw_qa).hexdigest()==pins["qa_receipt_sha256"],"unpinned_v16_provenance_receipt"
+ r=json.loads(raw_qa)
  assert r["schema"]=="evercraft.music.pitched-audition.v16"
  assert r["status"]=="AUDIBLE_PITCH_GATE_PASSED_ARTISTIC_HOLD"
  assert r["canonical_piano_sha256_reference"]==PIANO
@@ -45,6 +49,7 @@ with zipfile.ZipFile(zip_path) as z:
  assert r["human_listening_approved"] is False
  assert r["sample_based_events"]==17 and r["held_score_events"]==30
  wave_hashes=r["output_sha256"]
+ assert wave_hashes==pins["output_sha256"],"unpinned_v16_audio_hash_list"
  assert len(wave_hashes)==11 and set(wave_hashes)==expected-{"LISTEN_FIRST.txt","V16_REGISTER_QA_RECEIPT.json"}
  for name,h in wave_hashes.items():
   assert hashlib.sha256(z.read(name)).hexdigest()==h,"source_wav_hash_drift:"+name
