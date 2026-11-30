@@ -7,6 +7,7 @@
   "systemia_review_required": true,
   "source_authority": "github_canonical",
   "source_files": [
+    "registry/skyops-prospect-evidence.v1.json",
     "systemia/skyops/domain.mjs",
     "systemia/skyops/buyer-discovery.mjs",
     "systemia/skyops/README.md"
