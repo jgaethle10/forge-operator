@@ -47,7 +47,13 @@ export function openPilot(path,{seed=42}={}){
   const n=apply(r.w,{type:'advance',expectedRevision:r.w.revision},'world-clock');commit(n,slot);return {revision:n.revision,tick:n.tick,duplicate:false};
  })}
  function inspect(){const {w}=read();return publicSnapshot(w)}
- function player(token){const actor=auth(token);const {w}=read();return {revision:w.revision,tick:w.tick,civilization:w.players[actor]??null}}
+ function player(token){const actor=auth(token);const {w}=read();const p=w.players[actor]??null;
+  const recent=w.history.slice(-30);
+  const claims=recent.flatMap(e=>(e.stewardship||[]).filter(a=>a.civilization===p?.name));
+  const founded=recent.filter(e=>e.type==='join').length;
+  const briefing=p?{scope:'recent_retained_events_not_since_last_login',text:p.name+' holds '+Object.values(w.tiles).filter(t=>t.owner===actor).length+' hexes at world tick '+w.tick+'. Treasury: '+p.gold+' gold. Food: '+p.food+'. Recorded governor land claims in the latest '+recent.length+' events: '+claims.length+'. New civilizations in that window: '+founded+'.',narration_voice:'af_bella',audio_available:false}:null;
+  return {revision:w.revision,tick:w.tick,civilization:p,briefing}
+ }
  return {issueInvite,revoke,command,advanceAdmittedSlot,inspect,player,close:()=>db.close()};
  }catch(e){db.close();throw e}
 }
