@@ -11,6 +11,10 @@ data authority.
 - `domain.mjs` supplies tenant/facility validation, server-side price math,
   overlap-aware capacity admission, idempotent reservation creation and a
   fail-closed actor authorization contract.
+- `store.mjs` adds a private SQLite persistence boundary with schema versioning,
+  full durability settings, an immediate write transaction around capacity
+  admission, tenant/facility-scoped reads and append-only operational audit
+  events. Customer identity remains an opaque reference in this stage.
 - `buyer-discovery.mjs` converts explicit public-source evidence into held
   Systemia review candidates. It does not crawl, contact or enroll prospects.
 - `registry/skyops-prospect-evidence.v1.json` preserves the first four public
@@ -21,9 +25,9 @@ data authority.
 
 ## Production gates still held
 
-1. Durable tenant-scoped persistence and migrations.
-2. Authenticated owner, manager and employee access matrix.
-3. Transactional capacity locking around public booking.
+1. Versioned migration runner beyond the initial schema and backup/restore proof.
+2. Authenticated owner, manager and employee identity provider integration.
+3. HTTP booking boundary plus multi-process contention and failure-injection proof.
 4. Stripe checkout, verified webhooks, refunds and receipts.
 5. Twilio consent, delivery, STOP/HELP and failure handling.
 6. Two consecutive phone-based end-to-end acceptance runs.
