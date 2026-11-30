@@ -54,11 +54,35 @@ function livingWorldCore(){
      if(!Object.values(w.tiles).some(n=>n.owner===actor&&distance(n.q-t.q,n.r-t.r)===1))fail('not_adjacent');
      if(p.gold<3)fail('insufficient_gold');
      t.owner=actor;p.gold-=3;p.lastActionTick=w.tick;log.q=t.q;log.r=t.r;
+   }else if(command.type==='governor'){
+     if(!Object.hasOwn(w.players,actor))fail('not_joined');
+     if(!['manual','growth','reserve'].includes(command.mode))fail('invalid_governor');
+     if(command.mode==='manual'){
+       w.players[actor].governor={mode:'manual',until:w.tick};
+     }else{
+       if(!integer(command.duration,1,12))fail('invalid_governor_duration');
+       w.players[actor].governor={mode:command.mode,until:w.tick+command.duration};
+     }
+     log.mode=command.mode;log.until=w.players[actor].governor.until;
    }else if(command.type==='advance'){
      // This identity must be bound by a trusted server to an authorized operator,
      // never copied from an untrusted client request.
      if(actor!=='world-clock')fail('clock_authority_required');
+     // Delegation runs once at the close of the old tick, only if no human
+     // land claim occurred this tick. No conflict, war, transfer, or diplomacy.
+     const stewardship=[];
+     for(const id of Object.keys(w.players).sort()){
+       const p=w.players[id],g=p.governor;
+       if(!g||g.mode!=='growth'||g.until<=w.tick||p.lastActionTick===w.tick||p.gold<8)continue;
+       const owned=Object.values(w.tiles).filter(t=>t.owner===id);
+       const target=Object.values(w.tiles).filter(t=>claimable(t)&&owned.some(n=>distance(n.q-t.q,n.r-t.r)===1)).sort((a,b)=>(a.terrain==='plains'?0:1)-(b.terrain==='plains'?0:1)||a.q-b.q||a.r-b.r)[0];
+       if(!target)continue;
+       target.owner=id;p.gold-=3;p.lastActionTick=w.tick;
+       stewardship.push({civilization:p.name,q:target.q,r:target.r,action:'claim',cost:3});
+     }
      w.tick++;
+     for(const p of Object.values(w.players))if(p.governor&&p.governor.mode!=='manual'&&p.governor.until<=w.tick)p.governor={mode:'manual',until:w.tick};
+     log.stewardship=stewardship;
      for(const [id,p] of Object.entries(w.players)){
        const tiles=Object.values(w.tiles).filter(t=>t.owner===id);
        p.food+=tiles.length;p.gold+=1+tiles.filter(t=>t.terrain==='plains').length;
