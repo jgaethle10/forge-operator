@@ -10,6 +10,7 @@
     "registry/skyops-prospect-evidence.v1.json",
     "systemia/skyops/auth.mjs",
     "systemia/skyops/domain.mjs",
+    "systemia/skyops/http-service.mjs",
     "systemia/skyops/store.mjs",
     "systemia/skyops/buyer-discovery.mjs",
     "systemia/skyops/README.md"
@@ -17,7 +18,9 @@
   "proof_tests": [
     "tests/skyops-owned-core.test.mjs",
     "tests/skyops-store.test.mjs",
-    "tests/skyops-auth.test.mjs"
+    "tests/skyops-auth.test.mjs",
+    "tests/skyops-http-service.test.mjs",
+    "tests/skyops-contention.test.mjs"
   ],
   "policy": {
     "new_scheduler_authorized": false,
