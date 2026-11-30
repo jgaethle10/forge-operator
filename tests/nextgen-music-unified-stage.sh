@@ -26,12 +26,23 @@ python3 - "$BASE" <<'PY'
 import json,sys,pathlib
 p=pathlib.Path(sys.argv[1])/"systemia/core/resident-services.json"
 c=json.loads(p.read_text())
-c["services"]=[x for x in c["services"] if x.get("service_key")!="kaidance-music-nextgen-review"]
-assert len(c["services"])==31
-for i in range(4):
-    fixture=dict(c["services"][i])
+services=[x for x in c["services"] if x.get("service_key")!="kaidance-music-nextgen-review"]
+# GitHub pull_request checks out a synthetic merge commit, not necessarily the
+# music branch's 32-service tree. Fixture size must not rely on merge-base.
+assert any(x.get("service_key")=="kaidance-company-heartbeat" for x in services)
+assert len(services)>=1
+if len(services)>35:
+    services=services[:35]
+existing={x.get("service_key") for x in services}
+i=0
+while len(services)<35:
+    fixture=dict(services[i % len(services)])
     fixture["service_key"]=f"synthetic-ci-service-{i}"
-    c["services"].append(fixture)
+    assert fixture["service_key"] not in existing
+    existing.add(fixture["service_key"])
+    services.append(fixture)
+    i+=1
+c["services"]=services
 assert len(c["services"])==35
 p.write_text(json.dumps(c,indent=2)+"\n")
 PY
