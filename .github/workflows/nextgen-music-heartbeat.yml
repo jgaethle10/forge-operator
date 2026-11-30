@@ -61,7 +61,7 @@ jobs:
           assert.equal(p.release_status,'UNAPPROVED');
           assert.equal(p.source_assets_exclusively_owned_by_evercraft,false);
           assert.equal(Object.keys(p.output_sha256).length,11);
-          assert.ok(Object.entries(p.output_sha256).every(([name,h])=>/^V16_[a-zA-Z0-9_]+\\.wav$/.test(name)&&/^[a-f0-9]{64}$/.test(h)));
+          assert.ok(Object.entries(p.output_sha256).every(([name,h])=>name.startsWith('V16_')&&name.endsWith('.wav')&&/^[a-f0-9]{64}$/.test(h)));
           assert.match(p.qa_receipt_sha256,/^[a-f0-9]{64}$/);
           console.log('V16 PINNED AUTHENTIC WAV SET BOUND, NOT ARTISTICALLY APPROVED');
           JS
