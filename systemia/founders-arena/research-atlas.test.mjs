@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createWorld,createEarthWorld,apply,publicSnapshot} from './living-world-core.mjs';
+import {createWorld,createEarthWorld,createReliefWorld,apply,publicSnapshot} from './living-world-core.mjs';
 import {readFileSync} from 'node:fs';
 const read=p=>readFileSync(new URL(p,import.meta.url),'utf8');
 const atlas=JSON.parse(read('./research-atlas.v1.json'));
@@ -53,4 +53,24 @@ test('Earth coastline samples remain stable between seeds and permit geographic 
  assert.throws(()=>cmd(n,'p1','survey'),/fixed_earth_geography/);
  assert.equal(publicSnapshot(n).geography.id,'earth-coastline-v1');
  assert.equal(Object.keys(createWorld().tiles).length,61);assert.equal(createWorld().geography,undefined);
+});
+
+test('relief sensitivity exposes shallow synthetic shelves, not deep ocean, and preserves cell identities',()=>{
+ const base=createEarthWorld(atlas),tiles=Object.values(base.tiles);
+ const shelf=tiles.find(t=>t.terrain==='water'),deep=tiles.find(t=>t.terrain==='water'&&t!==shelf),coast=tiles.find(t=>t.terrain!=='water');
+ const samples=tiles.map(t=>({q:t.q,r:t.r,lon:t.lon,lat:t.lat,elevationM:t===shelf?-80:t===deep?-200:t===coast?40:t.terrain==='water'?-4000:400}));
+ const fixture={schema:'evercraft.founders-arena.relief-samples.v1',evidence:'synthetic_fixture',samples};
+ const modern=createReliefWorld(atlas,fixture,0),low=createReliefWorld(atlas,fixture,-130),high=createReliefWorld(atlas,fixture,100);
+ const k=t=>t.q+','+t.r;
+ assert.equal(modern.tiles[k(shelf)].terrain,'water');
+ assert.notEqual(low.tiles[k(shelf)].terrain,'water');
+ assert.equal(low.tiles[k(deep)].terrain,'water');
+ assert.equal(high.tiles[k(coast)].terrain,'water');
+ assert.ok(Object.keys(low.tiles).every(k=>low.tiles[k].cellId===modern.tiles[k].cellId));
+ const n=apply(low,{type:'join',name:'Shelf settlement',q:shelf.q,r:shelf.r,expectedRevision:0},'p1');
+ assert.equal(n.tiles[k(shelf)].owner,'p1');
+ assert.equal(publicSnapshot(n).geography.historicalReconstruction,false);
+ assert.equal(base.tiles[k(shelf)].terrain,'water');
+ assert.throws(()=>createReliefWorld(atlas,fixture,-151),/invalid_sea_level/);
+ for(const bad of [{...fixture,samples:samples.slice(1)},{...fixture,samples:[samples[0],...samples.slice(0,-1)]},{...fixture,evidence:'candidate_etopo2022'},{...fixture,evidence:'owner_reviewed_etopo2022'},{...fixture,samples:[{...samples[0],elevationM:NaN},...samples.slice(1)]}])assert.throws(()=>createReliefWorld(atlas,bad,0));
 });
