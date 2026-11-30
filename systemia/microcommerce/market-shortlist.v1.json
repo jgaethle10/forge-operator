@@ -1,0 +1,123 @@
+{
+  "schema": "evercraft.microcommerce.market-shortlist.v1",
+  "candidates": [
+    {
+      "key": "doba-20qt-6pack",
+      "lane": "dropship",
+      "url": "https://www.doba.com/product/PQFaVWryZYvD/dropshipping-20-qt-plastic-storage-bins-with-lids-stackable-storage-containers-totes-6-pack.html",
+      "observation": "Listed six-pack, 20-quart stackable storage bins; provider advertises US fulfillment. Advertised margin is not independently verified.",
+      "observed_on": "2026-11-29",
+      "state": "research_candidate",
+      "account_eligibility": null,
+      "actual_cost_cents": null,
+      "actual_margin_cents": null,
+      "spend_authorized": false,
+      "publication_authorized": false
+    },
+    {
+      "key": "doba-26qt-4pack",
+      "lane": "dropship",
+      "url": "https://www.doba.com/product/cEeMbAByTPqD/dropshipping-26-qt-plastic-storage-bins-with-sealed-lids-clear-gasket-box-airtight-containers-4pk.html",
+      "observation": "Listed four-pack clear storage totes; exact current landed cost and channel rights unknown.",
+      "observed_on": "2026-11-29",
+      "state": "research_candidate",
+      "account_eligibility": null,
+      "actual_cost_cents": null,
+      "actual_margin_cents": null,
+      "spend_authorized": false,
+      "publication_authorized": false
+    },
+    {
+      "key": "doba-30qt-6pack",
+      "lane": "dropship",
+      "url": "https://www.doba.com/product/yiQhvFrbzPqN/dropshipping-30-qt-plastic-storage-bins-with-sealed-lids-clear-gasket-box-airtight-containers-6pk.html",
+      "observation": "Listed 30-quart six-pack; shipping and return economics unverified.",
+      "observed_on": "2026-11-29",
+      "state": "research_candidate",
+      "account_eligibility": null,
+      "actual_cost_cents": null,
+      "actual_margin_cents": null,
+      "spend_authorized": false,
+      "publication_authorized": false
+    },
+    {
+      "key": "doba-46qt-4pack",
+      "lane": "dropship",
+      "url": "https://www.doba.com/product/YrCevFWoaoDd/dropshipping-46-qt-plastic-storage-bins-with-sealed-lids-clear-gasket-box-airtight-containers-4pk.html",
+      "observation": "Listed 46-quart four-pack; bulky return exposure needs quote.",
+      "observed_on": "2026-11-29",
+      "state": "research_candidate",
+      "account_eligibility": null,
+      "actual_cost_cents": null,
+      "actual_margin_cents": null,
+      "spend_authorized": false,
+      "publication_authorized": false
+    },
+    {
+      "key": "doba-clear-4pack",
+      "lane": "dropship",
+      "url": "https://www.doba.com/product/zdQwqVgSfYve/dropshipping-clear-plastic-storage-organizer-bins-4-pack-pantry-food-storage-bins-with-handle-for-kitchenrefrigerator-freezercabinet-organization-and-storage.html",
+      "observation": "Listed compact four-pack organizer bins; avoid food-contact claims without evidence.",
+      "observed_on": "2026-11-29",
+      "state": "research_candidate",
+      "account_eligibility": null,
+      "actual_cost_cents": null,
+      "actual_margin_cents": null,
+      "spend_authorized": false,
+      "publication_authorized": false
+    },
+    {
+      "key": "printify-pop-up",
+      "lane": "print-on-demand",
+      "url": "https://help.printify.com/hc/en-us/articles/12051129478417-What-is-Printify-Pop-Up-Store",
+      "observation": "Customer-funded fulfillment program; seller status, actual enrollment and quote remain unknown.",
+      "observed_on": "2026-11-29",
+      "state": "research_candidate",
+      "account_eligibility": null,
+      "actual_cost_cents": null,
+      "actual_margin_cents": null,
+      "spend_authorized": false,
+      "publication_authorized": false
+    },
+    {
+      "key": "printful-quick-stores",
+      "lane": "print-on-demand",
+      "url": "https://help.printful.com/hc/en-us/articles/50265775755281-How-do-Quick-Stores-payments-work",
+      "observation": "Provider payment and payout model; identity verification required.",
+      "observed_on": "2026-11-29",
+      "state": "research_candidate",
+      "account_eligibility": null,
+      "actual_cost_cents": null,
+      "actual_margin_cents": null,
+      "spend_authorized": false,
+      "publication_authorized": false
+    },
+    {
+      "key": "tiktok-affiliate-eligibility",
+      "lane": "affiliate",
+      "url": "https://seller-us.tiktok.com/university/essay?knowledge_id=6939143037667118&lang=en",
+      "observation": "Creator-specific eligibility and identity checks.",
+      "observed_on": "2026-11-29",
+      "state": "research_candidate",
+      "account_eligibility": null,
+      "actual_cost_cents": null,
+      "actual_margin_cents": null,
+      "spend_authorized": false,
+      "publication_authorized": false
+    },
+    {
+      "key": "tiktok-ai-policy",
+      "lane": "affiliate",
+      "url": "https://seller-us.tiktok.com/university/essay?knowledge_id=491489038501663&lang=en",
+      "observation": "AI labeling and content restrictions apply.",
+      "observed_on": "2026-11-29",
+      "state": "research_candidate",
+      "account_eligibility": null,
+      "actual_cost_cents": null,
+      "actual_margin_cents": null,
+      "spend_authorized": false,
+      "publication_authorized": false
+    }
+  ],
+  "limitations": "Five product URLs share the same marketplace; this is not five independent suppliers. Subscription, cash timing, reseller rights, stock, tracking, claims, fees and returns require independent account-level qualification. No account, purchase, outreach or revenue."
+}
