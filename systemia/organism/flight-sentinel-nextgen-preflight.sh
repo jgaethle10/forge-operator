@@ -132,7 +132,8 @@ node --test tests/kaidance-flight-sentinel-continuity.test.mjs \
             tests/kaidance-company-heartbeat.test.mjs \
             tests/kaidance-rd-continuity.test.mjs \
             tests/aiw-evidence-watch.test.mjs \
-            tests/kaidance-gems-research-continuity.test.mjs
+            tests/kaidance-gems-research-continuity.test.mjs \
+            tests/flight-sentinel-unified-source-proof.test.mjs
 echo "=== SOURCE REGISTRY OBSERVATION ==="
 node --input-type=module - "$SOURCE" <<'JS'
 import {inspectFlightSentinelContinuity} from './systemia/organism/kaidance-flight-sentinel-continuity.mjs';
@@ -150,6 +151,16 @@ console.log("PRIVATE_SYSTEMIA_ADMISSION=UNVERIFIED");
 console.log("SOURCE_CHECK_IS_NOT_RESEARCH_EXECUTION=TRUE");
 JS
 )
+echo "=== INDEPENDENT SYNTHETIC RESEARCH TESTS ==="
+(
+  cd "$SOURCE/research/flight-sentinel/v0_6"
+  python3 -m unittest -q test_recovery_reference
+  cd "$SOURCE/research/flight-sentinel/infrastructure_guardian/v0_1"
+  python3 -m unittest -q test_infrastructure
+  cd "$SOURCE/research/flight-sentinel/infrastructure_guardian/v0_2"
+  python3 -m unittest -q test_dependency_lab
+)
+echo "SYNTHETIC_RESEARCH_REGRESSIONS=PASS"
 echo "NEXTGEN_PREFLIGHT=PASS"
 echo "LIVE_DEPLOYMENT=NOT_PERFORMED"
 echo "PRODUCTION_MODIFIED=FALSE"
