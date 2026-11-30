@@ -138,7 +138,7 @@ echo "=== SOURCE REGISTRY OBSERVATION ==="
 node --input-type=module - "$SOURCE" <<'JS'
 import {inspectFlightSentinelContinuity} from './systemia/organism/kaidance-flight-sentinel-continuity.mjs';
 const report=inspectFlightSentinelContinuity({root:process.argv[2]});
-const known=new Set(['source_not_in_checkout','source_present_not_runtime_verified']);
+const known=new Set(['source_present_not_runtime_verified']);
 if(report.tracked_projects!==2 || report.review_candidates?.length!==2 ||
   !report.projects.every(p=>known.has(p.source_status)) ||
   report.systemia_mission_admission_verified!==false ||
