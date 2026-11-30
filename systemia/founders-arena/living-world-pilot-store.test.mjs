@@ -100,3 +100,18 @@ test('Earth save persists selected geography and cannot open as a fictional scen
  assert.deepEqual(a.inspect(),saved);assert.equal(a.player(p.token).civilization.q,-19);
  assert.equal(a.advanceAdmittedSlot(100).duplicate,true);
 });
+
+test('authenticated district placements survive restart and bind idempotent receipts to plot',t=>{
+ const path=fixture(t);let s=openPilot(path,{scenario:'earth'});
+ t.after(()=>s?.close());
+ const p=s.issueInvite();
+ const cmd=(id,type,params={})=>s.command(p.token,id,{...params,type,expectedRevision:s.inspect().revision});
+ cmd('join','join',{name:'Cascadia',q:-19,r:5});cmd('charter','civic_charter');
+ for(let i=0;i<5;i++)s.advanceAdmittedSlot(100+i);
+ const build={type:'build',facility:'housing',q:-19,r:5,plot:8,expectedRevision:s.inspect().revision};
+ s.command(p.token,'house',build);const saved=s.inspect();s.close();s=null;
+ s=openPilot(path,{scenario:'earth'});assert.deepEqual(s.inspect(),saved);
+ assert.equal(s.command(p.token,'house',build).duplicate,true);
+ assert.throws(()=>s.command(p.token,'house',{...build,plot:7}),/request_id_conflict/);
+ assert.equal(s.inspect().tiles.find(t=>t.q===-19&&t.r===5).district.find(a=>a.kind==='housing').plot,8);
+});
