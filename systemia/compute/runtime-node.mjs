@@ -11,6 +11,7 @@ import { KaidanceRuntime, startKaidanceHealthService } from '../collider/runtime
 import { createNodeAttestation } from './device-identity.mjs';
 import { COMPLETION_WORKLOAD, validCompletionNonce, signContentHashCompletion } from './signed-content-hash-completion.mjs';
 import { SystemiaCoreResidentSupervisor } from '../core/resident-supervisor.mjs';
+import {planOwnedCompanyHeartbeat} from './kaidance-company-resident-admission.mjs';
 import { resolveLeilandCoreBindings } from '../leiland/core-admission.mjs';
 import { runRegisteredAssignment } from '../saban/registered-worker.mjs';
 import { startChumPublicOrigin } from '../chum/public-origin-runtime.mjs';
@@ -2840,6 +2841,10 @@ export async function startEvercraftComputeNode({
           }
 
           const workspaceRoot = path.join(stateRoot, 'workspace');
+          const companyHeartbeat = planOwnedCompanyHeartbeat({
+            enabled: body.input?.company_heartbeat_enabled === true,
+            workspaceRoot,
+          });
           const legacyOut = path.join(workspaceRoot, 'legacy-rescue-watch');
           const portfolioSentinelOut = path.join(workspaceRoot, 'portfolio-sentinel');
           const node001Field = path.join(workspaceRoot, 'node001-field', 'evernode-one');
@@ -2860,6 +2865,14 @@ export async function startEvercraftComputeNode({
           const publisherLedger = path.join(workspaceRoot, 'mission-publisher', 'ledger.json');
           const missionSourcesConfig = path.join(workspaceRoot, 'mission-sources.json');
           fs.mkdirSync(workspaceRoot, { recursive: true, mode: 0o750 });
+          if (companyHeartbeat.enabled) {
+            // Owned source-receipt directory, never a public mission vault.
+            const outputDir=companyHeartbeat.out_dir;
+            fs.mkdirSync(outputDir,{recursive:true,mode:0o700});
+            const directory=fs.lstatSync(outputDir);
+            if(!directory.isDirectory()||directory.isSymbolicLink()||(directory.mode&0o077))
+              return send(res,422,{error:'company_heartbeat_private_directory_required'});
+          }
           atomicJson(missionSourcesConfig, {
             schema: 'evercraft.kaidance.mission-fabric-config.v1',
             sources: [
@@ -2911,6 +2924,7 @@ export async function startEvercraftComputeNode({
                 required: false,
                 stale_after_seconds: 900,
               },
+              ...companyHeartbeat.mission_sources,
             ],
           });
 
@@ -2995,6 +3009,7 @@ export async function startEvercraftComputeNode({
             SYSTEMIA_YARD_STATE_DIR: yardStateDir,
             KAIDANCE_DEPLOYMENT_ID: kaidanceDeploymentId,
             SYSTEMIA_WORKSPACE_ROOT: workspaceRoot,
+            ...companyHeartbeat.service_env,
             SYSTEMIA_LEGACY_RESCUE_SIGNALS_FILE: path.join(
               workspaceRoot,
               'legacy-rescue-watch',
