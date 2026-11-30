@@ -162,10 +162,21 @@ try {
   assert.equal(core.discovery.selected_node_id, 'core-compute-proof-node');
   assert.ok(core.discovery.receipt_hash);
 
-  await sleep(800);
+  // Core starts optional residents asynchronously. Avoid an arbitrary 800ms
+  // startup race: observe the actual Yard route until healthy, with a hard
+  // deadline. A persistently unhealthy supervisor must still fail this proof.
+  let route = null;
+  const healthDeadline = Date.now() + 15_000;
+  do {
+    route = await yard.verifyRoute('systemia-core-supervisor-proof');
+    if (route.ok === true && route.state === 'healthy' &&
+        route.health?.running === true) break;
+    if (Date.now() >= healthDeadline) break;
+    await sleep(250);
+  } while (true);
 
-  const route = await yard.verifyRoute('systemia-core-supervisor-proof');
-  assert.equal(route.ok, true);
+  assert.equal(route.ok, true,
+    `Systemia Core route not healthy before deadline: ${route?.state || 'unknown'}`);
   assert.equal(route.state, 'healthy');
   assert.equal(route.health.running, true);
   assert.equal(route.health.service_count, expectedCoreServiceCount);
