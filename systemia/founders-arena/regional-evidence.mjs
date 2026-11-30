@@ -14,6 +14,8 @@ export async function loadRegionalEvidence(dir,{home=process.env.HOME,uid=proces
  const grid=parseRegional(new TextDecoder('utf-8',{fatal:true}).decode(raw));
  const candidate=JSON.parse(await bounded('candidate.json',MAX_BYTES)),receipt=JSON.parse(await bounded('receipt.json',8192));
  if(JSON.stringify(candidate)!==JSON.stringify({...grid,sourceSha256:sha})||receipt.sha256!==sha||receipt.bytes!==raw.length||receipt.sourceUrl!==SOURCE_URL||receipt.httpStatus!==200||receipt.samples!==3731||receipt.reviewed!==false||receipt.status!=='candidate_preview_created')throw Error('regional_evidence_mismatch');
- const html=regionalPreview(grid,sha).replace('<main><small>','<main><p><a href="/" style="color:#bfe8ff">Return to civilization</a></p><small>');
+ const html=regionalPreview(grid,sha)
+ .replace('<main><small>','<main><p><a href="/" style="color:#bfe8ff">Return to civilization</a> · <a id="gameCell" href="/" style="color:#bfe8ff">Inspect selected region on strategy map</a></p><small>Selected NOAA sample maps to the nearest coarse strategy cell; it is not a buildable local parcel.</small><small>')
+ .replace("const r=Math.floor(selected/g.cols),c=selected%g.cols;$('detail').textContent=", "const r=Math.floor(selected/g.cols),c=selected%g.cols;$('gameCell').href='/#geo='+encodeURIComponent((g.lat0+r*g.step)+','+(g.lon0+c*g.step));$('detail').textContent=");
  return {html,summary:{status:'candidate_readonly',samples:3731,sourceSha256:sha,gameplayTerrain:false,renderer:'cpu_canvas'}};
 }
