@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'systemia/compute/local-organism.mjs'
+      - 'systemia/compute/medical-core-bindings*.mjs'
       - 'systemia/compute/runtime-node.mjs'
       - 'systemia/compute/node-seed.mjs'
       - 'systemia/evercraft-web/browser-worker/native-runtime.mjs'
@@ -28,6 +29,7 @@ on:
       - main
     paths:
       - 'systemia/compute/local-organism.mjs'
+      - 'systemia/compute/medical-core-bindings*.mjs'
       - 'systemia/compute/node-seed.mjs'
       - 'systemia/evercraft-web/browser-worker/native-runtime.mjs'
       - 'systemia/compute/local-organism-health-watch.mjs'
@@ -58,6 +60,8 @@ jobs:
         run: node --test systemia/raven/seal-inference-key.test.mjs
       - name: Prove deferred browser startup cannot outlive node or lease
         run: node --test systemia/compute/browser-start-shutdown.test.mjs
+      - name: Prove owner-private Medical Discovery Core admission
+        run: node --test systemia/compute/medical-core-bindings.test.mjs systemia/organism/kaidance-medical-nextgen-cycle.test.mjs
       - name: Prove current-stack local organism and restart continuity
         run: node systemia/compute/local-organism.proof.mjs
       - name: Prove local-organism self-healing health watch
