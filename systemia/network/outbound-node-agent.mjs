@@ -163,6 +163,7 @@ export async function startOutboundNodeAgent({
   localAllocatorToken,
   pollBackoffMs = 100,
   capacityRefreshEveryPoll = true,
+  registrationTimeoutMs = 6_000,
 } = {}) {
   const broker = assertBrokerUrl(brokerUrl);
   const localEndpoint = String(localCapacityEndpoint || '').replace(/\/$/, '');
@@ -194,6 +195,7 @@ export async function startOutboundNodeAgent({
     method = 'GET',
     body,
     injectAllocatorAuth = false,
+    signal,
   } = {}) {
     const headers = {};
     if (injectAllocatorAuth) {
@@ -203,11 +205,16 @@ export async function startOutboundNodeAgent({
       method,
       body,
       headers,
+      signal,
     });
   }
 
   async function register() {
-    const capacityResponse = await localRequest('/v1/capacity');
+    // A bounded handshake prevents the first failed broker fetch from
+    // indefinitely starving the keeper's real callback retry timer.
+    const deadline = AbortSignal.timeout(Math.max(1_000,
+      Math.min(60_000, Number(registrationTimeoutMs) || 6_000)));
+    const capacityResponse = await localRequest('/v1/capacity', { signal: deadline });
     if (!capacityResponse.ok) {
       throw new Error(`local_capacity_failed:${capacityResponse.status}`);
     }
@@ -224,6 +231,7 @@ export async function startOutboundNodeAgent({
         node_id: nodeId,
         device_fingerprint: deviceFingerprint,
       },
+      signal: deadline,
     });
     if (!challenge.ok) {
       throw new Error(`remote_challenge_failed:${challenge.status}`);
@@ -233,6 +241,7 @@ export async function startOutboundNodeAgent({
       method: 'POST',
       body: { nonce: challenge.body.nonce },
       injectAllocatorAuth: true,
+      signal: deadline,
     });
     if (!attested.ok) {
       throw new Error(`local_attestation_failed:${attested.status}`);
@@ -245,6 +254,7 @@ export async function startOutboundNodeAgent({
         attestation: attested.body.attestation,
         capacity,
       },
+      signal: deadline,
     });
     if (!registration.ok) {
       throw new Error(`remote_registration_failed:${registration.status}`);
