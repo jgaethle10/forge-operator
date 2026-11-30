@@ -17,6 +17,7 @@ import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs
 import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
 import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
+import {runInternalOpsContinuity} from '../internal-ops/decision-lab/continuity.mjs';
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
 import {runSAMEventScout} from '../events/event-opportunity-us-sam-runner.mjs';
 import {runRegionalEventReview} from '../events/event-opportunity-regional-review-runner.mjs';
@@ -325,7 +326,7 @@ export function runCompanyHeartbeat({
  root=sourceRoot,outDir=path.join(sourceRoot,'artifacts/kaidance-company-heartbeat'),
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
- spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,rdContinuityEnabled=false
+ spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,rdContinuityEnabled=false,internalOpsEnabled=false,internalOpsAI=false
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -410,6 +411,7 @@ export function runCompanyHeartbeat({
  // Research stays on the existing company tick; an issue reference is never a
  // Passport lease, authenticated private evidence export or real GEMS result.
  const gemsResearch=reviewGemsResearchSource({root:repo,now});
+ const internalOps=runInternalOpsContinuity({enabled:internalOpsEnabled,allowAI:internalOpsAI,root:repo,outDir:out,now,spawn});
  const scout=eventScoutReview(out,now);
  const usScout=usSAMScoutReview(out,now);
  const regionalScout=regionalEventReview(out,now);
@@ -420,7 +422,7 @@ export function runCompanyHeartbeat({
    external_work_performed:false,source_regions:['United Kingdom','United States'],
    any_buyer_contact:false,any_sponsor_commitment:false};
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
-  research_continuity:researchContinuity,gems_research:gemsResearch,
+  research_continuity:researchContinuity,gems_research:gemsResearch,internal_ops:internalOps,
   global_opportunities:global,network_development:network,
   learning_community:learningSummary,aircore_development:aircoreSummary};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
@@ -472,6 +474,7 @@ export function runCompanyHeartbeat({
     partner_contact_authorized:false,authority:'systemia_operator_review_required'
    })),
    ...gemsResearch.review_candidates,
+   ...(internalOps.state==='held'||internalOps.simulator_status==='held'?[{work_key:'internal-ops:continuity-proof',lane_key:null,priority:2,action:'review_internal_ops_source_or_private_memory_hold',authority:'systemia_operator_review_required',execution_authorized:false}]:[]),
    ...report.company_portfolio.products_not_yet_named.slice(0,12).map(key=>({
     work_key:'product:'+key+':adapter-admission',lane_key:null,priority:3,
     action:'bind_existing_systemia_capability_or_admit_bounded_new_adapter',authority:'source_review_required'
@@ -540,7 +543,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,
-    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
+    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
+    internalOpsEnabled:process.env.GITHUB_ACTIONS!=='true'&&process.env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED==='true',
+    internalOpsAI:process.env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_LOCAL_AI==='true'});
   // The same company heartbeat owns Leiland + visual art-direction review.
   // This is not another scheduler or a remote code-generation worker.
   let creative={status:'held',reviewed_this_tick:0};
