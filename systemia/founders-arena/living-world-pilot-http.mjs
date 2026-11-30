@@ -3,8 +3,8 @@
 import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 const MAX_BODY=4096;
-const errors=new Set(['invalid_governor','invalid_governor_duration','invalid_token','unauthorized','invalid_request_id','player_command_denied','request_id_conflict','revision_conflict','already_joined','world_capacity','invalid_name','name_taken','frontier_full','not_joined','action_already_used','invalid_coordinates','tile_unavailable','not_adjacent','insufficient_gold','pilot_revision_limit']);
-const conflicts=new Set(['request_id_conflict','revision_conflict','already_joined','name_taken','tile_unavailable','action_already_used','frontier_full','world_capacity','pilot_revision_limit']);
+const errors=new Set(['invalid_offer','offer_capacity','insufficient_goods','offer_unavailable','offer_authority_required','self_trade_denied','resource_capacity','invalid_governor','invalid_governor_duration','invalid_token','unauthorized','invalid_request_id','player_command_denied','request_id_conflict','revision_conflict','already_joined','world_capacity','invalid_name','name_taken','frontier_full','not_joined','action_already_used','invalid_coordinates','tile_unavailable','not_adjacent','insufficient_gold','pilot_revision_limit']);
+const conflicts=new Set(['offer_unavailable','resource_capacity','offer_capacity','request_id_conflict','revision_conflict','already_joined','name_taken','tile_unavailable','action_already_used','frontier_full','world_capacity','pilot_revision_limit']);
 function send(res,status,obj){res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','cross-origin-resource-policy':'same-origin'});res.end(JSON.stringify(obj))}
 async function body(req){
  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))throw Error('content_type');
