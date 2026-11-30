@@ -94,6 +94,33 @@ done
 node "$LAB/source-proof.mjs"
 node --test "$LAB/continuity.test.mjs"
 node --test tests/kaidance-company-heartbeat.test.mjs
+echo "=== INTEGRATED COMPANY TICK PROOF (ISOLATED STATE, AI OFF) ==="
+node --input-type=module -e "$(cat <<'JS'
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {runCompanyHeartbeat} from './systemia/organism/kaidance-company-heartbeat-runner.mjs';
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'internal-ops-unified-proof-'));
+try{
+ const outDir=path.join(dir,'kaidance-company-heartbeat');
+ const at=new Date('2026-11-29T20:00:00Z');
+ const opts={root:process.cwd(),outDir,now:at,internalOpsEnabled:true,internalOpsAI:false};
+ const one=runCompanyHeartbeat(opts);
+ assert.equal(one.report.internal_ops.state,'reconciled');
+ assert.equal(one.report.internal_ops.simulator_status,'passed');
+ assert.equal(one.report.internal_ops.ai_status,'not_admitted');
+ assert.equal(one.report.internal_ops.memory_records,1);
+ assert.equal(runCompanyHeartbeat(opts).duplicate,true);
+ const two=runCompanyHeartbeat({...opts,now:new Date(+at+300000)});
+ assert.equal(two.report.internal_ops.memory_records,2);
+ assert.equal(two.report.internal_ops.simulator_proof_this_tick,false);
+ const memory=JSON.parse(fs.readFileSync(path.join(outDir,'internal-ops','memory.json'),'utf8'));
+ assert.equal(memory.history.length,2);
+ console.log('UNIFIED_COMPANY_TICK_INTEGRATION=PASS');
+}finally{fs.rmSync(dir,{recursive:true,force:true});}
+JS
+)"
 git add -- "$LAB"/{index.html,source-proof.mjs,local-review.mjs,continuity.mjs,core-bindings.mjs,continuity.test.mjs} \
   systemia/compute/local-organism.mjs systemia/compute/runtime-node.mjs systemia/organism/kaidance-company-heartbeat-runner.mjs
 git diff --cached --check
