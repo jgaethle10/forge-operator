@@ -38,3 +38,13 @@ Required before enabling any new autonomous code-building adapter:
 - Product onboarding should include **unpublished research and internal projects**, not just the public 69-product index. The current coverage count is explicitly a **partial company inventory**, not proof all Evercraft work is connected.
 
 Target: a heartbeat that knows what changed, which job moved, what actually shipped and what needs a next bounded action, without an ungoverned five-minute churn machine.
+
+## NextGen integration checkpoint, November 29, 2026
+
+This is a **current-main successor to draft PR #2580**, preserving newer Creative, Events, GEMS, Earth Pulse, Learning, Medical and other existing Kaidance lanes. The old PR conflicts with contemporary main and must not be deployed as the system supervisor. The independent Kennedy evidence producer is still on draft PR #2582 atop the open KSS PR #2312, itself based on Site Planner PR #2281.
+
+- Current heartbeat source can accept an optional private `SYSTEMIA_KENNEDY_QUALITY_RECEIPT_FILE` on the **existing** 300-second `kaidance-company-heartbeat` service. Missing, stale, tampered or rights-unclear evidence is HOLD, never completed engineering. The input is a **review-only** proof and does not create Saban leases or code writers.
+- The current World Bank procurement adapter adds a public-EV keyword-to-`aliev` mapping. This is **public research only**. The AliEV/RIVET legal hold and any disputed customer/source/partner data remain inaccessible; no authorization for partner contact, bids or live EV product deployment.
+- An isolated NextGen stage verifies the branch and Kennedy's pinned private source proof, then writes private synthetic evidence. **Do not install draft PRs into the running supervisor, overwrite service environment, or start a second cron/scheduler.**
+- Actual resident deployment requires current-main CI, reviewed/merged source, authentic owned deployment receipt, a private 0600 Kennedy producer handoff with source identity, two time-separated heartbeat cycles, mission-publisher acknowledgment, and signed Systemia review for any development workers. Production or live customer plans remain blocked pending distinct rights, identity, licensing, quality and payments approvals.
+- Global opportunity discovery still covers one bounded official World Bank API adapter; further official country/sector sources and private buyer intake require independently verified adapters, consent-aware deduplication and queue-to-sale receipts. Do not equate broad catalog classification with universal worldwide coverage.
