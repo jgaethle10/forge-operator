@@ -27,7 +27,9 @@ for(const termination of ['node_shutdown','lease_release']){
       browserRuntimeFactory:async()=>{
         entered.resolve();
         await proceed.promise;
-        const runtime={instanceId:'synthetic-browser-fence',async health(){
+        const runtime={instanceId:'synthetic-browser-fence',async browse(){
+          throw Error('synthetic_fixture_browse_not_admitted');
+        },async health(){
           return {ok:true,instance_id:'synthetic-browser-fence'};
         }};
         adapter=await startBrowserPublicAdapter({runtime,host:'127.0.0.1',port:0});
@@ -61,7 +63,8 @@ for(const termination of ['node_shutdown','lease_release']){
     if(stopped)await stopped;
     assert.equal(closeCount,1);
     assert.ok(adapter?.url);
-    await assert.rejects(fetch(adapter.url+'/health',{signal:AbortSignal.timeout(2000)}));
+    await assert.rejects(fetch(adapter.url+'/health',{signal:AbortSignal.timeout(2000)}),
+      error=>error?.cause?.code==='ECONNREFUSED', 'listener must be closed, not merely slow');
     // The shutdown method is idempotent, including overlapping close calls.
     await Promise.all([seed.close(),seed.close()]);
     assert.equal(closeCount,1);
