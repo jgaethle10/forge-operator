@@ -9,7 +9,7 @@ if(!/microsoft/i.test(os.release()))throw Error('wsl_environment_required');
 function ticks(){
  const fields=fs.readFileSync('/proc/stat','utf8').split('\n')[0].trim().split(/\s+/).slice(1,9).map(Number);
  if(fields.length!==8||fields.some(x=>!Number.isFinite(x)||x<0))throw Error('guest_cpu_sample_invalid');
- return {idle:fields[3]+fields[4],total:fields.reduce((a,b)=>a+b,0)};
+ return {idle:fields[3],total:fields.reduce((a,b)=>a+b,0)};
 }
 const before=ticks();
 await sleep(1500);
