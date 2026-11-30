@@ -31,3 +31,17 @@ test('two independent HTTP clients, stale actions, restart and no clock exposure
  const own=await (await req('/api/player',{headers:{authorization:'Bearer '+a.token}})).json();assert.equal(own.civilization.name,'Alpha');
  assert.equal(store.advanceAdmittedSlot(7).duplicate,true);
 });
+
+test('terrain readiness and read-only preview share pilot origin without changing world state',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'terrain-http-')),store=openPilot(join(dir,'earth.db'),{scenario:'earth'});
+ const before=store.inspect();let server=await startLivingWorldPilot(store);
+ t.after(async()=>{await server.close();store.close();rmSync(dir,{recursive:true,force:true})});
+ assert.equal((await fetch(server.origin+'/terrain')).status,404);
+ assert.equal((await (await fetch(server.origin+'/api/readiness')).json()).regionalTerrain.status,'not_configured');
+ await server.close();server=await startLivingWorldPilot(store,{regionalEvidence:{html:'<!doctype html><p>Terrain fixture</p>',summary:{status:'candidate_readonly',gameplayTerrain:false,samples:3731}}});
+ const ready=await (await fetch(server.origin+'/api/readiness')).json();
+ assert.equal(ready.scenario,'earth-coastline-v1');assert.equal(ready.regionalTerrain.gameplayTerrain,false);
+ assert.match(await (await fetch(server.origin+'/terrain')).text(),/Terrain fixture/);
+ assert.equal((await fetch(server.origin+'/terrain',{method:'POST'})).status,404);
+ assert.deepEqual(store.inspect(),before);
+});
