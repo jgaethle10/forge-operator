@@ -34,3 +34,19 @@ test('restart, separate connection, duplicate tick and revocation',t=>{
  assert.throws(()=>b.player(p.token),/unauthorized/);
  assert.equal(b.inspect().civilizations.length,1);
 });
+
+test('delegation persists, duplicate slot does not act twice, revocation cancels authority',t=>{
+ const path=fixture(t);let a=openPilot(path);const p=a.issueInvite();
+ a.command(p.token,'join',{type:'join',name:'Alpha',expectedRevision:0});
+ for(let i=1;i<=4;i++)a.advanceAdmittedSlot(i);
+ a.command(p.token,'delegate',{type:'governor',mode:'growth',duration:12,expectedRevision:5});
+ a.close();a=openPilot(path);t.after(()=>a.close());
+ assert.equal(a.player(p.token).civilization.governor.mode,'growth');
+ a.advanceAdmittedSlot(5);const before=a.inspect();
+ assert.equal(before.tiles.filter(t=>t.owner==='Alpha').length,2);
+ assert.equal(a.advanceAdmittedSlot(5).duplicate,true);assert.deepEqual(a.inspect(),before);
+ assert.equal(a.revoke(p.actor),true);
+ a.advanceAdmittedSlot(6);
+ assert.equal(a.inspect().tiles.filter(t=>t.owner==='Alpha').length,2);
+ assert.throws(()=>a.player(p.token),/unauthorized/);
+});
