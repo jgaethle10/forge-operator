@@ -12,7 +12,7 @@ from collect_food_passport import ROOT, capture
 from build_food_passport import load, HEX
 
 def phrases(label):
-    """Only split top-level commas; retain nested ingredients and qualifiers."""
+    """Split top-level separators conservatively; preserve decimals and full labels."""
     if not isinstance(label,str) or not label.strip():
         return [],"missing"
     stack=[]
@@ -26,8 +26,18 @@ def phrases(label):
             if not stack or stack.pop()!=closing[c]:
                 return [],"unbalanced_delimiters"
         elif c=="," and not stack:
+            # Decimal commas such as 69,6% are not ingredient separators.
+            if i>0 and i+1<len(label) and label[i-1].isdigit() and label[i+1].isdigit():
+                continue
             if label[start:i].strip():
                 parts.append(label[start:i].strip())
+            start=i+1
+        elif c=="." and not stack and re.match(
+            r"\s*(?:Vitamin E\s*\(|Vitamins and Minerals\s*:|Contains\s+\d|May Contain\b)",
+            label[i+1:], re.I):
+            # Known label section boundaries, including missing whitespace.
+            if label[start:i+1].strip():
+                parts.append(label[start:i+1].strip())
             start=i+1
     if stack:
         return [],"unbalanced_delimiters"
@@ -36,7 +46,7 @@ def phrases(label):
     return parts,"parsed" if parts else "missing"
 
 def key(s):
-    return " ".join(s.casefold().split())
+    return " ".join(s.casefold().split()).rstrip(".").strip()
 
 def index(data):
     entries=defaultdict(list)
@@ -57,7 +67,7 @@ def index(data):
 
 HTML=r"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Ingredient Intelligence | Evercraft</title><style>
 :root{color-scheme:dark;--bg:#101b17;--panel:#192923;--line:#40534a;--gold:#e7c589;--muted:#b8c6ba}*{box-sizing:border-box}body{background:var(--bg);color:#f2f4ed;font:16px/1.55 system-ui,sans-serif;margin:0}main{max-width:1300px;margin:auto;padding:clamp(16px,3vw,44px)}h1{font:clamp(2.5rem,6vw,5rem)/1 Georgia,serif;margin:12px 0}h2{font:1.6rem Georgia,serif}p{color:var(--muted)}a,summary,.kicker{color:var(--gold)}.kicker{font-size:.76rem;text-transform:uppercase;letter-spacing:.14em}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:24px 0}.metric,section,aside{background:var(--panel);border:1px solid var(--line);padding:18px;border-radius:12px}.metric strong{display:block;color:var(--gold);font:2rem Georgia,serif}label{display:block;color:var(--muted)}input,button{font:inherit;background:var(--bg);color:#f2f4ed;border:1px solid #718979;border-radius:8px;padding:12px}input{width:100%;margin:8px 0 18px}button{cursor:pointer}button.item{display:block;text-align:left;width:100%;margin:7px 0;overflow-wrap:anywhere;border-color:var(--line)}button[aria-pressed=true]{border-color:var(--gold)}button:disabled{opacity:.5}.workspace{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:14px;align-items:start}aside{position:sticky;top:12px;max-height:90vh;overflow:auto}details{margin:14px 0;border-top:1px solid var(--line);padding-top:12px}summary{cursor:pointer}dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}dt{font-size:.8rem;color:var(--muted);margin-top:10px}.paging{display:flex;gap:10px;align-items:center;margin:12px 0}@media(max-width:800px){.workspace{grid-template-columns:1fr}aside{position:static;max-height:none}}
-</style></head><body><main><header><div class="kicker">Evercraft / American Food Transparency / research preview</div><h1>Ingredient Intelligence</h1><p>Explore phrases from USDA-reported ingredient labels and trace them back to product observations. This is a label-text index, not a chemical encyclopedia, exposure measurement or safety assessment. Nested ingredients remain intact; names are not resolved to chemical identities.</p><div class="metrics" id="metrics"></div><p id="nav"></p></header>
+</style></head><body><main><header><div class="kicker">Evercraft / American Food Transparency / research preview</div><h1>Ingredient Intelligence</h1><p>Explore phrases from USDA-reported ingredient labels and trace them back to product observations. This is a label-text index, not a chemical encyclopedia, exposure measurement or safety assessment. Nested ingredients and decimal commas remain intact; selected label section boundaries are separated. Parsing is heuristic, and names are not resolved to chemical identities.</p><div class="metrics" id="metrics"></div><p id="nav"></p></header>
 <label for="q">Search ingredient label phrases</label><input id="q" type="search" maxlength="200" placeholder="Try sugar, salt or wheat"><div class="workspace"><section><p id="count" aria-live="polite"></p><div class="paging"><button id="prev">Previous</button><span id="page"></span><button id="next">Next</button></div><div id="list"></div></section><aside id="detail"><h2>Label evidence</h2><p>Select a phrase.</p></aside></div><details><summary>Coverage and unresolved labels</summary><div id="review"></div></details><p>Counts describe only the captured sample, not prevalence in America's food supply. Missing matches never establish ingredient or allergen absence. Publication held.</p></main><script type="application/json" id="data"><!--PAYLOAD--></script>
 <script>
 "use strict";
@@ -84,6 +94,9 @@ def self_test():
     assert phrases("SUGAR, FLOUR (WHEAT, MALTED BARLEY), SALT")==(["SUGAR","FLOUR (WHEAT, MALTED BARLEY)","SALT"],"parsed")
     assert phrases("SUGAR, FLOUR (WHEAT")[1]=="unbalanced_delimiters"
     assert phrases(None)[1]=="missing"
+    assert phrases("Cereals 69,6% [WHEAT 47%, OATS 6,3%], whole MILK 0,8%, salt")[0]==["Cereals 69,6% [WHEAT 47%, OATS 6,3%]","whole MILK 0,8%","salt"]
+    assert phrases("Tripotassium Phosphate. Vitamin E (mixed tocopherols) Added to Preserve Freshness.Vitamins and Minerals: Calcium Carbonate, Iron")[0]==["Tripotassium Phosphate.","Vitamin E (mixed tocopherols) Added to Preserve Freshness.","Vitamins and Minerals: Calcium Carbonate","Iron"]
+    assert key("SALT.")==key("salt")
     with tempfile.TemporaryDirectory() as d:
         root=Path(d)
         raw=encoded({"totalHits":2,"foods":[{"fdcId":1,"dataType":"Branded","ingredients":"SALT, salt, FLOUR (WHEAT, MALTED BARLEY)"},{"fdcId":2,"dataType":"Branded","ingredients":"</script><script>bad()</script>, SALT"}]})
