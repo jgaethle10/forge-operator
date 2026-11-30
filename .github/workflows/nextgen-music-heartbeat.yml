@@ -5,6 +5,8 @@ on:
       - 'systemia/media-studio/nextgen-music-heartbeat.mjs'
       - 'systemia/media-studio/nextgen-music-heartbeat.workflow.json'
       - 'systemia/core/resident-services.json'
+      - 'systemia/media-studio/nextgen-music-stage.sh'
+      - 'systemia/media-studio/nextgen-music-v16-source-pins.json'
       - 'tests/nextgen-music-heartbeat.test.mjs'
       - '.github/workflows/nextgen-music-heartbeat.yml'
   workflow_dispatch:
@@ -49,5 +51,30 @@ jobs:
           assert.equal(set.size,services.services.length);
           console.log('REGISTERED AS OPTIONAL, NOT A SECOND HEARTBEAT');
           JS
+      - name: Pinned V16 manifest has custody and release holds
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const p=JSON.parse(fs.readFileSync('systemia/media-studio/nextgen-music-v16-source-pins.json'));
+          assert.equal(p.schema,'evercraft.music.nextgen.v16-source-pins.v1');
+          assert.equal(p.release_status,'UNAPPROVED');
+          assert.equal(p.source_assets_exclusively_owned_by_evercraft,false);
+          assert.equal(Object.keys(p.output_sha256).length,11);
+          assert.ok(Object.entries(p.output_sha256).every(([name,h])=>/^V16_[a-zA-Z0-9_]+\\.wav$/.test(name)&&/^[a-f0-9]{64}$/.test(h)));
+          assert.match(p.qa_receipt_sha256,/^[a-f0-9]{64}$/);
+          console.log('V16 PINNED AUTHENTIC WAV SET BOUND, NOT ARTISTICALLY APPROVED');
+          JS
+      - name: Fake audio ZIP must fail closed during NextGen staging
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('/tmp/fake-v16.zip','w') as z:z.writestr('V16_REGISTER_QA_RECEIPT.json','{}')
+          PY
+          if bash systemia/media-studio/nextgen-music-stage.sh --v16-zip /tmp/fake-v16.zip; then
+            echo 'ERROR: UNVERIFIED AUDIO ZIP WAS ADMITTED' >&2
+            exit 1
+          fi
+          echo 'EXPECTED: SPOOFED OR INCOMPLETE SOURCE ZIP DENIED'
       - name: Company heartbeat continuity
         run: node --test tests/kaidance-company-heartbeat.test.mjs
