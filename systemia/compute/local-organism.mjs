@@ -87,6 +87,10 @@ export async function startLocalOrganism({
   ravenOllamaOrigin = '',
   // Explicitly requested owner-controlled admission; off by default.
   leilandObservatory = null,
+  // Explicit owner-only admission; never enabled by installing a release.
+  medicalDiscoveryEnabled = false,
+  // Preserve the old owner-admitted 300s private document cycle only.
+  publicDemandDocuments = false,
   zeroSpendCapacity = true,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
@@ -263,6 +267,10 @@ export async function startLocalOrganism({
         provider_credential_state_dir: String(ravenProviderCredentialStateDir || '').trim(),
         raven_ollama_origin: String(ravenOllamaOrigin || '').trim(),
         ...(leilandObservatory ? {leiland_observatory:leilandObservatory} : {}),
+        ...(medicalDiscoveryEnabled === true
+          ? {medical_discovery:{enabled:true}} : {}),
+        ...(publicDemandDocuments === true
+          ? {public_demand_documents:true} : {}),
       },
       rollbackTarget: 'local-organism:core-previous',
       leaseTtlMs: 3_600_000,
@@ -548,6 +556,8 @@ if (isCli) {
     ravenOllamaOrigin: process.env.RAVEN_OLLAMA_ORIGIN || '',
     // Service manager must explicitly enable and supply both bindings;
     // no default publication root or guessed release is ever authorized.
+    medicalDiscoveryEnabled: process.env.SYSTEMIA_MEDICAL_DISCOVERY_ENABLED === 'true',
+    publicDemandDocuments: process.env.EVERCRAFT_PUBLIC_DEMAND_DOCUMENTS_ADMISSION === 'true',
     leilandObservatory:
       process.env.LEILAND_SUPERVISED_ADMISSION === 'true'
         ? {
