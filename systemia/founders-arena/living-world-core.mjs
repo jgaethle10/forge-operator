@@ -1,0 +1,76 @@
+// Pure source-only prototype. The host must authenticate actors and serialize mutations.
+function livingWorldCore(){
+ const MAX_RADIUS=24, MAX_PLAYERS=128;
+ const fail=(code)=>{throw new Error(code)};
+ const integer=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
+ const key=(q,r)=>`${q},${r}`;
+ const distance=(q,r)=>Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r));
+ const clone=x=>JSON.parse(JSON.stringify(x));
+ const hash=(seed,q,r)=>{let h=(seed^Math.imul(q,374761393)^Math.imul(r,668265263))>>>0;h=Math.imul(h^(h>>>13),1274126177);return (h^(h>>>16))>>>0};
+ function terrain(seed,q,r){const n=hash(seed,q,r)%100;return n<16?'water':n<28?'mountain':n<52?'forest':'plains'}
+ function expand(world,radius){
+   if(!integer(radius,world.radius,MAX_RADIUS))fail('radius_limit');
+   for(let q=-radius;q<=radius;q++)for(let r=-radius;r<=radius;r++){
+     if(distance(q,r)>radius)continue;
+     const id=key(q,r);if(!Object.hasOwn(world.tiles,id))world.tiles[id]={q,r,terrain:terrain(world.seed,q,r),owner:null,settlement:false};
+   }
+   world.radius=radius;
+ }
+ function createWorld(seed=42){
+   if(!integer(seed,0,0xffffffff))fail('invalid_seed');
+   const w={schema:'evercraft.founders-arena.living-world.v1',seed,radius:0,revision:0,tick:0,players:{},tiles:{},history:[]};
+   expand(w,4);return w;
+ }
+ const validateActor=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
+ function claimable(tile){return tile&&tile.owner===null&&!tile.settlement&&(tile.terrain==='forest'||tile.terrain==='plains')}
+ function available(w){
+   return Object.values(w.tiles).filter(t=>distance(t.q,t.r)>=Math.max(1,w.radius-1)&&claimable(t)&&Object.values(w.players).every(p=>distance(t.q-p.q,t.r-p.r)>=3)).sort((a,b)=>distance(b.q,b.r)-distance(a.q,a.r)||a.q-b.q||a.r-b.r);
+ }
+ function apply(world,command,actor){
+   if(!command||typeof command!=='object')fail('invalid_command');
+   if(command.expectedRevision!==world.revision)fail('revision_conflict');
+   if(!validateActor(actor))fail('invalid_actor');
+   const w=clone(world);
+   const log={revision:w.revision+1,tick:w.tick,actor,type:command.type};
+   if(command.type==='join'){
+     if(Object.hasOwn(w.players,actor))fail('already_joined');
+     if(Object.keys(w.players).length>=MAX_PLAYERS)fail('world_capacity');
+     if(typeof command.name!=='string'||! /^[A-Za-z0-9][A-Za-z0-9 _-]{0,31}$/.test(command.name))fail('invalid_name');
+     if(Object.values(w.players).some(p=>p.name.toLowerCase()===command.name.toLowerCase()))fail('name_taken');
+     let candidates=available(w);
+     if(candidates.length<3&&w.radius<MAX_RADIUS){expand(w,Math.min(MAX_RADIUS,w.radius+2));candidates=available(w)}
+     if(!candidates.length)fail('frontier_full');
+     const t=candidates[0];
+     t.owner=actor;t.settlement=true;
+     w.players[actor]={name:command.name,q:t.q,r:t.r,food:10,gold:5,lastActionTick:-1};
+     log.q=t.q;log.r=t.r;log.radius=w.radius;
+   }else if(command.type==='claim'){
+     if(!Object.hasOwn(w.players,actor))fail('not_joined');
+     const p=w.players[actor];
+     if(p.lastActionTick===w.tick)fail('action_already_used');
+     if(!integer(command.q,-MAX_RADIUS,MAX_RADIUS)||!integer(command.r,-MAX_RADIUS,MAX_RADIUS))fail('invalid_coordinates');
+     const t=w.tiles[key(command.q,command.r)];
+     if(!claimable(t))fail('tile_unavailable');
+     if(!Object.values(w.tiles).some(n=>n.owner===actor&&distance(n.q-t.q,n.r-t.r)===1))fail('not_adjacent');
+     if(p.gold<3)fail('insufficient_gold');
+     t.owner=actor;p.gold-=3;p.lastActionTick=w.tick;log.q=t.q;log.r=t.r;
+   }else if(command.type==='advance'){
+     // This identity must be bound by a trusted server to an authorized operator,
+     // never copied from an untrusted client request.
+     if(actor!=='world-clock')fail('clock_authority_required');
+     w.tick++;
+     for(const [id,p] of Object.entries(w.players)){
+       const tiles=Object.values(w.tiles).filter(t=>t.owner===id);
+       p.food+=tiles.length;p.gold+=1+tiles.filter(t=>t.terrain==='plains').length;
+     }
+     log.tick=w.tick;
+   }else fail('unknown_command');
+   if(command.type==='join'&&actor==='world-clock')fail('reserved_identity');
+   w.revision++;w.history.push(log);return w;
+ }
+ function publicSnapshot(world){
+   return {schema:world.schema,seed:world.seed,radius:world.radius,revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
+ }
+ return {createWorld,apply,publicSnapshot};
+}
+export const {createWorld,apply,publicSnapshot}=livingWorldCore();
