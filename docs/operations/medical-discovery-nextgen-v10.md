@@ -1,0 +1,69 @@
+# Medical Discovery v10 | NextGen owned resident integration
+
+## Status
+
+Source integrated, **NextGen activation is not asserted**. The existing Systemia Core supervisor and its five-minute kaidance-company-heartbeat remain the sole scheduler. No second service, daemon, timer, autonomous publishing worker, new provider or paid inference is created. GitHub Actions is an independent best-effort test runner, not proof of physical NextGen runtime.
+
+## Admission and boundaries
+
+- Pin the reviewed canonical forge-operator GitHub release on NextGen WSL2 with Node 22. Do not alter a running release without the installation's normal authorization and rollback protocol.
+- The existing SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR points to an absolute, owner-private directory whose basename is kaidance-company-heartbeat.
+- SYSTEMIA_MEDICAL_DISCOVERY_ENABLED=true and SYSTEMIA_MEDICAL_DISCOVERY_OUT_DIR=<private path> are explicit owner choices placed only in the existing supervisor's private service environment. The medical directory basename must be kaidance-medical-discovery and it MUST be a sibling of the company directory, under the same owner-private 0700 parent.
+- The sub-lane is OFF by default and always off on GitHub Actions. It refuses symlinks, world/group access and paths within the source checkout. Private state and receipts are mode 0600. Never place these under a public website.
+- Healthy official source refresh is bounded to at most once per six hours, with a 30-minute retry floor after a held source. Every intervening company heartbeat may reconcile receipts without new HTTP research. No source calls on duplicate ticks, corrupt state or unverified clock.
+- This runs the original PubMed abstracts, longitudinal triage, source review, official registry crosscheck, NCT cohort, v7 outcome audit, v8 registry history, and v9 historical-review work queue. It creates private per-stage evidence and a compact medical mission snapshot; publication is always HELD. The snapshot's existence does not prove separate resident mission publisher ingress.
+
+## Historical memory migration: mandatory before source refresh
+
+Move the TWO most recent trusted pre-migration state files from a reviewed artifact bundle or existing owner-local backup, preserving an offline copy:
+
+1. Medical abstract/triage history: artifacts/medical-evidence-triage/state.json -> <medical directory>/medical-evidence-triage/state.json
+2. NCT registry change history: artifacts/medical-registered-trials/history/state.json -> <medical directory>/medical-registered-trials/history/state.json
+
+Both destination directories must be owner-only 0700 and state files 0600, owned by the existing service account. Compare source lineage and timestamps before selecting the archive. NEVER replace a newer NextGen state with an older GitHub Actions archive. The v9 registry history state is cryptographically checked; invalid or missing handoff blocks live refresh rather than pretending the first observation was new.
+
+### Operator preflight on NextGen
+
+From the verified actual local checkout (the following path is illustrative; confirm the real one):
+
+~~~bash
+cd "$HOME/.local/share/evercraft/forge-operator"
+node --version
+git rev-parse HEAD
+git status --short
+node --test systemia/organism/kaidance-medical-nextgen-cycle.test.mjs
+systemctl --user status evercraft-systemia-core.service --no-pager
+~~~
+
+Find the existing private environment and SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR from the real installed supervisor. Do not publish, paste or commit secrets. After transferring both state ledgers into their private sibling directory, inspect without making any external requests:
+
+~~~bash
+export MEDICAL_ROOT="$(dirname "$SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR")/kaidance-medical-discovery"
+node --input-type=module -e '
+ import {verifyMedicalHistoryHandoff} from "./systemia/organism/kaidance-medical-nextgen-cycle.mjs";
+ console.log(JSON.stringify(verifyMedicalHistoryHandoff(process.env.MEDICAL_ROOT)));
+'
+~~~
+
+Required successful preflight: research_history_handoff_verified. On missing/corrupted records, stop and reconcile sources without overwriting either original.
+
+Only after the existing approved deployment/rollback process, one supervisor, no duplicate medical source worker and the verified handoff, the owner may configure the following variables INSIDE the existing private supervisor environment:
+
+~~~text
+SYSTEMIA_MEDICAL_DISCOVERY_ENABLED=true
+SYSTEMIA_MEDICAL_DISCOVERY_OUT_DIR=<absolute private sibling>/kaidance-medical-discovery
+~~~
+
+The already-admitted company heartbeat invokes the sub-lane on the next eligible tick. DO NOT start a separate medical timer.
+
+## Host proof required before anyone calls this live
+
+- The exact NextGen installed release and owner node identity are independently attested.
+- One existing company resident supervisor and correct service binding are observed; no overlapping scheduler controls the same medical goal.
+- Two actual NextGen company heartbeat receipts, separated by one real five-minute tick, are read back with monotonic company tick and matching private state digest.
+- First due source refresh is distinguished from following heartbeat_reconciliation_only, with no duplicate request.
+- Original triage and NCT ledgers are retained with prior provenance, including holds and timestamps. No silent reset.
+- Optional medical mission snapshot ingestion is separately acknowledged by the existing private mission publisher; a file alone is not an acknowledgment.
+- No Journal/Clip publication, clinical outcome validation, hardware experiments, autonomous outreach or private patient information.
+
+CI fixture tests are source proof only. The actual physical NextGen execution and publisher readback remain unverified until the owner-host receipts exist.
