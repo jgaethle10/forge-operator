@@ -26,6 +26,22 @@ function livingWorldCore(){
  function available(w){
    return Object.values(w.tiles).filter(t=>distance(t.q,t.r)>=Math.max(1,w.radius-1)&&claimable(t)&&Object.values(w.players).every(p=>distance(t.q-p.q,t.r-p.r)>=3)).sort((a,b)=>distance(b.q,b.r)-distance(a.q,a.r)||a.q-b.q||a.r-b.r);
  }
+ // Rail network is anchored at the capital, and never crosses another
+ // civilization's land. Connectivity is recomputed from authoritative tiles.
+ function railNetwork(w,actor){
+   const p=w.players[actor],reached=new Set();
+   if(!p)return reached;
+   const capital=w.tiles[key(p.q,p.r)];
+   if(!capital||capital.owner!==actor)return reached;
+   reached.add(key(capital.q,capital.r));
+   const queue=[capital];
+   const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]];
+   for(let i=0;i<queue.length;i++)for(const [dq,dr] of dirs){
+     const k=key(queue[i].q+dq,queue[i].r+dr),t=w.tiles[k];
+     if(t?.owner===actor&&t.rail===true&&!reached.has(k)){reached.add(k);queue.push(t)}
+   }
+   return reached;
+ }
  function apply(world,command,actor){
    if(!command||typeof command!=='object')fail('invalid_command');
    if(command.expectedRevision!==world.revision)fail('revision_conflict');
@@ -62,8 +78,18 @@ function livingWorldCore(){
      if(p.lastActionTick===w.tick)fail('action_already_used');
      if(!integer(command.q,-MAX_RADIUS,MAX_RADIUS)||!integer(command.r,-MAX_RADIUS,MAX_RADIUS))fail('invalid_coordinates');
      const t=w.tiles[key(command.q,command.r)];
-     if(!t||t.owner!==actor||t.facility)fail('facility_site_unavailable');
+     if(!t||t.owner!==actor)fail('facility_site_unavailable');
      const kind=command.facility;
+     if(kind==='rail'){
+       if(t.rail||t.settlement||t.terrain==='water')fail('rail_site_unavailable');
+       const network=railNetwork(w,actor);
+       if(!Object.values(w.tiles).some(n=>network.has(key(n.q,n.r))&&distance(n.q-t.q,n.r-t.r)===1))fail('rail_disconnected');
+       if(p.gold<4)fail('insufficient_gold');
+       if(p.iron<2||p.timber<1)fail('insufficient_goods');
+       p.gold-=4;p.iron-=2;p.timber--;t.rail=true;p.lastActionTick=w.tick;
+       Object.assign(log,{q:t.q,r:t.r,facility:'rail',goldCost:4,timberCost:1,ironCost:2});
+     }else{
+     if(t.facility)fail('facility_site_unavailable');
      if(!['mine','smelter'].includes(kind))fail('invalid_facility');
      if(kind==='mine'?t.terrain!=='mountain':t.terrain!=='plains')fail('facility_terrain');
      const gold=kind==='mine'?6:8,timber=kind==='mine'?2:3;
@@ -71,6 +97,7 @@ function livingWorldCore(){
      if(p.timber<timber)fail('insufficient_goods');
      p.gold-=gold;p.timber-=timber;t.facility=kind;p.lastActionTick=w.tick;
      Object.assign(log,{q:t.q,r:t.r,facility:kind,goldCost:gold,timberCost:timber});
+     }
    }else if(command.type==='offer'){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
      const {goods,quantity,price}=command;
@@ -128,19 +155,27 @@ function livingWorldCore(){
      w.tick++;
      for(const p of Object.values(w.players))if(p.governor&&p.governor.mode!=='manual'&&p.governor.until<=w.tick)p.governor={mode:'manual',until:w.tick};
      log.stewardship=stewardship;
-     const industrial=[];
+     const industrial=[],logistics=[];
      for(const [id,p] of Object.entries(w.players)){
        const tiles=Object.values(w.tiles).filter(t=>t.owner===id);
        p.food=Math.min(10000,p.food+tiles.length);p.gold=Math.min(10000,p.gold+1+tiles.filter(t=>t.terrain==='plains').length);
-       p.timber=Math.min(10000,p.timber+tiles.filter(t=>t.terrain==='forest').length);
+       const network=railNetwork(w,id);
+       const railTimber=tiles.filter(t=>t.rail&&network.has(key(t.q,t.r))&&t.terrain==='forest').length;
+       const railOre=tiles.filter(t=>t.rail&&network.has(key(t.q,t.r))&&t.facility==='mine').length;
+       const baseTimber=tiles.filter(t=>t.terrain==='forest').length;
+       const baseOre=2*tiles.filter(t=>t.facility==='mine').length;
+       const extraTimber=Math.min(railTimber,Math.max(0,10000-p.timber-baseTimber));
+       const extraOre=Math.min(railOre,Math.max(0,10000-p.ore-baseOre));
+       p.timber=Math.min(10000,p.timber+baseTimber+extraTimber);
        const oreBefore=p.ore;
-       p.ore=Math.min(10000,p.ore+2*tiles.filter(t=>t.facility==='mine').length);
+       p.ore=Math.min(10000,p.ore+baseOre+extraOre);
+       if(network.size>1)logistics.push({civilization:p.name,connectedRailHexes:network.size-1,extraTimber,extraOre});
        const mined=p.ore-oreBefore;
        const batches=Math.min(tiles.filter(t=>t.facility==='smelter').length,Math.floor(p.ore/2),p.timber,10000-p.iron);
        p.ore-=2*batches;p.timber-=batches;p.iron+=batches;
        if(mined||batches)industrial.push({civilization:p.name,oreProduced:mined,oreConsumed:2*batches,timberConsumed:batches,ironProduced:batches});
      }
-     log.industry=industrial;
+     log.industry=industrial;log.logistics=logistics;
      w.offers=w.offers.filter(o=>o.expires>w.tick);
      log.tick=w.tick;
    }else fail('unknown_command');
