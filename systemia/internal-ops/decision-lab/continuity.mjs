@@ -28,8 +28,8 @@ function child(spawn,script,timeout){
  return JSON.parse(String(p.stdout).trim());
 }
 function publicSummary(m,state){
- return {state,source_fingerprint:m.fingerprint,simulator_status:m.proof?.status||'not_run',simulator_proof_this_tick:m.proof_tick===m.tick,
-  ai_status:m.ai?.status||'not_run',ai_review_this_tick:m.ai_tick===m.tick,
+ return {state,source_fingerprint:m.fingerprint,simulator_status:m.proof?.status||'not_run',simulator_proof_this_tick:state!=='duplicate_tick'&&m.proof_tick===m.tick,
+  ai_status:m.ai?.status||'not_run',ai_review_this_tick:state!=='duplicate_tick'&&m.ai_tick===m.tick,
   memory_records:m.history.length,private_customer_data_access:false,execution_authorized:false,publication_authorized:false};
 }
 export function runInternalOpsContinuity({enabled=false,allowAI=false,root,outDir,now=new Date(),spawn=spawnSync}={}){
