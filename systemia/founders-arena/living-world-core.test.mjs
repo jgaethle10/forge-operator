@@ -137,3 +137,30 @@ test('rail investment consumes manufactured goods and improves connected mine pr
  const isolated=structuredClone(w),site=Object.values(isolated.tiles).find(t=>!t.owner&&t.terrain!=='water'&&distance(t.q-w.players.p1.q,t.r-w.players.p1.r)>2&&distance(t.q-m.q,t.r-m.r)>1);
  assert.ok(site);site.owner='p1';assert.throws(()=>cmd(isolated,'p1','build',{q:site.q,r:site.r,facility:'rail'}),/rail_disconnected/);
 });
+
+test('freight debits inventory on dispatch, preserves cargo and delivers once',()=>{
+ let w=join(join(createWorld(42),1),2);
+ w=cmd(w,'p1','offer',{goods:'food',quantity:3,price:4});
+ w=cmd(w,'p2','buy',{offerId:w.offers[0].id,delivery:'freight'});
+ const s=w.shipments[0];
+ assert.equal(w.players.p1.food,7);assert.equal(w.players.p2.food,10);
+ assert.equal(w.players.p1.gold,9);assert.equal(w.players.p2.gold,1);
+ assert.equal(s.arrive-s.depart,2);
+ assert.ok(s.route.every(t=>w.tiles[t.q+','+t.r].terrain!=='water'));
+ for(let i=1;i<s.route.length;i++)assert.equal(distance(s.route[i].q-s.route[i-1].q,s.route[i].r-s.route[i-1].r),1);
+ while(w.tick<s.arrive-1)w=cmd(w,'world-clock','advance');
+ const prior=w.players.p2.food;
+ const arrived=cmd(w,'world-clock','advance');
+ assert.equal(arrived.shipments.length,0);
+ assert.equal(arrived.players.p2.food,prior+1+3);
+ assert.equal(arrived.history.at(-1).delivered[0].quantity,3);
+ assert.deepEqual(cmd(arrived,'world-clock','advance').history.at(-1).delivered,[]);
+ const full=structuredClone(w);full.players.p2.food=10000;
+ const waiting=cmd(full,'world-clock','advance');
+ assert.equal(waiting.shipments.length,1);
+ assert.equal(publicSnapshot(waiting).shipments[0].status,'awaiting_storage');
+ assert.ok(!('buyer' in publicSnapshot(waiting).shipments[0]));
+ const freed=cmd(waiting,'p2','offer',{goods:'food',quantity:10,price:1});
+ const sold=cmd(freed,'p1','buy',{offerId:freed.offers[0].id});
+ assert.equal(cmd(sold,'world-clock','advance').shipments.length,0);
+});
