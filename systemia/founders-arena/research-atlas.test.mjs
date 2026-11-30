@@ -85,3 +85,20 @@ test('compact ETOPO subset parser maps native cell centers to all 1152 stable ga
  for(const bad of [rows.slice(0,-1).join('\n'),[...rows.slice(0,-1),rows[2]].join('\n'),csv.replace(',-1000\n',',-99999\n'),csv.replace('degrees_north','degrees_south'),csv.replace(rows[2],'-85,0,-1000')])assert.throws(()=>parseReliefSubset(bad));
  assert.throws(()=>createReliefWorld(atlas,candidate,-125),/invalid_relief_samples/);
 });
+
+test('relief preview v2 embeds inherited geography and offline inspection controls',async()=>{
+ const {reliefPreview}=await import('./relief-preview.mjs');
+ const base=createEarthWorld(atlas);
+ const samples=Object.values(base.tiles).map(t=>({q:t.q,r:t.r,lon:t.lon,lat:t.lat,elevationM:t.terrain==='water'?-50:400}));
+ const candidate={evidence:'candidate_etopo2022',reviewed:false,sourceSha256:'a'.repeat(64),samples};
+ const html=reliefPreview(candidate,atlas);
+ const script=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+ assert.doesNotThrow(()=>new Function(script));
+ assert.match(html,/id="zoomIn"/);assert.match(html,/id="resetView"/);assert.match(html,/id="heritage"/);
+ assert.match(html,/Modern coastline reference/);assert.match(html,/not the modeled sea-level boundary/);
+ assert.doesNotMatch(script,/fetch\(|XMLHttpRequest|WebSocket/);
+ const payload=JSON.parse(script.match(/const data=(.*?);const \$=/)[1]);
+ assert.deepEqual(payload.rings,atlas.geometry.rings);assert.equal(payload.samples.length,1152);
+ assert.equal(payload.heritage.length,7);
+ assert.throws(()=>reliefPreview({...candidate,reviewed:true},atlas),/candidate_required/);
+});
