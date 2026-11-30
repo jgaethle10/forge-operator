@@ -1,0 +1,53 @@
+name: NextGen Music Engineering Heartbeat Proof
+on:
+  pull_request:
+    paths:
+      - 'systemia/media-studio/nextgen-music-heartbeat.mjs'
+      - 'systemia/media-studio/nextgen-music-heartbeat.workflow.json'
+      - 'systemia/core/resident-services.json'
+      - 'tests/nextgen-music-heartbeat.test.mjs'
+      - '.github/workflows/nextgen-music-heartbeat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  read-only-music-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Music safety and heartbeat idempotency
+        run: node --test tests/nextgen-music-heartbeat.test.mjs
+      - name: Registry and scheduler non-duplication
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const services=JSON.parse(fs.readFileSync('systemia/core/resident-services.json'));
+          const key='kaidance-music-nextgen-review';
+          const entries=services.services.filter(x=>x.service_key===key);
+          assert.equal(entries.length,1);
+          const entry=entries[0];
+          assert.equal(entry.mode,'cycle');
+          assert.equal(entry.cadence_seconds,300);
+          assert.equal(entry.optional_when_unconfigured,true);
+          assert.equal(entry.executable,'systemia/media-studio/nextgen-music-heartbeat.mjs');
+          assert.equal(entry.env_args['--heartbeat'],'SYSTEMIA_MUSIC_COMPANY_HEARTBEAT_FILE');
+          assert.equal(entry.env_args['--qa'],'SYSTEMIA_MUSIC_V16_QA_FILE');
+          assert.equal(entry.env_args['--out'],'SYSTEMIA_MUSIC_NEXTGEN_OUT_DIR');
+          const workflow=JSON.parse(fs.readFileSync(entry.manifest));
+          assert.equal(workflow.cadence_seconds,300);
+          assert.equal(workflow.authority.new_scheduler,false);
+          assert.equal(workflow.authority.automatic_audio_render,false);
+          assert.equal(workflow.authority.automatic_publishing,false);
+          assert.equal(workflow.authority.execution_authorized,false);
+          assert.equal(fs.existsSync(entry.executable),true);
+          const set=new Set(services.services.map(x=>x.service_key));
+          assert.equal(set.size,services.services.length);
+          console.log('REGISTERED AS OPTIONAL, NOT A SECOND HEARTBEAT');
+          JS
+      - name: Company heartbeat continuity
+        run: node --test tests/kaidance-company-heartbeat.test.mjs
