@@ -22,6 +22,7 @@ import {runSAMEventScout} from '../events/event-opportunity-us-sam-runner.mjs';
 import {runRegionalEventReview} from '../events/event-opportunity-regional-review-runner.mjs';
 import {readMicrocommerce} from '../microcommerce/heartbeat-review.mjs';
 import {readMarketReview} from '../microcommerce/market-review.mjs';
+import {readNicheBatch} from '../microcommerce/niche-batch.mjs';
 const sourceRoot=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const sha=value=>'sha256:'+createHash('sha256').update(value).digest('hex');
 function readJson(file){return JSON.parse(fs.readFileSync(file,'utf8'))}
@@ -383,6 +384,7 @@ export function runCompanyHeartbeat({
  const network=classifyNetworkDevelopmentReceipt(networkDevelopmentReceipt,now);
  const microcommerce=readMicrocommerce({outDir:out,now:new Date(now),enabled:microcommerceEnabled});
  const microMarket=microcommerceEnabled?readMarketReview(repo,new Date(now)):null;
+ const microNiches=microcommerceEnabled?readNicheBatch(repo,new Date(now)):null;
  const learningSummary=learning?.report?{
   state:'source_reconciled',tracked:learning.report.counts.tracked,
   source_proofs_run:learning.report.counts.source_proofs_run,
@@ -427,6 +429,7 @@ export function runCompanyHeartbeat({
   research_continuity:researchContinuity,gems_research:gemsResearch,
   global_opportunities:global,network_development:network,
   learning_community:learningSummary,aircore_development:aircoreSummary,microcommerce,microcommerce_market:microMarket?{status:microMarket.status,candidate_count:microMarket.candidate_count,lanes:microMarket.lanes,next_review:microMarket.next_review,actual_revenue_cents:null,dispatch_authorized:false}:null};
+ if(microNiches)report.microcommerce_niches={status:microNiches.status,niche_count:microNiches.niche_count,proposed_count:microNiches.proposed_count,lane_counts:microNiches.lane_counts,workers_launched:0,dispatch_authorized:false,actual_revenue_cents:null};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
   execution_authorized:false,
   candidates:[
@@ -482,6 +485,7 @@ export function runCompanyHeartbeat({
    ...(microMarket?.next_review?[{work_key:'microcommerce:qualify:'+microMarket.next_review.id,lane_key:'revenue',priority:4,
     action:microMarket.next_review.action,authority:'systemia_operator_review_required',
     dispatch_authorized:false,execution_authorized:false,publication_authorized:false,spend_authorized:false}]:[]),
+   ...(microNiches?.proposed||[]).map(n=>({work_key:n.work_key,lane_key:'revenue',priority:5,action:n.action,niche_lane:n.lane,existing_property:n.existing_property,research_query:n.query,authority:'systemia_operator_review_required',dispatch_authorized:false,execution_authorized:false,publication_authorized:false,spend_authorized:false})),
    ...report.company_portfolio.products_not_yet_named.slice(0,12).map(key=>({
     work_key:'product:'+key+':adapter-admission',lane_key:null,priority:3,
     action:'bind_existing_systemia_capability_or_admit_bounded_new_adapter',authority:'source_review_required'
