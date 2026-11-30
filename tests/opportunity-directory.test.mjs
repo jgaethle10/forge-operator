@@ -7,7 +7,7 @@ const load=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const good={schema:'evercraft.opportunity-interest.v1',role:'Sales or referrals',ids:['product:findmypart']};
 const base={name:'Synthetic Tester',email:'test@example.invalid',audience:'Repair shops & trades',region:'US',profile:'',request_id:'5a461bcd-51d5-4db3-9dc8-5bb8f48176de',consent:true};
 test('directory and allowlist match, no held or investment entries',()=>{
- const rows=JSON.parse(load('public/opportunity-directory/index.html').match(/const rows=(.*);\nfunction filterRows/)[1]);
+ const rows=JSON.parse(load('public/opportunity-directory/index.html').match(/const rows=(.*);\nconst SKILLS=/)[1]);
  assert.equal(rows.length,86); assert.deepEqual(rows.map(x=>x.id),DIRECTORY_IDS);
  assert.equal(new Set(DIRECTORY_IDS).size,86);assert.equal(new Set(rows.map(x=>x.name)).size,86);
  assert.ok(!DIRECTORY_IDS.some(id=>/aliev|rivet|income-war-map|deck-capital-fit|daytrade/i.test(id)));
@@ -25,3 +25,5 @@ test('existing intake validates and preserves optional context and legacy payloa
 });
 test('client fails closed unless context support and receipt are confirmed',()=>{const app=load('public/partners/app.mjs');assert.match(app,/data\.opportunity_context_v1===true/);assert.match(app,/data\.opportunity_context_recorded!==true/);assert.match(app,/Directory interests:/);assert.match(app,/form\.reportValidity\(\)/);});
 test('server compares context on both replay paths and keeps alert reference-only',()=>{const backend=load('systemia/mcp/partners-public-inquiry.mjs');assert.match(backend,/JSON\.stringify\(prior\.opportunity_context\)!==JSON\.stringify\(checked\.value\.opportunity_context\)/);assert.match(backend,/JSON\.stringify\(prior\.opportunity_context\)===JSON\.stringify\(checked\.value\.opportunity_context\)/);assert.match(backend,/contains_customer_pii:false/);});
+
+test('skills are public, explicitly mapped and do not invent vacancies',()=>{const html=load('public/opportunity-directory/index.html');const skills=JSON.parse(html.match(/const SKILLS=(.*);\nconst sectorColors/)[1]);assert.equal(skills.length,6);for(const sk of skills)for(const id of sk.ids)assert.ok(DIRECTORY_IDS.some(x=>x.split(':')[1]===id),id);assert.match(html,/not current vacancies/);assert.match(html,/Paid work inquiry/);assert.match(html,/Help me find my fit/);});

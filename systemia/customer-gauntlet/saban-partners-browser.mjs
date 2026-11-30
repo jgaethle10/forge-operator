@@ -90,6 +90,14 @@ try{
    status=response?.status()||0;
    if(status!==200)throw Error('public page returned '+status);
    if(scenario.directory){
+    await page.getByRole('button',{name:/Warehouse & logistics/}).click();
+    if(!await page.locator('article').filter({has:page.getByRole('heading',{name:'FindMyPart',exact:true})}).count())throw Error('warehouse fit misses sourcing');
+    if(await page.locator('article').filter({has:page.getByRole('heading',{name:'Evercraft AI Boardroom',exact:true})}).count())throw Error('warehouse fit admits unrelated AI boardroom');
+    if(!/Skill%20interest/.test(await page.locator('#fit-link').getAttribute('href')))throw Error('fit inquiry loses chosen skill');
+    await page.locator('#reset-filters').click();
+    await page.locator('#query').fill('forklift');
+    if(!await page.locator('article').filter({has:page.getByRole('heading',{name:'FindMyPart',exact:true})}).count())throw Error('skill synonym search missing');
+    await page.locator('#reset-filters').click();
     await page.locator('#query').fill('FindMyPart');
     const card=page.locator('article').filter({has:page.getByRole('heading',{name:'FindMyPart',exact:true})});
     await card.getByRole('button').click();
