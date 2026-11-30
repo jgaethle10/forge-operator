@@ -16,7 +16,7 @@ Earth Pulse is a **public-safe project name**, but contributor media, precise ge
 
 The company lanes registry contains one `earth-pulse` `observe_existing_workflows` lane. No new service, timer, provider, GitHub Actions schedule, queue daemon, or research worker is introduced. The existing company heartbeat runner calls a bounded source readback only **once per new tick**:
 
-- `source_not_in_checkout`: the three draft PR source files are absent. Hold; review #2115.
+- `source_not_in_checkout`: one or more Earth Pulse files are absent from the installed checkout. Hold; inspect the installed source SHA and #2115. The consolidated integration branch contains the source files but installed owner compute may not.
 - `held_invalid_source`: a file is malformed/symlinked/oversized/inaccessible. Hold.
 - `source_present_not_runtime_verified`: all three expected files are in this particular checkout; their bytes are fingerprinted. **This is not execution or admission.**
 
@@ -26,7 +26,7 @@ The existing R&D reconciliation remains the **sole** path for verifying an admit
 
 ## Remaining owner-runtime gates
 
-1. Merge/review Earth Pulse source PR #2115 only after its own CI, privacy, and research review gates; merge this heartbeat integration PR after tests and owner review.
+1. The consolidated successor branch carries source material from #2115 and integration material from #2589. Complete source/CI/privacy review of the current consolidated PR before merging; do not separately merge the historical, conflicting draft branches.
 2. On the authorized Evercraft-owned resident, verify the deployed source SHA, real Systemia Core service and **single** 300-second scheduler using the existing [owned resident readback contract](kaidance-owned-resident-readback.md). Do not activate or restart services based on a GitHub green badge.
 3. Systemia must resolve Earth Pulse's canonical mission identity and existing work history. Only Systemia may mark the mission admitted and set owner, priority, bounded next action, due time, receipt SLA, dependencies, budget, and disposition. Proposed work must not be counted as admitted.
 4. Existing private canonical exporter must include the admitted Earth Pulse row in the full all-R&D snapshot. This export must remain in owner-private mode-0600 state; enable the existing `SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED` option through authorized private configuration, not a public commit. A missing or incomplete export is **HOLD**.
@@ -44,3 +44,7 @@ Reconcile #2115, #2179 and adjacent Evercraft Earth #1589 / Watershed Intelligen
 The tests fail closed on absent/partial/symlinked sources and verify one heartbeat candidate, duplicate-tick idempotence and no implicit execution. Existing private R&D tests cover missing exports, stale receipts, duplicate missions, paused work and privacy. GitHub CI is an offline source proof, **not evidence of five-minute resident liveness**.
 
 Never introduce a second timer to compensate for a missing owned-runtime readback. Escalate to #1426 instead.
+
+## November 29 integration reconciliation
+
+Historical PRs #2115 and #2589 passed their prior CI suites but became unmergeable as main evolved. The consolidated branch ports both against newer main. The company runner retains subsequent GEMS and event-opportunity research lanes. No proprietary resident state, public uploads, environmental conclusions or deployment controls are changed. Merge of GitHub source is not proof of deployed Systemia Core resident, exporter admission or verified field research.
