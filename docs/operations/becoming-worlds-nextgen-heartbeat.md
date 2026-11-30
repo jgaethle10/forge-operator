@@ -1,0 +1,74 @@
+# Becoming Worlds → Systemia → NextGen: one existing 300-second heartbeat
+
+**Release status:** source-only PR, **not installed, not activated, not producing live receipts**. No NextGen SSH/API connection is available in this execution. This document does not authorize a service restart, mainline merge, live customer rollout, outreach or automatic code writes.
+
+## The founder's goal
+
+Becoming Worlds should evolve over years on owned NextGen compute, with Systemia and Kaidance reviewing useful engineering work every five minutes. Its private habit/sobriety check-ins must never leak into Worlds, Saban, public logs or development prompts. A difficult day must never erase a lifetime facility.
+
+**Reuse:** exactly one existing resident service key **`kaidance-worlds-saban-review`**, with `cadence_seconds:300` in `systemia/core/resident-services.json`. Its runtime remains under the existing `evercraft-local-organism.service`, subject to current admission and activation. No second cron/timer/workflow scheduler is created.
+
+## What is implemented in this PR
+
+1. `systemia/organism/kaidance-becoming-worlds-continuity.mjs`: optional, bounded source-proof child of the existing Worlds/Saban cycle, with explicit pinned checkout identity, clean Git state, source fingerprint, dedupe per 300-second tick and one of four rotating regression proofs. Source changes prompt new review. If a proof fails, the mission is **held**; nothing is silently changed.
+2. `systemia/organism/kaidance-worlds-saban-runner.mjs`: calls that child **after** a successful existing Systemia/Saban Worlds goal, only when the exact opt-in environment values are set.
+3. `systemia/organism/becoming-worlds-nextgen-stage.sh`: owner-run preflight that fetches draft PR #1902 at a **fixed commit**, runs Node 22 source tests, and stores only an isolated engineering checkout. It does not modify the installed organism, service registry, scheduler, ingress or production code.
+4. `tests/kaidance-becoming-worlds-continuity.test.mjs`: mocks the source stage to verify private receipts, four-phase proof rotation, duplicate-tick rejection, wrong-commit/dirty/missing stage holds, source changes and no duplicate scheduler.
+5. CI workflow is **pull-request-only**, with a manual dispatch option, never a five-minute GitHub cron.
+
+### Pinned prototype source
+
+- Source repository: `jgaethle10/forge-operator`.
+- Draft source PR: **#1902** (`feature/art-of-becoming-mvp-20261109`), based on an **older** repository release.
+- Reviewed source pin: `81f67a1e50d0cf7246b02d1207dc665b9adab865`.
+- Stage destination: `$HOME/.local/share/evercraft/storage/engineering/becoming-worlds-pinned-81f67a1e50d0`.
+- Never replace the current NextGen `~/.local/share/evercraft/forge-operator` checkout with the old prototype branch. Reconcile its product files into a current-main release separately.
+
+## NextGen owner-controlled procedure (no duplicate service)
+
+1. **Inspect the current live organism first** and make sure `kaidance-worlds-saban-review` already exists in the installed supervisor config and is admitted in the existing Systemia Core. A repository entry does **not** prove this is active on NextGen.
+2. Once this PR's staging script is available in a verified current-main or separately staged engineering checkout, run it on **NextGen as the non-root owner**:
+
+   ```bash
+   bash systemia/organism/becoming-worlds-nextgen-stage.sh
+   ```
+
+   It emits `NEXTGEN_BECOMING_STAGING=PASS`, `SOURCE_STAGE=...`, `SOURCE_QA=PASS`, `LIVE_ORGANISM_MODIFIED=FALSE`, and `NEW_SCHEDULERS=0` only after passing all source checks. If the draft head moves, it holds until an explicitly reviewed pin is updated.
+
+3. After the updated **mainline-compatible** Systemia runtime has been reviewed, integrated and deployed with rollback protections, configure the **existing** Worlds/Saban resident only:
+
+   ```bash
+   SYSTEMIA_BECOMING_CONTINUITY_ENABLED=true
+   SYSTEMIA_BECOMING_STAGE_SOURCE_DIR="$HOME/.local/share/evercraft/storage/engineering/becoming-worlds-pinned-81f67a1e50d0"
+   SYSTEMIA_BECOMING_STAGE_COMMIT="81f67a1e50d0cf7246b02d1207dc665b9adab865"
+   ```
+
+   These are **configuration values**, not a command that activates a service. The existing resident environment must actually inherit them through its reviewed owner-controlled configuration. Do not create a new systemd service or cron entry.
+
+4. Verify at least **two separate real NextGen 300-second resident receipts** from the *same* existing service before saying it is continuously active:
+
+   ```text
+   <private-organism-state>/kaidance-worlds-saban-review/latest.json
+   <private-organism-state>/kaidance-becoming-worlds-continuity/state.json
+   <private-organism-state>/kaidance-becoming-worlds-continuity/latest.json
+   <private-organism-state>/kaidance-becoming-worlds-continuity/queue.json
+   <private-organism-state>/kaidance-becoming-worlds-continuity/mission-snapshot.json
+   ```
+
+   Check `proof_key` rotates on successful ticks, source pin matches, status is `proof_passed`, and no new scheduler exists. An unconfigured or failed parent Saban Worlds goal **holds** the Becoming child.
+
+## What each actual tick accomplishes
+
+A tick performs one bounded source proof: lifetime ownership → walkable geometry → interior experience → private data/backup behavior. A changed source fingerprint creates a new review identity. Receipt data and a single proposed improvement remain owner-private for Systemia review.
+
+**It does not automatically edit code, generate new art, run the local Qwen model, create PRs, merge, deploy, or guarantee five-minute source improvement.** Those require a separately admitted branch-only development worker with budget, path allowlist, isolated worktree, positive tests, rollback, GitHub proof and founder review. On an unchanged source, the real achievement is repeated verified QA and tracked next actions, **not fabricated feature progress**.
+
+## Product safety, capacity and activation gates
+
+- Existing company revenue and FindMyPart P0 capacity take priority over Becoming creative polish.
+- Enforce one bounded proof per 300-second tick with ≤30-second subprocess timeout, no model inference in the current phase, no external network in the source-review phase.
+- No routine shared source mutation and no automated direct writes to `main`, the live NextGen checkout or the existing World Engine assets.
+- The pinned source must be a clean Git checkout of the exact founder-reviewed SHA; any mismatch is a hold, not an auto-pull.
+- Output must be a protected, absolute owner-private path with `0700` directory and `0600` receipt files. Never send sobriety check-ins, health data, private JSON backups or live user state to the heartbeat or Saban review.
+- Actual live admission remains blocked until the installed NextGen release is reconciled with the current source/PR changes, and the existing Systemia service is verified healthy.
+- No guaranteed recurring code improvements are possible without an authorized, instrumented branch-only development worker. This proposal provides the first safe, measurable five-minute substrate, not a pretend autonomous coder.
