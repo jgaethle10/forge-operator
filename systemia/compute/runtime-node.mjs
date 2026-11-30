@@ -2871,6 +2871,24 @@ export async function startEvercraftComputeNode({
           } catch (error) {
             return send(res,422,{error:'medical_core_private_admission_held'});
           }
+          // Restore only the existing owner-admitted private document cycle.
+          // Browser source refresh is intentionally not reactivated here.
+          const publicDemandEnabled = body.input?.public_demand_documents === true;
+          const publicDemandRoot = path.join(workspaceRoot, 'public-demand-research');
+          if(publicDemandEnabled){
+            const inbox=path.join(publicDemandRoot,'document-inbox.json');
+            try {
+              const rootStat=fs.lstatSync(publicDemandRoot);
+              const inboxStat=fs.lstatSync(inbox);
+              if(rootStat.isSymbolicLink()||!rootStat.isDirectory()||
+                rootStat.uid!==process.getuid()||(rootStat.mode&0o077)!==0||
+                inboxStat.isSymbolicLink()||!inboxStat.isFile()||
+                inboxStat.uid!==process.getuid()||(inboxStat.mode&0o077)!==0||
+                inboxStat.size>65536||
+                !isWithin(fs.realpathSync(allowedRoot),fs.realpathSync(publicDemandRoot)))
+                  return send(res,422,{error:'public_demand_existing_private_inbox_invalid'});
+            }catch{return send(res,422,{error:'public_demand_existing_private_inbox_unavailable'});}
+          }
           atomicJson(missionSourcesConfig, {
             schema: 'evercraft.kaidance.mission-fabric-config.v1',
             sources: [
@@ -3002,6 +3020,10 @@ export async function startEvercraftComputeNode({
           }
 
           const serviceEnv = {
+            // The old document worker retains its exact durable directory on
+            // this Core node. No new inbox or source-capture permission.
+            SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT: publicDemandEnabled ? publicDemandRoot : '',
+            SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX: publicDemandEnabled ? path.join(publicDemandRoot,'document-inbox.json') : '',
             NODE_ENV: String(process.env.NODE_ENV || 'production'),
             EVERCRAFT_RELEASE_REF: releaseRef,
             SYSTEMIA_YARD_STATE_DIR: yardStateDir,
