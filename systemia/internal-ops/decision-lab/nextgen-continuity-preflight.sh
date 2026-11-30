@@ -31,7 +31,7 @@ for proc in pathlib.Path('/proc').iterdir():
     try:
         if proc.stat().st_uid!=uid: continue
         args=(proc/'cmdline').read_bytes().split(b'\0')
-        if not any(a.endswith((b'/resident-supervisor.mjs',b'/resident-supervisor-runner.mjs',b'/kaidance-company-heartbeat-runner.mjs')) for a in args): continue
+        if not any(a.rsplit(b'/',1)[-1] in (b'resident-supervisor.mjs',b'resident-supervisor-runner.mjs',b'kaidance-company-heartbeat-runner.mjs',b'runtime-node.mjs',b'local-organism.mjs') for a in args): continue
         env=dict(x.split(b'=',1) for x in (proc/'environ').read_bytes().split(b'\0') if b'=' in x)
         raw=env.get(b'SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR',b'').decode()
         if not raw and b'--out' in args:
@@ -42,8 +42,9 @@ for proc in pathlib.Path('/proc').iterdir():
             item['heartbeat_path']=str(p)
             item['owner_private']=False
             if p.is_absolute() and p.name=='kaidance-company-heartbeat':
-                st=p.lstat()
-                item['owner_private']=stat.S_ISDIR(st.st_mode) and st.st_uid==uid and st.st_mode&0o077==0
+                if p.exists():
+                    st=p.lstat()
+                    item['owner_private']=stat.S_ISDIR(st.st_mode) and st.st_uid==uid and st.st_mode&0o077==0
             if item['owner_private']:
                 for name in ('state.json','latest.json'):
                     f=p/name
