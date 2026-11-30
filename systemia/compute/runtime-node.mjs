@@ -10,6 +10,7 @@ import { bootstrapPrivateOrigin } from '../core/bootstrap/private-origin.mjs';
 import { KaidanceRuntime, startKaidanceHealthService } from '../collider/runtime.mjs';
 import { createNodeAttestation } from './device-identity.mjs';
 import { SystemiaCoreResidentSupervisor } from '../core/resident-supervisor.mjs';
+import { internalOpsCoreBindings } from '../internal-ops/decision-lab/core-bindings.mjs';
 import { resolveLeilandCoreBindings } from '../leiland/core-admission.mjs';
 import { runRegisteredAssignment } from '../saban/registered-worker.mjs';
 import { startChumPublicOrigin } from '../chum/public-origin-runtime.mjs';
@@ -2944,7 +2945,13 @@ export async function startEvercraftComputeNode({
             });
           }
 
+          let internalOpsEnv;
+          try {
+            internalOpsEnv = internalOpsCoreBindings({admission:body.input?.internal_ops_continuity,workspaceRoot});
+          } catch { return send(res,422,{error:'internal_ops_core_binding_held'}); }
+
           const serviceEnv = {
+            ...internalOpsEnv,
             NODE_ENV: String(process.env.NODE_ENV || 'production'),
             EVERCRAFT_RELEASE_REF: releaseRef,
             SYSTEMIA_YARD_STATE_DIR: yardStateDir,
@@ -3066,6 +3073,8 @@ export async function startEvercraftComputeNode({
             service_url: null,
             health_path: `/v1/services/${serviceId}/health`,
             supervised_service_count: health.service_count,
+            internal_ops_continuity_configured: Boolean(internalOpsEnv.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR),
+            internal_ops_local_ai_configured: internalOpsEnv.SYSTEMIA_KAIDANCE_INTERNAL_OPS_LOCAL_AI === 'true',
             sentinel_region_profile: serviceEnv.SYSTEMIA_SENTINEL_REGION_PROFILE || null,
             provider_credential_vault_bound: Boolean(
               serviceEnv.RAVEN_PROVIDER_CREDENTIAL_STATE_DIR
