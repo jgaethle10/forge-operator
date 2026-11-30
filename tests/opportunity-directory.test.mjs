@@ -45,3 +45,15 @@ test('path inquiry rejects personal fields and invalid choices; email is explici
  const p=buildExplorationPath(base);assert.match(p.steps[1].task,/actual paid assignment/);const link=decodeURIComponent(makePathEmail(p));assert.match(link,/^mailto:jessegaethle10@gmail.com/);assert.match(link,/not authorized an external referral/);
  const practice=buildExplorationPath({...base,goal:'learn'});assert.match(practice.steps[0].task,/fictional|imagine/i);assert.match(practice.steps[0].done,/difference 2/);
 });
+
+import {PATH_REGIONS,PATH_RESOURCES_DIRECTORY,getIndependentResources,formatPortablePath} from '../public/opportunity-directory/interest-context.mjs';
+test('independent paths work without Evercraft membership, with explicit regional resource scope',()=>{
+ const base={goal:'school',skill:'unsure',time:'unsure',mode:'unsure',resources:'none'};
+ const p=buildExplorationPath({...base,region:'yakima'});
+ assert.equal(p.ids.length,0);assert.ok(p.independentResources.some(r=>r.id==='yvc'));assert.ok(p.independentResources.some(r=>r.id==='aid-us'));
+ assert.ok(!getIndependentResources('school','wa').some(r=>r.region==='yakima'));
+ assert.equal(getIndependentResources('school','other').length,0);assert.equal(getIndependentResources('school','unsure').length,0);
+ for(const goal of ['school','trades','outside_job','stability'])for(const region of Object.keys(PATH_REGIONS)){const path=buildExplorationPath({...base,goal,region});assert.equal(path.steps.length,3);assert.equal(path.employmentDecision,false);assert.equal(path.ids.length,0);assert.match(formatPortablePath(path),/do not need to contact Evercraft/);}
+ assert.equal(buildExplorationPath({...base,region:'unknown'}),null);
+ for(const r of PATH_RESOURCES_DIRECTORY){assert.equal(new URL(r.url).protocol,'https:');assert.equal(r.checked,'2026-11-30');}
+});

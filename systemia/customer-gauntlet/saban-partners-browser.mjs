@@ -100,6 +100,14 @@ try{
     if(await page.locator('#path-result').isVisible())throw Error('stale path remains visible');
     await page.getByRole('button',{name:'Build my path'}).click();
     if(!/difference 2/.test(await page.locator('#path-result').innerText()))throw Error('practice completion criteria missing');
+    await page.locator('#path-goal').selectOption('school');
+    await page.locator('#path-region').selectOption('yakima');
+    await page.getByRole('button',{name:'Build my path'}).click();
+    if(!await page.getByRole('link',{name:'Yakima Valley College workforce education'}).isVisible())throw Error('local school resource missing');
+    if(!await page.getByRole('button',{name:'Save my path'}).isVisible())throw Error('portable path missing');
+    await page.locator('#path-region').selectOption('other');
+    await page.getByRole('button',{name:'Build my path'}).click();
+    if(await page.getByRole('link',{name:'Yakima Valley College workforce education'}).count())throw Error('wrong-region school link');
     await page.locator('#business-open').click();
     if(!await page.locator('#business-prepare').isDisabled())throw Error('empty resource inquiry enabled');
     await page.locator('#business-need').selectOption('payroll');
