@@ -59,7 +59,7 @@ for proc in pathlib.Path('/proc').iterdir():
 print(json.dumps({'observed_processes':matches,'runtime_binding_verified':False},indent=2))
 PY
 echo "=== OWNED AI CAPACITY ==="
-node --input-type=module - <<'JS'
+node --input-type=module -e "$(cat <<'JS'
 import {makeLocalLlamaTutor} from './systemia/classroom/tutor-runtime.mjs';
 try{
  const adapter=makeLocalLlamaTutor({origin:'http://127.0.0.1:8080',fetchImpl:(url,opts)=>fetch(url,{...opts,redirect:'error'})});
@@ -67,6 +67,7 @@ try{
  console.log(JSON.stringify({local_model:'available',provider:proof.provider,model:proof.model}));
 }catch{console.log(JSON.stringify({local_model:'held',reason:'existing_loopback_model_not_validated'}));}
 JS
+)"
 echo "PRODUCTION_MODIFIED=FALSE"
 echo "SERVICES_RESTARTED=FALSE"
 echo "SCHEDULERS_CREATED=FALSE"
