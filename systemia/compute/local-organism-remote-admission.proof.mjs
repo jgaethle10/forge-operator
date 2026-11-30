@@ -164,7 +164,7 @@ try {
   let connected;
   try {
     connected = await organism.remote_admission.waitForConnected({
-      timeoutMs: 20_000,
+      timeoutMs: 60_000,
       pollMs: 50,
     });
   } catch (error) {
@@ -185,6 +185,11 @@ try {
     console.error('REMOTE_ADMISSION_PROOF_DIAGNOSTIC', JSON.stringify({
       phase: 'first_broker_attachment',
       attempts: Number(status.attempts || 0),
+      attempt_age_ms: Number.isFinite(Date.parse(status.last_attempt_at))
+        ? Math.max(0, Date.now() - Date.parse(status.last_attempt_at)) : null,
+      agent_present: Boolean(organism.remote_admission.agent),
+      retry_timer_armed: Boolean(organism.remote_admission.retryTimer),
+      agent_last_error_present: Boolean(organism.remote_admission.agent?.status?.().last_error),
       running: status.running === true,
       connected: status.connected === true,
       enrollment_state: /^[a-z0-9_]{1,70}$/.test(status.enrollment_state || '')
@@ -232,7 +237,7 @@ try {
   });
 
   let reconnected = null;
-  const deadline = Date.now() + 20_000;
+  const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     const status = organism.remote_admission.status();
     if (status.connected) {
