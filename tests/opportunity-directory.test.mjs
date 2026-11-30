@@ -31,3 +31,17 @@ test('skills are public, explicitly mapped and do not invent vacancies',()=>{con
 test('participation examples are restricted to public entries and inquiry is user-controlled',()=>{const html=load('public/opportunity-directory/index.html');const details=JSON.parse(html.match(/const ACTIVITIES=(.*);\nfunction fitsSkill/)[1]);assert.ok(Object.keys(details).length>=15);for(const id of Object.keys(details))assert.ok(DIRECTORY_IDS.includes(id),id);assert.match(html,/maxlength="500"/);assert.match(html,/Nothing is sent automatically/);assert.match(html,/found\.slice\(0,visibleLimit\)/);assert.match(load('public/partners/index.html'),/\.\.\/opportunity-directory\//);});
 
 test('business resource inquiry is owner-addressed, limited and not referral consent',()=>{const html=load('public/opportunity-directory/index.html');assert.match(html,/Business & employer support/);assert.match(html,/I have not authorized a third-party introduction/);assert.match(html,/No provider is assigned/);assert.match(html,/function businessDraft/);assert.match(html,/Object\.hasOwn\(BUSINESS_NEEDS,need\)/);assert.doesNotMatch(html,/BBSI|approved provider/i);});
+
+import {PATH_GOALS,PATH_SKILLS,PATH_TIME,PATH_MODE,PATH_RESOURCES,buildExplorationPath,makePathEmail} from '../public/opportunity-directory/interest-context.mjs';
+test('self-directed path supports all goals and skill choices without employment or referral decisions',()=>{
+ for(const goal of Object.keys(PATH_GOALS))for(const skill of Object.keys(PATH_SKILLS))for(const time of Object.keys(PATH_TIME))for(const mode of Object.keys(PATH_MODE))for(const resources of Object.keys(PATH_RESOURCES)){
+ const p=buildExplorationPath({goal,skill,time,mode,resources});assert.equal(p.steps.length,3);assert.ok(p.ids.every(id=>DIRECTORY_IDS.includes(id)));assert.equal(p.availabilityVerified,false);assert.equal(p.employmentDecision,false);assert.equal(p.externalReferralAuthorized,false);
+ if(goal.startsWith('paid_'))assert.doesNotMatch(JSON.stringify(p.steps),/practice exercise|unpaid/i);
+ }
+});
+test('path inquiry rejects personal fields and invalid choices; email is explicit and owner-addressed',()=>{
+ const base={goal:'paid_now',skill:'logistics',time:'short',mode:'local',resources:'none'};
+ assert.equal(buildExplorationPath({...base,email:'test@example.invalid'}),null);assert.equal(buildExplorationPath({...base,goal:'unknown'}),null);
+ const p=buildExplorationPath(base);assert.match(p.steps[1].task,/actual paid assignment/);const link=decodeURIComponent(makePathEmail(p));assert.match(link,/^mailto:jessegaethle10@gmail.com/);assert.match(link,/not authorized an external referral/);
+ const practice=buildExplorationPath({...base,goal:'learn'});assert.match(practice.steps[0].task,/fictional|imagine/i);assert.match(practice.steps[0].done,/difference 2/);
+});

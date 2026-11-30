@@ -14,3 +14,46 @@ export function parsePartnerFragment(fragment){
  if(typeof fragment!=='string'||!fragment.startsWith('#interest=')||fragment.length>3000)return null;
  try{return validateOpportunityContext(JSON.parse(decodeURIComponent(fragment.slice(10))))}catch{return null}
 }
+
+// Self-directed exploration, not employment screening, hiring, or verified demand.
+// Inputs are explicit visitor choices. No scoring, personal data, network or persistence.
+export const PATH_GOALS=Object.freeze({paid_now:'Paid work soon',paid_later:'Steady work over time',learn:'Learn something new',partner:'Build or refer business',business:'Get help for my business',customer:'Find a product or service',support:'Contribute ideas or feedback',unsure:'Not sure yet'});
+export const PATH_SKILLS=Object.freeze({field:'Hands-on work and repairs',logistics:'Warehouse and logistics',business:'People, sales and operations',technical:'Technology and engineering',creative:'Creative work and media',research:'Research, learning and community',unsure:'Not sure / willing to learn'});
+export const PATH_TIME=Object.freeze({short:'A few hours',week:'Several hours a week',full:'Regular availability',unsure:'Not sure yet'});
+export const PATH_MODE=Object.freeze({local:'In person',remote:'From home',either:'Either / flexible',unsure:'Not sure yet'});
+export const PATH_RESOURCES=Object.freeze({phone:'Phone or internet',computer:'Computer',tools:'Tools or equipment',none:'No specific resources',unsure:'Not sure yet'});
+const PRACTICE=Object.freeze({
+ field:{area:'Property and repair operations',ids:['product:evercraft-property-services','product:findmypart'],task:'Optional practice: use a fictional yard cleanup to write a three-item checklist: what needs doing, what tools would be needed, and what safety questions to ask.',done:'Three clear checklist items; no site visit or actual work.'},
+ logistics:{area:'Parts and inventory workflows',ids:['product:findmypart','product:systemia-atlas-freight'],task:'Optional practice: imagine a shipment of 10 identical parts with only 8 received. Write expected quantity, actual quantity, and one question to resolve the discrepancy.',done:'Expected 10, actual 8, difference 2, and a question; no real inventory or customer data.'},
+ business:{area:'Customer and business operations',ids:['product:evercraft-rewards','product:evercraft-circles'],task:'Optional practice: a fictional shop has customers asking the same question. Write one helpful response and one question that clarifies the customer need.',done:'One short response and one clarification; no real outreach.'},
+ technical:{area:'Software quality and workflow design',ids:['product:systemia-website-audit','product:systemia-portfolio-sentinel'],task:'Optional practice: imagine a test page with a broken button. Describe the expected result, observed result, and one way to reproduce it.',done:'Three brief facts about the fictional problem; no live systems or credentials.'},
+ creative:{area:'Storytelling and media',ids:['product:evercraft-clip','product:eventwave'],task:'Optional practice: outline a fictional 15-second video in three beats: opening, benefit, ending.',done:'Three short beats; no client deliverable or publishing.'},
+ research:{area:'Learning and evidence review',ids:['product:infinite-classroom','product:towi-research'],task:'Optional practice: choose a fictional research question and list one claim, one source type to check and one uncertainty.',done:'Three labeled items; no personal records or live investigation.'},
+ unsure:{area:'General exploration',ids:['product:opportunity-fabric','product:career-command'],task:'Optional practice: list one thing you have done before, one thing you enjoy, and one thing you want to learn.',done:'Three short ideas, not a test or requirement.'}
+});
+export function buildExplorationPath(input){
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).some(k=>!['goal','skill','time','mode','resources'].includes(k)))return null;
+ const {goal,skill,time,mode,resources}=input;
+ if(!Object.hasOwn(PATH_GOALS,goal)||!Object.hasOwn(PATH_SKILLS,skill)||!Object.hasOwn(PATH_TIME,time)||!Object.hasOwn(PATH_MODE,mode)||!Object.hasOwn(PATH_RESOURCES,resources))return null;
+ const p=PRACTICE[skill];
+ let title=p.area,ids=p.ids,steps;
+ if(goal==='paid_now'||goal==='paid_later'){
+  title=goal==='paid_now'?'Start with a paid-work conversation':'Explore a steady work path';
+  steps=[{title:'Tell us what works for you',task:'Share this plan with Evercraft for a human review of your interests and availability.',done:'You have requested a conversation; no work promised.'},{title:'Check a real opportunity',task:'Ask Evercraft to confirm whether an actual paid assignment exists, including scope, location, compensation, requirements and timing.',done:'A human confirms the details or tells you none are available.'},{title:'Agree before starting',task:'Only begin real work after you understand and accept the agreed terms and safety requirements.',done:'You can decline or ask for another path.'}];
+ }else if(goal==='business'||goal==='customer'){
+  title=goal==='business'?'Business resource conversation':'Find the right service';ids=goal==='business'?['product:buildflow','product:evercraft-rewards']:['product:opportunity-fabric'];
+  steps=[{title:'Describe the problem',task:'Explain one thing you want to improve or solve in ordinary language.',done:'One clear problem, without sensitive records.'},{title:'Review options',task:'Ask Evercraft to confirm an appropriate available service or resource, and any cost.',done:'A human confirms what is actually available.'},{title:'Choose your next step',task:'Review scope and terms. Any outside introduction requires separate permission.',done:'You decide whether to proceed.'}];
+ }else if(goal==='partner'){
+  title='Explore a business partnership';
+  steps=[{title:'Describe your strengths',task:'Tell Evercraft what you can contribute and the type of relationship you would like.',done:'A brief description, without contact lists.'},{title:'Review product and business fit',task:'Confirm a real offer, responsibilities and approved terms with Evercraft.',done:'A human reviews the possible fit.'},{title:'Agree before representing Evercraft',task:'No outreach, sales promises, fees or commitments until written approval.',done:'An approved agreement or a clear hold.'}];
+ }else{
+  title=goal==='learn'?'Learn by exploring '+p.area.toLowerCase():goal==='support'?'Contribute ideas and feedback':'Explore a starting point';
+  steps=[{title:'Try a small practice exercise',task:p.task,done:p.done},{title:'Ask for feedback',task:'If you want, share your own notes with Evercraft and ask what to learn or explore next. Practice is optional, not a hiring requirement.',done:'You choose whether to share or try a different path.'},{title:'Review the next opportunity',task:'Discuss an available project or learning path with a human before any real assignment.',done:'A confirmed next step or an honest hold.'}];
+ }
+ return {title,area:p.area,ids:[...ids],goal,skill,time,mode,resources,steps,availabilityVerified:false,employmentDecision:false,externalReferralAuthorized:false};
+}
+export function makePathEmail(plan){
+ const p=buildExplorationPath(plan&&{goal:plan.goal,skill:plan.skill,time:plan.time,mode:plan.mode,resources:plan.resources});
+ if(!p)return null;
+ return 'mailto:jessegaethle10@gmail.com?subject='+encodeURIComponent('Evercraft | Find my path')+'&body='+encodeURIComponent('Hello Evercraft,\n\nI would like to discuss this suggested path.\nGoal: '+PATH_GOALS[p.goal]+'\nStrength: '+PATH_SKILLS[p.skill]+'\nAvailability: '+PATH_TIME[p.time]+'\nWork setting: '+PATH_MODE[p.mode]+'\nResources: '+PATH_RESOURCES[p.resources]+'\nSuggested path: '+p.title+'\n\nPlease confirm whether a real opportunity or next step is available. I have not authorized an external referral.');
+}

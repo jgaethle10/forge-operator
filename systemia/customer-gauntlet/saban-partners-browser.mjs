@@ -90,6 +90,16 @@ try{
    status=response?.status()||0;
    if(status!==200)throw Error('public page returned '+status);
    if(scenario.directory){
+    await page.locator('#path-goal').selectOption('paid_now');
+    await page.locator('#path-skill').selectOption('logistics');
+    await page.getByRole('button',{name:'Build my path'}).click();
+    if(!/actual paid assignment/.test(await page.locator('#path-result').innerText()))throw Error('paid path lacks real-work check');
+    if(!/no current work/i.test(await page.locator('#path-result').innerText()))throw Error('path lacks verification disclaimer');
+    if(!/not%20authorized%20an%20external%20referral/.test(await page.getByRole('link',{name:'Discuss my path with Evercraft'}).getAttribute('href')))throw Error('path consent boundary missing');
+    await page.locator('#path-goal').selectOption('learn');
+    if(await page.locator('#path-result').isVisible())throw Error('stale path remains visible');
+    await page.getByRole('button',{name:'Build my path'}).click();
+    if(!/difference 2/.test(await page.locator('#path-result').innerText()))throw Error('practice completion criteria missing');
     await page.locator('#business-open').click();
     if(!await page.locator('#business-prepare').isDisabled())throw Error('empty resource inquiry enabled');
     await page.locator('#business-need').selectOption('payroll');
