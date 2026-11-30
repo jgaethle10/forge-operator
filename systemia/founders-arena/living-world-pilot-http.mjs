@@ -13,7 +13,7 @@ async function body(req){
  if(!value||Array.isArray(value)||typeof value!=='object')throw Error('invalid_json');return value;
 }
 function token(req){const m=/^Bearer ([a-f0-9]{64})$/.exec(req.headers.authorization||'');if(!m)throw Error('unauthorized');return m[1]}
-export async function startLivingWorldPilot(store,{port=0}={}){
+export async function startLivingWorldPilot(store,{port=0,regionalEvidence=null}={}){
  if(!Number.isInteger(port)||port<0||port>65535)throw Error('invalid_port');
  let origin='';
  const server=createServer({requestTimeout:10000,headersTimeout:5000,maxHeaderSize:8192},async(req,res)=>{
@@ -21,8 +21,10 @@ export async function startLivingWorldPilot(store,{port=0}={}){
    if(req.headers.host!==origin.slice(7)|| (req.headers.origin&&req.headers.origin!==origin))return send(res,403,{error:'origin_denied'});
    if(req.headers['sec-fetch-site']&& !['same-origin','none'].includes(req.headers['sec-fetch-site']))return send(res,403,{error:'cross_site_denied'});
    if(req.method==='GET'&&req.url==='/api/research-atlas')return send(res,200,JSON.parse(await readFile(new URL('./research-atlas.v1.json',import.meta.url),'utf8')));
-   if(req.method==='GET'&&(req.url==='/'||req.url==='/atlas')){
-    const html=await readFile(new URL(req.url==='/atlas'?'./research-atlas.html':'./living-world-pilot.html',import.meta.url));
+   if(req.method==='GET'&&req.url==='/api/readiness')return send(res,200,{scenario:store.inspect().geography?.id||'fictional',regionalTerrain:regionalEvidence?.summary||{status:'not_configured'},researchAtlas:'read_only',clock:'owner_admitted_company_slot',space:'abstract_habitat',productionDeployment:false});
+   if(req.method==='GET'&&req.url==='/terrain'&&!regionalEvidence)return send(res,404,{error:'regional_evidence_not_configured'});
+   if(req.method==='GET'&&(req.url==='/'||req.url==='/atlas'||req.url==='/terrain')){
+    const html=req.url==='/terrain'?regionalEvidence.html:await readFile(new URL(req.url==='/atlas'?'./research-atlas.html':'./living-world-pilot.html',import.meta.url));
     res.writeHead(200,{'content-type':'text/html; charset=utf-8','cache-control':'no-store','content-security-policy':"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",'x-content-type-options':'nosniff','referrer-policy':'no-referrer'});return res.end(html);
    }
    if(req.method==='GET'&&req.url==='/api/world')return send(res,200,store.inspect());
