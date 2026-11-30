@@ -18,7 +18,7 @@ function livingWorldCore(){
  }
  function createWorld(seed=42){
    if(!integer(seed,0,0xffffffff))fail('invalid_seed');
-   const w={schema:'evercraft.founders-arena.living-world.v1',seed,radius:0,revision:0,tick:0,players:{},tiles:{},history:[],offers:[]};
+   const w={schema:'evercraft.founders-arena.living-world.v1',seed,radius:0,revision:0,tick:0,players:{},tiles:{},history:[],offers:[],shipments:[]};
    expand(w,4);return w;
  }
  const validateActor=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
@@ -42,12 +42,42 @@ function livingWorldCore(){
    }
    return reached;
  }
+ // Peaceful pilot freight may transit any dry tile. No sea lanes or borders yet.
+ // Dijkstra with integer edge weights: linked rail=1, ordinary land=2.
+ function freightRoute(w,seller,buyer){
+   const a=w.players[seller],b=w.players[buyer],start=key(a.q,a.r),end=key(b.q,b.r);
+   const dist=new Map([[start,0]]),prev=new Map(),buckets=[[start]];
+   const dirs=[[1,0],[-1,0],[0,1],[0,-1],[1,-1],[-1,1]];
+   const networks=new Map();
+   const linked=t=>{if(!t.owner)return false;if(!networks.has(t.owner))networks.set(t.owner,railNetwork(w,t.owner));return networks.get(t.owner).has(key(t.q,t.r))};
+   for(let d=0;d<buckets.length;d++){
+     for(const k of buckets[d]||[]){
+       if(dist.get(k)!==d)continue;
+       if(k===end){
+         const route=[];let v=end;
+         while(v!==undefined){const t=w.tiles[v];route.push({q:t.q,r:t.r});v=prev.get(v)}
+         return {route:route.reverse(),travelTicks:Math.max(1,Math.ceil(d/4)),travelCost:d};
+       }
+       const t=w.tiles[k];
+       for(const [dq,dr] of dirs){
+         const next=key(t.q+dq,t.r+dr),n=w.tiles[next];
+         if(!n||n.terrain==='water')continue;
+         const rail=t.owner&&t.owner===n.owner&&linked(t)&&linked(n);
+         const nd=d+(rail?1:2);
+         if(nd>=(dist.get(next)??Infinity))continue;
+         dist.set(next,nd);prev.set(next,k);(buckets[nd]??=[]).push(next);
+       }
+     }
+   }
+   fail('freight_route_unavailable');
+ }
  function apply(world,command,actor){
    if(!command||typeof command!=='object')fail('invalid_command');
    if(command.expectedRevision!==world.revision)fail('revision_conflict');
    if(!validateActor(actor))fail('invalid_actor');
    const w=clone(world);
    w.offers=(w.offers||[]).filter(o=>o.expires>w.tick);
+   w.shipments??=[];
    for(const p of Object.values(w.players)){p.timber??=0;p.ore??=0;p.iron??=0;}
    const log={revision:w.revision+1,tick:w.tick,actor,type:command.type};
    if(command.type==='join'){
@@ -121,8 +151,17 @@ function livingWorldCore(){
        if(!seller||seller[o.goods]<o.quantity)fail('insufficient_goods');
        if(buyer.gold<o.price)fail('insufficient_gold');
        if(seller.gold+o.price>10000||buyer[o.goods]+o.quantity>10000)fail('resource_capacity');
-       seller[o.goods]-=o.quantity;buyer[o.goods]+=o.quantity;
-       buyer.gold-=o.price;seller.gold+=o.price;
+       if(command.delivery!==undefined&&!['instant','freight'].includes(command.delivery))fail('invalid_delivery');
+       if(command.delivery==='freight'){
+         if(w.shipments.length>=512||w.shipments.filter(s=>s.buyer===actor).length>=4)fail('freight_capacity');
+         const route=freightRoute(w,o.seller,actor);
+         seller[o.goods]-=o.quantity;buyer.gold-=o.price;seller.gold+=o.price;
+         w.shipments.push({id:w.revision+1,seller:o.seller,buyer:actor,goods:o.goods,quantity:o.quantity,price:o.price,depart:w.tick,arrive:w.tick+route.travelTicks,route:route.route,travelCost:route.travelCost});
+         log.delivery='freight';log.shipmentId=w.revision+1;log.arrive=w.tick+route.travelTicks;
+       }else{
+         seller[o.goods]-=o.quantity;buyer[o.goods]+=o.quantity;
+         buyer.gold-=o.price;seller.gold+=o.price;
+       }
      }
      w.offers=w.offers.filter(x=>x.id!==o.id);
      Object.assign(log,{offerId:o.id,sellerName:w.players[o.seller].name,goods:o.goods,quantity:o.quantity,price:o.price});
@@ -175,7 +214,17 @@ function livingWorldCore(){
        p.ore-=2*batches;p.timber-=batches;p.iron+=batches;
        if(mined||batches)industrial.push({civilization:p.name,oreProduced:mined,oreConsumed:2*batches,timberConsumed:batches,ironProduced:batches});
      }
-     log.industry=industrial;log.logistics=logistics;
+     // Deliver after production. Cargo waits intact when storage is full.
+     const delivered=[];
+     w.shipments=w.shipments.filter(s=>{
+       if(s.arrive>w.tick)return true;
+       const p=w.players[s.buyer];
+       if(!p||p[s.goods]+s.quantity>10000)return true;
+       p[s.goods]+=s.quantity;
+       delivered.push({shipmentId:s.id,buyerName:p.name,sellerName:w.players[s.seller].name,goods:s.goods,quantity:s.quantity});
+       return false;
+     });
+     log.industry=industrial;log.logistics=logistics;log.delivered=delivered;
      w.offers=w.offers.filter(o=>o.expires>w.tick);
      log.tick=w.tick;
    }else fail('unknown_command');
@@ -183,7 +232,7 @@ function livingWorldCore(){
    w.revision++;w.history.push(log);return w;
  }
  function publicSnapshot(world){
-   return {schema:world.schema,seed:world.seed,radius:world.radius,revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r})),offers:(world.offers||[]).filter(o=>o.expires>world.tick).map(({seller,...o})=>({...o,sellerName:world.players[seller].name})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
+   return {schema:world.schema,seed:world.seed,radius:world.radius,revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r})),offers:(world.offers||[]).filter(o=>o.expires>world.tick).map(({seller,...o})=>({...o,sellerName:world.players[seller].name})),shipments:(world.shipments||[]).map(({seller,buyer,...s})=>({...s,sellerName:world.players[seller].name,buyerName:world.players[buyer].name,status:world.tick>=s.arrive?'awaiting_storage':'in_transit'})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
  }
  return {createWorld,apply,publicSnapshot};
 }
