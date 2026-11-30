@@ -56,6 +56,29 @@ SYSTEMIA_MEDICAL_DISCOVERY_OUT_DIR=<absolute private sibling>/kaidance-medical-d
 
 The already-admitted company heartbeat invokes the sub-lane on the next eligible tick. DO NOT start a separate medical timer.
 
+## Safe private receipt readback after an eligible existing heartbeat
+
+Run on the actual NextGen host using the existing verified environment.
+This reads three private files only; it does not start/stop a service or
+fetch any external source.
+
+~~~bash
+export MEDICAL_ROOT="$(dirname "$SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR")/kaidance-medical-discovery"
+node --input-type=module -e '
+ import {inspectMedicalNextgenReadback} from "./systemia/organism/kaidance-medical-nextgen-cycle.mjs";
+ console.log(JSON.stringify(inspectMedicalNextgenReadback({
+   companyOutDir:process.env.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR,
+   medicalOutDir:process.env.MEDICAL_ROOT
+ }),null,2));
+'
+~~~
+
+A local_medical_receipts_consistent result validates the local report,
+state digest and Kaidance mission snapshot reference. It explicitly returns
+supervisor_cycle_verified=false, publisher_ingress_verified=false and
+owner_node_attestation_verified=false. Those additional gates need separate
+real Systemia/NextGen receipts before production residency is claimed.
+
 ## Host proof required before anyone calls this live
 
 - The exact NextGen installed release and owner node identity are independently attested.
