@@ -88,3 +88,15 @@ test('freight survives database restart and repeated purchase or clock slot cann
  assert.equal(a.advanceAdmittedSlot(101).duplicate,true);
  assert.equal(a.player(q.token).civilization.food,15);
 });
+
+test('Earth save persists selected geography and cannot open as a fictional scenario',t=>{
+ const path=fixture(t);let a=openPilot(path,{scenario:'earth'});
+ const p=a.issueInvite(),initial=a.inspect();
+ assert.equal(initial.geography.id,'earth-coastline-v1');
+ a.command(p.token,'found',{type:'join',name:'Cascadia',q:-19,r:5,expectedRevision:0});
+ a.advanceAdmittedSlot(100);const saved=a.inspect();a.close();
+ assert.throws(()=>openPilot(path),/scenario_mismatch/);
+ a=openPilot(path,{scenario:'earth'});t.after(()=>a.close());
+ assert.deepEqual(a.inspect(),saved);assert.equal(a.player(p.token).civilization.q,-19);
+ assert.equal(a.advanceAdmittedSlot(100).duplicate,true);
+});
