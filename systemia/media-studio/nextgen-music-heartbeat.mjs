@@ -49,7 +49,10 @@ function atomic(file,obj){
 export function classifyHeartbeat(report,now=new Date()){
  if(report?.schema!=='evercraft.kaidance.company-heartbeat.v1'||
     report?.heartbeat_seconds!==300||
-    report?.observed_at==null)throw Error('music_not_authoritative_company_receipt');
+    report?.source_authority!=='github_canonical'||
+    report?.observed_at==null||
+    !Number.isInteger(report?.tick)||
+    report.tick!==Math.floor(Date.parse(report.observed_at)/300000))throw Error('music_not_authoritative_company_receipt');
  const at=Date.parse(report.observed_at),age=+new Date(now)-at;
  if(!Number.isFinite(at)||age< -60000||age>900000)throw Error('music_company_heartbeat_stale');
  if(report?.production_mutations!==0&&report?.production_mutations!==undefined)
