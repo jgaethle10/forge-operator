@@ -18,7 +18,7 @@ function livingWorldCore(){
  }
  function createWorld(seed=42){
    if(!integer(seed,0,0xffffffff))fail('invalid_seed');
-   const w={schema:'evercraft.founders-arena.living-world.v1',seed,radius:0,revision:0,tick:0,players:{},tiles:{},history:[]};
+   const w={schema:'evercraft.founders-arena.living-world.v1',seed,radius:0,revision:0,tick:0,players:{},tiles:{},history:[],offers:[]};
    expand(w,4);return w;
  }
  const validateActor=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,48}$/.test(id)&&!['__proto__','constructor','prototype'].includes(id);
@@ -31,6 +31,8 @@ function livingWorldCore(){
    if(command.expectedRevision!==world.revision)fail('revision_conflict');
    if(!validateActor(actor))fail('invalid_actor');
    const w=clone(world);
+   w.offers=(w.offers||[]).filter(o=>o.expires>w.tick);
+   for(const p of Object.values(w.players))p.timber??=0;
    const log={revision:w.revision+1,tick:w.tick,actor,type:command.type};
    if(command.type==='join'){
      if(Object.hasOwn(w.players,actor))fail('already_joined');
@@ -42,7 +44,7 @@ function livingWorldCore(){
      if(!candidates.length)fail('frontier_full');
      const t=candidates[0];
      t.owner=actor;t.settlement=true;
-     w.players[actor]={name:command.name,q:t.q,r:t.r,food:10,gold:5,lastActionTick:-1};
+     w.players[actor]={name:command.name,q:t.q,r:t.r,food:10,gold:5,timber:0,lastActionTick:-1};
      log.q=t.q;log.r=t.r;log.radius=w.radius;
    }else if(command.type==='claim'){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
@@ -54,6 +56,34 @@ function livingWorldCore(){
      if(!Object.values(w.tiles).some(n=>n.owner===actor&&distance(n.q-t.q,n.r-t.r)===1))fail('not_adjacent');
      if(p.gold<3)fail('insufficient_gold');
      t.owner=actor;p.gold-=3;p.lastActionTick=w.tick;log.q=t.q;log.r=t.r;
+   }else if(command.type==='offer'){
+     if(!Object.hasOwn(w.players,actor))fail('not_joined');
+     const {goods,quantity,price}=command;
+     if(!['food','timber'].includes(goods)||!integer(quantity,1,100)||!integer(price,1,1000))fail('invalid_offer');
+     if(w.offers.filter(o=>o.seller===actor).length>=4)fail('offer_capacity');
+     if(w.players[actor][goods]<quantity)fail('insufficient_goods');
+     // Non-escrow listing. Settlement rechecks both balances; no promised inventory.
+     const id=w.revision+1;
+     w.offers.push({id,seller:actor,goods,quantity,price,expires:w.tick+8});
+     Object.assign(log,{offerId:id,goods,quantity,price});
+   }else if(command.type==='buy'||command.type==='cancel_offer'){
+     if(!Object.hasOwn(w.players,actor))fail('not_joined');
+     if(!integer(command.offerId,1,Number.MAX_SAFE_INTEGER))fail('invalid_offer');
+     const o=w.offers.find(o=>o.id===command.offerId);
+     if(!o)fail('offer_unavailable');
+     if(command.type==='cancel_offer'){
+       if(o.seller!==actor)fail('offer_authority_required');
+     }else{
+       if(o.seller===actor)fail('self_trade_denied');
+       const seller=w.players[o.seller],buyer=w.players[actor];
+       if(!seller||seller[o.goods]<o.quantity)fail('insufficient_goods');
+       if(buyer.gold<o.price)fail('insufficient_gold');
+       if(seller.gold+o.price>10000||buyer[o.goods]+o.quantity>10000)fail('resource_capacity');
+       seller[o.goods]-=o.quantity;buyer[o.goods]+=o.quantity;
+       buyer.gold-=o.price;seller.gold+=o.price;
+     }
+     w.offers=w.offers.filter(x=>x.id!==o.id);
+     Object.assign(log,{offerId:o.id,sellerName:w.players[o.seller].name,goods:o.goods,quantity:o.quantity,price:o.price});
    }else if(command.type==='governor'){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
      if(!['manual','growth','reserve'].includes(command.mode))fail('invalid_governor');
@@ -85,15 +115,17 @@ function livingWorldCore(){
      log.stewardship=stewardship;
      for(const [id,p] of Object.entries(w.players)){
        const tiles=Object.values(w.tiles).filter(t=>t.owner===id);
-       p.food+=tiles.length;p.gold+=1+tiles.filter(t=>t.terrain==='plains').length;
+       p.food=Math.min(10000,p.food+tiles.length);p.gold=Math.min(10000,p.gold+1+tiles.filter(t=>t.terrain==='plains').length);
+       p.timber=Math.min(10000,p.timber+tiles.filter(t=>t.terrain==='forest').length);
      }
+     w.offers=w.offers.filter(o=>o.expires>w.tick);
      log.tick=w.tick;
    }else fail('unknown_command');
    if(command.type==='join'&&actor==='world-clock')fail('reserved_identity');
    w.revision++;w.history.push(log);return w;
  }
  function publicSnapshot(world){
-   return {schema:world.schema,seed:world.seed,radius:world.radius,revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
+   return {schema:world.schema,seed:world.seed,radius:world.radius,revision:world.revision,tick:world.tick,tiles:clone(Object.values(world.tiles).map(t=>({...t,owner:t.owner===null?null:world.players[t.owner].name}))),civilizations:Object.values(world.players).map(p=>({name:p.name,q:p.q,r:p.r})),offers:(world.offers||[]).filter(o=>o.expires>world.tick).map(({seller,...o})=>({...o,sellerName:world.players[seller].name})),history:world.history.slice(-30).map(({actor,...e})=>({...e,civilization:world.players[actor]?.name??'World clock'}))};
  }
  return {createWorld,apply,publicSnapshot};
 }
