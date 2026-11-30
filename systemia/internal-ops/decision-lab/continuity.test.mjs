@@ -7,6 +7,7 @@ import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {proveDecisionLab} from './source-proof.mjs';
 import {runInternalOpsContinuity} from './continuity.mjs';
+import {internalOpsCoreBindings} from './core-bindings.mjs';
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 const base=path.join(root,'systemia/internal-ops/decision-lab');
 const html=fs.readFileSync(path.join(base,'index.html'),'utf8');
@@ -53,5 +54,22 @@ test('AI disabled and source failure hold without inference',()=>{
   assert.equal(r.simulator_status,'held');assert.equal(r.ai_status,'held_simulator_proof');assert.equal(calls,1);
   const next=runInternalOpsContinuity({root,outDir,now:new Date(+at+300000),enabled:true,allowAI:false,spawn:()=>{throw Error('unexpected')}});
   assert.equal(next.ai_status,'not_admitted');
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Core admission is off by default and fixes path inside owned workspace',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'internal-ops-bindings-'));
+ try{
+  assert.deepEqual(internalOpsCoreBindings({workspaceRoot:dir}),{});
+  assert.equal(fs.readdirSync(dir).length,0);
+  assert.throws(()=>internalOpsCoreBindings({workspaceRoot:dir,admission:{enabled:true,local_ai:true,outDir:'/tmp/other'}}));
+  const env=internalOpsCoreBindings({workspaceRoot:dir,admission:{enabled:true,local_ai:false}});
+  assert.equal(env.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR,path.join(dir,'kaidance-company-heartbeat'));
+  assert.equal(env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED,'true');
+  assert.equal(env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_LOCAL_AI,'false');
+  assert.equal(fs.statSync(env.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR).mode&0o777,0o700);
+  assert.equal(internalOpsCoreBindings({workspaceRoot:dir,admission:{enabled:true,local_ai:true}}).SYSTEMIA_KAIDANCE_INTERNAL_OPS_LOCAL_AI,'true');
+  fs.chmodSync(env.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR,0o755);
+  assert.throws(()=>internalOpsCoreBindings({workspaceRoot:dir,admission:{enabled:true,local_ai:true}}));
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
