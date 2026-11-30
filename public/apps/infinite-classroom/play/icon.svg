@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Infinite Classroom">
+<rect width="512" height="512" rx="112" fill="#132753"/>
+<path d="M112 151c50-28 99-27 144 3 45-30 94-31 144-3v232c-50-25-99-24-144 5-45-29-94-30-144-5z" fill="#b1f1ed"/>
+<path d="M256 154v234M140 197c33-13 62-10 88 6M140 244c33-13 62-10 88 6M372 197c-33-13-62-10-88 6M372 244c-33-13-62-10-88 6" fill="none" stroke="#2c5dd0" stroke-width="18" stroke-linecap="round"/>
+<circle cx="256" cy="102" r="32" fill="#ffd36a"/>
+</svg>
