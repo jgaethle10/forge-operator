@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
- readHostedOfferRegistry,evaluateHostedSettlement,openHostedSettlementJournal,reconcileHostedLinks
+ readHostedOfferRegistry,evaluateHostedSettlement,inspectTaxExclusiveDigitalOrder,openHostedSettlementJournal,reconcileHostedLinks
 } from '../systemia/payments/hosted-link-settlement-bridge.mjs';
 const offers=readHostedOfferRegistry();
 const accountId='acct_livemerchantABC123';
@@ -206,4 +206,56 @@ test('all seven independent real-SKU fixtures reconcile exactly once and never c
    assert.equal(ledger.split('\n').filter(Boolean).length,7);
    assert.equal(ledger.includes('customer_email'),false);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+function digitalSample(tax=132){
+ const offer={key:'field-tools-bundle',amount_cents:1500,tax_behavior:'exclusive',
+  stripe_product_id:'prod_fixtureFieldTools',stripe_price_id:'price_fixtureFieldTools',payment_link_id:'plink_fixtureFieldTools'};
+ const gross=1500+tax;
+ const data=sample(offer,{session:{amount_total:gross,automatic_tax:{enabled:true,status:'complete'},
+  total_details:{amount_tax:tax,amount_shipping:0,amount_discount:0}},
+  intent:{amount:gross,amount_received:gross},charge:{amount:gross}});
+ Object.assign(data.lineItems.data[0],{amount_total:gross,amount_tax:tax,amount_discount:0});
+ data.lineItems.data[0].price.tax_behavior='exclusive';
+ return data;
+}
+test('tax-exclusive digital inspection separates subtotal tax and captured gross without authorizing fulfillment',()=>{
+ for(const tax of [0,132]){
+  const data=digitalSample(tax),r=inspectTaxExclusiveDigitalOrder(data);
+  assert.equal(r.status,'paid_evidence_review_only');
+  assert.equal(r.subtotal_cents,1500);assert.equal(r.tax_cents,tax);assert.equal(r.charged_total_cents,1500+tax);
+  assert.equal(r.fulfillment_authorized,false);assert.equal(r.journal_write_authorized,false);
+  assert.equal(r.actual_revenue_cents,null);assert.equal(r.payout_verified,false);
+  assert.equal(r.state,undefined);
+  if(tax>0)assert.equal(evaluateHostedSettlement(data).state,'held');
+ }
+});
+test('tax-exclusive digital inspection rejects incomplete or inconsistent provider evidence',()=>{
+ for(const alter of [
+  d=>d.session.automatic_tax.status='failed',
+  d=>d.session.total_details.amount_discount=1,
+  d=>d.session.total_details.amount_shipping=1,
+  d=>d.session.total_details.amount_tax=-1,
+  d=>d.session.amount_total=1500,
+  d=>d.lineItems.data[0].amount_tax=0,
+  d=>d.lineItems.data[0].price.tax_behavior='inclusive',
+  d=>d.lineItems.data[0].price.product='prod_wrong',
+  d=>d.intent.amount_received=1500,
+  d=>d.charge.amount=1500,
+  d=>delete d.charge.disputed,
+  d=>d.charge.amount_refunded=5000,
+  d=>d.approvedAccountId='acct_wrong',
+  d=>d.offer.key='unapproved_other'
+ ]){const d=digitalSample();alter(d);assert.equal(inspectTaxExclusiveDigitalOrder(d).status,'held');}
+});
+test('tax-exclusive digital refunds and disputes remain review holds, not journal rows',()=>{
+ for(const update of [{amount_refunded:100},{disputed:true},{refunded:true,amount_refunded:1632}]){
+  const data=digitalSample();Object.assign(data.charge,update);
+  const r=inspectTaxExclusiveDigitalOrder(data);
+  assert.equal(r.status,'reversal_review_required');assert.equal(r.fulfillment_authorized,false);
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'digital-review-no-write-'));
+  try{const j=openHostedSettlementJournal(path.join(root,'journal.jsonl'));
+   try{assert.throws(()=>j.record(r),/only_evidence_backed_review_receipts/);}finally{j.close();}
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+ }
 });
