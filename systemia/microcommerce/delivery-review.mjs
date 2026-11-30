@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {buildReleasePlan,materializeReleasePackage,verifyMaterializedRelease} from '../../shipping/release-station.mjs';
+import {buildReleasePlan,materializeReleasePackage,verifyMaterializedRelease} from '../shipping/release-station.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 export function buildJobEstimateReviewPackage({outputRoot,now=new Date()}={}){
  if(typeof outputRoot!=='string'||!path.isAbsolute(outputRoot))throw Error('absolute_private_output_required');
