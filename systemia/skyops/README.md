@@ -18,6 +18,12 @@ data authority.
 - `auth.mjs` defines the owned staff trust boundary: short-lived HS256 sessions,
   strict tenant/facility/role claims, an eight-hour maximum lifetime and
   fail-closed verification. Raw frontend role fields are never authorization.
+- `http-service.mjs` supplies a bounded JSON booking surface plus signed staff
+  reservation and audit routes. Health output explicitly states that the
+  product is not yet production-ready.
+- The persistence proof now races two independent Node processes for one space,
+  verifies one winner and one sold-out result, creates a mode-0600 SQLite
+  snapshot, verifies its digest and successfully reopens the restored copy.
 - `buyer-discovery.mjs` converts explicit public-source evidence into held
   Systemia review candidates. It does not crawl, contact or enroll prospects.
 - `registry/skyops-prospect-evidence.v1.json` preserves the first four public
@@ -28,9 +34,9 @@ data authority.
 
 ## Production gates still held
 
-1. Versioned migration runner beyond the initial schema and backup/restore proof.
+1. Versioned migration runner beyond the initial schema and scheduled encrypted off-host backups.
 2. Identity-provider exchange, secret rotation/revocation and server middleware.
-3. HTTP booking boundary plus multi-process contention and failure-injection proof.
+3. Reverse-proxy hardening, rate limits, CSRF/origin policy and failure-injection proof.
 4. Stripe checkout, verified webhooks, refunds and receipts.
 5. Twilio consent, delivery, STOP/HELP and failure handling.
 6. Two consecutive phone-based end-to-end acceptance runs.
