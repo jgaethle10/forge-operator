@@ -1,0 +1,32 @@
+{
+  "schema": "evercraft.systemia.workflow-manifest.v1",
+  "workflow_key": "aiw-nextgen-static-origin",
+  "mission_key": "evercraft-aiw-2026-owned-static-origin",
+  "runtime": "systemia-core-resident",
+  "mode": "resident",
+  "purpose": "Serve only content-addressed public FHWA static beta files from NextGen WSL after owner-local admission; no internet edge, DNS, router or firewall mutation",
+  "entrypoint": "systemia/infrastructure-watch/aiw-nextgen-static-origin.mjs",
+  "source_release": "270291e8a8c3b32f10ca3f6dc47142e9e3542238",
+  "brand_sha256": "7dc0c40e22ab1a94500a20574820cd66689b5e866b546eafeb29da28c3214472",
+  "port": 8896,
+  "default_bind": "127.0.0.1",
+  "authority": {
+    "admit_owner_runtime": "explicit_env",
+    "bind_wsl_nat_interface": "explicit_positive_flag",
+    "public_route": false,
+    "dns": false,
+    "router": false,
+    "windows_firewall": false,
+    "public_ingress": false,
+    "source_ingestion": false,
+    "automatic_site_publication": false
+  },
+  "truth_gates": [
+    "exact_released_artifact_sha256",
+    "source_and_2025_2026_years_verified",
+    "bounded_public_file_whitelist",
+    "existing_systemia_supervisor_owns_process",
+    "Windows_WSL_connection_verified_before_LAN",
+    "no_public_claim_until_external_TLS_and_real_browser_QA"
+  ]
+}
