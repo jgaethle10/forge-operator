@@ -32,7 +32,7 @@ function livingWorldCore(){
    if(!validateActor(actor))fail('invalid_actor');
    const w=clone(world);
    w.offers=(w.offers||[]).filter(o=>o.expires>w.tick);
-   for(const p of Object.values(w.players))p.timber??=0;
+   for(const p of Object.values(w.players)){p.timber??=0;p.ore??=0;p.iron??=0;}
    const log={revision:w.revision+1,tick:w.tick,actor,type:command.type};
    if(command.type==='join'){
      if(Object.hasOwn(w.players,actor))fail('already_joined');
@@ -44,7 +44,7 @@ function livingWorldCore(){
      if(!candidates.length)fail('frontier_full');
      const t=candidates[0];
      t.owner=actor;t.settlement=true;
-     w.players[actor]={name:command.name,q:t.q,r:t.r,food:10,gold:5,timber:0,lastActionTick:-1};
+     w.players[actor]={name:command.name,q:t.q,r:t.r,food:10,gold:5,timber:0,ore:0,iron:0,lastActionTick:-1};
      log.q=t.q;log.r=t.r;log.radius=w.radius;
    }else if(command.type==='claim'){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
@@ -52,14 +52,29 @@ function livingWorldCore(){
      if(p.lastActionTick===w.tick)fail('action_already_used');
      if(!integer(command.q,-MAX_RADIUS,MAX_RADIUS)||!integer(command.r,-MAX_RADIUS,MAX_RADIUS))fail('invalid_coordinates');
      const t=w.tiles[key(command.q,command.r)];
-     if(!claimable(t))fail('tile_unavailable');
+     if(!t||t.owner!==null||t.settlement||!['forest','plains','mountain'].includes(t.terrain))fail('tile_unavailable');
      if(!Object.values(w.tiles).some(n=>n.owner===actor&&distance(n.q-t.q,n.r-t.r)===1))fail('not_adjacent');
      if(p.gold<3)fail('insufficient_gold');
      t.owner=actor;p.gold-=3;p.lastActionTick=w.tick;log.q=t.q;log.r=t.r;
+   }else if(command.type==='build'){
+     if(!Object.hasOwn(w.players,actor))fail('not_joined');
+     const p=w.players[actor];
+     if(p.lastActionTick===w.tick)fail('action_already_used');
+     if(!integer(command.q,-MAX_RADIUS,MAX_RADIUS)||!integer(command.r,-MAX_RADIUS,MAX_RADIUS))fail('invalid_coordinates');
+     const t=w.tiles[key(command.q,command.r)];
+     if(!t||t.owner!==actor||t.facility)fail('facility_site_unavailable');
+     const kind=command.facility;
+     if(!['mine','smelter'].includes(kind))fail('invalid_facility');
+     if(kind==='mine'?t.terrain!=='mountain':t.terrain!=='plains')fail('facility_terrain');
+     const gold=kind==='mine'?6:8,timber=kind==='mine'?2:3;
+     if(p.gold<gold)fail('insufficient_gold');
+     if(p.timber<timber)fail('insufficient_goods');
+     p.gold-=gold;p.timber-=timber;t.facility=kind;p.lastActionTick=w.tick;
+     Object.assign(log,{q:t.q,r:t.r,facility:kind,goldCost:gold,timberCost:timber});
    }else if(command.type==='offer'){
      if(!Object.hasOwn(w.players,actor))fail('not_joined');
      const {goods,quantity,price}=command;
-     if(!['food','timber'].includes(goods)||!integer(quantity,1,100)||!integer(price,1,1000))fail('invalid_offer');
+     if(!['food','timber','ore','iron'].includes(goods)||!integer(quantity,1,100)||!integer(price,1,1000))fail('invalid_offer');
      if(w.offers.filter(o=>o.seller===actor).length>=4)fail('offer_capacity');
      if(w.players[actor][goods]<quantity)fail('insufficient_goods');
      // Non-escrow listing. Settlement rechecks both balances; no promised inventory.
@@ -113,11 +128,19 @@ function livingWorldCore(){
      w.tick++;
      for(const p of Object.values(w.players))if(p.governor&&p.governor.mode!=='manual'&&p.governor.until<=w.tick)p.governor={mode:'manual',until:w.tick};
      log.stewardship=stewardship;
+     const industrial=[];
      for(const [id,p] of Object.entries(w.players)){
        const tiles=Object.values(w.tiles).filter(t=>t.owner===id);
        p.food=Math.min(10000,p.food+tiles.length);p.gold=Math.min(10000,p.gold+1+tiles.filter(t=>t.terrain==='plains').length);
        p.timber=Math.min(10000,p.timber+tiles.filter(t=>t.terrain==='forest').length);
+       const oreBefore=p.ore;
+       p.ore=Math.min(10000,p.ore+2*tiles.filter(t=>t.facility==='mine').length);
+       const mined=p.ore-oreBefore;
+       const batches=Math.min(tiles.filter(t=>t.facility==='smelter').length,Math.floor(p.ore/2),p.timber,10000-p.iron);
+       p.ore-=2*batches;p.timber-=batches;p.iron+=batches;
+       if(mined||batches)industrial.push({civilization:p.name,oreProduced:mined,oreConsumed:2*batches,timberConsumed:batches,ironProduced:batches});
      }
+     log.industry=industrial;
      w.offers=w.offers.filter(o=>o.expires>w.tick);
      log.tick=w.tick;
    }else fail('unknown_command');
