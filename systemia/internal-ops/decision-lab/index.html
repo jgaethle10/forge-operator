@@ -35,7 +35,7 @@ input,textarea,select{background:#11151b;border-color:#49515b}dialog{background:
 @media(max-width:760px){.shell{display:block}aside{position:static;height:auto;padding:12px}.brand{padding:4px 4px 12px}.brand small{margin-top:4px}.sidefoot{display:none}.nav{display:flex;overflow:auto}.nav button{padding:9px}main{padding:18px}.cycle{grid-template-columns:repeat(2,minmax(0,1fr))}.hero:after{display:none}}
 @media(max-width:360px){.cycle{grid-template-columns:1fr}}
 </style>
-<body><div class="shell"><aside><div class="brand"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 3 45 24 24 45 3 24Z" stroke="currentColor" stroke-width="1.6"/><path d="m24 11 13 13-13 13-13-13z" stroke="currentColor" stroke-width="1.6"/><path d="M24 3v8m21 13h-8M24 45v-8M3 24h8" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg><div><strong>SYSTEMIA</strong><small>Internal Ops · Evercraft</small></div></div><nav class="nav" aria-label="Workspace"></nav><div class="sidefoot">DECISION LAB / R2<br>Private preview · proposed identity<br>Owned infrastructure / human authority</div></aside><main id="main"></main></div><dialog id="modal"><form id="form"></form></dialog><input hidden type="file" id="upload" accept=".json,application/json"><script>
+<body><div class="shell"><aside><div class="brand"><svg viewBox="0 0 48 48" fill="none" aria-hidden="true"><path d="M24 3 45 24 24 45 3 24Z" stroke="currentColor" stroke-width="1.6"/><path d="m24 11 13 13-13 13-13-13z" stroke="currentColor" stroke-width="1.6"/><path d="M24 3v8m21 13h-8M24 45v-8M3 24h8" stroke="currentColor" stroke-width="1.6"/><circle cx="24" cy="24" r="3" fill="currentColor"/></svg><div><strong>SYSTEMIA</strong><small>Internal Ops · Evercraft</small></div></div><nav class="nav" aria-label="Workspace"></nav><div class="sidefoot">DECISION LAB / R3<br>Private preview · proposed identity<br>Owned infrastructure / human authority</div></aside><main id="main"></main></div><dialog id="modal"><form id="form"></form></dialog><input hidden type="file" id="upload" accept=".json,application/json"><script>
 'use strict';
 const repo='https://github.com/jgaethle10/forge-operator';
 const key='evercraft.systemia.internal-ops.v1';
@@ -48,8 +48,8 @@ const seed={version:1,scenarios:[{id:'showcase',name:'Quote follow-up triage',co
 {id:'cap',type:'Capabilities',name:'Systemia receipt intake',detail:'Proposed owned integration. This workspace records evidence URLs supplied by the reviewer.',status:'Experimental idea',owner:'Engineering',next:'Confirm the existing Systemia route and receipt schema.',source:repo,scenario:''}
 ],materials:[]};
 const main=document.querySelector('#main'), nav=document.querySelector('.nav'), modal=document.querySelector('#modal'), form=document.querySelector('#form'), upload=document.querySelector('#upload');
-const pages=['Overview','Scenarios','Compare','Verification','Capabilities','Customer pain points','Commercial opportunities','Demo library','Blockers','Next actions'];
-const recordTypes=pages.slice(4,9);
+const pages=['Overview','Company simulator','Scenarios','Compare','Verification','Capabilities','Customer pain points','Commercial opportunities','Demo library','Blockers','Next actions'];
+const recordTypes=pages.slice(5,10);
 const recordStatuses=['Assumption','Experimental idea','Demo ready · simulated','Engineering needed','Verified evidence','Complete'];
 const numberKeys=['baseline','budget','deadline','cost','days','predicted','actual'];
 const read=()=>{try{const raw=localStorage.getItem(key);return raw?JSON.parse(raw):structuredClone(seed)}catch{return structuredClone(seed)}};
@@ -78,7 +78,7 @@ function overview(){
  return title('Decision Lab','Test the decision before you risk the business.',btn('New scenario','new-s','','primary'))+
  '<div class="cycle"><div><b>01 / MODEL</b><strong>Define reality</strong><small>Baseline, constraints, assumptions</small></div><div><b>02 / COMPARE</b><strong>Explore options</strong><small>Cost, time, expected outcomes</small></div><div><b>03 / TEST</b><strong>Freeze a forecast</strong><small>Human-approved experiment plan</small></div><div><b>04 / REVIEW</b><strong>Learn from evidence</strong><small>Observed result and reviewer</small></div></div><section class="panel hero"><div class="eyebrow">Next best action</div><h2>'+e(pending().length?'Review a pending experiment':'Scope a real pilot')+'</h2><p>'+e(pending().length?'Compare the forecast with an observed value and attach the evidence.':'Use quote follow-up triage as a starting point. Set a measured baseline with an operator and agree on a short verification window.')+'</p>'+btn(pending().length?'Open verification':'Open scenario',pending().length?'nav':'scenario',pending().length?'Verification':(db.scenarios[0]?.id||''),'primary')+'</section>'+
  '<div class="grid">'+[['Active scenarios',db.scenarios.length,'Scenarios'],['Awaiting verification',pending().length,'Verification'],['Reviewed outcomes',real.length,'Verification'],['Commercial opportunities',db.records.filter(r=>r.type==='Commercial opportunities').length,'Commercial opportunities']].map(([label,n,p])=>'<section class="panel"><span class="metric">'+n+'</span>'+btn(label,'nav',p)+'</section>').join('')+'</div>'+
- section('Fastest path to a paid pilot','<p>Test the quote follow-up sprint with one service operator. Compare manual options first, collect a baseline and a receipt-backed outcome, then confirm willingness to pay for a repeatable delivery.</p>'+btn('Review commercial opportunities','nav','Commercial opportunities'))+
+ section('Company simulator','<p>Explore modeled revenue, margin, costs, upfront investment and cash over twelve months.</p>'+btn('Open simulator','nav','Company simulator','primary'))+section('Fastest path to a paid pilot','<p>Test the quote follow-up sprint with one service operator. Compare manual options first, collect a baseline and a receipt-backed outcome, then confirm willingness to pay for a repeatable delivery.</p>'+btn('Review commercial opportunities','nav','Commercial opportunities'))+
  '<div class="boundary">Forecasts are modeled, not guarantees. Reviewed outcomes are self-reported with evidence links; Systemia receipt validation and shared storage are not connected. No autonomous execution or customer-system changes.</div>'+section('Operating model','<dl>'+info('GitHub','Canonical source and engineering work')+info('Systemia','Existing orchestration and execution receipts')+info('Kaidance','Existing five-minute heartbeat for future integration')+'</dl>'+link(repo,'Open forge-operator')+'<p class="muted">Integration status · planned. This workspace saves to this browser and generates portable exports.</p>');
 }
 function scenarioView(){
@@ -121,9 +121,177 @@ function records(){
 function nextActions(){return title('Next actions','Review pending evidence, advance the commercial path and close engineering blockers.')+
  section('Verify experiments',pending().map(({s,r})=>'<p>'+e(r.name)+' · '+btn('Record outcome','verify',s.id+'/'+r.id)+'</p>').join('')||blank('No pending verification.'))+
  section('Advance product and sales',db.records.filter(r=>r.status!=='Complete'&&r.next).sort((a,b)=>Number(b.type==='Commercial opportunities')-Number(a.type==='Commercial opportunities')).map(r=>'<p><strong>'+e(r.next)+'</strong><br><small>'+e(r.type+' · '+r.owner)+'</small> '+btn('Edit record','edit-r',r.id)+'</p>').join('')||blank('No outstanding actions.'))}
+/* Pinned native Remote Ops arithmetic source blob: 8de57d7bbfc2d48551eb7938857a1ca8d426ab86 */
+const remoteOpsHumanUrl=()=>null;
+function classifyBusinessDecision(intentRaw) {
+  const intent = String(intentRaw || '').toLowerCase();
+  const hit = (terms) => terms.some((term) => intent.includes(term));
+  if (hit(['price','pricing','charge','raise my prices','lower my prices','rate','what should i charge'])) {
+    return { decision_type: 'pricing', state: 'native_deterministic_simulation', runnable: true, tool: 'simulate_pricing_change', human_url: remoteOpsHumanUrl('/what-should-i-charge') };
+  }
+  if (hit(['hire','employee','staff','headcount','layoff','restructur'])) {
+    return { decision_type: 'hiring_or_staffing', state: 'native_assumption_driven_simulation', runnable: true, tool: 'simulate_business_scenario', human_url: remoteOpsHumanUrl('/can-i-afford-an-employee') };
+  }
+  if (hit(['new product','new service','add a service','remove a service','launch a product','launch a service'])) {
+    return { decision_type: 'product_or_service', state: 'native_assumption_driven_simulation', runnable: true, tool: 'simulate_business_scenario', human_url: remoteOpsHumanUrl('/') };
+  }
+  if (hit(['expand','new market','new location','branch','territory','second location','another location'])) {
+    return { decision_type: 'expansion', state: 'native_assumption_driven_simulation', runnable: true, tool: 'simulate_business_scenario', human_url: remoteOpsHumanUrl('/should-i-expand') };
+  }
+  if (hit(['buy a business','acquire','acquisition','sell my business','selling my business','business sale'])) {
+    return { decision_type: 'business_transaction', state: 'native_assumption_driven_simulation', runnable: true, tool: 'simulate_business_scenario', human_url: remoteOpsHumanUrl('/') };
+  }
+  if (hit(['partnership','partner','ownership change','equity partner'])) {
+    return { decision_type: 'partnership_or_ownership', state: 'native_assumption_driven_simulation', runnable: true, tool: 'simulate_business_scenario', human_url: remoteOpsHumanUrl('/') };
+  }
+  if (hit(['equipment','vehicle','machine','capital purchase','buy this asset','lease this'])) {
+    return { decision_type: 'capital_purchase', state: 'native_assumption_driven_simulation', runnable: true, tool: 'simulate_business_scenario', human_url: remoteOpsHumanUrl('/') };
+  }
+  if (hit(['start a business','starting a business','new business','business idea','launch a business'])) {
+    return { decision_type: 'startup', state: 'native_assumption_driven_simulation', runnable: true, tool: 'simulate_business_scenario', human_url: remoteOpsHumanUrl('/') };
+  }
+  return { decision_type: 'other_business_decision', state: 'native_assumption_driven_simulation', runnable: true, tool: 'simulate_business_scenario', human_url: remoteOpsHumanUrl('/') };
+}
+
+function finiteNumber(value, field, { min = null, max = null } = {}) {
+  const number = Number(value);
+  if (!Number.isFinite(number)) throw new Error(field + ' must be a finite number');
+  if (min !== null && number < min) throw new Error(field + ' must be >= ' + min);
+  if (max !== null && number > max) throw new Error(field + ' must be <= ' + max);
+  return number;
+}
+function round2(value) { return Math.round((value + Number.EPSILON) * 100) / 100; }
+function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+function simulateRemoteOpsBusinessScenario(args = {}) {
+  const baseline = args.baseline || {};
+  const adjustments = args.adjustments || {};
+  const monthlyRevenue = finiteNumber(baseline.monthly_revenue, 'baseline.monthly_revenue', { min: 0 });
+  const grossMarginPercent = finiteNumber(baseline.gross_margin_percent, 'baseline.gross_margin_percent', { min: 0, max: 100 });
+  const fixedCosts = finiteNumber(baseline.fixed_costs_monthly ?? 0, 'baseline.fixed_costs_monthly', { min: 0 });
+  const payroll = finiteNumber(baseline.payroll_monthly ?? 0, 'baseline.payroll_monthly', { min: 0 });
+  const otherCosts = finiteNumber(baseline.other_monthly_costs ?? 0, 'baseline.other_monthly_costs', { min: 0 });
+  const cashOnHand = finiteNumber(baseline.cash_on_hand ?? 0, 'baseline.cash_on_hand', { min: 0 });
+  const revenueChangePercent = finiteNumber(adjustments.revenue_change_percent ?? 0, 'adjustments.revenue_change_percent', { min: -100, max: 1000 });
+  const marginChangePoints = finiteNumber(adjustments.gross_margin_change_points ?? 0, 'adjustments.gross_margin_change_points', { min: -100, max: 100 });
+  const fixedCostDelta = finiteNumber(adjustments.fixed_cost_delta_monthly ?? 0, 'adjustments.fixed_cost_delta_monthly');
+  const payrollDelta = finiteNumber(adjustments.payroll_delta_monthly ?? 0, 'adjustments.payroll_delta_monthly');
+  const otherCostDelta = finiteNumber(adjustments.other_cost_delta_monthly ?? 0, 'adjustments.other_cost_delta_monthly');
+  const debtServiceDelta = finiteNumber(adjustments.debt_service_delta_monthly ?? 0, 'adjustments.debt_service_delta_monthly');
+  const oneTimeCashOutlay = finiteNumber(adjustments.one_time_cash_outlay ?? 0, 'adjustments.one_time_cash_outlay', { min: 0 });
+
+  const baselineGrossProfit = monthlyRevenue * (grossMarginPercent / 100);
+  const baselineRecurringCosts = fixedCosts + payroll + otherCosts;
+  const baselineContribution = baselineGrossProfit - baselineRecurringCosts;
+  const scenarioRevenue = monthlyRevenue * (1 + revenueChangePercent / 100);
+  const scenarioMarginPercent = clamp(grossMarginPercent + marginChangePoints, 0, 100);
+  const scenarioMarginRate = scenarioMarginPercent / 100;
+  const scenarioFixedCosts = Math.max(0, fixedCosts + fixedCostDelta);
+  const scenarioPayroll = Math.max(0, payroll + payrollDelta);
+  const scenarioOtherCosts = Math.max(0, otherCosts + otherCostDelta);
+  const scenarioDebtService = Math.max(0, debtServiceDelta);
+  const scenarioGrossProfit = scenarioRevenue * scenarioMarginRate;
+  const scenarioRecurringCosts = scenarioFixedCosts + scenarioPayroll + scenarioOtherCosts + scenarioDebtService;
+  const scenarioContribution = scenarioGrossProfit - scenarioRecurringCosts;
+  const cashAfterOutlay = cashOnHand - oneTimeCashOutlay;
+  const breakEvenRevenue = scenarioMarginRate > 0 ? scenarioRecurringCosts / scenarioMarginRate : null;
+  const runwayMonths = scenarioContribution < 0 ? Math.max(0, cashAfterOutlay) / Math.abs(scenarioContribution) : null;
+
+  return {
+    schema: 'systemia.remote-ops.business-scenario.v1',
+    modeled: true,
+    model_type: 'user_assumption_arithmetic',
+    scenario_label: String(args.scenario_label || 'Scenario').trim().slice(0, 200) || 'Scenario',
+    decision_type: classifyBusinessDecision(args.decision_intent || '').decision_type,
+    baseline: {
+      monthly_revenue: round2(monthlyRevenue),
+      gross_margin_percent: round2(grossMarginPercent),
+      monthly_gross_profit: round2(baselineGrossProfit),
+      recurring_costs_monthly: round2(baselineRecurringCosts),
+      operating_contribution_monthly: round2(baselineContribution),
+      cash_on_hand: round2(cashOnHand),
+    },
+    scenario: {
+      monthly_revenue: round2(scenarioRevenue),
+      gross_margin_percent: round2(scenarioMarginPercent),
+      monthly_gross_profit: round2(scenarioGrossProfit),
+      recurring_costs_monthly: round2(scenarioRecurringCosts),
+      operating_contribution_monthly: round2(scenarioContribution),
+      cash_after_one_time_outlay: round2(cashAfterOutlay),
+      break_even_monthly_revenue: breakEvenRevenue === null ? null : round2(breakEvenRevenue),
+      runway_months_if_operating_contribution_negative: runwayMonths === null ? null : round2(runwayMonths),
+    },
+    delta: {
+      monthly_revenue: round2(scenarioRevenue - monthlyRevenue),
+      monthly_gross_profit: round2(scenarioGrossProfit - baselineGrossProfit),
+      recurring_costs_monthly: round2(scenarioRecurringCosts - baselineRecurringCosts),
+      operating_contribution_monthly: round2(scenarioContribution - baselineContribution),
+      cash_immediate: round2(-oneTimeCashOutlay),
+    },
+    assumptions_echo: {
+      revenue_change_percent: round2(revenueChangePercent),
+      gross_margin_change_points: round2(marginChangePoints),
+      fixed_cost_delta_monthly: round2(fixedCostDelta),
+      payroll_delta_monthly: round2(payrollDelta),
+      other_cost_delta_monthly: round2(otherCostDelta),
+      debt_service_delta_monthly: round2(debtServiceDelta),
+      one_time_cash_outlay: round2(oneTimeCashOutlay),
+    },
+    confidence_level: 'Depends on supplied assumptions',
+    truth_boundary: 'Systemia only performed arithmetic on the supplied assumptions. It did not infer demand, customer behavior, financing approval, valuation, legal consequences, tax consequences, competitor response, staffing performance, or market outcomes.',
+  };
+}
+
+
+const financeFields=[
+ ['monthly_revenue','Monthly revenue',0,1e9],['gross_margin_percent','Gross margin (%)',0,100],['fixed_costs_monthly','Monthly fixed costs',0,1e9],['payroll_monthly','Monthly payroll',0,1e9],['other_monthly_costs','Other monthly costs (include existing debt payments)',0,1e9],['cash_on_hand','Cash on hand',0,1e9],
+ ['revenue_change_percent','Revenue change (%)',-100,1000],['gross_margin_change_points','Margin change (percentage points)',-100,100],['fixed_cost_delta_monthly','Fixed cost change per month',-1e9,1e9],['payroll_delta_monthly','Payroll change per month',-1e9,1e9],['other_cost_delta_monthly','Other cost change per month',-1e9,1e9],['debt_service_delta_monthly','New monthly debt payments',0,1e9],['one_time_cash_outlay','Upfront cash outlay',0,1e9]];
+const financeSeed={id:'sample-finance',name:'Sample service company · expansion',intent:'Expand service capacity',origin:'Sample simulation',notes:'Illustrative assumptions only. Constant monthly results, immediate collections and payments.',monthly_revenue:20000,gross_margin_percent:50,fixed_costs_monthly:3500,payroll_monthly:4000,other_monthly_costs:500,cash_on_hand:12000,revenue_change_percent:25,gross_margin_change_points:0,fixed_cost_delta_monthly:500,payroll_delta_monthly:1800,other_cost_delta_monthly:100,debt_service_delta_monthly:0,one_time_cash_outlay:8000};
+let financeSelected='sample-finance';
+function validFinance(m){return !!(m&&['id','name','intent','notes'].every(k=>typeof m[k]==='string'&&m[k].length<=4000)&&m.id!=='sample-finance'&&m.name.trim()&&['Sample simulation','Real operating assumptions'].includes(m.origin)&&financeFields.every(([k,_,lo,hi])=>typeof m[k]==='number'&&Number.isFinite(m[k])&&m[k]>=lo&&m[k]<=hi));}
+function calculateFinance(m){
+ const pick=fields=>Object.fromEntries(fields.map(([k])=>[k,m[k]]));
+ const result=simulateRemoteOpsBusinessScenario({scenario_label:m.name,decision_intent:m.intent,baseline:pick(financeFields.slice(0,6)),adjustments:pick(financeFields.slice(6))});
+ const a=result.baseline,b=result.scenario;
+ const rows=Array.from({length:13},(_,month)=>({month,base:round2(a.cash_on_hand+month*a.operating_contribution_monthly),proposal:round2(b.cash_after_one_time_outlay+month*b.operating_contribution_monthly)}));
+ return {result,rows,firstDeficit:rows.find(x=>x.proposal<0)?.month??null};
+}
+
+function financeModels(){return [financeSeed,...(Array.isArray(db.financialModels)?db.financialModels.filter(validFinance):[])];}
+function cashChart(rows){
+ const vals=rows.flatMap(r=>[r.base,r.proposal,0]),lo=Math.min(...vals),hi=Math.max(...vals),span=hi-lo||1;
+ const x=i=>70+i*630/12,y=v=>25+(hi-v)/span*190;
+ const line=k=>rows.map((r,i)=>(i?'L':'M')+x(i).toFixed(2)+' '+y(r[k]).toFixed(2)).join(' ');
+ return '<svg role="img" aria-label="Twelve-month modeled cash balance for baseline and proposal" viewBox="0 0 730 250" style="width:100%;height:auto">'+[lo,(lo+hi)/2,hi].map(v=>'<line x1="70" x2="700" y1="'+y(v)+'" y2="'+y(v)+'" stroke="#454b54"/><text x="64" y="'+(y(v)+4)+'" text-anchor="end" fill="#a7afb9" font-size="10">'+e(new Intl.NumberFormat('en-US',{notation:'compact',style:'currency',currency:'USD'}).format(v))+'</text>').join('')+'<line x1="70" x2="700" y1="'+y(0)+'" y2="'+y(0)+'" stroke="#d7a6a6" stroke-dasharray="3 4"/><path d="'+line('base')+'" fill="none" stroke="#9cbdd5" stroke-width="2.5" stroke-dasharray="8 4"/><path d="'+line('proposal')+'" fill="none" stroke="#e9ba76" stroke-width="3"/>'+[0,3,6,9,12].map(i=>'<text x="'+x(i)+'" y="240" fill="#a7afb9" font-size="11" text-anchor="middle">'+(i===0?'Upfront':'M'+i)+'</text>').join('')+'</svg><p class="muted">Dashed blue: baseline · Solid brass: proposal · Dotted: zero cash</p>';
+}
+function financeView(){
+ const models=financeModels(),m=models.find(x=>x.id===financeSelected)||financeSeed;financeSelected=m.id;
+ const {result:r,rows,firstDeficit}=calculateFinance(m),a=r.baseline,b=r.scenario;
+ const compare=[['Monthly revenue',a.monthly_revenue,b.monthly_revenue],['Gross profit',a.monthly_gross_profit,b.monthly_gross_profit],['Recurring costs',a.recurring_costs_monthly,b.recurring_costs_monthly],['Monthly operating contribution',a.operating_contribution_monthly,b.operating_contribution_monthly],['Cash after upfront decision',a.cash_on_hand,b.cash_after_one_time_outlay],['Cash at month 12',rows[12].base,rows[12].proposal]];
+ return title('Company simulator','Explore the financial consequences of a decision before committing resources.',btn('New model','finance-new','','primary'))+
+ '<div class="actions tabs">'+models.map(x=>btn(x.name,'finance-select',x.id)).join('')+'</div>'+
+ '<section class="panel hero"><div class="row">'+badge(m.origin)+' '+btn(m.id==='sample-finance'?'Customize model':'Edit assumptions','finance-edit',m.id,'primary')+'</div><h2>'+e(m.name)+'</h2><p>'+e(m.intent)+'</p><p class="muted">'+e(m.notes)+'</p></section>'+
+ '<div class="grid">'+[['Proposed monthly contribution',usd(b.operating_contribution_monthly)],['Cash at month 12',usd(rows[12].proposal)],['Break-even monthly revenue',b.break_even_monthly_revenue===null?'Not defined':usd(b.break_even_monthly_revenue)],['First modeled cash deficit',firstDeficit===null?'None in 12 months':firstDeficit===0?'Upfront':'Month '+firstDeficit]].map(([label,v])=>'<section class="panel"><small>'+e(label)+'</small><span class="metric" style="font-size:1.55rem">'+e(v)+'</span></section>').join('')+'</div>'+
+ section('Twelve-month cash trajectory',cashChart(rows))+
+ section('Baseline versus proposal','<div class="table"><table><thead><tr><th>Measure</th><th>Baseline</th><th>Proposal</th><th>Change</th></tr></thead><tbody>'+compare.map(([l,x,y])=>'<tr><th>'+e(l)+'</th><td>'+usd(x)+'</td><td>'+usd(y)+'</td><td>'+usd(y-x)+'</td></tr>').join('')+'</tbody></table></div>')+
+ section('Assumptions','<div class="grid">'+financeFields.map(([k,label])=>'<div><small>'+e(label)+'</small><br><strong>'+e(k.includes('percent')||k.includes('points')?m[k]:usd(m[k]))+'</strong></div>').join('')+'</div>')+
+ section('Monthly cash ledger','<div class="table"><table><thead><tr><th>Month</th><th>Baseline cash</th><th>Proposed cash</th></tr></thead><tbody>'+rows.map(x=>'<tr><th>'+x.month+'</th><td>'+usd(x.base)+'</td><td>'+usd(x.proposal)+'</td></tr>').join('')+'</tbody></table></div>')+
+ '<div class="boundary">Modeled arithmetic, not a prediction or financial statement. Assumes constant monthly contribution, immediate collections and payments, no taxes, working-capital changes or financing inflows. Negative cash indicates an unfunded gap. Margin is bounded at 0–100%; recurring costs cannot fall below zero. Existing debt payments belong in other recurring costs; new debt payments are additional.</div>'+
+ section('Decision record',btn('Export assumptions and result','finance-export',m.id));
+}
+function financeEdit(m){
+ const source=m||financeSeed,fields=[field('name','Model name'),field('intent','Business decision'),field('origin','Input classification','select',true,['Sample simulation','Real operating assumptions']),field('notes','Assumptions and limitations','textarea'),...financeFields.map(([k,label])=>field(k,label,'number'))];
+ const defaults={...source,name:m&&m.id!=='sample-finance'?m.name:m?'Copy of '+source.name:'',origin:m?.origin||'Sample simulation',...(!m?Object.fromEntries(financeFields.map(([k])=>[k,0])):{})};
+ edit('Company assumptions',fields,defaults,v=>{
+ const row={...v,id:m&&m.id!=='sample-finance'?m.id:uid()};
+ if(!validFinance(row))throw Error('Check numeric bounds and input classification. Maximum absolute monetary input: $1 billion. Only recurring cost changes may be negative.');
+ db.financialModels=financeModels().slice(1).filter(x=>x.id!==row.id).concat(row);financeSelected=row.id;page='Company simulator';save('Model saved. Forecasts remain modeled.');
+ },'Enter explicit assumptions. Negative recurring cost changes represent savings. No real transaction is executed.');
+}
+
 function render(){
  nav.innerHTML=pages.map(p=>'<button type="button" data-cmd="nav" data-id="'+e(p)+'" '+(p===page?'aria-current="page"':'')+'>'+e(p)+'</button>').join('');
- const views={Overview:overview,Scenarios:scenarioView,Compare:comparison,Verification:verification,'Next actions':nextActions};
+ const views={Overview:overview,'Company simulator':financeView,Scenarios:scenarioView,Compare:comparison,Verification:verification,'Next actions':nextActions};
  main.innerHTML=views[page]?.()??records();
  main.insertAdjacentHTML('beforeend','<div class="status" role="status">'+e(message)+'</div><footer class="row"><span>Browser workspace · export snapshots to move or back up records</span><div class="actions">'+btn('Export JSON','export')+btn('Import JSON','import')+'</div></footer>');
 }
@@ -144,7 +312,7 @@ function edit(title,fields,values,submit,caption=''){
   for(const f of fields){
    v[f.name]=v[f.name].trim();
    if((f.required&&!v[f.name])||(f.kind==='url'&&v[f.name]&&!safeUrl(v[f.name]))||(f.kind==='number'&&!Number.isFinite(Number(v[f.name])))){form.querySelector('#error').textContent='Check '+f.label+'. Use an HTTP or HTTPS URL for evidence.';return}
-   if(numberKeys.includes(f.name))v[f.name]=Number(v[f.name]);
+   if(numberKeys.includes(f.name)||financeFields.some(([k])=>k===f.name))v[f.name]=Number(v[f.name]);
   }
   try{submit(v);modal.close()}catch(err){form.querySelector('#error').textContent=err.message}
  };
@@ -176,6 +344,10 @@ function material(s,r){
 function handle(cmd,id){
  const [sid,item]=id.split('/'),s=find(sid),a=s?.actions.find(x=>x.id===item),r=s?.runs.find(x=>x.id===item);
  switch(cmd){
+ case 'finance-select':financeSelected=id;return go('Company simulator');
+ case 'finance-new':return financeEdit();
+ case 'finance-edit':return financeEdit(financeModels().find(x=>x.id===id));
+ case 'finance-export':{const m=financeModels().find(x=>x.id===id);if(m)download('systemia-company-model.json',JSON.stringify({inputs:m,...calculateFinance(m)},null,2),'application/json');return;}
  case 'nav':return go(id);
  case 'scenario':selected=id;return go('Scenarios');
  case 'new-s':return editScenario();
@@ -208,7 +380,7 @@ function validSnapshot(data){
  const scenario=x=>txt(x,['id','name','company','problem','metric','direction','assumptions','constraints','source'])&&nums(x,['baseline','budget','deadline'])&&typeof x.sample==='boolean'&&list(x.actions,action)&&list(x.runs,run)&&x.runs.every(r=>r.sample===x.sample);
  const record=x=>txt(x,['id','type','name','detail','status','owner','next','source','scenario'])&&recordTypes.includes(x.type);
  const draft=x=>txt(x,['id','name','kind','body','scenario','run']);
- return obj(data)&&data.version===1&&list(data.scenarios,scenario)&&list(data.records,record)&&list(data.materials,draft);
+ return obj(data)&&data.version===1&&list(data.scenarios,scenario)&&list(data.records,record)&&list(data.materials,draft)&&(data.financialModels===undefined||list(data.financialModels,validFinance));
 }
 document.addEventListener('click',ev=>{const target=ev.target.closest('[data-cmd]');if(target)handle(target.dataset.cmd,target.dataset.id||'')});
 document.addEventListener('change',ev=>{
