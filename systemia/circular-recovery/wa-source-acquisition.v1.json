@@ -68,8 +68,8 @@
       }
     }
   ],
-  "captureState": "registry_pinned_owner_capture_pending",
-  "workbookBytesCaptured": 1105057,
+  "captureState": "four_owner_reported_captures_inventoried_schema_review_pending",
+  "workbookBytesCaptured": 1506539,
   "rowsVerified": 0,
   "interpretationGate": [
     "Verify source reporting period and methodology notes",
@@ -84,5 +84,65 @@
     "sha256": "e4e8e151fe889f859f15207de9a9624ffda97ee506303c0bfc0e7fe281e0020d",
     "metadataInspected": true,
     "sourceBytesIndependentlyRead": false
-  }
+  },
+  "ownerReportedCaptures": [
+    {
+      "sourceKey": "wa-county-disposal-1994-2024",
+      "bytes": 1105057,
+      "sha256": "e4e8e151fe889f859f15207de9a9624ffda97ee506303c0bfc0e7fe281e0020d",
+      "metadataInspected": true,
+      "sourceBytesIndependentlyRead": false,
+      "sheetCount": 31
+    },
+    {
+      "sourceKey": "wa-generation-recovery-2024",
+      "bytes": 133745,
+      "sha256": "e4ba723f2f8a9741657749d9d12cd240bc2243de3f5811adb6e65849a87b938c",
+      "sheetNames": [
+        "1-Waste Gen Recovery Data",
+        "2-Charts",
+        "3-Info-Notes"
+      ],
+      "sheetCount": 3,
+      "metadataInspected": true,
+      "sourceBytesIndependentlyRead": false,
+      "workbookSchemaVerified": false,
+      "unitsVerified": false,
+      "rowsVerified": 0
+    },
+    {
+      "sourceKey": "wa-material-sector-2024",
+      "bytes": 232146,
+      "sha256": "4c3bb9f06fa77baa6cd1abfdaf364c162f6b942829516caf25cc471ec588de89",
+      "sheetNames": [
+        "Graphs",
+        "Trend Summary",
+        "Separated non-org 2024",
+        "Commingled non-org 2024",
+        "Organics 2024"
+      ],
+      "sheetCount": 5,
+      "metadataInspected": true,
+      "sourceBytesIndependentlyRead": false,
+      "workbookSchemaVerified": false,
+      "unitsVerified": false,
+      "rowsVerified": 0
+    },
+    {
+      "sourceKey": "wa-facility-disposal-2024",
+      "bytes": 35591,
+      "sha256": "c3f6dd48df8c47093b76896d0b2478e0d58d301ba075038282a53ff89a76eb17",
+      "sheetNames": [
+        "2024",
+        "Notes"
+      ],
+      "sheetCount": 2,
+      "metadataInspected": true,
+      "sourceBytesIndependentlyRead": false,
+      "workbookSchemaVerified": false,
+      "unitsVerified": false,
+      "rowsVerified": 0
+    }
+  ],
+  "ownerReportedCaptureRevision": "7fe50cdd75244de9e5dfac0d48168d417ca4d45d"
 }
