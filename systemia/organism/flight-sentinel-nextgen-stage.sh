@@ -28,6 +28,7 @@ for tool in git node python3 timeout; do
 done
 node --version
 python3 --version
+python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3,10) else 3)' || die "python_3_10_required"
 
 mkdir -p -- "$ROOT"
 [[ -d "$ROOT" && ! -L "$ROOT" ]] || die "unsafe_engineering_root"
