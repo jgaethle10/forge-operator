@@ -11,6 +11,7 @@
     "systemia/skyops/auth.mjs",
     "systemia/skyops/domain.mjs",
     "systemia/skyops/http-service.mjs",
+    "systemia/skyops/security.mjs",
     "systemia/skyops/store.mjs",
     "systemia/skyops/buyer-discovery.mjs",
     "systemia/skyops/README.md"
@@ -20,6 +21,7 @@
     "tests/skyops-store.test.mjs",
     "tests/skyops-auth.test.mjs",
     "tests/skyops-http-service.test.mjs",
+    "tests/skyops-security.test.mjs",
     "tests/skyops-contention.test.mjs"
   ],
   "policy": {
