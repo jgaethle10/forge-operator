@@ -59,14 +59,25 @@ test('an indefinitely stalled initial fetch is aborted before the retry window e
     if (signal?.aborted) return abort();
     signal?.addEventListener('abort', abort, { once: true });
   });
+  let watchdogHandle;
+  const watchdog = new Promise((_,reject) => {
+    // AbortSignal.timeout uses an unref'ed timer; hold this test's event loop
+    // until the cancellation is observed, or fail with a hard upper bound.
+    watchdogHandle = setTimeout(
+      () => reject(new Error('registration_timeout_watchdog_exceeded')), 6_000
+    );
+  });
   try {
     await assert.rejects(
-      startOutboundNodeAgent({
-        brokerUrl:'http://127.0.0.1:1',
-        localCapacityEndpoint:'http://127.0.0.1:1',
-        localAllocatorToken:'TEST_ONLY_NOT_A_REAL_SECRET',
-        registrationTimeoutMs: 1_000,
-      }),
+      Promise.race([
+        startOutboundNodeAgent({
+          brokerUrl:'http://127.0.0.1:1',
+          localCapacityEndpoint:'http://127.0.0.1:1',
+          localAllocatorToken:'TEST_ONLY_NOT_A_REAL_SECRET',
+          registrationTimeoutMs: 1_000,
+        }),
+        watchdog,
+      ]),
       (error) => error?.name === 'TimeoutError' || error?.name === 'AbortError'
     );
     assert.equal(observedAbort, true,
@@ -74,6 +85,7 @@ test('an indefinitely stalled initial fetch is aborted before the retry window e
     assert.equal(requestCount, 1,
       'failed initial capacity request must not attempt broker authorization');
   } finally {
+    clearTimeout(watchdogHandle);
     globalThis.fetch = originalFetch;
   }
 });
