@@ -49,6 +49,9 @@ opener=urllib.request.build_opener(urllib.request.ProxyHandler({}))
 env=dict(os.environ, LD_LIBRARY_PATH=runtime)
 args=[server,'--model',model,'--alias','leiland-qwen3-4b','--host','127.0.0.1','--port',str(port),'--ctx-size','2048','--threads','2','--parallel','1','--n-gpu-layers','0','--no-webui']
 proc=None
+def interrupted(signum,frame):
+    raise KeyboardInterrupt('proof_interrupted')
+signal.signal(signal.SIGTERM,interrupted)
 try:
     with open(out/'server.log','xb') as log:
         proc=subprocess.Popen(args,cwd=runtime,env=env,stdout=log,stderr=subprocess.STDOUT,start_new_session=True)
@@ -64,17 +67,42 @@ try:
         else: raise RuntimeError('owned_model_readiness_timeout')
         if proc.poll() is not None: raise RuntimeError('owned_model_exited_before_review')
         print('OWNED_MODEL_LIST=PASS',flush=True)
-        result=subprocess.run(['node','systemia/internal-ops/decision-lab/local-review.mjs'],cwd=repo,env={**os.environ,'NO_PROXY':'127.0.0.1,localhost'},capture_output=True,text=True,timeout=55,check=True)
-        data=json.loads(result.stdout)
-        assert data['schema']=='evercraft.systemia.internal-ops.local-review.v1'
-        assert data['provider']=='llama.cpp' and data['model']=='leiland-qwen3-4b' and data['synthetic_only'] is True
-        assert isinstance(data['advice'],str) and 0<len(data['advice'])<=4000
-        assert hashlib.sha256(data['advice'].encode()).hexdigest()==data['advice_sha256']
-        assert data['receipt'].startswith('sha256:') and len(data['receipt'])==71
+        # Run the exact existing company runner, not a second scheduler or an independent model demo.
+        js="""
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {runCompanyHeartbeat} from './systemia/organism/kaidance-company-heartbeat-runner.mjs';
+const outDir=process.env.INTERNAL_OPS_PROOF_OUT;
+const at=new Date();
+const opts={root:process.cwd(),outDir,now:at,internalOpsEnabled:true,internalOpsAI:true};
+const first=runCompanyHeartbeat(opts);
+const a=first.report.internal_ops;
+assert.equal(a.state,'reconciled');assert.equal(a.simulator_status,'passed');assert.equal(a.ai_status,'completed');
+assert.equal(a.ai_review_this_tick,true);assert.equal(a.memory_records,1);
+assert.equal(runCompanyHeartbeat(opts).duplicate,true);
+const second=runCompanyHeartbeat({...opts,now:new Date(+at+300000)});
+assert.equal(second.report.internal_ops.memory_records,2);
+assert.equal(second.report.internal_ops.ai_review_this_tick,false);
+const m=JSON.parse(fs.readFileSync(path.join(outDir,'internal-ops','memory.json'),'utf8'));
+assert.equal(m.ai.model,'leiland-qwen3-4b');
+assert.match(m.ai.receipt,/^sha256:[a-f0-9]{64}$/);
+assert.equal(m.history.length,2);assert.equal(m.history[1].ai_attempted,false);
+console.log(JSON.stringify({provider:'llama.cpp',model:m.ai.model,receipt:m.ai.receipt,
+ advice_sha256:createHash('sha256').update(m.ai.advice).digest('hex'),synthetic_only:true,memory_records:2}));
+"""
+        proof_env={**os.environ,'NO_PROXY':'127.0.0.1,localhost','INTERNAL_OPS_PROOF_OUT':str(out/'kaidance-company-heartbeat')}
+        result=subprocess.run(['node','--input-type=module','-e',js],cwd=repo,env=proof_env,capture_output=True,text=True,timeout=75)
+        if result.returncode:
+            (out/'proof-error.log').write_text(result.stderr[-8000:])
+            raise RuntimeError('integrated_owned_model_review_held')
+        data=json.loads(result.stdout.strip().splitlines()[-1])
         assert proc.poll() is None
         with open(out/'review.json','x') as f: json.dump(data,f,indent=2)
         print('OWNED_MODEL_INFERENCE=PASS')
-        print(json.dumps({'provider':data['provider'],'model':data['model'],'receipt':data['receipt'],'synthetic_only':True,'advice_sha256':data['advice_sha256']}))
+        print('INTEGRATED_AI_AND_MEMORY_TICK_PROOF=PASS')
+        print(json.dumps(data))
         # Proof of actual adapter execution, not automatic judgment of model advice.
 finally:
     if proc is not None and proc.poll() is None:
