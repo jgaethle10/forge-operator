@@ -10,6 +10,7 @@ import { bootstrapPrivateOrigin } from '../core/bootstrap/private-origin.mjs';
 import { KaidanceRuntime, startKaidanceHealthService } from '../collider/runtime.mjs';
 import { createNodeAttestation } from './device-identity.mjs';
 import { SystemiaCoreResidentSupervisor } from '../core/resident-supervisor.mjs';
+import { resolveCompanyHeartbeatBindings } from './company-heartbeat-admission.mjs';
 import { resolveLeilandCoreBindings } from '../leiland/core-admission.mjs';
 import { runRegisteredAssignment } from '../saban/registered-worker.mjs';
 import { startChumPublicOrigin } from '../chum/public-origin-runtime.mjs';
@@ -2944,7 +2945,20 @@ export async function startEvercraftComputeNode({
             });
           }
 
+          // Bind only the explicitly admitted private research cycle. Do not
+          // forward arbitrary caller environment variables or payment credentials.
+          let companyHeartbeatEnv;
+          try {
+            companyHeartbeatEnv = resolveCompanyHeartbeatBindings({
+              admission: body.input?.forest_growth,
+              workspaceRoot,
+            });
+          } catch {
+            return send(res, 422, { error: 'core_forest_growth_admission_hold' });
+          }
+
           const serviceEnv = {
+            ...companyHeartbeatEnv,
             NODE_ENV: String(process.env.NODE_ENV || 'production'),
             EVERCRAFT_RELEASE_REF: releaseRef,
             SYSTEMIA_YARD_STATE_DIR: yardStateDir,
