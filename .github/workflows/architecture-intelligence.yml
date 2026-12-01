@@ -55,7 +55,7 @@ jobs:
           node-version: "22"
 
       - name: Evercraft owned-code impact tests
-        run: node --test systemia/code-intelligence/owned-impact.test.mjs systemia/saban/code-impact-advisor.test.mjs
+        run: node --test systemia/code-intelligence/*.test.mjs systemia/saban/code-impact-advisor.test.mjs
 
       - name: Scan this public repository
         run: |
