@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { discover, addPassportStamp, merchantDraft, markets } from './model.mjs';
+import { discover, addPassportStamp, merchantDraft, markets, marketPostcard, passportPages } from './model.mjs';
 test('default discovery is empty without verified source',()=>{
  for(const market of markets) assert.deepEqual(discover({market:market.id}),[]);
 });
@@ -29,4 +29,21 @@ test('merchant draft holds all activation and economic authority',()=>{
  assert.equal(draft.economic_write_authority,false);
  assert.equal(merchantDraft({market:'sandbox-yakima',category:'Services'}),null);
  assert.equal(merchantDraft({market:'sandbox-yakima',category:'invalid',demo:true}),null);
+});
+
+test('each configured city has a distinct illustrative postcard',()=>{
+ const cards=markets.map(m=>marketPostcard(m.id));
+ assert.equal(new Set(cards.map(c=>c.theme)).size,markets.length);
+ assert.ok(cards.every(c=>c.illustrative===true));
+ assert.equal(marketPostcard('unknown'),null);
+ assert.equal(marketPostcard('__proto__'),null);
+});
+test('passport pages preserve city boundaries, named stamps and demo-only authority',()=>{
+ const stamps=['sandbox-cafe','sandbox-market','sandbox-cafe','unknown'];
+ assert.deepEqual(passportPages(stamps),[]);
+ const pages=passportPages(stamps,{demo:true});
+ assert.deepEqual(pages.map(p=>p.market),['sandbox-yakima','sandbox-seattle']);
+ assert.deepEqual(pages.map(p=>p.stamps.length),[1,1]);
+ assert.equal(pages[0].stamps[0].label,'Coffee corner');
+ assert.ok(pages.flatMap(p=>p.stamps).every(s=>s.synthetic&&!s.economic_value));
 });
