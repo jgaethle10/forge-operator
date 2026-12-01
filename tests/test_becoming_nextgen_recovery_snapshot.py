@@ -27,6 +27,7 @@ class SnapshotTest(unittest.TestCase):
         for p in (self.state, self.units, self.live, self.config.parent):
             p.mkdir(mode=0o700)
         (self.state / 'nested').mkdir()
+        (self.state / 'empty').mkdir()
         (self.state / 'nested' / 'value.json').write_text('{"secret":"never-print-me"}')
         os.chmod(self.state, 0o700)
         self.config.write_text('TOP_SECRET=never-print-this\n')
@@ -61,6 +62,8 @@ class SnapshotTest(unittest.TestCase):
         self.assertFalse(m['application_consistent'])
         self.assertFalse(m['off_device_copy_verified'])
         self.assertEqual(m['file_count'],5)
+        self.assertEqual(m['directory_count'],3)
+        self.assertIn('state/empty',m['directories'])
         self.assertEqual((self.state/'nested'/'value.json').read_bytes(),before)
         self.assertEqual(self.config.read_text(),'TOP_SECRET=never-print-this\n')
         self.assertEqual(list(backup.glob('restore-rehearsal')),[])
