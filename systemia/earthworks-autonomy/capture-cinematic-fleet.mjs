@@ -52,9 +52,12 @@ function inspectCompressedGlb(bytes,decode,candidate){
  return {schema:"evercraft.earthworks.meshopt-fleet-precheck.v1",compressedViews:compressed,declaredExpandedViewBytes:expanded,embeddedKtx2Images:images.length,nodeCount:names.length,meshCount:doc.meshes?.length??0,extensionsRequired:doc.extensionsRequired,containerPrecheckPassed:true,externalResourceUris:false,geometryDecoded:false,textureDecoded:false,rigKinematicsVerified:false,rightsApproved:false,productionImportAuthorized:false};
 }
 const out=process.argv[2];if(!out)throw Error('new output directory required');
+const selected=process.argv[3];
+const candidates=selected?FLEET_CANDIDATES.filter(a=>a.id===selected):FLEET_CANDIDATES;
+if(!candidates.length)throw Error('unknown fleet candidate');
 await mkdir(out,{mode:0o700});
 const assets=[];
-for(const candidate of FLEET_CANDIDATES){
+for(const candidate of candidates){
  const response=await fetch(candidate.url,{redirect:'error',signal:AbortSignal.timeout(90000)});
  if(!response.ok)throw Error('asset download '+candidate.id+' '+response.status);
  const size=Number(response.headers.get('content-length'));if(size>10000000)throw Error('asset budget');
