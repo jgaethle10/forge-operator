@@ -105,15 +105,15 @@ def snapshot(*, state, config, units, live, output, expected):
                          text=True, timeout=10, check=True).stdout.strip()
     if sha != expected:
         fail('running_source_pin_changed')
+    # Refuse destinations inside the live source/state BEFORE creating anything.
+    if output.resolve().is_relative_to(state.resolve()) or output.resolve().is_relative_to(live.resolve()):
+        fail('snapshot_output_inside_live_tree')
     # Refuse symlinks in any pre-existing output-path component.
     for parent in [output, *output.parents]:
         if parent.is_symlink():
             fail('output_parent_symlink_refused')
-    # Do not follow output-root symlinks, or store state below the live tree.
     output.mkdir(mode=0o700, parents=True, exist_ok=True)
     ensure_dir(output)
-    if output.resolve().is_relative_to(state.resolve()) or output.resolve().is_relative_to(live.resolve()):
-        fail('snapshot_output_inside_live_tree')
     entries = input_inventory(state, config, units)
     tag = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + secrets.token_hex(4)
     working = Path(tempfile.mkdtemp(prefix='.partial-' + tag + '-', dir=output))
