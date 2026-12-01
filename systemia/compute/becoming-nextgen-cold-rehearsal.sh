@@ -46,7 +46,7 @@ try:
  if m.get('nodeseed_health',{}).get('ok') is not True: raise ValueError('nodeseed_unhealthy')
  if m.get('source_release_ref')!=pin or m.get('organism_release_ref')!=pin:
   raise ValueError('release_receipt_mismatch')
-except (OSError,ValueError,KeyError,TypeError) as exc:
+except (OSError,ValueError,KeyError,TypeError,AttributeError) as exc:
  raise SystemExit('HOLD=ORIGINAL_NODESEED_HEALTH_NOT_VERIFIED')
 print('ORIGINAL_NODESEED_HEALTH_FRESH=TRUE')
 PY
