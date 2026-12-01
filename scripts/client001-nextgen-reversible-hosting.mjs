@@ -118,6 +118,9 @@ export async function rehearse(){
    fs.readFileSync(installerFile,'utf8'),fs.readFileSync(fragmentFile,'utf8'));
   const currentHtml=fs.readFileSync(sourceFile);
   sandbox=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-client001-offline-'));
+  // Only disposable synthetic test artifacts live here. The Docker Caddy
+  // process has no DAC-bypass privileges; allow its sandbox mount traversal.
+  fs.chmodSync(sandbox,0o755);
   const releaseRoot=path.join(sandbox,'releases');
   fs.mkdirSync(releaseRoot,{mode:0o755});
   const previousHtml=Buffer.from('<!doctype html><html><body>'+previousMarker+'</body></html>\n');
@@ -150,7 +153,7 @@ export async function rehearse(){
    if(prior.status===200)break;
    await nap(200);
   }
-  if(prior?.status!==200)throw Error('sandbox_caddy_not_serving_prior_fixture');
+  if(prior?.status!==200)throw Error('sandbox_prior_http_'+String(prior?.status??'none')+'_exit_'+String(prior?.exit??'none'));
   receipt.old_fixture_served=prior.body===previousHtml.toString('utf8');
   if(!receipt.old_fixture_served)throw Error('unexpected_prior_fixture_bytes');
 
