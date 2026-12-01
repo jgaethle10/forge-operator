@@ -18,7 +18,7 @@ TIMER=evercraft-local-organism-health.timer
 HEALTH=evercraft-local-organism-health.service
 hold(){ echo "HOLD=$1" >&2; exit 2; }
 [[ "$(id -u)" -ne 0 ]] || hold ROOT_FORBIDDEN
-[[ ! -L "$STAGE" && ! -L "$LIVE" && -f "$STAGE/systemia/compute/becoming-nextgen-recovery-snapshot.py" ]] || hold SOURCE_UNSAFE
+[[ ! -L "$STAGE" && ! -L "$LIVE" && -f "$STAGE/systemia/compute/becoming-nextgen-recovery-snapshot.py" && ! -L "$STAGE/systemia/compute/becoming-nextgen-recovery-snapshot.py" ]] || hold SOURCE_UNSAFE
 [[ "$(git -C "$STAGE" rev-parse HEAD)" == "$STAGE_SHA" ]] || hold STAGE_PIN_CHANGED
 [[ "$(git -C "$LIVE" rev-parse HEAD)" == "$OLD_SHA" ]] || hold LIVE_PIN_CHANGED
 [[ -d "$STATE" && ! -L "$STATE" && -f "$CONFIG" && ! -L "$CONFIG" ]] || hold PRIVATE_INPUTS_INVALID
@@ -47,9 +47,39 @@ chmod 0700 "$BACKUPS"
 exec 9>"$BACKUPS/.cold-rehearsal.lock"
 chmod 0600 "$BACKUPS/.cold-rehearsal.lock"
 flock -n 9 || hold ANOTHER_REHEARSAL_ACTIVE
-shopt -s nullglob
-baseline=("$BACKUPS"/recovery-*/manifest.json)
-(( ${#baseline[@]} > 0 )) || hold ONLINE_BASELINE_ABSENT
+# Validate that an EXISTING protected online rehearsal is recoverable at
+# the exact original source pin before interrupting the healthy organism.
+python3 - "$BACKUPS" "$OLD_SHA" <<'PY'
+import hashlib, json, os, pathlib, stat, sys
+root=pathlib.Path(sys.argv[1])
+pin=sys.argv[2]
+def digest(p):
+ h=hashlib.sha256()
+ with p.open('rb') as f:
+  for buf in iter(lambda:f.read(1024*1024),b''): h.update(buf)
+ return h.hexdigest()
+found=False
+for folder in sorted(root.glob('recovery-*'),reverse=True):
+ try:
+  manifest=folder/'manifest.json'
+  archive=folder/'snapshot.tar'
+  if folder.is_symlink() or manifest.is_symlink() or archive.is_symlink(): continue
+  if not (folder.is_dir() and manifest.is_file() and archive.is_file()): continue
+  if stat.S_IMODE(folder.stat().st_mode)&0o077: continue
+  if stat.S_IMODE(manifest.stat().st_mode)&0o077: continue
+  if stat.S_IMODE(archive.stat().st_mode)&0o077: continue
+  m=json.loads(manifest.read_text())
+  if m.get('source_sha')!=pin or m.get('offline_restore_bytes_verified') is not True:
+   continue
+  if m.get('archive_sha256')!=digest(archive): continue
+  found=True
+  break
+ except (ValueError, OSError): continue
+if not found: raise SystemExit('HOLD=NO_VERIFIED_PRIVATE_ONLINE_BASELINE')
+print('VERIFIED_ONLINE_RECOVERY_BASELINE=TRUE')
+print('VERIFIED_BASELINE_SOURCE_PIN='+pin)
+print('OFF_DEVICE_RECOVERY=NOT_VERIFIED')
+PY
 STOP_ATTEMPTED=0
 restore_original() {
  rc=$?
