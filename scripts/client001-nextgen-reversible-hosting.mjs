@@ -45,8 +45,9 @@ export function composeIsolatedHttpRehearsal(installer,fragment){
  // access-file logging *in the sandbox only* for read-only container roots.
  candidate=replaceExactlyOnce(candidate,
   '  log {\n    output file /var/log/caddy/evercraft-fabric-access.log\n    format json\n  }\n','');
- if(candidate.includes('www.{$CLIENT001_DOMAIN}'))throw Error('sandbox_unexpected_www_alias');
- if(candidate.includes('/srv/evercraft/client001/current'))throw Error('sandbox_live_client_path_leak');
+ const directives=candidate.split('\n').filter(line=>!line.trimStart().startsWith('#')).join('\n');
+ if(directives.includes('www.{$CLIENT001_DOMAIN}'))throw Error('sandbox_unexpected_www_alias');
+ if(directives.includes('/srv/evercraft/client001/current'))throw Error('sandbox_live_client_path_leak');
  if(!candidate.includes('reverse_proxy 127.0.0.1:8787'))throw Error('sandbox_fabric_handler_missing');
  return candidate;
 }
