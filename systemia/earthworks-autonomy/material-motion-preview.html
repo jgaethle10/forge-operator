@@ -53,7 +53,7 @@ try {
  const tr=await fetch('./material-loop-assets/dump-truck.glb');if(!tr.ok)throw Error('truck missing');
  const data=await tr.arrayBuffer();if(data.byteLength!==entry.bytes)throw Error('truck size');
  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),v=>v.toString(16).padStart(2,'0')).join('');
- if(digest!==entry.sha256)throw Error('truck hash');
+ if(digest!==entry.sha256||digest!=='6c9e14cda21fdc76bb42deda7d929736a814ec89bfb5cc2d07d2ea3edf8787d1'||data.byteLength!==2753508)throw Error('truck hash/owner intake mismatch');
  const truck=(await loader.parseAsync(data,'./')).scene;truck.updateMatrixWorld(true);
  const tb=new THREE.Box3().setFromObject(truck),tc=tb.getCenter(new THREE.Vector3()),ts=tb.getSize(new THREE.Vector3());
  let truckTriangles=0;const truckNames=new Set();
