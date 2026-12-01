@@ -4,8 +4,12 @@ on:
     paths:
       - 'systemia/organism/kaidance-becoming-worlds-continuity.mjs'
       - 'systemia/organism/kaidance-worlds-saban-runner.mjs'
+      - 'systemia/compute/becoming-worlds-resident-admission.mjs'
+      - 'systemia/compute/local-organism.mjs'
+      - 'systemia/compute/runtime-node.mjs'
       - 'systemia/organism/becoming-worlds-nextgen-stage.sh'
       - 'tests/kaidance-becoming-worlds-continuity.test.mjs'
+      - 'tests/kaidance-becoming-owner-admission.test.mjs'
       - 'docs/operations/becoming-worlds-nextgen-heartbeat.md'
       - '.github/workflows/becoming-nextgen-continuity-proof.yml'
   workflow_dispatch:
@@ -25,6 +29,9 @@ jobs:
           bash -n systemia/organism/becoming-worlds-nextgen-stage.sh
           node --check systemia/organism/kaidance-becoming-worlds-continuity.mjs
           node --check systemia/organism/kaidance-worlds-saban-runner.mjs
+          node --check systemia/compute/becoming-worlds-resident-admission.mjs
+          node --check systemia/compute/local-organism.mjs
+          node --check systemia/compute/runtime-node.mjs
           if grep -Eq '^  schedule:|^    - cron:' .github/workflows/becoming-nextgen-continuity-proof.yml; then
             echo 'Unexpected timer: refusing'; exit 1
           fi
@@ -32,3 +39,4 @@ jobs:
         run: |
           node --test tests/kaidance-becoming-worlds-continuity.test.mjs
           node --test tests/kaidance-worlds-saban-review.test.mjs
+          node --test tests/kaidance-becoming-owner-admission.test.mjs tests/kaidance-owned-company-admission.test.mjs
