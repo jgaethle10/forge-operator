@@ -9,6 +9,7 @@ import {proveDecisionLab} from './source-proof.mjs';
 import {runInternalOpsContinuity} from './continuity.mjs';
 import {internalOpsCoreBindings} from './core-bindings.mjs';
 import {runLocalReview,REVIEW_MAX_TOKENS,REVIEW_HTTP_TIMEOUT_MS} from './local-review.mjs';
+import {checkMemory,acquireLease,releaseLease} from './owned-model-lease.mjs';
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 const base=path.join(root,'systemia/internal-ops/decision-lab');
 const html=fs.readFileSync(path.join(base,'index.html'),'utf8');
@@ -102,5 +103,28 @@ test('bounded authenticated CPU review reuses native adapter without returning t
   await assert.rejects(runLocalReview({keyFile,fetchImpl:async()=>{throw new DOMException('timeout','TimeoutError')}}),/model_request_timeout/);
   fs.chmodSync(keyFile,0o644);
   await assert.rejects(runLocalReview({keyFile,fetchImpl}),/model_key_not_admitted/);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('owned model lease preserves memory floor and excludes concurrent owned launch',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'internal-ops-lease-'));
+ try{
+  assert.equal(checkMemory('MemAvailable: 4194303 kB'),false);
+  assert.equal(checkMemory('MemAvailable: 4194304 kB'),true);
+  assert.equal(checkMemory('MemTotal: 8000000 kB'),false);
+  const lock=acquireLease(dir);
+  assert.throws(()=>acquireLease(dir),/lease_busy/);
+  releaseLease(lock);
+  releaseLease(acquireLease(dir));
+  fs.chmodSync(dir,0o755);
+  assert.throws(()=>acquireLease(dir),/lease_private_root_held/);
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+test('opt-in local AI binds on-demand model lifecycle while default remains off',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'internal-ops-lease-bind-'));
+ try{
+  assert.deepEqual(internalOpsCoreBindings({workspaceRoot:dir}),{});
+  assert.equal(internalOpsCoreBindings({workspaceRoot:dir,admission:{enabled:true,local_ai:false}}).SYSTEMIA_INTERNAL_OPS_ON_DEMAND_MODEL,'false');
+  assert.equal(internalOpsCoreBindings({workspaceRoot:dir,admission:{enabled:true,local_ai:true}}).SYSTEMIA_INTERNAL_OPS_ON_DEMAND_MODEL,'true');
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
