@@ -30,6 +30,26 @@ systemctl --user is-active --quiet "$SERVICE" || hold ORIGINAL_SERVICE_INACTIVE
 systemctl --user is-active --quiet "$TIMER" || hold HEALTH_TIMER_INACTIVE
 pid="$(systemctl --user show "$SERVICE" -p MainPID --value)"
 [[ "$pid" =~ ^[0-9]+$ ]] && (( pid > 0 )) || hold ORIGINAL_PID_INVALID
+# A running process alone is not evidence of a healthy NodeSeed. Require a
+# recent owner-private observation from the existing 60-second health watch.
+python3 - "$STATE/health-watch.json" "$OLD_SHA" <<'PY'
+import datetime as dt, json, pathlib, sys
+p=pathlib.Path(sys.argv[1])
+pin=sys.argv[2]
+try:
+ if p.is_symlink() or not p.is_file(): raise ValueError('receipt_not_regular')
+ m=json.loads(p.read_text())
+ stamp=dt.datetime.fromisoformat(str(m['observed_at']).replace('Z','+00:00'))
+ age=(dt.datetime.now(dt.timezone.utc)-stamp).total_seconds()
+ if not (-20<=age<=240): raise ValueError('watch_stale')
+ if m.get('state')!='healthy': raise ValueError('watch_not_healthy')
+ if m.get('nodeseed_health',{}).get('ok') is not True: raise ValueError('nodeseed_unhealthy')
+ if m.get('source_release_ref')!=pin or m.get('organism_release_ref')!=pin:
+  raise ValueError('release_receipt_mismatch')
+except (OSError,ValueError,KeyError,TypeError) as exc:
+ raise SystemExit('HOLD=ORIGINAL_NODESEED_HEALTH_NOT_VERIFIED')
+print('ORIGINAL_NODESEED_HEALTH_FRESH=TRUE')
+PY
 echo "LIVE_SOURCE_PIN=$OLD_SHA"
 echo "REHEARSAL_SOURCE_PIN=$STAGE_SHA"
 echo "ORIGINAL_ORGANISM_PID=$pid"
