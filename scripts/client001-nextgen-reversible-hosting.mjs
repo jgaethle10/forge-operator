@@ -179,7 +179,12 @@ export async function rehearse(){
   receipt.tenant_host_isolated=alien.status===404&&www.status===404;
   if(!receipt.healthz_verified||!receipt.robots_noindex_verified||
      !receipt.unknown_path_404||!receipt.tenant_host_isolated)
-   throw Error('tenant_route_policy_failed');
+   throw Error('tenant_policy_h'+Number(receipt.healthz_verified)+
+    '_r'+Number(receipt.robots_noindex_verified)+
+    '_m'+Number(receipt.unknown_path_404)+
+    '_i'+Number(receipt.tenant_host_isolated)+
+    '_u'+String(alien.status??'none')+
+    '_w'+String(www.status??'none'));
 
   if(!switchSandboxPointer(sandbox,previous.digest))
    throw Error('sandbox_rollback_pointer_failed');
