@@ -1,0 +1,52 @@
+name: Systemia four-repair source integration proof
+on:
+  pull_request:
+    paths:
+      - 'systemia/compute/becoming-nextgen-*.py'
+      - 'systemia/compute/becoming-nextgen-cold-rehearsal.sh'
+      - 'systemia/organism/kaidance-becoming-worlds-continuity.mjs'
+      - 'systemia/organism/kaidance-worlds-saban-runner.mjs'
+      - 'systemia/compute/becoming-worlds-resident-admission.mjs'
+      - 'systemia/organism/portfolio-sentinel.proof.mjs'
+      - 'systemia/lineage/public-fabric-capability-gate.*'
+      - 'tests/test_becoming_nextgen_*.py'
+      - 'tests/fabric-public-discovery-ci-gate.test.mjs'
+      - '.github/workflows/evercraft-rescue-resolver.yml'
+      - '.github/workflows/lineage-public-fabric-canary.yml'
+      - '.github/workflows/evercraft-public-discovery-convergence.yml'
+      - '.github/workflows/systemia-four-repair-integration-proof.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Enforce existing Systemia cadence, no new release timer
+        run: |
+          set -Eeuo pipefail
+          if grep -Eq '^  schedule:|^    - cron:' .github/workflows/systemia-four-repair-integration-proof.yml; then
+            echo 'Unexpected second scheduler'; exit 1
+          fi
+          bash -n systemia/compute/becoming-nextgen-cold-rehearsal.sh
+          node --check systemia/organism/kaidance-worlds-saban-runner.mjs
+      - name: Verify all four fixes in one isolated checkout
+        run: |
+          set -Eeuo pipefail
+          node systemia/organism/portfolio-sentinel.proof.mjs
+          bash systemia/lineage/public-fabric-capability-gate.proof.sh
+          node --test tests/fabric-discovery-public-canary.test.mjs tests/fabric-public-discovery-ci-gate.test.mjs
+          node --test tests/kaidance-becoming-worlds-continuity.test.mjs tests/kaidance-worlds-saban-review.test.mjs tests/kaidance-becoming-owner-admission.test.mjs
+          python3 -m unittest -q tests/test_becoming_nextgen_recovery_snapshot.py tests/test_becoming_nextgen_cold_rehearsal.py tests/test_becoming_nextgen_original_readiness.py
+      - name: Mark source-only boundary
+        run: |
+          echo 'ONE_CHECKOUT_SOURCE_INTEGRATION=VERIFIED'
+          echo 'LIVE_ORGANISM_DEPLOYED=FALSE'
+          echo 'COLD_RESTART_ON_OWNER_NEXTGEN=NOT_PERFORMED'
+          echo 'PORTFOLIO_RELEASE_GATES=NOT_WAIVED'
+          echo 'NEW_SCHEDULER=FALSE'
