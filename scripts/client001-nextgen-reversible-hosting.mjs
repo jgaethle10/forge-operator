@@ -211,7 +211,9 @@ export async function rehearse(){
     '_m'+Number(receipt.unknown_path_404)+
     '_i'+Number(receipt.tenant_host_isolated)+
     '_u'+String(alien.status??'none')+
-    '_w'+String(www.status??'none'));
+    '_w'+String(www.status??'none')+
+    '_uc'+Number(sha256(alien.body)===latest.digest)+
+    '_wc'+Number(sha256(www.body)===latest.digest));
 
   if(!switchSandboxPointer(sandbox,previous.digest))
    throw Error('sandbox_rollback_pointer_failed');
