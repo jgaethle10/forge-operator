@@ -194,8 +194,14 @@ and read-only mounts. HTTP probes execute *inside* that same isolated
 container. The test reads the fixture page, atomically switches its temporary
 `current` pointer to the canonical Client001 release, verifies the HTTP
 response digest, tenant hostname isolation, `healthz`, `robots.txt`, and
-404s, then rolls back to the fixture pointer and confirms the restored
-previous bytes over HTTP. It cleans up the container and temporary directory.
+404s for unknown paths, then rolls back to the fixture pointer and
+confirms the restored previous bytes over HTTP. Unmatched **hostnames**
+are checked for absence of Client001 and previous-fixture bytes, with their
+strict-404 behavior reported **separately**; Caddy can return an empty 200
+when no site handler matches. Any unapproved hostname serving Client001
+content fails this rehearsal, and HTTP 200 for an unmatched host is not
+considered approval for public DNS cutover. It cleans up the container
+and temporary directory.
 
 A green `PASS_SANDBOX_ROLLBACK` proves only **isolated temporary routing,
 exact release-body serving, and the mechanics of symlink rollback**. The
