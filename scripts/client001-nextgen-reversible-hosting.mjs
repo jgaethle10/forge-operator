@@ -202,5 +202,8 @@ export async function rehearse(){
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const result=await rehearse();
  process.stdout.write(JSON.stringify(result,null,2)+'\n');
- if(result.result!=='PASS_SANDBOX_ROLLBACK')process.exitCode=1;
+ if(result.result!=='PASS_SANDBOX_ROLLBACK'){
+  process.stderr.write('CLIENT001_SANDBOX_HOLD_REASON='+result.reason+'\n');
+  process.exitCode=1;
+ }
 }
