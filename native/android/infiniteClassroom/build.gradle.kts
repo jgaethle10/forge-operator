@@ -25,7 +25,7 @@ android {
     targetCompatibility = JavaVersion.VERSION_17
   }
 
-  sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/assets"))
+  sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/assets").get().asFile)
 }
 
 val syncOwnedWebApp by tasks.registering(Sync::class) {
