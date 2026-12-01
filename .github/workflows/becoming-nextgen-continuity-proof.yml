@@ -1,0 +1,34 @@
+name: Becoming Worlds NextGen continuity proof
+on:
+  pull_request:
+    paths:
+      - 'systemia/organism/kaidance-becoming-worlds-continuity.mjs'
+      - 'systemia/organism/kaidance-worlds-saban-runner.mjs'
+      - 'systemia/organism/becoming-worlds-nextgen-stage.sh'
+      - 'tests/kaidance-becoming-worlds-continuity.test.mjs'
+      - 'docs/operations/becoming-worlds-nextgen-heartbeat.md'
+      - '.github/workflows/becoming-nextgen-continuity-proof.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify no new scheduler and shell syntax
+        run: |
+          bash -n systemia/organism/becoming-worlds-nextgen-stage.sh
+          node --check systemia/organism/kaidance-becoming-worlds-continuity.mjs
+          node --check systemia/organism/kaidance-worlds-saban-runner.mjs
+          if grep -Eq '^  schedule:|^    - cron:' .github/workflows/becoming-nextgen-continuity-proof.yml; then
+            echo 'Unexpected timer: refusing'; exit 1
+          fi
+      - name: Bounded pinned source continuity and existing Worlds regression
+        run: |
+          node --test tests/kaidance-becoming-worlds-continuity.test.mjs
+          node --test tests/kaidance-worlds-saban-review.test.mjs
