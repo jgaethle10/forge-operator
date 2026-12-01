@@ -25,6 +25,11 @@ data authority.
   a trusted runtime-supplied client address instead of forwarding headers,
   separates booking and staff rate buckets, and adds restrictive cache, frame,
   content-type, referrer and content-security headers.
+- `edge-runtime.mjs` binds only to loopback, requires an exact HTTPS host and
+  trusted proxy peer, accepts one proxy-stamped client IP, discards browser
+  forwarding headers, caps request bodies and rejects overload before work.
+- `rate-limit-store.mjs` supplies mode-0600 SQLite quota state with atomic
+  increments shared across independent processes and fail-closed errors.
 - The persistence proof now races two independent Node processes for one space,
   verifies one winner and one sold-out result, creates a mode-0600 SQLite
   snapshot, verifies its digest and successfully reopens the restored copy.
@@ -40,7 +45,7 @@ data authority.
 
 1. Versioned migration runner beyond the initial schema and scheduled encrypted off-host backups.
 2. Identity-provider exchange, secret rotation/revocation and server middleware.
-3. Reverse-proxy deployment proof, distributed rate-limit state and overload testing.
+3. Actual owner-controlled TLS proxy configuration, external canary and multi-host quota backend.
 4. Stripe checkout, verified webhooks, refunds and receipts.
 5. Twilio consent, delivery, STOP/HELP and failure handling.
 6. Two consecutive phone-based end-to-end acceptance runs.
