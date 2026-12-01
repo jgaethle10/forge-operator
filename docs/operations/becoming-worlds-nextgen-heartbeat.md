@@ -34,6 +34,17 @@ The critical limitation is intentional: **the organism is still running and can 
 
 Only after the backup has passed, arrange a controlled maintenance gate in Systemia: temporarily quiesce the existing service and its separate health watcher together, produce a second **cold** protected snapshot, test rollback using an isolated restore and service health validation, and only then authorize atomic cutover with automatic rollback. A cold file copy alone still requires application-level integrity checks and off-device encrypted custody before being called independently recoverable.
 
+### Verified owner-state rehearsal and controlled service quiescence
+
+On NextGen (owner terminal, November 30 PST / December 1 UTC), the protected **online** archive was created under `~/.local/share/evercraft/storage/engineering/becoming-recovery-private/recovery-20261201T060116Z-0058d553`. It contains 271 state/config/systemd files and 44 directories. The byte restore rehearsal passed with archive SHA-256 `68daf37588a17a643b9616664eb74494b870bd600acca02d4294193e1a7210e8`; live source stayed at `12a70de4...`, PID 320 stayed up, no service restarted and no production code changed.
+
+**New optional owner maintenance procedure:** `systemia/compute/becoming-nextgen-cold-rehearsal.sh`, with two strictly separate modes:
+
+- `--preflight-only NEW_SOURCE_SHA OLD_LIVE_SHA`: read-only program identity, private state and systemd unit checks. Prints no secrets, stops nothing.
+- `--quiesce-and-rehearse NEW_SOURCE_SHA OLD_LIVE_SHA`: **planned production interruption**. Checks a hash-verified owner-private prior online archive before stopping anything, takes an exclusive private lock, stops the existing health timer first, then its oneshot health service and original organism. Only after verifying that the owner's service and timer are down does it invoke the same independently tested archive/isolated-restore routine. An EXIT trap attempts to restart the **original unchanged** service and health timer on either success or failure. It never swaps code, changes the environment, starts a second heartbeat, or deploys a release. Test harness simulations ensure old services are rearmed on both success and archival failure.
+
+**Do not casually run the second mode during revenue, customer, or other critical work.** It deliberately interrupts the one existing organism, and even an automated restart cannot guarantee all services or NodeSeed will recover. If the restart fails, investigate the current owner service's systemd/journal status and restore from the unchanged old source; the script prints a critical failure. A clean isolated bytes-only archive does **not** independently prove transaction consistency across unrelated processes or a recoverable off-device backup. Store sensitive archive bytes only on trusted encrypted storage; never upload them or share the complete path as a public artifact. The cold maintenance step is separate from and **does not authorize** the new-Systemia release cutover.
+
 ## Actual local-organism → Yard → Systemia Core admission
 
 **New current-mainline successor integration, source-only:** registered Worlds review code alone is insufficient. The existing Core supervisor deliberately skips `kaidance-worlds-saban-review` until its required `SYSTEMIA_KAIDANCE_SABAN_WORLD_REVIEW_OUT_DIR` binding is supplied from owner-approved Core environment. The earlier PR #2688 could stage source and prove tests, but did **not** include the missing owner-to-Core admission path.
