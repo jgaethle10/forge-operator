@@ -30,3 +30,31 @@ export function merchantDraft({market,category,demo=false}={}) {
     status:'synthetic_draft_not_submitted', publication_authorized:false,
     partner_activated:false, economic_write_authority:false };
 }
+
+const cityNotes = Object.freeze({
+  'sandbox-yakima': { theme:'orchard', title:'A little valley postcard', note:'Orchard colors, warm sunshine, and a slower kind of afternoon.', motif:'orchard' },
+  'sandbox-seattle': { theme:'rain', title:'A little city postcard', note:'Rainy-day discoveries, market mornings, and cozy corners.', motif:'rain' },
+  'sandbox-tillamook': { theme:'coast', title:'A little coastal postcard', note:'Coastal colors, ocean air, and small-town adventures.', motif:'coast' }
+});
+export function marketPostcard(market) {
+  if (!Object.hasOwn(cityNotes,market)) return null;
+  return {...cityNotes[market], market, illustrative:true};
+}
+const stampLabels = Object.freeze({
+  'sandbox-cafe': ['Coffee corner','☕'],
+  'sandbox-library': ['Story seeker','✦'],
+  'sandbox-repair': ['Fix-it friend','⚒'],
+  'sandbox-market': ['Market wanderer','❋'],
+  'sandbox-trail': ['Community helper','♡']
+});
+export function passportPages(stamps, {demo=false}={}) {
+  if(demo!==true || !Array.isArray(stamps)) return [];
+  const selected = new Set(stamps);
+  return markets.map(market => ({
+    market:market.id, name:market.name,
+    stamps:fixtures.filter(f=>f.market===market.id && selected.has(f.id)).map(f=>({
+      id:f.id, label:stampLabels[f.id][0], symbol:stampLabels[f.id][1],
+      synthetic:true, economic_value:false
+    }))
+  })).filter(page=>page.stamps.length);
+}
