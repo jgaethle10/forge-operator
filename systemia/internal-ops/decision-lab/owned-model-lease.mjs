@@ -49,7 +49,7 @@ export function releaseLease(lock){
  fs.rmdirSync(lock);
 }
 async function stop(child){
- if(!child||child.exitCode!==null||child.signalCode!==null)return;
+ if(!child?.pid||child.exitCode!==null||child.signalCode!==null)return;
  const done=new Promise(resolve=>child.once('exit',resolve));
  try{process.kill(-child.pid,'SIGTERM');}catch(e){if(e.code!=='ESRCH')throw e;}
  await Promise.race([done,sleep(5000)]);
@@ -85,7 +85,7 @@ export async function runOwnedLease(){
   log=fs.openSync(path.join(lock,'server.log'),'wx',0o600);
   child=spawn(server,['--api-key-file',keyFile,'--model',model,'--alias','leiland-qwen3-4b','--host','127.0.0.1','--port','8080','--ctx-size','2048','--threads','2','--parallel','1','--n-gpu-layers','0','--no-webui'],{cwd:runtime,env:{PATH:process.env.PATH||'/usr/bin:/bin',HOME:home,LD_LIBRARY_PATH:runtime},stdio:['ignore',log,log],detached:true});
   let failed=false;child.once('error',()=>{failed=true;});
-  const deadline=Date.now()+35000;
+  const deadline=Date.now()+45000;
   let ready=false;
   while(Date.now()<deadline&&!interrupted&&!failed&&child.exitCode===null){
    try{
@@ -105,7 +105,7 @@ export async function runOwnedLease(){
   try{await stop(child);stopped=true;}finally{
    if(log!==null)fs.closeSync(log);
    if(stopped){
-    if(keyFile)fs.unlinkSync(keyFile);
+    if(keyFile&&fs.existsSync(keyFile))fs.unlinkSync(keyFile);
     const lf=path.join(lock,'server.log');
     if(fs.existsSync(lf))fs.unlinkSync(lf);
     releaseLease(lock);
