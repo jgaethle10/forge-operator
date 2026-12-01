@@ -23,13 +23,17 @@ function write(p,obj){
  finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}
 }
 function child(spawn,script,timeout){
- const p=spawn(process.execPath,[script],{timeout,maxBuffer:65536,encoding:'utf8',stdio:['ignore','pipe','pipe'],env:{PATH:process.env.PATH||'/usr/bin:/bin',HOME:process.env.HOME||'',NODE_NO_WARNINGS:'1'}});
- if(p.status!==0||p.error)throw Error('bounded_worker_held');
+ const p=spawn(process.execPath,[script],{timeout,maxBuffer:65536,encoding:'utf8',stdio:['ignore','pipe','pipe'],env:{PATH:process.env.PATH||'/usr/bin:/bin',HOME:process.env.HOME||'',NODE_NO_WARNINGS:'1',...(path.basename(script)==='local-review.mjs'&&process.env.SYSTEMIA_INTERNAL_OPS_MODEL_KEY_FILE?{SYSTEMIA_INTERNAL_OPS_MODEL_KEY_FILE:process.env.SYSTEMIA_INTERNAL_OPS_MODEL_KEY_FILE}:{})}});
+ if(p.status!==0||p.error){
+  const reason=String(p.stderr||'').trim();
+  const safe=new Set(['model_key_not_admitted','model_route_denied','model_request_timeout','model_transport_held','model_auth_held','model_http_held','model_answer_incomplete','local_review_invalid','llama_model_missing','llama_model_validation_failed','llama_inference_failed','llama_output_missing']);
+  throw Error(p.error?.code==='ETIMEDOUT'?'bounded_worker_timeout':safe.has(reason)?reason:'bounded_worker_held');
+ }
  return JSON.parse(String(p.stdout).trim());
 }
 function publicSummary(m,state){
  return {state,source_fingerprint:m.fingerprint,simulator_status:m.proof?.status||'not_run',simulator_proof_this_tick:state!=='duplicate_tick'&&m.proof_tick===m.tick,
-  ai_status:m.ai?.status||'not_run',ai_review_this_tick:state!=='duplicate_tick'&&m.ai_tick===m.tick,
+  ai_status:m.ai?.status||'not_run',ai_hold_reason:m.ai?.reason||null,ai_review_this_tick:state!=='duplicate_tick'&&m.ai_tick===m.tick,
   memory_records:m.history.length,private_customer_data_access:false,execution_authorized:false,publication_authorized:false};
 }
 export function runInternalOpsContinuity({enabled=false,allowAI=false,root,outDir,now=new Date(),spawn=spawnSync}={}){
@@ -58,10 +62,10 @@ export function runInternalOpsContinuity({enabled=false,allowAI=false,root,outDi
   if(!allowAI){m.ai={status:'not_admitted'};m.ai_tick=null;}
   else if(m.proof?.status==='passed'&&(changed||m.ai_tick===null||tick-m.ai_tick>=12)){
    m.ai_tick=tick;
-   try{const a=child(spawn,path.join(base,'local-review.mjs'),50000);
+   try{const a=child(spawn,path.join(base,'local-review.mjs'),90000);
     if(a.schema!=='evercraft.systemia.internal-ops.local-review.v1'||a.synthetic_only!==true||a.provider!=='llama.cpp'||typeof a.advice!=='string'||a.advice.length>4000||hash(a.advice)!==a.advice_sha256||!/^sha256:[a-f0-9]{64}$/.test(a.receipt))throw Error('invalid_review');
     m.ai={status:'completed',model:a.model,receipt:a.receipt,advice:a.advice};
-   }catch{m.ai={status:'held'};}
+   }catch(e){const safe=new Set(['model_key_not_admitted','model_route_denied','model_request_timeout','model_transport_held','model_auth_held','model_http_held','model_answer_incomplete','local_review_invalid','llama_model_missing','llama_model_validation_failed','llama_inference_failed','llama_output_missing','invalid_review','bounded_worker_timeout','bounded_worker_held']);m.ai={status:'held',reason:safe.has(e?.message)?e.message:'local_review_held'};}
   }else if(m.proof?.status!=='passed'){m.ai={status:'held_simulator_proof'};}
   m.history=[...m.history,{tick,fingerprint,proof:m.proof?.status,ai:m.ai?.status,proof_attempted:m.proof_tick===tick,ai_attempted:m.ai_tick===tick}].slice(-288);
   write(file,m);
