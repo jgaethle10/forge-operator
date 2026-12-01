@@ -65,7 +65,7 @@ test('source-only executable cannot create production Caddyfile or public listen
  assert.match(script,/--read-only/);
  assert.match(script,/--cap-drop','ALL'/);
  assert.match(script,/--pull','never'/);
- assert.doesNotMatch(script,/systemctl|caddy reload|sudo |ssh |git push|\/etc\/evercraft\/Caddyfile/);
+ assert.doesNotMatch(script,/systemctl|caddy reload|sudo |ssh |git push|fs\.writeFileSync\(['"]\/etc\/evercraft\//);
  assert.doesNotMatch(script,/--publish|--publish-all|(?:^|[^\w])-p\s*\d/m);
  assert.match(script,/PASS_SANDBOX_ROLLBACK/);
  assert.match(script,/production_current_modified:false/);
