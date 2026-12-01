@@ -50,7 +50,10 @@
     "people-layer-edge",
     "work-saban-clip-facebook-company-publisher",
     "work-saban-clip-delivery-watch",
-    "leiland-owned-observatory"
+    "leiland-owned-observatory",
+    "aiw-nextgen-static-origin",
+    "kaidance-public-demand-documents",
+    "rivet-session-freshness"
   ],
   "security": {
     "lease_required": true,
