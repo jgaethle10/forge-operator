@@ -8,6 +8,8 @@ import os
 from pathlib import Path
 import struct
 import zlib
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from threading import Thread
 
 def png_fixture():
     def chunk(tag, data):
@@ -28,6 +30,27 @@ def main():
     a=p.parse_args()
     a.out.mkdir(mode=0o700,exist_ok=False)
     source=Path(__file__).with_name("offline-plan-preview.html").resolve()
+    assets={"offline-plan-preview.html":"text/html; charset=utf-8",
+            "offline-sw.js":"application/javascript","offline-manifest.webmanifest":"application/manifest+json",
+            "offline-icon.svg":"image/svg+xml"}
+    served=[]
+    class LocalOnly(BaseHTTPRequestHandler):
+        def do_GET(self):
+            name=self.path.removeprefix("/")
+            if name not in assets:
+                self.send_error(404)
+                return
+            data=source.with_name(name).read_bytes()
+            served.append(name)
+            self.send_response(200)
+            self.send_header("Content-Type",assets[name])
+            self.send_header("Content-Length",str(len(data)))
+            self.send_header("Cache-Control","no-store")
+            self.end_headers()
+            self.wfile.write(data)
+        def log_message(self,*args):
+            pass
+    server=None
     report={"status":"HOLD","source_sha256":hashlib.sha256(source.read_bytes()).hexdigest(),
             "checks":[],"network_attempts":[],"limits":["Chromium desktop engine, mobile viewport only.",
             "Offline browser emulation, not physical phone airplane mode.",
@@ -61,14 +84,27 @@ def main():
             kw={"headless":True}
             if a.chromium:
                 kw["executable_path"]=a.chromium
-            browser=pw.chromium.launch(**kw)
-            report["browser_version"]=browser.version
-            ctx=context(browser)
-            page=ctx.new_page()
-            page.goto(source.as_uri(),wait_until="load")
+            server=ThreadingHTTPServer(("127.0.0.1",0),LocalOnly)
+            Thread(target=server.serve_forever,daemon=True).start()
+            origin=f"http://127.0.0.1:{server.server_port}"
+            url=origin+"/offline-plan-preview.html"
+            profile=a.out/"browser-profile"
+            ctx=pw.chromium.launch_persistent_context(str(profile),viewport={"width":390,"height":844},
+                         is_mobile=True,has_touch=True,accept_downloads=True,**kw)
+            page=ctx.pages[0]
+            page.goto(url,wait_until="load")
+            page.wait_for_function("document.getElementById('shellStatus').textContent.startsWith('App shell saved locally')")
+            page.wait_for_function("!!navigator.serviceWorker.controller")
+            need(set(assets)<=set(served),"APP_ASSETS_NOT_FETCHED")
+            passed("loopback-only app shell installed and controlled by service worker")
+            server.shutdown()
+            server.server_close()
+            server=None
+            ctx.set_offline(True)
+            page.reload(wait_until="load")
             need(page.locator("h1").inner_text()=="My evacuation plan","OFFLINE_OPEN_FAILED")
             need(page.evaluate("!navigator.onLine"),"OFFLINE_FLAG_MISSING")
-            passed("preview opens locally with browser networking disabled")
+            passed("preview reloads after loopback server stopped and browser networking disabled")
             blank=export(page,"blank-plan.html")
             passed("blank plan export")
             page.locator("#place").fill("SYNTHETIC QA ONLY")
@@ -100,20 +136,30 @@ def main():
             passed("opt-in local map and last manual mark restored after offline reload")
             passed("map and notes exported")
             attached(page,b"not an image","image/png","bad.png")
-            need(page.locator("#mapPreview").evaluate("(i)=>i.hidden && !i.hasAttribute('src')"),"INVALID_IMAGE_RETAINED")
+            need(page.locator("#mapPreview").evaluate("(i)=>!i.hidden && i.naturalWidth===32"),"LAST_GOOD_IMAGE_LOST")
+            need(page.locator("#mapPin").evaluate("(i)=>!i.hidden && i.style.left==='30%'"),"LAST_GOOD_MARK_LOST")
             need("signature" in page.locator("#status").inner_text(),"INVALID_IMAGE_NOT_REJECTED")
             bad=export(page,"invalid-image-plan.html")
             page.reload(wait_until="load")
             page.wait_for_function("document.getElementById('cacheStatus').textContent.startsWith('Restored last saved map')")
             need(page.locator("#mapPin").evaluate("(i)=>!i.hidden && i.style.left==='30%'"),"LAST_GOOD_SNAPSHOT_LOST")
+            need(page.locator("#primary").input_value()==payload,"CACHED_NOTES_LOST")
+            ctx.close()
+            ctx=pw.chromium.launch_persistent_context(str(profile),offline=True,viewport={"width":390,"height":844},
+                         is_mobile=True,has_touch=True,accept_downloads=True,**kw)
+            page=ctx.pages[0]
+            page.goto(url,wait_until="load")
+            page.wait_for_function("document.getElementById('cacheStatus').textContent.startsWith('Restored last saved map')")
+            need(page.locator("#mapPin").evaluate("(i)=>!i.hidden && i.style.left==='30%'"),"RESTART_MARK_LOST")
+            need(page.locator("#primary").input_value()==payload,"RESTART_NOTES_LOST")
+            passed("new browser process with same profile restores cached app, map, pin and notes while server is stopped")
             page.locator("#forget").click()
             page.wait_for_function("document.getElementById('cacheStatus').textContent==='Stored map and mark removed.'")
             page.reload(wait_until="load")
             need(page.locator("#mapPreview").evaluate("(i)=>i.hidden"),"DELETED_MAP_RESTORED")
             passed("invalid replacement preserves last good stored snapshot; removal clears it")
-            passed("invalid attachment rejected and previous image cleared")
+            passed("invalid attachment rejected without clearing visible map")
             ctx.close()
-            browser.close()
             # Entire new browser process, no cached shell, no original page or local storage.
             browser=pw.chromium.launch(**kw)
             ctx=context(browser)
@@ -125,26 +171,28 @@ def main():
                 need(page.locator("script").count()==0,"UNEXPECTED_SCRIPT_IN_EXPORT")
                 if path==blank:
                     need("Plan incomplete" in page.locator("body").inner_text(),"MISSING_UNKNOWN_STATE")
-                elif path==good:
+                else:
                     need(payload in page.locator("body").inner_text(),"INPUT_NOT_PRESERVED_AS_TEXT")
                     need(page.locator("img").count()==1,"UNEXPECTED_IMAGE_OR_INJECTION")
                     need(page.locator("img").evaluate("(i)=>i.complete && i.naturalWidth===32 && i.naturalHeight===24"),"OFFLINE_MAP_NOT_DECODED")
                     need(page.locator("img").get_attribute("src").startswith("data:image/png;base64,"),"MAP_NOT_EMBEDDED")
                     need("Last marked location:" in page.locator("body").inner_text(),"EXPORTED_MARK_LABEL_MISSING")
                     need(page.locator("span[aria-hidden=true]").evaluate("(i)=>i.style.left==='30%' && i.style.top==='60%'"),"EXPORTED_MARK_MISSING")
-                    page.screenshot(path=str(a.out/"offline-mobile-viewport.png"),full_page=True)
-                else:
-                    need(page.locator("img").count()==0,"STALE_IMAGE_EXPORTED")
+                    if path==good:
+                        page.screenshot(path=str(a.out/"offline-mobile-viewport.png"),full_page=True)
             passed("fresh browser process opens all exports offline; map decodes, incomplete state retained, hostile input inert")
             ctx.close()
             browser.close()
             need(not report["network_attempts"],"UNEXPECTED_NETWORK_ATTEMPTS")
-            passed("zero HTTP(S) resource attempts observed by browser interception")
+            passed("zero HTTP(S) resource attempts observed for standalone exported plans")
             report["artifacts"]={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in a.out.iterdir() if p.is_file()}
             report["status"]="BROWSER_OFFLINE_PROOF_PASSED_MOBILE_FIELD_TEST_REQUIRED"
     except Exception as e:
         report["error"]=f"{type(e).__name__}: {e}"
     finally:
+        if server is not None:
+            server.shutdown()
+            server.server_close()
         (a.out/"receipt.json").write_text(json.dumps(report,indent=2)+"\n")
         print(json.dumps(report,indent=2))
     return 0 if report["status"].startswith("BROWSER_OFFLINE_PROOF_PASSED") else 1
