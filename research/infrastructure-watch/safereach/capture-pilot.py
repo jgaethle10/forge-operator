@@ -37,6 +37,22 @@ def validate_ids(value):
         raise ValueError("OBJECT_ID_CAP_OR_DUPLICATE")
     return sorted(value)
 
+def reconcile_query_ids(data, count, oid):
+    """Normalize explicit null only for independently confirmed zero-count queries."""
+    if type(count) is not int or not 0 <= count <= LIMIT:
+        raise ValueError("INVALID_OR_EXCESS_COUNT")
+    if data.get("exceededTransferLimit") or data.get("objectIdFieldName") != oid:
+        raise ValueError("ID_QUERY_SCHEMA_MISMATCH")
+    if "objectIds" not in data:
+        raise ValueError("MISSING_OBJECT_IDS")
+    value = data["objectIds"]
+    if value is None and count == 0:
+        return []
+    ids = validate_ids(value)
+    if len(ids) != count:
+        raise ValueError("COUNT_ID_MISMATCH")
+    return ids
+
 def validate_batch(data, oid, expected, geom):
     if data.get("exceededTransferLimit") or data.get("geometryType") != geom:
         raise ValueError("TRUNCATED_OR_GEOMETRY_TYPE_MISMATCH")
@@ -89,6 +105,7 @@ def capture(out):
         root = get(None,"",{"f":"json"},"service.json")
         reported = {r["id"]:r["name"] for r in root.get("layers",[])}
         for layer,(name,geom) in LAYERS.items():
+            receipt["current_layer"] = {"id":layer,"name":name,"phase":"metadata"}
             if reported.get(layer) != name:
                 raise ValueError("LAYER_IDENTITY_MISMATCH")
             meta = get(layer,"",{"f":"json"},f"{layer}-metadata.json")
@@ -99,23 +116,30 @@ def capture(out):
                 raise ValueError("NO_OBJECT_ID_FIELD")
             q = {"f":"json","where":"1=1","geometry":BBOX,"geometryType":"esriGeometryEnvelope",
                  "inSR":4326,"spatialRel":"esriSpatialRelIntersects"}
+            receipt["current_layer"]["phase"] = "count_and_ids"
             count = get(layer,"/query",{**q,"returnCountOnly":"true"},f"{layer}-count.json").get("count")
             if type(count) is not int or not 0 <= count <= LIMIT:
                 raise ValueError("INVALID_OR_EXCESS_COUNT")
             ids_data = get(layer,"/query",{**q,"returnIdsOnly":"true"},f"{layer}-ids.json")
-            ids = validate_ids(ids_data.get("objectIds"))
-            if len(ids) != count:
-                raise ValueError("COUNT_ID_MISMATCH")
+            ids = reconcile_query_ids(ids_data,count,oid)
+            receipt["current_layer"].update({"count":count,"ids_type":type(ids_data["objectIds"]).__name__,"phase":"features"})
             for offset in range(0,len(ids),BATCH):
                 subset = ids[offset:offset+BATCH]
                 data = get(layer,"/query",{"f":"json","objectIds":",".join(map(str,subset)),
                              "outFields":"*","returnGeometry":"true","outSR":4326},
                            f"{layer}-features-{offset:04}.json")
                 validate_batch(data,oid,subset,geom)
+            receipt["current_layer"]["phase"] = "recheck"
+            repeated_count = get(layer,"/query",{**q,"returnCountOnly":"true"},f"{layer}-count-recheck.json").get("count")
             repeated = get(layer,"/query",{**q,"returnIdsOnly":"true"},f"{layer}-ids-recheck.json")
-            if validate_ids(repeated.get("objectIds")) != ids:
+            repeated_ids = reconcile_query_ids(repeated,repeated_count,oid)
+            if repeated_count != count or repeated_ids != ids:
                 raise ValueError("SOURCE_CHANGED_DURING_CAPTURE")
-            receipt["layers"][str(layer)] = {"name":name,"count":count,"status":"captured_schema_checked"}
+            receipt["layers"][str(layer)] = {"name":name,"count":count,
+                "status":"captured_schema_checked" if count else "zero_source_matches",
+                "initial_ids_type":type(ids_data["objectIds"]).__name__,
+                "recheck_ids_type":type(repeated["objectIds"]).__name__}
+        receipt.pop("current_layer",None)
         receipt["status"] = "CAPTURED_REVIEW_REQUIRED"
     except Exception as exc:
         receipt["error"] = f"{type(exc).__name__}: {exc}"
@@ -123,7 +147,8 @@ def capture(out):
         receipt["finished_utc"] = datetime.now(timezone.utc).isoformat()
         (out/"receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
     print(json.dumps({"status":receipt["status"],"layers":receipt["layers"],
-                      "receipt":str(out/"receipt.json"),"error":receipt.get("error")},indent=2))
+                      "receipt":str(out/"receipt.json"),"error":receipt.get("error"),
+                      "current_layer":receipt.get("current_layer")},indent=2))
     return 0 if receipt["status"] == "CAPTURED_REVIEW_REQUIRED" else 1
 
 def self_test():
@@ -133,6 +158,21 @@ def self_test():
             self.assertEqual(validate_ids([2,1]),[1,2])
             for bad in ([1,1],[True],["1"],None,list(range(LIMIT+1))):
                 with self.assertRaises(ValueError): validate_ids(bad)
+        def test_explicit_zero_ids(self):
+            base={"objectIdFieldName":"OBJECTID"}
+            for value in (None,[]):
+                self.assertEqual(reconcile_query_ids({**base,"objectIds":value},0,"OBJECTID"),[])
+            self.assertEqual(reconcile_query_ids({**base,"objectIds":[2,1]},2,"OBJECTID"),[1,2])
+        def test_reject_ambiguous_or_inconsistent_ids(self):
+            base={"objectIdFieldName":"OBJECTID"}
+            for data,count in ((base,0),({**base,"objectIds":None},1),
+                               ({**base,"objectIds":[]},1),({**base,"objectIds":[1]},0),
+                               ({**base,"objectIds":None},False),
+                               ({**base,"objectIds":None,"exceededTransferLimit":True},0),
+                               ({"objectIdFieldName":"OTHER","objectIds":[]},0),
+                               ({**base,"objectIds":[1,1]},2)):
+                with self.assertRaises(ValueError):
+                    reconcile_query_ids(data,count,"OBJECTID")
         def test_batch(self):
             row={"attributes":{"OBJECTID":1},"geometry":{"x":-124,"y":47}}
             good={"geometryType":"esriGeometryPoint","spatialReference":{"wkid":4326},"features":[row]}
