@@ -74,23 +74,44 @@ export function switchSandboxPointer(sandbox,releaseDigest){
  return fs.realpathSync(path.join(sandbox,'current'))===folder;
 }
 
-function invokeDocker(args,{acceptFailure=false,timeout=30000}={}){
- const p=spawnSync('docker',args,{encoding:'utf8',timeout,maxBuffer:maxStdout});
+function invokeDocker(args,{acceptFailure=false,timeout=30000,input=undefined}={}){
+ const p=spawnSync('docker',args,{encoding:'utf8',timeout,maxBuffer:maxStdout,input});
  if(p.error)throw Error('docker_command_unavailable_or_timed_out');
  if(p.status!==0&&!acceptFailure)throw Error('docker_command_failed');
  return p;
 }
 
+export function decodeRawHttp(raw){
+ const boundary=raw.indexOf('\r\n\r\n');
+ if(boundary<0)return {status:null,body:''};
+ const head=raw.slice(0,boundary);
+ const status=Number((/^HTTP\/1\.[01] (\d{3})/m.exec(head)||[])[1])||null;
+ let body=raw.slice(boundary+4);
+ if(/transfer-encoding:\s*chunked/i.test(head)){
+  let offset=0,decoded='';
+  for(let part=0;part<10000;part++){
+   const end=body.indexOf('\r\n',offset);
+   if(end<0)throw Error('sandbox_http_chunk_header_missing');
+   const n=Number.parseInt(body.slice(offset,end).split(';',1)[0],16);
+   if(!Number.isInteger(n)||n<0)throw Error('sandbox_http_chunk_invalid');
+   if(n===0)break;
+   decoded+=body.slice(end+2,end+2+n);
+   offset=end+2+n+2;
+  }
+  body=decoded;
+ }
+ return {status,body};
+}
+
 function probe(container,host,route){
- // Using a Host: override alongside an IP URL can create *duplicate*
- // Host headers in BusyBox wget, invalidating negative hostname tests.
- // All three synthetic hosts resolve to 127.0.0.1 via container /etc/hosts.
- const result=invokeDocker(['exec',container,'wget','-S','-O','-',
-  'http://'+host+':18080'+route],
-  {acceptFailure:true,timeout:12000});
- const statuses=[...result.stderr.matchAll(/HTTP\/1\.[01]\s+(\d{3})/g)];
- const status=statuses.length?Number(statuses.at(-1)[1]):null;
- return {status,body:result.stdout,exit:result.status};
+ // Send exactly ONE Host header, never a wget custom-header override:
+ // the latter can inject duplicates and make hostname isolation vacuous.
+ const wire='GET '+route+' HTTP/1.1\r\nHost: '+host+
+  ':18080\r\nAccept-Encoding: identity\r\nConnection: close\r\n\r\n';
+ const result=invokeDocker(['exec','-i',container,'nc','-w','3',
+  '127.0.0.1','18080'],{acceptFailure:true,timeout:12000,input:wire});
+ const parsed=decodeRawHttp(result.stdout);
+ return {...parsed,exit:result.status};
 }
 
 const nap=ms=>new Promise(resolve=>setTimeout(resolve,ms));
