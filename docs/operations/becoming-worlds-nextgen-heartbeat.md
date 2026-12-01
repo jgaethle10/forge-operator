@@ -24,6 +24,22 @@ Becoming Worlds should evolve over years on owned NextGen compute, with Systemia
 - Stage destination: `$HOME/.local/share/evercraft/storage/engineering/becoming-worlds-pinned-81f67a1e50d0`.
 - Never replace the current NextGen `~/.local/share/evercraft/forge-operator` checkout with the old prototype branch. Reconcile its product files into a current-main release separately.
 
+## Actual local-organism → Yard → Systemia Core admission
+
+**New current-mainline successor integration, source-only:** registered Worlds review code alone is insufficient. The existing Core supervisor deliberately skips `kaidance-worlds-saban-review` until its required `SYSTEMIA_KAIDANCE_SABAN_WORLD_REVIEW_OUT_DIR` binding is supplied from owner-approved Core environment. The earlier PR #2688 could stage source and prove tests, but did **not** include the missing owner-to-Core admission path.
+
+The successor now uses `systemia/compute/becoming-worlds-resident-admission.mjs`, plus exact controlled bindings in `local-organism.mjs` and `runtime-node.mjs`. Only when the installed existing **user systemd service** is explicitly configured for all three values does the current **one existing** Core supervisor admit its already registered Worlds/Saban 300-second cycle:
+
+```text
+SYSTEMIA_BECOMING_CONTINUITY_ENABLED=true
+SYSTEMIA_BECOMING_STAGE_SOURCE_DIR=/home/coach/.local/share/evercraft/storage/engineering/becoming-worlds-pinned-81f67a1e50d0
+SYSTEMIA_BECOMING_STAGE_COMMIT=81f67a1e50d0cf7246b02d1207dc665b9adab865
+```
+
+These are configuration **values**, not a command to run or permission to restart services. With the flag absent, no Becoming source binding, work or scheduler is authorized. The admitted Core derives its own Worlds review output directory from the existing owner-private workspace and adds Becoming as an **optional** Collider source; it never accepts a caller-selected output path. A missing/wrong-commit/stale/redirected source stage is held. The actual review child checks Git source HEAD and clean stage again before testing.
+
+**Production status remains HOLD:** the NextGen installed runtime is the old release `12a70de4...`, which does not have this admission code. The user has staged source and tests only, and no continuous feature development has been established. Before rollout, preserve private state and have a full-system atomic release/rollback plan that accounts for the substantial mainline changes. Do not copy partial modules into PID 320's live checkout.
+
 ## NextGen owner-controlled procedure (no duplicate service)
 
 1. **Inspect the current live organism first** and make sure `kaidance-worlds-saban-review` already exists in the installed supervisor config and is admitted in the existing Systemia Core. A repository entry does **not** prove this is active on NextGen.
