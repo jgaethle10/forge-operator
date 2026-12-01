@@ -185,7 +185,7 @@ echo "SYNTHETIC_RESEARCH_REGRESSIONS=PASS"
 echo "=== REMOVED SERVICE MIGRATION REGRESSIONS ==="
 (
   cd "$SOURCE"
-  python3 -m unittest -q tests/test_flight_sentinel_service_migration.py
+  python3 tests/test_flight_sentinel_service_migration.py -q
 )
 echo "REMOVED_SERVICE_CONTINUITY_TESTS=PASS"
 echo "NEXTGEN_PREFLIGHT=PASS"
