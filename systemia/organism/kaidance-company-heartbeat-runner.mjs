@@ -21,6 +21,7 @@ import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-eart
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
 import {runSAMEventScout} from '../events/event-opportunity-us-sam-runner.mjs';
+import {rewardsHeartbeatProof} from '../rewards/heartbeat-proof.mjs';
 import {runRegionalEventReview} from '../events/event-opportunity-regional-review-runner.mjs';
 const sourceRoot=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const sha=value=>'sha256:'+createHash('sha256').update(value).digest('hex');
@@ -327,7 +328,7 @@ export function runCompanyHeartbeat({
  root=sourceRoot,outDir=path.join(sourceRoot,'artifacts/kaidance-company-heartbeat'),
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
- spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,rdContinuityEnabled=false
+ spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,rdContinuityEnabled=false,rewardsProofEnabled=false
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -423,7 +424,9 @@ export function runCompanyHeartbeat({
    regional_source_status:regionalScout.status,regional_crawl_performed:false,
    external_work_performed:false,source_regions:['United Kingdom','United States'],
    any_buyer_contact:false,any_sponsor_commitment:false};
+ const rewards=rewardsHeartbeatProof({root:repo,enabled:rewardsProofEnabled,spawn});
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
+  rewards_community_fabric:rewards,
   research_continuity:researchContinuity,gems_research:gemsResearch,earth_pulse:earthPulse,
   global_opportunities:global,network_development:network,
   learning_community:learningSummary,aircore_development:aircoreSummary};
@@ -475,6 +478,9 @@ export function runCompanyHeartbeat({
     ...row,execution_authorized:false,hardware_purchase_authorized:false,
     partner_contact_authorized:false,authority:'systemia_operator_review_required'
    })),
+   ...(rewardsProofEnabled?[{work_key:'rewards:owned-community-fabric-review',lane_key:'community-network',priority:3,
+    action:rewards.status==='synthetic_proof_passed'?'verify_owned_rewards_runtime_and_merchant_enrollment_preview':'investigate_rewards_synthetic_proof',
+    authority:'systemia_operator_review_required',execution_authorized:false,outreach_authorized:false}]:[]),
    ...gemsResearch.review_candidates,
    earthPulseReviewCandidate(earthPulse),
    ...report.company_portfolio.products_not_yet_named.slice(0,12).map(key=>({
@@ -545,7 +551,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,
-    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
+    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
+    rewardsProofEnabled:process.env.SYSTEMIA_REWARDS_SYNTHETIC_PROOF_ENABLED==='true'});
   // The medical desk is a private SUB-LANE of the existing 300-second company
   // cycle, not a second resident service or another scheduler. CI stays inert.
   let medical={status:'not_admitted',source_queries:0};

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Evercraft Rewards | Local preview</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,sans-serif;background:#f5eddf;color:#49392d;--ink:#49392d;--muted:#69584a;--accent:#a35440;--sage:#dce3cb;--paper:#fffaf0;--line:#c8b69c;--script:'Segoe Print','Bradley Hand','Comic Sans MS',cursive}
+*{box-sizing:border-box}body{margin:0;background-image:radial-gradient(#bba58b44 .7px,transparent .8px),linear-gradient(110deg,#f4e5d344,transparent 60%);background-size:7px 7px,100% 100%}main{max-width:1120px;margin:auto;padding:clamp(18px,4vw,44px)}
+header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+header{padding:6px 0 22px;border-bottom:1px dashed #a88f72;margin-bottom:26px}header strong{font:700 clamp(26px,4vw,38px)/1.1 Georgia,serif;letter-spacing:-.05em;color:#714333}header strong span{display:block;font:600 10px/1.8 system-ui,sans-serif;letter-spacing:.25em;color:#6d654b;text-transform:uppercase;margin-top:4px}
+small,.muted{color:var(--muted)}.badge{padding:7px 12px;border:1px solid #a98e71;border-radius:50px;font-size:10px;font-weight:700;letter-spacing:.07em;background:#f4e0c5}
+.hero{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,1fr) minmax(170px,.37fr);align-items:center;gap:clamp(22px,4vw,45px);background:var(--paper);border:1px solid #d6c2a7;padding:clamp(25px,5vw,55px);margin:0 0 32px;box-shadow:3px 7px 0 #b89a7028,0 14px 28px #74563b12;border-radius:3px 16px 4px 12px}
+.hero:before{content:'';position:absolute;top:-12px;left:13%;width:96px;height:26px;background:#dfb97c99;transform:rotate(-5deg);clip-path:polygon(0 8%,100% 0,97% 100%,1% 94%)}
+.hero small{font-size:11px;font-weight:750;letter-spacing:.18em;color:#80513e}.hero p{max-width:58ch}
+h1{font:500 clamp(36px,6vw,66px)/1.04 Georgia,serif;margin:14px 0 16px;letter-spacing:-.045em;color:#624132}
+h2{font:600 clamp(26px,4vw,33px)/1.16 Georgia,serif;margin:0 0 10px;color:#674333}
+p{line-height:1.65;margin:10px 0 16px}
+button,select{font:inherit;font-weight:600;padding:12px 15px;min-height:44px;border-radius:7px;border:1px solid #ab9376;color:var(--ink);background:#fffaf0;cursor:pointer}
+button.primary{color:#fffaf0;background:#8d4938;font-weight:700;border:1px solid #713c2e;box-shadow:0 3px 0 #693f3033}
+button:hover:not(:disabled){background:#e9d9be}button.primary:hover:not(:disabled){background:#713c2e}button[aria-pressed=true]{outline:2px solid #855139;outline-offset:3px}
+button:disabled{opacity:.65;cursor:default}button:focus-visible,select:focus-visible,a:focus-visible{outline:3px solid #81522c;outline-offset:3px}
+.hello-note{position:relative;padding:27px 18px 22px;background:#f3dca4;color:#62442f;text-align:center;transform:rotate(3deg);box-shadow:3px 6px 8px #69493224;min-width:0}
+.hello-note:before,.card:before{content:'';position:absolute;top:-6px;left:50%;height:14px;width:14px;border-radius:50%;background:#a45c47;box-shadow:1px 3px 3px #5a35294d,inset 0 2px 2px #fff6;transform:translateX(-50%)}
+.hello-note strong{display:block;font:500 clamp(20px,3vw,29px)/1.4 var(--script)}.hello-note svg{width:88px;height:76px;margin:7px auto 0;display:block;color:#7c8054}.hello-note p{font-size:13px;line-height:1.5;margin:8px 0 0}
+nav{position:relative;justify-content:flex-start;gap:clamp(14px,3vw,30px);padding:12px 3px 24px;margin:0 0 12px}
+nav:before{content:'';position:absolute;top:7px;left:0;right:0;border-top:2px solid #a78e6f;border-radius:50%;transform:rotate(-.4deg);pointer-events:none}
+nav a{position:relative;color:#684334;padding:10px 18px;margin-top:3px;background:#f3dcc1;border:1px solid #c9a990;text-decoration:none;font-weight:700;font-size:14px;box-shadow:2px 4px 0 #b39a7822;transform:rotate(-2deg)}
+nav a:nth-child(2){background:#dce3cb;transform:rotate(1.3deg)}nav a:nth-child(3){background:#f1d3cc;transform:rotate(-.8deg)}
+nav a:before{content:'';position:absolute;top:-13px;left:50%;width:11px;height:20px;border:1px solid #ad9272;border-radius:3px;background:#c6aa85;transform:translateX(-50%)}
+section.panel{position:relative;background:var(--paper);border:1px solid #d6c2a7;border-radius:5px 12px 4px 12px;padding:clamp(20px,4vw,34px);margin-bottom:26px;scroll-margin-top:16px;box-shadow:2px 5px 0 #b89a7020}
+.section-kicker{display:block;margin-bottom:8px;color:#8c5844;font:600 12px/1.3 var(--script)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:22px;margin-top:26px}
+.card{position:relative;border:1px solid #d9c29f;border-radius:2px 3px 7px 2px;padding:25px 18px 18px;background:#f8e8b7;box-shadow:3px 5px 0 #b79b7128;transform:rotate(-1deg)}.card:nth-child(3n+2){background:#dfe6ce;transform:rotate(1.1deg);border-color:#bfc6a9}.card:nth-child(3n+3){background:#f2d9d1;transform:rotate(-.5deg);border-color:#d4b3a8}.card h3{font:600 23px/1.2 Georgia,serif;margin:12px 0}.card small{font-size:10px;letter-spacing:.06em;font-weight:750}.card button{background:#fffbf0a0;width:100%;font-size:13px}
+label{display:block;font-size:13px;font-weight:700;margin:8px 0;color:var(--muted)}select{width:100%}.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+#passport{background:repeating-linear-gradient(0deg,transparent 0,transparent 27px,#d5c7a637 28px,#d5c7a637 29px),#fff8e7;border-left:6px solid #b99d77}.count{display:grid;place-items:center;flex-shrink:0;width:77px;height:77px;border:3px double #9a5645;border-radius:50%;font:700 39px/1 Georgia,serif;color:#9a5645;transform:rotate(-9deg);background:#fff8e7}
+.stamp-tray{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.stamp{display:inline-grid;place-items:center;border:2px dashed #9b6a55;border-radius:50%;height:54px;width:54px;background:#f5dcc1;color:#794a38;font:700 22px Georgia,serif;transform:rotate(-7deg)}.stamp:nth-child(even){background:#dfe6ce;border-color:#72815d;color:#536141;transform:rotate(5deg)}
+#merchant{background:#f9eed9}.notice{padding:13px 15px;border-left:3px solid #b28e55;background:#f2e0ac;margin:12px 0}
+footer{color:var(--muted);font-size:12px;padding:20px 0;border-top:1px dashed #ac9475;line-height:1.7}
+@media(max-width:620px){.hero{grid-template-columns:1fr;gap:18px}.hello-note{justify-self:center;max-width:260px;width:85%;transform:rotate(1.5deg)}.hello-note svg{width:60px;height:51px}.hero h1{font-size:clamp(34px,10vw,49px)}nav{gap:12px}nav a{padding:10px 12px;font-size:13px}.grid{gap:19px}.card{transform:none}.card:nth-child(n){transform:none}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+.postcard{display:flex;gap:18px;align-items:center;flex-wrap:wrap;position:relative;margin:22px 0 10px;padding:19px;background:#f0e4cb;border:1px solid #c8b69c;border-radius:2px 9px 4px 2px;box-shadow:2px 4px #ad93751a}
+.postcard:after{content:'';position:absolute;top:-8px;right:12%;width:72px;height:17px;background:#c6a77f88;transform:rotate(5deg)}
+.postcard[data-theme=rain]{background:#e0e8e4}.postcard[data-theme=coast]{background:#e3e7d0}
+.postcard svg{width:118px;height:80px;flex-shrink:0;color:#766a4d}.postcard[data-theme=rain] svg{color:#536b70}.postcard[data-theme=coast] svg{color:#657659}
+.postcard h3{margin:0 0 4px;font:600 24px/1.2 Georgia,serif}.postcard p{margin:4px 0;font-size:14px}.postcard small{font-size:11px}
+.passport-page{border-top:1px dashed #c7b392;margin:16px 0;padding:12px 0}.passport-page h3{font:600 18px Georgia,serif;margin:0 0 10px}.stamp-tray{gap:16px}.stamp-ticket{width:110px;text-align:center;display:flex;align-items:center;flex-direction:column;gap:6px}.stamp-ticket small{font-size:12px;line-height:1.3}.stamp-ticket .stamp{width:67px;height:67px;font-size:29px}
+@media(max-width:620px){.postcard{gap:8px}.postcard svg{width:85px;height:64px}}
+</style></head><body><main>
+<header><strong>Evercraft Rewards<span>Little things. Local roots.</span></strong><span class="badge">PRIVATE LOCAL PREVIEW</span></header>
+<div class="hero"><div><small>A LITTLE MORE LOCAL, EVERY DAY</small><h1>Good things grow close to home.</h1><p>Find your next favorite little shop, meet the people around you, and keep a scrapbook of local discoveries.</p><button class="primary" id="demo" aria-pressed="false">Enable fictional demo</button><p class="muted" id="mode">No verified live merchant feed is connected. Nothing here awards points or activates offers.</p></div><aside class="hello-note"><strong>Love where<br>you live.</strong><svg viewBox="0 0 100 86" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M50 79 Q48 42 50 15 M50 60 Q32 52 24 33 Q44 34 50 56 M50 46 Q69 28 81 31 Q77 50 50 53 M50 72 Q67 57 82 61 Q72 77 50 75 M50 36 Q36 28 33 13 Q47 16 50 32"/><path d="M50 15 Q35 6 44 1 Q50 2 50 9 Q53 0 61 3 Q68 9 50 15"/></svg><p>Small shops. Familiar faces.<br>Little adventures.</p></aside></div>
+<nav aria-label="Rewards sections"><a href="#discover">Discover</a><a href="#passport">Passport</a><a href="#merchant">For businesses</a></nav>
+<section class="panel" id="discover"><span class="section-kicker">01 / on the community board</span><h2>Around the neighborhood</h2><p class="muted">City selection is manual; location access is not required.</p><div class="controls"><div><label for="city">Market preview</label><select id="city"></select></div><div><label for="category">Category</label><select id="category"><option>All</option><option>Food &amp; drink</option><option>Shopping</option><option>Services</option><option>Community</option></select></div></div><div class="postcard" id="city-postcard" aria-live="polite"></div><div class="grid" id="results" aria-live="polite"></div></section>
+<section class="panel" id="passport"><span class="section-kicker">02 / memories &amp; little adventures</span><div class="row"><h2>My community passport</h2><span class="count" id="count">0</span></div><p>Collect fictional discovery stamps in demo mode. They have no redemption or monetary value and are not verified visits.</p><div id="stamps" aria-live="polite"></div></section>
+<section class="panel" id="merchant"><span class="section-kicker">03 / a note for our local makers</span><h2>Let’s grow together.</h2><p>Try the first step of merchant enrollment using fictional data. No accounts or partner records are created.</p><form id="draft-form"><label for="business-category">Business category</label><select id="business-category"><option>Food &amp; drink</option><option>Shopping</option><option>Services</option><option>Community</option></select><p><button class="primary" type="submit" id="prepare" disabled>Prepare example draft</button></p></form><p class="notice" id="draft-status" role="status">Enable demo mode to prepare a sample draft.</p></section>
+<footer>Evercraft Community Fabric • Local review only • No network calls, payments, points, merchant publication, or personal-data collection.</footer>
+</main><script type="module">
+import {markets,discover,addPassportStamp,merchantDraft,marketPostcard,passportPages} from './model.mjs';
+const $=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
+let demo=false,stamps=[];
+for(const market of markets){const option=el('option',market.name);option.value=market.id;$('city').append(option)}
+const motifs={
+ orchard:'M8 60 Q26 27 55 58 Q83 24 112 60 M8 68 Q56 51 112 68 M36 49 V22 M36 27 Q18 14 20 29 Q24 36 36 33 M36 25 Q55 11 56 26 Q52 34 36 33 M87 21 A10 10 0 1 0 86.9 21',
+ rain:'M9 65 H111 M20 65 V38 H43 V65 M46 65 V26 H64 V65 M68 65 V43 H94 V65 M14 20 Q23 10 32 20 Q42 13 51 21 M20 25 L16 31 M34 25 L30 31 M48 25 L44 31',
+ coast:'M8 55 Q22 43 36 55 T64 55 T92 55 T114 55 M8 66 Q22 54 36 66 T64 66 T92 66 T114 66 M22 44 L39 17 L56 44 M46 44 L70 11 L94 44 M97 17 A8 8 0 1 0 96.9 17'
+};
+function renderPostcard(market){
+ const data=marketPostcard(market),board=$('city-postcard');board.replaceChildren();
+ if(!data){board.hidden=true;return}board.hidden=false;board.dataset.theme=data.theme;
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),line=document.createElementNS(ns,'path');
+ svg.setAttribute('viewBox','0 0 120 80');svg.setAttribute('aria-hidden','true');
+ line.setAttribute('d',motifs[data.motif]);line.setAttribute('fill','none');line.setAttribute('stroke','currentColor');line.setAttribute('stroke-width','2');line.setAttribute('stroke-linecap','round');line.setAttribute('stroke-linejoin','round');svg.append(line);
+ const copy=el('div','');copy.append(el('small','ILLUSTRATED CITY THEME'),el('h3',data.title),el('p',data.note));board.append(svg,copy);
+}
+function render(){
+ const market=$('city').value,category=$('category').value;
+ $('demo').textContent=demo?'Exit fictional demo':'Enable fictional demo';$('demo').setAttribute('aria-pressed',String(demo));
+ $('mode').textContent=demo?'Fictional examples only. These are not participating businesses or real opportunities.':'No verified live merchant feed is connected. Nothing here awards points or activates offers.';
+ $('prepare').disabled=!demo;
+ renderPostcard(market);
+ const rows=discover({market,category,demo});$('results').replaceChildren();
+ if(!rows.length)$('results').append(el('p',demo?'No fictional examples match this filter.':'No verified participating listings are available in this preview.','muted'));
+ for(const row of rows){
+  const card=el('article','','card');card.append(el('small','FICTIONAL • '+row.category),el('h3',row.name),el('p',row.activity));
+  const button=el('button',stamps.includes(row.id)?'Demo stamp collected':'Collect demo stamp');
+  button.disabled=stamps.includes(row.id);
+  button.addEventListener('click',()=>{stamps=addPassportStamp(stamps,{market,id:row.id,demo});render();$('stamps').focus()});
+  card.append(button);$('results').append(card);
+ }
+ $('count').textContent=String(stamps.length);$('stamps').tabIndex=-1;$('stamps').replaceChildren(el('p',stamps.length?stamps.length+' fictional discovery stamps collected. No real visits recorded.':'Your demo passport is empty.','muted'));
+ for(const page of passportPages(stamps,{demo})){
+  const spread=el('section','','passport-page'),tray=el('div','','stamp-tray');
+  spread.append(el('h3',page.name));
+  for(const item of page.stamps){const ticket=el('div','','stamp-ticket'),stamp=el('span',item.symbol,'stamp');stamp.setAttribute('aria-hidden','true');ticket.append(stamp,el('small',item.label));tray.append(ticket)}
+  spread.append(tray);$('stamps').append(spread)
+ }
+}
+$('demo').addEventListener('click',()=>{demo=!demo;stamps=[];$('draft-status').textContent=demo?'No sample draft prepared.':'Enable demo mode to prepare a sample draft.';render()});
+$('city').addEventListener('change',()=>{$('draft-status').textContent='Market changed. No sample draft prepared.';render()});
+$('category').addEventListener('change',render);
+$('draft-form').addEventListener('submit',e=>{e.preventDefault();const draft=merchantDraft({market:$('city').value,category:$('business-category').value,demo});$('draft-status').textContent=draft?'Sample draft prepared for '+$('city').selectedOptions[0].textContent+' / '+draft.category+'. Not submitted, published or activated.':'Demo is not enabled.'});
+render();
+</script></body></html>
