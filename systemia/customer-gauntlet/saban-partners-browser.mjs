@@ -90,6 +90,22 @@ try{
    status=response?.status()||0;
    if(status!==200)throw Error('public page returned '+status);
    if(scenario.directory){
+    await page.getByRole('button',{name:'Pause clouds'}).click();
+    if(await page.locator('body').getAttribute('data-motion')!=='paused')throw Error('cloud pause failed');
+    await page.getByRole('button',{name:'Resume clouds'}).click();
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({latitude:46.6021,longitude:-120.5059});
+    let pointSeen=false;
+    await page.route('https://api.weather.gov/**',async route=>{
+     const u=route.request().url();
+     const payload=u.includes('/points/')?(pointSeen=u.endsWith('/46.6,-120.5'),{properties:{relativeLocation:{properties:{city:'Yakima',state:'WA'}},observationStations:'https://api.weather.gov/gridpoints/PDT/1,1/stations'}}):u.endsWith('/stations')?{features:[{properties:{stationIdentifier:'KYKM'}}]}:{properties:{timestamp:new Date().toISOString(),textDescription:'Light Rain'}};
+     return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(payload)});
+    });
+    await page.getByRole('button',{name:'Use my location for local resources & sky'}).click();
+    await page.waitForFunction(()=>document.body.dataset.condition==='rain');
+    if(!pointSeen||await page.locator('#path-region').inputValue()!=='yakima')throw Error('coarse local resource selection failed');
+    await page.getByRole('button',{name:'Return to quiet sky'}).click();
+    if(await page.locator('#path-region').inputValue()!=='unsure')throw Error('location reset failed');
     await page.locator('#path-goal').selectOption('paid_now');
     await page.locator('#path-skill').selectOption('logistics');
     await page.getByRole('button',{name:'Build my path'}).click();

@@ -80,3 +80,19 @@ export function formatPortablePath(plan){
  if(!p)return null;
  return ['Evercraft | My next step',p.title,'Goal: '+PATH_GOALS[p.goal],...p.steps.map((s,i)=>(i+1)+'. '+s.title+'\n'+s.task+'\nDone when: '+s.done),'Independent resources (check current availability and terms):',...p.independentResources.map(r=>r.name+'\n'+r.url+'\n'+r.action),'If no local resource is shown, consult your local public employment or education office. You do not need to contact Evercraft. No job, admission, funding or referral is guaranteed.'].join('\n\n');
 }
+
+export function skyTime(hour){return Number.isFinite(hour)?hour<5||hour>=21?'night':hour<8?'dawn':hour>=17?'dusk':'day':'day';}
+export function coarseSkyPoint(lat,lon){return typeof lat==='number'&&typeof lon==='number'&&Number.isFinite(lat)&&Number.isFinite(lon)&&Math.abs(lat)<=90&&Math.abs(lon)<=180?lat.toFixed(1)+','+lon.toFixed(1):null;}
+export function skyRegion(point){
+ const p=point?.properties?.relativeLocation?.properties;
+ const state=p?.state,city=p?.city;
+ if(!/^[A-Z]{2}$/.test(state||'')||typeof city!=='string'||!city.trim()||city.length>100)return null;
+ return {region:state==='WA'?(city.trim().toLowerCase()==='yakima'?'yakima':'wa'):'us',label:city.trim()+', '+state};
+}
+export function interpretSkyObservation(observation,now=Date.now()){
+ const p=observation?.properties,t=Date.parse(p?.timestamp||'');
+ if(!Number.isFinite(t)||!Number.isFinite(now)||t>now+600000||now-t>10800000||typeof p?.textDescription!=='string'||!p.textDescription.trim())return null;
+ const description=p.textDescription.trim().slice(0,100),s=description.toLowerCase();
+ const condition=/snow|sleet|ice pellet/.test(s)?'snow':/rain|drizzle|shower|thunder/.test(s)?'rain':/fog|mist|haze|smoke/.test(s)?'fog':/partly|few|scattered/.test(s)?'partly':/clear|fair|sunny/.test(s)&&! /mostly|cloud/.test(s)?'clear':'cloudy';
+ return {condition,description,timestamp:new Date(t).toISOString()};
+}

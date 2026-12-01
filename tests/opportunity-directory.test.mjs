@@ -57,3 +57,13 @@ test('independent paths work without Evercraft membership, with explicit regiona
  assert.equal(buildExplorationPath({...base,region:'unknown'}),null);
  for(const r of PATH_RESOURCES_DIRECTORY){assert.equal(new URL(r.url).protocol,'https:');assert.equal(r.checked,'2026-11-30');}
 });
+
+import {skyTime,coarseSkyPoint,skyRegion,interpretSkyObservation} from '../public/opportunity-directory/interest-context.mjs';
+test('meadow uses approximate coordinates and explicit resource regions',()=>{
+ assert.equal(coarseSkyPoint(46.6021,-120.5059),'46.6,-120.5');assert.equal(coarseSkyPoint(100,0),null);assert.equal(skyTime(23),'night');
+ const point=(city,state)=>({properties:{relativeLocation:{properties:{city,state}}}});
+ assert.deepEqual(skyRegion(point('Yakima','WA')),{region:'yakima',label:'Yakima, WA'});assert.equal(skyRegion(point('Seattle','WA')).region,'wa');assert.equal(skyRegion(point('Boise','ID')).region,'us');assert.equal(skyRegion({}),null);
+ const now=Date.parse('2026-11-30T21:00:00Z'),obs=description=>({properties:{timestamp:'2026-11-30T20:00:00Z',textDescription:description}});
+ for(const [name,kind] of [['Light Rain','rain'],['Snow','snow'],['Fair','clear'],['Partly Cloudy','partly'],['Fog','fog'],['Overcast','cloudy']])assert.equal(interpretSkyObservation(obs(name),now).condition,kind);
+ assert.equal(interpretSkyObservation(obs('Fair'),now+4*3600000),null);
+});
