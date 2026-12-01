@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {composeIsolatedHttpRehearsal,stageSandboxRelease,
- switchSandboxPointer} from '../scripts/client001-nextgen-reversible-hosting.mjs';
+ switchSandboxPointer,decodeRawHttp} from '../scripts/client001-nextgen-reversible-hosting.mjs';
 import {sha256,syntheticTenantHost} from '../scripts/client001-caddy-coexistence.mjs';
 
 const installer=fs.readFileSync('scripts/install-fabric-owned-edge.sh','utf8');
@@ -70,4 +70,15 @@ test('source-only executable cannot create production Caddyfile or public listen
  assert.match(script,/PASS_SANDBOX_ROLLBACK/);
  assert.match(script,/production_current_modified:false/);
  assert.match(script,/public_deploy_performed:false/);
+});
+
+test('exact raw HTTP parser preserves body bytes for identity and chunked payloads',()=>{
+ const regular=decodeRawHttp('HTTP/1.1 200 OK\r\nContent-Length: 5\r\n\r\nhello');
+ assert.deepEqual(regular,{status:200,body:'hello'});
+ const chunked=decodeRawHttp('HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n5\r\nhello\r\n0\r\n\r\n');
+ assert.deepEqual(chunked,{status:200,body:'hello'});
+ const notFound=decodeRawHttp('HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n');
+ assert.equal(notFound.status,404);
+ assert.equal(notFound.body,'');
+ assert.equal(decodeRawHttp('').status,null);
 });
