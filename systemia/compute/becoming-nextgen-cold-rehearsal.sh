@@ -105,6 +105,8 @@ restore_original() {
  rc=$?
  trap - EXIT
  if (( STOP_ATTEMPTED )); then
+  local restarted_after
+  restarted_after="$(date +%s)"
   if ! systemctl --user start "$SERVICE"; then
     echo "CRITICAL=ORIGINAL_ORGANISM_START_FAILED" >&2; rc=1
   fi
@@ -120,11 +122,25 @@ restore_original() {
   if [[ "$(git -C "$LIVE" rev-parse HEAD)" != "$OLD_SHA" ]]; then
     echo "CRITICAL=LIVE_SOURCE_PIN_CHANGED" >&2; rc=1
   fi
+  # Systemd active can precede NodeSeed startup by several seconds. The
+  # original quiesced rehearsal erroneously completed before that boundary.
+  # This is a direct loopback read-only probe, not the mutating health-watch CLI.
+  local readiness_timeout
+  readiness_timeout="${SYSTEMIA_BECOMING_REHEARSAL_READINESS_TIMEOUT_SECONDS:-75}"
+  if ! python3 "$STAGE/systemia/compute/becoming-nextgen-original-readiness.py" \
+      --state "$STATE" \
+      --expected-live-sha "$OLD_SHA" \
+      --restart-started-epoch "$restarted_after" \
+      --timeout-seconds "$readiness_timeout"; then
+    echo "CRITICAL=ORIGINAL_RUNTIME_READINESS_NOT_VERIFIED" >&2
+    rc=1
+  fi
   if (( rc == 0 )); then
     echo "ORIGINAL_ORGANISM_RESTARTED=TRUE"
     echo "HEALTH_WATCH_TIMER_REARMED=TRUE"
     echo "ORIGINAL_SOURCE_UNCHANGED=TRUE"
-    echo "RUNTIME_NODESEED_READINESS=NOT_YET_ATTESTED"
+    echo "RUNTIME_NODESEED_READINESS=VERIFIED_DIRECT_LOOPBACK"
+    echo "CORE_POLICY_FINDINGS=NOT_ATTESTED_BY_THIS_REHEARSAL"
     echo "RELEASE_CUTOVER=NOT_PERFORMED"
   fi
  fi
