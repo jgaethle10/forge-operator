@@ -104,6 +104,26 @@ write('.github/workflows/working-directory.yml', [
   '        run: node server.mjs',
   ''
 ].join('\n'));
+// Installed CI dependencies are generated artifacts, never committed source.
+// Validate the real Rescue Resolver pattern without weakening real missing
+// workflow-file checks elsewhere in this fixture.
+write('browser-proof/package.json', JSON.stringify({
+  name: 'disposable-browser-proof',
+  private: true,
+  dependencies: { playwright: '^1.58.0' }
+}));
+write('.github/workflows/disposable-playwright.yml', [
+  'name: disposable browser proof',
+  'jobs:',
+  '  proof:',
+  '    runs-on: ubuntu-latest',
+  '    steps:',
+  '      - name: Install disposable package and browser',
+  '        run: |',
+  '          npm --prefix browser-proof install --no-audit --no-fund --package-lock=false',
+  '          npm --prefix browser-proof exec -- playwright install --with-deps chromium',
+  ''
+].join('\n'));
 write('systemia/core/resident-services.json', JSON.stringify({
   schema: 'evercraft.systemia.resident-supervisor-config.v1',
   services: [{
@@ -144,6 +164,13 @@ assert.equal(
   'commands under jobs.defaults.run.working-directory must resolve against the correct job package'
 );
 
+assert.equal(
+  scan.findings.some(row =>
+    row.code === 'workflow_target_missing' &&
+    row.subject.includes('disposable-playwright.yml')),
+  false,
+  'installed Playwright CLI is a generated dependency and must not be treated as a missing repository file'
+);
 assert.ok(codes.has('resident_service_executable_not_found'));
 assert.ok(codes.has('direct_door_contract_missing'));
 assert.ok(codes.has('product_trust_chain_contract_missing'));
