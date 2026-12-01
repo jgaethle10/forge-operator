@@ -123,7 +123,7 @@ write('.github/workflows/disposable-playwright.yml', [
   '          npm --prefix browser-proof install --no-audit --no-fund --package-lock=false',
   '          npm --prefix browser-proof exec -- playwright install --with-deps chromium',
   ''
-].join('\\n'));
+].join('\n'));
 write('systemia/core/resident-services.json', JSON.stringify({
   schema: 'evercraft.systemia.resident-supervisor-config.v1',
   services: [{
