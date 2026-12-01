@@ -10,7 +10,9 @@
     "registry/skyops-prospect-evidence.v1.json",
     "systemia/skyops/auth.mjs",
     "systemia/skyops/domain.mjs",
+    "systemia/skyops/edge-runtime.mjs",
     "systemia/skyops/http-service.mjs",
+    "systemia/skyops/rate-limit-store.mjs",
     "systemia/skyops/security.mjs",
     "systemia/skyops/store.mjs",
     "systemia/skyops/buyer-discovery.mjs",
@@ -21,6 +23,8 @@
     "tests/skyops-store.test.mjs",
     "tests/skyops-auth.test.mjs",
     "tests/skyops-http-service.test.mjs",
+    "tests/skyops-edge-runtime.test.mjs",
+    "tests/skyops-rate-limit-store.test.mjs",
     "tests/skyops-security.test.mjs",
     "tests/skyops-contention.test.mjs"
   ],
