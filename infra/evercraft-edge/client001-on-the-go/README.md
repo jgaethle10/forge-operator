@@ -168,6 +168,48 @@ proof that the Caddy edge or Client 001 is down. Client 001 remains
 current release pointer, independent external site/browser QA and
 recovery/rollback evidence are all present.
 
+## NextGen offline reversible hosting rehearsal (real Caddy, no public ingress)
+
+After verifying the current isolated GitHub checkout on NextGen, run:
+
+```bash
+cd "$HOME/.local/share/evercraft/storage/engineering/client001-nextgen.qmaeB3Ri"
+node scripts/client001-nextgen-reversible-hosting.mjs
+```
+
+The operator must have a locally installed Docker CLI/engine **and an existing
+`caddy:2` image**. The script does not install Docker, download images,
+request elevated permissions or publish a port; if prerequisites are absent,
+it fails closed. To avoid guessing at host machine readiness, first check
+`docker info` and `docker image inspect caddy:2` without modifying anything.
+
+The test makes a disposable directory under the runner's temporary storage
+containing two **synthetic** release targets: a dummy "previous" fixture and
+the exact canonical Client001 HTML bytes. It composes Caddy from the existing
+Fabric installer template plus the single-client-host fragment, then
+transforms host addresses into synthetic `.invalid` names and serves on
+container-only port 18080. A disposable Caddy container runs with
+`--network none`, a read-only root filesystem, no host ports, no privileges,
+and read-only mounts. HTTP probes execute *inside* that same isolated
+container. The test reads the fixture page, atomically switches its temporary
+`current` pointer to the canonical Client001 release, verifies the HTTP
+response digest, tenant hostname isolation, `healthz`, `robots.txt`, and
+404s, then rolls back to the fixture pointer and confirms the restored
+previous bytes over HTTP. It cleans up the container and temporary directory.
+
+A green `PASS_SANDBOX_ROLLBACK` proves only **isolated temporary routing,
+exact release-body serving, and the mechanics of symlink rollback**. The
+prior release is synthetic, not a customer's historical publication. This
+does not prove NextGen is a production ingress candidate, Internet access,
+Caddy TLS/ACME readiness, actual rollback authority, production file
+permissions, browser QA, Juan's approval or domain ownership.
+
+Under all conditions the receipt says `HOLD_PUBLIC_PROMOTION`. This adds
+no scheduler, changes no resident service, does not modify Penguin, and
+does not copy a customer's site into NextGen's public paths. CI runs the
+same script after downloading `caddy:2` for the pre-existing offline
+Caddy configuration tests.
+
 ## Staging without public deployment
 
 1. Inspect canonical source/asset rights and the exact client release ref.
