@@ -40,7 +40,7 @@ def summarize_removal_history(removed_keys, supervisor_services):
         matched = rows.get(key, [])
         entry = matched[0] if len(matched) == 1 else {}
         state = entry.get("status")
-        state = state if state in SAFE_STATES else "unknown"
+        state = state if isinstance(state, str) and state in SAFE_STATES else "unknown"
         count = entry.get("run_count")
         count = count if type(count) is int and 0 <= count <= 1_000_000_000 else None
         exit_code = entry.get("last_exit_code")
