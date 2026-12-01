@@ -8,6 +8,7 @@ on:
       - 'systemia/compute/local-organism.mjs'
       - 'systemia/compute/runtime-node.mjs'
       - 'systemia/compute/becoming-nextgen-recovery-snapshot.py'
+      - 'systemia/compute/becoming-nextgen-cold-rehearsal.sh'
       - 'systemia/organism/becoming-worlds-nextgen-stage.sh'
       - 'tests/kaidance-becoming-worlds-continuity.test.mjs'
       - 'tests/kaidance-becoming-owner-admission.test.mjs'
@@ -29,6 +30,7 @@ jobs:
       - name: Verify no new scheduler and shell syntax
         run: |
           bash -n systemia/organism/becoming-worlds-nextgen-stage.sh
+          bash -n systemia/compute/becoming-nextgen-cold-rehearsal.sh
           node --check systemia/organism/kaidance-becoming-worlds-continuity.mjs
           node --check systemia/organism/kaidance-worlds-saban-runner.mjs
           node --check systemia/compute/becoming-worlds-resident-admission.mjs
