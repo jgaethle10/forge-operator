@@ -17,7 +17,7 @@ let server,rl;
 try{
  const {invite,focus,tick}=seedDistrictDemo(store);
  server=await startLivingWorldPilot(store);
- console.log(JSON.stringify({url:server.origin+'/'+focus,inviteToken:invite.token,demo:true,productionModified:false,clock:'manual demo only',tick},null,2));
+ console.log(JSON.stringify({url:server.origin+'/'+focus+'&view=settlement',inviteToken:invite.token,demo:true,productionModified:false,clock:'manual demo only',tick},null,2));
  console.log('Private disposable demo. Paste invite into browser. Type tick here to advance one demo tick; quit to stop.');
  let slot=tick,closing=false;
  rl=createInterface({input:process.stdin,output:process.stdout});
