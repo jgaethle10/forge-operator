@@ -45,6 +45,23 @@ A GitHub SHA-bound comparison between installed NextGen source `12a70de4a149a33a
 
 This delta is an **unresolved unrelated service migration**. Do not overwrite the running NextGen organism or activate a new 300-second cycle until Systemia explicitly reconciles those two historical removals, two new non-optional cycles, current owner configuration, and rollback. A happy source-only preflight is **not release authorization**. The preflight must report `SERVICE_REGISTRY_MIGRATION_REVIEW_REQUIRED=True` and `LIVE_RELEASE_GATE=HOLD_PENDING_SERVICE_REGISTRY_MIGRATION_AND_OWNER_APPROVAL` on this known NextGen installation.
 
+## Founder-verified legacy research-to-revenue continuity (2026-11-30)
+
+The owner ran the **unified** NextGen preflight at pinned SHA `5dcd88d99a59e9efb4a31c999d5dfd28a3d11f22`. It returned **37/37 Node tests, 17/17 aircraft v0.6 tests, 21/21 infrastructure v0.1 tests, and 31/31 infrastructure v0.2 tests**: 106 passing tests total. Both guarded Flight Sentinel source statuses were `source_present_not_runtime_verified`. NextGen's organism was untouched and the migration gate correctly held.
+
+The additional *actual resident supervisor* service-history probe reported:
+
+- `rivet-session-freshness`: `disabled`, **0 recorded runs**, no last completion.
+- `kaidance-public-demand-documents`: `idle`, **371 recorded runs**, last exit code **0**, last completion `2026-12-01T01:31:54.680Z` (November 30, 2026, 5:31:54 p.m. PST).
+
+An `idle` resident cycle is not necessarily retired: it can be a healthy scheduled service between executions. The run count is **supervisor invocations**, not 371 successful document jobs, customers, or revenue.
+
+Source review at the **installed revision** shows the second service executes `systemia/revenue-desk/public-demand-document-cycle.mjs`, reads an owner-private document inbox, and can produce PDF/review/triage receipts under a private research root. Both that executable and its workflow manifest are **absent from the new mainline candidate**. This is an unresolved **research-to-revenue continuity risk**.
+
+A dedicated *pure read-only* migration classifier now exposes bounded service status, run counts, and safe timestamps for removed registrations; `tests/test_flight_sentinel_service_migration.py` preserves the observed case as a regression. The unified preflight prints `REMOVED_SERVICE_CONTINUITY`, retains `LIVE_RELEASE_GATE=HOLD_PENDING_SERVICE_REGISTRY_MIGRATION_AND_OWNER_APPROVAL`, and makes no runtime change.
+
+**Before any production release:** Systemia's owner must establish whether the private public-demand inbox still contains pending work and how its source/receipts are preserved and continued. An explicit owner-approved replacement or migration is needed; **do not** silently remove the service or copy historical executables back into live mainline without separate source/security review. Keep the currently healthy 25-service organism running. Do not confuse a completed preflight with an authorized cutover.
+
 ## Release boundary
 
 The preflight proves only **source compatibility, isolated tests and runtime inventory**. It does not authorize production upgrade, merge draft PR, create private Systemia mission, or verify work receipt.
