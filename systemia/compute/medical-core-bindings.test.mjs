@@ -63,7 +63,11 @@ test('reject malformed owner admission, shared or symlinked private binding',()=
    assert.throws(()=>prepareMedicalCoreBindings({workspaceRoot:f.workspaceRoot,admission}),
     /medical_core_explicit_admission_required/);
   const parent=path.join(f.workspaceRoot,'.private-medical-discovery');
-  fs.mkdirSync(parent,{mode:0o750});
+  fs.mkdirSync(parent,{mode:0o700});
+  // On NextGen umask 077 turns mkdir(0750) into 0700. Explicitly model
+  // a genuinely group-accessible existing directory before the rejection.
+  fs.chmodSync(parent,0o750);
+  assert.equal(fs.lstatSync(parent).mode&0o777,0o750);
   assert.throws(()=>prepareMedicalCoreBindings({workspaceRoot:f.workspaceRoot,
    admission:{enabled:true}}),/medical_core_private_directory_required/);
   fs.rmSync(parent,{recursive:true,force:true});
