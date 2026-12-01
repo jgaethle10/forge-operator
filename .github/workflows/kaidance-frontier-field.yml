@@ -88,6 +88,8 @@ on:
       - 'research/flight-sentinel/**'
       - 'systemia/organism/kaidance-flight-sentinel-continuity.mjs'
       - 'systemia/organism/flight-sentinel-nextgen-preflight.sh'
+      - 'systemia/organism/flight_sentinel_service_migration.py'
+      - 'tests/test_flight_sentinel_service_migration.py'
       - 'registry/kaidance-flight-sentinel-continuity.v1.json'
       - 'systemia/organism/kaidance-rd-continuity.mjs'
       - 'systemia/organism/kaidance-gems-research-continuity.mjs'
@@ -182,6 +184,8 @@ on:
       - 'research/flight-sentinel/**'
       - 'systemia/organism/kaidance-flight-sentinel-continuity.mjs'
       - 'systemia/organism/flight-sentinel-nextgen-preflight.sh'
+      - 'systemia/organism/flight_sentinel_service_migration.py'
+      - 'tests/test_flight_sentinel_service_migration.py'
       - 'registry/kaidance-flight-sentinel-continuity.v1.json'
       - 'systemia/organism/kaidance-rd-continuity.mjs'
       - 'systemia/organism/kaidance-gems-research-continuity.mjs'
@@ -285,6 +289,7 @@ jobs:
         run: |
           bash -n systemia/organism/flight-sentinel-nextgen-preflight.sh
           bash systemia/organism/flight-sentinel-nextgen-preflight.sh --help
+          python3 tests/test_flight_sentinel_service_migration.py -q
 
       - name: Validate KAIDANCE company heartbeat safety and truthful progress
         run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-rd-continuity.test.mjs tests/kaidance-earth-pulse-source.test.mjs tests/earth-pulse-photo-observation.test.mjs tests/earth-pulse-repeat-review.test.mjs tests/earth-pulse-waterway-context.test.mjs tests/kaidance-gems-research-continuity.test.mjs tests/kaidance-flight-sentinel-continuity.test.mjs tests/flight-sentinel-unified-source-proof.test.mjs
