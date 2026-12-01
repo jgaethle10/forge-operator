@@ -25,12 +25,15 @@ try{
  await page.locator('#districtRight').click();await page.locator('#districtIn').click();
  assert.ok((await pixels()).count>1000);
  await page.locator('#districtReset').click();
+ await page.locator('#districtImmersive').click();assert.equal(await page.locator('#districtImmersive').getAttribute('aria-pressed'),'true');
+ await page.keyboard.press('Escape');assert.equal(await page.locator('#districtImmersive').getAttribute('aria-pressed'),'false');
+ await page.locator('#districtShowPlots').check();
  assert.equal(await page.locator('[data-plot="6"]').isDisabled(),true);
  await page.locator('#token').fill(invite.token);await page.locator('#connect').click();
  await page.waitForFunction(()=>!document.querySelector('[data-plot="6"]').disabled);
  // Click the rendered ground center of vacant plot six, not the fallback grid.
  await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();
- await canvas.click({position:{x:b.width*(360+(0.5-0)*68)/720,y:b.height*(460*.57+(0.5+0)*32)/460}});
+ await canvas.click({position:{x:b.width*(600+0.5*113.333)/1200,y:b.height*(760*.57+0.5*53.333)/760}});
  await page.waitForFunction(()=>document.querySelector('[data-plot="6"]').getAttribute('aria-pressed')==='true');
  await page.locator('#road').click();
  await page.waitForFunction(()=>document.querySelector('#district3d').dataset.assets==='4');
