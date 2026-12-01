@@ -22,6 +22,7 @@ import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs'
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
 import {runSAMEventScout} from '../events/event-opportunity-us-sam-runner.mjs';
 import {runRegionalEventReview} from '../events/event-opportunity-regional-review-runner.mjs';
+import {validBuyerEventCandidate} from '../events/event-opportunity-regional-review.mjs';
 const sourceRoot=path.resolve(fileURLToPath(new URL('../../',import.meta.url)));
 const sha=value=>'sha256:'+createHash('sha256').update(value).digest('hex');
 function readJson(file){return JSON.parse(fs.readFileSync(file,'utf8'))}
@@ -125,6 +126,7 @@ function regionalEventReview(out,now){
   if(!Number.isFinite(age)||age<0||age>15*60*1000)
    return {status:'regional_receipt_stale',candidates:[]};
   const valid=(obj.observation.candidates||[]).filter(c=>{
+   if(c?.source==='buyer_direct_manual_verified_notice')return validBuyerEventCandidate(c,now);
    try{const u=new URL(c?.source_url||'');
     return /^event:[a-f0-9]{20}$/.test(c.opportunity_key||'')&&
      u.protocol==='https:'&&u.hostname==='oregonbuys.gov'&&
@@ -451,7 +453,8 @@ export function runCompanyHeartbeat({
     action:'verify_event_tender_source_buyer_eligibility_and_delivery_capacity',
     evidence_ref:c.source_url,authority:'founder_review_required',
     outreach_authorized:false,dispatch_authorized:false,
-    source_region:'Oregon, USA',deadline:c.deadline,
+    source_region:c.source==='buyer_direct_manual_verified_notice'?'United States':'Oregon, USA',deadline:c.deadline,
+    deadline_kind:c.deadline_kind||'published_exact_deadline',
     service_class:c.service_class,prior_outreach_history_checked:false
    })),
    ...aiw.review_candidates.map(row=>({work_key:row.key,lane_key:'infrastructure-watch',priority:2,

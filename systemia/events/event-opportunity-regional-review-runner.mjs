@@ -29,7 +29,8 @@ export function runRegionalEventReview({rootDir=root,outDir=path.join(root,'arti
  if(input.schema!=='evercraft.events.regional-public-notice-intake.v1'||
    input.automatic_outreach!==false||!Array.isArray(input.sources))
   throw Error('regional_source_schema_invalid');
- const observation=reviewRegionalEventCandidates(input.sources,{now:at});
+ if(input.buyer_sources!==undefined&&!Array.isArray(input.buyer_sources))throw Error('buyer_sources_invalid');
+ const observation=reviewRegionalEventCandidates([...input.sources,...(input.buyer_sources||[])],{now:at});
  const report={schema:'evercraft.events.regional-intake-receipt.v1',
   observed_at:at.toISOString(),status:observation.candidates.length?
     'dated_manual_source_review_candidates':'no_current_manual_source_evidence',

@@ -288,3 +288,21 @@ test('owned resident runs event sources in existing private sibling roots; CI an
   assert.equal(seen.length,3);
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
+
+test('fresh exact buyer-direct public RFPs reach existing Events review queue and next-action without dispatch',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'kaidance-buyer-event-review-'));
+ const out=path.join(root,'kaidance-company-heartbeat');
+ const intake=path.join(root,'event-opportunity-regional');
+ const at=new Date('2026-11-30T18:00:00Z');
+ try{
+  const receipt=runRegionalEventReview({rootDir:'.',outDir:intake,now:at});
+  assert.equal(receipt.candidate_count,3);
+  const result=runCompanyHeartbeat({root:'.',outDir:out,now:at});
+  const candidates=result.queue.candidates.filter(x=>x.lane_key==='events');
+  assert.equal(candidates.length,3);
+  assert(candidates.every(x=>x.source_region==='United States'&&x.outreach_authorized===false&&x.dispatch_authorized===false&&x.prior_outreach_history_checked===false));
+  assert.equal(result.next_action.candidates.filter(x=>x.lane_key==='events').length,3);
+  assert(result.next_action.candidates.filter(x=>x.lane_key==='events').every(x=>x.plan_and_design_review_required===true&&x.release_review_state==='not_reviewed'&&x.external_release_authorized===false));
+  assert.equal(result.next_action.customer_contacts,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
