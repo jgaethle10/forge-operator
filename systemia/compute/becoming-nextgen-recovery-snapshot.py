@@ -83,6 +83,24 @@ def input_inventory(state, config, units):
     return result
 
 
+def directory_inventory(state):
+    directories = []
+    for parent, subdirs, _files in os.walk(state, topdown=True, followlinks=False):
+        current = Path(parent)
+        if current.is_symlink() or not current.is_dir():
+            fail('unsafe_directory_in_state')
+        st = current.lstat()
+        label = 'state' if current == state else 'state/' + current.relative_to(state).as_posix()
+        directories.append((current, label, stat_identity(st), stat.S_IMODE(st.st_mode)))
+        for name in subdirs:
+            child = current / name
+            if child.is_symlink() or not child.is_dir():
+                fail('unsafe_directory_in_state')
+    if len(directories) > MAX_FILES:
+        fail('snapshot_directory_budget_exceeded')
+    return sorted(directories, key=lambda item: (item[1].count('/'), item[1]))
+
+
 def sha256_file(path):
     h = hashlib.sha256()
     with path.open('rb') as f:
@@ -115,6 +133,7 @@ def snapshot(*, state, config, units, live, output, expected):
     output.mkdir(mode=0o700, parents=True, exist_ok=True)
     ensure_dir(output)
     entries = input_inventory(state, config, units)
+    directories = directory_inventory(state)
     tag = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ') + '-' + secrets.token_hex(4)
     working = Path(tempfile.mkdtemp(prefix='.partial-' + tag + '-', dir=output))
     try:
@@ -123,6 +142,11 @@ def snapshot(*, state, config, units, live, output, expected):
         with archive.open('xb') as out:
             os.chmod(archive, 0o600)
         with tarfile.open(archive, 'w', format=tarfile.PAX_FORMAT) as tar:
+            for p, label, _identity, old_mode in directories:
+                info = tarfile.TarInfo(label + '/')
+                info.type = tarfile.DIRTYPE
+                info.mode = old_mode
+                tar.addfile(info)
             for p, label, previous in entries:
                 before = ensure_file(p)
                 if stat_identity(before) != stat_identity(previous):
@@ -139,6 +163,9 @@ def snapshot(*, state, config, units, live, output, expected):
                     fail('source_changed_during_copy')
         # Recheck the files. This cannot prove transaction consistency across files.
         final = input_inventory(state, config, units)
+        final_dirs = directory_inventory(state)
+        if [(p, label, identity, dmode) for p, label, identity, dmode in directories] != final_dirs:
+            fail('directory_inventory_changed_during_snapshot')
         if [(s, name, stat_identity(st)) for s, name, st in entries] != [
             (s, name, stat_identity(st)) for s, name, st in final
         ]:
@@ -147,17 +174,29 @@ def snapshot(*, state, config, units, live, output, expected):
                     'source_sha': sha,
                     'snapshot_type': 'LIVE_NONATOMIC',
                     'application_consistent': False,
-                    'files': {}}
+                    'files': {}, 'directories': {}}
         restore = working / 'restore-rehearsal'
         restore.mkdir(mode=0o700)
         with tarfile.open(archive, 'r') as tar:
             seen = set()
+            seen_directories = set()
             for item in tar:
-                label = item.name
+                label = item.name.rstrip('/') if item.isdir() else item.name
                 parts = PurePosixPath(label).parts
-                if (label in seen or not item.isfile() or not parts or
+                if (label in seen or label in seen_directories or not parts or
                         parts[0] not in ('state', 'config', 'units') or
-                        len(parts) < 2 or '..' in parts or label.startswith('/')):
+                        '..' in parts or label.startswith('/') or
+                        not (item.isfile() or item.isdir())):
+                    fail('unsafe_archive_entry')
+                if item.isdir():
+                    if parts[0] != 'state':
+                        fail('unexpected_archive_directory')
+                    seen_directories.add(label)
+                    target = restore.joinpath(*parts)
+                    target.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    manifest['directories'][label] = oct(item.mode & 0o777)
+                    continue
+                if len(parts) < 2:
                     fail('unsafe_archive_entry')
                 seen.add(label)
                 target = restore.joinpath(*parts)
@@ -178,14 +217,26 @@ def snapshot(*, state, config, units, live, output, expected):
                     fail('isolated_restore_hash_mismatch')
                 manifest['files'][label] = {'size': item.size, 'sha256': h.hexdigest(),
                                             'mode': oct(item.mode & 0o777)}
-        if len(seen) != len(entries):
-            fail('archive_file_count_mismatch')
+        if len(seen) != len(entries) or len(seen_directories) != len(directories):
+            fail('archive_inventory_count_mismatch')
+        for label, permission in manifest['directories'].items():
+            target = restore.joinpath(*PurePosixPath(label).parts)
+            os.chmod(target, int(permission, 8))
+        for label, permission in manifest['directories'].items():
+            target = restore.joinpath(*PurePosixPath(label).parts)
+            if not target.is_dir() or stat.S_IMODE(target.stat().st_mode) != int(permission, 8):
+                fail('isolated_restore_directory_mode_mismatch')
+        # Reopen permissions for orderly cleanup; no live directories are touched.
+        for label in sorted(manifest['directories'], key=lambda x:x.count('/')):
+            target = restore.joinpath(*PurePosixPath(label).parts)
+            os.chmod(target, 0o700)
         shutil.rmtree(restore)
         manifest['archive_sha256'] = sha256_file(archive)
         manifest['offline_restore_bytes_verified'] = True
         manifest['live_state_quiesced'] = False
         manifest['off_device_copy_verified'] = False
         manifest['file_count'] = len(seen)
+        manifest['directory_count'] = len(seen_directories)
         manifest['total_bytes'] = sum(x['size'] for x in manifest['files'].values())
         path = working / 'manifest.json'
         path.write_text(json.dumps(manifest, indent=2) + '\n')
@@ -204,6 +255,7 @@ def snapshot(*, state, config, units, live, output, expected):
         print('ISOLATED_RESTORE_BYTES=PASS')
         print('SOURCE_COMMIT=' + sha)
         print('STATE_AND_CONFIG_FILES=' + str(len(entries)))
+        print('STATE_DIRECTORIES=' + str(len(directories)))
         print('ARCHIVE_SHA256=' + manifest['archive_sha256'])
         print('PRIVATE_BACKUP_DIRECTORY=' + str(final_dir))
         print('APPLICATION_CONSISTENCY=NOT_VERIFIED_LIVE_SOURCE')
