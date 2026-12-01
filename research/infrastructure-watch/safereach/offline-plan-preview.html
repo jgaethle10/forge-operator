@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SafeReach | My evacuation plan</title>
+<style>
+*{box-sizing:border-box}body{font:1.1rem/1.5 system-ui,sans-serif;background:#f4f7f7;color:#172d36;margin:0}main{max-width:40rem;margin:auto;padding:1.1rem}h1{font-size:2.4rem;line-height:1.1;margin:.4rem 0}h2{font-size:1.35rem}p{margin:.65rem 0}.card{background:white;border:1px solid #b4c6c9;border-radius:16px;padding:1rem;margin:1rem 0}.warning{border-left:5px solid #9c4914;background:#fff4e7;padding:1rem}.small{font-size:.92rem;color:#435762}button,input,textarea{font:inherit}label{font-weight:700;display:block;margin:1rem 0 .35rem}input:not([type=file]),textarea{width:100%;padding:.75rem;border:1px solid #74878b;border-radius:8px;background:white;color:inherit}textarea{min-height:5rem}button,.button{display:block;width:100%;padding:1rem;border:0;border-radius:10px;background:#005c66;color:white;text-align:center;font-weight:750;text-decoration:none;margin:.6rem 0;cursor:pointer}button.secondary{background:#e5efef;color:#133b42}a{color:#005c66}a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #a25200;outline-offset:3px}img{max-width:100%;height:auto}#status{overflow-wrap:anywhere}details summary{cursor:pointer;font-weight:650} @media print{body{background:white}.card{break-inside:avoid}button,.button{display:none}}
+</style>
+</head>
+<body><main>
+<header><p class="small">EVERCRAFT • SAFEREACH</p><h1>My evacuation plan</h1><p>Prepare once. Keep it with you.</p><p class="small">Private engineering preview. Does not find or validate evacuation routes.</p></header>
+<section class="warning"><strong>During a coastal earthquake:</strong> drop, cover and hold on. When shaking stops, if you felt strong or long shaking, move inland or to high ground promptly, on foot when feasible. Follow local evacuation instructions. Do not wait for a phone, siren or alert after natural warning signs. Stay out of the hazard area until officials say it is safe.</section>
+<section class="card"><h2>1. Get my official plan</h2><a class="button" href="https://nvs.nanoos.org/TsunamiEvac">Find my location on the official map</a><p class="small">Internet needed for this link. Routing coverage varies by community. <a href="https://mil.wa.gov/tsunami-resources">More Washington maps and resources</a>. Use local emergency management to confirm routes and assistance needs before an emergency.</p></section>
+<section class="card"><h2>2. Keep my plan offline</h2><p>Enter your own reviewed plan and attach a readable image of the official map (PNG or JPEG). If the source is a PDF, save the original PDF separately; this preview does not embed PDFs. A blank or unverified plan is not an escape route.</p>
+<form id="plan">
+<label for="place">Area or starting location</label><input id="place" maxlength="180" placeholder="A neighborhood or familiar landmark">
+<label for="destination">Destination from official plan</label><input id="destination" maxlength="240" placeholder="Leave blank if unknown">
+<label for="primary">Route instructions from official plan</label><textarea id="primary" maxlength="1800" placeholder="Leave blank until reviewed"></textarea>
+<details><summary>Alternative route, assistance and source</summary>
+<label for="backup">Alternative from official plan</label><textarea id="backup" maxlength="1800"></textarea>
+<label for="assist">Assistance or accessibility arrangements</label><textarea id="assist" maxlength="1200"></textarea>
+<label for="source">Official map title, date or review reference</label><input id="source" maxlength="350">
+</details>
+<label for="map">Attach map image (optional)</label><input id="map" type="file" accept="image/png,image/jpeg"><p class="small">Maximum 12 MB. Verify the map is legible and shows your area. No file is sent to Evercraft.</p>
+<p id="status" role="status" aria-live="polite"></p>
+<img id="mapPreview" alt="Your attached map image; verify legibility against original" hidden>
+<button type="submit" id="save">Save my offline plan</button>
+<p class="small">Saves a separate HTML file with your notes and attached image inside it. Open that file from your device's Files or Downloads app without service. Print a backup. Phone/browser support still needs real-device validation. A saved file contains the information you enter: keep it private. No automatic sync, location tracking, account or network connection.</p>
+</form></section>
+<section class="card"><h2>Don't have a confirmed route?</h2><p>Missing information is not proof that you cannot evacuate. Before an emergency, contact your local emergency management office to review available routes and assisted evacuation options. Do not designate an ordinary building or proposed tower as refuge.</p><a href="https://mil.wa.gov/tsunami-resources">Official preparedness resources (internet needed)</a></section>
+<footer class="small"><p>SafeReach review build. No live status, automatic routing, or emergency messaging. Official alerts and local instructions take precedence.</p></footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const text=id=>$(id).value.trim();
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let mapData="", generation=0, pending=false;
+$("map").addEventListener("change",async()=>{
+ const ticket=++generation; mapData="";pending=true;$("save").disabled=true;$("mapPreview").hidden=true;$("mapPreview").removeAttribute("src");
+ const file=$("map").files[0];
+ try{
+  if(!file){$("status").textContent="No map attached.";return;}
+  if(!["image/png","image/jpeg"].includes(file.type)||file.size>12*1024*1024||file.size===0)throw Error("Choose a PNG or JPEG up to 12 MB.");
+  const bytes=new Uint8Array(await file.slice(0,8).arrayBuffer());
+  const png=bytes.length===8&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
+  const jpeg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+  if((file.type==="image/png"&&!png)||(file.type==="image/jpeg"&&!jpeg))throw Error("File signature does not match its type.");
+  const data=await new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=no;reader.readAsDataURL(file)});
+  if(!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(data))throw Error("Unexpected image format.");
+  await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok();i.onerror=()=>no(Error("Image cannot be opened."));i.src=data});
+  if(ticket!==generation)return;
+  mapData=data;$("mapPreview").src=data;$("mapPreview").hidden=false;$("status").textContent="Map attached. Check that labels are readable.";
+ }catch(e){if(ticket===generation){$("map").value="";$("status").textContent=e.message||"Map could not be attached.";}}
+ finally{if(ticket===generation){pending=false;$("save").disabled=false;}}
+});
+$("plan").addEventListener("submit",event=>{
+ event.preventDefault();if(pending)return;
+ const confirmedFields=Boolean(text("destination")&&text("primary")&&text("source"));
+ const heading=confirmedFields?"Personal notes from your stated plan source":"Plan incomplete: confirm with local emergency management";
+ const fields=[["Starting area","place"],["Destination","destination"],["Route instructions","primary"],["Alternative","backup"],["Assistance arrangements","assist"],["Map source / review reference","source"]];
+ const sections=fields.map(([label,id])=>"<section><h2>"+esc(label)+"</h2><p>"+esc(text(id)||"Not recorded")+"</p></section>").join("");
+ const contents='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src data:; style-src &apos;unsafe-inline&apos;"><title>SafeReach saved plan</title><style>body{font:1.1rem/1.5 system-ui,sans-serif;color:#172d36;max-width:45rem;margin:auto;padding:1rem}h1{font-size:2rem}h2{font-size:1.2rem}p{white-space:pre-wrap;overflow-wrap:anywhere}section{border-top:1px solid #aaa;padding:.5rem 0}img{max-width:100%;height:auto}.warning{border:2px solid #9c4914;padding:.75rem}@media print{section{break-inside:avoid}}</style></head><body><h1>My evacuation plan</h1><p>Saved '+esc(new Date().toISOString())+' • User-entered planning notes, not verified by SafeReach. Not live conditions.</p><p class="warning">During coastal earthquake shaking: drop, cover and hold on. After strong or long shaking, move inland or to high ground promptly once safe to move, on foot if feasible. Follow official instructions; do not wait for a device or alert. Stay out of the hazard area until officials say it is safe.</p><h2>'+esc(heading)+'</h2>'+sections+'<section><h2>Attached map</h2>'+(mapData?'<img src="'+mapData+'" alt="User-attached map; check original source and date.">':'<p>No map attached. Keep an official map separately.</p>')+'</section><p>Check for updated official plans before travel. Keep a printed copy. A saved plan cannot confirm post-earthquake road conditions or guarantee safety.</p></body></html>';
+ const url=URL.createObjectURL(new Blob([contents],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="SafeReach-my-plan.html";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ $("status").textContent="Save requested. Check Files or Downloads and open the saved plan to verify it. Print a backup.";
+});
+</script>
+</body></html>
