@@ -82,8 +82,11 @@ function invokeDocker(args,{acceptFailure=false,timeout=30000}={}){
 }
 
 function probe(container,host,route){
+ // Using a Host: override alongside an IP URL can create *duplicate*
+ // Host headers in BusyBox wget, invalidating negative hostname tests.
+ // All three synthetic hosts resolve to 127.0.0.1 via container /etc/hosts.
  const result=invokeDocker(['exec',container,'wget','-S','-O','-',
-  '--header','Host: '+host,'http://127.0.0.1:18080'+route],
+  'http://'+host+':18080'+route],
   {acceptFailure:true,timeout:12000});
  const statuses=[...result.stderr.matchAll(/HTTP\/1\.[01]\s+(\d{3})/g)];
  const status=statuses.length?Number(statuses.at(-1)[1]):null;
@@ -136,6 +139,9 @@ export async function rehearse(){
   invokeDocker(['run','--rm','-d','--pull','never','--network','none',
    '--name',name,'--read-only','--cap-drop','ALL',
    '--security-opt','no-new-privileges',
+   '--add-host',syntheticTenantHost+':127.0.0.1',
+   '--add-host','www.'+syntheticTenantHost+':127.0.0.1',
+   '--add-host','unrelated.invalid:127.0.0.1',
    '--tmpfs','/tmp:rw,nosuid,nodev,size=16m',
    '--tmpfs','/data:rw,nosuid,nodev,size=16m',
    '--tmpfs','/config:rw,nosuid,nodev,size=16m',
