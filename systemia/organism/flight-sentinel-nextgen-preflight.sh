@@ -90,6 +90,11 @@ company="kaidance-company-heartbeat"
 publisher="kaidance-mission-publisher"
 state_rows=health.get("services",[]) if isinstance(health,dict) else []
 state_rows=[r for r in state_rows if isinstance(r,dict)]
+# The historical public-demand document cycle has 371 observed scheduler
+# runs on NextGen. Its removal must never be mistaken for a clean handoff.
+sys.path.insert(0,str(candidate/"systemia/organism"))
+from flight_sentinel_service_migration import summarize_removal_history
+removal_risk=summarize_removal_history(removed_service_keys,state_rows)
 active_company=[r for r in state_rows if r.get("service_key")==company]
 active_publisher=[r for r in state_rows if r.get("service_key")==publisher]
 candidate_company=proposed.get(company) if proposed else None
@@ -113,6 +118,8 @@ report={
   "candidate_new_nonoptional_service_keys":new_nonoptional_keys,
   "service_registry_migration_review_required":bool(
        removed_service_keys or new_nonoptional_keys),
+  "removed_service_continuity":removal_risk,
+  "legacy_removed_service_requires_owner_decision":bool(removed_service_keys),
   "installed_company_registered":bool(installed and company in installed),
   "candidate_company_registration_valid":bool(candidate_valid),
   "nested_supervisor_present":isinstance(health,dict),
@@ -175,6 +182,12 @@ echo "=== INDEPENDENT SYNTHETIC RESEARCH TESTS ==="
   python3 -m unittest -q test_dependency_lab
 )
 echo "SYNTHETIC_RESEARCH_REGRESSIONS=PASS"
+echo "=== REMOVED SERVICE MIGRATION REGRESSIONS ==="
+(
+  cd "$SOURCE"
+  python3 -m unittest -q tests/test_flight_sentinel_service_migration.py
+)
+echo "REMOVED_SERVICE_CONTINUITY_TESTS=PASS"
 echo "NEXTGEN_PREFLIGHT=PASS"
 echo "LIVE_DEPLOYMENT=NOT_PERFORMED"
 echo "LIVE_RELEASE_GATE=HOLD_PENDING_SERVICE_REGISTRY_MIGRATION_AND_OWNER_APPROVAL"
