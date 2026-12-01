@@ -30,7 +30,7 @@ function sample(forOffer=offer,overrides={}){
  const charge={id:chargeId,livemode:true,paid:true,captured:true,
    status:'succeeded',currency:'usd',amount:forOffer.amount_cents,payment_intent:piId,
    amount_refunded:0,refunded:false,disputed:false};
- return {accountId,approvedAccountId:accountId,offer,
+ return {accountId,approvedAccountId:accountId,offer:forOffer,
    session:{...session,...overrides.session},
    lineItems:{...lineItems,...overrides.lineItems},
    intent:{...intent,...overrides.intent},
@@ -222,7 +222,7 @@ function digitalSample(tax=132){
 test('tax-exclusive digital inspection separates subtotal tax and captured gross without authorizing fulfillment',()=>{
  for(const tax of [0,132]){
   const data=digitalSample(tax),r=inspectTaxExclusiveDigitalOrder(data);
-  assert.equal(r.status,'paid_evidence_review_only');
+  assert.equal(r.status,'paid_evidence_review_only',r.reason);
   assert.equal(r.subtotal_cents,1500);assert.equal(r.tax_cents,tax);assert.equal(r.charged_total_cents,1500+tax);
   assert.equal(r.fulfillment_authorized,false);assert.equal(r.journal_write_authorized,false);
   assert.equal(r.actual_revenue_cents,null);assert.equal(r.payout_verified,false);
@@ -252,7 +252,7 @@ test('tax-exclusive digital refunds and disputes remain review holds, not journa
  for(const update of [{amount_refunded:100},{disputed:true},{refunded:true,amount_refunded:1632}]){
   const data=digitalSample();Object.assign(data.charge,update);
   const r=inspectTaxExclusiveDigitalOrder(data);
-  assert.equal(r.status,'reversal_review_required');assert.equal(r.fulfillment_authorized,false);
+  assert.equal(r.status,'reversal_review_required',r.reason);assert.equal(r.fulfillment_authorized,false);
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'digital-review-no-write-'));
   try{const j=openHostedSettlementJournal(path.join(root,'journal.jsonl'));
    try{assert.throws(()=>j.record(r),/only_evidence_backed_review_receipts/);}finally{j.close();}
