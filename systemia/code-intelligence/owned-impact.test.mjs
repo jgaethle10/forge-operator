@@ -61,6 +61,7 @@ test('unknown or unsafe changed file holds with no inferred candidates',()=>{
 test('depth limit is respected and result is deterministic',()=>{
   const one=planOwnedImpact(snapshot(),['systemia/organism/core.mjs'],{maxDepth:1});
   assert.equal(one.suggested_tests.length,0);
+  assert.equal(one.truncated,true); // A depth-two dependent remains.
   const first=planOwnedImpact(snapshot(),['systemia/organism/core.mjs']);
   const second=planOwnedImpact(snapshot(),['systemia/organism/core.mjs']);
   assert.deepEqual(first,second);
