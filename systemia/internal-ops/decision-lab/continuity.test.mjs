@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {proveDecisionLab} from './source-proof.mjs';
 import {runInternalOpsContinuity} from './continuity.mjs';
 import {internalOpsCoreBindings} from './core-bindings.mjs';
+import {runLocalReview,REVIEW_MAX_TOKENS,REVIEW_HTTP_TIMEOUT_MS} from './local-review.mjs';
 const root=fileURLToPath(new URL('../../../',import.meta.url));
 const base=path.join(root,'systemia/internal-ops/decision-lab');
 const html=fs.readFileSync(path.join(base,'index.html'),'utf8');
@@ -71,5 +72,35 @@ test('Core admission is off by default and fixes path inside owned workspace',()
   assert.equal(internalOpsCoreBindings({workspaceRoot:dir,admission:{enabled:true,local_ai:true}}).SYSTEMIA_KAIDANCE_INTERNAL_OPS_LOCAL_AI,'true');
   fs.chmodSync(env.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR,0o755);
   assert.throws(()=>internalOpsCoreBindings({workspaceRoot:dir,admission:{enabled:true,local_ai:true}}));
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('bounded authenticated CPU review reuses native adapter without returning truncated thinking',async()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'internal-ops-key-'));
+ try{
+  const keyFile=path.join(dir,'key');
+  fs.writeFileSync(keyFile,'a'.repeat(64),{mode:0o600});
+  const calls=[];
+  const fetchImpl=async(url,opts)=>{
+   calls.push({url,opts});
+   if(url.endsWith('/v1/models'))return Response.json({data:[{id:'test-model'}]});
+   return Response.json({choices:[{finish_reason:'stop',message:{content:'Check demand. Verify expenses.'}}]});
+  };
+  const r=await runLocalReview({keyFile,fetchImpl});
+  assert.equal(r.provider,'llama.cpp');assert.equal(r.synthetic_only,true);
+  assert.equal(r.advice,'Check demand. Verify expenses.');
+  assert.equal(calls.length,2);assert.ok(REVIEW_HTTP_TIMEOUT_MS<90000);
+  assert.equal(calls[1].opts.headers.authorization,'Bearer '+'a'.repeat(64));
+  assert.equal(calls[1].opts.redirect,'error');
+  const body=JSON.parse(calls[1].opts.body);
+  assert.equal(body.max_tokens,REVIEW_MAX_TOKENS);
+  assert.equal(body.chat_template_kwargs.enable_thinking,false);
+  assert.equal(JSON.stringify(r).includes('a'.repeat(64)),false);
+  const truncated=async(url,opts)=>url.endsWith('/v1/models')?fetchImpl(url,opts):Response.json({choices:[{finish_reason:'length',message:{content:'partial'}}]});
+  await assert.rejects(runLocalReview({keyFile,fetchImpl:truncated}),/model_answer_incomplete/);
+  await assert.rejects(runLocalReview({keyFile,fetchImpl:async()=>new Response('',{status:401})}),/model_auth_held/);
+  await assert.rejects(runLocalReview({keyFile,fetchImpl:async()=>{throw new DOMException('timeout','TimeoutError')}}),/model_request_timeout/);
+  fs.chmodSync(keyFile,0o644);
+  await assert.rejects(runLocalReview({keyFile,fetchImpl}),/model_key_not_admitted/);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
 });
