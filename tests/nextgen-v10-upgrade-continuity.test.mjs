@@ -11,6 +11,9 @@ const byKey=new Map(registry.services.map(x=>[x.service_key,x]));
 test('NextGen upgrade preserves two observed legacy service registrations',()=>{
  assert.equal(registry.schema,'evercraft.systemia.resident-supervisor-config.v1');
  assert.equal(byKey.size,registry.services.length);
+ const compute=JSON.parse(read('systemia/core/supervisor.evercraft.compute.json'));
+ assert.deepEqual(compute.supervised_workflows.slice().sort(),[...byKey.keys()].sort(),
+  'Yard Core manifest must enumerate every service in the canonical supervisor registry');
  const demand=byKey.get('kaidance-public-demand-documents');
  assert.ok(demand);
  assert.equal(demand.cadence_seconds,300);
