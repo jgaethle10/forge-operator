@@ -24,6 +24,16 @@ Becoming Worlds should evolve over years on owned NextGen compute, with Systemia
 - Stage destination: `$HOME/.local/share/evercraft/storage/engineering/becoming-worlds-pinned-81f67a1e50d0`.
 - Never replace the current NextGen `~/.local/share/evercraft/forge-operator` checkout with the old prototype branch. Reconcile its product files into a current-main release separately.
 
+## November 30 private recovery rehearsal (before any cutover)
+
+Owner's NextGen state inventory is small: **267 files, 43 directories, 0 symlinks, 0 scan errors, approximately 0.097 GiB**, and private source root `0700` and service environment file `0600`. The original organism and 60-second health watcher remained active with PID 320.
+
+The code in `systemia/compute/becoming-nextgen-recovery-snapshot.py` creates an explicit **local owner-private backup** of the existing organism state, its private environment file and the three existing systemd user service/timer unit files. It requires the old live Git source commit, refuses symlinks and dirty source transitions, checks source file metadata before/after copying and does a **separate byte-for-byte restore rehearsal** in an isolated temporary directory. It records a SHA-256 archive hash, protects the backup directory as `0700` and files as `0600`, and does not restart a service or change the live source. The output retains sensitive credentials as raw archive contents: **this is not encrypted and must never be uploaded or shared**. Keep it only on the trusted owner-controlled NextGen machine and move it to a verified encrypted/off-device recovery system under separate authorization.
+
+The critical limitation is intentional: **the organism is still running and can mutate state while the archive is copied**. Even with no observed metadata changes, the copied files may be inconsistent across database/transaction boundaries. The proof explicitly says `APPLICATION_CONSISTENCY=NOT_VERIFIED_LIVE_SOURCE` and `OFF_DEVICE_RECOVERY=NOT_VERIFIED`. This is an **online rehearsal**, not a release-ready cold backup. Do not stop the service, disable its health watcher, edit its environment or switch live code as part of this procedure.
+
+Only after the backup has passed, arrange a controlled maintenance gate in Systemia: temporarily quiesce the existing service and its separate health watcher together, produce a second **cold** protected snapshot, test rollback using an isolated restore and service health validation, and only then authorize atomic cutover with automatic rollback. A cold file copy alone still requires application-level integrity checks and off-device encrypted custody before being called independently recoverable.
+
 ## Actual local-organism → Yard → Systemia Core admission
 
 **New current-mainline successor integration, source-only:** registered Worlds review code alone is insufficient. The existing Core supervisor deliberately skips `kaidance-worlds-saban-review` until its required `SYSTEMIA_KAIDANCE_SABAN_WORLD_REVIEW_OUT_DIR` binding is supplied from owner-approved Core environment. The earlier PR #2688 could stage source and prove tests, but did **not** include the missing owner-to-Core admission path.
