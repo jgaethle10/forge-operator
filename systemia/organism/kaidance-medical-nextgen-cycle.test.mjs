@@ -217,7 +217,9 @@ test('NextGen live source refresh refuses to reset either v1-v9 evidence ledger'
   );
   assert.equal(network,0);
   const triageDir=path.join(f.medicalOutDir,'medical-evidence-triage');
-  fs.mkdirSync(triageDir,{mode:0o700});
+  // The empty-ledger negative case already created this directory.
+  // Reuse it without hiding an unexpected overwrite of existing state.
+  assert.ok(fs.statSync(triageDir).isDirectory());
   fs.writeFileSync(path.join(triageDir,'state.json'),
    JSON.stringify({schema:'evercraft.medical.evidence-triage-state.v1',records:[{pmid:'12345678',title:'Preserved earlier abstract'}]}),{mode:0o600});
   assert.equal(verifyMedicalHistoryHandoff(f.medicalOutDir).family,'registry');
