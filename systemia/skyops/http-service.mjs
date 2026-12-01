@@ -33,7 +33,7 @@ export function createSkyOpsHttpService({store,sessionSecret,requestGuard,now=()
   throw new TypeError('skyops_http_store_required');
  if(typeof sessionSecret!=='string'||Buffer.byteLength(sessionSecret)<32)
   throw new TypeError('skyops_http_session_secret_required');
- if(!requestGuard||typeof requestGuard.inspect!=='function')
+ if(!requestGuard||typeof requestGuard.inspect!=='function'||typeof requestGuard.securityHeaders!=='function')
   throw new TypeError('skyops_http_request_guard_required');
  return {
   async handle({method,path,headers={},body='',clientAddress}={}){
