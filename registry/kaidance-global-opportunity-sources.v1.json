@@ -111,6 +111,21 @@
       "outreach_authorized": false,
       "application_authorized": false,
       "payment_verified": false
+    },
+    {
+      "name": "KONAH remote real estate photo editor",
+      "url": "https://konahmedia.com/careers/remote-real-estate-photo-editor",
+      "category": "contractor_listing",
+      "fulfillment": "remote_media",
+      "description": "Remote US contractor editing listing photos and short videos; 24-hour turnaround and specific editing skills expected; rates disclosed after approval.",
+      "status": "human_source_review_only",
+      "observed_on": "2026-11-30",
+      "mission": "FIELD-001",
+      "connector_implemented": false,
+      "qualified_buyer": false,
+      "outreach_authorized": false,
+      "application_authorized": false,
+      "payment_verified": false
     }
   ],
   "duplication_and_suppression_policy": {
