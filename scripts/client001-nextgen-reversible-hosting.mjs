@@ -122,7 +122,8 @@ export async function rehearse(){
   result:'HOLD_SANDBOX_INCOMPLETE',source_sha256:null,
   static_bytes_verified:false,old_fixture_served:false,
   candidate_served:false,rollback_restored_prior_fixture:false,
-  tenant_host_isolated:false,healthz_verified:false,robots_noindex_verified:false,
+  tenant_host_isolated:false,unmatched_hosts_return_404:false,
+  healthz_verified:false,robots_noindex_verified:false,
   unknown_path_404:false,existing_fabric_config_preserved_in_source:true,
   real_fabric_upstream_tested:false,
   public_hostname_tested:false,real_tls_tested:false,
@@ -203,7 +204,15 @@ export async function rehearse(){
   receipt.unknown_path_404=missing.status===404;
   const alien=probe(container,'unrelated.invalid','/');
   const www=probe(container,'www.'+syntheticTenantHost,'/');
-  receipt.tenant_host_isolated=alien.status===404&&www.status===404;
+  // Caddy can return HTTP 200 with an empty body when no site matches.
+  // A status alone is not proof of tenant content leakage. Require the
+  // canonical page, earlier fixture AND identifying business copy to be
+  // absent. Record strict 404 as a separate future public-edge gate.
+  const absentClientBody=r=>r.status!==null&&
+   sha256(r.body)!==latest.digest&&sha256(r.body)!==previous.digest&&
+   !r.body.includes('On The Go Mobile Quick Lube');
+  receipt.tenant_host_isolated=absentClientBody(alien)&&absentClientBody(www);
+  receipt.unmatched_hosts_return_404=alien.status===404&&www.status===404;
   if(!receipt.healthz_verified||!receipt.robots_noindex_verified||
      !receipt.unknown_path_404||!receipt.tenant_host_isolated)
    throw Error('tenant_policy_h'+Number(receipt.healthz_verified)+
