@@ -17,13 +17,23 @@ function exactOrigin(value){
 }
 
 export function createSkyOpsRequestGuard({allowedOrigins,windowMs=60000,
- bookingLimit=8,staffLimit=120,clock=()=>Date.now()}={}){
+ bookingLimit=8,staffLimit=120,clock=()=>Date.now(),rateLimiter}={}){
  if(!Array.isArray(allowedOrigins)||allowedOrigins.length<1)fail('origins_required');
  const origins=new Set(allowedOrigins.map(exactOrigin));
  if(!Number.isSafeInteger(windowMs)||windowMs<1000||windowMs>3600000||
   !Number.isSafeInteger(bookingLimit)||bookingLimit<1||bookingLimit>10000||
   !Number.isSafeInteger(staffLimit)||staffLimit<1||staffLimit>100000)fail('invalid_limits');
  const counters=new Map();
+ const limiter=rateLimiter||{
+  shared:false,
+  consume({scope,clientAddress,bucket,limit,expiresAt,now}){
+   const key=`${scope}:${clientAddress}:${bucket}`;
+   const count=(counters.get(key)?.count||0)+1;counters.set(key,{count,expiresAt});
+   if(counters.size>10000){for(const [item,value] of counters)if(value.expiresAt<=now)counters.delete(item)}
+   return {count,limit,expiresAt};
+  }
+ };
+ if(typeof limiter.consume!=='function')fail('rate_limiter_required');
  function inspect({method,path,origin='',clientAddress,routeClass}={}){
   const now=Number(clock());
   if(!Number.isFinite(now)||!isIP(clientAddress||''))return {allowed:false,status:400,code:'invalid_client_context',headers:BASE_HEADERS};
@@ -35,9 +45,12 @@ export function createSkyOpsRequestGuard({allowedOrigins,windowMs=60000,
    if(!origins.has(normalized))return {allowed:false,status:403,code:'origin_denied',headers:BASE_HEADERS};
   }
   const limit=routeClass==='booking'?bookingLimit:staffLimit;
-  const bucket=Math.floor(now/windowMs),key=`${routeClass}:${clientAddress}:${bucket}`;
-  const count=(counters.get(key)||0)+1;counters.set(key,count);
-  if(counters.size>10000){for(const item of counters.keys())if(!item.endsWith(`:${bucket}`))counters.delete(item)}
+  const bucket=Math.floor(now/windowMs),expiresAt=(bucket+1)*windowMs;
+  let count;
+  try{count=Number(limiter.consume({scope:routeClass,clientAddress,bucket,limit,expiresAt,now})?.count)}
+  catch{return {allowed:false,status:503,code:'rate_limit_unavailable',headers:{...BASE_HEADERS,'retry-after':'1'}}}
+  if(!Number.isSafeInteger(count)||count<1)
+   return {allowed:false,status:503,code:'rate_limit_unavailable',headers:{...BASE_HEADERS,'retry-after':'1'}};
   if(count>limit){
    const seconds=Math.max(1,Math.ceil(((bucket+1)*windowMs-now)/1000));
    return {allowed:false,status:429,code:'rate_limited',headers:{...BASE_HEADERS,'retry-after':String(seconds)}};
@@ -45,5 +58,5 @@ export function createSkyOpsRequestGuard({allowedOrigins,windowMs=60000,
   return {allowed:true,status:200,code:'allowed',headers:{...BASE_HEADERS,...(origin&&origins.has(origin)?{'access-control-allow-origin':origin}:{}),
    'x-ratelimit-limit':String(limit),'x-ratelimit-remaining':String(Math.max(0,limit-count))}};
  }
- return {inspect,securityHeaders(){return {...BASE_HEADERS}}};
+ return {inspect,rateLimitShared:limiter.shared===true,securityHeaders(){return {...BASE_HEADERS}}};
 }
