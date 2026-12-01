@@ -7,9 +7,11 @@ on:
       - 'systemia/compute/becoming-worlds-resident-admission.mjs'
       - 'systemia/compute/local-organism.mjs'
       - 'systemia/compute/runtime-node.mjs'
+      - 'systemia/compute/becoming-nextgen-recovery-snapshot.py'
       - 'systemia/organism/becoming-worlds-nextgen-stage.sh'
       - 'tests/kaidance-becoming-worlds-continuity.test.mjs'
       - 'tests/kaidance-becoming-owner-admission.test.mjs'
+      - 'tests/test_becoming_nextgen_recovery_snapshot.py'
       - 'docs/operations/becoming-worlds-nextgen-heartbeat.md'
       - '.github/workflows/becoming-nextgen-continuity-proof.yml'
   workflow_dispatch:
@@ -40,3 +42,7 @@ jobs:
           node --test tests/kaidance-becoming-worlds-continuity.test.mjs
           node --test tests/kaidance-worlds-saban-review.test.mjs
           node --test tests/kaidance-becoming-owner-admission.test.mjs tests/kaidance-owned-company-admission.test.mjs
+      - name: Test protected recovery rehearsal (synthetic fixtures only)
+        run: |
+          python3 -m py_compile systemia/compute/becoming-nextgen-recovery-snapshot.py
+          python3 -m unittest -q tests/test_becoming_nextgen_recovery_snapshot.py
