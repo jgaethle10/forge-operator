@@ -127,6 +127,9 @@ export function planOwnedImpact(topology, changedFiles, {maxDepth=3, maxFiles=12
     }
     frontier = next.sort();
   }
+  // Reaching maxDepth is a coverage limit when additional unvisited dependents exist.
+  if (frontier.some(p => (reverse.get(p) || []).some(r => !visited.has(r.file_path))))
+    truncated = true;
   const candidates = [...visited.values()].filter(row => row.depth > 0)
     .sort((a,b) => a.depth - b.depth || byPath(a,b));
   const suggested_tests = candidates.filter(row =>
