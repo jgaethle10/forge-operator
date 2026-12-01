@@ -86,6 +86,7 @@ class SnapshotTest(unittest.TestCase):
         self.output=self.state / 'private-backup'
         with self.assertRaisesRegex(RuntimeError,'snapshot_output_inside_live_tree'):
             self.perform()
+        self.assertFalse(self.output.exists(), 'unsafe output must not create state directories')
 
     def test_changed_source_file_is_refused(self):
         file=self.state/'nested'/'value.json'
