@@ -55,7 +55,20 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           node scripts/fabric-discovery-public-canary.mjs --output artifacts/evercraft-public-discovery-canary.json
-          jq -e '.passed == true and .total_checks == 15 and .passed_count == 15' artifacts/evercraft-public-discovery-canary.json >/dev/null
+          # The canonical probe currently defines exactly 13 checks (7 use cases,
+          # 2 retained specialists, 2 connection options, MCP init and catalog).
+          # Match its separately regression-tested 13/13 acceptance contract.
+          jq -e '
+            .passed == true and
+            .state == "verified_public_discovery" and
+            .total_checks == 13 and
+            .passed_count == 13 and
+            (.tests | length) == 13 and
+            all(.tests[]; .pass == true) and
+            .read_only == true and
+            .deployment_performed == false and
+            .customer_data_sent == false
+          ' artifacts/evercraft-public-discovery-canary.json >/dev/null
 
       - name: Preserve independent public discovery receipt
         if: always() && github.event_name != 'pull_request'
