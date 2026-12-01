@@ -43,6 +43,12 @@ class QuiescedRehearsalTest(unittest.TestCase):
         snapshot.write_text('import os,sys\n' +
             'print("SYNTHETIC_PRIVATE_SNAPSHOT=EXECUTED")\n' +
             'sys.exit(9 if os.environ.get("FAKE_SNAPSHOT_FAIL") else 0)\n')
+        readiness=self.stage/'systemia/compute/becoming-nextgen-original-readiness.py'
+        readiness.write_text(
+            'import os,sys\n'
+            'print("SYNTHETIC_READINESS=CHECKED")\n'
+            'sys.exit(8 if os.environ.get("FAKE_READINESS_FAIL") else 0)\n'
+        )
         self.pin=commit(self.stage)
         (self.state/'test.json').write_text('{"safe":"fixture"}\n')
         (self.state/'health-watch.json').write_text(json.dumps({
@@ -104,11 +110,12 @@ else: sys.exit(11)
         os.chmod(manifest,0o600)
         os.chmod(archive,0o600)
 
-    def run_script(self,mode='--preflight-only',wrong_pin=False,fail_snapshot=False):
+    def run_script(self,mode='--preflight-only',wrong_pin=False,fail_snapshot=False,fail_readiness=False):
         env=os.environ.copy()
         env.update(HOME=str(self.home),PATH=str(self.bin)+':'+os.environ['PATH'],
                    FAKE_CALLS=str(self.log),FAKE_STATUS=str(self.status))
         if fail_snapshot: env['FAKE_SNAPSHOT_FAIL']='1'
+        if fail_readiness: env['FAKE_READINESS_FAIL']='1'
         return subprocess.run(['bash',str(self.stage/'systemia/compute/becoming-nextgen-cold-rehearsal.sh'),
                                mode,self.pin,('0'*40 if wrong_pin else self.old)],
                               capture_output=True,text=True,env=env,timeout=20)
@@ -149,6 +156,17 @@ else: sys.exit(11)
         self.assertIn('--user start evercraft-local-organism.service',x)
         self.assertIn('--user start evercraft-local-organism-health.timer',x)
         self.assertNotIn('COLD_RESTORE_BYTES=PASS',r.stdout)
+
+    def test_post_restart_node_unhealthy_restarts_original_but_holds_recovery(self):
+        r=self.run_script('--quiesce-and-rehearse',fail_readiness=True)
+        self.assertNotEqual(r.returncode,0)
+        self.assertIn('CRITICAL=ORIGINAL_RUNTIME_READINESS_NOT_VERIFIED',r.stderr)
+        self.assertIn('SYNTHETIC_READINESS=CHECKED',r.stdout)
+        self.assertNotIn('ORIGINAL_ORGANISM_RESTARTED=TRUE',r.stdout)
+        self.assertIn('--user start evercraft-local-organism.service', self.calls())
+        self.assertIn('--user start evercraft-local-organism-health.timer', self.calls())
+        self.assertEqual((self.live/'readme').read_text(),
+                         'the actual original checkout is not touched\n')
 
     def test_unhealthy_original_nodeseed_holds_before_quiescence(self):
         health=self.state/'health-watch.json'
