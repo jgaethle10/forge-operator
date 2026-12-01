@@ -7,6 +7,7 @@ import stat
 import subprocess
 import tempfile
 import unittest
+from datetime import datetime, timezone
 
 SOURCE = Path(__file__).resolve().parents[1] / 'systemia/compute/becoming-nextgen-cold-rehearsal.sh'
 
@@ -44,6 +45,13 @@ class QuiescedRehearsalTest(unittest.TestCase):
             'sys.exit(9 if os.environ.get("FAKE_SNAPSHOT_FAIL") else 0)\n')
         self.pin=commit(self.stage)
         (self.state/'test.json').write_text('{"safe":"fixture"}\n')
+        (self.state/'health-watch.json').write_text(json.dumps({
+            'state':'healthy',
+            'observed_at':datetime.now(timezone.utc).isoformat(),
+            'nodeseed_health':{'ok':True},
+            'source_release_ref':self.old,
+            'organism_release_ref':self.old
+        }))
         os.chmod(self.state,0o700)
         self.config.write_text('PRIVATE=never-expose\n')
         os.chmod(self.config,0o600)
@@ -141,6 +149,16 @@ else: sys.exit(11)
         self.assertIn('--user start evercraft-local-organism.service',x)
         self.assertIn('--user start evercraft-local-organism-health.timer',x)
         self.assertNotIn('COLD_RESTORE_BYTES=PASS',r.stdout)
+
+    def test_unhealthy_original_nodeseed_holds_before_quiescence(self):
+        health=self.state/'health-watch.json'
+        d=json.loads(health.read_text())
+        d['nodeseed_health']={'ok':False}
+        health.write_text(json.dumps(d))
+        r=self.run_script('--quiesce-and-rehearse')
+        self.assertNotEqual(r.returncode,0)
+        self.assertIn('HOLD=ORIGINAL_NODESEED_HEALTH_NOT_VERIFIED',r.stderr)
+        self.assertFalse(any(' stop ' in ' '+x+' ' for x in self.calls()))
 
     def test_wrong_live_sha_holds_before_quiescence(self):
         r=self.run_script('--quiesce-and-rehearse',wrong_pin=True)
