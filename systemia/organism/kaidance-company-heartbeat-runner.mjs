@@ -12,6 +12,7 @@ import {researchCycle} from '../evermaps/cemetery/research-cycle.mjs';
 import {classifyNext} from '../evermaps/cemetery/source-classification.mjs';
 import {writeKaidanceNextAction} from './kaidance-next-action.mjs';
 import {runGlobalOpportunityScout} from './kaidance-global-opportunity-scout.mjs';
+import {assessLightForgeProject} from './lightforge-development-intake.mjs';
 import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mjs';
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
 import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
@@ -439,6 +440,8 @@ export function runCompanyHeartbeat({
  const global=classifyGlobalOpportunityReceipt(globalOpportunityReceipt,now);
  const network=classifyNetworkDevelopmentReceipt(networkDevelopmentReceipt,now);
  const radio=classifyWorldRadioDevelopmentReceipt(worldRadioDevelopmentReceipt,now);
+ // Unpublished product: source-review evidence only. No device IO or code writer.
+ const lightforge=assessLightForgeProject(readJson(path.join(repo,'registry/kaidance-lightforge-development.v1.json')));
  const learningSummary=learning?.report?{
   state:'source_reconciled',tracked:learning.report.counts.tracked,
   source_proofs_run:learning.report.counts.source_proofs_run,
@@ -484,7 +487,8 @@ export function runCompanyHeartbeat({
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
   research_continuity:researchContinuity,gems_research:gemsResearch,earth_pulse:earthPulse,
   global_opportunities:global,network_development:network,world_radio_development:radio,
-  learning_community:learningSummary,aircore_development:aircoreSummary};
+  learning_community:learningSummary,aircore_development:aircoreSummary,
+   lightforge_development:lightforge.report};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
   execution_authorized:false,
   candidates:[
@@ -536,6 +540,7 @@ export function runCompanyHeartbeat({
     ...row,execution_authorized:false,hardware_purchase_authorized:false,
     partner_contact_authorized:false,authority:'systemia_operator_review_required'
    })),
+   lightforge.candidate,
    ...gemsResearch.review_candidates,
    earthPulseReviewCandidate(earthPulse),
    ...report.company_portfolio.products_not_yet_named.slice(0,12).map(key=>({
@@ -546,10 +551,10 @@ export function runCompanyHeartbeat({
   no_remote_work_dispatched:true,no_code_changes_made:true};
  const snapshot={...planned.snapshot,
   counts:{...planned.snapshot.counts,
-   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+(network.status==='verified_receipt'?1:0)+(radio.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0),
+   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+(network.status==='verified_receipt'?1:0)+(radio.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0)+1,
    changed:planned.snapshot.counts.changed+(global.newly_seen||0)+(network.newly_seen||0)+(radio.newly_seen||0)+(aircore?.report?.newly_seen||0),
    held:planned.snapshot.counts.held+aiw.review_candidates.length+global.review_candidates.length+network.review_candidates.length+radio.review_candidates.length+(learning?.report?.counts?.failed||0)+
-    (aircore?.held||['source_proof_failed','missing_source_hold'].includes(aircore?.report?.source_status)?1:0)},
+    (aircore?.held||['source_proof_failed','missing_source_hold'].includes(aircore?.report?.source_status)?1:0)+1},
   evidence_refs:[
     ...planned.snapshot.evidence_refs,
     ...(learning?.report_ref?['source:registry/kaidance-learning-community-workstreams.v1.json',learning.report_ref]:[]),
@@ -564,7 +569,8 @@ export function runCompanyHeartbeat({
     ...(network.status==='verified_receipt'?[
       'source:registry/kaidance-network-development.v1.json',network.decision_ref]:[]),
     ...(radio.status==='verified_receipt'?[
-      'source:registry/kaidance-world-radio-development.v1.json',radio.decision_ref]:[])
+      'source:registry/kaidance-world-radio-development.v1.json',radio.decision_ref]:[]),
+     'source:registry/kaidance-lightforge-development.v1.json',lightforge.report.source_digest
   ].slice(0,30)};
  fs.mkdirSync(out,{recursive:true,mode:0o700});
  // Commit the cycle watermark LAST. An interrupted write must be retryable
