@@ -41,6 +41,11 @@ test('explicit medical intent uses the already-owned 300s company directory and 
   assert.equal(fs.statSync(f.company.out_dir).ino,before.ino);
   assert.equal(fs.lstatSync(result.env.SYSTEMIA_MEDICAL_DISCOVERY_OUT_DIR).mode&0o777,0o700);
   assert.deepEqual(result.missionSources.map(x=>x.source_key),['kaidance-medical-discovery']);
+  const combined=[...f.company.mission_sources,...result.missionSources];
+  assert.deepEqual(combined.map(x=>x.source_key),[
+   'kaidance-company-heartbeat','kaidance-medical-discovery']);
+  assert.equal(new Set(combined.map(x=>x.source_key)).size,2);
+  assert.equal(combined.filter(x=>x.source_key==='kaidance-company-heartbeat').length,1);
   assert.equal(result.missionSources[0].path,'kaidance-medical-discovery/mission-snapshot.json');
   assert.equal(result.service_added,false);
   assert.equal(result.new_scheduler_created,false);
