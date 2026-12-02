@@ -11,7 +11,7 @@ import {planCompanyHeartbeat,validateCompanyLanes} from './kaidance-company-hear
 import {researchCycle} from '../evermaps/cemetery/research-cycle.mjs';
 import {classifyNext} from '../evermaps/cemetery/source-classification.mjs';
 import {writeKaidanceNextAction} from './kaidance-next-action.mjs';
-import {classifySignedRecoveryReceipt} from './recovery-signed-receipt.mjs';
+import {reconcileRecoveryObservation} from './recovery-observation-watermark.mjs';
 import {runGlobalOpportunityScout} from './kaidance-global-opportunity-scout.mjs';
 import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mjs';
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
@@ -385,10 +385,8 @@ export function runCompanyHeartbeat({
  const network=classifyNetworkDevelopmentReceipt(networkDevelopmentReceipt,now);
  // Observation only. The caller must supply a separately trusted key and freshness policy.
  // No default file reader, receipt renewal, release permission, or scheduler.
- const recovery=recoveryEvidence===null?{status:'not_connected',release_authorized:false}:
-  classifySignedRecoveryReceipt({payload:recoveryEvidence?.payload,signature:recoveryEvidence?.signature,
-   trustedPublicKey:recoveryEvidence?.trustedPublicKey,maxAgeMs:recoveryEvidence?.maxAgeMs,
-   nowMs:new Date(now).getTime()});
+ const recoveryGate=reconcileRecoveryObservation(recoveryEvidence,previous?.recovery_observation_watermark??null,new Date(now).getTime());
+ const recovery=recoveryGate.summary;
  const learningSummary=learning?.report?{
   state:'source_reconciled',tracked:learning.report.counts.tracked,
   source_proofs_run:learning.report.counts.source_proofs_run,
@@ -520,7 +518,7 @@ export function runCompanyHeartbeat({
  // Read-only next-step reconciliation uses already-written prior/sibling
  // receipts. No external effects or second scheduler. State watermark stays last.
  const next=writeKaidanceNextAction({outDir:out,companyReport:report,companyQueue:queue,now});
- atomicJson(statePath,planned.state);
+ atomicJson(statePath,{...planned.state,...(recoveryGate.watermark===null?{}:{recovery_observation_watermark:recoveryGate.watermark})});
  return {duplicate:false,tick,executed:true,report,queue,
   next_action:next.report,mission_snapshot:snapshot,
   receipt_ref:sha(JSON.stringify(snapshot))};
