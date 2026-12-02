@@ -37,6 +37,18 @@ function ownPrivateDir(file){
    throw Error('owner_private_directory_required');
  return file;
 }
+// Mainline Core workspace is owner-owned 0750, while both research
+// children remain strict 0700. Do not grant group write or any world access.
+// Historical owner-private 0700 parents remain accepted without migration.
+function ownMedicalParentDir(dir){
+ const stat=fs.lstatSync(dir),mode=stat.mode&0o777;
+ if(!stat.isDirectory()||stat.isSymbolicLink()||
+   typeof process.getuid!=='function'||stat.uid!==process.getuid()||
+   !(mode===0o700||(path.basename(dir)==='workspace'&&mode===0o750))||
+   fs.realpathSync(dir)!==dir)
+   throw Error('medical_private_parent_directory_required');
+ return dir;
+}
 function privateState(file){
  if(!fs.existsSync(file))return null;
  const s=fs.lstatSync(file);
@@ -67,7 +79,7 @@ export function validateMedicalNextgenPaths({companyOutDir,medicalOutDir}={}){
     path.dirname(company)!==path.dirname(root)||
     root===company||root===sourceRoot||root.startsWith(sourceRoot+path.sep))
     throw Error('medical_must_be_private_company_sibling');
- const parent=ownPrivateDir(path.dirname(company));
+ const parent=ownMedicalParentDir(path.dirname(company));
  ownPrivateDir(company);
  if(fs.existsSync(root))ownPrivateDir(root);
  else fs.mkdirSync(root,{mode:0o700});
@@ -202,7 +214,7 @@ export function inspectMedicalNextgenReadback({
      path.basename(medical)!=='kaidance-medical-discovery'||
      path.dirname(company)!==path.dirname(medical)||
      !fs.existsSync(medical))return {status:'medical_private_host_binding_missing'};
-  ownPrivateDir(path.dirname(company));ownPrivateDir(company);ownPrivateDir(medical);
+  ownMedicalParentDir(path.dirname(company));ownPrivateDir(company);ownPrivateDir(medical);
   root=medical;
   const state=privateState(path.join(root,'state.json'));
   if(!state)return{status:'medical_resident_state_missing'};
