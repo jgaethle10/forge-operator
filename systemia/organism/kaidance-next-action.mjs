@@ -266,6 +266,35 @@ export function planKaidanceNextAction({
     row.evidence_ref,'systemia_operator_review_required'));
   }
  }
+ // A fresh source-bound World Radio CI review enters Systemia's existing
+ // company decision, never an independent scheduler or source-writer. A green
+ // PR only nominates the NEXT bounded Saban engineering task for admission.
+ if(companyReport.world_radio_development?.status==='verified_receipt'){
+  const phases=['ci_failed','ci_pending','ci_green_development_queued','merged_release_held'];
+  const allowed=[
+   'investigate_current_world_radio_ci_failure',
+   'reconcile_current_world_radio_checks',
+   'review_next_bounded_world_radio_engineering_increment',
+   'verify_world_radio_owned_route_rights_and_physical_device'
+  ];
+  const rows=companyQueue.candidates?.filter(row=>
+   row?.lane_key==='worlds'&&
+   /^world-radio:(ci_failed|ci_pending|ci_green_development_queued|merged_release_held):[a-f0-9]{12}$/.test(row.work_key||'')&&
+   phases.some((phase,i)=>row.work_key.startsWith('world-radio:'+phase+':')&&row.action===allowed[i])&&
+   row.mission_key==='evercraft-worlds-live-radio-development'&&
+   row.goal_key==='world-radio-continuous-improvement'&&
+   row.authority==='existing_systemia_saban_review_required'&&
+   row.source_authority==='github_rest_read_only'&&
+   row.dispatch_authorized===false&&row.execution_authorized===false&&
+   row.code_write_authorized===false&&row.production_mutation_authorized===false&&
+   row.release_authorized===false)||[];
+  if(rows.length){
+   const row=rows[0];
+   choices.push(action(row.action==='investigate_current_world_radio_ci_failure'?1:3,
+    row.work_key,'worlds',row.action,'company',row.evidence_ref,
+    'existing_systemia_saban_review_required'));
+  }
+ }
  // AirCore remains in the Systemia review queue until vendor P-Q curves and
  // physically measured evidence exist. Do not turn a code test into CADR.
  if(companyReport.aircore_development?.state==='source_reconciled'){
