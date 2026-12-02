@@ -11,7 +11,8 @@ function ownedPrivateDir(dir,{create=false,workspace=false}={}) {
   const stat=fs.lstatSync(dir);
   if(stat.isSymbolicLink()||!stat.isDirectory()||
     typeof process.getuid!=='function'||stat.uid!==process.getuid()||
-    (!workspace&&(stat.mode&0o077)!==0))
+    (!workspace&&(stat.mode&0o077)!==0)||
+    (workspace&&![0o700,0o750].includes(stat.mode&0o777)))
     throw Error('medical_core_private_directory_required');
   if(fs.realpathSync(dir)!==dir)throw Error('medical_core_private_realpath_required');
   return dir;
