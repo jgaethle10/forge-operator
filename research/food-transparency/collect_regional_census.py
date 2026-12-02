@@ -13,7 +13,7 @@ import urllib.request
 from collect_fda import sha, encoded, write_once
 
 ROOT=Path(os.environ.get("XDG_STATE_HOME",Path.home()/".local/state"))/"evercraft-food-transparency"
-URL="https://www.nass.usda.gov/Publications/AgCensus/2022/Full_Report/Volume_1,_Chapter_2_County_Level/Washington/st53_2_031_031.pdf"
+URL="https://www.nass.usda.gov/sites/default/files/publications/agcensus/2022/Full_Report/Volume_1%2C_Chapter_2_County_Level/Washington/st53_2_031_031.pdf"
 MAX=16*1024*1024
 # Reviewed against official PDF page 2, printed Washington 407, Table 31.
 EXPECTED=(438,53703,418,48870,168,4834,496,58670,463,53817,223,4853)
