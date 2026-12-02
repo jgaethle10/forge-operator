@@ -115,9 +115,9 @@ export function verifyMedicalHistoryHandoff(root) {
    const data=JSON.parse(fs.readFileSync(item.file,'utf8'));
    if(item.family==='triage'){
     if(data?.schema!=='evercraft.medical.evidence-triage-state.v1'||
-       !Array.isArray(data.records)||data.records.length>500)
+       !Array.isArray(data.records)||data.records.length<1||data.records.length>500)
      return{status:'invalid_triage_handoff_hold',family:item.family};
-   }else if(!validateRegistryLedgerState(data))
+   }else if(!validateRegistryLedgerState(data)||!Array.isArray(data.records)||data.records.length<1)
      return{status:'invalid_registry_handoff_hold',family:item.family};
    status[item.family]='validated';
   }catch{return{status:'unreadable_research_history_hold',family:item.family};}
@@ -258,6 +258,11 @@ export async function runMedicalNextgenPulse({
  let previous;
  try{previous=privateState(path.join(root,'state.json'));}
  catch{return {status:'invalid_existing_state_hold',source_queries:0};}
+ // The local v1-v9 journals must be present and verified before any new
+ // state, source request, or publication-bound receipt can be issued.
+ const handoff=verifyMedicalHistoryHandoff(root);
+ if(handoff.status!=='research_history_handoff_verified')
+  return {status:handoff.status,source_queries:0};
  const decision=decideMedicalRefresh({previous,companyTick,now});
  if(['unverified_company_tick','invalid_prior_state','clock_rollback','same_company_tick'].includes(decision.status))
   return {status:decision.status,source_queries:0};
