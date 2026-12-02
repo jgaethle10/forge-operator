@@ -43,7 +43,8 @@ def git(repo, *args):
     )
     if result.returncode:
         raise ValueError("git_readback_unavailable")
-    return result.stdout.strip()
+    # Preserve the leading porcelain status character (space means unstaged).
+    return result.stdout.rstrip("\n")
 
 
 def parse_json(raw, label):
