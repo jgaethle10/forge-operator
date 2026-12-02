@@ -6,7 +6,18 @@ umask 077
 ROOT="$(git rev-parse --show-toplevel)"
 cd "$ROOT"
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+cleanup() {
+  # A transient Git auto-maintenance process can race with /tmp cleanup on CI.
+  # Never mask a staging test failure, but leave final disposable-runner
+  # cleanup to the runner if an asynchronous .git writer still owns a file.
+  for attempt in 1 2 3; do
+    if rm -rf -- "$TMP" 2>/dev/null; then return 0; fi
+    sleep 0.2
+  done
+  echo 'SYNTHETIC_CLEANUP_DEFERRED_TO_EPHEMERAL_RUNNER' >&2
+  return 0
+}
+trap cleanup EXIT
 BASE="$TMP/base"
 mkdir -p "$BASE"
 git archive HEAD | tar -xf - -C "$BASE"
@@ -48,6 +59,7 @@ p.write_text(json.dumps(c,indent=2)+"\n")
 PY
 printf 'ORIGINAL\n' > "$BASE/MUSIC_SYNTHETIC_TRACKED_FIXTURE.txt"
 git -C "$BASE" init -q
+git -C "$BASE" config gc.auto 0
 git -C "$BASE" config user.name 'Music Synthetic CI'
 git -C "$BASE" config user.email 'synthetic-ci@example.invalid'
 git -C "$BASE" add -A
