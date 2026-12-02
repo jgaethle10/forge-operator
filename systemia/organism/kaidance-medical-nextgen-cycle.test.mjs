@@ -283,3 +283,25 @@ test('missing historical sources hold before any new resident state or requests'
   assert.equal(fs.existsSync(path.join(f.medicalOutDir,'state.json')),false);
  }finally{f.cleanup();}
 });
+
+test('mainline Core workspace may be 0750 but medical and company siblings stay owner-only 0700',()=>{
+ const f=fixture({seedHistory:false});
+ try{
+  const workspace=path.join(f.tmp,'workspace');
+  fs.mkdirSync(workspace,{mode:0o700});
+  fs.chmodSync(workspace,0o750);
+  const company=path.join(workspace,'kaidance-company-heartbeat');
+  const medical=path.join(workspace,'kaidance-medical-discovery');
+  fs.mkdirSync(company,{mode:0o700});
+  assert.equal(validateMedicalNextgenPaths({companyOutDir:company,medicalOutDir:medical}),medical);
+  assert.equal(fs.statSync(medical).mode&0o777,0o700);
+  assert.equal(fs.statSync(company).mode&0o777,0o700);
+  fs.chmodSync(workspace,0o755);
+  assert.throws(()=>validateMedicalNextgenPaths({companyOutDir:company,medicalOutDir:medical}),
+   /medical_private_parent_directory_required/);
+  fs.chmodSync(workspace,0o750);
+  fs.chmodSync(medical,0o750);
+  assert.throws(()=>validateMedicalNextgenPaths({companyOutDir:company,medicalOutDir:medical}),
+   /owner_private_directory_required/);
+ }finally{f.cleanup();}
+});
