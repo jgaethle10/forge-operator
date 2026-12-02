@@ -115,7 +115,8 @@ independent verification of its Git commit. It checks that the candidate
 preserves all 35 existing service definitions and appends exactly one
 optional music cycle at 300 seconds; requires the source delta to touch
 only allowlisted music files; verifies the locally staged private QA
-receipt against its pinned digest and the 11 asset names; and reads
+receipt against its pinned digest and independently hashes all 11 WAV files;
+and reads
 the actual `evercraft-local-organism.service` PID/CWD, its current
 source checkout and private supervisor health. It does not print secret
 environment variables or run the candidate.
