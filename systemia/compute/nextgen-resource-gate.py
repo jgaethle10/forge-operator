@@ -94,8 +94,7 @@ def main():
     print(json.dumps({'snapshot': {k: round(v, 3) for k, v in snapshot.items()},
                       'independent_profiles': [evaluate(snapshot, p) for p in PROFILES],
                       'policy': 'PROVISIONAL_SINGLE_JOB_ESTIMATES_NOT_ADDITIVE',
-                      'scheduler_integration': False,
-                      'limits_enforced': False,
+                      'scheduler_integration': False, 'limits_enforced': False,
                       'production_settings_modified': False}, indent=2))
     return 0
 
