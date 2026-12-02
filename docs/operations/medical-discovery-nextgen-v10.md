@@ -2,16 +2,24 @@
 
 ## Status
 
-Source integrated, **NextGen activation is not asserted**. The existing Systemia Core supervisor and its five-minute kaidance-company-heartbeat remain the sole scheduler. No second service, daemon, timer, autonomous publishing worker, new provider or paid inference is created. GitHub Actions is an independent best-effort test runner, not proof of physical NextGen runtime.
+Source reconciled against the mainline company-heartbeat owner admission, **NextGen activation is not asserted**. The existing Systemia Core supervisor and its five-minute kaidance-company-heartbeat remain the sole scheduler. No second service, daemon, timer, autonomous publishing worker, new provider or paid inference is created. GitHub Actions is an independent best-effort test runner, not proof of physical NextGen runtime.
 
 ## Admission and boundaries
 
 - Pin the reviewed canonical forge-operator GitHub release on NextGen WSL2 with Node 22. Do not alter a running release without the installation's normal authorization and rollback protocol.
-- The existing SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR points to an absolute, owner-private directory whose basename is kaidance-company-heartbeat.
-- SYSTEMIA_MEDICAL_DISCOVERY_ENABLED=true and SYSTEMIA_MEDICAL_DISCOVERY_OUT_DIR=<private path> are explicit owner choices placed only in the existing supervisor's private service environment. The medical directory basename must be kaidance-medical-discovery and it MUST be a sibling of the company directory, under the same owner-private 0700 parent.
+- The mainline company owner admission uses SYSTEMIA_KAIDANCE_COMPANY_HEARTBEAT_ENABLED=true, which binds exactly one existing owner-private 0700 directory: <Core workspace>/kaidance-company-heartbeat. Medical admission additionally needs SYSTEMIA_MEDICAL_DISCOVERY_ENABLED=true and will hold when the company heartbeat has not been admitted.
+- The existing Core derives SYSTEMIA_MEDICAL_DISCOVERY_OUT_DIR as <Core workspace>/kaidance-medical-discovery, a separate 0700 sibling of the company heartbeat directory. The workspace itself may be 0750; neither private child may have group/other permissions. The medical flag and path are injected into the Core supervisor service environment after explicit owner admission. Do not configure a second company output, restart a second scheduler, or supply a caller-selected medical directory.
 - The sub-lane is OFF by default and always off on GitHub Actions. It refuses symlinks, world/group access and paths within the source checkout. Private state and receipts are mode 0600. Never place these under a public website.
 - Healthy official source refresh is bounded to at most once per six hours, with a 30-minute retry floor after a held source. Every intervening company heartbeat may reconcile receipts without new HTTP research. No source calls on duplicate ticks, corrupt state or unverified clock.
 - This runs the original PubMed abstracts, longitudinal triage, source review, official registry crosscheck, NCT cohort, v7 outcome audit, v8 registry history, and v9 historical-review work queue. It creates private per-stage evidence and a compact medical mission snapshot; publication is always HELD. The snapshot's existence does not prove separate resident mission publisher ingress.
+
+## Mainline reconciliation and recovery proof
+
+The earlier Medical v10.1 candidate `23ff2de18080f107c26fc681bfb82e10a7fb48c4` passed 32/32 isolated NextGen tests and the 34-service Core proof. This new branch reconciles that candidate to a later mainline which already controls the company heartbeat, keeping **one** publisher source for the company plus a separate optional medical source. The new branch is **source-only and must be tested again**.
+
+The NextGen owner recovered archived November 30, 2026 research receipts with 120 triage and eight trial-registry records; a read-only handoff validator reported both families validated in isolated review directory `/home/coach/.local/share/evercraft/storage/engineering/medical-history-review.t4mufyqz`. No live Core history migration, local backup comparison, or medical activation was reported. Treat this isolated path as a review candidate, never automatic production authority.
+
+Two older Core resident registrations were explicitly restored: a successful existing private document cycle (`kaidance-public-demand-documents`) and a disabled RIVET freshness binding. Its legacy outbound endpoint remains intentionally rejected. The public-demand browser refresh is NOT re-enabled by this mainline reconciliation. Any future upgrade requires a snapshot/rollback for the live 25-service owner Core and an independent Portfolio Sentinel failure review.
 
 ## Historical memory migration: mandatory before source refresh
 
@@ -32,7 +40,7 @@ node --version
 git rev-parse HEAD
 git status --short
 node --test systemia/organism/kaidance-medical-nextgen-cycle.test.mjs
-systemctl --user status evercraft-systemia-core.service --no-pager
+systemctl --user status evercraft-local-organism.service --no-pager
 ~~~
 
 Find the existing private environment and SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR from the real installed supervisor. Do not publish, paste or commit secrets. After transferring both state ledgers into their private sibling directory, inspect without making any external requests:
@@ -47,12 +55,14 @@ node --input-type=module -e '
 
 Required successful preflight: research_history_handoff_verified. On missing/corrupted records, stop and reconcile sources without overwriting either original.
 
-Only after the existing approved deployment/rollback process, one supervisor, no duplicate medical source worker and the verified handoff, the owner may configure the following variables INSIDE the existing private supervisor environment:
+Only after the approved deployment/rollback process, a verified handoff and one existing admitted supervisor, the owner may configure BOTH flags on the existing local-organism manager:
 
 ~~~text
+SYSTEMIA_KAIDANCE_COMPANY_HEARTBEAT_ENABLED=true
 SYSTEMIA_MEDICAL_DISCOVERY_ENABLED=true
-SYSTEMIA_MEDICAL_DISCOVERY_OUT_DIR=<absolute private sibling>/kaidance-medical-discovery
 ~~~
+
+Systemia Core then derives the private medical destination. Neither flag is enabled by a release installation. Do not manually assign a different medical output directory or create a second scheduler.
 
 The already-admitted company heartbeat invokes the sub-lane on the next eligible tick. DO NOT start a separate medical timer.
 
