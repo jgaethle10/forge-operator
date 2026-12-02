@@ -62,6 +62,10 @@ test('malformed admission, non-owned company, unsafe existing medical directory 
   const wrong={...f.company,out_dir:'/tmp/other'};
   assert.throws(()=>prepareMedicalCoreBindings({workspaceRoot:f.workspaceRoot,companyHeartbeat:wrong,
    admission:{enabled:true}}),/medical_core_existing_heartbeat_required/);
+  fs.chmodSync(f.workspaceRoot,0o770);
+  assert.throws(()=>prepareMedicalCoreBindings({workspaceRoot:f.workspaceRoot,companyHeartbeat:f.company,
+   admission:{enabled:true}}),/medical_core_private_directory_required/);
+  fs.chmodSync(f.workspaceRoot,0o750);
   const target=path.join(f.workspaceRoot,'kaidance-medical-discovery');
   fs.mkdirSync(target,{mode:0o700});
   fs.chmodSync(target,0o750);
