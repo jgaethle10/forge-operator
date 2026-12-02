@@ -94,6 +94,45 @@ private company receipt on the intended node, and then admit the optional music
 child via the existing private supervisor release path. Do not promote either
 staging checkout directly to the live organism.
 
+## Release-admission readback (no live changes)
+
+After the December 2 owner-host proof, we have a verified **36-service
+review-only candidate** at
+`/home/coach/.local/share/evercraft/storage/engineering/music-one-body-integration.4g8ho5lo/repo`,
+based on source commit `40237968df3141e12559fe61374a8d8a524b002e`.
+The second candidate `music-one-body-integration.4hZVdUTh/repo` also passed.
+
+The repository now provides a **read-only** source/host gate:
+
+```bash
+python3 systemia/media-studio/nextgen-music-release-readback.py \
+  --candidate "$HOME/.local/share/evercraft/storage/engineering/music-one-body-integration.4g8ho5lo/repo" \
+  --base-pin 40237968df3141e12559fe61374a8d8a524b002e
+```
+
+Execute this script from a checked-out, pinned music review source after
+independent verification of its Git commit. It checks that the candidate
+preserves all 35 existing service definitions and appends exactly one
+optional music cycle at 300 seconds; requires the source delta to touch
+only allowlisted music files; verifies the locally staged private QA
+receipt against its pinned digest and the 11 asset names; and reads
+the actual `evercraft-local-organism.service` PID/CWD, its current
+source checkout and private supervisor health. It does not print secret
+environment variables or run the candidate.
+
+A separate optional `--company-receipt /ABS/PATH/latest.json` checks
+only that a user-designated file is private, fresh and structurally
+consistent. **It never certifies transport or identity from unsigned JSON.**
+Missing company evidence is a hold, not permission to create a second
+heartbeat. The result always reports `release_state=HOLD` and
+`production_deployment_authorized=false`; no running service, repo,
+scheduler, audio, or state is changed.
+
+The readback is an *admission diagnostic*, not production deployment or
+a substitute for reviewing all the other outstanding One Body changes.
+The source and private-transport gates must be independently satisfied
+before any existing supervisor is updated.
+
 ## Existing resident supervisor admission (only after live readbacks)
 
 The approved existing private Fabric/Wing Courier must supply an authentic company heartbeat latest.json to NextGen if that authority is remote. Alternatively, the music worker may read the authoritative private receipt locally if it is actually produced by the admitted NextGen supervisor. This **transport is not established by the draft code**. Do not generate a second company pulse on NextGen to fake it.
