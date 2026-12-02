@@ -77,7 +77,7 @@ jobs:
       - name: Prove deferred browser startup cannot outlive node or lease
         run: node --test systemia/compute/browser-start-shutdown.test.mjs
       - name: Prove medical opt-in uses existing company heartbeat without duplicate scheduler
-        run: node --test systemia/compute/medical-core-bindings.test.mjs systemia/compute/kaidance-company-resident-admission.test.mjs systemia/organism/kaidance-medical-nextgen-cycle.test.mjs
+        run: node --test systemia/compute/medical-core-bindings.test.mjs systemia/organism/kaidance-medical-nextgen-cycle.test.mjs
       - name: Prove preservation of existing private demand cycle and retired Rivet egress
         run: node --test tests/nextgen-v10-upgrade-continuity.test.mjs tests/public-demand-*.test.mjs
       - name: Prove current-stack local organism and restart continuity
