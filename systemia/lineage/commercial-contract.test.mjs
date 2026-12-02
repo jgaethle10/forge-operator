@@ -131,11 +131,13 @@ test('Lineage founding pilot routes through Evercraft Payments rather than a dir
 
 test('Lineage public canary jq filter treats authority text as a separate boolean clause', async () => {
   const workflow = await read('.github/workflows/lineage-public-fabric-canary.yml');
-  const match = workflow.match(/printf '%s' "\\$capability" \\| jq -e --arg url "\\$page_url" '\\n([\\s\\S]*?)\\n          ' >\\/dev\\/null/);
-  assert.ok(match, 'external Lineage capability gate must stay present');
-
+  const lines = workflow.split('\n');
+  const begin = lines.findIndex((line) => line.includes(`printf '%s' "$capability" | jq -e --arg url "$page_url" '`));
+  const end = lines.findIndex((line, i) => i > begin && line.trim() === "' >/dev/null");
+  assert.ok(begin >= 0 && end > begin, 'external Lineage capability gate must stay present');
+  const filter = lines.slice(begin + 1, end).join('\n');
   const capability = JSON.parse(await read('public/chum/capabilities/lineage-founding-pilot-v1/capability.json'));
-  const check = (data) => spawnSync('jq', ['-e', '--arg', 'url', capability.public_url, match[1]], {
+  const check = (data) => spawnSync('jq', ['-e', '--arg', 'url', capability.public_url, filter], {
     input: JSON.stringify(data), encoding: 'utf8', timeout: 10000
   });
   const expected = check(capability);
