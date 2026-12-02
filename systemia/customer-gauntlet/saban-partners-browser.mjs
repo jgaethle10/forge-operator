@@ -106,6 +106,14 @@ try{
     if(!pointSeen||await page.locator('#path-region').inputValue()!=='yakima')throw Error('coarse local resource selection failed');
     await page.getByRole('button',{name:'Return to quiet sky'}).click();
     if(await page.locator('#path-region').inputValue()!=='unsure')throw Error('location reset failed');
+    if(!await page.locator('#path-goal').isVisible()||await page.locator('#path-skill').isVisible())throw Error('guided first question missing');
+    await page.locator('#path-goal').selectOption('paid_now');
+    await page.locator('#path-next').click();
+    if(!await page.locator('#path-skill').isVisible())throw Error('guided continue failed');
+    await page.locator('#path-back').click();
+    if(await page.locator('#path-goal').inputValue()!=='paid_now')throw Error('guided back lost choice');
+    await page.locator('#path-mode-toggle').click();
+    if(!await page.locator('#path-region').isVisible())throw Error('all questions mode missing');
     await page.locator('#path-goal').selectOption('paid_now');
     await page.locator('#path-skill').selectOption('logistics');
     await page.getByRole('button',{name:'Build my path'}).click();

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#163b36">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <meta name="description" content="EverNest Atlas turns household priorities and constraints into a private, practical 30/60/90-day stability plan.">
 <title>EverNest Atlas | Plan the next right move</title>
 <style>
@@ -130,6 +132,11 @@ $('file').addEventListener('change',async e=>{
 $('reset').addEventListener('click',()=>{if(confirm('Clear this device-only plan?')){localStorage.removeItem(KEY);load(blank())}});
 document.addEventListener('input',e=>{if(e.target.matches('textarea,select'))updateSummary(collect())});
 load(read());
+</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
 </script>
 </body>
 </html>

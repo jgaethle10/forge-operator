@@ -30,7 +30,7 @@ test('skills are public, explicitly mapped and do not invent vacancies',()=>{con
 
 test('participation examples are restricted to public entries and inquiry is user-controlled',()=>{const html=load('public/opportunity-directory/index.html');const details=JSON.parse(html.match(/const ACTIVITIES=(.*);\nfunction fitsSkill/)[1]);assert.ok(Object.keys(details).length>=15);for(const id of Object.keys(details))assert.ok(DIRECTORY_IDS.includes(id),id);assert.match(html,/maxlength="500"/);assert.match(html,/Nothing is sent automatically/);assert.match(html,/found\.slice\(0,visibleLimit\)/);assert.match(load('public/partners/index.html'),/\.\.\/opportunity-directory\//);});
 
-test('business resource inquiry is owner-addressed, limited and not referral consent',()=>{const html=load('public/opportunity-directory/index.html');assert.match(html,/Business & employer support/);assert.match(html,/I have not authorized a third-party introduction/);assert.match(html,/No provider is assigned/);assert.match(html,/function businessDraft/);assert.match(html,/Object\.hasOwn\(BUSINESS_NEEDS,need\)/);assert.doesNotMatch(html,/BBSI|approved provider/i);});
+test('business resource inquiry is owner-addressed, limited and not referral consent',()=>{const html=load('public/opportunity-directory/index.html');assert.match(html,/Running a business or building a team/);assert.match(html,/I have not authorized a third-party introduction/);assert.match(html,/No provider is assigned/);assert.match(html,/function businessDraft/);assert.match(html,/Object\.hasOwn\(BUSINESS_NEEDS,need\)/);assert.doesNotMatch(html,/BBSI|approved provider/i);});
 
 import {PATH_GOALS,PATH_SKILLS,PATH_TIME,PATH_MODE,PATH_RESOURCES,buildExplorationPath,makePathEmail} from '../public/opportunity-directory/interest-context.mjs';
 test('self-directed path supports all goals and skill choices without employment or referral decisions',()=>{
@@ -67,3 +67,5 @@ test('meadow uses approximate coordinates and explicit resource regions',()=>{
  for(const [name,kind] of [['Light Rain','rain'],['Snow','snow'],['Fair','clear'],['Partly Cloudy','partly'],['Fog','fog'],['Overcast','cloudy']])assert.equal(interpretSkyObservation(obs(name),now).condition,kind);
  assert.equal(interpretSkyObservation(obs('Fair'),now+4*3600000),null);
 });
+
+test('shareable landing has honest metadata and optional guided questions',()=>{const html=load('public/opportunity-directory/index.html');assert.match(html,/property="og:title"/);assert.match(html,/No account required/);assert.match(html,/Find my next step/);assert.match(html,/id="path-progress"/);assert.match(html,/See all questions/);assert.match(html,/noindex,nofollow/);});
