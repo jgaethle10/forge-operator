@@ -8,7 +8,7 @@ const read=p=>fs.readFileSync(path.join(repo,p),'utf8');
 const registry=JSON.parse(read('systemia/core/resident-services.json'));
 const byKey=new Map(registry.services.map(x=>[x.service_key,x]));
 
-test('NextGen upgrade preserves two observed legacy service registrations',()=>{
+test('NextGen upgrade preserves active document lane while honoring RIVET egress freeze',()=>{
  assert.equal(registry.schema,'evercraft.systemia.resident-supervisor-config.v1');
  assert.equal(byKey.size,registry.services.length);
  const compute=JSON.parse(read('systemia/core/supervisor.evercraft.compute.json'));
@@ -21,12 +21,9 @@ test('NextGen upgrade preserves two observed legacy service registrations',()=>{
  assert.equal(demand.env_args['--root'],'SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT');
  assert.equal(demand.env_args['--inbox'],'SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX');
  for(const p of [demand.manifest,demand.executable])assert.ok(fs.existsSync(path.join(repo,p)),p);
- const rivet=byKey.get('rivet-session-freshness');
- assert.ok(rivet);
- assert.equal(rivet.cadence_seconds,3600);
- assert.equal(rivet.optional_when_unconfigured,true);
- assert.equal(rivet.env_args['--url'],'ALIEV_SESSION_REFRESH_URL');
- for(const p of [rivet.manifest,rivet.executable])assert.ok(fs.existsSync(path.join(repo,p)),p);
+ assert.equal(byKey.has('rivet-session-freshness'),false,
+  'retired provider egress must never be scheduled after upgrade');
+ assert.equal(compute.supervised_workflows.includes('rivet-session-freshness'),false);
 });
 
 test('private demand cycle survives with no outreach, payment or unadmitted browser refresh',()=>{
@@ -48,12 +45,14 @@ test('private demand cycle survives with no outreach, payment or unadmitted brow
  assert.equal(manifest.claims.revenue,false);
 });
 
-test('disabled Rivet legacy egress is not reactivated by registration',()=>{
+test('retired RIVET remains frozen, unregistered and incapable of provider egress',()=>{
  const code=read('systemia/organism/rivet-session-freshness-runner.mjs');
  const manifest=JSON.parse(read('systemia/organism/rivet-session-freshness.workflow.json'));
  assert.match(code,/validateRefreshEndpoint\(_value\)\{return null;\}/);
  assert.equal(manifest.operational_network_requests_allowed,false);
  assert.equal(manifest.compatibility_bridge_retired,true);
+ assert.equal(manifest.authority.use_base44_as_temporary_compatibility_bridge,false);
+ assert.match(manifest.hold_state,/FROZEN_BY_FOUNDER/);
 });
 
 test('medical remains separate opt-in inside existing local organism and Core',()=>{
