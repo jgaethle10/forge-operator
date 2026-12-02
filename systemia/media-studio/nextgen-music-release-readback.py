@@ -148,7 +148,8 @@ def source_candidate(candidate, pin):
 
 
 def music_assets(candidate, home):
-    result = {"qa_private": False, "qa_hash_matches": False, "audio_staging_present": False}
+    result = {"qa_private": False, "qa_hash_matches": False,
+              "audio_staging_present": False, "audio_sha256_verified": 0}
     receipt = home / ".local/state/evercraft/music-engineering/v16-registered-sources/V16_REGISTER_QA_RECEIPT.json"
     if path_safe_file(receipt):
         result["qa_private"] = True
@@ -162,10 +163,26 @@ def music_assets(candidate, home):
             result["qa_hash_matches"] = bool(expected and digest == expected)
             base = receipt.parent
             outputs = pins.get("output_sha256", {})
-            result["audio_staging_present"] = (
-                isinstance(outputs, dict) and len(outputs) == 11
-                and all((base / name).is_file() and not (base / name).is_symlink() for name in outputs)
-            )
+            if isinstance(outputs, dict) and len(outputs) == 11:
+                for name, expected_sha in outputs.items():
+                    # Pin filenames strictly to this private source directory.
+                    if not isinstance(name, str) or not re.fullmatch(r"V16_[A-Za-z0-9_.-]+\\.wav", name):
+                        continue
+                    if not isinstance(expected_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
+                        continue
+                    file = base / name
+                    if file.is_symlink() or not file.is_file():
+                        continue
+                    meta = file.stat()
+                    if (meta.st_mode & 0o077) or meta.st_size > 250 * 1024 * 1024:
+                        continue
+                    h = hashlib.sha256()
+                    with file.open("rb") as source:
+                        for block in iter(lambda: source.read(1024 * 1024), b""):
+                            h.update(block)
+                    if h.hexdigest() == expected_sha:
+                        result["audio_sha256_verified"] += 1
+                result["audio_staging_present"] = result["audio_sha256_verified"] == 11
         except (ValueError, OSError):
             pass
     return result
@@ -189,7 +206,11 @@ def live_readback(home, systemctl=None, proc_root=Path("/proc")):
         pid = int(systemctl)
         if pid <= 1:
             return result
-        live = (proc_root / str(pid) / "cwd").resolve(strict=True)
+        proc = proc_root / str(pid)
+        argv = (proc / "cmdline").read_bytes()
+        if b"systemia/compute/local-organism.mjs" not in argv:
+            return result
+        live = (proc / "cwd").resolve(strict=True)
         result["local_organism_active"] = True
         result["live_commit"] = git(live, "rev-parse", "HEAD")
         live_cfg = parse_json((live / CONFIG).read_text(), "live_config")
