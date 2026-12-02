@@ -11,6 +11,8 @@ import {planCompanyHeartbeat,validateCompanyLanes} from './kaidance-company-hear
 import {researchCycle} from '../evermaps/cemetery/research-cycle.mjs';
 import {classifyNext} from '../evermaps/cemetery/source-classification.mjs';
 import {writeKaidanceNextAction} from './kaidance-next-action.mjs';
+import {reconcileRecoveryObservation} from './recovery-observation-watermark.mjs';
+import {readRecoveryTransport} from './recovery-receipt-transport.mjs';
 import {runGlobalOpportunityScout} from './kaidance-global-opportunity-scout.mjs';
 import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mjs';
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
@@ -327,7 +329,8 @@ export function runCompanyHeartbeat({
  root=sourceRoot,outDir=path.join(sourceRoot,'artifacts/kaidance-company-heartbeat'),
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
- spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,rdContinuityEnabled=false
+ spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,rdContinuityEnabled=false,
+ recoveryEvidence=null
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -381,6 +384,10 @@ export function runCompanyHeartbeat({
  const aiw=classifyAiWReceipt(aiwReceipt,now);
  const global=classifyGlobalOpportunityReceipt(globalOpportunityReceipt,now);
  const network=classifyNetworkDevelopmentReceipt(networkDevelopmentReceipt,now);
+ // Observation only. The caller must supply a separately trusted key and freshness policy.
+ // No default file reader, receipt renewal, release permission, or scheduler.
+ const recoveryGate=reconcileRecoveryObservation(recoveryEvidence,previous?.recovery_observation_watermark??null,new Date(now).getTime());
+ const recovery=recoveryGate.summary;
  const learningSummary=learning?.report?{
   state:'source_reconciled',tracked:learning.report.counts.tracked,
   source_proofs_run:learning.report.counts.source_proofs_run,
@@ -425,7 +432,7 @@ export function runCompanyHeartbeat({
    any_buyer_contact:false,any_sponsor_commitment:false};
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
   research_continuity:researchContinuity,gems_research:gemsResearch,earth_pulse:earthPulse,
-  global_opportunities:global,network_development:network,
+  global_opportunities:global,network_development:network,recovery_evidence:recovery,
   learning_community:learningSummary,aircore_development:aircoreSummary};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
   execution_authorized:false,
@@ -512,7 +519,7 @@ export function runCompanyHeartbeat({
  // Read-only next-step reconciliation uses already-written prior/sibling
  // receipts. No external effects or second scheduler. State watermark stays last.
  const next=writeKaidanceNextAction({outDir:out,companyReport:report,companyQueue:queue,now});
- atomicJson(statePath,planned.state);
+ atomicJson(statePath,{...planned.state,...(recoveryGate.watermark===null?{}:{recovery_observation_watermark:recoveryGate.watermark})});
  return {duplicate:false,tick,executed:true,report,queue,
   next_action:next.report,mission_snapshot:snapshot,
   receipt_ref:sha(JSON.stringify(snapshot))};
@@ -523,6 +530,13 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const outDir=opt('--out')||process.env.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR||path.join(sourceRoot,'artifacts/kaidance-company-heartbeat');
   const aiwReceipt=readAiWReceipt(opt('--aiw-receipt')||process.env.SYSTEMIA_AIW_EVIDENCE_RECEIPT_FILE||'');
   const networkDevelopmentReceipt=readAiWReceipt(opt('--network-development-receipt')||process.env.SYSTEMIA_NETWORK_DEVELOPMENT_RECEIPT_FILE||'');
+  // Explicit owner-local opt-in; CI cannot consume private recovery receipts.
+  let recoveryEvidence=null;
+  if(process.env.GITHUB_ACTIONS!=='true'&&process.argv.includes('--recovery-receipt')){
+   try{recoveryEvidence=readRecoveryTransport({receiptFile:opt('--recovery-receipt'),
+    publicKeyFile:opt('--recovery-trust-key'),maxAgeMs:Number(opt('--recovery-max-age-ms'))});}
+   catch{recoveryEvidence={};}
+  }
   let globalOpportunityReceipt=null;
   try{
    const globalOut=path.join(path.dirname(path.resolve(outDir)),'kaidance-global-opportunities');
@@ -544,7 +558,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const result=runCompanyHeartbeat({outDir,proveWorlds:process.argv.includes('--prove-worlds'),
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
-    aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,
+    aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,recoveryEvidence,
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
   // The medical desk is a private SUB-LANE of the existing 300-second company
   // cycle, not a second resident service or another scheduler. CI stays inert.

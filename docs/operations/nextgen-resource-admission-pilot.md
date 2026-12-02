@@ -1,0 +1,9 @@
+# NextGen resource admission pilot
+
+Systemia is the admission authority; Kaidance's existing heartbeat is the eventual consumer. This is a read-only, manually invoked observer, not another scheduler. The pilot source matches the owner-host tested artifact byte for byte. Run `python3 systemia/compute/nextgen-resource-gate.py self-test` on any supported Python host, and `nice -n 10 timeout 30s python3 systemia/compute/nextgen-resource-gate.py report` only on the intended Windows/WSL node.
+
+Owner receipt: seven synthetic policy assertions passed. Light and standard independently eligible; heavy held on both host and guest memory reserve. No settings changed. Host and guest capacity overlap; neither guest virtual free disk nor available guest RAM is additive to the host capacity. Profiles are estimates, not measured job peaks, and eligibility is not an execution lease.
+
+Provisional reserves: Windows 3 GiB available RAM and 80 GiB free disk; WSL 2 GiB available RAM and 20 GiB free disk. Protect responsive interactive desktop, audio and media playback. Never infer GPU availability from this report.
+
+Before resident integration: define schema validation for finite nonnegative telemetry, freshness and fail-closed timeout; map actual WSL backing volume; serialize or atomically reserve capacity across admitted jobs; enforce per-job CPU/memory and time budgets and cancellation; measure workload peaks and interactive responsiveness; add missing/invalid telemetry, concurrency, and stale sample tests; publish only safe aggregate health and blocker codes through the existing heartbeat. Never use independent profile eligibility as authorization to launch all profiles concurrently. No additional scheduler, no production deployment, no host configuration changes. This source-only review does not unblock combined release #2704, application-semantic recovery or off-device restore. See continuity #1935.
