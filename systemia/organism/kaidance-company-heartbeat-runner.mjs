@@ -12,6 +12,7 @@ import {researchCycle} from '../evermaps/cemetery/research-cycle.mjs';
 import {classifyNext} from '../evermaps/cemetery/source-classification.mjs';
 import {writeKaidanceNextAction} from './kaidance-next-action.mjs';
 import {reconcileRecoveryObservation} from './recovery-observation-watermark.mjs';
+import {readRecoveryTransport} from './recovery-receipt-transport.mjs';
 import {runGlobalOpportunityScout} from './kaidance-global-opportunity-scout.mjs';
 import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mjs';
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
@@ -529,6 +530,13 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const outDir=opt('--out')||process.env.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR||path.join(sourceRoot,'artifacts/kaidance-company-heartbeat');
   const aiwReceipt=readAiWReceipt(opt('--aiw-receipt')||process.env.SYSTEMIA_AIW_EVIDENCE_RECEIPT_FILE||'');
   const networkDevelopmentReceipt=readAiWReceipt(opt('--network-development-receipt')||process.env.SYSTEMIA_NETWORK_DEVELOPMENT_RECEIPT_FILE||'');
+  // Explicit owner-local opt-in; CI cannot consume private recovery receipts.
+  let recoveryEvidence=null;
+  if(process.env.GITHUB_ACTIONS!=='true'&&process.argv.includes('--recovery-receipt')){
+   try{recoveryEvidence=readRecoveryTransport({receiptFile:opt('--recovery-receipt'),
+    publicKeyFile:opt('--recovery-trust-key'),maxAgeMs:Number(opt('--recovery-max-age-ms'))});}
+   catch{recoveryEvidence={};}
+  }
   let globalOpportunityReceipt=null;
   try{
    const globalOut=path.join(path.dirname(path.resolve(outDir)),'kaidance-global-opportunities');
@@ -550,7 +558,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const result=runCompanyHeartbeat({outDir,proveWorlds:process.argv.includes('--prove-worlds'),
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
-    aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,
+    aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,recoveryEvidence,
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
   // The medical desk is a private SUB-LANE of the existing 300-second company
   // cycle, not a second resident service or another scheduler. CI stays inert.
