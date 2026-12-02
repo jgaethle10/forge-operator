@@ -123,11 +123,14 @@ function privateJson(file,datum){
 export async function runWorldRadioDevelopment({
  root=ROOT,outDir,now=new Date(),token=process.env.GITHUB_TOKEN||'',fetcher=fetch
 }={}){
- if(typeof outDir!=='string'||!path.isAbsolute(outDir))
-  throw Error('world_radio_absolute_output_required');
+ if(typeof outDir!=='string'||!outDir.trim())throw Error('world_radio_output_required');
+ const out=path.resolve(outDir),source=path.resolve(root);
+ const artifacts=path.join(source,'artifacts')+path.sep;
+ if((out===source||out.startsWith(source+path.sep))&&!out.startsWith(artifacts))
+  throw Error('world_radio_output_must_not_mutate_source_tree');
  const config=trustedConfig(JSON.parse(fs.readFileSync(path.join(root,
   'registry/kaidance-world-radio-development.v1.json'),'utf8')));
- const file=path.join(outDir,'state.json');
+ const file=path.join(out,'state.json');
  let previous=null;
  if(fs.existsSync(file)){
   const st=fs.lstatSync(file);
@@ -148,8 +151,8 @@ export async function runWorldRadioDevelopment({
   }catch{pr=null;workflows=null;}
  }
  const {report,state}=planWorldRadioDevelopment({config,pr,workflows,previous,now});
- privateJson(path.join(outDir,'latest.json'),report);
- privateJson(path.join(outDir,'mission-snapshot.json'),{
+ privateJson(path.join(out,'latest.json'),report);
+ privateJson(path.join(out,'mission-snapshot.json'),{
   schema:'evercraft.kaidance.mission-snapshot.v1',
   observed_at:report.observed_at,snapshot_ref:report.decision_ref,
   counts:{scanned:report.head_sha?1:0,changed:report.newly_seen,admitted:0,
