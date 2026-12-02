@@ -92,14 +92,19 @@ class ReleaseReadbackTest(unittest.TestCase):
         outputs = {}
         for n in range(11):
             fname = f"V16_synthetic_{n}.wav"
-            outputs[fname] = "a" * 64
-            (base / fname).write_bytes(b"synthetic")
+            outputs[fname] = hashlib.sha256(b"synthetic").hexdigest()
+            wav = base / fname
+            wav.write_bytes(b"synthetic")
+            os.chmod(wav, 0o600)
         pins = self.repo / "systemia/media-studio/nextgen-music-v16-source-pins.json"
         pins.write_text(json.dumps({"qa_receipt_sha256": hashlib.sha256(qa.read_bytes()).hexdigest(),
                                     "output_sha256": outputs}))
         valid = readback.music_assets(self.repo, self.home)
         self.assertTrue(valid["qa_hash_matches"])
         self.assertTrue(valid["audio_staging_present"])
+        self.assertEqual(valid["audio_sha256_verified"], 11)
+        (base / "V16_synthetic_2.wav").write_bytes(b"tampered")
+        self.assertEqual(readback.music_assets(self.repo, self.home)["audio_sha256_verified"], 10)
         os.chmod(qa, 0o644)
         self.assertFalse(readback.music_assets(self.repo, self.home)["qa_private"])
 
