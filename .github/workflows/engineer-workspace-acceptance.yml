@@ -1,0 +1,145 @@
+name: Engineer immersive workspace acceptance
+on:
+  pull_request:
+    paths:
+      - 'public/apps/evercraft-academy/**'
+      - 'tests/evercraft-academy-workspace.test.mjs'
+      - 'systemia/mcp/fabric-local-runtime.mjs'
+      - '.github/workflows/engineer-workspace-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  workspace-browser-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Workspace state regressions
+        run: node --test tests/evercraft-academy-workspace.test.mjs
+      - name: Install isolated browsers
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.58.2
+          npx playwright install --with-deps chromium webkit
+      - name: Exercise immersive workspace through owned Fabric
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {mkdir,readFile,writeFile} from 'node:fs/promises';
+          import {chromium,webkit} from 'playwright';
+          import {startFabricLocalRuntime} from './systemia/mcp/fabric-local-runtime.mjs';
+          const out='artifacts/academy-workspace';
+          await mkdir(out,{recursive:true});
+          const server=await startFabricLocalRuntime({host:'127.0.0.1',port:0,catalog:[],faieSurfaceEnabled:false});
+          const receipts=[];
+          try {
+            for (const [name,engine,viewport] of [
+              ['desktop',chromium,{width:1440,height:900}],
+              ['phone',webkit,{width:390,height:844}],
+              ['narrow',webkit,{width:320,height:720}]
+            ]) {
+              const browser=await engine.launch({headless:true});
+              try {
+                const context=await browser.newContext({viewport,acceptDownloads:true,isMobile:name!=='desktop',hasTouch:name!=='desktop',reducedMotion:'reduce'});
+                const outside=[],errors=[];
+                await context.route('**/*',route=>{
+                  const u=new URL(route.request().url());
+                  if(u.origin===server.url||['about:','data:','blob:'].includes(u.protocol))return route.continue();
+                  outside.push(u.origin);return route.abort();
+                });
+                const page=await context.newPage();
+                page.on('pageerror',error=>errors.push(error.message));
+                page.on('dialog',dialog=>dialog.accept());
+                const l=id=>page.locator('#'+id);
+                const open=async id=>{
+                  const detail=l(id);
+                  if(!(await detail.evaluate(e=>e.open)))await detail.locator('summary').first().click();
+                };
+                const overflow=async()=>assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');
+                const response=await page.goto(server.url+'/engineer/');
+                assert.equal(response.status(),200);
+                await page.locator('.world-picker summary').click();
+                const themes=l('world-options').locator('button');
+                assert.equal(await themes.count(),8);
+                for (const [i,key] of ['focus','glacier','arena','studio','sanctuary','lodge','orbit','workshop'].entries()) {
+                  await themes.nth(i).click();
+                  assert.equal(await page.locator('html').getAttribute('data-world'),key);
+                  assert.equal(await themes.nth(i).getAttribute('aria-pressed'),'true');
+                  assert.equal(await l('world-options').locator('[aria-pressed="true"]').count(),1);
+                  await overflow();
+                  if(name==='desktop')await page.screenshot({path:out+'/world-'+key+'.png'});
+                }
+                await l('world-quality').selectOption('light');
+                assert.equal(await page.locator('html').getAttribute('data-quality'),'light');
+                await page.reload();
+                assert.equal(await page.locator('html').getAttribute('data-world'),'workshop');
+                assert.equal(await page.locator('html').getAttribute('data-quality'),'light');
+                await l('devices').locator('button').nth(name==='desktop'?2:0).click();
+                await open('ai-workstation');
+                await l('ai-plan').click();
+                assert.match(await l('ai-title').textContent(),name==='desktop'?/hardware details/:/Start in your browser/);
+                if(name==='desktop')assert.match(await l('ai-command').textContent(),/Get-CimInstance/);
+                await page.locator('#ai-workstation details summary').click();
+                await l('ai-provider').selectOption('chatgpt');
+                assert.match(await l('ai-note').textContent(),/does not automatically/);
+                await page.reload();
+                await open('ai-workstation');
+                assert.equal(await l('ai-provider').inputValue(),'chatgpt');
+                await open('research-workspace');
+                assert.equal(await l('research-freeze').isDisabled(),true);
+                await l('research-question').fill('Does the fictional fixture pass?');
+                await l('research-hypothesis').fill('The fixture passes');
+                await l('research-method').fill('Compare fixed baseline and candidate');
+                await l('research-freeze').click();
+                assert.equal(await l('research-question').isDisabled(),true);
+                await page.reload();
+                await open('research-workspace');
+                assert.equal(await l('research-question').isDisabled(),true);
+                assert.equal(await l('research-question').inputValue(),'Does the fictional fixture pass?');
+                await l('research-result').fill('Execution failed');
+                await l('research-outcome').selectOption('failed');
+                await l('research-next').fill('Check the input');
+                assert.equal(await l('research-record').isDisabled(),true);
+                await l('research-evidence').fill('fictional-run-001');
+                await l('research-record').click();
+                assert.match(await l('research-history').textContent(),/failed/);
+                assert.equal(await l('research-question').inputValue(),'Check the input');
+                const [download]=await Promise.all([page.waitForEvent('download'),l('research-export').click()]);
+                const notebook=JSON.parse(await readFile(await download.path(),'utf8'));
+                assert.equal(notebook.history[0].outcome,'failed');
+                assert.equal(notebook.history[0].verification,'self_reported_not_independently_verified');
+                assert.equal(notebook.authority.dispatch,false);
+                assert.equal(notebook.authority.verified,false);
+                await overflow();
+                await page.screenshot({path:out+'/'+name+'-research.png',fullPage:true});
+                await l('topics').getByRole('button',{name:'Sports & performance'}).click();
+                assert.match(await l('mission').textContent(),/sports analytics/);
+                await l('observed').fill('A fictional metric');
+                await l('change-topic').click();
+                await l('topics').getByRole('button',{name:'Music & sound'}).click();
+                assert.match(await l('mission').textContent(),/musical engineering/);
+                await l('forget').click();
+                assert.equal(await l('start').isVisible(),true);
+                const state=await page.evaluate(()=>({research:localStorage.getItem('evercraft.builder.research.v1'),ai:localStorage.getItem('evercraft.builder.ai-setup.v1')}));
+                assert.deepEqual(state,{research:null,ai:null});
+                assert.deepEqual(errors,[]);
+                assert.deepEqual(outside,[]);
+                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
+              } finally { await browser.close(); }
+            }
+          } finally {
+            await writeFile(out+'/receipt.json',JSON.stringify(receipts,null,2));
+            await server.close();
+          }
+          JS
+      - name: Preserve workspace evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engineer-workspace-browser
+          path: artifacts/academy-workspace
+          if-no-files-found: warn
+          retention-days: 14
