@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import { buildPaymentRoute, assertEvercraftPaymentRoute } from '../payments/payment-routing.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -126,4 +127,30 @@ test('Lineage founding pilot routes through Evercraft Payments rather than a dir
     checkout_state: 'held_pending_verified_evercraft_payment_order_path',
     paid_state_requires_authoritative_verification: true,
   });
+});
+
+test('Lineage public canary jq filter treats authority text as a separate boolean clause', async () => {
+  const workflow = await read('.github/workflows/lineage-public-fabric-canary.yml');
+  const match = workflow.match(/printf '%s' "\\$capability" \\| jq -e --arg url "\\$page_url" '\\n([\\s\\S]*?)\\n          ' >\\/dev\\/null/);
+  assert.ok(match, 'external Lineage capability gate must stay present');
+
+  const capability = JSON.parse(await read('public/chum/capabilities/lineage-founding-pilot-v1/capability.json'));
+  const check = (data) => spawnSync('jq', ['-e', '--arg', 'url', capability.public_url, match[1]], {
+    input: JSON.stringify(data), encoding: 'utf8', timeout: 10000
+  });
+  const expected = check(capability);
+  assert.equal(expected.status, 0, 'valid founding-pilot metadata must pass: ' + expected.stderr);
+
+  const wrongPrice = check({
+    ...capability, entry_paid_offer: { ...capability.entry_paid_offer, price_usd: 501 }
+  });
+  assert.notEqual(wrongPrice.status, 0, 'wrong offer price cannot pass the external gate');
+
+  const wrongAuthority = check({
+    ...capability, authority_rule: 'Checkout creates an automatic payment obligation.'
+  });
+  assert.notEqual(wrongAuthority.status, 0, 'missing payment-proof disclaimer cannot pass');
+
+  const missingAuthority = check({ ...capability, authority_rule: null });
+  assert.notEqual(missingAuthority.status, 0, 'missing authority metadata must fail closed');
 });
