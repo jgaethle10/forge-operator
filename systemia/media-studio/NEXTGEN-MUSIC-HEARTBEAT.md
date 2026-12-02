@@ -58,6 +58,42 @@ untracked files; it cannot assert the actual NextGen sources have passed.
 Production deployment and the existing Systemia Core private environment
 remain unchanged until separately reviewed and authorized.
 
+## Verified owner-host source integration, December 2, 2026
+
+The earlier example `--base-pin 1664fd...` describes a historical owner-host
+revision. The owner later advanced recovery to
+`40237968df3141e12559fe61374a8d8a524b002e`, a clean 35-service
+committed baseline. Re-running staging against the historical SHA would
+correctly halt.
+
+The owner executed the reviewed local stage **twice**, each time from that
+same exact clean 35-service baseline plus music source commit
+`7ba4c1fe7fc2b5c77d55415d8da023f9726f975d`:
+
+- `music-one-body-integration.4hZVdUTh/repo`
+- `music-one-body-integration.4g8ho5lo/repo`
+
+Both readbacks: **35 recovered + 1 optional music = 36 staged services**;
+music safety tests 16/16 PASS; company heartbeat continuity tests 11/11 PASS.
+Both reported zero source changes, zero live-service restarts, zero new
+schedulers, zero production deployments, and **heartbeat transport unverified**.
+V16 source WAV custody was verified earlier (11/11) and is staged privately.
+
+These are legitimate NextGen *source integration* receipts, not acceptance of
+a live release. The last observed running local organism still used
+`12a70de4a149a33ab67169fa4fec2c3f80f87067` and 25 services, with
+neither company nor music heartbeat registered. A previously reported
+`TRACKED_UNCOMMITTED_CHANGES_INCLUDED=TRUE` on zero dirty paths was a
+misleading unconditional diagnostic flag, corrected in the staging script
+after these successful runs. The integrated files do not need to be re-staged
+solely to correct that label.
+
+**Next approval gate:** establish the currently running and approved One Body
+release identity, reconcile other active branches/work, prove a fresh canonical
+private company receipt on the intended node, and then admit the optional music
+child via the existing private supervisor release path. Do not promote either
+staging checkout directly to the live organism.
+
 ## Existing resident supervisor admission (only after live readbacks)
 
 The approved existing private Fabric/Wing Courier must supply an authentic company heartbeat latest.json to NextGen if that authority is remote. Alternatively, the music worker may read the authoritative private receipt locally if it is actually produced by the admitted NextGen supervisor. This **transport is not established by the draft code**. Do not generate a second company pulse on NextGen to fake it.
