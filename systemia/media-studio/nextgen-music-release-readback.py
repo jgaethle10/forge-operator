@@ -166,7 +166,7 @@ def music_assets(candidate, home):
             if isinstance(outputs, dict) and len(outputs) == 11:
                 for name, expected_sha in outputs.items():
                     # Pin filenames strictly to this private source directory.
-                    if not isinstance(name, str) or not re.fullmatch(r"V16_[A-Za-z0-9_.-]+\\.wav", name):
+                    if not isinstance(name, str) or not re.fullmatch(r"V16_[A-Za-z0-9_.-]+\.wav", name):
                         continue
                     if not isinstance(expected_sha, str) or not re.fullmatch(r"[0-9a-f]{64}", expected_sha):
                         continue
