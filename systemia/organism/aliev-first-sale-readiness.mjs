@@ -52,7 +52,8 @@ export function assessAliEvFirstSale({machineCatalog={},buyerDoors={},humanHando
 
  // Read-only CLI: `node systemia/organism/aliev-first-sale-readiness.mjs`
  // No Stripe access, mail, publication, payment link creation, or side effects.
-if(process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href){
+if(process.argv[1] && (await import('node:url')).fileURLToPath(import.meta.url) ===
+   (await import('node:path')).resolve(process.argv[1])){
   const fs=await import('node:fs');
   const path=await import('node:path');
   const read=(relative)=>JSON.parse(fs.readFileSync(path.resolve(relative),'utf8'));
