@@ -1,0 +1,9 @@
+{
+  "scope": "pure game logic only; no browser, SDK, device, or Reddit test",
+  "days": 730,
+  "range": "2026-12-03 through 2028-12-01 UTC",
+  "minFeasiblePlans": 1,
+  "maxFeasiblePlans": 53,
+  "deterministic": true,
+  "invalidDuplicateAndOutOfRangeRejected": true
+}
