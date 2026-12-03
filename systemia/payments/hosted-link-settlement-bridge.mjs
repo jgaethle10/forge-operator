@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {listHeartbeatOffers} from './kaidance-offer-links.mjs';
 
 const id=(v,prefix)=>typeof v==='string'&&v.startsWith(prefix)&&/^[A-Za-z0-9_]+$/.test(v);
 const ref=(v)=>typeof v==='string'?v:(v&&typeof v==='object'?v.id:null);
@@ -135,8 +136,32 @@ export function openHostedSettlementJournal(file){
  * Requires operator-approved Stripe account ID, not merchant display name.
  * Defaults to dry-run and returns no buyer PII.
  */
-export async function reconcileHostedLinks({
-  provider,approvedAccountId,offers,journal=null,commit=false,maxPagesPerLink=10
+export async function reconcileHostedLinks(options={}){
+  if(!Array.isArray(options.offers)||options.offers.length!==7)throw Error('seven_exact_hosted_offers_required');
+  return reconcileExactLinks(options);
+}
+
+// Only the two registered Evercraft LLC short-cycle offers. The legacy
+// seven-link importer stays separate; this lane cannot write its journal.
+export async function reconcileShortCycleHostedLinks({provider,approvedAccountId,bindings}={}){
+  const merchant=bindings?.merchant_accounts?.['evercraft-llc'];
+  if(!merchant||merchant.stripe_account_id!==approvedAccountId||merchant.livemode!==true)
+    throw Error('short_cycle_exact_merchant_required');
+  const wanted=new Map([
+    ['systemia.website_audit_quick_win_49.v1',4900],
+    ['evercraft.commercial.founding-30s.50.v1',5000]
+  ]);
+  const rows=listHeartbeatOffers(bindings).filter(x=>wanted.has(x.offer_key));
+  if(rows.length!==2||rows.some(x=>x.merchant!=='evercraft-llc'||x.amount_cents!==wanted.get(x.offer_key)||x.mode!=='payment'||x.scope_confirmation_required!==true)||
+     new Set(rows.map(x=>x.payment_link_id)).size!==2||new Set(rows.map(x=>x.price_id)).size!==2)
+    throw Error('short_cycle_exact_offer_binding_required');
+  const offers=rows.map(x=>({key:x.offer_key,payment_link_id:x.payment_link_id,stripe_price_id:x.price_id,stripe_product_id:x.product_id,amount_cents:x.amount_cents}));
+  const report=await reconcileExactLinks({provider,approvedAccountId,offers,maxPagesPerLink:1,pageSize:20,strictReversalState:true});
+  return {...report,scope:'evercraft_llc_two_short_cycle_links',review_only:true,tax_contract_verified:false,
+    checkout_readiness_verified:false,scope_and_capacity_approved:false,receipt_write_authorized:false,fulfillment_authorized:false};
+}
+async function reconcileExactLinks({
+  provider,approvedAccountId,offers,journal=null,commit=false,maxPagesPerLink=10,pageSize=100,strictReversalState=false
 }={}){
   if(!provider||typeof provider.getAccount!=='function'||
     typeof provider.listCheckoutSessions!=='function'||
@@ -146,7 +171,6 @@ export async function reconcileHostedLinks({
     typeof provider.retrieveCharge!=='function')throw Error('authenticated_raven_read_adapter_required');
   if(!id(approvedAccountId,'acct_'))throw Error('exact_approved_stripe_account_required');
   if(commit && !journal)throw Error('private_journal_required_for_commit');
-  if(!Array.isArray(offers)||offers.length!==7)throw Error('seven_exact_hosted_offers_required');
   if(!Number.isInteger(maxPagesPerLink)||maxPagesPerLink<1||maxPagesPerLink>100)
     throw Error('max_pages_out_of_bounds');
   const account=await provider.getAccount();
@@ -158,10 +182,10 @@ export async function reconcileHostedLinks({
     incomplete_links:[],per_offer:[]};
   for(const offer of offers){
     let cursor=null,hasMore=false,pages=0,seen=new Set();
-    const stats={offer_key:offer.key,paid_pending_review:0,reversal_review_hold:0,held:0,receipts_written:0};
+    const stats={offer_key:offer.key,sessions_reviewed:0,open_unpaid:0,expired_unpaid:0,other_unpaid_or_unverified:0,paid_pending_review:0,reversal_review_hold:0,held:0,receipts_written:0};
     do{
-      const list=await provider.listCheckoutSessions({paymentLinkId:offer.payment_link_id,startingAfter:cursor,limit:100});
-      if(!list||!Array.isArray(list.data)||typeof list.has_more!=='boolean'||list.data.length>100)
+      const list=await provider.listCheckoutSessions({paymentLinkId:offer.payment_link_id,startingAfter:cursor,limit:pageSize});
+      if(!list||!Array.isArray(list.data)||typeof list.has_more!=='boolean'||list.data.length>pageSize)
         throw Error('stripe_session_page_invalid');
       pages++;hasMore=list.has_more;
       for(const row of list.data){
@@ -170,10 +194,14 @@ export async function reconcileHostedLinks({
         const session=await provider.retrieveCheckoutSession(row.id);
         // Even the list filter is untrusted until a fresh exact session refetch.
         if(session?.id!==row.id)throw Error('stripe_session_refetch_mismatch');
+        stats.sessions_reviewed++;
         if(ref(session.payment_link)!==offer.payment_link_id){
           stats.held++;report.unverified++;continue;
         }
         if(session.status!=='complete'||session.payment_status!=='paid'){
+          if(session.livemode===true&&session.payment_status==='unpaid'&&session.status==='open')stats.open_unpaid++;
+          else if(session.livemode===true&&session.payment_status==='unpaid'&&session.status==='expired')stats.expired_unpaid++;
+          else stats.other_unpaid_or_unverified++;
           stats.held++;report.unverified++;continue;
         }
         const lines=await provider.listSessionLineItems(session.id);
@@ -181,6 +209,7 @@ export async function reconcileHostedLinks({
         const intent=id(piId,'pi_')?await provider.retrievePaymentIntent(piId):null;
         const chargeId=ref(intent?.latest_charge);
         const charge=id(chargeId,'ch_')?await provider.retrieveCharge(chargeId):null;
+        if(strictReversalState&&(typeof charge?.refunded!=='boolean'||typeof charge?.disputed!=='boolean')){stats.held++;report.unverified++;continue;}
         const inspected=evaluateHostedSettlement({accountId:account.id,approvedAccountId,offer,
           session,lineItems:lines,intent,charge});
         if(inspected.state==='held'){

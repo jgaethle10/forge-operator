@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
- readHostedOfferRegistry,evaluateHostedSettlement,openHostedSettlementJournal,reconcileHostedLinks
+ readHostedOfferRegistry,evaluateHostedSettlement,openHostedSettlementJournal,reconcileHostedLinks,reconcileShortCycleHostedLinks
 } from '../systemia/payments/hosted-link-settlement-bridge.mjs';
 const offers=readHostedOfferRegistry();
 const accountId='acct_livemerchantABC123';
@@ -206,4 +206,33 @@ test('all seven independent real-SKU fixtures reconcile exactly once and never c
    assert.equal(ledger.split('\n').filter(Boolean).length,7);
    assert.equal(ledger.includes('customer_email'),false);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+const shortBindings=JSON.parse(fs.readFileSync(new URL('../registry/kaidance-payment-offer-bindings.v1.json',import.meta.url),'utf8'));
+const shortAccount=shortBindings.merchant_accounts['evercraft-llc'].stripe_account_id;
+test('short-cycle lane scans only exact LLC offers; open and expired sessions are not sales',async()=>{
+ const rows=shortBindings.offers;
+ const calls=[];
+ const map=new Map(rows.map((o,i)=>['cs_live_short'+i,{id:'cs_live_short'+i,payment_link:o.payment_link_id,status:i?'expired':'open',payment_status:'unpaid',livemode:true}]));
+ const provider={getAccount:async()=>({id:shortAccount}),
+ listCheckoutSessions:async({paymentLinkId,limit})=>{calls.push(paymentLinkId);assert.equal(limit,20);return {data:[...map.values()].filter(x=>x.payment_link===paymentLinkId),has_more:false};},
+ retrieveCheckoutSession:async id=>map.get(id),listSessionLineItems:async()=>{throw Error('unpaid read forbidden');},
+ retrievePaymentIntent:async()=>{throw Error('unpaid read forbidden');},retrieveCharge:async()=>{throw Error('unpaid read forbidden');}};
+ const result=await reconcileShortCycleHostedLinks({provider,approvedAccountId:shortAccount,bindings:shortBindings,commit:true,journal:{record(){throw Error('must never write')}}});
+ assert.deepEqual(calls,rows.map(x=>x.payment_link_id));assert.equal(result.verified_paid,0);assert.equal(result.unverified,2);
+ assert.equal(result.per_offer.reduce((n,x)=>n+x.open_unpaid,0),1);assert.equal(result.per_offer.reduce((n,x)=>n+x.expired_unpaid,0),1);
+ assert.equal(result.receipts_written,0);assert.equal(result.receipt_write_authorized,false);assert.equal(result.tax_contract_verified,false);
+ assert.equal(result.exhaustive,true);
+ await assert.rejects(()=>reconcileShortCycleHostedLinks({provider,approvedAccountId:accountId,bindings:shortBindings}),/short_cycle_exact_merchant_required/);
+ const changed=structuredClone(shortBindings);changed.offers[0].amount_cents++;
+ await assert.rejects(()=>reconcileShortCycleHostedLinks({provider,approvedAccountId:shortAccount,bindings:changed}),/short_cycle_exact_offer_binding_required/);
+});
+test('short-cycle paid candidate requires exact charge and explicit reversal state, no release',async()=>{
+ const o=shortBindings.offers[0],exact={key:o.offer_key,payment_link_id:o.payment_link_id,stripe_price_id:o.price_id,stripe_product_id:o.product_id,amount_cents:o.amount_cents};
+ const data=sample(exact);const provider={...fakeProvider(data),getAccount:async()=>({id:shortAccount}),listCheckoutSessions:async({paymentLinkId})=>({data:paymentLinkId===o.payment_link_id?[{id:sessionId}]:[],has_more:false})};
+ const first=await reconcileShortCycleHostedLinks({provider,approvedAccountId:shortAccount,bindings:shortBindings});
+ assert.equal(first.verified_paid,1);assert.equal(first.fulfillment_authorized,false);assert.equal(first.receipts_written,0);
+ delete data.charge.disputed;
+ const held=await reconcileShortCycleHostedLinks({provider,approvedAccountId:shortAccount,bindings:shortBindings});
+ assert.equal(held.verified_paid,0);
 });
