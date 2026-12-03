@@ -119,6 +119,19 @@ jobs:
                 const calculation=JSON.parse(await l('compare-output').textContent());
                 assert.equal(calculation.summary.mean_paired_difference,1);
                 assert.equal(calculation.summary.pairs,4);
+                assert.equal(await l('compare-chart').isVisible(),true);
+                await l('compare-pair').fill('2');
+                assert.match(await l('compare-pair-values').textContent(),/baseline 12, candidate 10, difference -2/);
+                await l('compare-view').selectOption('difference');
+                assert.equal(await l('compare-line-a').getAttribute('visibility'),'hidden');
+                assert.equal(await l('compare-zero').getAttribute('visibility'),'visible');
+                await overflow();
+                await page.screenshot({path:out+'/'+name+'-comparison.png',fullPage:true});
+                const [comparisonDownload]=await Promise.all([page.waitForEvent('download'),l('compare-export').click()]);
+                const comparisonFile=JSON.parse(await readFile(await comparisonDownload.path(),'utf8'));
+                assert.deepEqual(comparisonFile.comparison,calculation);
+                assert.equal(comparisonFile.authority.verified,false);
+                assert.equal(comparisonFile.experiment_id,1);
                 await l('compare-use').click();
                 assert.equal(JSON.parse(await l('research-result').inputValue()).summary.decreased,1);
                 assert.equal(await l('research-record').isDisabled(),true);
@@ -172,7 +185,7 @@ jobs:
                 assert.equal(await page.evaluate(()=>localStorage.getItem('evercraft.builder.research.v1')),null);
                 assert.deepEqual(errors,[]);
                 assert.deepEqual(outside,[]);
-                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,reviewed_ai_proposal:true,local_paired_comparison:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
+                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,reviewed_ai_proposal:true,local_paired_comparison:true,interactive_comparison_chart:true,full_comparison_export:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
               } finally { await browser.close(); }
             }
           } finally {
