@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Civic Grid</title><style>
+*{box-sizing:border-box}body{margin:0;background:#102b31;color:#f6eedb;font:16px system-ui,sans-serif}main{max-width:520px;margin:auto;padding:16px}h1{letter-spacing:.08em;margin:4px 0}p{line-height:1.4}#grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}button{font:inherit;min-height:48px;cursor:pointer;border-radius:12px;border:2px solid #55757b;background:#193d44;color:#fff;padding:10px;text-align:left}button[aria-pressed=true]{background:#ffe29a;color:#102b31;border-color:#ffe29a}button:focus-visible{outline:3px solid white;outline-offset:2px}small{display:block;margin-top:6px;font-size:13px}#submit{width:100%;text-align:center;background:#f0c56e;color:#102b31;font-weight:700;margin-top:12px}#submit:disabled{opacity:.55}#result{min-height:2em}#totals{font-weight:600;line-height:1.6}.tag{color:#c3e9dd;font-size:13px}
+</style><main><div class="tag">EVERCRAFT • DAILY CIVILIZATION PUZZLE</div><h1>CIVIC GRID</h1><div id="date"></div><p>Build three projects. Stay under budget, meet the city's needs, and serve as many people as possible.</p><p id="goals"></p><div id="grid"></div><p id="totals" aria-live="polite"></p><button id="submit" disabled>Finish plan</button><p id="result" role="status"></p><p class="tag">Fictional civic planning puzzle. Not real-world engineering advice. Local prototype.</p></main><script>
+function puzzle(day){
+ let n=2166136261; for(const c of day){n=Math.imul(n^c.charCodeAt(0),16777619)>>>0;}
+ const rand=(m)=>{n=(Math.imul(n,1664525)+1013904223)>>>0;return Math.floor(n/4294967296*m)};
+ const names=['Waterworks','Solar field','Clinic','Bridge','Food gardens','Workshop','Library','Flood barrier'];
+ const cards=names.map((name,id)=>({id,name,cost:2+rand(5),power:1+rand(4),water:1+rand(4),people:3+rand(12)}));
+ const seed=[0,1,2].map((_,i)=>(i+rand(8))%8); const unique=[...new Set(seed)]; for(let i=0;unique.length<3;i++)if(!unique.includes(i))unique.push(i);
+ const sum=(key)=>unique.reduce((s,i)=>s+cards[i][key],0);
+ return {day,cards,budget:sum('cost')+1,minPower:sum('power'),minWater:sum('water')};
+}
+function evaluate(p,ids){
+ if(!Array.isArray(ids)||ids.length!==3||new Set(ids).size!==3||ids.some(i=>!Number.isInteger(i)||i<0||i>=p.cards.length))return {valid:false,reason:'Choose exactly three different projects.'};
+ const t={cost:0,power:0,water:0,people:0};for(const i of ids)for(const k of Object.keys(t))t[k]+=p.cards[i][k];
+ return {...t,valid:t.cost<=p.budget&&t.power>=p.minPower&&t.water>=p.minWater};
+}
+function solve(p){let best=-1,count=0,ids=[];for(let a=0;a<6;a++)for(let b=a+1;b<7;b++)for(let c=b+1;c<8;c++){const r=evaluate(p,[a,b,c]);if(r.valid){count++;if(r.people>best){best=r.people;ids=[a,b,c]}}}return {best,count,ids};}
+const p=puzzle(new Date().toISOString().slice(0,10)), selected=new Set();let finished=false;const el=id=>document.getElementById(id);
+el('date').textContent=p.day+' UTC';el('goals').textContent='Budget '+p.budget+' • Power ≥ '+p.minPower+' • Water ≥ '+p.minWater;
+for(const c of p.cards){const b=document.createElement('button');b.type='button';b.setAttribute('aria-pressed','false');b.textContent=c.name;const s=document.createElement('small');s.textContent='Cost '+c.cost+' | P '+c.power+' | W '+c.water+' | People '+c.people;b.append(s);b.onclick=()=>{if(finished)return;if(selected.has(c.id))selected.delete(c.id);else if(selected.size<3)selected.add(c.id);else{el('result').textContent='Remove one project first.';return;}el('result').textContent='';b.setAttribute('aria-pressed',String(selected.has(c.id)));render()};el('grid').append(b)}
+function render(){const a=[...selected].map(i=>p.cards[i]);const sum=k=>a.reduce((s,c)=>s+c[k],0);el('totals').textContent=selected.size+'/3 • Cost '+sum('cost')+'/'+p.budget+' • Power '+sum('power')+'/'+p.minPower+' • Water '+sum('water')+'/'+p.minWater+' • People '+sum('people');el('submit').disabled=finished||selected.size!==3}
+el('submit').onclick=()=>{const r=evaluate(p,[...selected]);if(!r.valid){el('result').textContent='Your city needs a different plan. Check the budget and minimums.';return;}finished=true;const s=solve(p);el('result').textContent='City served: '+r.people+' / '+s.best+' optimal. '+(r.people===s.best?'Perfect plan!':'A viable city!')+' New challenge tomorrow.';render();for(const b of el('grid').children)b.disabled=true};render();
+</script></html>
