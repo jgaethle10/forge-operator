@@ -91,8 +91,21 @@ jobs:
                 await open('research-workspace');
                 assert.equal(await l('research-freeze').isDisabled(),true);
                 await l('research-question').fill('Does the fictional fixture pass?');
-                await l('research-hypothesis').fill('The fixture passes');
-                await l('research-method').fill('Compare fixed baseline and candidate');
+                await open('research-assistant');
+                await l('research-ai-prompt').click();
+                assert.match(await l('research-ai-request').inputValue(),/fictional fixture/);
+                const proposal={question:'Does the fictional fixture pass?',hypothesis:'The fixture passes',method:'Compare fixed baseline and candidate'};
+                await l('research-ai-response').fill(JSON.stringify({...proposal,verified:true}));
+                await l('research-ai-review').click();
+                assert.match(await l('research-ai-status').textContent(),/rejected/);
+                assert.equal(await l('research-ai-apply').isVisible(),false);
+                await l('research-ai-response').fill(JSON.stringify(proposal));
+                await l('research-ai-review').click();
+                assert.equal(await l('research-ai-apply').isVisible(),true);
+                assert.equal(await l('research-hypothesis').inputValue(),'');
+                await l('research-ai-apply').click();
+                assert.equal(await l('research-hypothesis').inputValue(),proposal.hypothesis);
+                assert.equal(await l('research-method').inputValue(),proposal.method);
                 await l('research-freeze').click();
                 assert.equal(await l('research-question').isDisabled(),true);
                 await page.reload();
@@ -127,7 +140,7 @@ jobs:
                 assert.deepEqual(state,{research:null,ai:null});
                 await l('devices').locator('button').first().click();
                 await open('research-workspace');
-                await page.locator('#research-workspace details summary').click();
+                await page.locator('#research-import-file').locator('xpath=ancestor::details[1]').locator('summary').click();
                 const file=async data=>l('research-import-file').setInputFiles({name:'notebook.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
                 await file({...notebook,authority:{dispatch:true,verified:false}});
                 await l('research-import').click();
@@ -145,7 +158,7 @@ jobs:
                 assert.equal(await page.evaluate(()=>localStorage.getItem('evercraft.builder.research.v1')),null);
                 assert.deepEqual(errors,[]);
                 assert.deepEqual(outside,[]);
-                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
+                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,reviewed_ai_proposal:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
               } finally { await browser.close(); }
             }
           } finally {
