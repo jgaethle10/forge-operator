@@ -164,7 +164,10 @@ export function parseRuntimeBindings(raw){
 function readOwnerRuntimeBindings(){
  const r=spawnSync('systemctl',['--user','show','evercraft-local-organism.service',
   '-p','MainPID','--value'],{encoding:'utf8',timeout:5000,maxBuffer:16384,
-  env:{PATH:'/usr/bin:/bin:/usr/local/bin'}});
+  env:{PATH:'/usr/bin:/bin:/usr/local/bin',
+   XDG_RUNTIME_DIR:process.env.XDG_RUNTIME_DIR||'/run/user/'+process.getuid(),
+   DBUS_SESSION_BUS_ADDRESS:process.env.DBUS_SESSION_BUS_ADDRESS||'',
+   HOME:process.env.HOME||''}});
  if(r.error||r.status!==0)throw Error('HOLD_OWNER_SERVICE_NOT_READABLE');
  const pid=(r.stdout||'').trim();
  if(!/^[0-9]{1,8}$/.test(pid)||+pid<=1)throw Error('HOLD_OWNER_SERVICE_NOT_RUNNING');
