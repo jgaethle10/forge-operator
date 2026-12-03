@@ -38,3 +38,13 @@ test('bounded original verification preserves unprocessed coverage',async()=>{
  assert.equal(r.original_source_checks.attempted,1);assert.equal(r.original_source_checks.unprocessed,1);
  assert.equal(r.coverage_complete,false);assert.equal(r.rows[0].prospect_key,'hn:12346');
 });
+
+import {planCommercialAcquisition} from '../saban/commercial-acquisition-review.mjs';
+test('actual original-source producer receipt is accepted by existing commercial allocator',async()=>{
+ const receipt=await scoutAskDemand({...context,fetchFn:async u=>new Response(JSON.stringify(u.origin==='https://hn.algolia.com'?{hits:[hit]}:original))});
+ const r=planCommercialAcquisition({receipts:{short_cycle:receipt},now});
+ assert.equal(r.lanes.find(x=>x.key==='short_cycle_requests').state,'bounded_observation');
+ assert.equal(r.lanes.find(x=>x.key==='short_cycle_requests').scope_matches,1);
+ assert.deepEqual(r.recommendations.slice(0,2).map(x=>x.lane),['findmypart_direct','short_cycle_requests']);
+ assert.equal(r.execution_authorized,false);
+});
