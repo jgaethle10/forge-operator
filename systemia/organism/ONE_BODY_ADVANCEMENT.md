@@ -26,7 +26,7 @@ Consumers are declared review recipients, not independently inferred dependencie
 - `reconciliation_required`: at least one unresolved path has independent changes or a deletion requiring review. Do not choose ours/theirs wholesale.
 - `exact_delta_present`: every changed path matches the advancement head exactly. This is **not** runtime or consumer adoption proof; later legitimate changes require semantic review, not rollback.
 
-The existing Sentinel finding, delta, repair queue and mission snapshot provide durable deduplication for unresolved contributions. Each declared consumer gets a review next action in the inventory; consumer acknowledgment remains false until downstream receipt integration exists. The report explicitly leaves portfolio coverage incomplete.
+The existing Sentinel finding, delta, repair queue and mission snapshot provide durable deduplication for unresolved contributions. Exact source inclusion reduces the finding to medium severity; it remains open for live release and consumer receipt verification rather than silently resolving. Each declared consumer gets a review next action in the inventory; consumer acknowledgment remains false until downstream receipt integration exists. The report explicitly leaves portfolio coverage incomplete.
 
 ## Owner convergence
 
