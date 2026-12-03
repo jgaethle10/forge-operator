@@ -1,5 +1,7 @@
 // One Body advancement feedback: compare immutable Git trees, not release claims.
 // No fetch, merge, checkout, process restart, grant, or dispatch.
+import fs from 'node:fs';
+import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {makeFinding} from './portfolio-sentinel.mjs';
@@ -63,4 +65,39 @@ export function advancementFindings(review){
   evidence_refs:['git:'+review.base,'git:'+review.head,'git:'+review.installed_revision],
   repair_mode:'human_review',human_gate_required:true,
   metadata:{event_key:review.event_key,consumers:review.consumers.map(x=>x.lane),source_status:review.status}})];
+}
+
+const hold=(subject,reason)=>makeFinding({code:'one_body_advancement_review_held',severity:'high',subject,
+ detail:reason,repair_mode:'human_review',human_gate_required:true});
+// The manifest is an owner export of reviewed contribution identities, not a new
+// ledger or authorization. The existing Sentinel owns persistence/deduplication.
+export function inspectAdvancementInput({root,outDir}={}){
+ const file=path.join(outDir,'advancement-review-input.json');
+ let fd;
+ try{fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW)}
+ catch(e){return e.code==='ENOENT'?{status:'not_configured',reviews:[],findings:[],coverage_complete:false}:
+  {status:'held',reviews:[],findings:[hold('advancement-input','Owner review input unavailable or unsafe.')],coverage_complete:false}}
+ try{
+  const s=fs.fstatSync(fd);
+  if(!s.isFile()||s.size>65536||(s.mode&0o077)||
+     (typeof process.getuid==='function'&&s.uid!==process.getuid()))throw Error('input_invalid');
+  const raw=fs.readFileSync(fd);
+  if(raw.length!==s.size)throw Error('input_changed');
+  const input=JSON.parse(raw);
+  if(input.schema!=='evercraft.one-body.advancement-review-input.v1'||
+     !Array.isArray(input.contributions)||!input.contributions.length||input.contributions.length>12||
+     new Set(input.contributions.map(x=>x.key)).size!==input.contributions.length||
+     !input.contributions.every(x=>KEY.test(x?.key||'')))throw Error('input_invalid');
+  const installedRevision=git(root,['rev-parse','HEAD']).trim();
+  if(git(root,['status','--porcelain','--untracked-files=no']).trim())
+   return {status:'held',reviews:[],findings:[hold('advancement-input','Checkout has tracked modifications; exact source review held.')],coverage_complete:false};
+  const reviews=[],findings=[];
+  for(const contribution of input.contributions){
+   try{const review=reviewAdvancement({root,installedRevision,contribution});
+       reviews.push(review);findings.push(...advancementFindings(review))}
+   catch{findings.push(hold(contribution.key,'Exact reviewed refs or bounded Git ancestry unavailable; preserve contribution and fetch on an isolated review checkout.'))}
+  }
+  return {status:findings.length?'attention_required':'source_delta_present',reviews,findings,coverage_complete:false};
+ }catch{return {status:'held',reviews:[],findings:[hold('advancement-input','Owner review input or checkout could not be validated.')],coverage_complete:false}}
+ finally{fs.closeSync(fd)}
 }
