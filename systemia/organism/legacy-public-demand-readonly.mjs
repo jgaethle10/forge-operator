@@ -1,0 +1,157 @@
+#!/usr/bin/env node
+// Private read-only continuity audit for removed kaidance-public-demand-documents.
+// Reconstructs old job identities solely to assess retained private receipts.
+// NO browser, network, CRM, outreach, service management, or file writes.
+import fs from 'node:fs';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+
+const sha=b=>createHash('sha256').update(b).digest('hex');
+const HEX=/^[0-9a-f]{64}$/;
+const SOURCE_ORIGINS=new Set(['https://www.susta.org','https://www.yvl.org']);
+const FLAGS=['qualified','contact_authorized','execution_authorized','send_performed'];
+const schema='evercraft.public-demand.legacy-continuity-readonly.v1';
+
+function privateDirectory(dir,allowAbsent=false){
+ let st;
+ try{st=fs.lstatSync(dir)}catch(e){
+  if(allowAbsent&&e?.code==='ENOENT')return false;
+  throw Error('HOLD_PRIVATE_DIRECTORY_UNAVAILABLE');
+ }
+ if(!st.isDirectory()||st.isSymbolicLink()||st.uid!==process.getuid()||(st.mode&0o077))
+  throw Error('HOLD_UNSAFE_PRIVATE_DIRECTORY');
+ return true;
+}
+function readBounded(file,maxBytes=2000000){
+ let fd;
+ try{
+  fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|
+    (fs.constants.O_NONBLOCK||0));
+  const st=fs.fstatSync(fd);
+  if(!st.isFile()||st.uid!==process.getuid()||(st.mode&0o077)||st.size>maxBytes)
+   throw Error('HOLD_UNSAFE_PRIVATE_FILE');
+  return fs.readFileSync(fd);
+ }catch(e){
+  if(e?.message==='HOLD_UNSAFE_PRIVATE_FILE')throw e;
+  throw Error('HOLD_PRIVATE_FILE_UNAVAILABLE');
+ }finally{if(fd!==undefined)fs.closeSync(fd)}
+}
+function parse(raw){try{return JSON.parse(raw)}catch{throw Error('HOLD_INVALID_PRIVATE_JSON')}}
+function secureUrl(p,source){
+ let u,origin;
+ try{u=new URL(p);origin=new URL(source).origin}catch{throw Error('HOLD_INVALID_SOURCE_URL')}
+ if(!SOURCE_ORIGINS.has(origin)||u.origin!==origin||u.username||u.password||
+    u.search||u.hash||!u.pathname.toLowerCase().endsWith('.pdf'))
+  throw Error('HOLD_INVALID_SOURCE_URL');
+ return u.href;
+}
+function validFlags(r){return FLAGS.every(k=>r?.[k]===false)}
+function classify(r){
+ const state=String(r?.state||'');
+ if(state.startsWith('hold_'))return 'held_receipts';
+ if(state==='commercial_review_required')return 'human_review_receipts';
+ return 'other_receipts';
+}
+function ensureRoot(root,inbox){
+ if(typeof root!=='string'||!path.isAbsolute(root)||typeof inbox!=='string'||
+    !path.isAbsolute(inbox))throw Error('HOLD_EXPLICIT_ABSOLUTE_PATH_REQUIRED');
+ const dir=path.resolve(root),mf=path.resolve(inbox);
+ if(mf!==path.join(dir,'document-inbox.json'))throw Error('HOLD_NONCANONICAL_INBOX_PATH');
+ privateDirectory(dir);privateDirectory(path.join(dir,'captures'));
+ privateDirectory(path.join(dir,'document-cycle-receipts'),true);
+ return {dir,mf};
+}
+export function auditLegacyPublicDemand({root,inbox}={}){
+ const {dir,mf}=ensureRoot(root,inbox||path.join(root||'','document-inbox.json'));
+ const raw=readBounded(mf,65536),manifest=parse(raw);
+ if(manifest?.schema!=='evercraft.public-demand.document-inbox.v1'||
+    !Array.isArray(manifest.captures)||manifest.captures.length>20)
+  throw Error('HOLD_INVALID_DOCUMENT_INBOX');
+ const stats={
+  schema,status:'REVIEW_REQUIRED',
+  inbox_capture_entries:manifest.captures.length,
+  planned_jobs:0,pending_jobs:0,recorded_receipts:0,
+  held_receipts:0,human_review_receipts:0,other_receipts:0,
+  invalid_receipt_bindings:0,source_refresh_receipt_count:0,
+  owner_review_required:true,legacy_service_retirement_authorized:false,
+  source_refresh_authority_verified:false,private_content_disclosed:false,
+  private_files_modified:false,network_performed:false,
+  outreach_authorized:false,real_revenue_verified:false
+ };
+ const inboxHash=sha(raw),jobs=new Set();
+ for(const c of manifest.captures){
+  if(!HEX.test(c?.key||'')||!HEX.test(c?.sha256||'')||
+     !Array.isArray(c.indices)||!c.indices.length||c.indices.length>3||
+     c.indices.some(x=>!Number.isInteger(x)||x<0)||new Set(c.indices).size!==c.indices.length)
+   throw Error('HOLD_INVALID_CAPTURE_BINDING');
+  const parentRaw=readBounded(path.join(dir,'captures',c.key+'.json'));
+  if(sha(parentRaw)!==c.sha256)throw Error('HOLD_CAPTURE_HASH_MISMATCH');
+  const data=parse(parentRaw)?.capture;
+  if(data?.state!=='captured_requires_research'||!validFlags(data)||
+    typeof data.text!=='string'||sha(data.text)!==data.text_sha256||
+    !Array.isArray(data.document_pointers))
+   throw Error('HOLD_INVALID_CAPTURE_PROVENANCE');
+  for(const idx of c.indices){
+   if(idx>=data.document_pointers.length)throw Error('HOLD_INVALID_POINTER_INDEX');
+   const item=data.document_pointers[idx];
+   if(item?.status!=='unverified_document_pointer')throw Error('HOLD_INVALID_POINTER_STATE');
+   const job={url:secureUrl(item.url,data.source_url),
+    parent_receipt_sha256:c.sha256,parent_source:data.source_url};
+   const key=sha(JSON.stringify(job));
+   if(jobs.has(key))continue; jobs.add(key);
+   stats.planned_jobs++;
+   const receipt=path.join(dir,'document-cycle-receipts',key+'.json');
+   if(!fs.existsSync(receipt)){stats.pending_jobs++;continue;}
+   const r=parse(readBounded(receipt));
+   // The old runner treats a file with this key as completed. Preserve that
+   // fact, but never count it as trustworthy if its lineage is unresolved.
+   if(r?.schema!=='evercraft.public-demand.document-cycle-receipt.v1'||
+      r.document_key!==key||r.source_url!==job.url||
+      r.parent_receipt_sha256!==c.sha256||r.inbox_sha256!==inboxHash||
+      !validFlags(r)){
+    stats.invalid_receipt_bindings++;
+    continue;
+   }
+   stats.recorded_receipts++;
+   stats[classify(r)]++;
+  }
+ }
+ const refreshed=path.join(dir,'source-refresh-receipts');
+ if(privateDirectory(refreshed,true)){
+  for(const name of fs.readdirSync(refreshed)){
+   if(/^slot-\d{1,14}\.json$/.test(name)){
+    const f=path.join(refreshed,name),st=fs.lstatSync(f);
+    if(!st.isFile()||st.isSymbolicLink())throw Error('HOLD_UNSAFE_REFRESH_RECEIPT');
+    stats.source_refresh_receipt_count++;
+    if(stats.source_refresh_receipt_count>100000)throw Error('HOLD_TOO_MANY_REFRESH_RECEIPTS');
+   }
+  }
+ }
+ stats.status=stats.invalid_receipt_bindings?'HOLD_INVALID_RECEIPT_PROVENANCE':
+  stats.pending_jobs?'HOLD_PENDING_RESEARCH_JOBS':
+  stats.held_receipts?'HOLD_UNRESOLVED_DOCUMENT_HOLDS':
+  'HOLD_OWNER_MIGRATION_DECISION';
+ return stats;
+}
+
+if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ const args=process.argv.slice(2);
+ if(args.length!==2||args[0]!=='--root'){
+  console.error(JSON.stringify({schema,status:'HOLD_USAGE',
+   hint:'node legacy-public-demand-readonly.mjs --root ABSOLUTE_OWNER_PRIVATE_RESEARCH_ROOT'}));
+  process.exitCode=2;
+ }else{
+  try{
+   const report=auditLegacyPublicDemand({root:args[1]});
+   console.log(JSON.stringify(report,null,2));
+  }catch(e){
+   // Error codes only: NEVER print private file content, path or URL.
+   console.error(JSON.stringify({schema,status:e.message.startsWith('HOLD_')?
+    e.message:'HOLD_PRIVATE_AUDIT_FAILED',
+    private_content_disclosed:false,private_files_modified:false,
+    network_performed:false}));
+   process.exitCode=3;
+  }
+ }
+}
