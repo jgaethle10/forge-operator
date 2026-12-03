@@ -22,3 +22,14 @@ https://twilio.devpost.com/rules. Five equal criteria: implementation, design, i
 
 ## Admission and continuity
 No production changes, no scheduler, no automatic publishing. Route through existing Systemia/Kaidance admission, #2117 and Revenue & Deadline Radar. Record actual sponsor tool execution separately; do not claim full entry from baseline. Keep FindMyPart and paid customers protected.
+
+
+## V2 adversarial checkpoint
+Commit d6c8d92ae875d092e6c37b131d18af8a176ef0c9 adds hardened.mjs, retaining V1 for comparison. Run `node research/competition-baselines-20261203/hardened.mjs`. Actual authoring-JS assertion result **32/32**: QNX 6, Forge 9, Cloud9 7, voice 10. The V2 commit subject mistakenly says 33; the executable suite and this record are authoritative. These checks are synthetic and do not establish sponsor-platform integration, performance superiority or production readiness. 
+- QNX: deterministic timestamp/sequence ordering, invalid event accounting, duplicate identity suppression and unresolved failures. Need actual SDK/log mapping, conflicting-ID rejection and clock-source proof.
+- Forge: issue/revision binding, revocation, exclusive expiry, future evidence checks, strict booleans and malformed input rejection. Caller-supplied flags remain fixtures, not authentication or signature validation. Need real server-side authorization and verified receipts.
+- Cloud9: unique match/round denominator, empty-round inclusion, cohort restrictions, sparse-support warning. Need actual authorized GRID schema, completed-round availability timestamp and leakage-controlled evaluation; ten-round threshold is exploratory, not statistically justified. Frequencies are descriptive, not predictive performance.
+- Twilio: explicit event identity, normalized fields, correction invalidation, terminal-state checks and local consent withdrawal. Need persistent dedupe, bounded session storage, downstream review queue cancellation/deletion, actual Twilio call and voice latency tests. Do not claim deletion outside the fixture state.
+- DECK: still requires genuine entrant-operated Nano Banana in Photoshop and comparison of actual candidate artwork; no final artwork or submission yet.
+
+Next gated milestone: sponsor-specific adapters, independent runtime checks, measured comparison to baseline, and actual deliverable evidence. No production modifications, external calls, purchases or new scheduler.
