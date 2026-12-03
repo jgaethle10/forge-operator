@@ -18,10 +18,11 @@ export function assessAliEvFirstSale({machineCatalog={},buyerDoors={},humanHando
     p?.active===true && /AliEV/i.test(String(p?.name||'')));
   const pilot=exactEntries.find(p=>/Qualified Opportunity Pack/.test(String(p.name||'')) &&
     p.currency==='usd'&&p.unit_amount===25000)||null;
-  const verifiedLinks=list(stripeInventory?.payment_links).filter(link=>
+  const verifiedLinks=pilot ? list(stripeInventory?.payment_links).filter(link=>
     link?.active===true&&
-    (link.price_id===pilot?.price_id||link.product_id===pilot?.product_id)&&
-    typeof link.url==='string'&&link.url.startsWith('https://'));
+    ((typeof pilot.price_id==='string'&&link.price_id===pilot.price_id)||
+     (typeof pilot.product_id==='string'&&link.product_id===pilot.product_id))&&
+    typeof link.url==='string'&&link.url.startsWith('https://')) : [];
   const reasons=[];
   if(paymentHold||handoffHold) reasons.push('legal_commercial_hold_is_explicit');
   if(!rightsCleared) reasons.push('no_authenticated_rights_clearance');
