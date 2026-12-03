@@ -541,7 +541,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
     revenuePulseEnabled:process.env.SYSTEMIA_KAIDANCE_REVENUE_PULSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
     buyerDiscoveryDirectory:process.env.SYSTEMIA_KAIDANCE_BUYER_DISCOVERY_DIR||'',
-    commercialAcquisitionPaths:{freelance:process.env.SYSTEMIA_KAIDANCE_FREELANCE_RECEIPT||'',external:process.env.SYSTEMIA_KAIDANCE_EXTERNAL_BUYER_RECEIPT||'',customer:process.env.SYSTEMIA_KAIDANCE_DESK_HISTORY_RECEIPT||''}});
+    commercialAcquisitionPaths:{freelance:process.env.SYSTEMIA_KAIDANCE_FREELANCE_RECEIPT||'',external:process.env.SYSTEMIA_KAIDANCE_EXTERNAL_BUYER_RECEIPT||'',customer:process.env.SYSTEMIA_KAIDANCE_DESK_HISTORY_RECEIPT||'',short_cycle:process.env.SYSTEMIA_KAIDANCE_SHORT_CYCLE_RECEIPT||''}});
   // The same company heartbeat owns Leiland + visual art-direction review.
   // This is not another scheduler or a remote code-generation worker.
   let creative={status:'held',reviewed_this_tick:0};
