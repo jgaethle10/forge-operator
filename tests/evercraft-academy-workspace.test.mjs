@@ -239,3 +239,20 @@ test('paired chart is inspectable, difference mode uses zero, and stale input hi
  $('research-abandon').onclick();
  assert.equal($('compare-visual').hidden,true);
 });
+
+test('contribution candidate preserves evidence without granting earnings or work authority',()=>{
+ const a=harness(),$=a.get;
+ $('devices').children[0].onclick();
+ $('topics').children[0].onclick();
+ a.put('observed','Fictional prototype result');
+ $('finish').onclick();
+ $('contribution-preview').onclick();
+ const c=JSON.parse($('contribution-output').textContent);
+ assert.equal(c.status,'local_unsubmitted_candidate');
+ assert.equal(c.practice.observation,'Fictional prototype result');
+ assert.deepEqual(c.authority,{accepted:false,work_authorized:false,compensation_agreed:false,commercial_attribution_verified:false,payout_authorized:false});
+ assert.equal($('contribution-download').hidden,false);
+ $('again').onclick();
+ assert.equal($('contribution-download').hidden,true);
+ assert.equal($('contribution-output').textContent,'');
+});
