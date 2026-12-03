@@ -85,7 +85,7 @@ export async function scoutAskDemand({now=new Date(),fetchFn=fetch,portfolio,pai
  const review=reviewDemandBatch(signals,{portfolio,painIndex,now,qualify:qualifyClientSignal});
  return {schema:'evercraft.systemia.short-cycle-demand-review.v1',observed_at:now.toISOString(),sources,
     counts:{records_seen:sources.reduce((n,x)=>n+(x.records??0),0),distinct_research_signals:signals.length,index_pointers:pointers.length,conflicting_posts:conflicts.size,matched:review.rows.filter(r=>r.hypotheses.length>0).length},
-    original_source_checks:originals,review_only:true,coverage_complete:false,external_effects_authorized:false,rows:review.rows.map(r=>({prospect_key:r.prospect_key,source_ref:r.qualification?.evidence_refs?.[0]??null,hypotheses:r.hypotheses,state:'review_current_original_post_scope_open_status_and_buyer',original_source_verified:true,contact_authorized:false,paid_order_confirmed:false}))};
+    original_source_checks:originals,review_only:true,coverage_complete:false,external_effects_authorized:false,rows:review.rows.map(r=>({prospect_key:r.prospect_key,source_ref:r.qualification?.evidence_refs?.[0]??null,source_observed_at:r.qualification?.observed_at??null,hypotheses:r.hypotheses,state:'review_current_original_post_scope_open_status_and_buyer',original_source_verified:true,contact_authorized:false,paid_order_confirmed:false}))};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  if(![2,3].includes(process.argv.length))throw Error('usage_optional_absolute_private_receipt');
