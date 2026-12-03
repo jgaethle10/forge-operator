@@ -101,3 +101,42 @@ export function inspectAdvancementInput({root,outDir}={}){
  }catch{return {status:'held',reviews:[],findings:[hold('advancement-input','Owner review input or checkout could not be validated.')],coverage_complete:false}}
  finally{fs.closeSync(fd)}
 }
+
+// Discover repository freshness using the existing Sentinel GitHub scan. Main is
+// an upstream observation, not the approved deployment target. Never send local refs
+// to GitHub, fetch, choose a release, or claim running-process identity from HEAD.
+export function inspectOwnedSourceDrift({root,upstreamRevision}={}){
+ const subject='one-body-owned-source';
+ const report={schema:'evercraft.one-body.source-drift.v1',status:'held',
+   installed_revision:null,upstream_revision:SHA.test(upstreamRevision||'')?upstreamRevision:null,
+   local_ahead:null,upstream_ahead:null,live_deployment_verified:false,
+   release_authority:false,production_mutation:false,findings:[]};
+ const finding=(code,detail,severity='high')=>makeFinding({code,severity,subject,detail,
+   evidence_refs:[report.installed_revision,report.upstream_revision].filter(Boolean).map(x=>'git:'+x),
+   repair_mode:'human_review',human_gate_required:true});
+ try{
+   report.installed_revision=commit(root,git(root,['rev-parse','HEAD']).trim());
+   if(git(root,['status','--porcelain','--untracked-files=no']).trim()){
+     report.status='dirty_checkout_hold';
+   }else if(!report.upstream_revision){
+     report.status='upstream_observation_missing';
+   }else if(report.installed_revision===report.upstream_revision){
+     report.status='upstream_source_matches';
+     return report;
+   }else if(git(root,['rev-parse','--is-shallow-repository']).trim()!=='false'){
+     report.status='ancestry_unverified';
+   }else{
+     try{
+       commit(root,report.upstream_revision);
+       const counts=git(root,['rev-list','--left-right','--count',report.installed_revision+'...'+report.upstream_revision]).trim().split(/\s+/).map(Number);
+       if(counts.length!==2||!counts.every(n=>Number.isSafeInteger(n)&&n>=0))throw Error('invalid_counts');
+       [report.local_ahead,report.upstream_ahead]=counts;
+       report.status=counts[0]&&counts[1]?'diverged':counts[0]?'local_ahead_review':'upstream_ahead';
+     }catch{report.status='ancestry_unverified'}
+   }
+ }catch{report.status='checkout_unverified'}
+ report.findings.push(finding('one_body_owned_source_drift',
+   'Owned source review: '+report.status+'. Preserve local work, reconcile on an isolated checkout and verify approved release; do not pull or reset live source.',
+   report.status==='local_ahead_review'?'medium':'high'));
+ return report;
+}
