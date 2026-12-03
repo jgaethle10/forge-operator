@@ -39,7 +39,9 @@ test('exact source comparison distinguishes missing, parallel overlap, and fully
  assert.equal(run(f.parallel).event_key,a.event_key);
  assert.equal(advancementFindings(a)[0].finding_key,advancementFindings(b)[0].finding_key);
  assert.equal(advancementFindings(a)[0].human_gate_required,true);
- assert.equal(advancementFindings(c).length,0);
+ assert.equal(advancementFindings(c).length,1);
+ assert.equal(advancementFindings(c)[0].severity,'medium');
+ assert.equal(advancementFindings(c)[0].finding_key,advancementFindings(a)[0].finding_key);
  assert.throws(()=>run('0'.repeat(40)));
  assert.throws(()=>reviewAdvancement({...f,installedRevision:f.parallel,contribution:{...f.contribution,head:f.parallel,base:f.head}}));
 });
@@ -52,7 +54,7 @@ test('owner input stays optional; missing refs and unsafe files fail closed with
  const manifest={schema:'evercraft.one-body.advancement-review-input.v1',contributions:[f.contribution,{...f.contribution,key:'missing',head:'0'.repeat(40)}]};
  fs.writeFileSync(file,JSON.stringify(manifest),{mode:0o600});
  let result=inspect();assert.equal(result.status,'attention_required');assert.equal(result.reviews.length,1);
- assert.equal(result.findings.length,1);assert.equal(result.coverage_complete,false);
+ assert.equal(result.findings.length,2);assert.equal(result.coverage_complete,false);
  fs.chmodSync(file,0o644);assert.equal(inspect().status,'held');
  fs.chmodSync(file,0o600);
  f.write('shared.mjs','dirty');assert.equal(inspect().status,'held');
