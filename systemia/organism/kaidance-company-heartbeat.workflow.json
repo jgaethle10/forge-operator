@@ -54,6 +54,9 @@
     "events_auto_bid": false,
     "events_auto_booking": false,
     "medical_owned_sub_lane": "owner_opt_in_on_existing_company_tick_only",
+    "kidney_ai_source_continuity": "existing_company_tick_read_only",
+    "kidney_ai_experiment_execution": false,
+    "kidney_ai_competition_submission": false,
     "medical_official_source_poll": "bounded_six_hour_read_only",
     "medical_auto_publication": false,
     "medical_private_patient_data": false
@@ -77,6 +80,9 @@
     "medical_nextgen_activated_after_source_merge": false,
     "medical_original_history_handoff_verified_after_source_merge": false,
     "medical_resident_mission_ingress_verified_after_source_merge": false,
-    "medical_verified_treatment_outcomes": false
+    "medical_verified_treatment_outcomes": false,
+    "kidney_ai_open_kpmp_pilot_registered": true,
+    "kidney_ai_expert_review_complete": false,
+    "kidney_ai_final_submission_made": false
   }
 }

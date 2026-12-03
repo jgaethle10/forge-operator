@@ -1,0 +1,22 @@
+{
+  "schema": "evercraft.kidney-ai.failure-receipt.v1",
+  "mission": "KIDNEY-001",
+  "observed_at": "2026-12-03",
+  "stage": "pre_model_fit",
+  "status": "stopped_as_preregistered",
+  "reason": "insufficient_clean_development_patches",
+  "parameters": {
+    "patch_size": 256,
+    "stride": 256,
+    "analysis_target_downsample": 4.0
+  },
+  "counts": [
+    {"participant_id": "27-10071", "split": "development", "patches": 187, "clean": 4},
+    {"participant_id": "33-10005", "split": "development", "patches": 90, "clean": 1},
+    {"participant_id": "27-10094", "split": "holdout", "patches": 165, "clean": 12}
+  ],
+  "reference_model_fit": false,
+  "ranked_result_produced": false,
+  "scientific_claim_made": false,
+  "amendment": "Preserve patch size and all scientific controls; change stride to 64 before model fit to cover small frozen-section tissue islands."
+}

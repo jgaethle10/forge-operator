@@ -19,6 +19,7 @@ import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
+import {reviewKidneyAiResearchSource} from './kaidance-kidney-ai-continuity.mjs';
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
 import {runSAMEventScout} from '../events/event-opportunity-us-sam-runner.mjs';
 import {runRegionalEventReview} from '../events/event-opportunity-regional-review-runner.mjs';
@@ -472,6 +473,7 @@ export function runCompanyHeartbeat({
  // Research stays on the existing company tick; an issue reference is never a
  // Passport lease, authenticated private evidence export or real GEMS result.
  const gemsResearch=reviewGemsResearchSource({root:repo,now});
+ const kidneyAiResearch=reviewKidneyAiResearchSource({root:repo,now});
  const scout=eventScoutReview(out,now);
  const usScout=usSAMScoutReview(out,now);
  const regionalScout=regionalEventReview(out,now);
@@ -482,7 +484,8 @@ export function runCompanyHeartbeat({
    external_work_performed:false,source_regions:['United Kingdom','United States'],
    any_buyer_contact:false,any_sponsor_commitment:false};
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
-  research_continuity:researchContinuity,gems_research:gemsResearch,earth_pulse:earthPulse,
+  research_continuity:researchContinuity,gems_research:gemsResearch,
+  kidney_ai_research:kidneyAiResearch,earth_pulse:earthPulse,
   global_opportunities:global,network_development:network,world_radio_development:radio,
   learning_community:learningSummary,aircore_development:aircoreSummary};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
@@ -537,6 +540,7 @@ export function runCompanyHeartbeat({
     partner_contact_authorized:false,authority:'systemia_operator_review_required'
    })),
    ...gemsResearch.review_candidates,
+   ...kidneyAiResearch.review_candidates,
    earthPulseReviewCandidate(earthPulse),
    ...report.company_portfolio.products_not_yet_named.slice(0,12).map(key=>({
     work_key:'product:'+key+':adapter-admission',lane_key:null,priority:3,
@@ -546,7 +550,7 @@ export function runCompanyHeartbeat({
   no_remote_work_dispatched:true,no_code_changes_made:true};
  const snapshot={...planned.snapshot,
   counts:{...planned.snapshot.counts,
-   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+(network.status==='verified_receipt'?1:0)+(radio.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0),
+   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+(network.status==='verified_receipt'?1:0)+(radio.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0)+(kidneyAiResearch.source_registry_verified?1:0),
    changed:planned.snapshot.counts.changed+(global.newly_seen||0)+(network.newly_seen||0)+(radio.newly_seen||0)+(aircore?.report?.newly_seen||0),
    held:planned.snapshot.counts.held+aiw.review_candidates.length+global.review_candidates.length+network.review_candidates.length+radio.review_candidates.length+(learning?.report?.counts?.failed||0)+
     (aircore?.held||['source_proof_failed','missing_source_hold'].includes(aircore?.report?.source_status)?1:0)},
@@ -557,6 +561,10 @@ export function runCompanyHeartbeat({
     ...(gemsResearch.source_registry_verified?[
       'source:registry/kaidance-gems-research-continuity.v1.json',gemsResearch.source_registry_fingerprint,
       gemsResearch.evidence_ref]:[]),
+    ...(kidneyAiResearch.source_registry_verified?[
+      'source:registry/kaidance-kidney-ai-continuity.v1.json',
+      kidneyAiResearch.source_registry_fingerprint,kidneyAiResearch.result_fingerprint,
+      kidneyAiResearch.result_ref]:[]),
     ...(aiw.status==='verified_receipt'?[
       'source:systemia/infrastructure-watch/source-registry.v1.json',sha(JSON.stringify(aiw))]:[]),
     ...(global.status==='verified_source_receipt'?[
@@ -665,6 +673,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    aircore_source_status:result.report?.aircore_development?.source_status||null,
    gems_research_source_status:result.report?.gems_research?.status||null,
    gems_scientific_validation_verified:false,gems_capture_retried:false,
+   kidney_ai_research_status:result.report?.kidney_ai_research?.status||null,
+   kidney_ai_expert_review_complete:false,kidney_ai_submission_made:false,
    aircore_verified_cadr_cfm:null,aircore_prototype_built:false,
    next_action_execution_authorized:false,
    creative_development:creative,
