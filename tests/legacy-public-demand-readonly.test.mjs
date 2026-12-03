@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
-import {auditLegacyPublicDemand} from '../systemia/organism/legacy-public-demand-readonly.mjs';
+import {auditLegacyPublicDemand,parseRuntimeBindings} from '../systemia/organism/legacy-public-demand-readonly.mjs';
 
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const flags={qualified:false,contact_authorized:false,execution_authorized:false,send_performed:false};
@@ -113,4 +113,31 @@ test('private refresh receipts are counted without listing names or contents',t=
  assert.equal(r.source_refresh_receipt_count,1);
  assert.equal(r.source_refresh_authority_verified,false);
  assert.doesNotMatch(JSON.stringify(r),/slot-23/);
+});
+
+test('owner runtime adapter extracts only two explicit private bindings',()=>{
+ const root='/home/coach/private-research';
+ const inbox=root+'/document-inbox.json';
+ const data=Buffer.from('TOKEN=never-output-secret\0SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT='+root+
+  '\0SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX='+inbox+'\0PASSWORD=other-secret\0');
+ const binding=parseRuntimeBindings(data);
+ assert.deepEqual(binding,{root,inbox});
+ assert.doesNotMatch(JSON.stringify(binding),/never-output-secret|other-secret/);
+});
+test('owner runtime adapter holds absent, duplicate and noncanonical bindings',()=>{
+ assert.throws(()=>parseRuntimeBindings(Buffer.from('TOKEN=secret\0')),
+  /HOLD_PRIVATE_OWNER_BINDINGS_UNAVAILABLE/);
+ assert.throws(()=>parseRuntimeBindings(Buffer.from(
+  'SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT=/a\0'+
+  'SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT=/b\0'+
+  'SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX=/a/document-inbox.json\0')),
+  /HOLD_DUPLICATE_OWNER_BINDING/);
+ assert.throws(()=>parseRuntimeBindings(Buffer.from(
+  'SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT=/a\0'+
+  'SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX=/b/document-inbox.json\0')),
+  /HOLD_NONCANONICAL_INBOX_PATH/);
+});
+test('runtime environment parser cannot be fed oversized or nonbuffer input',()=>{
+ assert.throws(()=>parseRuntimeBindings(Buffer.alloc(524289)),/HOLD_UNSAFE_OWNER_ENVIRONMENT/);
+ assert.throws(()=>parseRuntimeBindings('raw-secret'),/HOLD_UNSAFE_OWNER_ENVIRONMENT/);
 });
