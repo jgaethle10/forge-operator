@@ -1,0 +1,17 @@
+{
+  "mission_id": "DAILYGAME-000",
+  "status": "source_prototype",
+  "admission_state": "pending_verified_systemia_admission",
+  "deadline": "2026-12-09T02:00:00Z",
+  "budget_usd": 0,
+  "owner": "Evercraft LLC",
+  "issue": 2735,
+  "next_action": "Authenticate Devpost and Devvit; create official Devvit Web starter and perform Reddit playtest; record receipts",
+  "heartbeat": "existing owner-authorized 300-second cycle only; no new scheduler; no runtime admission claimed",
+  "dependencies": [
+    "Aiden's Lab #2408",
+    "Kaidance #1426",
+    "#2214"
+  ],
+  "registration": "unverified"
+}
