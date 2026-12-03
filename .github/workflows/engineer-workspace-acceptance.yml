@@ -161,6 +161,18 @@ jobs:
                 await l('change-topic').click();
                 await l('topics').getByRole('button',{name:'Music & sound'}).click();
                 assert.match(await l('mission').textContent(),/musical engineering/);
+                await l('observed').fill('Fictional rhythm prototype');
+                await l('finish').click();
+                await open('contribution-panel');
+                await l('contribution-preview').click();
+                const contribution=JSON.parse(await l('contribution-output').textContent());
+                assert.equal(contribution.status,'local_unsubmitted_candidate');
+                assert.equal(contribution.practice.observation,'Fictional rhythm prototype');
+                assert.equal(contribution.authority.compensation_agreed,false);
+                assert.equal(contribution.authority.payout_authorized,false);
+                const [contributionDownload]=await Promise.all([page.waitForEvent('download'),l('contribution-download').click()]);
+                assert.deepEqual(JSON.parse(await readFile(await contributionDownload.path(),'utf8')),contribution);
+                await overflow();
                 await l('forget').click();
                 assert.equal(await l('start').isVisible(),true);
                 const state=await page.evaluate(()=>({research:localStorage.getItem('evercraft.builder.research.v1'),ai:localStorage.getItem('evercraft.builder.ai-setup.v1')}));
@@ -185,7 +197,7 @@ jobs:
                 assert.equal(await page.evaluate(()=>localStorage.getItem('evercraft.builder.research.v1')),null);
                 assert.deepEqual(errors,[]);
                 assert.deepEqual(outside,[]);
-                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,reviewed_ai_proposal:true,local_paired_comparison:true,interactive_comparison_chart:true,full_comparison_export:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
+                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,reviewed_ai_proposal:true,local_paired_comparison:true,interactive_comparison_chart:true,full_comparison_export:true,contribution_candidate_export:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
               } finally { await browser.close(); }
             }
           } finally {
