@@ -208,3 +208,34 @@ test('paired numerical experiment calculates exact descriptive results and rejec
  assert.equal($('compare-use').hidden,true);
  assert.equal($('compare-baseline').value,'');
 });
+
+test('paired chart is inspectable, difference mode uses zero, and stale input hides the visual',()=>{
+ const a=harness(),$=a.get;
+ $('devices').children[2].onclick();
+ a.put('research-question','Compare fictional measurements');
+ a.put('research-hypothesis','Candidate is higher');
+ a.put('research-method','Compare paired observations');
+ $('research-freeze').onclick();
+ a.put('compare-baseline','10,12,14,16');
+ a.put('compare-candidate','11,10,14,21');
+ $('compare-run').onclick();
+ assert.equal($('compare-visual').hidden,false);
+ assert.equal($('compare-line-a').attrs.points.split(' ').length,4);
+ assert.match($('compare-pair-values').textContent,/Pair 1 of 4: baseline 10, candidate 11, difference 1/);
+ a.put('compare-pair','2');
+ assert.match($('compare-pair-values').textContent,/baseline 12, candidate 10, difference -2/);
+ $('compare-view').value='difference';
+ $('compare-view').onchange();
+ assert.equal($('compare-line-a').attrs.visibility,'hidden');
+ assert.equal($('compare-zero').attrs.visibility,'visible');
+ assert.equal($('compare-line-b').attrs.points.split(' ').length,4);
+ a.put('compare-candidate','10,12,14,16');
+ assert.equal($('compare-visual').hidden,true);
+ $('compare-run').onclick();
+ $('compare-view').value='difference';
+ $('compare-view').onchange();
+ assert.doesNotMatch($('compare-line-b').attrs.points,/NaN|Infinity/);
+ assert.match($('compare-pair-values').textContent,/difference 0/);
+ $('research-abandon').onclick();
+ assert.equal($('compare-visual').hidden,true);
+});
