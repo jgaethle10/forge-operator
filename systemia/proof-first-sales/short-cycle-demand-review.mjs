@@ -6,6 +6,7 @@ import {pathToFileURL} from 'node:url';
 import {buildScopedPortfolio} from '../saban/revenue-swarm.mjs';
 import {qualifyClientSignal} from './client-qualifier.mjs';
 import {reviewDemandBatch} from './demand-portfolio-review.mjs';
+import {privateOutput} from '../revenue-desk/owned-draft-review-runner.mjs';
 const queries=['looking to hire','looking for a freelancer','paid project','looking for a consultant'];
 const endpoint='https://hn.algolia.com/api/v1/search_by_date';
 const official='https://hacker-news.firebaseio.com/v0/item/';
@@ -87,10 +88,12 @@ export async function scoutAskDemand({now=new Date(),fetchFn=fetch,portfolio,pai
     original_source_checks:originals,review_only:true,coverage_complete:false,external_effects_authorized:false,rows:review.rows.map(r=>({prospect_key:r.prospect_key,source_ref:r.qualification?.evidence_refs?.[0]??null,hypotheses:r.hypotheses,state:'review_current_original_post_scope_open_status_and_buyer',original_source_verified:true,contact_authorized:false,paid_order_confirmed:false}))};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- if(process.argv.length!==2)throw Error('no_arguments_expected');
+ if(![2,3].includes(process.argv.length))throw Error('usage_optional_absolute_private_receipt');
+ const save=process.argv[2]?privateOutput(process.argv[2]):null;
  const read=p=>JSON.parse(fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8'));
  const portfolio=buildScopedPortfolio({catalog:read('public/.well-known/evercraft-machine-catalog.json'),registry:read('registry/catalog.json')});
  const r=await scoutAskDemand({portfolio,painIndex:read('public/.well-known/evercraft-pain-index.json')});
- process.stdout.write(JSON.stringify(r,null,2)+'\n');
+ if(save){save(r);process.stdout.write(JSON.stringify({schema:r.schema,counts:r.counts,original_source_checks:r.original_source_checks,private_review_saved:true,payment_verified:false})+'\n');}
+ else process.stdout.write(JSON.stringify(r,null,2)+'\n');
  if(!r.sources.some(x=>x.state==='observed'))process.exitCode=2;
 }
