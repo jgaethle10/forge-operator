@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {reviewAdvancement,advancementFindings,inspectAdvancementInput} from './one-body-advancement.mjs';
+import {reviewAdvancement,advancementFindings,inspectAdvancementInput,inspectOwnedSourceDrift} from './one-body-advancement.mjs';
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'one-body-advance-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -58,4 +58,26 @@ test('owner input stays optional; missing refs and unsafe files fail closed with
  fs.chmodSync(file,0o644);assert.equal(inspect().status,'held');
  fs.chmodSync(file,0o600);
  f.write('shared.mjs','dirty');assert.equal(inspect().status,'held');
+});
+
+test('owned checkout drift distinguishes divergence, ahead, behind, missing and exact source without mutation',t=>{
+ const f=fixture(t);
+ const inspect=upstreamRevision=>inspectOwnedSourceDrift({root:f.root,upstreamRevision});
+ f.git('checkout','--detach',f.parallel);
+ const before=f.git('rev-parse','HEAD');
+ const a=inspect(f.head);
+ assert.equal(a.status,'diverged');
+ assert.equal(a.local_ahead,1);assert.equal(a.upstream_ahead,1);
+ assert.equal(a.live_deployment_verified,false);
+ assert.equal(a.release_authority,false);
+ assert.equal(a.findings[0].human_gate_required,true);
+ assert.equal(inspect(f.base).status,'local_ahead_review');
+ assert.equal(inspect(f.overlap).status,'upstream_ahead');
+ assert.equal(inspect(f.parallel).status,'upstream_source_matches');
+ assert.equal(inspect('0'.repeat(40)).status,'ancestry_unverified');
+ assert.equal(inspect(null).status,'upstream_observation_missing');
+ assert.equal(f.git('rev-parse','HEAD'),before);
+ assert.equal(f.git('status','--porcelain'),'');
+ f.write('shared.mjs','dirty');
+ assert.equal(inspect(f.parallel).status,'dirty_checkout_hold');
 });
