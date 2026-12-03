@@ -1,0 +1,52 @@
+# NextGen Legacy Public-Demand Research Continuity Audit
+
+**Purpose:** Determine whether the already-running Systemia `kaidance-public-demand-documents` service has unprocessed owner-private inbox jobs, retained review receipts or unresolved document holds, **without restarting it or recovering its removed executable**.
+
+## Verified historical evidence
+
+Founder NextGen WSL2 readback on November 30, 2026:
+- Installed local organism source `12a70de4a149a33ab67169fa4fec2c3f80f87067`; nested supervisor healthy.
+- The existing 300-second `kaidance-public-demand-documents` cycle was `idle` between invocations, with `run_count=371`, last exit code `0`, and most recent recorded completion `2026-12-01T01:31:54.680Z`.
+- This is a **count of supervisor runs, not 371 completed documents, buyers, or sales**.
+- The old service's source at that installed SHA reads an owner-private `document-inbox.json`, parent capture receipts, per-document cycle receipts and optional source-refresh receipts. Its old source had explicit deny-by-default outreach and payment flags.
+- Current mainline does **not** contain the original `systemia/revenue-desk/public-demand-document-cycle.mjs`. Its removal is a **production migration hold**, tracked in issue #2690. The unified Flight Sentinel source review is draft PR #2689 and must not be blindly installed.
+
+## Private, read-only inspector
+
+The module `systemia/organism/legacy-public-demand-readonly.mjs` is a new, non-executing audit in this current-mainline PR. It is **NOT** the historical document-cycle implementation and never imports it. It reads only the exact old inbox/capture/receipt structure and performs zero remote requests, new document acquisition, outreach, payments, publication, scheduler operations or writes.
+
+After checking out the **exact reviewed SHA** of this PR into a private, isolated NextGen engineering directory, use:
+
+```bash
+node systemia/organism/legacy-public-demand-readonly.mjs --owner-runtime
+```
+
+This mode obtains two required private path bindings from the **existing** `evercraft-local-organism.service` user process environment without printing the environment, file names, source URLs, document contents or secrets. It fails closed with `HOLD_PRIVATE_OWNER_BINDINGS_UNAVAILABLE` when the runtime process does not provide both bindings. It does **not** infer a fallback path.
+
+Alternatively, a trusted owner can run:
+
+```bash
+node systemia/organism/legacy-public-demand-readonly.mjs --root /absolute/owner-private/public-demand-research-root
+```
+
+The default expected manifest is `<root>/document-inbox.json`. The inspector is limited to owner-only private directories and owner-only files, verifies capture hashes and existing document-cycle receipt bindings, counts only known source-refresh receipt filenames, and emits bounded counters and HOLD states. It never prints the private paths.
+
+### What the counters mean
+
+- `planned_jobs`: Number of unique document plans derived from currently recorded parent captures.
+- `pending_jobs`: Plans without a matching cycle receipt file.
+- `recorded_receipts`: Cycle receipts with verified binding to the current inbox/capture/job.
+- `held_receipts`: Recorded outcomes whose state begins `hold_`.
+- `human_review_receipts`: Documents labeled `commercial_review_required`. This is **not** a qualified customer, sale or authorized outreach.
+- `invalid_receipt_bindings`: Existing receipt files that do not match the current inbox/parent provenance.
+- `source_refresh_receipt_count`: Existing source-refresh receipt filenames; neither current public-source freshness nor successful refresh is established.
+
+Every successful audit still returns a **migration HOLD**. An empty pending queue is insufficient for retirement because optional source refresh, private owner missions, and dependent workers need independent review. Actual owner-authorized replacement, historical receipt preservation and one responsible Systemia heartbeat must be verified before promotion.
+
+### Operator safety boundaries
+
+The operator runs this only from a pinned, reviewed commit of the source. Do not paste private inbox JSON, source URLs, private environment variables, receipt bodies or tokens into chat or GitHub. A small bounded counter/status output is sufficient for further review.
+
+The companion tests `tests/legacy-public-demand-readonly.test.mjs` exercise synthetic pending/complete/held/invalid/symlink/URL-scope fixtures and owner-environment parsing. CI is pull-request-only and **does not schedule any NextGen work**.
+
+**Current status:** source-level review only. This does not deploy or upgrade the organism, does not restore the historical cycle, does not merge Flight Sentinel PR #2689, and does not grant a new Systemia mission.
