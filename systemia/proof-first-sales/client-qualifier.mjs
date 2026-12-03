@@ -86,11 +86,11 @@ export function matchPortfolioDemand(raw = {}, catalog) {
       if (!explicit && !matched.length) continue;
       // Include only existing sell-now records in the commercial adaptation
       // shortlist. Other records remain discovery-only and cannot be sold here.
-      const eligible = o.commercial_state === 'sell_now' && ['Evercraft Payments','Evercraft Payments with provider verification'].includes(o.payment_authority);
+      const eligible = o.commercial_state === 'sell_now';
       rows.push({public_id:o.public_id,name:o.name,commercial_state:o.commercial_state,
         match_basis:explicit?'explicit_catalog_id':'catalog_intent_phrase',
         matched_intent_terms:matched,adaptation_candidate:eligible,
-        exact_price_review_required:true,delivery_capacity_review_required:true,
+        exact_price_review_required:true,payment_authority_review_required:true,delivery_capacity_review_required:true,
         buyer_confirmed:false,checkout_authorized:false,send_authority:false});
     }
     rows.sort((a,b)=>Number(b.adaptation_candidate)-Number(a.adaptation_candidate) ||
