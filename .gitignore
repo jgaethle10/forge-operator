@@ -12,3 +12,5 @@ tmp/
 artifacts/
 .systemia-state/
 public/journal/
+__pycache__/
+*.py[cod]

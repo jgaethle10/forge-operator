@@ -1,0 +1,4 @@
+participant_id,file_name,access,stain,split,package_id,source_url,sha256
+KPMP-PARTICIPANT-A,slide-a.svs,open,Frozen H&E,development,KPMP-PACKAGE-A,https://atlas.kpmp.org/api/v1/file/download/KPMP-PACKAGE-A/slide-a.svs,REPLACE_WITH_SHA256
+KPMP-PARTICIPANT-B,slide-b.svs,open,Frozen H&E,development,KPMP-PACKAGE-B,https://atlas.kpmp.org/api/v1/file/download/KPMP-PACKAGE-B/slide-b.svs,REPLACE_WITH_SHA256
+KPMP-PARTICIPANT-C,slide-c.svs,open,Frozen H&E,holdout,KPMP-PACKAGE-C,https://atlas.kpmp.org/api/v1/file/download/KPMP-PACKAGE-C/slide-c.svs,REPLACE_WITH_SHA256

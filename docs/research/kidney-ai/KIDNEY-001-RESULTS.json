@@ -1,0 +1,74 @@
+{
+  "schema": "evercraft.kidney-ai.kidney-001.v1",
+  "mission": "KIDNEY-001",
+  "status": "completed_baseline_no_biological_claim",
+  "generated_at": "2026-12-03T21:50:29.048508Z",
+  "objective": "Test an artifact-aware multiscale anomaly-ranking baseline on open KPMP whole-slide images with patient-level separation.",
+  "claims_boundary": {
+    "novel_biological_finding_claimed": false,
+    "clinical_significance_claimed": false,
+    "diagnostic_use_authorized": false,
+    "expert_pathology_review_completed": false
+  },
+  "data": {
+    "slides": 3,
+    "participants": 3,
+    "development_participants": 2,
+    "holdout_participants": 1,
+    "all_access_open": true,
+    "controlled_data_used": false,
+    "manifest_sha256": "c53d297149289ecaec268ce2523ecf39a6566db88eef9e5110df97f75321b19f"
+  },
+  "patches": {
+    "total": 6598,
+    "clean": 300,
+    "artifact_flagged": 6298,
+    "artifact_reason_counts": {
+      "background_or_sparse_tissue": 5981,
+      "dark_fold_or_crush_proxy": 22,
+      "pen_or_ink_proxy": 345
+    },
+    "holdout_ranked": 182
+  },
+  "model": {
+    "development_clean_patches": 118,
+    "holdout_clean_patches": 182,
+    "development_participants": ["27-10071", "33-10005"],
+    "bootstrap_reference_models": 2,
+    "feature_names": [
+      "tissue_fraction", "od_r_mean", "od_g_mean", "od_b_mean",
+      "od_r_std", "od_g_std", "od_b_std", "gray_mean", "gray_std",
+      "saturation_mean", "saturation_std", "gradient_mean", "gradient_p90",
+      "laplacian_energy", "dark_fraction", "bright_fraction",
+      "texture_scale_2", "texture_scale_4"
+    ]
+  },
+  "controls": {
+    "control_scope": "non_biological_pipeline_controls_only",
+    "brightness_perturbation_rank_spearman": 0.8337454212454212,
+    "brightness_perturbation_top_k_jaccard": 0.5,
+    "artifact_injection_cases": 64,
+    "pen_injection_detection_rate": 1.0,
+    "blur_injection_detection_rate": 0.578125,
+    "background_injection_detection_rate": 1.0,
+    "biological_ground_truth_used": false,
+    "clinical_performance_estimated": false
+  },
+  "visual_review": {
+    "top_candidates_reviewed": 12,
+    "observation": "Highest-ranked patches cluster around thin tissue boundaries and repeated edge morphology.",
+    "interpretation": "Edge and sparse-context confounding is not excluded; no candidate is admitted as a biological finding.",
+    "required_next_control": "interior_tissue_mask_and_duplicate_suppression"
+  },
+  "limitations": [
+    "Three-slide frozen H&E pilot is too small for biological or clinical conclusions.",
+    "Artifact gates are engineering proxies and require renal pathologist review.",
+    "Uncertainty measures model/reference instability, not calibrated biological probability.",
+    "No labeled discovery truth or expert-confirmed anomaly set was available in KIDNEY-001.",
+    "Frozen-section appearance may not generalize to routine paraffin H&E, PAS, silver, trichrome, or toluidine blue slides.",
+    "Top-ranked regions are edge-confounded and include overlapping views of repeated tissue morphology.",
+    "The blur injection detection rate of 0.578125 is below an acceptable artifact-control gate."
+  ],
+  "provenance_ref": "sha256:803cbe5bb2a58228cc6891fcf677d99447dd8128855fb2d7b780db55f2d7bc85",
+  "result_ref": "sha256:480143ea8ba265fc146bd1214720c26c5786606ccd8ae6bcff7486a30c6ee499"
+}

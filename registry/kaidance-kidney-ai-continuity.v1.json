@@ -1,0 +1,55 @@
+{
+  "schema": "evercraft.kaidance.kidney-ai-continuity.v1",
+  "mission_key": "nih-kidney-ai-discovery-2027",
+  "lane_key": "science-research",
+  "heartbeat_seconds": 300,
+  "competition": {
+    "title": "Kidney Artificial Intelligence Discovery Challenge: From Nebulae to Nephrons",
+    "sponsor": "NIDDK / NIH",
+    "official_url": "https://www.nih.gov/challenges/kidney-artificial-intelligence-discovery-challenge-nebulae-nephrons",
+    "hero_x_url": "https://www.herox.com/KidneyAI",
+    "submission_deadline": "2027-04-29",
+    "final_submission_authorized": false
+  },
+  "eligibility": {
+    "intended_competitor": "Evercraft LLC",
+    "registration_type": "Entity",
+    "point_of_contact": "Jesse Gaethle",
+    "state": "documentary_verification_required",
+    "prize_eligibility_asserted": false
+  },
+  "data_policy": {
+    "kpmp_only": true,
+    "open_access_only": true,
+    "controlled_data_allowed": false,
+    "patient_level_separation_required": true,
+    "source_repository": "https://atlas.kpmp.org/repository/"
+  },
+  "experiment": {
+    "mission": "KIDNEY-001",
+    "protocol": "docs/research/kidney-ai/KIDNEY-001-PREREGISTRATION.md",
+    "pipeline": "systemia/research/kidney-ai/pipeline.py",
+    "result_summary": "docs/research/kidney-ai/KIDNEY-001-RESULTS.json",
+    "status": "open_kpmp_pilot_complete",
+    "patient_level_holdout": true,
+    "expert_review_complete": false,
+    "independent_replication_complete": false,
+    "clinical_significance_claimed": false,
+    "novel_biological_finding_claimed": false
+  },
+  "next_action": {
+    "work_key": "kidney:001:expert-review-and-expansion",
+    "action": "obtain_renal_pathologist_review_then_expand_frozen_patient_holdout",
+    "priority": 1,
+    "automatic_execution": false,
+    "external_outreach_authorized": false
+  },
+  "authority": {
+    "duplicate_scheduler": false,
+    "paid_compute": false,
+    "competition_submission": false,
+    "clinical_claim": false,
+    "publication": false,
+    "external_outreach": false
+  }
+}
