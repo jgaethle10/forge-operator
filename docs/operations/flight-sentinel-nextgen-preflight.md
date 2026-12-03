@@ -62,6 +62,26 @@ A dedicated *pure read-only* migration classifier now exposes bounded service st
 
 **Before any production release:** Systemia's owner must establish whether the private public-demand inbox still contains pending work and how its source/receipts are preserved and continued. An explicit owner-approved replacement or migration is needed; **do not** silently remove the service or copy historical executables back into live mainline without separate source/security review. Keep the currently healthy 25-service organism running. Do not confuse a completed preflight with an authorized cutover.
 
+## Safe legacy public-demand queue audit (source-only, owner-machine readback)
+
+The original Systemia `kaidance-public-demand-documents` service remains registered on the installed NextGen organism and has recorded 371 supervisor invocations (last checked in the November 30 owner readback). This does **not** mean 371 document jobs succeeded. The old cycle used a private `document-inbox.json` and per-job `document-cycle-receipts` with SHA-256 provenance. Current mainline no longer contains the old executable.
+
+A new **read-only** audit module, `systemia/organism/legacy-public-demand-readonly.mjs`, inspects that private inbox and previously generated receipts without importing or executing historical PDF acquisition, browser refresh, CRM, outreach or payment code. It does not alter the old service or its files.
+
+To inspect the actual running NextGen owner service from a **SHA-pinned copy** of this unified PR, run:
+
+~~~bash
+node systemia/organism/legacy-public-demand-readonly.mjs --owner-runtime
+~~~
+
+This obtains only the two approved path bindings `SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT` and `SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX` from the existing user service's process environment. It does not print any environment variables, paths, URLs or document contents. If the owner service process environment lacks those bindings, it returns `HOLD_PRIVATE_OWNER_BINDINGS_UNAVAILABLE` rather than guessing. Alternate explicit owner-approved usage is `--root /absolute/private/research/root` from the same pinned checkout.
+
+The audit reports only bounded counts: planned jobs, pending jobs, recorded receipts, review-required receipts, unresolved holds, stale/invalid receipt bindings, and existing source-refresh receipt file count. It also reports whether the remaining migration is a HOLD. `HOLD_OWNER_MIGRATION_DECISION` is expected even if every planned receipt is present: the old service may still refresh public sources and no owner-approved replacement or retirement exists.
+
+The source is tested with synthetic private fixtures in `tests/legacy-public-demand-readonly.test.mjs`. Every actual owner readback remains independent evidence; green CI does not prove a real inbox is empty, complete or migrated.
+
+**Security:** Only run the pinned, reviewed repo code on the owner machine. Do not paste private JSON, URLs, source document text, tokens, env-file contents or full process environment into GitHub or ChatGPT. The audit emits only bounded status/count fields. No live network fetch, no scheduled task, no scheduler changes, no research execution.
+
 ## Release boundary
 
 The preflight proves only **source compatibility, isolated tests and runtime inventory**. It does not authorize production upgrade, merge draft PR, create private Systemia mission, or verify work receipt.
