@@ -175,3 +175,36 @@ test('AI handoff is explicit, question-bound, unverified and cannot change a fro
  $('research-ai-prompt').onclick();
  assert.match($('research-ai-status').textContent,/frozen experiment/);
 });
+
+test('paired numerical experiment calculates exact descriptive results and rejects stale or malformed input',()=>{
+ const a=harness(),$=a.get;
+ $('devices').children[2].onclick();
+ a.put('research-question','Compare fictional measurements');
+ a.put('research-hypothesis','Candidate is higher');
+ a.put('research-method','Compare paired observations');
+ $('research-freeze').onclick();
+ a.put('compare-baseline','10, 12, 14, 16');
+ a.put('compare-candidate','11 10 14 21');
+ $('compare-run').onclick();
+ const report=JSON.parse($('compare-output').textContent);
+ assert.deepEqual(report.summary,{pairs:4,baseline_mean:13,candidate_mean:14,mean_paired_difference:1,min_paired_difference:-2,max_paired_difference:5,increased:2,decreased:1,unchanged:1});
+ assert.equal($('research-result').value,'');
+ $('compare-use').onclick();
+ assert.equal(JSON.parse($('research-result').value).summary.pairs,4);
+ assert.equal($('research-record').disabled,true);
+ a.put('compare-candidate','11, NaN, 14, 21');
+ assert.equal($('compare-use').hidden,true);
+ $('compare-run').onclick();
+ assert.match($('compare-status').textContent,/finite decimal/);
+ a.put('compare-candidate','1,2');
+ $('compare-run').onclick();
+ assert.match($('compare-status').textContent,/same number/);
+ a.put('compare-candidate','1,,2,3');
+ $('compare-run').onclick();
+ assert.match($('compare-status').textContent,/Missing measurement/);
+ a.put('compare-candidate','11,10,14,21');
+ $('compare-run').onclick();
+ $('research-abandon').onclick();
+ assert.equal($('compare-use').hidden,true);
+ assert.equal($('compare-baseline').value,'');
+});
