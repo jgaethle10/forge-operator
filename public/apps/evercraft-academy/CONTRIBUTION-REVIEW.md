@@ -1,0 +1,25 @@
+# Engineer with Evercraft: contribution participation proposal
+
+Status: founder direction captured; source-only candidate for Systemia admission. Not an offer, employment agreement, accepted contribution, payout obligation or live earnings service.
+
+## Objective
+Let eligible contributors see whether their accepted work is used commercially, what compensation terms were agreed, and the attributable settled receipts and resulting amounts. Reward actual contributions, never recruitment or enrollment. Independent education remains free of any obligation to work or surrender IP.
+
+## Existing authorities
+- Engineer workspace: local unsubmitted practice/contribution evidence; no identity or payment authority.
+- Systemia and existing Mission Exchange: opt-in eligibility, scoped work, compensation and IP agreement, review, accepted contribution identifiers and dispute handling. Reuse #1873, #2695 and #2712; no separate workforce database or scheduler.
+- Revenue Desk: verified sales and delivery evidence. Evercraft Payments: settlement/refund receipts. Existing authorized accounting/payroll/payout processes: disbursements and reconciliation.
+
+## Proposed private lifecycle
+1. Eligible participant chooses a contribution opportunity. Before productive work, agree scope, deliverable, IP/license, required guaranteed pay and any additional contingent share, defined revenue base, attribution period, rate/allocation, refunds, expenses, timing and dispute process. No speculative unpaid productive work as a condition of education.
+2. Capture immutable contribution ID and evidence (artifact digest/version and reviewed acceptance). Retain rejected or superseded records without claiming they earn money. Participants may submit past independent creations for separate licensing review; do not retroactively assume rights or compensation.
+3. Link accepted contributions to a specific commercial release/product version and agreement. Allocate shared attribution explicitly before calculating amounts. No claim that every product sale is attributable.
+4. Reconcile unique verified settlement receipts, eligible product line items, refunds and adjustments against effective agreements; use integer currency minor units and deterministic rounding. Missing/ambiguous attribution or agreement = HOLD, not a zero-pay decision. Never duplicate a receipt allocation; preserve correction history.
+5. Project authorized private contributor readback: submitted / under review / accepted / commercially used / eligible receipts pending / amount accrued / payment pending / paid / disputed. Show calculation basis, period, adjustments, payment reference and next action. No public identities, customer details or cross-contributor financial data.
+6. Payout requires separate approved accounting/payment authority, legal classification, tax and age eligibility, funding, identity controls and reconciliation. Never delay required wages until a sale. No automatic provider calls from the browser. No recruitment bonuses, participation fees, guaranteed sales or promised rates in pilot.
+
+## Acceptance gates
+- Test one fictional contribution with two settled sales, duplicate receipt replay, refund, multiple contributor allocation, absent terms, disputed attribution, payout failure and payout reconciliation.
+- Verify privacy/tenant separation, agreement versioning and audit history; obtain appropriate legal/tax review before real offers, especially minors and worker classification.
+- Existing Systemia five-minute cycle may observe authorized private receipts; no new scheduler. Preserve outbound suspension and FindMyPart P0.
+- No live earnings display or actual payout until independent receipt-backed approval and end-to-end owned runtime proof.
