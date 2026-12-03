@@ -99,3 +99,38 @@ test('no external connections, remote execution or credential inputs',()=>{
  assert.match(html,/No hardware scan|Nothing has been installed/);
  assert.match(html,/not independently verified/);
 });
+
+test('portable research restore preserves frozen plans and rejects forged evidence without replacing existing data',async()=>{
+ const a=harness(),$=a.get;
+ const stamp='2026-12-02T23:00:00.000Z';
+ const plan={id:1,question:'Does the fixture pass?',hypothesis:'It passes',method:'Compare baseline',frozen_at:stamp};
+ const snapshot={schema:'evercraft.builder.research.notebook.v1',authority:{dispatch:false,verified:false},active:plan,history:[],draft:{'research-result':'Unfinished observation','research-evidence':'fixture-001'}};
+ async function restore(data){
+   const source=JSON.stringify(data);
+   $('research-import-file').files=[{size:source.length,text:async()=>source}];
+   await $('research-import').onclick();
+ }
+ $('devices').children[2].onclick();
+ a.put('research-question','Existing work');
+ await restore({...snapshot,authority:{dispatch:true,verified:false}});
+ assert.match($('research-import-status').textContent,/rejected/);
+ assert.equal($('research-question').value,'Existing work');
+ await restore(snapshot);
+ assert.match($('research-import-status').textContent,/restored/);
+ assert.equal($('research-question').disabled,true);
+ assert.equal($('research-question').value,plan.question);
+ assert.equal($('research-result').value,'Unfinished observation');
+ const before=a.store.get('evercraft.builder.research.v1');
+ await restore({...snapshot,active:{...plan,id:2}});
+ assert.equal(a.store.get('evercraft.builder.research.v1'),before);
+ const forged={...plan,outcome:'supported',result:'Observation',evidence:'fixture',next:'Next',closed_at:stamp,verification:'verified'};
+ await restore({...snapshot,active:null,history:[forged]});
+ assert.equal(a.store.get('evercraft.builder.research.v1'),before);
+ const b=harness(a.store);
+ assert.equal(b.get('research-question').disabled,true);
+ assert.equal(b.get('research-result').value,'Unfinished observation');
+ // Existing v1 exports without a draft remain readable.
+ await restore({schema:snapshot.schema,authority:snapshot.authority,active:null,history:[{...forged,verification:'self_reported_not_independently_verified'}]});
+ assert.match($('research-history').textContent,/supported/);
+ assert.equal($('research-question').disabled,false);
+});
