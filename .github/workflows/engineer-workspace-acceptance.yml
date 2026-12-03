@@ -125,9 +125,27 @@ jobs:
                 assert.equal(await l('start').isVisible(),true);
                 const state=await page.evaluate(()=>({research:localStorage.getItem('evercraft.builder.research.v1'),ai:localStorage.getItem('evercraft.builder.ai-setup.v1')}));
                 assert.deepEqual(state,{research:null,ai:null});
+                await l('devices').locator('button').first().click();
+                await open('research-workspace');
+                await page.locator('#research-workspace details summary').click();
+                const file=async data=>l('research-import-file').setInputFiles({name:'notebook.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify(data))});
+                await file({...notebook,authority:{dispatch:true,verified:false}});
+                await l('research-import').click();
+                await page.waitForFunction(()=>document.getElementById('research-import-status').textContent.includes('rejected'));
+                assert.match(await l('research-history').textContent(),/No experiments/);
+                await file(notebook);
+                await l('research-import').click();
+                await page.waitForFunction(()=>document.getElementById('research-import-status').textContent.includes('restored'));
+                assert.match(await l('research-history').textContent(),/failed/);
+                assert.equal(await l('research-question').inputValue(),'Check the input');
+                await page.reload();
+                await open('research-workspace');
+                assert.match(await l('research-history').textContent(),/failed/);
+                await l('forget').click();
+                assert.equal(await page.evaluate(()=>localStorage.getItem('evercraft.builder.research.v1')),null);
                 assert.deepEqual(errors,[]);
                 assert.deepEqual(outside,[]);
-                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
+                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
               } finally { await browser.close(); }
             }
           } finally {
