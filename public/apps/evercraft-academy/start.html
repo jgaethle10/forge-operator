@@ -90,7 +90,7 @@ function renderComparisonChart(){
   $("compare-legend").textContent=diff?"Gold solid line: candidate minus baseline. Dashed horizontal line: zero.":"Blue dashed line: baseline. Gold solid line: candidate.";
   set("compare-line-a",{points:diff?"":points(a),visibility:diff?"hidden":"visible"});
   set("compare-line-b",{points:points(diff?d:b),visibility:"visible"});
-  set("compare-zero",{y1:y(0),y2:y(0),visibility:lo<=0&&hi>=0?"visible":"hidden"});
+  const zeroVisible=lo<=0&&hi>=0,zeroY=zeroVisible?y(0):158;set("compare-zero",{y1:zeroY,y2:zeroY,visibility:zeroVisible?"visible":"hidden"});
   $("compare-pair").setAttribute("max",String(a.length));
   const raw=Number($("compare-pair").value),i=Number.isFinite(raw)?Math.min(a.length,Math.max(1,Math.trunc(raw)))-1:0;
   set("compare-cursor",{x1:x(i),x2:x(i)});
