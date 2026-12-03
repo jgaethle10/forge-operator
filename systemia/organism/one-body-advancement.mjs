@@ -59,9 +59,9 @@ export function reviewAdvancement({root,installedRevision,contribution}={}){
   tests_verified_by_this_tool:false,production_mutation:false,execution_authority:false};
 }
 export function advancementFindings(review){
- if(review.status==='exact_delta_present')return [];
- return [makeFinding({code:'one_body_advancement_unreconciled',severity:'high',subject:review.contribution_key,
-  detail:review.unresolved_files+' changed paths require review; '+review.overlap_files+' overlap or deletion holds.',
+ const exact=review.status==='exact_delta_present';
+ return [makeFinding({code:'one_body_advancement_unreconciled',severity:exact?'medium':'high',subject:review.contribution_key,
+  detail:exact?'Exact source delta is present; live release binding and consumer work receipts are still required.':review.unresolved_files+' changed paths require review; '+review.overlap_files+' overlap or deletion holds.',
   evidence_refs:['git:'+review.base,'git:'+review.head,'git:'+review.installed_revision],
   repair_mode:'human_review',human_gate_required:true,
   metadata:{event_key:review.event_key,consumers:review.consumers.map(x=>x.lane),source_status:review.status}})];
@@ -97,7 +97,7 @@ export function inspectAdvancementInput({root,outDir}={}){
        reviews.push(review);findings.push(...advancementFindings(review))}
    catch{findings.push(hold(contribution.key,'Exact reviewed refs or bounded Git ancestry unavailable; preserve contribution and fetch on an isolated review checkout.'))}
   }
-  return {status:findings.length?'attention_required':'source_delta_present',reviews,findings,coverage_complete:false};
+  return {status:findings.length?'attention_required':'no_reviewed_contributions',reviews,findings,coverage_complete:false};
  }catch{return {status:'held',reviews:[],findings:[hold('advancement-input','Owner review input or checkout could not be validated.')],coverage_complete:false}}
  finally{fs.closeSync(fd)}
 }
