@@ -112,6 +112,20 @@ jobs:
                 await open('research-workspace');
                 assert.equal(await l('research-question').isDisabled(),true);
                 assert.equal(await l('research-question').inputValue(),'Does the fictional fixture pass?');
+                await open('research-comparison');
+                await l('compare-baseline').fill('10,12,14,16');
+                await l('compare-candidate').fill('11,10,14,21');
+                await l('compare-run').click();
+                const calculation=JSON.parse(await l('compare-output').textContent());
+                assert.equal(calculation.summary.mean_paired_difference,1);
+                assert.equal(calculation.summary.pairs,4);
+                await l('compare-use').click();
+                assert.equal(JSON.parse(await l('research-result').inputValue()).summary.decreased,1);
+                assert.equal(await l('research-record').isDisabled(),true);
+                await l('compare-candidate').fill('1,,2');
+                assert.equal(await l('compare-use').isVisible(),false);
+                await l('compare-run').click();
+                assert.match(await l('compare-status').textContent(),/Missing measurement/);
                 await l('research-result').fill('Execution failed');
                 await l('research-outcome').selectOption('failed');
                 await l('research-next').fill('Check the input');
@@ -158,7 +172,7 @@ jobs:
                 assert.equal(await page.evaluate(()=>localStorage.getItem('evercraft.builder.research.v1')),null);
                 assert.deepEqual(errors,[]);
                 assert.deepEqual(outside,[]);
-                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,reviewed_ai_proposal:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
+                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,reviewed_ai_proposal:true,local_paired_comparison:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
               } finally { await browser.close(); }
             }
           } finally {
