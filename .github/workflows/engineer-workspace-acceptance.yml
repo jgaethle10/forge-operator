@@ -4,6 +4,7 @@ on:
     paths:
       - 'public/apps/evercraft-academy/**'
       - 'tests/evercraft-academy-workspace.test.mjs'
+      - 'systemia/university/contribution-scenario*.mjs'
       - 'systemia/mcp/fabric-local-runtime.mjs'
       - '.github/workflows/engineer-workspace-acceptance.yml'
   workflow_dispatch:
@@ -19,7 +20,7 @@ jobs:
         with:
           node-version: 22
       - name: Workspace state regressions
-        run: node --test tests/evercraft-academy-workspace.test.mjs
+        run: node --test tests/evercraft-academy-workspace.test.mjs systemia/university/contribution-scenario.test.mjs
       - name: Install isolated browsers
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.58.2
