@@ -49,3 +49,17 @@ export function assessAliEvFirstSale({machineCatalog={},buyerDoors={},humanHando
     next_action:'Reconcile AliEV/RIVET chain-of-title and founder legal hold through existing Systemia governance before allowing sale; then reverify the existing Stripe product, a correct approved hosted link, a real buyer, settlement, and fulfillment.'
   };
 }
+
+ // Read-only CLI: `node systemia/organism/aliev-first-sale-readiness.mjs`
+ // No Stripe access, mail, publication, payment link creation, or side effects.
+if(process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href){
+  const fs=await import('node:fs');
+  const path=await import('node:path');
+  const read=(relative)=>JSON.parse(fs.readFileSync(path.resolve(relative),'utf8'));
+  const assessed=assessAliEvFirstSale({
+    machineCatalog:read('public/.well-known/evercraft-machine-catalog.json'),
+    buyerDoors:read('public/.well-known/evercraft-payments-buyer-doors.json'),
+    humanHandoffs:read('public/.well-known/evercraft-fabric-human-buyer-handoffs.json')
+  });
+  console.log(JSON.stringify(assessed,null,2));
+}
