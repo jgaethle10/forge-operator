@@ -37,3 +37,9 @@ The existing Sentinel finding, delta, repair queue and mission snapshot provide 
 5. Independently bind the running process and two genuine heartbeat cycles to the approved source; verify consumer work receipts before calling the advance absorbed.
 
 No automatic branch discovery, semantic dependency inference, consumer acknowledgment persistence, release promotion or deployment is provided by this first slice. Connect those to existing Systemia, Lineage, Shipping and Kaidance rather than inventing new stores. No private input file should be uploaded to a public repository or CI artifact.
+
+## Owned source freshness (opt-in)
+
+The existing online Portfolio Sentinel scan can also observe the exact public main ref when `PORTFOLIO_SENTINEL_OWNER_SOURCE_DRIFT=true` on the authorized owner service (disabled in CI). This sends no local revision or private topology to GitHub. It compares the local checkout HEAD with that upstream observation and, if both commits and full ancestry are locally present, distinguishes ahead, behind and divergence. Missing objects, shallow history, unavailable upstream observation and dirty tracked source are explicit holds. It does not fetch missing objects or reset/merge the active checkout.
+
+Main is not a release authorization. An exact match verifies only checkout identity, not the running process or downstream adoption. The existing immutable-release and live readback gates still apply. The owner must configure this opt-in in the verified unified release; this change does not modify installed services.
