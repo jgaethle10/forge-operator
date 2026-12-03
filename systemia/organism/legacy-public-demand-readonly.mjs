@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
@@ -136,15 +137,57 @@ export function auditLegacyPublicDemand({root,inbox}={}){
  return stats;
 }
 
+// Resolve only two known directory bindings from the *existing* owner user unit.
+// Private environment is consumed locally, never echoed, logged or persisted.
+// No shell, no service restart, no extra systemd unit and no private payload dump.
+export function parseRuntimeBindings(raw){
+ if(!Buffer.isBuffer(raw)||raw.length>524288)throw Error('HOLD_UNSAFE_OWNER_ENVIRONMENT');
+ const values=new Map();
+ for(const entry of raw.toString('utf8').split('\0')){
+  const i=entry.indexOf('=');
+  if(i<1)continue;
+  const key=entry.slice(0,i);
+  if(key==='SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT'||
+     key==='SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX'){
+    if(values.has(key))throw Error('HOLD_DUPLICATE_OWNER_BINDING');
+    values.set(key,entry.slice(i+1));
+  }
+ }
+ const root=values.get('SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT');
+ const inbox=values.get('SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX');
+ if(!root||!inbox||!path.isAbsolute(root)||!path.isAbsolute(inbox))
+  throw Error('HOLD_PRIVATE_OWNER_BINDINGS_UNAVAILABLE');
+ if(path.resolve(inbox)!==path.join(path.resolve(root),'document-inbox.json'))
+  throw Error('HOLD_NONCANONICAL_INBOX_PATH');
+ return {root,inbox};
+}
+function readOwnerRuntimeBindings(){
+ const r=spawnSync('systemctl',['--user','show','evercraft-local-organism.service',
+  '-p','MainPID','--value'],{encoding:'utf8',timeout:5000,maxBuffer:16384,
+  env:{PATH:'/usr/bin:/bin:/usr/local/bin'}});
+ if(r.error||r.status!==0)throw Error('HOLD_OWNER_SERVICE_NOT_READABLE');
+ const pid=(r.stdout||'').trim();
+ if(!/^[0-9]{1,8}$/.test(pid)||+pid<=1)throw Error('HOLD_OWNER_SERVICE_NOT_RUNNING');
+ let raw;
+ try{raw=fs.readFileSync('/proc/'+pid+'/environ')}
+ catch{throw Error('HOLD_OWNER_PROCESS_ENVIRONMENT_UNAVAILABLE')}
+ return parseRuntimeBindings(raw);
+}
+
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const args=process.argv.slice(2);
- if(args.length!==2||args[0]!=='--root'){
+ if(!((args.length===2&&args[0]==='--root')||
+    (args.length===1&&args[0]==='--owner-runtime'))){
   console.error(JSON.stringify({schema,status:'HOLD_USAGE',
-   hint:'node legacy-public-demand-readonly.mjs --root ABSOLUTE_OWNER_PRIVATE_RESEARCH_ROOT'}));
+   hint:'node legacy-public-demand-readonly.mjs --owner-runtime OR --root ABSOLUTE_OWNER_PRIVATE_RESEARCH_ROOT'}));
   process.exitCode=2;
  }else{
   try{
-   const report=auditLegacyPublicDemand({root:args[1]});
+   const binding=args[0]==='--owner-runtime'?
+    readOwnerRuntimeBindings():{root:args[1]};
+   const report=auditLegacyPublicDemand(binding);
+   report.binding_source=args[0]==='--owner-runtime'?
+    'existing_owner_service_environment':'explicit_owner_root';
    console.log(JSON.stringify(report,null,2));
   }catch(e){
    // Error codes only: NEVER print private file content, path or URL.
