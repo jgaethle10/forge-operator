@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { inspectAdvancementInput } from './one-body-advancement.mjs';
+import { inspectAdvancementInput, inspectOwnedSourceDrift } from './one-body-advancement.mjs';
 import {
   PORTFOLIO_SENTINEL,
   buildPortfolioDelta,
@@ -332,6 +332,7 @@ async function main() {
   const advancement = inspectAdvancementInput({root:rootDir,outDir});
   const findings = [...local.findings, ...humanExperience.findings, ...advancement.findings];
   const network = { url_probes: [], github: null, journal_freshness: null };
+  let sourceDrift={status:'not_configured',live_deployment_verified:false};
   let scanned = local.scanned + Number(humanExperience.receipt?.summary?.surfaces || 0);
 
   if (!args.offline) {
@@ -414,6 +415,20 @@ async function main() {
     findings.push(...githubScan.findings);
     scanned += githubScan.scanned;
     network.github = githubScan.inventory;
+    // Owner runtime only; never inspect or transmit an unpublished local revision in CI.
+    if (process.env.PORTFOLIO_SENTINEL_OWNER_SOURCE_DRIFT === 'true' && !process.env.CI && !process.env.GITHUB_ACTIONS) {
+      let upstreamRevision=null;
+      try {
+        if (args.githubRepo === 'jgaethle10/forge-operator') {
+          const response=await githubJson('https://api.github.com/repos/jgaethle10/forge-operator/git/ref/heads/main',process.env.GITHUB_TOKEN||'');
+          if(response.ok && response.payload?.ref==='refs/heads/main' && response.payload?.object?.type==='commit')
+            upstreamRevision=response.payload.object.sha;
+        }
+      } catch {}
+      sourceDrift=inspectOwnedSourceDrift({root:rootDir,upstreamRevision});
+      findings.push(...sourceDrift.findings);
+      scanned+=1;
+    }
   }
 
   const recipeRegistryResult = loadRepairRecipeRegistry(rootDir);
@@ -516,7 +531,7 @@ async function main() {
       github: network.github,
       human_experience: humanExperience.receipt?.summary || null,
       estate_convergence: estateConvergence?.summary || null,
-      advancement_feedback: {status:advancement.status,coverage_complete:false,reviews:advancement.reviews}
+      advancement_feedback: {status:advancement.status,coverage_complete:false,reviews:advancement.reviews,source_drift:sourceDrift}
     },
     local_checks: local.checks,
     network,
