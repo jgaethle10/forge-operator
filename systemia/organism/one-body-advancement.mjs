@@ -74,7 +74,7 @@ const hold=(subject,reason)=>makeFinding({code:'one_body_advancement_review_held
 export function inspectAdvancementInput({root,outDir}={}){
  const file=path.join(outDir,'advancement-review-input.json');
  let fd;
- try{fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW)}
+ try{fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK)}
  catch(e){return e.code==='ENOENT'?{status:'not_configured',reviews:[],findings:[],coverage_complete:false}:
   {status:'held',reviews:[],findings:[hold('advancement-input','Owner review input unavailable or unsafe.')],coverage_complete:false}}
  try{
