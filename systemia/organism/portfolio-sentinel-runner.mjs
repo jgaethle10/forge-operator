@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { inspectAdvancementInput } from './one-body-advancement.mjs';
 import {
   PORTFOLIO_SENTINEL,
   buildPortfolioDelta,
@@ -328,7 +329,8 @@ async function main() {
     path.join(rootDir, 'artifacts/portfolio-sentinel/estate-convergence.json'),
     null
   );
-  const findings = [...local.findings, ...humanExperience.findings];
+  const advancement = inspectAdvancementInput({root:rootDir,outDir});
+  const findings = [...local.findings, ...humanExperience.findings, ...advancement.findings];
   const network = { url_probes: [], github: null, journal_freshness: null };
   let scanned = local.scanned + Number(humanExperience.receipt?.summary?.surfaces || 0);
 
@@ -513,7 +515,8 @@ async function main() {
       ...local.inventory,
       github: network.github,
       human_experience: humanExperience.receipt?.summary || null,
-      estate_convergence: estateConvergence?.summary || null
+      estate_convergence: estateConvergence?.summary || null,
+      advancement_feedback: {status:advancement.status,coverage_complete:false,reviews:advancement.reviews}
     },
     local_checks: local.checks,
     network,
