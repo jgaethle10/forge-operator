@@ -11,6 +11,7 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const HEX=/^[0-9a-f]{64}$/;
 const SOURCE_ORIGINS=new Set(['https://www.susta.org','https://www.yvl.org']);
 const FLAGS=['qualified','contact_authorized','execution_authorized','send_performed'];
+const CAPTURE_FLAGS=['qualified','contact_authorized','execution_authorized'];
 const schema='evercraft.public-demand.legacy-continuity-readonly.v1';
 
 function privateDirectory(dir,allowAbsent=false){
@@ -46,7 +47,7 @@ function secureUrl(p,source){
   throw Error('HOLD_INVALID_SOURCE_URL');
  return u.href;
 }
-function validFlags(r){return FLAGS.every(k=>r?.[k]===false)}
+function validFlags(r,keys=FLAGS){return keys.every(k=>r?.[k]===false)}
 function classify(r){
  const state=String(r?.state||'');
  if(state.startsWith('hold_'))return 'held_receipts';
@@ -88,7 +89,7 @@ export function auditLegacyPublicDemand({root,inbox}={}){
   const parentRaw=readBounded(path.join(dir,'captures',c.key+'.json'));
   if(sha(parentRaw)!==c.sha256)throw Error('HOLD_CAPTURE_HASH_MISMATCH');
   const data=parse(parentRaw)?.capture;
-  if(data?.state!=='captured_requires_research'||!validFlags(data)||
+  if(data?.state!=='captured_requires_research'||!validFlags(data,CAPTURE_FLAGS)||
     typeof data.text!=='string'||sha(data.text)!==data.text_sha256||
     !Array.isArray(data.document_pointers))
    throw Error('HOLD_INVALID_CAPTURE_PROVENANCE');
