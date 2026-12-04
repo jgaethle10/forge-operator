@@ -35,8 +35,11 @@ export function reconcileResearchExport(value,now=new Date(),readGoal=null){
   const clock=+new Date(now), age=clock-Date.parse(value?.exported_at);
   if(!Number.isFinite(clock)||!Number.isFinite(age)||age<0||age>900000)
     return hold('stale_or_missing_export');
-  if(value.schema!=='evercraft.systemia.rd-continuity-export.v1'||
-    value.scope!=='all_rd' || value.coverage_complete!==true ||
+  // An explicitly partial recovery inventory is never considered all-R&D coverage.
+  const complete=value?.scope==='all_rd'&&value?.coverage_complete===true;
+  const partial=value?.scope==='recovered_subset'&&value?.coverage_complete===false;
+  if(value?.schema!=='evercraft.systemia.rd-continuity-export.v1'||
+    !(complete||partial) ||
     !Array.isArray(value.missions)||value.missions.length>2000||
     !Array.isArray(value.priority_mission_ids)||!value.priority_mission_ids.length||
     value.priority_mission_ids.length>200||!value.priority_mission_ids.every(str))
@@ -71,7 +74,8 @@ export function reconcileResearchExport(value,now=new Date(),readGoal=null){
   const priorityMissing=[...priority].filter(id=>!value.missions.some(m=>m.mission_id===id&&m.admission_state==='admitted')).length;
   rows.sort((a,b)=>Number(b.priority)-Number(a.priority)||a.mission_ref.localeCompare(b.mission_ref));
   const attention=rows.filter(r=>r.problems.length).length;
-  return {...base,status:attention||priorityMissing?'review_required':'reported_receipts_reconciled',
+  return {...base,status:partial?'partial_review_required':attention||priorityMissing?'review_required':'reported_receipts_reconciled',
+    reported_scope:value.scope,reported_coverage_complete:complete,
     coverage_verified:false,source_authority:'owner_export_reported_not_independently_verified',
     observed_at:new Date(now).toISOString(),exported_at:value.exported_at,
     counts:{reported_rows:value.missions.length,reported_admitted:rows.length,
@@ -98,12 +102,20 @@ function readBounded(p){
     return JSON.parse(b.subarray(0,n).toString('utf8'));
   }finally{fs.closeSync(fd);}
 }
-export function runPrivateResearchContinuity({enabled=false,root,outDir,now=new Date()}={}){
+export function runPrivateResearchContinuity({enabled=false,root,outDir,privateStateRoot=null,now=new Date()}={}){
   if(!enabled)return {status:'not_configured'};
   try{
-    const repo=fs.realpathSync(root), parent=fs.realpathSync(path.dirname(path.resolve(outDir)));
+    const repo=fs.realpathSync(root), company=path.resolve(outDir);
+    const requested=privateStateRoot===null?path.dirname(company):privateStateRoot;
+    // Explicit owner-local configuration only, never a path read from an export.
+    if(typeof requested!=='string'||!path.isAbsolute(requested)||path.normalize(requested)!==requested)
+      return {status:'held'};
+    const parent=fs.realpathSync(requested);
+    if(privateStateRoot!==null&&parent!==requested)return {status:'held'};
     const dir=path.join(parent,'kaidance-rd-continuity');
-    if(dir===path.resolve(outDir)||dir===repo||dir.startsWith(repo+path.sep))
+    if(parent===repo||parent.startsWith(repo+path.sep)||parent===company||
+       parent.startsWith(company+path.sep)||dir===company||company.startsWith(dir+path.sep)||
+       dir===repo||dir.startsWith(repo+path.sep)||repo.startsWith(dir+path.sep))
       return {status:'held'};
     privateStat(parent,true);
     privateStat(dir,true);
@@ -133,6 +145,7 @@ export function runPrivateResearchContinuity({enabled=false,root,outDir,now=new 
       fs.renameSync(temp,file);}
     finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}
     // No counts, identifiers, receipt refs, reasons or file paths escape private state.
-    return {status:result.missions?'private_reconciled':'held'};
+    return {status:result.status==='partial_review_required'?'private_partial_reconciled':
+      result.missions?'private_reconciled':'held'};
   }catch{return {status:'held'}}
 }
