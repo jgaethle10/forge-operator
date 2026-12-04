@@ -22,7 +22,7 @@ export function parseHandoffIndex(b){
  if(v.schema!=='evercraft.handoff.index.v1'||!Array.isArray(v.files)||v.files.length>32)throw Error('invalid_index');
  const names=new Set();
  for(const x of v.files){
-  if(!x||typeof x.name!=='string'||!plainName.test(x.name)||x.name==='handoff-index.json'||
+  if(!x||typeof x.name!=='string'||!plainName.test(x.name)||/^handoff-.*\.json$/.test(x.name)||x.name==='handoff-index.json'||
      names.has(x.name)||!hex.test(x.sha256||'')||!Number.isSafeInteger(x.bytes)||x.bytes<1||x.bytes>LIMIT)throw Error('invalid_entry');
   names.add(x.name);
  }
@@ -47,7 +47,15 @@ export function runHandoffCustody({remote='',companyOutDir='',duplicate=false,gi
    fs.chmodSync(to,0o600);
    return readBounded(to,max);
   };
-  const index=copy('handoff-index.json',path.join(work,'index'),65536);
+  const done=path.join(root,'completed');privateDir(done);
+  const listing=spawn('rclone',['lsf',remote,'--files-only','--max-depth','1','--include','handoff-*.json','--retries','1','--low-level-retries','1','--contimeout','5s','--timeout','20s'],{timeout:30000,encoding:'utf8',maxBuffer:65536,killSignal:'SIGKILL'});
+  if(listing.status!==0||listing.error)throw Error('transfer_held');
+  const indices=[...new Set(listing.stdout.split(/\r?\n/).filter(n=>/^handoff-[0-9a-f]{64}\.json$/.test(n)))].sort();
+  if(indices.length>128)throw Error('quota_hold');
+  const name=indices.find(n=>!fs.existsSync(path.join(done,n)));
+  if(!name)return {...result,status:'up_to_date',pending:0};
+  const index=copy(name,path.join(work,'index'),65536);
+  if(digest(index)!==name.slice(8,-5))throw Error('digest_mismatch');
   const entries=parseHandoffIndex(index);
   let used=0;
   const objects=fs.readdirSync(store);
@@ -84,6 +92,7 @@ export function runHandoffCustody({remote='',companyOutDir='',duplicate=false,gi
   result.observed_at=new Date().toISOString();
   fs.writeFileSync(path.join(work,'receipt'),JSON.stringify(result,null,2)+'\n',{mode:0o600,flag:'wx'});
   fs.renameSync(path.join(work,'receipt'),path.join(root,'latest.json'));
+  if(result.pending===0)fs.writeFileSync(path.join(done,name),'complete\n',{mode:0o600,flag:'wx'});
  }catch(e){result.status='held';result.reason=['unsafe_directory','unsafe_parent','unsafe_store_entry','quota_hold','transfer_held','digest_mismatch','existing_object_mismatch','invalid_index','invalid_entry','unsafe_file'].includes(e.message)?e.message:'local_failure';}
  finally{
   if(work)fs.rmSync(work,{recursive:true,force:true});
