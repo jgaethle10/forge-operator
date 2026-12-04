@@ -57,3 +57,32 @@ test('registry cannot authorize outreach or make a source a qualified buyer',()=
   assert.throws(()=>reviewFieldEvidence({registry:r,observations:[],now}));
  }
 });
+
+import {evaluateFieldSnapshot} from '../systemia/organism/kaidance-field-intelligence-snapshot.mjs';
+const snapshot=JSON.parse(fs.readFileSync(new URL('../registry/field-intelligence-source-review.2026-12-03.json',import.meta.url)));
+test('five actual first-party reviewed sources become review-only candidates at evidence time',()=>{
+ const r=evaluateFieldSnapshot(snapshot,registry,{now:new Date(snapshot.reviewed_at)});
+ assert.equal(r.registered_sources,9);
+ assert.equal(r.candidates.length,5);
+ assert.equal(r.candidates[0].fulfillment,'remote_media');
+ assert.equal(r.candidates[1].fulfillment,'remote_media_or_field');
+ assert.equal(r.qualified_buyers,0);
+ assert.equal(r.earned_revenue_usd,0);
+ for(const c of r.candidates){
+  assert.equal(c.revenue_desk_admission_authorized,false);
+  assert.equal(c.review_note_is_untrusted,true);
+  assert.ok(c.review_note);
+ }
+});
+test('actual source review expires instead of silently refreshing',()=>{
+ const r=evaluateFieldSnapshot(snapshot,registry,{now:new Date(+new Date(snapshot.reviewed_at)+73*3600000)});
+ assert.equal(r.candidates.length,0);
+ assert.equal(r.held.length,5);
+ assert.ok(r.held.every(x=>x.reason==='stale_evidence'));
+});
+test('manual snapshot cannot assert live fetch or change evidence URLs',()=>{
+ for(const mutate of [s=>s.source_claims_live=true,s=>s.observations[0].evidence_ref='https://example.com/']){
+  const s=structuredClone(snapshot);mutate(s);
+  assert.throws(()=>evaluateFieldSnapshot(s,registry,{now:new Date(snapshot.reviewed_at)}));
+ }
+});
