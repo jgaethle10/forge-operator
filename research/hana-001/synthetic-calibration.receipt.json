@@ -1,0 +1,41 @@
+{
+  "checks": 9,
+  "schema": "evercraft.hana.synthetic-calibration.v1",
+  "seed": 20261204,
+  "pairs": 24,
+  "permutations": 1023,
+  "alpha": 0.05,
+  "scenarios": {
+    "null": {
+      "trials": 400,
+      "rejections": 20,
+      "rejection_rate": 0.05,
+      "mean_effect_mm": -0.001864391667283302,
+      "valid_design": true
+    },
+    "shift": {
+      "trials": 400,
+      "rejections": 399,
+      "rejection_rate": 0.9975,
+      "mean_effect_mm": 1.484970967197151,
+      "valid_design": true
+    },
+    "confounded_matched": {
+      "trials": 400,
+      "rejections": 24,
+      "rejection_rate": 0.06,
+      "mean_effect_mm": 0.019931599184443857,
+      "valid_design": true
+    },
+    "confounded_unmatched": {
+      "trials": 400,
+      "rejections": 400,
+      "rejection_rate": 1,
+      "mean_effect_mm": 6.026453098837229,
+      "valid_design": false
+    }
+  },
+  "anatomical_data_used": false,
+  "execution": "ChatGPT JavaScript tool, same authored functions; GitHub CI and NextGen not run",
+  "source_commit": "d6f948c42d5bca8ab5b027397666cf7b0244e866"
+}
