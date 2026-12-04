@@ -15,14 +15,14 @@ export function guidedHomeworkStep(message,room='math'){
  let step='';
  if(/\b(fraction|denominator|numerator|divide|division)\b/.test(text))
   step='Try drawing equal groups or parts. What is the whole, and how many equal parts do you have?';
+ else if(/\b(experiment|science|hypothesis|prediction)\b/.test(text)||room==='science')
+  step='Identify what changes and what stays the same. What observation would help you check your prediction?';
  else if(/\b(equation|algebra|variable|solve for|unknown|x\s*[+=-])\b/.test(text))
   step='Look for the unknown quantity and the operations around it. Which operation could you undo first?';
  else if(/\b(percent|percentage|discount)\b/.test(text))
   step='First identify the whole and the part. How might you describe the part out of one hundred?';
  else if(/\b(story|reading|paragraph|character|theme|passage)\b/.test(text)||room==='reading')
   step='Find one detail in the passage that supports your idea. What does that detail tell you about the character or main point?';
- else if(/\b(experiment|science|hypothesis|prediction|variable)\b/.test(text)||room==='science')
-  step='Identify what changes and what stays the same. What observation would help you check your prediction?';
  else if(room==='math')
   step='What information is given, and what are you asked to find? Tell me one step you have already tried.';
  else if(room==='language')

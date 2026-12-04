@@ -1,0 +1,15 @@
+{
+  "id": "/apps/evernest-atlas/",
+  "name": "EverNest Atlas",
+  "short_name": "EverNest",
+  "description": "Private household planning for practical 30/60/90-day paths.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f3faf6",
+  "theme_color": "#163b36",
+  "categories": ["lifestyle", "productivity"],
+  "icons": [
+    {"src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

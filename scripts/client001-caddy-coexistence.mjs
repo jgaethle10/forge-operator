@@ -14,11 +14,12 @@ const fragmentFile=path.join(root,'infra/evercraft-edge/client001-on-the-go/Cadd
 const defaultBase='/etc/evercraft/Caddyfile';
 const defaultEnv='/etc/evercraft/public-edge.env';
 export const syntheticHost='onthegoquicklube.invalid';
+export const syntheticTenantHost='onthego.evercraftsites.invalid';
 
 export function sha256(value){
  return crypto.createHash('sha256').update(value).digest('hex');
 }
-export function composeCandidate(base,fragment){
+export function composeCandidate(base,fragment,{singleHost=false}={}){
  if(!base||!fragment)throw Error('missing_caddyfile_source');
  if(base.includes('{$CLIENT001_DOMAIN}')||/\b(?:client001|onthegoquicklube)\b/i.test(base))
   throw Error('existing_client001_routing_requires_manual_reconciliation');
@@ -26,6 +27,13 @@ export function composeCandidate(base,fragment){
   throw Error('candidate_missing_exact_host_guard');
  if(/(^|\n)\s*(?:tls\s+internal|reverse_proxy)\b/m.test(fragment))
   throw Error('candidate_must_remain_static_public_ca');
+ if(singleHost){
+  const original=fragment;
+  fragment=fragment.replace('{$CLIENT001_DOMAIN}, www.{$CLIENT001_DOMAIN} {','{$CLIENT001_DOMAIN} {')
+   .replace('  @www host www.{$CLIENT001_DOMAIN}\n  redir @www https://{$CLIENT001_DOMAIN}{uri} 308\n','');
+  if(fragment===original||fragment.includes('www.{$CLIENT001_DOMAIN}'))
+   throw Error('tenant_alias_removal_incomplete');
+ }
  // Original config is a byte-identical prefix. Never rewrite its globals
  // or other tenants' existing route definitions for a new customer.
  return base+(base.endsWith('\n')?'':'\n')+
@@ -59,17 +67,20 @@ export function hostnameRoutes(json){
  walk(json.apps?.http?.servers||{});
  return [...names].sort();
 }
-export function assertCoexistence(before,after,{fabricHost,clientHost=syntheticHost}={}){
+export function assertCoexistence(before,after,{fabricHost,clientHost=syntheticHost,singleHost=false}={}){
  const beforeNames=hostnameRoutes(before);
  const afterNames=hostnameRoutes(after);
  if(!beforeNames.includes(fabricHost.toLowerCase()))
   throw Error('original_fabric_host_not_found');
- if(beforeNames.includes(clientHost)||beforeNames.includes('www.'+clientHost))
+ if(beforeNames.includes(clientHost)||beforeNames.includes('www.'+clientHost)||
+    (singleHost&&beforeNames.some(n=>n.includes('*'))))
   throw Error('client_host_conflicts_with_existing_edge');
  for(const n of beforeNames)if(!afterNames.includes(n))
   throw Error('existing_hostname_removed:'+n);
- if(!afterNames.includes(clientHost)||!afterNames.includes('www.'+clientHost))
-  throw Error('synthetic_client_host_missing');
+ const expected=singleHost?[clientHost]:[clientHost,'www.'+clientHost];
+ if(expected.some(n=>!afterNames.includes(n)))throw Error('synthetic_client_host_missing');
+ if(singleHost&&JSON.stringify(afterNames.filter(n=>!beforeNames.includes(n)))!==JSON.stringify(expected))
+  throw Error('unexpected_tenant_host_added');
  // Every prior host-matched route (including its handler chain) must still
  // occur unchanged as a subtree after parsing the candidate.
  const normalize=x=>JSON.stringify(x);

@@ -5,6 +5,17 @@
   "automatic_production_mutations": false,
   "lanes": [
     {
+      "lane_key": "findmypart-p0",
+      "description": "P0 hard-to-source parts customer acquisition and owner-reviewed fulfillment. Observe existing FindMyPart product/commercial evidence; no automatic search, quotes, purchases, outreach or order fulfillment without existing Systemia authority and verified receipts.",
+      "mode": "observe_existing_workflows",
+      "cadence_seconds": 300,
+      "products": [
+        "findmypart"
+      ],
+      "services": [],
+      "priority": 0
+    },
+    {
       "lane_key": "worlds",
       "description": "Evercraft Worlds, Flightworks, Yakima Timewalk and Mossmere",
       "mode": "bounded_source_proof",
@@ -48,6 +59,15 @@
       "priority": 1
     },
     {
+      "lane_key": "hackathon-prizes",
+      "description": "Owner-welcome-confirmed active hackathons. Read-only deadline/eligibility/reuse review on the existing company clock; real competition control plane separately gates authorized builds and submissions.",
+      "mode": "observe_existing_workflows",
+      "cadence_seconds": 300,
+      "products": [],
+      "services": [],
+      "priority": 1
+    },
+    {
       "lane_key": "events",
       "description": "Global paid event services and independently funded events; source-only discovery and human-reviewed revenue qualification",
       "mode": "observe_existing_workflows",
@@ -86,6 +106,15 @@
       "services": [
         "sentinel-life-safety-watch"
       ],
+      "priority": 2
+    },
+    {
+      "lane_key": "earth-pulse",
+      "description": "Earth Pulse public-science field photo and USGS research: source inventory only; private Systemia R&D admission and field verification required",
+      "mode": "observe_existing_workflows",
+      "cadence_seconds": 300,
+      "products": [],
+      "services": [],
       "priority": 2
     },
     {
