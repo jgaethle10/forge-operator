@@ -112,3 +112,41 @@ test('Worlds hold remains separate from verified company cycles',()=>{
   assert.equal(r.worlds_review_cycle_state,'HOLD_SEPARATE_GATE');
  }finally{x.close()}
 });
+
+test('receipted optional unconfigured Worlds cycle is not a crash or success',()=>{
+ const x=fixture();try{
+  const health=JSON.parse(fs.readFileSync(x.health,'utf8'));
+  const service=health.services.find(v=>v.service_key===WORLDS);
+  const v={schema:'evercraft.systemia.resident-supervisor-receipt.v1',
+   type:'cycle.disabled',service_key:WORLDS,
+   reason:'optional_environment_not_configured',
+   at:new Date(NOW-30_000).toISOString()};
+  const disabled={...v,receipt_hash:sha(v)};
+  x.receipts.push(disabled);
+  fs.writeFileSync(x.receiptsFile,x.receipts.map(a=>JSON.stringify(a)).join('\\n')+'\\n');
+  Object.assign(service,{status:'disabled',last_exit_code:null,run_count:0,
+   last_completed_at:null,last_receipt_hash:disabled.receipt_hash,
+   hold_reason:'optional_environment_not_configured'});
+  fs.writeFileSync(x.health,JSON.stringify(health));
+  const r=inspectNextgenHeartbeat({root:x.root,now:NOW});
+  assert.equal(r.state,'COMPANY_HEARTBEAT_VERIFIED');
+  assert.equal(r.worlds_review_cycle_state,'OPTIONAL_NOT_ADMITTED');
+  assert.equal(r.checks[WORLDS].ok,false);
+  assert.equal(r.checks[WORLDS].state,'OPTIONAL_NOT_ADMITTED');
+  assert.equal(r.checks[WORLDS].completed_in_tail,0);
+ }finally{x.close()}
+});
+test('optional-disabled classification requires matching signed-looking local receipt hash',()=>{
+ const x=fixture();try{
+  const health=JSON.parse(fs.readFileSync(x.health,'utf8'));
+  const service=health.services.find(v=>v.service_key===WORLDS);
+  Object.assign(service,{status:'disabled',last_exit_code:null,run_count:0,
+   last_completed_at:null,last_receipt_hash:'sha256:'+'0'.repeat(64),
+   hold_reason:'optional_environment_not_configured'});
+  fs.writeFileSync(x.health,JSON.stringify(health));
+  const r=inspectNextgenHeartbeat({root:x.root,now:NOW});
+  assert.equal(r.state,'COMPANY_HEARTBEAT_VERIFIED');
+  assert.equal(r.worlds_review_cycle_state,'HOLD_SEPARATE_GATE');
+  assert.equal(r.checks[WORLDS].ok,false);
+ }finally{x.close()}
+});
