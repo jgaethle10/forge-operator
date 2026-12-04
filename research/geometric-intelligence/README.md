@@ -1,0 +1,32 @@
+# GEO-001 | Geometric Intelligence
+Status: proposed; source-staged; runtime admission and independent review pending.
+Owner directive: 2026-12-04. Research only, no physical experiments, spending, deployment or public publication authorized by this record.
+
+## Objective
+Measure recurring geometry across mathematical, chemical, biological, geological and astronomical systems. Separate exact invariants, statistical analogies, generating mechanisms and historical/symbolic interpretations. Similar shape never establishes common causation. Atomic coordinates, electron density and physical trajectories are distinct observables.
+
+## Work packages
+- GEO-001A: regular polyhedra, duality, point/space groups, Euler characteristic, rotational/reflection symmetry and higher-dimensional projections.
+- GEO-001B: crystal unit cells and basis, Bravais lattices, carbon allotropes, molecular coordination, defects, energetics; compare with diffraction and validated electronic-structure calculations.
+- GEO-001C: periodic and aperiodic tessellations, Voronoi/Delaunay, packing, foam and reaction-diffusion models.
+- GEO-001D: branching graphs and transport, tissue/vascular geometry, geological faults, multiscale orientation and spatial continuity. Reuse GEMS and medical methods only after scale, resolution and sampling checks.
+- GEO-001E: logarithmic spirals, phyllotaxis, galaxy morphology and orbital dynamics. Fit shapes independently of mechanism; compare growth, gravitational and null models.
+- GEO-001F: provenance-documented historical geometric constructions, including overlapping-circle and polygon patterns; quantify structural equivalence against matched alternatives, not metaphysical claims.
+
+## Data and evidence
+IUCr symmetry education: https://www.iucr.org/what-we-do/education/pamphlets/matrices-mappings-and-crystallographic-symmetry
+NIST crystal databases: https://www.nist.gov/programs-projects/crystallographic-databases
+Materials Project methods: https://docs.materialsproject.org/methodology/materials-methodology/overview
+Plant auxin-driven organization: https://doi.org/10.1093/jxb/ert101
+NASA galactic spiral morphology: https://science.nasa.gov/missions/hubble/hubble-comes-face-to-face-with-spirals-arms/
+Record dataset version, license, units, scale, provenance, preprocessing, parameters, uncertainty, code commit, seed, controls and negative results. Distinguish synthetic fixtures, measured data, simulations, and symbolic reconstructions.
+
+## First milestone
+A dependency-free browser geometry sandbox (lab.html) for five regular convex solids, point arrangements and planar phyllotaxis. Compute vertex/edge/face counts for regular solids, nearest-neighbor distances for planar samples, compare against an equal-area random baseline; retain deterministic seeds. The sandbox is a mathematical construction, not a dynamics solver or scientific validation of nature. See tests in the page. Next: extract common numerical modules, add explicit periodic boundary conditions, dataset imports, uncertainty, independently verified geometry/energy solvers, and source-pinned benchmark receipts.
+
+## Acceptance gates
+1. Verify V-E+F=2 and regular edge lengths for each convex Platonic solid, reproducible control generation and metric computations.
+2. Register hypothesis, null model, controls, statistic and tolerances before analyzing observational data; report effect size, uncertainty and multiple-testing correction. Validate on independent datasets. Use scale-aware spatial nulls, not only uniform random controls.
+3. Mechanism claims require domain-specific predictions, data and competing explanations. Do not equate geometric resemblance with energetic equivalence.
+4. Integrate via existing Systemia admission, Kaidance continuity and goal receipt bindings. Do not create a scheduler, duplicate rendering engine, or bypass the mission bridge. Existing bridge has read-only allowlisted routes only; request appropriate owner admission separately. Preserve current revenue, FindMyPart and physical safety priorities.
+5. World Engine/Fallen rendering is a candidate adapter, not an approved integration. Audit systemia/world-engine/README.md and geometry assets. Keep rendering separate from authoritative quantitative computations. No clinical claims or human data acquisition without separate governance.
