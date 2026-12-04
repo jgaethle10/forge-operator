@@ -50,7 +50,9 @@ export function runHandoffCustody({remote='',companyOutDir='',duplicate=false,gi
   const index=copy('handoff-index.json',path.join(work,'index'),65536);
   const entries=parseHandoffIndex(index);
   let used=0;
-  for(const n of fs.readdirSync(store)){
+  const objects=fs.readdirSync(store);
+  if(objects.length>2048)throw Error('quota_hold');
+  for(const n of objects){
    if(!hex.test(n))throw Error('unsafe_store_entry');
    const s=fs.lstatSync(path.join(store,n));
    if(!s.isFile()||s.isSymbolicLink()||s.size>LIMIT)throw Error('unsafe_store_entry');
@@ -78,6 +80,10 @@ export function runHandoffCustody({remote='',companyOutDir='',duplicate=false,gi
   }
   result.status=result.files_received?'custody_verified':'up_to_date';
   result.pending=Math.max(0,pending-result.files_received);
+  result.index_sha256=digest(index);
+  result.observed_at=new Date().toISOString();
+  fs.writeFileSync(path.join(work,'receipt'),JSON.stringify(result,null,2)+'\n',{mode:0o600,flag:'wx'});
+  fs.renameSync(path.join(work,'receipt'),path.join(root,'latest.json'));
  }catch(e){result.status='held';result.reason=['unsafe_directory','unsafe_parent','unsafe_store_entry','quota_hold','transfer_held','digest_mismatch','existing_object_mismatch','invalid_index','invalid_entry','unsafe_file'].includes(e.message)?e.message:'local_failure';}
  finally{
   if(work)fs.rmSync(work,{recursive:true,force:true});
