@@ -625,7 +625,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
   const handoff=runNextgenHandoff({
    githubActions:process.env.GITHUB_ACTIONS==='true',
-   companyDuplicate:result.duplicate,tick:result.report?.tick,
+   companyDuplicate:result.duplicate,tick:result.tick,
    companyOutDir:path.resolve(outDir)
   });
   // The medical desk is a private SUB-LANE of the existing 300-second company
