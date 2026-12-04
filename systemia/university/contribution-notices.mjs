@@ -46,7 +46,7 @@ export function planFixtureContributionNotices({previous=null,current}={}){
    // Deliberately not a valid Relay intent. No routable recipient, URL or account data.
    drafts.push({schema:'evercraft.contribution.notice-draft.v1',simulation:true,dispatch_authorized:false,
      fixture_contributor:row.contributor,kind,dedupe_key:'fixture-contribution:'+hash([checkpoint,row.contributor,kind]),
-     relay_template:{product:'engineer',purpose:'transactional',priority:'low',title:'Simulation only: '+title,body:'Fictional example. '+body},
+     relay_template:{suggested_product:'engineer',suggested_purpose:'transactional',suggested_priority:'low',title_preview:'Simulation only: '+title,body_preview:'Fictional example. '+body},
      required_before_delivery:['authenticated_principal_binding','verified_source_receipts','consent_and_authority','durable_outbox_and_relay_receipt']});
  }
  return {schema:'evercraft.contribution.notice-plan.v1',state:'fixture_planned',simulation:true,dispatch_authorized:false,checkpoint_sha256:checkpoint,drafts};
