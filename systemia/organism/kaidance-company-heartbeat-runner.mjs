@@ -20,6 +20,7 @@ import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
 import {inspectHackathonIntake} from './kaidance-hackathon-intake.mjs';
+import {inspectFindMyPartDemand,findMyPartRevenueReviewCandidate} from './kaidance-findmypart-demand-evidence.mjs';
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
 import {runSAMEventScout} from '../events/event-opportunity-us-sam-runner.mjs';
 import {runRegionalEventReview} from '../events/event-opportunity-regional-review-runner.mjs';
@@ -475,6 +476,8 @@ export function runCompanyHeartbeat({
  const gemsResearch=reviewGemsResearchSource({root:repo,now});
  // Existing private tick: owner-confirmed registration is not a finished build or payable prize.
  const hackathons=inspectHackathonIntake({root:repo,now});
+ // Metadata only; an explicit owner-private inbox binding is required. No customer data decrypted.
+ const findmypart=inspectFindMyPartDemand();
  const scout=eventScoutReview(out,now);
  const usScout=usSAMScoutReview(out,now);
  const regionalScout=regionalEventReview(out,now);
@@ -486,12 +489,14 @@ export function runCompanyHeartbeat({
    any_buyer_contact:false,any_sponsor_commitment:false};
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
   research_continuity:researchContinuity,gems_research:gemsResearch,
-  hackathon_opportunities:{...hackathons,candidates:undefined},earth_pulse:earthPulse,
+  hackathon_opportunities:{...hackathons,candidates:undefined},
+  findmypart_p0:findmypart,earth_pulse:earthPulse,
   global_opportunities:global,network_development:network,world_radio_development:radio,
   learning_community:learningSummary,aircore_development:aircoreSummary};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
   execution_authorized:false,
   candidates:[
+   findMyPartRevenueReviewCandidate(findmypart),
    ...hackathons.candidates,
    ...(proof.status==='failed'?[{work_key:'worlds:source-proof-failure',lane_key:'worlds',priority:1,action:'investigate_failed_source_tests',authority:'review_required'}]:[]),
    ...(proof.status==='due_not_executed'?[{work_key:'worlds:source-proof-due',lane_key:'worlds',priority:2,action:'run_bounded_source_proof',authority:'existing_allowlisted_local_only'}]:[]),
