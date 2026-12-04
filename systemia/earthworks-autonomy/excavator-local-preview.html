@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EarthWorks | Machinery asset review</title>
+<style>body{margin:0;background:#171c20;color:#e8ecee;font:14px system-ui}header{padding:14px 20px;display:flex;gap:24px;align-items:center}strong{letter-spacing:.12em}#status{color:#e9b95d}#view{height:calc(100vh - 150px);min-height:320px}canvas{display:block}footer{padding:10px 20px;display:flex;gap:16px;align-items:center}button{padding:10px;background:#313c43;color:white;border:1px solid #67757c;border-radius:4px}pre{margin:0;white-space:pre-wrap;font-size:12px}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
+<body><header><strong>EARTHWORKS / ASSET REVIEW</strong><span id="status">Initializing local renderer</span></header><div id="view"></div><footer><button id="save" disabled>Save review receipt</button><pre id="details">Review only · no production import</pre></footer>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const status=document.querySelector('#status'),view=document.querySelector('#view'),details=document.querySelector('#details'),save=document.querySelector('#save');
+const expected='069bbccfe0941d1b997bdd73711c8750d78efa61ab17c650f6f3dfe22fd889cd';
+try {
+ const response=await fetch('./excavator.glb');if(!response.ok)throw Error('source unavailable');
+ const bytes=await response.arrayBuffer();if(bytes.byteLength!==2690764)throw Error('source size');
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(hash!==expected)throw Error('source hash');
+ const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+ view.append(renderer.domElement);
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x343b40);
+ const camera=new THREE.PerspectiveCamera(38,1,.01,1000);
+ const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
+ const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment(),env=pmrem.fromScene(room,.04);scene.environment=env.texture;room.dispose();
+ const ktx=new KTX2Loader().setTranscoderPath('./node_modules/three/examples/jsm/libs/basis/').detectSupport(renderer);
+ const loader=new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder);
+ status.textContent='Decoding geometry and embedded textures';
+ const gltf=await loader.parseAsync(bytes,'./');
+ const model=gltf.scene;scene.add(model);
+ model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),span=Math.max(size.x,size.y,size.z);
+ if(!Number.isFinite(span)||span<=0||span>1000)throw Error('invalid model bounds');
+ let meshes=0,triangles=0;const textures=new Set(),nodes=new Set();
+ model.traverse(o=>{nodes.add(o.name);if(!o.isMesh)return;meshes++;o.castShadow=true;o.receiveShadow=true;triangles+=(o.geometry.index?.count??o.geometry.attributes.position?.count??0)/3;for(const m of (Array.isArray(o.material)?o.material:[o.material])){for(const v of Object.values(m)){if(v?.isTexture)textures.add(v);}}});
+ const required=['upper_body','boom','stick','bucket','track_L','track_R'];
+ const missing=required.filter(n=>!nodes.has(n));
+ if(!meshes||!triangles||textures.size<3||missing.length)throw Error('decoded inventory incomplete: '+missing.join(','));
+ const ground=new THREE.Mesh(new THREE.PlaneGeometry(span*40,span*40),new THREE.MeshStandardMaterial({color:0x55524a,roughness:.95}));ground.rotation.x=-Math.PI/2;ground.position.y=bounds.min.y-span*.004;ground.receiveShadow=true;scene.add(ground);
+ const sun=new THREE.DirectionalLight(0xffefd7,3);sun.position.copy(center).add(new THREE.Vector3(span,span*2,span));sun.target.position.copy(center);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-span,right:span,top:span,bottom:-span,near:.01,far:span*8});sun.shadow.bias=-.0002;scene.add(sun,sun.target);
+ controls.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(span*1.35,span*.8,span*1.3));camera.near=span/1000;camera.far=span*100;camera.updateProjectionMatrix();controls.update();
+ function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+ addEventListener('resize',resize);resize();renderer.render(scene,camera);
+ const receipt={schema:'evercraft.earthworks.local-preview.v1',sourceSha256:hash,threeRevision:THREE.REVISION,decodedMeshObjects:meshes,decodedTriangles:triangles,materialTextureObjects:textures.size,modelBounds:[size.x,size.y,size.z],requiredNamedPartsPresent:true,geometryLoaded:true,materialTexturesLoaded:true,firstRenderCalled:true,visualReviewPassed:false,rigKinematicsVerified:false,rightsApproved:false,productionImportAuthorized:false};
+ status.textContent='DECODED / VISUAL REVIEW REQUIRED';details.textContent=meshes+' mesh objects · '+triangles.toLocaleString()+' triangles · '+textures.size+' texture objects · drag to orbit';
+ save.disabled=false;save.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='excavator-visual-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ renderer.setAnimationLoop(()=>{controls.update();renderer.render(scene,camera);});
+}catch(e){status.textContent='HOLD / '+e.message;details.textContent='No import authorized';console.error(e);}
+</script></body></html>
