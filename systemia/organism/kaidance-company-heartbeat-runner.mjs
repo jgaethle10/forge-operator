@@ -19,6 +19,7 @@ import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
+import {inspectHackathonIntake} from './kaidance-hackathon-intake.mjs';
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
 import {runSAMEventScout} from '../events/event-opportunity-us-sam-runner.mjs';
 import {runRegionalEventReview} from '../events/event-opportunity-regional-review-runner.mjs';
@@ -472,6 +473,8 @@ export function runCompanyHeartbeat({
  // Research stays on the existing company tick; an issue reference is never a
  // Passport lease, authenticated private evidence export or real GEMS result.
  const gemsResearch=reviewGemsResearchSource({root:repo,now});
+ // Existing private tick: owner-confirmed registration is not a finished build or payable prize.
+ const hackathons=inspectHackathonIntake({root:repo,now});
  const scout=eventScoutReview(out,now);
  const usScout=usSAMScoutReview(out,now);
  const regionalScout=regionalEventReview(out,now);
@@ -482,12 +485,14 @@ export function runCompanyHeartbeat({
    external_work_performed:false,source_regions:['United Kingdom','United States'],
    any_buyer_contact:false,any_sponsor_commitment:false};
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
-  research_continuity:researchContinuity,gems_research:gemsResearch,earth_pulse:earthPulse,
+  research_continuity:researchContinuity,gems_research:gemsResearch,
+  hackathon_opportunities:{...hackathons,candidates:undefined},earth_pulse:earthPulse,
   global_opportunities:global,network_development:network,world_radio_development:radio,
   learning_community:learningSummary,aircore_development:aircoreSummary};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
   execution_authorized:false,
   candidates:[
+   ...hackathons.candidates,
    ...(proof.status==='failed'?[{work_key:'worlds:source-proof-failure',lane_key:'worlds',priority:1,action:'investigate_failed_source_tests',authority:'review_required'}]:[]),
    ...(proof.status==='due_not_executed'?[{work_key:'worlds:source-proof-due',lane_key:'worlds',priority:2,action:'run_bounded_source_proof',authority:'existing_allowlisted_local_only'}]:[]),
    ...scout.candidates.map((c)=>({
@@ -546,7 +551,7 @@ export function runCompanyHeartbeat({
   no_remote_work_dispatched:true,no_code_changes_made:true};
  const snapshot={...planned.snapshot,
   counts:{...planned.snapshot.counts,
-   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+(network.status==='verified_receipt'?1:0)+(radio.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0),
+   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+(network.status==='verified_receipt'?1:0)+(radio.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0)+(hackathons.source_status==='owner_welcome_emails_and_official_rules_only'?1:0),
    changed:planned.snapshot.counts.changed+(global.newly_seen||0)+(network.newly_seen||0)+(radio.newly_seen||0)+(aircore?.report?.newly_seen||0),
    held:planned.snapshot.counts.held+aiw.review_candidates.length+global.review_candidates.length+network.review_candidates.length+radio.review_candidates.length+(learning?.report?.counts?.failed||0)+
     (aircore?.held||['source_proof_failed','missing_source_hold'].includes(aircore?.report?.source_status)?1:0)},
@@ -557,6 +562,8 @@ export function runCompanyHeartbeat({
     ...(gemsResearch.source_registry_verified?[
       'source:registry/kaidance-gems-research-continuity.v1.json',gemsResearch.source_registry_fingerprint,
       gemsResearch.evidence_ref]:[]),
+    ...(hackathons.source_status==='owner_welcome_emails_and_official_rules_only'?[
+      'source:registry/kaidance-hackathon-intake.v1.json']:[]),
     ...(aiw.status==='verified_receipt'?[
       'source:systemia/infrastructure-watch/source-registry.v1.json',sha(JSON.stringify(aiw))]:[]),
     ...(global.status==='verified_source_receipt'?[
