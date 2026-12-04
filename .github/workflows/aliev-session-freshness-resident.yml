@@ -6,6 +6,9 @@ on:
       - 'systemia/aliev/session-freshness-resident.mjs'
       - 'systemia/aliev/session-freshness-resident.proof.mjs'
       - 'systemia/aliev/collectors/nyc-session-publisher*.mjs'
+      - 'systemia/aliev/session-evidence-freshness*.mjs'
+      - 'systemia/aliev/source-engine.mjs'
+      - 'systemia/rivet/report-runtime.mjs'
       - '.github/workflows/aliev-session-freshness-resident.yml'
   push:
     branches: [main]
@@ -13,6 +16,9 @@ on:
       - 'systemia/aliev/session-freshness-resident.mjs'
       - 'systemia/aliev/session-freshness-resident.proof.mjs'
       - 'systemia/aliev/collectors/nyc-session-publisher*.mjs'
+      - 'systemia/aliev/session-evidence-freshness*.mjs'
+      - 'systemia/aliev/source-engine.mjs'
+      - 'systemia/rivet/report-runtime.mjs'
       - '.github/workflows/aliev-session-freshness-resident.yml'
   workflow_dispatch:
 
@@ -29,4 +35,4 @@ jobs:
         with:
           node-version: '22'
       - name: Prove owned scheduler boundaries without live credentials
-        run: node --test systemia/aliev/session-freshness-resident.proof.mjs systemia/aliev/collectors/nyc-session-publisher.test.mjs
+        run: node --test systemia/aliev/session-freshness-resident.proof.mjs systemia/aliev/collectors/nyc-session-publisher.test.mjs systemia/aliev/session-evidence-freshness.test.mjs
