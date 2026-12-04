@@ -20,6 +20,7 @@ import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
 import {runNextgenHandoff} from './kaidance-nextgen-handoff.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
+import {runInternalOpsContinuity} from '../internal-ops/decision-lab/continuity.mjs';
 import {inspectHackathonIntake} from './kaidance-hackathon-intake.mjs';
 import {inspectFindMyPartDemand,findMyPartRevenueReviewCandidate} from './kaidance-findmypart-demand-evidence.mjs';
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
@@ -387,7 +388,7 @@ export function runCompanyHeartbeat({
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
  spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,
- worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false
+ worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,internalOpsEnabled=false
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -475,6 +476,8 @@ export function runCompanyHeartbeat({
  // Research stays on the existing company tick; an issue reference is never a
  // Passport lease, authenticated private evidence export or real GEMS result.
  const gemsResearch=reviewGemsResearchSource({root:repo,now});
+ // Resident admission is intentionally simulator/memory only. Model execution stays held pending lifecycle teardown proof.
+ const internalOps=runInternalOpsContinuity({enabled:internalOpsEnabled,allowAI:false,root:repo,outDir:out,now,spawn});
  // Existing private tick: owner-confirmed registration is not a finished build or payable prize.
  const hackathons=inspectHackathonIntake({root:repo,now});
  // Metadata only; an explicit owner-private inbox binding is required. No customer data decrypted.
@@ -489,6 +492,7 @@ export function runCompanyHeartbeat({
    external_work_performed:false,source_regions:['United Kingdom','United States'],
    any_buyer_contact:false,any_sponsor_commitment:false};
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
+  internal_ops:internalOps,
   research_continuity:researchContinuity,gems_research:gemsResearch,
   hackathon_opportunities:{...hackathons,candidates:undefined},
   findmypart_p0:findmypart,earth_pulse:earthPulse,
@@ -622,7 +626,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
-    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
+    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
+    internalOpsEnabled:process.env.GITHUB_ACTIONS!=='true'&&process.env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED==='true'});
   const handoff=runNextgenHandoff({
    githubActions:process.env.GITHUB_ACTIONS==='true',
    companyDuplicate:result.duplicate,tick:result.tick,
