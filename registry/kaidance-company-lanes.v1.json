@@ -5,6 +5,17 @@
   "automatic_production_mutations": false,
   "lanes": [
     {
+      "lane_key": "findmypart-p0",
+      "description": "P0 hard-to-source parts customer acquisition and owner-reviewed fulfillment. Observe existing FindMyPart product/commercial evidence; no automatic search, quotes, purchases, outreach or order fulfillment without existing Systemia authority and verified receipts.",
+      "mode": "observe_existing_workflows",
+      "cadence_seconds": 300,
+      "products": [
+        "findmypart"
+      ],
+      "services": [],
+      "priority": 0
+    },
+    {
       "lane_key": "worlds",
       "description": "Evercraft Worlds, Flightworks, Yakima Timewalk and Mossmere",
       "mode": "bounded_source_proof",
