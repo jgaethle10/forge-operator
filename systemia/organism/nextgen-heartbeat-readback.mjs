@@ -55,6 +55,19 @@ function cycles(health,rows,key,now){
  const services=(health.services||[]).filter(x=>x.service_key===key);
  if(services.length!==1)fail('service_unavailable_or_duplicate');
  const service=services[0];
+ if(key===WORLDS&&service.status==='disabled'&&
+    service.hold_reason==='optional_environment_not_configured'&&
+    service.run_count===0&&service.last_exit_code==null&&
+    service.last_completed_at==null){
+   const disabled=rows.filter(x=>x.type==='cycle.disabled'&&x.service_key===key&&
+     x.reason==='optional_environment_not_configured');
+   const last=disabled.at(-1);
+   if(!last||last.receipt_hash!==service.last_receipt_hash)
+     fail('optional_disabled_receipt_not_verified');
+   time(last.at,now);
+   return {state:'OPTIONAL_NOT_ADMITTED',reason:'optional_environment_not_configured',
+     last_observed_at:last.at,completed_in_tail:0};
+ }
  if(!['idle','running','healthy'].includes(service.status)||
     service.last_exit_code!==0||!Number.isSafeInteger(service.run_count)||
     service.run_count<2)fail('service_not_healthy');
@@ -93,7 +106,10 @@ export function inspectNextgenHeartbeat({
    payment_or_revenue_attested:false},checks:{}};
  const scope=path.resolve(root);
  function check(name,fn){
-  try{result.checks[name]={ok:true,...fn()}}
+  try{
+   const finding=fn();
+   result.checks[name]={ok:finding?.state!=='OPTIONAL_NOT_ADMITTED',...finding};
+  }
   catch(e){result.checks[name]={ok:false,reason:e instanceof Hold?e.code:
      'private_evidence_missing_or_invalid'}}
  }
@@ -121,7 +137,9 @@ export function inspectNextgenHeartbeat({
  result.state=result.checks.supervisor?.ok&&result.checks[COMPANY]?.ok&&
    result.checks.company_latest?.ok?'COMPANY_HEARTBEAT_VERIFIED':'HOLD';
  result.worlds_review_cycle_state=result.checks[WORLDS]?.ok?
-   'RECENT_RECEIPTED_CYCLES':'HOLD_SEPARATE_GATE';
+   'RECENT_RECEIPTED_CYCLES':
+   result.checks[WORLDS]?.state==='OPTIONAL_NOT_ADMITTED'?
+   'OPTIONAL_NOT_ADMITTED':'HOLD_SEPARATE_GATE';
  return result;
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
