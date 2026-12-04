@@ -1,3 +1,4 @@
+import {planResolutionReview} from './resolution-review.mjs';
 // FindMyPart universal recovery planning v1.
 // Evidence-first orchestration contract. No supplier searching or CAD analysis is claimed.
 const PATHS=['original','interchange','salvage','cad_fabrication','repair','engineered_substitute'];
@@ -75,6 +76,7 @@ export function summarizeRecovery(recovery){
  return {tracks:recovery.tracks.map(t=>({type:t.type,status:t.status,leads:t.candidates.length})),
   safety_review_required:recovery.safety.review_required,source_count:recovery.source_count,
   identity_review:recovery.identity_review??reviewRecoveryIdentity(),
+  resolution_review:planResolutionReview(recovery),
   outcome:recovery.source_count?'unverified_leads_for_review':'no_search_completed',
   recommendation:'Confirm identity, dimensions, compatibility and safety before ordering, printing or adapting.'};
 }
