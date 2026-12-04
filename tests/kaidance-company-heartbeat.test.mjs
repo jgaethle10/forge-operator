@@ -46,10 +46,10 @@ test('Unsafe authority, unknown products and duplicate claims fail closed',()=>{
  for(const mutate of [
   m=>{m.automatic_production_mutations=true},
   m=>{m.lanes[0].mode='deploy_code'},
-  m=>{m.lanes[0].source_files=['../../private/key']},
-  m=>{m.lanes[1].products=['nonexistent-product']},
-  m=>{m.lanes.push({...m.lanes[0]})},
-  m=>{m.lanes[2].products.push(m.lanes[1].products[0])}
+  m=>{m.lanes.find(l=>l.lane_key==='worlds').source_files=['../../private/key']},
+  m=>{m.lanes.find(l=>l.lane_key==='revenue').products=['nonexistent-product']},
+  m=>{m.lanes.push({...m.lanes.find(l=>l.lane_key==='worlds')})},
+  m=>{m.lanes.find(l=>l.lane_key==='commercial-studio').products.push(m.lanes.find(l=>l.lane_key==='revenue').products[0])}
  ]){
   const bad=structuredClone(lanes);mutate(bad);
   assert.throws(()=>validateCompanyLanes(bad,products,supervisor));
