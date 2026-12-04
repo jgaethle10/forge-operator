@@ -70,6 +70,12 @@ function nodeIdDefault() {
   return `chromebook-${os.hostname().replace(/[^a-zA-Z0-9._-]/g, '-')}`;
 }
 
+// The owner-bound NodeSeed identity must survive releases and host label changes.
+// Never replace the enrolled device ID with a generated fallback during upgrade.
+export function resolveLocalOrganismNodeId(cliNodeId = null, envNodeId = process.env.EVERCRAFT_LOCAL_ORGANISM_NODE_ID) {
+  return cliNodeId || envNodeId || nodeIdDefault();
+}
+
 export async function startLocalOrganism({
   root,
   nodeId = nodeIdDefault(),
@@ -525,7 +531,7 @@ if (isCli) {
   );
   const organism = await startLocalOrganism({
     root,
-    nodeId: arg('--node-id', nodeIdDefault()),
+    nodeId: resolveLocalOrganismNodeId(arg('--node-id'), process.env.EVERCRAFT_LOCAL_ORGANISM_NODE_ID),
     releaseRef: arg('--release-ref', sourceReleaseRef()),
     remoteBrokerUrl: arg(
       '--remote-broker',

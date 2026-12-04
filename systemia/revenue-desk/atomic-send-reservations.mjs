@@ -196,7 +196,7 @@ export function inspectReservations({stateDir}={}){
   send_performed:false,identifiers_exported:false};
 }
 
-/** Owner-private, suspension-only queue review. It is intentionally not a
+/** Owner-private, non-dispatch queue review. It is intentionally not a
  * release, cancellation, provider queue enumeration, or dispatch operation.
  * A missing reservation file is UNKNOWN, never an empty verified queue.
  * The returned opaque IDs stay in the owner-private runtime. */
@@ -220,7 +220,10 @@ export function reviewSuspendedReservations({stateDir,ledger}={}){
   for(const row of entries){
    if(seen.has(row.reservation_id))throw Error('duplicate_reservation_identity');
    seen.add(row.reservation_id);
-   const reasons=['founder_outbound_suspension'];
+   // The historical founder-wide outbound pause was lifted; this adapter is
+   // still review-only because there is no second-stage authenticated dispatch
+   // + provider receipt finalization. Never call that an active blanket ban.
+   const reasons=['second_stage_provider_dispatch_not_implemented'];
    try{
     const input={subject_ref:row.ledger_subject_ref,actor_ref:row.actor_ref,
      channel:'email',content_fingerprint:row.message_fingerprint};
@@ -238,7 +241,7 @@ export function reviewSuspendedReservations({stateDir,ledger}={}){
   for(const row of rows)for(const reason of row.reasons)
    reasonCounts[reason]=(reasonCounts[reason]||0)+1;
   return {schema:'evercraft.systemia.suspended-reservation-review.v1',
-   state:'local_reservations_reviewed_outbound_held',observed_at:new Date().toISOString(),
+   state:'local_reservations_reviewed_dispatch_unavailable',observed_at:new Date().toISOString(),
    reservations_reviewed:rows.length,cancellation_candidates:rows.length,
    reason_counts:reasonCounts,provider_queue_coverage:false,
    provider_cancellations_performed:0,dispatch_authorized:false,send_performed:false,rows};
