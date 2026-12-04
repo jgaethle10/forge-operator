@@ -18,6 +18,7 @@ import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
 import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
 import {runNextgenHandoff} from './kaidance-nextgen-handoff.mjs';
+import {runFridayAtmosphere} from './kaidance-atmosphere-friday.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
 import {inspectHackathonIntake} from './kaidance-hackathon-intake.mjs';
@@ -387,7 +388,7 @@ export function runCompanyHeartbeat({
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
  spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,
- worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false
+ worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,atmosphereFriday={status:'not_admitted'}
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -491,7 +492,7 @@ export function runCompanyHeartbeat({
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
   research_continuity:researchContinuity,gems_research:gemsResearch,
   hackathon_opportunities:{...hackathons,candidates:undefined},
-  findmypart_p0:findmypart,earth_pulse:earthPulse,
+  findmypart_p0:findmypart,earth_pulse:earthPulse,atmosphere_friday:atmosphereFriday,
   global_opportunities:global,network_development:network,world_radio_development:radio,
   learning_community:learningSummary,aircore_development:aircoreSummary};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
@@ -549,6 +550,11 @@ export function runCompanyHeartbeat({
    })),
    ...gemsResearch.review_candidates,
    earthPulseReviewCandidate(earthPulse),
+   ...(['discovery_recorded','discovery_already_recorded'].includes(atmosphereFriday.status)&&/^\d{4}-\d{2}-\d{2}$/.test(atmosphereFriday.edition)&&/^sha256:[a-f0-9]{64}$/.test(atmosphereFriday.receipt_sha256)?[{
+    work_key:'atmosphere-001:friday-research:'+atmosphereFriday.edition,lane_key:'atmosphere-001',priority:3,
+    action:'verify_primary_sources_and_prepare_friday_journal_editorial_shortlist',authority:'systemia_goal_review_required',
+    evidence_ref:atmosphereFriday.receipt_sha256,execution_authorized:false,publication_authorized:false
+   }]:[]),
    ...report.company_portfolio.products_not_yet_named.slice(0,12).map(key=>({
     work_key:'product:'+key+':adapter-admission',lane_key:null,priority:3,
     action:'bind_existing_systemia_capability_or_admit_bounded_new_adapter',authority:'source_review_required'
@@ -618,7 +624,11 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   });
   if(eventSourcePulse.status!=='not_admitted')
    console.log(JSON.stringify({schema:'evercraft.events.resident-source-pulse.v1',...eventSourcePulse}));
-  const result=runCompanyHeartbeat({outDir,proveWorlds:process.argv.includes('--prove-worlds'),
+  // Same resident clock, explicitly enabled; no schedule or CI network work.
+  let atmosphereFriday={status:'not_admitted',publication_authorized:false};
+  try{atmosphereFriday=await runFridayAtmosphere({enabled:process.env.SYSTEMIA_ATMOSPHERE_FRIDAY_ENABLED==='true',githubActions:process.env.GITHUB_ACTIONS==='true',companyOutDir:outDir});}
+  catch{atmosphereFriday={status:'held_source_or_private_output',publication_authorized:false};}
+  const result=runCompanyHeartbeat({outDir,atmosphereFriday,proveWorlds:process.argv.includes('--prove-worlds'),
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
@@ -682,6 +692,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    learning_source_proofs_run:result.report?.learning_community?.source_proofs_run||0,
    aircore_source_status:result.report?.aircore_development?.source_status||null,
    gems_research_source_status:result.report?.gems_research?.status||null,
+   atmosphere_friday_status:atmosphereFriday.status,atmosphere_friday_journal_delivery_verified:false,
    gems_scientific_validation_verified:false,gems_capture_retried:false,
    aircore_verified_cadr_cfm:null,aircore_prototype_built:false,
    next_action_execution_authorized:false,
