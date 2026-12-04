@@ -17,6 +17,7 @@ import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs
 import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
 import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
+import {runNextgenHandoff} from './kaidance-nextgen-handoff.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
 import {inspectHackathonIntake} from './kaidance-hackathon-intake.mjs';
@@ -622,6 +623,12 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
+  const handoff=runNextgenHandoff({
+   enabled:process.env.SYSTEMIA_NEXTGEN_HANDOFF_ENABLED==='true',
+   githubActions:process.env.GITHUB_ACTIONS==='true',
+   companyDuplicate:result.duplicate,tick:result.report?.tick,
+   companyOutDir:path.resolve(outDir)
+  });
   // The medical desk is a private SUB-LANE of the existing 300-second company
   // cycle, not a second resident service or another scheduler. CI stays inert.
   let medical={status:'not_admitted',source_queries:0};
@@ -680,6 +687,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    aircore_verified_cadr_cfm:null,aircore_prototype_built:false,
    next_action_execution_authorized:false,
    creative_development:creative,
+   nextgen_handoff:handoff,
    medical_discovery:{status:medical.status,source_queries:medical.source_queries,
     publication_authorized:false,verified_clinical_outcomes:0,
     evidence_receipt:medical.receipt_hash||null},
