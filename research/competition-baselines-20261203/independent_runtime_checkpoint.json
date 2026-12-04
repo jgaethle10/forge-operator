@@ -1,0 +1,114 @@
+{
+  "scope": "local_sandbox_runtime_only",
+  "qnx_replication": {
+    "source_git_blob": "adda5483445a5d9aa9a36871e5592e25e082bb7d",
+    "source_sha256": "ba24be754bc8466dbef0bc3743e5a6c1e77e8b6c2de21b4b02d8b85315ef3878",
+    "os": "Linux",
+    "qcc_found": false,
+    "total": 60,
+    "baseline_correct": 30,
+    "candidate_correct": 60,
+    "median_ms": {
+      "ready": 0.752,
+      "exit": 0.706,
+      "silent": 0.7,
+      "bad": 0.8,
+      "signal": 0.673,
+      "hang": 250.93
+    }
+  },
+  "voice": {
+    "source_git_blob": "8daca58f3da58b237ca009e532f47c39efb23bde",
+    "websockets_version": "16.0",
+    "scope": "local_websocket_mock_transcripts_only",
+    "passed": 19,
+    "total": 19,
+    "round_trip_count": 18,
+    "median_round_trip_ms": 0.083,
+    "checks": [
+      {
+        "name": "setup a",
+        "pass": true
+      },
+      {
+        "name": "setup b",
+        "pass": true
+      },
+      {
+        "name": "ignore partial",
+        "pass": true
+      },
+      {
+        "name": "partial not stored",
+        "pass": true
+      },
+      {
+        "name": "premature consent blocked",
+        "pass": true
+      },
+      {
+        "name": "set machine mower",
+        "pass": true
+      },
+      {
+        "name": "set model ABC-123",
+        "pass": true
+      },
+      {
+        "name": "set part belt",
+        "pass": true
+      },
+      {
+        "name": "session isolation",
+        "pass": true
+      },
+      {
+        "name": "confirm",
+        "pass": true
+      },
+      {
+        "name": "correct model",
+        "pass": true
+      },
+      {
+        "name": "correction invalidates confirmation",
+        "pass": true
+      },
+      {
+        "name": "correct readback",
+        "pass": true
+      },
+      {
+        "name": "reconfirm",
+        "pass": true
+      },
+      {
+        "name": "review",
+        "pass": true
+      },
+      {
+        "name": "terminal guard",
+        "pass": true
+      },
+      {
+        "name": "withdraw",
+        "pass": true
+      },
+      {
+        "name": "withdraw terminal",
+        "pass": true
+      },
+      {
+        "name": "human escalation",
+        "pass": true
+      }
+    ]
+  },
+  "limits": [
+    "QNX replication uses exact checked-in source; earlier timing record is not independently authenticated by this rerun.",
+    "No QNX SDK or target execution.",
+    "No Twilio account, authentication/signature check, actual phone call, speech pipeline, LLM, persisted queue or external escalation.",
+    "Local WebSocket latency excludes network, STT, TTS and AI inference.",
+    "No spend, no deployment or submission."
+  ]
+}
