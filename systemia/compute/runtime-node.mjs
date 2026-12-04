@@ -2844,6 +2844,8 @@ export async function startEvercraftComputeNode({
           const companyHeartbeat = planOwnedCompanyHeartbeat({
             enabled: body.input?.company_heartbeat_enabled === true,
             workspaceRoot,
+            // Privileged host configuration, not a path supplied by the admission request.
+            privateResearchRoot: process.env.EVERCRAFT_KAIDANCE_RD_PRIVATE_ROOT || '',
           });
           const legacyOut = path.join(workspaceRoot, 'legacy-rescue-watch');
           const portfolioSentinelOut = path.join(workspaceRoot, 'portfolio-sentinel');
