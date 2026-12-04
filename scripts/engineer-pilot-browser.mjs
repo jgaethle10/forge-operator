@@ -42,6 +42,15 @@ try{
     await page.setViewportSize(viewport);
    }
    await page.screenshot({path:out+'/'+name+'-future-doors.png',fullPage:true});
+   await page.locator('#projects button').filter({hasText:'FindMyPart'}).click();
+   await page.locator('#observed').fill('Fictional browser test observation.');
+   await page.locator('#change-topic').click();
+   await page.locator('#resume-local').click();
+   assert.equal(await page.locator('#observed').inputValue(),'Fictional browser test observation.');
+   await page.locator('#finish').click();
+   assert.equal(await page.locator('#receipt').isVisible(),true);
+   await page.locator('#again').click();
+   assert.equal(await page.locator('#resume-local').isVisible(),false);
    await page.locator('#build-now').click();
    await page.locator('#site-name').fill('My test <site>');
    await page.locator('#site-description').fill('Fictional engineering demonstration.');
