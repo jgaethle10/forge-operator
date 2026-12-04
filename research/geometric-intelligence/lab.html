@@ -1,0 +1,44 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>GEO-001 | Geometry lab</title><style>
+:root{color-scheme:dark;font:16px system-ui;background:#0c1420;color:#e4edf6}body{max-width:1000px;margin:auto;padding:22px}h1{font-size:clamp(26px,5vw,44px)}section{background:#132334;border:1px solid #355069;border-radius:16px;padding:18px;margin:16px 0}label{display:block;margin:12px 0}input,select{font:inherit;max-width:100%}input[type=range]{width:min(100%,460px)}canvas{display:block;width:100%;height:auto;max-width:520px;background:#09131e;border-radius:12px;margin:auto}.pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}output{font-variant-numeric:tabular-nums}small,p{line-height:1.6}h2{font-size:22px}.tag{color:#9ce9e0;letter-spacing:2px}a{color:#9ce9e0}</style><body>
+<div class="tag">EVERCRAFT RESEARCH / GEO-001</div><h1>Geometric Intelligence Lab</h1><p>Source-staged mathematical sandbox. All figures are synthetic constructions, not measured atoms, tissues, galaxies or physical trajectories. No dynamical or energetic claims.</p>
+<section><h2>Regular convex polyhedra</h2><label>Solid <select id="solid"><option>tetrahedron</option><option>cube</option><option>octahedron</option><option>dodecahedron</option><option>icosahedron</option></select></label><label>Rotate <input id="rot" type="range" min="0" max="360" value="30"></label><canvas id="shape" width="520" height="360" aria-label="Rotatable wireframe solid"></canvas><p><output id="topology"></output></p><small>Edges are inferred from shortest pair distances; faces are independently counted by supporting planes. Distances are dimensionless. Rotation is an illustrative projection, not motion of matter.</small></section>
+<section><h2>Planar arrangement versus random control</h2><label>Angular increment (degrees): <output id="angleOut"></output><br><input id="angle" type="range" min="90" max="180" step="0.01" value="137.51"></label><label>Number of points: <output id="nOut"></output><br><input id="n" type="range" min="20" max="400" value="200"></label><label>Control seed <input id="seed" type="number" min="0" max="4294967295" step="1" value="42"></label><div class="pair"><div><h3>Constructed phyllotaxis</h3><canvas id="pattern" width="360" height="360" aria-label="Constructed pattern"></canvas><p id="metrics1"></p></div><div><h3>Uniform disk control</h3><canvas id="control" width="360" height="360" aria-label="Seeded random control"></canvas><p id="metrics2"></p></div></div><small>Both samples occupy a unit disk. CV is the standard deviation of nearest-neighbor distances divided by their mean. This is one exploratory control, not a significance test or proof of biological optimality.</small></section><section><h2>Numerical fixture checks</h2><p id="tests"></p></section><script>
+function solid(name){
+ const p=(1+Math.sqrt(5))/2, v=[], signs=[-1,1];
+ if(name==="tetrahedron")return [[1,1,1],[1,-1,-1],[-1,1,-1],[-1,-1,1]];
+ if(name==="cube"||name==="dodecahedron")for(const x of signs)for(const y of signs)for(const z of signs)v.push([x,y,z]);
+ if(name==="octahedron")for(let i=0;i<3;i++)for(const s of signs)v.push([0,1,2].map(j=>i===j?s:0));
+ if(name==="icosahedron"||name==="dodecahedron"){
+ const a=name==="icosahedron"?1:1/p,b=p;
+ for(const s of signs)for(const t of signs){const q=[0,s*a,t*b];v.push(q,[q[2],q[0],q[1]],[q[1],q[2],q[0]]);}
+ }return v;
+}
+function geometry(v){
+ const sub=(a,b)=>a.map((x,i)=>x-b[i]),dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len=a=>Math.hypot(...a);
+ let min=Infinity;const pairs=[];for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++){const d=len(sub(v[i],v[j]));min=Math.min(min,d);pairs.push([i,j,d]);}
+ const edges=pairs.filter(a=>Math.abs(a[2]-min)<1e-7).map(a=>a.slice(0,2)),faces=new Set();
+ for(let i=0;i<v.length;i++)for(let j=i+1;j<v.length;j++)for(let k=j+1;k<v.length;k++){
+ const n=cross(sub(v[j],v[i]),sub(v[k],v[i])),l=len(n);if(l<1e-8)continue;
+ const ds=v.map(x=>dot(n,sub(x,v[i]))/l);if(ds.some(x=>x>1e-7)&&ds.some(x=>x< -1e-7))continue;
+ faces.add(ds.map((x,i)=>Math.abs(x)<1e-7?i:-1).filter(x=>x>=0).join(","));
+ }return {V:v.length,E:edges.length,F:faces.size,edges,edge:min,euler:v.length-edges.length+faces.size};
+}
+function points(n,angle,seed,random){
+ let s=seed>>>0; const rnd=()=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return s/4294967296};
+ return Array.from({length:n},(_,i)=>{const r=Math.sqrt(random?rnd():(i+.5)/n),a=random?rnd()*2*Math.PI:i*angle*Math.PI/180;return [r*Math.cos(a),r*Math.sin(a)];});
+}
+function nearest(v){const d=v.map((a,i)=>Math.min(...v.filter((_,j)=>j!==i).map(b=>Math.hypot(a[0]-b[0],a[1]-b[1]))));const mean=d.reduce((s,x)=>s+x,0)/d.length;return {mean,cv:Math.sqrt(d.reduce((s,x)=>s+(x-mean)**2,0)/d.length)/mean};}
+function checks(){
+ const expected={tetrahedron:[4,6,4],cube:[8,12,6],octahedron:[6,12,8],dodecahedron:[20,30,12],icosahedron:[12,30,20]};
+ let results=[];for(const [name,e] of Object.entries(expected)){const g=geometry(solid(name));results.push([name,[g.V,g.E,g.F].every((x,i)=>x===e[i])&&g.euler===2]);}
+ results.push(["seeded reproducibility",JSON.stringify(points(30,137.5,42,true))===JSON.stringify(points(30,137.5,42,true))&&JSON.stringify(points(30,137.5,42,true))!==JSON.stringify(points(30,137.5,43,true))]);
+ results.push(["nearest-neighbor fixture",nearest([[0,0],[1,0],[2,0]]).mean===1&&nearest([[0,0],[1,0],[2,0]]).cv===0]);return results;
+}
+const $=id=>document.getElementById(id);
+function drawSolid(){const v=solid($("solid").value),g=geometry(v),a=Number($("rot").value)*Math.PI/180,b=.35,ctx=$("shape").getContext("2d");ctx.clearRect(0,0,520,360);const scale=130/Math.max(...v.map(x=>Math.hypot(...x))),w=v.map(([x,y,z])=>{const u=x*Math.cos(a)+z*Math.sin(a),t=z*Math.cos(a)-x*Math.sin(a);return [260+u*scale,180-(y*Math.cos(b)-t*Math.sin(b))*scale]});ctx.strokeStyle="#79d7d2";ctx.lineWidth=2;for(const [i,j] of g.edges){ctx.beginPath();ctx.moveTo(...w[i]);ctx.lineTo(...w[j]);ctx.stroke()}ctx.fillStyle="#f0d29b";for(const q of w){ctx.beginPath();ctx.arc(...q,4,0,Math.PI*2);ctx.fill()}$("topology").textContent="Vertices "+g.V+" | Edges "+g.E+" | Faces "+g.F+" | Euler characteristic "+g.euler+" | Edge "+g.edge.toFixed(4);}
+function drawDisk(id,v){const c=$(id).getContext("2d");c.clearRect(0,0,360,360);c.strokeStyle="#38516b";c.beginPath();c.arc(180,180,160,0,Math.PI*2);c.stroke();c.fillStyle="#79d7d2";for(const [x,y] of v){c.beginPath();c.arc(180+160*x,180-160*y,2.5,0,Math.PI*2);c.fill()}}
+function drawPoints(){const n=Number($("n").value),a=Number($("angle").value),seed=Number($("seed").value)>>>0;$("angleOut").textContent=a;$("nOut").textContent=n;const p=points(n,a,seed,false),q=points(n,a,seed,true);drawDisk("pattern",p);drawDisk("control",q);for(const [id,v] of [["metrics1",p],["metrics2",q]]){const m=nearest(v);$(id).textContent="Mean nearest distance "+m.mean.toFixed(4)+" | CV "+m.cv.toFixed(4)}}
+for(const id of ["solid","rot"])$(id).addEventListener("input",drawSolid);
+for(const id of ["angle","n","seed"])$(id).addEventListener("input",drawPoints);
+$("tests").textContent=checks().map(([n,ok])=>n+": "+(ok?"PASS":"FAIL")).join(" | ");drawSolid();drawPoints();
+</script></body></html>
