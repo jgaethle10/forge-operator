@@ -126,6 +126,51 @@
       "outreach_authorized": false,
       "application_authorized": false,
       "payment_verified": false
+    },
+    {
+      "name": "Eyes on Property field vendor network",
+      "url": "https://eyesonproperty.com/vendors",
+      "category": "platform_onboarding",
+      "fulfillment": "local_field",
+      "description": "Paid per approved assignment for property, storefront and repair-progress photography. Local availability, transport and insurance must be verified.",
+      "status": "human_source_review_only",
+      "observed_on": "2026-12-03",
+      "mission": "FIELD-001",
+      "connector_implemented": false,
+      "qualified_buyer": false,
+      "outreach_authorized": false,
+      "application_authorized": false,
+      "payment_verified": false
+    },
+    {
+      "name": "Beacon commercial vehicle and equipment inspection",
+      "url": "https://beacon-inspection.breezy.hr/p/21b95bc30dcd-contract-field-equipment-inspector-class-b-mechanically-inclined",
+      "category": "contractor_listing",
+      "fulfillment": "local_field",
+      "description": "National contract inspection listing; flat fee plus mileage, technical experience, scanner and vehicle required. Hold if equipment or qualifications missing.",
+      "status": "human_source_review_only",
+      "observed_on": "2026-12-03",
+      "mission": "FIELD-001",
+      "connector_implemented": false,
+      "qualified_buyer": false,
+      "outreach_authorized": false,
+      "application_authorized": false,
+      "payment_verified": false
+    },
+    {
+      "name": "Redwood Property Preservation vendor network",
+      "url": "https://redwoodpreservation.com/become-a-vendor",
+      "category": "contractor_intake",
+      "fulfillment": "local_field",
+      "description": "Authorized preservation and photo documentation network; generally weekly processing subject to approved work and contract. Confirm local coverage and insurance.",
+      "status": "human_source_review_only",
+      "observed_on": "2026-12-03",
+      "mission": "FIELD-001",
+      "connector_implemented": false,
+      "qualified_buyer": false,
+      "outreach_authorized": false,
+      "application_authorized": false,
+      "payment_verified": false
     }
   ],
   "duplication_and_suppression_policy": {
