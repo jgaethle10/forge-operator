@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {planOwnedCompanyHeartbeat} from '../systemia/compute/kaidance-company-resident-admission.mjs';
 import {reconcileResearchExport,runPrivateResearchContinuity,matchGoalReceipt} from '../systemia/organism/kaidance-rd-continuity.mjs';
 const now=new Date('2026-11-25T12:00:00Z');
 const m={mission_id:'PRIVATE_FIXTURE_ALPHA',admission_state:'admitted',visibility:'public',disposition:'active',
@@ -80,4 +82,84 @@ test('owner private crosswalk matches only explicitly bound goal checkpoint file
  runPrivateResearchContinuity(opts);
  assert.equal(report().counts.goal_checkpoints_matched,0);
  assert.equal(report().status,'review_required');
+});
+
+test('explicit recovery subset stays partial even with a matched completion',()=>{
+ const partial={...v,scope:'recovered_subset',coverage_complete:false,missions:[bound]};
+ const r=reconcileResearchExport(partial,now,()=>goal);
+ assert.equal(r.status,'partial_review_required');
+ assert.equal(r.reported_coverage_complete,false);
+ assert.equal(r.coverage_verified,false);
+ assert.equal(r.counts.goal_checkpoints_matched,1);
+ assert.equal(r.verified_research_artifacts,0);
+ assert.equal(r.execution_authorized,false);
+ assert.equal(reconcileResearchExport({...partial,coverage_complete:true},now).missions,null);
+});
+
+test('owner root opt-in is explicit and remains read-only',()=>{
+ const original=planOwnedCompanyHeartbeat({enabled:true,workspaceRoot:'/tmp/workspace'});
+ assert.equal(original.service_env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED,undefined);
+ const plan=planOwnedCompanyHeartbeat({enabled:true,workspaceRoot:'/tmp/workspace',privateResearchRoot:'/tmp/authority'});
+ assert.equal(plan.service_env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED,'true');
+ assert.equal(plan.service_env.SYSTEMIA_KAIDANCE_RD_PRIVATE_STATE_ROOT,'/tmp/authority');
+ assert.equal(plan.autonomous_research_authorized,false);
+ assert.equal(plan.new_scheduler_created,false);
+ assert.deepEqual(planOwnedCompanyHeartbeat({enabled:false,privateResearchRoot:'/tmp/authority'}).service_env,{});
+ for(const bad of ['relative','/tmp/workspace','/tmp/workspace/inside','/tmp/../authority'])
+  assert.throws(()=>planOwnedCompanyHeartbeat({enabled:true,workspaceRoot:'/tmp/workspace',privateResearchRoot:bad}));
+});
+
+test('existing local admission and held goal produce a partial review every eligible cycle',t=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'rd-recovered-fixture-'));t.after(()=>fs.rmSync(tmp,{recursive:true,force:true}));
+ const root=path.join(tmp,'repo'),workspace=path.join(tmp,'workspace'),outDir=path.join(workspace,'kaidance-company-heartbeat');
+ const authority=path.join(tmp,'authority'),dir=path.join(authority,'kaidance-rd-continuity');
+ fs.mkdirSync(root);fs.mkdirSync(workspace,{mode:0o750});fs.mkdirSync(authority,{mode:0o700});
+ for(const name of ['intake','evidence','goals','kaidance-rd-continuity'])fs.mkdirSync(path.join(authority,name),{mode:0o700});
+ const sha=b=>'sha256:'+createHash('sha256').update(b).digest('hex');
+ const seal=o=>({...o,receipt_hash:sha(JSON.stringify(o))});
+ const write=(file,o)=>{const raw=JSON.stringify(o,null,2)+'\n';fs.writeFileSync(file,raw,{mode:0o600});return sha(raw)};
+ const jsonl=(name,o)=>fs.writeFileSync(path.join(authority,'intake',name),o.map(x=>JSON.stringify(x)).join('\n')+'\n',{mode:0o600});
+ const flags={execution_authority_granted:false,external_side_effects_authorized:false};
+ const candidate=seal({schema:'evercraft.intake.mission-candidate.v1',candidate_id:'candidate-fixture',content_fingerprint:'sha256:'+'a'.repeat(64),quarantine_required:false,...flags});
+ const decision=seal({schema:'evercraft.intake.admission-decision.v1',candidate_id:candidate.candidate_id,decision:'accept',mission_ref:m.mission_id,evidence_ref:'SECRET_AUTHORITY',...flags});
+ const packet=seal({schema:'evercraft.intake.systemia-admission-packet.v1',candidate_id:candidate.candidate_id,mission_ref:m.mission_id,content_fingerprint:candidate.content_fingerprint,admission_decision_receipt:decision.receipt_hash,admission_evidence_ref:decision.evidence_ref,...flags});
+ jsonl('candidates.jsonl',[candidate]);jsonl('admission-decisions.jsonl',[decision]);
+ const packetPath=path.join(authority,'evidence','packet.json'),goalPath=path.join(authority,'goals','goal-a.json');
+ const packetHash=write(packetPath,packet);
+ const held={...goal,context_refs:[packetHash],tasks:[{...completedTask,status:'pending',attempt:0,human_gate_unresolved:true,last_result:null,receipt_refs:[]}]};
+ write(goalPath,held);
+ const manifest={schema:'evercraft.systemia.rd-recovered-bindings.v1',coverage_complete:false,bindings:[{
+  mission_id:m.mission_id,owner:m.owner,priority:true,goal_key:'goal-a',work_key:'work-a',
+  state_relpath:'goals/goal-a.json',admission_packet_relpath:'evidence/packet.json',
+  receipt_sla_seconds:m.receipt_sla_seconds,next_action:m.next_action
+ }]};
+ const mf=path.join(dir,'recovered-bindings.json');write(mf,manifest);
+ const opts={root,outDir,privateStateRoot:authority,enabled:true,now};
+ const report=()=>JSON.parse(fs.readFileSync(path.join(dir,'latest.json'),'utf8'));
+ assert.deepEqual(runPrivateResearchContinuity({...opts,enabled:false}),{status:'not_configured'});
+ assert.deepEqual(runPrivateResearchContinuity(opts),{status:'private_partial_reconciled'});
+ assert.equal(report().status,'partial_review_required');
+ assert.equal(report().counts.reported_admitted,1);
+ assert.equal(report().counts.goal_checkpoints_matched,0);
+ assert.equal(report().verified_research_artifacts,0);
+ assert.ok(report().missions[0].problems.includes('explicit_human_block'));
+ assert.doesNotMatch(JSON.stringify(report()),/PRIVATE_FIXTURE|SECRET_/);
+ const after=new Date(+now+300000);
+ assert.deepEqual(runPrivateResearchContinuity({...opts,now:after}),{status:'private_partial_reconciled'});
+ assert.equal(report().counts.goal_checkpoints_matched,0);
+ write(goalPath,{...goal,context_refs:[packetHash]});
+ assert.deepEqual(runPrivateResearchContinuity(opts),{status:'private_partial_reconciled'});
+ assert.equal(report().counts.goal_checkpoints_matched,1);
+ assert.equal(report().verified_research_artifacts,0);
+ jsonl('admission-decisions.jsonl',[decision,decision]);
+ assert.deepEqual(runPrivateResearchContinuity(opts),{status:'held'});
+ jsonl('admission-decisions.jsonl',[decision]);
+ write(goalPath,{...goal,context_refs:[]});
+ assert.deepEqual(runPrivateResearchContinuity(opts),{status:'held'});
+ write(goalPath,held);
+ write(mf,{...manifest,coverage_complete:true});
+ assert.deepEqual(runPrivateResearchContinuity(opts),{status:'held'});
+ write(mf,manifest);
+ fs.unlinkSync(goalPath);fs.symlinkSync(packetPath,goalPath);
+ assert.deepEqual(runPrivateResearchContinuity(opts),{status:'held'});
 });
