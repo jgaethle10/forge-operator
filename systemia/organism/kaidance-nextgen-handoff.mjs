@@ -20,9 +20,16 @@ const regular=(p,size)=>{
   (st.mode&0o077)===0&&st.size===size;
 };
 const state=status=>({status,execution_authorized:false,publication_authorized:false});
-export function runNextgenHandoff({enabled=false,githubActions=false,companyDuplicate=false,
- tick,companyOutDir,home=os.homedir(),spawn=spawnSync}={}){
- if(!enabled||githubActions||companyDuplicate||!Number.isSafeInteger(tick)||tick<0)
+function ownerEnabled(home){
+ try{
+  const p=path.join(home,'.config/evercraft/nextgen-handoff.enabled');
+  return regular(p,8)&&fs.realpathSync(p)===p&&fs.readFileSync(p,'utf8')==='enabled\n';
+ }catch{return false;}
+}
+export function runNextgenHandoff({enabled,githubActions=false,companyDuplicate=false,
+ tick,companyOutDir,home=os.userInfo().homedir,spawn=spawnSync}={}){
+ if(githubActions||companyDuplicate||!Number.isSafeInteger(tick)||tick<0||
+    !(enabled===undefined?ownerEnabled(home):enabled===true))
   return state('not_admitted');
  let stage;
  try{
@@ -34,6 +41,21 @@ export function runNextgenHandoff({enabled=false,githubActions=false,companyDupl
    return state('unsafe_company_root');
   const root=path.join(home,'.local/share/evercraft/handoff/verified');
   privateDir(root);
+  // Bounded local custody; no automatic eviction of evidence.
+  let used=0,items=0;
+  function account(p,depth=0){
+   if(depth>2)throw Error('custody_depth_hold');
+   for(const n of fs.readdirSync(p)){
+    if(++items>4096)throw Error('custody_inventory_hold');
+    const child=path.join(p,n),st=fs.lstatSync(child);
+    if(st.isSymbolicLink())throw Error('custody_symlink_hold');
+    if(st.isDirectory())account(child,depth+1);
+    else if(st.isFile())used+=st.size;
+    else throw Error('custody_type_hold');
+   }
+  }
+  account(root);
+  if(used>1024*1024*1024-MAX-4096)return state('custody_quota_hold');
   const call=(args,timeout,buffer=256*1024)=>{
    const r=spawn('/usr/bin/rclone',[...args,'--retries','1','--low-level-retries','1',
     '--contimeout','5s','--timeout','10s'],{encoding:'utf8',timeout,maxBuffer:buffer,
