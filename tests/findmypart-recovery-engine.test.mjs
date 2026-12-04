@@ -21,3 +21,45 @@ test('safety-critical parts require review; private sources are rejected',()=>{
  assert.equal(r.safety.review_required,true);
  assert.throws(()=>addRecoveryEvidence(r,{track:'engineered_substitute',url:'http://127.0.0.1/test',claim:'unverified part'}));
 });
+
+test('appliance identity review asks for missing model evidence without certifying fitment',()=>{
+ const r=createRecoveryCase({description:'Broken washer gear',identity_profile:'appliance',identity_fields:{manufacturer:'FixtureCo',model_number:'unknown'}});
+ assert.equal(r.identity_review.profile,'appliance');
+ assert.deepEqual(r.identity_review.missing_fields,['model_number']);
+ assert.equal(r.identity_review.state,'identity_evidence_needed');
+ assert.equal(r.identity_review.fitment_verified,false);
+});
+test('complete engine identity remains unverified and does not enable fulfillment',()=>{
+ let r=createRecoveryCase({description:'Obsolete recoil assembly',identity_profile:'small_engine',identity_fields:{manufacturer:'FixtureCo',model_type_code:'TEST-123'}});
+ assert.equal(r.identity_review.state,'identity_fields_supplied_unverified');
+ assert.equal(r.identity_review.identity_verified,false);
+ assert.equal(r.identity_review.purchase_authorized,false);
+ assert.equal(r.fulfillment,'not_authorized');
+ r=addRecoveryEvidence(r,{track:'original',url:'https://example.org/test-catalog',claim:'Catalog offers a candidate replacement'});
+ assert.equal(summarizeRecovery(r).identity_review.fitment_verified,false);
+ assert.equal(r.tracks[0].candidates[0].fitment,'unverified');
+ assert.ok(!JSON.stringify(r.identity_review).includes('TEST-123'));
+});
+test('automotive identity rejects malformed and inherited fields',()=>{
+ const fields=Object.create({make:'Inherited'});
+ Object.assign(fields,{year:'unknown',model:'Test',position:{side:'left'}});
+ const r=createRecoveryCase({description:'Old car trim',identity_profile:'automotive',identity_fields:fields});
+ assert.deepEqual(r.identity_review.missing_fields,['year','make','position']);
+});
+test('unknown and prototype profile names cannot waive identity review',()=>{
+ for(const profile of [undefined,'other','constructor','__proto__']){
+  const r=createRecoveryCase({description:'Unidentified antique gear',identity_profile:profile});
+  assert.equal(r.identity_review.state,'profile_review_required');
+  assert.equal(r.identity_review.identity_verified,false);
+ }
+});
+test('marine review does not echo supplied serial identifier',()=>{
+ const r=createRecoveryCase({description:'Obsolete marine bracket',identity_profile:'marine',identity_fields:{manufacturer:'FixtureCo',drive_family:'TEST',serial_number:'SYNTHETIC-SERIAL-001'}});
+ assert.equal(r.identity_review.state,'identity_fields_supplied_unverified');
+ assert.ok(!JSON.stringify(r.identity_review).includes('SYNTHETIC-SERIAL-001'));
+});
+test('legacy case without structured identity review remains unknown',()=>{
+ const r=createRecoveryCase({description:'Unknown part'});
+ delete r.identity_review;
+ assert.equal(summarizeRecovery(r).identity_review.state,'profile_review_required');
+});
