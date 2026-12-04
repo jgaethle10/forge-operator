@@ -50,3 +50,39 @@ test('single-use private photo pilot: denial, persistence, retry, conflict, quot
   fs.rmSync(dir,{recursive:true,force:true});
  }
 });
+
+test('owned Fabric pilot page, asset and token readiness are isolated',async()=>{
+ const {startFabricLocalRuntime}=await import('../systemia/mcp/fabric-local-runtime.mjs');
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'fmp-pilot-route-'));
+ fs.mkdirSync(path.join(dir,'alert-outbox'),{mode:0o700});
+ const token=crypto.randomBytes(32).toString('hex');
+ const name='EVERCRAFT_FINDMYPART_PILOT_TOKEN_SHA256',prior=process.env[name];
+ process.env[name]=crypto.createHash('sha256').update(token).digest('hex');
+ let runtime;
+ try{
+  runtime=await startFabricLocalRuntime({host:'127.0.0.1',port:0,catalog:[],faieSurfaceEnabled:false,findMyPartLeadsDir:dir,findMyPartIntakeKey:crypto.randomBytes(32)});
+  const page=await fetch(runtime.url+'/findmypart/pilot/');
+  assert.equal(page.status,200);
+  assert.match(page.headers.get('x-robots-tag'),/noindex/);
+  assert.match(page.headers.get('content-security-policy'),/img-src 'self' data: blob:/);
+  assert.equal(page.headers.get('referrer-policy'),'no-referrer');
+  const html=await page.text();
+  assert.match(html,/id="camera-input"/);
+  assert.match(html,/id="gallery-input"/);
+  assert.match(html,/Research is free/);
+  assert.doesNotMatch(html,/stripe|checkout|Quick Hunt/i);
+  const script=await fetch(runtime.url+'/findmypart/pilot/app.mjs');
+  assert.equal(script.status,200);
+  assert.match(script.headers.get('content-type'),/javascript/);
+  assert.equal((await fetch(runtime.url+'/findmypart/pilot/',{method:'POST'})).status,405);
+  const readiness=async(t)=>await (await fetch(runtime.url+'/api/findmypart/readiness',{headers:t?{'x-fmp-pilot-token':t}:{}})).json();
+  assert.equal((await readiness()).pilot_intake_available,undefined);
+  assert.equal((await readiness('a'.repeat(64))).pilot_intake_available,false);
+  assert.equal((await readiness(token)).pilot_intake_available,true);
+  assert.equal((await readiness(token)).payment_ready,false);
+ }finally{
+  if(runtime)await runtime.close();
+  if(prior===undefined)delete process.env[name];else process.env[name]=prior;
+  fs.rmSync(dir,{recursive:true,force:true});
+ }
+});
