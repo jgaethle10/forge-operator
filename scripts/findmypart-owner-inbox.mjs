@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
+import crypto from 'node:crypto';
 import {readFindMyPartPrivateInquiry,reconcileFindMyPartInquiryOutbox} from '../systemia/mcp/findmypart-public-inquiry.mjs';
 import {prepareFindMyPartQuote} from '../systemia/mcp/findmypart-private-quote.mjs';
 
@@ -64,7 +65,30 @@ async function main(){
     part_description:record.part_description,equipment_context:record.equipment_context,
     reply_email:record.email,state:record.state,
     payment_created:record.payment_created,agent_execution_authorized:record.agent_execution_authorized,
+    ...(record.pilot?{pilot:{research_fee_cents:record.pilot.research_fee_cents,photo_count:record.pilot.photos.length}}:{}),
   });
+  return;
+ }
+ if(command==='export-photos'){
+  if(!refPattern.test(String(reference||'')))throw Error('valid_reference_required');
+  if(arg3!=='--reveal')throw Error('explicit_reveal_flag_required');
+  checkPrivateDir();
+  const record=readFindMyPartPrivateInquiry({storeDir:directory,key,reference});
+  if(record.state!=='NEW_FREE_PILOT_REVIEW_REQUIRED'||record.pilot?.photo_consent!==true||record.pilot?.research_fee_cents!==0||!Array.isArray(record.pilot.photos)||record.pilot.photos.length<1||record.pilot.photos.length>3)throw Error('no_authorized_pilot_photos');
+  const photos=record.pilot.photos.map(photo=>{
+   const bytes=Buffer.from(photo.data_b64||'','base64');
+   if(photo.mime!=='image/jpeg'||bytes.length!==photo.bytes||bytes.length<4||bytes.length>512*1024||
+    bytes[0]!==255||bytes[1]!==216||bytes.at(-2)!==255||bytes.at(-1)!==217||
+    crypto.createHash('sha256').update(bytes).digest('hex')!==photo.sha256)throw Error('invalid_private_photo');
+   return bytes;
+  });
+  // Explicit temporary plaintext export, owned directory only. Operator deletes after review.
+  const target=fs.mkdtempSync(path.join(directory,'.photo-review-'));
+  fs.chmodSync(target,0o700);
+  try{
+   photos.forEach((bytes,i)=>fs.writeFileSync(path.join(target,'photo-'+(i+1)+'.jpg'),bytes,{mode:0o600,flag:'wx'}));
+  }catch(error){fs.rmSync(target,{recursive:true,force:true});throw error}
+  print({reference,photo_count:photos.length,private_export_directory:target,warning:'PRIVATE PLAINTEXT. Delete this temporary directory after review. Never upload or share without authorization.'});
   return;
  }
  if(command==='quote'){
@@ -75,7 +99,7 @@ async function main(){
   print(prepareFindMyPartQuote(record,arg3));
   return;
  }
- throw Error('usage: node scripts/findmypart-owner-inbox.mjs list|status|reconcile|show FMP-<id> --reveal|quote FMP-<id> quick|deep|rescue --reveal');
+ throw Error('usage: node scripts/findmypart-owner-inbox.mjs list|status|reconcile|show FMP-<id> --reveal|export-photos FMP-<id> --reveal|quote FMP-<id> quick|deep|rescue --reveal');
 }
 main().catch(error=>{
  process.stderr.write('FindMyPart owner inbox: '+String(error?.message||'operation_failed')+'\n');
