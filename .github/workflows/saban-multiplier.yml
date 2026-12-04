@@ -50,6 +50,9 @@ jobs:
       - name: Validate multiplication contracts
         run: npm run check:saban-contracts
 
+      - name: Verify fenced leases and unknown outcome holds
+        run: node --test systemia/saban/lease-recovery.test.mjs
+
       - name: Prove kernel recovery and sharding
         run: npm run proof:saban-kernel
 
