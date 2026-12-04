@@ -22,6 +22,26 @@ try{
    assert.match(await page.title(),/Engineer with Evercraft/);
    await page.locator('#devices button').first().click();
    assert.equal(await page.locator('#next').isVisible(),true);
+   assert.deepEqual(await page.locator('.future-nav a').allTextContents(),['Explore','Build','World','My work']);
+   assert.equal(await page.locator('#lab-result').textContent(),'200 Wh short');
+   const storedBefore=await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort()));
+   await page.locator('#lab-power').fill('250');
+   assert.equal(await page.locator('#lab-result').textContent(),'Daily energy balances');
+   await page.locator('#lab-sun').fill('6');
+   assert.equal(await page.locator('#lab-result').textContent(),'500 Wh surplus');
+   assert.equal(await page.locator('#lab-coverage').getAttribute('max'),'100');
+   assert.equal(await page.locator('#lab-coverage').evaluate(el=>el.value),100);
+   await page.locator('#lab-reset').click();
+   assert.equal(await page.locator('#lab-result').textContent(),'200 Wh short');
+   assert.equal(await page.evaluate(()=>JSON.stringify(Object.entries(localStorage).sort())),storedBefore,'model must not persist inputs');
+   if(name==='phone'){
+    for(const width of [320,390,430]){
+     await page.setViewportSize({width,height:844});
+     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'future doors overflow at '+width);
+    }
+    await page.setViewportSize(viewport);
+   }
+   await page.screenshot({path:out+'/'+name+'-future-doors.png',fullPage:true});
    await page.locator('#build-now').click();
    await page.locator('#site-name').fill('My test <site>');
    await page.locator('#site-description').fill('Fictional engineering demonstration.');
@@ -43,7 +63,7 @@ try{
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');
    assert.deepEqual(errors,[]);
    assert.deepEqual(outside,[]);
-   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
+   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',future_doors:true,energy_model:true,model_inputs_not_persisted:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
   }finally{await browser.close()}
  }
  await writeFile(out+'/receipt.json',JSON.stringify(receipts,null,2));
