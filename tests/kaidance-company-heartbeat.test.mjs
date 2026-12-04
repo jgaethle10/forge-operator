@@ -288,3 +288,40 @@ test('owned resident runs event sources in existing private sibling roots; CI an
   assert.equal(seen.length,3);
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
+
+// FindMyPart remains commercial P0 on the existing private company clock.
+test('FindMyPart P0 is named once in the existing 300-second company inventory without a new executor',()=>{
+ const matches=lanes.lanes.filter(lane=>(lane.products||[]).includes('findmypart'));
+ assert.equal(matches.length,1);
+ const lane=matches[0];
+ assert.equal(lane.lane_key,'findmypart-p0');
+ assert.equal(lane.priority,0);
+ assert.equal(lane.cadence_seconds,300);
+ assert.equal(lane.mode,'observe_existing_workflows');
+ assert.deepEqual(lane.services,[]);
+ assert.equal(lanes.automatic_production_mutations,false);
+ const inventory=validateCompanyLanes(lanes,products,supervisor);
+ assert.equal(inventory.claimedProducts.has('findmypart'),true);
+ const result=planCompanyHeartbeat({manifest:lanes,products,supervisor,now,
+  worldsFingerprint:fingerprint,proof:{status:'not_run',executed:false}});
+ const row=result.report.lanes.filter(item=>item.lane_key==='findmypart-p0');
+ assert.equal(row.length,1);
+ assert.equal(row[0].product_count,1);
+ assert.equal(row[0].service_count,0);
+ assert.equal(row[0].worker_verified,false);
+ assert.equal(result.report.company_portfolio.products_not_yet_named.includes('findmypart'),false);
+ assert.equal(result.report.advancement.autonomous_development_workers_launched,0);
+ assert.equal(result.snapshot.counts.admitted,0);
+});
+
+test('FindMyPart P0 inventory does not claim verified commercial execution on later ticks',()=>{
+ const first=planCompanyHeartbeat({manifest:lanes,products,supervisor,now,
+  worldsFingerprint:fingerprint,proof:{status:'not_run',executed:false}});
+ const second=planCompanyHeartbeat({manifest:lanes,products,supervisor,
+  previous:first.state,now:new Date(now.getTime()+300000),
+  worldsFingerprint:fingerprint,proof:{status:'not_run',executed:false}});
+ assert.equal(second.duplicate,false);
+ assert.equal(second.report.lanes.find(l=>l.lane_key==='findmypart-p0').worker_verified,false);
+ assert.equal(second.report.advancement.production_deployments,0);
+ assert.equal(second.snapshot.counts.admitted,0);
+});
