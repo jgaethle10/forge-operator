@@ -160,3 +160,18 @@ test('transporter fails closed on story tampering before Fabric ingest',async()=
     fs.rmSync(root,{recursive:true,force:true});
   }
 });
+
+test('HTTP success without exact ingest evidence is not counted as delivery',async()=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'visual-transport-receipt-'));
+  try{
+    const {indexPath}=writeOutbox(root,fixtureStory());
+    const receipt=await transportVisualOutbox({
+      indexPath,endpoint:'https://fabric.example.test/api/visuals/ingest',token:'t'.repeat(64),
+      fetchImpl:async()=>({ok:true,status:201,json:async()=>({ok:true})})
+    });
+    assert.equal(receipt.status,'partial');
+    assert.equal(receipt.delivered,0);
+    assert.equal(receipt.failed,1);
+    assert.equal(receipt.results[0].error,'visual_transport_receipt_unverified');
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
