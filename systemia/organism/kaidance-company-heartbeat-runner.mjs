@@ -624,7 +624,6 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
   const handoff=runNextgenHandoff({
-   enabled:process.env.SYSTEMIA_NEXTGEN_HANDOFF_ENABLED==='true',
    githubActions:process.env.GITHUB_ACTIONS==='true',
    companyDuplicate:result.duplicate,tick:result.report?.tick,
    companyOutDir:path.resolve(outDir)
