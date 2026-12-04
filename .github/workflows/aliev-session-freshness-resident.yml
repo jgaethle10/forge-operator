@@ -8,7 +8,7 @@ on:
       - 'systemia/aliev/collectors/nyc-session-publisher*.mjs'
       - 'systemia/aliev/session-evidence-freshness*.mjs'
       - 'systemia/aliev/source-engine.mjs'
-      - 'systemia/rivet/report-runtime.mjs'
+      - 'systemia/aliev/source-runtime.mjs'
       - '.github/workflows/aliev-session-freshness-resident.yml'
   push:
     branches: [main]
@@ -18,7 +18,7 @@ on:
       - 'systemia/aliev/collectors/nyc-session-publisher*.mjs'
       - 'systemia/aliev/session-evidence-freshness*.mjs'
       - 'systemia/aliev/source-engine.mjs'
-      - 'systemia/rivet/report-runtime.mjs'
+      - 'systemia/aliev/source-runtime.mjs'
       - '.github/workflows/aliev-session-freshness-resident.yml'
   workflow_dispatch:
 
