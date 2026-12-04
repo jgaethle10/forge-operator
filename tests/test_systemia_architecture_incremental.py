@@ -3,6 +3,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import shutil
 from pathlib import Path
 import sqlite3
 import subprocess
@@ -156,6 +157,33 @@ class OwnedIncrementalGraphTests(unittest.TestCase):
         with self.assertRaisesRegex(inc.Hold, "fixture_origin_pin_not_confirmed"):
             self.scan()
         self.assertFalse(self.db.exists())
+
+    def test_cache_root_binding_blocks_cross_workspace_reuse(self):
+        self.scan()
+        another = self.base / "other-fixture"
+        shutil.copytree(self.root, another)
+        with self.assertRaisesRegex(inc.Hold, "cache_bound_to_different_source_root"):
+            inc.synchronize(another, self.db)
+        self.assertEqual(self.num_revisions(), 1)
+
+    def test_changed_previously_cached_file_is_rechecked_before_commit(self):
+        self.scan()
+        original_reader = inc.read_source
+        target = self.root / inc.FILES[0]
+        seen = [0]
+
+        def race(root, rel):
+            value = original_reader(root, rel)
+            if rel == inc.FILES[0]:
+                seen[0] += 1
+                if seen[0] == 1:
+                    target.write_text("export const heartbeat = 999;\n")
+            return value
+
+        with mock.patch.object(inc, "read_source", side_effect=race):
+            with self.assertRaisesRegex(inc.Hold, "source_changed_during_scan"):
+                self.scan()
+        self.assertEqual(self.num_revisions(), 1)
 
     def test_cli_exports_historical_snapshot_read_only(self):
         script = ROOT / "tools" / "systemia_architecture_incremental.py"
