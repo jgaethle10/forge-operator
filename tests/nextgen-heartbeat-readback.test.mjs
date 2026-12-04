@@ -123,7 +123,7 @@ test('receipted optional unconfigured Worlds cycle is not a crash or success',()
    at:new Date(NOW-30_000).toISOString()};
   const disabled={...v,receipt_hash:sha(v)};
   x.receipts.push(disabled);
-  fs.writeFileSync(x.receiptsFile,x.receipts.map(a=>JSON.stringify(a)).join('\\n')+'\\n');
+  fs.writeFileSync(x.receiptsFile,x.receipts.map(a=>JSON.stringify(a)).join('\n')+'\n');
   Object.assign(service,{status:'disabled',last_exit_code:null,run_count:0,
    last_completed_at:null,last_receipt_hash:disabled.receipt_hash,
    hold_reason:'optional_environment_not_configured'});
