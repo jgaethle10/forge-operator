@@ -51,6 +51,8 @@ on:
       - 'systemia/organism/kaidance-field-intelligence-review.mjs'
       - 'systemia/organism/kaidance-field-intelligence-snapshot.mjs'
       - 'tests/kaidance-field-intelligence-review.test.mjs'
+      - 'tests/field-intelligence-property-tour-demo.test.mjs'
+      - 'examples/field-intelligence/property-tour-demo.html'
       - 'systemia/organism/kaidance-next-action.mjs'
       - 'tests/kaidance-next-action.test.mjs'
       - 'systemia/organism/kaidance-company-heartbeat.workflow.json'
@@ -146,6 +148,8 @@ on:
       - 'systemia/organism/kaidance-field-intelligence-review.mjs'
       - 'systemia/organism/kaidance-field-intelligence-snapshot.mjs'
       - 'tests/kaidance-field-intelligence-review.test.mjs'
+      - 'tests/field-intelligence-property-tour-demo.test.mjs'
+      - 'examples/field-intelligence/property-tour-demo.html'
       - 'systemia/organism/kaidance-next-action.mjs'
       - 'tests/kaidance-next-action.test.mjs'
       - 'systemia/organism/kaidance-company-heartbeat.workflow.json'
@@ -281,7 +285,7 @@ jobs:
         run: node systemia/infrastructure-watch/aiw-evidence-watch.mjs --out artifacts/aiw-evidence-watch
 
       - name: Verify worldwide source polling, 300-second queue reuse and outreach deny-by-default
-        run: node --test tests/kaidance-global-opportunity-scout.test.mjs tests/kaidance-field-intelligence-review.test.mjs
+        run: node --test tests/kaidance-global-opportunity-scout.test.mjs tests/kaidance-field-intelligence-review.test.mjs tests/field-intelligence-property-tour-demo.test.mjs
 
       - name: Validate KAIDANCE company heartbeat safety and truthful progress
         run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-owned-company-admission.test.mjs tests/kaidance-rd-continuity.test.mjs tests/kaidance-earth-pulse-source.test.mjs tests/earth-pulse-photo-observation.test.mjs tests/earth-pulse-repeat-review.test.mjs tests/earth-pulse-waterway-context.test.mjs tests/kaidance-gems-research-continuity.test.mjs
