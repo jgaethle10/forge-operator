@@ -29,7 +29,7 @@ export function planOwnedCompanyHeartbeat({enabled=false, workspaceRoot='', priv
     enabled:true,
     out_dir:outDir,
     service_env:{SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR:outDir,...rdEnv},
-    private_research_reader_enabled:!!privateResearchRoot,
+    ...(privateResearchRoot?{private_research_reader_enabled:true}:{}),
     mission_sources:[{
       source_key:'kaidance-company-heartbeat',
       path:'kaidance-company-heartbeat/mission-snapshot.json',
