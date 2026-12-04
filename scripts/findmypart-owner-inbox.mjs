@@ -8,6 +8,7 @@ import crypto from 'node:crypto';
 import {readFindMyPartPrivateInquiry,reconcileFindMyPartInquiryOutbox} from '../systemia/mcp/findmypart-public-inquiry.mjs';
 import {prepareFindMyPartQuote} from '../systemia/mcp/findmypart-private-quote.mjs';
 import {planResidentialInvestigation} from '../systemia/findmypart/residential-investigation.mjs';
+import {buildResidentialSourceReport} from '../systemia/findmypart/residential-source-report.mjs';
 
 const directory=process.env.EVERCRAFT_FINDMYPART_LEADS_DIR||
  path.join(os.homedir(),'.local','state','evercraft','findmypart-leads');
@@ -92,7 +93,7 @@ async function main(){
   print({reference,photo_count:photos.length,private_export_directory:target,warning:'PRIVATE PLAINTEXT. Delete this temporary directory after review. Never upload or share without authorization.'});
   return;
  }
- if(command==='plan-residential'){
+ if(command==='plan-residential'||command==='report-residential'){
   if(!refPattern.test(String(reference||'')))throw Error('valid_reference_required');
   if(arg3!=='--reveal')throw Error('explicit_reveal_flag_required');
   checkPrivateDir();
@@ -105,7 +106,9 @@ async function main(){
    if(raw)observation=JSON.parse(raw);
   }
   if(!observation||typeof observation!=='object'||Array.isArray(observation))throw Error('invalid_observation');
-  print({warning:'PRIVATE CASE PLAN. No live supplier search or fit confirmation. Do not publish.',reference,...planResidentialInvestigation(record,observation)});
+  const plan=planResidentialInvestigation(record,observation);
+  if(command==='report-residential')print({warning:'PRIVATE REVIEW DRAFT. Indexed supplier listings only; recheck before delivery.',reference,...buildResidentialSourceReport(plan)});
+  else print({warning:'PRIVATE CASE PLAN. No live supplier search or fit confirmation. Do not publish.',reference,...plan});
   return;
  }
  if(command==='quote'){
@@ -116,7 +119,7 @@ async function main(){
   print(prepareFindMyPartQuote(record,arg3));
   return;
  }
- throw Error('usage: node scripts/findmypart-owner-inbox.mjs list|status|reconcile|show FMP-<id> --reveal|export-photos FMP-<id> --reveal|plan-residential FMP-<id> --reveal|quote FMP-<id> quick|deep|rescue --reveal');
+ throw Error('usage: node scripts/findmypart-owner-inbox.mjs list|status|reconcile|show FMP-<id> --reveal|export-photos FMP-<id> --reveal|plan-residential FMP-<id> --reveal|report-residential FMP-<id> --reveal|quote FMP-<id> quick|deep|rescue --reveal');
 }
 main().catch(error=>{
  process.stderr.write('FindMyPart owner inbox: '+String(error?.message||'operation_failed')+'\n');
