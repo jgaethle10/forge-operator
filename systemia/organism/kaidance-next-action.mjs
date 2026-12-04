@@ -316,6 +316,22 @@ export function planKaidanceNextAction({
     'systemia_operator_review_required'));
   }
  }
+ // The session acquisition obligation is review-only and never replaces FindMyPart P0.
+ const session=companyReport.aliev_session_continuity;
+ if(session?.schema==='evercraft.kaidance.aliev-session-continuity.v1'&&
+    session.observed_at===companyReport.observed_at&&
+    session.live_source_refresh_verified===false&&session.source_ingest_authorized===false&&
+    session.execution_authorized===false&&session.commercial_release_authorized===false){
+  const task=companyQueue.candidates?.find(x=>x?.work_key==='aliev:session-freshness-reconcile'&&
+   x.lane_key==='energy-infrastructure'&&x.priority===1&&
+   x.action==='reconcile_owned_aliev_session_ingest_freshness_and_report_consumption'&&
+   x.authority==='systemia_operator_review_required'&&x.execution_authorized===false&&
+   x.source_ingest_authorized===false&&x.report_release_authorized===false);
+  // Standing blocked-source work remains visible, but must not starve actionable receipts.
+  // Review it ahead of generic unbound-product triage (4), after existing operational choices (0-3).
+  if(task)choices.push(action(3.5,task.work_key,task.lane_key,task.action,'company',
+   'source:systemia/organism/rivet-session-freshness.workflow.json','existing_systemia_operator_review'));
+ }
  const eventCandidates=companyQueue.candidates?.filter(x=>
   x?.lane_key==='events'&&x.action==='verify_event_tender_source_buyer_eligibility_and_delivery_capacity'&&
   /^event:[a-f0-9]{20}$/.test(x.work_key||'')&&x.outreach_authorized===false&&
