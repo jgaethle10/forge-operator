@@ -101,13 +101,13 @@ async function main(){
   let observation={};
   if(!process.stdin.isTTY){
    const chunks=[];let size=0;
-   for await(const chunk of process.stdin){size+=chunk.length;if(size>4096)throw Error('observation_too_large');chunks.push(chunk)}
+   for await(const chunk of process.stdin){size+=chunk.length;if(size>65536)throw Error('observation_too_large');chunks.push(chunk)}
    const raw=Buffer.concat(chunks).toString('utf8').trim();
    if(raw)observation=JSON.parse(raw);
   }
   if(!observation||typeof observation!=='object'||Array.isArray(observation))throw Error('invalid_observation');
   const plan=planResidentialInvestigation(record,observation);
-  if(command==='report-residential')print({warning:'PRIVATE REVIEW DRAFT. Indexed supplier listings only; recheck before delivery.',reference,...buildResidentialSourceReport(plan)});
+  if(command==='report-residential')print({warning:'PRIVATE REVIEW DRAFT. Indexed supplier listings only; recheck before delivery.',reference,...buildResidentialSourceReport(plan,{reviewedObservations:observation.recovery_observations??[]})});
   else print({warning:'PRIVATE CASE PLAN. No live supplier search or fit confirmation. Do not publish.',reference,...plan});
   return;
  }
