@@ -9,6 +9,9 @@ on:
       - 'tests/client001-field-preflight.test.mjs'
       - 'tests/client001-caddy-coexistence.test.mjs'
       - 'tests/client001-nextgen-reversible-hosting.test.mjs'
+      - 'tests/client001-growth-ledger.test.mjs'
+      - 'systemia/clients/client001/growth-ledger.mjs'
+      - 'docs/commercial/CLIENT001-ON-THE-GO-MANUAL-EVIDENCE-LOG.md'
       - 'scripts/client001-nextgen-reversible-hosting.mjs'
       - 'scripts/client001-caddy-coexistence.mjs'
       - 'scripts/client001-field-preflight.mjs'
@@ -23,6 +26,9 @@ on:
       - 'tests/client001-field-preflight.test.mjs'
       - 'tests/client001-caddy-coexistence.test.mjs'
       - 'tests/client001-nextgen-reversible-hosting.test.mjs'
+      - 'tests/client001-growth-ledger.test.mjs'
+      - 'systemia/clients/client001/growth-ledger.mjs'
+      - 'docs/commercial/CLIENT001-ON-THE-GO-MANUAL-EVIDENCE-LOG.md'
       - 'scripts/client001-nextgen-reversible-hosting.mjs'
       - 'scripts/client001-caddy-coexistence.mjs'
       - 'scripts/client001-field-preflight.mjs'
@@ -45,7 +51,7 @@ jobs:
           node --check scripts/client001-field-preflight.mjs
           node --check scripts/client001-caddy-coexistence.mjs
           node --check scripts/client001-nextgen-reversible-hosting.mjs
-          node --test tests/client001-owned-edge.test.mjs tests/client001-field-preflight.test.mjs tests/client001-caddy-coexistence.test.mjs tests/client001-nextgen-reversible-hosting.test.mjs
+          node --test tests/client001-owned-edge.test.mjs tests/client001-field-preflight.test.mjs tests/client001-caddy-coexistence.test.mjs tests/client001-nextgen-reversible-hosting.test.mjs tests/client001-growth-ledger.test.mjs
       - name: Parse candidate Caddy host with real Caddy, no DNS or public connection
         run: |
           set -euo pipefail
