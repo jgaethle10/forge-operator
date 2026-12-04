@@ -1,0 +1,9 @@
+# Evidence Review — isolated Codegeist prototype
+
+Source-only Forge UI Kit scaffold. Current-user Jira bridge, no asApp resolver, writes, external storage or data export. Recursive graph review passed 11/11 constructed mock assertions in the authoring JS runtime. UI rendering, dependency installation, Forge registration, lint, deployment and actual Jira integration are NOT verified.
+
+Use a separate authorized development site only. Before installing any dependencies, verify free-tier and usage limits. Follow official Forge setup: https://developer.atlassian.com/platform/forge/getting-started/ and https://developer.atlassian.com/platform/forge/cli-reference/register/. Run npm test locally without dependencies. Install compatible official React, @forge/react and @forge/bridge versions based on the current UI Kit setup guide, pin the resolved versions and lockfile. Copy manifest.yml.template to manifest.yml, then forge register to acquire the actual app ID. Never invent an ID; never commit tokens. Verify manifest, UI component compatibility, forge lint and installation before a permitted development deploy. No production deploy.
+
+Direct and indirect upstream blockers/subtasks, cycles, request/depth budgets and unknown/inaccessible issue states. The panel uses current-user bridge requestJira (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestJira/) and the issuePanel module. This prototype maps default English blocks link names only; custom/localized links require explicit mapping. Jira may omit hidden links, and multiple reads are not an atomic snapshot. No visible blockers is not approval or cryptographic evidence. Next: actual dev tenant synthetic issues, permissions, refresh after changes, request-budget UX, independent comparison and judge install link.
+
+No paid usage, no actual customer data, no submission, no canonical product replacement. Keep isolated from proprietary Evercraft services.

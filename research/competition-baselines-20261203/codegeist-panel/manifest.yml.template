@@ -1,0 +1,16 @@
+modules:
+  jira:issuePanel:
+    - key: evidence-review-panel
+      resource: main
+      render: native
+      title: Evidence Review
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
+resources:
+  - key: main
+    path: src/index.jsx
+permissions:
+  scopes:
+    - read:jira-work
+app:
+  runtime:
+    name: nodejs22.x

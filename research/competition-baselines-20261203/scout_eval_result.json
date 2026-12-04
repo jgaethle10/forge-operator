@@ -1,0 +1,103 @@
+{
+  "checks": [
+    {
+      "name": "cast position quantization",
+      "pass": true
+    },
+    {
+      "name": "reject uncertain quality",
+      "pass": true
+    },
+    {
+      "name": "reject invalid session",
+      "pass": true
+    },
+    {
+      "name": "reject unmatched identity",
+      "pass": true
+    },
+    {
+      "name": "reject unjoined cast",
+      "pass": true
+    },
+    {
+      "name": "reject sparse movement bracket",
+      "pass": true
+    },
+    {
+      "name": "reject impossible availability",
+      "pass": true
+    },
+    {
+      "name": "reject invalid geometry",
+      "pass": true
+    },
+    {
+      "name": "whole series chronological split",
+      "pass": true
+    },
+    {
+      "name": "synthetic context signal detected",
+      "pass": true
+    },
+    {
+      "name": "late availability excludes full series",
+      "pass": true
+    },
+    {
+      "name": "identical duplicate ignored",
+      "pass": true
+    },
+    {
+      "name": "conflicting event quarantined",
+      "pass": true
+    }
+  ],
+  "patterned": {
+    "scope": "chronological_fixed_split",
+    "train": 960,
+    "test": 320,
+    "trainSeries": 60,
+    "testSeries": 20,
+    "conflictingIds": 0,
+    "contextCoverage": 1,
+    "baseline": {
+      "accuracy": 0.246875,
+      "logLoss": 1.3875374935078748,
+      "brier": 0.7506351582273043
+    },
+    "candidate": {
+      "accuracy": 0.81875,
+      "logLoss": 0.6788908586613409,
+      "brier": 0.32154250951249236
+    }
+  },
+  "negativeControl": {
+    "scope": "chronological_fixed_split",
+    "train": 960,
+    "test": 320,
+    "trainSeries": 60,
+    "testSeries": 20,
+    "conflictingIds": 0,
+    "contextCoverage": 1,
+    "baseline": {
+      "accuracy": 0.29375,
+      "logLoss": 1.3802583851081724,
+      "brier": 0.7470349866996099
+    },
+    "candidate": {
+      "accuracy": 0.29375,
+      "logLoss": 1.3859911760385173,
+      "brier": 0.7496980830490572
+    }
+  },
+  "source_commit": "d57ae66b72f1dd880e92ec508b206781dc13c434",
+  "scope": "deterministic synthetic fixtures only",
+  "limits": [
+    "Synthetic context signal deliberately embedded; no esports effectiveness established.",
+    "Historical cast position only, not landing location.",
+    "Normalized context must be joined to a valid completed feed by a future streaming reader; no actual match file processed.",
+    "Fixed predefined zones in fixtures; real map zones must be defined from training data or independently specified geometry.",
+    "No proprietary data, excerpts, derived match rows or commercial use."
+  ]
+}
