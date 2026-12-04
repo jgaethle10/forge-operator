@@ -13,9 +13,18 @@ const STATES=new Set(['paid_pending_review','reversal_review_hold']);
 export function buildSystemiaPaymentReviewInbox({journalText,approvedAccountId,offers}={}){
   if(!validId(approvedAccountId,'acct_'))throw Error('approved_merchant_required');
   if(!Array.isArray(offers)||offers.length!==7)throw Error('exact_offers_required');
+  if(offers.some(o=>!o||typeof o.key!=='string'||!o.key.trim()||
+     !validId(o.payment_link_id,'plink_')||!validId(o.stripe_price_id,'price_')||
+     !Number.isSafeInteger(o.amount_cents)||o.amount_cents<=0)||
+     new Set(offers.map(o=>o.key)).size!==offers.length)
+    throw Error('payment_review_offer_registry_invalid');
+  if(typeof journalText!=='string')throw Error('payment_journal_text_required');
   const known=new Map(offers.map(o=>[o.key,o]));
   const records=new Map();
-  for(const line of String(journalText??'').split('\n').filter(Boolean)){
+  // One provider settlement identity must never fund multiple business orders.
+  // These maps are scoped to the approved merchant and supplied private journal.
+  const chargeOrders=new Map(),intentOrders=new Map();
+  for(const line of journalText.split('\n').filter(Boolean)){
     let x;try{x=JSON.parse(line);}catch{throw Error('invalid_payment_journal')}
     const knownOffer=known.get(x?.offer_key);
     if(!knownOffer||x.merchant_account_id!==approvedAccountId||
@@ -31,6 +40,7 @@ export function buildSystemiaPaymentReviewInbox({journalText,approvedAccountId,o
        x.entitlement_issued!==false||
        x.payout_verified!==false||
        !Number.isSafeInteger(x.amount_refunded_cents)||x.amount_refunded_cents<0||
+       x.amount_refunded_cents>x.amount_cents||
        (x.state==='paid_pending_review'&&x.amount_refunded_cents!==0))
       throw Error('payment_journal_record_identity_invalid');
     const expectedKey='hosted-'+crypto.createHash('sha256')
@@ -39,10 +49,16 @@ export function buildSystemiaPaymentReviewInbox({journalText,approvedAccountId,o
     if(x.order_key!==expectedKey)throw Error('payment_journal_order_hash_mismatch');
     const old=records.get(x.order_key);
     if(old && (old.stripe_checkout_session_id!==x.stripe_checkout_session_id||
-      old.stripe_charge_id!==x.stripe_charge_id||old.offer_key!==x.offer_key))
+      old.stripe_charge_id!==x.stripe_charge_id||
+      old.stripe_payment_intent_id!==x.stripe_payment_intent_id||old.offer_key!==x.offer_key))
       throw Error('payment_journal_conflicting_identity');
     if(old?.state==='reversal_review_hold'&&x.state==='paid_pending_review')
       throw Error('payment_journal_reversal_rollback');
+    if((chargeOrders.has(x.stripe_charge_id)&&chargeOrders.get(x.stripe_charge_id)!==x.order_key)||
+       (intentOrders.has(x.stripe_payment_intent_id)&&intentOrders.get(x.stripe_payment_intent_id)!==x.order_key))
+      throw Error('payment_journal_provider_identity_reused');
+    chargeOrders.set(x.stripe_charge_id,x.order_key);
+    intentOrders.set(x.stripe_payment_intent_id,x.order_key);
     records.set(x.order_key,x);
   }
   const orders=[...records.values()].sort((a,b)=>a.order_key.localeCompare(b.order_key)).map(x=>({
