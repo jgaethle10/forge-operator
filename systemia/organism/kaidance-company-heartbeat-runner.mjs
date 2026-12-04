@@ -17,6 +17,7 @@ import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs
 import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
 import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
+import {runHandoffCustody} from './kaidance-handoff-custody.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
 import {inspectHackathonIntake} from './kaidance-hackathon-intake.mjs';
@@ -638,6 +639,12 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     medical={status:'research_sub_lane_hold',source_queries:0};
    }
   }
+  // Owner-opt-in custody on this same company tick; never executes downloaded bytes.
+  const handoff=runHandoffCustody({
+   remote:opt('--handoff-remote'),companyOutDir:path.resolve(outDir),
+   duplicate:result.duplicate,githubActions:process.env.GITHUB_ACTIONS==='true'
+  });
+  if(handoff.status!=='not_admitted')console.log(JSON.stringify(handoff));
   // The same company heartbeat owns Leiland + visual art-direction review.
   // This is not another scheduler or a remote code-generation worker.
   let creative={status:'held',reviewed_this_tick:0};
