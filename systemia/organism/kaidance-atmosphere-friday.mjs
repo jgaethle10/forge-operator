@@ -87,10 +87,10 @@ export async function runFridayAtmosphere({enabled=false,githubActions=false,com
  if(company===dir||dir===ROOT||dir.startsWith(ROOT+path.sep))throw Error('owned_private_output_required');
  privateDir(dir);const editionDir=path.join(dir,w.edition);privateDir(editionDir);
  const packetFile=path.join(editionDir,'discovery.json'),attemptFile=path.join(editionDir,'attempt.json'),lock=path.join(editionDir,'lease');
- if(read(packetFile))return {status:'discovery_already_recorded',edition:w.edition,publication_authorized:false};
+ const existing=read(packetFile);if(existing)return existing.schema==='evercraft.journal.atmosphere-discovery.v1'&&existing.edition===w.edition&&Array.isArray(existing.candidates)?{status:'discovery_already_recorded',edition:w.edition,candidates:existing.candidates.length,source_coverage:existing.source_coverage,receipt_sha256:sha(JSON.stringify(existing)),publication_authorized:false,journal_delivery_verified:false}:{status:'invalid_existing_receipt',publication_authorized:false};
  let fd;try{fd=fs.openSync(lock,'wx',0o600)}catch(e){if(e.code==='EEXIST')return {status:'lease_held',publication_authorized:false};throw e}
  try{
-  if(read(packetFile))return {status:'discovery_already_recorded',edition:w.edition,publication_authorized:false};
+  const existing=read(packetFile);if(existing)return existing.schema==='evercraft.journal.atmosphere-discovery.v1'&&existing.edition===w.edition&&Array.isArray(existing.candidates)?{status:'discovery_already_recorded',edition:w.edition,candidates:existing.candidates.length,source_coverage:existing.source_coverage,receipt_sha256:sha(JSON.stringify(existing)),publication_authorized:false,journal_delivery_verified:false}:{status:'invalid_existing_receipt',publication_authorized:false};
   const prior=read(attemptFile),at=new Date(now).toISOString(),attempt=Number(prior?.attempt||0)+1;
   if(attempt>3||prior&&Date.parse(at)-Date.parse(prior.at)<3600000)return {status:'retry_held',edition:w.edition,publication_authorized:false};
   write(attemptFile,{at,attempt,status:'started'});
