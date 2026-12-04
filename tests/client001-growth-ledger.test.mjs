@@ -33,7 +33,7 @@ test('optional owner aggregate paid work preserves evidence level, not fee',()=>
 test('baseline rates are descriptive, not causal, and require observed data',()=>{
  const x=summarizeGrowth([],{baseline:{before_completed_paid:4,after_completed_paid:9,
   before_days:7,after_days:7}});
- assert.equal(x.baseline.observed_daily_difference,5/7);
+ assert.ok(Math.abs(x.baseline.observed_daily_difference-5/7)<Number.EPSILON);
  assert.equal(x.baseline.causal_lift_established,false);
  assert.equal(summarizeGrowth([]).baseline,null);
  assert.throws(()=>summarizeGrowth([],{baseline:{before_completed_paid:0,
