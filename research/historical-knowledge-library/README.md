@@ -32,3 +32,7 @@ Next increment: verify exact passages and translations; review with relevant dom
 ## Verification status
 
 Ten pure-function seed/negative-control checks passed in the authoring environment using the same functions and data. Node CLI execution and CI in repository remain unverified until run. No scientific hypothesis has been tested. No production service or web frontend has been deployed.
+
+## EHK-002: H02-A Venus mean-period benchmark (2026-12-04)
+
+Run `node research/historical-knowledge-library/venus-benchmark.mjs` or append `--self-test`. Five source passages checked: manuscript custodian, published scholarship including a competing reading of the preface, and NASA modern reference. The numerical inputs are public aggregate values, not manuscript reproductions or community-specific restricted knowledge. The module reproduces 584 versus 583.92 days, 0.0137005% mean-period difference, and 5.2 days uncorrected mean drift over 65 cycles. Thirteen pure-function authoring checks passed, including a failed-criterion negative control. Actual repository Node/CI run pending. This does not verify ancient event dates, glyph readings, correction rules, or the parent H02 hypothesis. The next gate is independently reviewed transcription and authorized historical-ephemeris comparison. No new scheduler, expenditure, or production change.
