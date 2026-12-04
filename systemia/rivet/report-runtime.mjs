@@ -4,7 +4,6 @@ import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { createCargoManifest } from '../beast-mode/manifest.mjs';
 import { sealFootball, openFootball } from '../beast-mode/football.mjs';
-import { buildSessionFreshness } from '../aliev/session-evidence-freshness.mjs';
 
 const ALIEV_APP_ID = '69b9b64d86a732029ce0db81';
 const RIVET_APP_ID = '6ab2062323d5c33c7dde7606';
@@ -81,14 +80,12 @@ function evidenceIndex(data){
   };
 }
 
-function quickRead(data,evaluatedAt){
+function quickRead(data){
   const traffic=arr(data?.traffic);
   const chargers=arr(data?.chargers);
   const incentives=arr(data?.incentives);
   const observedUsage=arr(data?.nearby_observed_usage);
-  // Re-evaluate selected evidence at report assembly, even for cached snapshots.
-  // Never trust an earlier snapshot's FRESH label as current freshness.
-  const sessionFreshness=buildSessionFreshness(observedUsage,evaluatedAt);
+  const sessionFreshness=data?.session_freshness && typeof data.session_freshness==='object' ? data.session_freshness : null;
   const maxAadt=traffic.reduce((m,row)=>Math.max(m,number(row?.aadt)||0),0) || null;
   const utilityState=clean(data?.coverage_contract?.utility_tariff?.state || data?.coverage_contract?.utility_service_area?.state);
   const evidenceState=clean(data?.evidence_state || 'unknown');
@@ -96,6 +93,7 @@ function quickRead(data,evaluatedAt){
   if(maxAadt) strongest.push('Observed traffic evidence includes a maximum AADT of '+maxAadt.toLocaleString()+'.');
   if(chargers.length) strongest.push(chargers.length+' nearby charging record'+(chargers.length===1?'':'s')+' returned by the source engine.');
   if(observedUsage.length) strongest.push('Observed charging-usage evidence is present and kept separate from modeled demand.');
+  if(sessionFreshness?.refreshed_at) strongest.push('Session evidence last refreshed '+sessionFreshness.refreshed_at+'.');
   if(utilityState) strongest.push('Utility/tariff coverage state: '+utilityState+'.');
   if(incentives.length) strongest.push(incentives.length+' incentive or program record'+(incentives.length===1?'':'s')+' surfaced for diligence.');
 
@@ -104,7 +102,6 @@ function quickRead(data,evaluatedAt){
   if(!chargers.length) open.push('Nearby charger inventory was not returned for this screening run.');
   if(!utilityState) open.push('Utility and tariff assignment remain unverified.');
   if(!observedUsage.length) open.push('Observed session/usage evidence was not returned.');
-  else if(sessionFreshness.freshness_state!=='FRESH') open.push('Session evidence retrieval is stale or unknown; verify current publisher coverage before relying on utilization.');
   if(!incentives.length) open.push('No incentive/program record was returned.');
 
   return {
@@ -124,7 +121,7 @@ function quickRead(data,evaluatedAt){
 }
 
 export function buildYardReport({address,reportType='preliminary_site_opportunity',sourceSnapshot,retrievedAt=new Date().toISOString(),sourceSnapshotSha256='',sourceSnapshotRef=''}){
-  const read=quickRead(sourceSnapshot,retrievedAt);
+  const read=quickRead(sourceSnapshot);
   const coverage=normalizeCoverageManifest(sourceSnapshot,retrievedAt);
   return {
     schema:'evercraft.rivet.yard-report.v1',
@@ -143,21 +140,14 @@ export function buildYardReport({address,reportType='preliminary_site_opportunit
         refreshed_at:read.session_freshness?.refreshed_at || null,
         latest_observed_at:read.session_freshness?.latest_observed_at || null,
         refresh_age_minutes:read.session_freshness?.refresh_age_minutes ?? null,
-        oldest_retrieved_at:read.session_freshness.oldest_retrieved_at,
-        oldest_refresh_age_minutes:read.session_freshness.oldest_refresh_age_minutes,
-        evaluated_at:read.session_freshness.evaluated_at,
-        observed_record_count:read.session_freshness.observed_record_count,
-        retrieval_timestamp_count:read.session_freshness.retrieval_timestamp_count,
-        observation_timestamp_count:read.session_freshness.observation_timestamp_count,
-        source_scan_verified:false,
         freshness_state:read.session_freshness?.freshness_state || (read.observed_usage.length?'UNKNOWN':'NO_OBSERVED_ROWS'),
         display_label:read.session_freshness?.refreshed_at
-          ? 'Newest recorded session evidence retrieval '+read.session_freshness.refreshed_at
+          ? 'Session data refreshed '+read.session_freshness.refreshed_at
           : 'Session data refresh time unavailable',
         observation_label:read.session_freshness?.latest_observed_at
           ? 'Latest observed session data '+read.session_freshness.latest_observed_at
           : 'Latest observed session timestamp unavailable',
-        semantics:read.session_freshness.semantics
+        semantics:'Refresh time and observation time are separate. Missing is never zero.'
       }
     },
     source:{
