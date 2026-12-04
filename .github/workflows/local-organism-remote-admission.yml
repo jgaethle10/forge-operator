@@ -5,9 +5,12 @@ on:
     paths:
       - 'systemia/compute/local-organism.mjs'
       - 'systemia/compute/remote-admission-keeper.mjs'
+      - 'systemia/network/outbound-node-agent.mjs'
       - 'systemia/compute/install-local-organism-user.sh'
       - 'systemia/compute/LOCAL_ORGANISM.md'
       - 'systemia/compute/local-organism-remote-admission.proof.mjs'
+      - 'tests/local-organism-remote-retry.test.mjs'
+      - 'tests/local-organism-identity-compat.test.mjs'
       - '.github/workflows/local-organism-remote-admission.yml'
   push:
     branches:
@@ -15,9 +18,12 @@ on:
     paths:
       - 'systemia/compute/local-organism.mjs'
       - 'systemia/compute/remote-admission-keeper.mjs'
+      - 'systemia/network/outbound-node-agent.mjs'
       - 'systemia/compute/install-local-organism-user.sh'
       - 'systemia/compute/LOCAL_ORGANISM.md'
       - 'systemia/compute/local-organism-remote-admission.proof.mjs'
+      - 'tests/local-organism-remote-retry.test.mjs'
+      - 'tests/local-organism-identity-compat.test.mjs'
       - '.github/workflows/local-organism-remote-admission.yml'
 
 jobs:
@@ -31,5 +37,9 @@ jobs:
           node-version: '22'
       - name: Syntax-check installer
         run: bash -n systemia/compute/install-local-organism-user.sh
+      - name: Prove offline broker retry timer and close cancellation
+        run: node --test tests/local-organism-remote-retry.test.mjs
+      - name: Prove enrolled NodeSeed identity survives the new release
+        run: node --test tests/local-organism-identity-compat.test.mjs
       - name: Prove resilient outbound admission
         run: node systemia/compute/local-organism-remote-admission.proof.mjs

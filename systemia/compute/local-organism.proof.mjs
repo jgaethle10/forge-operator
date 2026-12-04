@@ -120,7 +120,8 @@ try {
   assert.equal(first.pulse.field_attestation.state, 'not_verified');
 
   const firstHealth = await first.health();
-  assert.equal(firstHealth.kaidance.ok, true);
+  assert.equal(firstHealth.kaidance.ok, true,
+    'first Kaidance route state: '+String(firstHealth.kaidance.state||'missing').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,60));
   assert.equal(firstHealth.fabric.ok, true);
   verifyCoreProofRoute(await readAdmittedCoreRoute(first),root);
   assert.equal(first.core.result.raven_private_runtime_configured, true);
@@ -182,7 +183,8 @@ try {
   assert.notEqual(second.core.receipt.receipt_hash, firstCoreReceipt);
 
   const secondHealth = await second.health();
-  assert.equal(secondHealth.kaidance.ok, true);
+  assert.equal(secondHealth.kaidance.ok, true,
+    'second Kaidance route state: '+String(secondHealth.kaidance.state||'missing').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,60));
   assert.equal(secondHealth.fabric.ok, true);
   verifyCoreProofRoute(await readAdmittedCoreRoute(second),root);
 

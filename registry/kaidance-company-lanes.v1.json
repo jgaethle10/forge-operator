@@ -5,6 +5,17 @@
   "automatic_production_mutations": false,
   "lanes": [
     {
+      "lane_key": "findmypart-p0",
+      "description": "P0 hard-to-source parts customer acquisition and owner-reviewed fulfillment. Observe existing FindMyPart product/commercial evidence; no automatic search, quotes, purchases, outreach or order fulfillment without existing Systemia authority and verified receipts.",
+      "mode": "observe_existing_workflows",
+      "cadence_seconds": 300,
+      "products": [
+        "findmypart"
+      ],
+      "services": [],
+      "priority": 0
+    },
+    {
       "lane_key": "worlds",
       "description": "Evercraft Worlds, Flightworks, Yakima Timewalk and Mossmere",
       "mode": "bounded_source_proof",
@@ -15,13 +26,24 @@
         "public/worlds/wayfinder-core.mjs",
         "public/worlds/gateway/index.html",
         "public/worlds/flight/index.html",
-        "public/worlds/hidden-world/yakima-walk/index.html"
+        "public/worlds/hidden-world/yakima-walk/index.html",
+        "research/reality-engine/benchmark.py",
+        "research/reality-engine/demo.html",
+        "research/reality-engine/depth-motion.mjs",
+        "research/reality-engine/depth-demo.html",
+        "research/reality-engine/selective.mjs",
+        "tests/reality-engine-proof.test.mjs",
+        "tests/reality-depth-motion.test.mjs",
+        "tests/reality-selective.test.mjs"
       ],
       "proof_tests": [
         "tests/worlds-destinations.test.mjs",
         "tests/worlds-destination-portal.test.mjs",
         "tests/worlds-wayfinder-navigation.test.mjs",
-        "tests/worlds-navigation-public-readback.test.mjs"
+        "tests/worlds-navigation-public-readback.test.mjs",
+        "tests/reality-engine-proof.test.mjs",
+        "tests/reality-depth-motion.test.mjs",
+        "tests/reality-selective.test.mjs"
       ],
       "proof_expiry_seconds": 3600,
       "priority": 1,
@@ -45,6 +67,15 @@
         "legacy-rescue-opportunity-watch",
         "kaidance-offer-checkout"
       ],
+      "priority": 1
+    },
+    {
+      "lane_key": "hackathon-prizes",
+      "description": "Owner-welcome-confirmed active hackathons. Read-only deadline/eligibility/reuse review on the existing company clock; real competition control plane separately gates authorized builds and submissions.",
+      "mode": "observe_existing_workflows",
+      "cadence_seconds": 300,
+      "products": [],
+      "services": [],
       "priority": 1
     },
     {
@@ -86,6 +117,15 @@
       "services": [
         "sentinel-life-safety-watch"
       ],
+      "priority": 2
+    },
+    {
+      "lane_key": "earth-pulse",
+      "description": "Earth Pulse public-science field photo and USGS research: source inventory only; private Systemia R&D admission and field verification required",
+      "mode": "observe_existing_workflows",
+      "cadence_seconds": 300,
+      "products": [],
+      "services": [],
       "priority": 2
     },
     {

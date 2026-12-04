@@ -64,6 +64,42 @@ node --test systemia/revenue-desk/gmail-reconciliation.test.mjs \
   systemia/revenue-desk/owned-gmail-import.test.mjs
 ```
 
+## December 2026 authorization state clarification
+
+The founder superseded the November 25 **global** outbound pause on December 2. A
+historical suspended-reservation review must not report that pause as a
+current cause of every hold. This does **not** remove organization-level
+do-not-contact, Circle H/Circle K timing, opt-out, failed delivery, duplicate
+contact, per-recipient Passport, sender authentication, or legal footer gates.
+
+**Why live 350–400/day does not currently execute:** source-level Gmail
+metadata importing and atomic reservations are not an installed send system.
+The current `reviewSuspendedReservations` is a non-dispatch reviewer,
+not a provider executor. There is no proven owned OAuth send credential,
+authenticated complete Gmail coverage + signed freshness, cross-node atomic
+reservation authority, live pre-send Passport recheck, Gmail provider
+idempotency/receipt reconciliation, verified suppression and DSN handling,
+or an actual approved set of hundreds of fresh buyer-specific prospects.
+The Google personal Gmail public 500-message ceiling is **not** a guaranteed
+entitlement or observed daily capacity. A reply reserve remains necessary.
+
+**Next executable stage (same Systemia/Passport/Interaction Ledger,
+no duplicate scheduler):** prove one owned authorized send-to-self canary
+on the exact Gmail sender and compare API message ID to an independently
+fetched Sent receipt; then a real recipient who explicitly requested the
+contact with current consent and verified compliance footer; enforce
+single shared reservation/receipt atomicity, bounce + opt-out test, and
+escalating owner-approved batches only while provider/deliverability signals
+are healthy. Do not treat an automatic message creation in one unrelated
+ChatGPT-connected tool as an owned NextGen OAuth grant.
+
+**Business strategy is not an email quota:** pursue actual inbound requests,
+repeat paid customers, no-fee buyer-invited engineering contracts, agency
+referral/white-label relationships, consented FindMyPart shop demand,
+owned search/agent discovery and verified offer-to-payment conversion in
+parallel. Track qualified buyers, written acceptances, collected accessible
+cash, and fulfilled outcomes rather than artificial send volume.
+
 ## Release gates to true owned 400/day operation
 
 1. DONE IN SOURCE ONLY: authorized read-only Gmail metadata importer with paging, private storage and synthetic tests. STILL NEEDED: provider OAuth/read-scope verification on owned compute, complete coverage and truthful scoped signer, DSN/opt-out handling, full cross-sender and alias inventory and independent live canary. Verify all accounts/agents that share quota; the existing connected Gmail connector is not an owned runtime adapter.
@@ -75,3 +111,17 @@ node --test systemia/revenue-desk/gmail-reconciliation.test.mjs \
 Source conformance: `node --test systemia/revenue-desk/gmail-reconciliation.test.mjs`.
 
 **Truth boundary:** PR source/CI checks, when green, demonstrate the pure logic and private-file report only. They do not mean any real Gmail synchronization, contact reservation, send automation, new customer or revenue occurred.
+
+## P0 organization suppression (issue #2561)
+
+The private reconciliation CLI accepts `--organization-registry-file /private/systemia/organization-registry.json` (absolute mode-0600 file). Its `organizations` array contains explicit canonical organization_key, contact_emails (verified aliases), state (clear, customer_hold, do_not_contact, review_required), and evidence_ref. No name or domain inference. Missing registry, missing mapping, conflicting mappings or malformed entries hold readiness. A seasonal review date never clears a hold. Only an authorized, evidence-backed registry revision can change the state. The source does not authenticate the registry independently; the existing trusted signer must verify its provenance, completeness, freshness, and current revision before signing. Never commit private registry contents. Reports contain only opaque organization references and state.
+
+The reservation requires a unique signed contact/opportunity row and clear signed organization state. This is cold-email reservation only, not a deployed all-channel send gate. Existing stale reports lack organization evidence and will be denied. Provider dispatch, final fresh recheck, shared runtime enforcement, queue cancellation, verified owner-only registry ingestion and all-channel canaries remain required before releasing any outbound hold.
+
+### Signed mailbox / Passport identity binding (#2561)
+
+The private organization registry may now include explicit `contact_bindings: [{email, subject_ref}]` entries. Each pair must refer to a verified `contact_emails` entry and an opaque `contact_subject_refs` entry in that same organization. No positional or domain-based inference. The signed reconciliation row includes a subject fingerprint and its report includes a fingerprint of the full registry array. The shared reservation gate requires the exact subject and freshly reads the canonical private ledger registry under the reservation lock; missing binding or revision drift holds the reservation. Legacy reports can still support observation but cannot mint a reservation without this binding. These fingerprints are private operational metadata, not publishable evidence. The check is not atomic with independent registry writers or provider calls; final serialized dispatch and queue cancellation remain separate, mandatory deployment gates. No send authority is granted.
+
+### Suspension-only queue reconciliation (#2561)
+
+`reviewSuspendedReservations({stateDir, ledger})` reviews the existing private reservation journal under the same reservation lock, with the current canonical Interaction Ledger and live Passport authority. It preserves the original 72-hour cooldown and treats every local reservation as held under the founder suspension, even if other checks pass. It produces opaque private cancellation-review candidates and reason counts; a missing journal or busy lock is unknown coverage rather than zero work. It never cancels provider work, changes a permit, modifies the journal, releases the suspension, or contacts a customer. Provider/scheduler queues must be independently enumerated, reconciled and actually quarantined by the existing authorized owner runtime. No claim of global queue completeness or provider cancellation may be derived from this report. No new scheduler or sender.

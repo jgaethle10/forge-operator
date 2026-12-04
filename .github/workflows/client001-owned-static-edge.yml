@@ -8,6 +8,8 @@ on:
       - 'tests/client001-owned-edge.test.mjs'
       - 'tests/client001-field-preflight.test.mjs'
       - 'tests/client001-caddy-coexistence.test.mjs'
+      - 'tests/client001-nextgen-reversible-hosting.test.mjs'
+      - 'scripts/client001-nextgen-reversible-hosting.mjs'
       - 'scripts/client001-caddy-coexistence.mjs'
       - 'scripts/client001-field-preflight.mjs'
       - '.github/workflows/client001-owned-static-edge.yml'
@@ -20,6 +22,8 @@ on:
       - 'tests/client001-owned-edge.test.mjs'
       - 'tests/client001-field-preflight.test.mjs'
       - 'tests/client001-caddy-coexistence.test.mjs'
+      - 'tests/client001-nextgen-reversible-hosting.test.mjs'
+      - 'scripts/client001-nextgen-reversible-hosting.mjs'
       - 'scripts/client001-caddy-coexistence.mjs'
       - 'scripts/client001-field-preflight.mjs'
       - '.github/workflows/client001-owned-static-edge.yml'
@@ -40,7 +44,8 @@ jobs:
         run: |
           node --check scripts/client001-field-preflight.mjs
           node --check scripts/client001-caddy-coexistence.mjs
-          node --test tests/client001-owned-edge.test.mjs tests/client001-field-preflight.test.mjs tests/client001-caddy-coexistence.test.mjs
+          node --check scripts/client001-nextgen-reversible-hosting.mjs
+          node --test tests/client001-owned-edge.test.mjs tests/client001-field-preflight.test.mjs tests/client001-caddy-coexistence.test.mjs tests/client001-nextgen-reversible-hosting.test.mjs
       - name: Parse candidate Caddy host with real Caddy, no DNS or public connection
         run: |
           set -euo pipefail
@@ -136,6 +141,59 @@ jobs:
             physical_caddyfile_modified:false,service_reloaded:false,
             public_deploy_performed:false}));
           NODE
+      - name: Verify single shared-domain tenant with actual offline Caddy adapter
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import {composeCandidate} from './scripts/client001-caddy-coexistence.mjs';
+          const dir=process.env.RUNNER_TEMP;
+          const base=fs.readFileSync(dir+'/fabric-existing.Caddyfile','utf8');
+          const fragment=fs.readFileSync('infra/evercraft-edge/client001-on-the-go/Caddyfile.example','utf8');
+          fs.writeFileSync(dir+'/client001-single-tenant.Caddyfile',composeCandidate(base,fragment,{singleHost:true}),{mode:0o600});
+          NODE
+          docker run --rm --network none \
+            --env EVERCRAFT_PUBLIC_HOST=fabric.systemiacommandcenters.invalid \
+            --env EVERCRAFT_ACME_EMAIL=ops@example.invalid \
+            --env CLIENT001_DOMAIN=onthego.evercraftsites.invalid \
+            -v "$RUNNER_TEMP/client001-single-tenant.Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2 caddy adapt --config /etc/caddy/Caddyfile --adapter caddyfile \
+            > "$RUNNER_TEMP/client001-single-tenant.adapted.json"
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          import {assertCoexistence,syntheticTenantHost} from './scripts/client001-caddy-coexistence.mjs';
+          const read=name=>JSON.parse(fs.readFileSync(process.env.RUNNER_TEMP+'/'+name+'.adapted.json','utf8'));
+          const result=assertCoexistence(read('fabric-existing'),read('client001-single-tenant'),{fabricHost:'fabric.systemiacommandcenters.invalid',clientHost:syntheticTenantHost,singleHost:true});
+          assert.deepEqual(result.added_hosts,[syntheticTenantHost]);
+          console.log('EXACT_TENANT_HOST_ONLY; EXISTING_HOST_ROUTES_PRESERVED; NO_PUBLIC_DEPLOY');
+          NODE
+      - name: Real Caddy sandbox serve, isolated site switch and HTTP-observed rollback
+        run: |
+          set -euo pipefail
+          # Previous steps have already pulled caddy:2. Rehearsal refuses pulls.
+          # docker --network none; no host port publication; no production files.
+          node scripts/client001-nextgen-reversible-hosting.mjs \
+            > "$RUNNER_TEMP/client001-nextgen-reversible-hosting.json"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const data=JSON.parse(fs.readFileSync(
+            process.env.RUNNER_TEMP+'/client001-nextgen-reversible-hosting.json','utf8'));
+          assert.equal(data.state,'HOLD_PUBLIC_PROMOTION');
+          assert.equal(data.result,'PASS_SANDBOX_ROLLBACK');
+          for(const field of [
+            'static_bytes_verified','old_fixture_served','candidate_served',
+            'rollback_restored_prior_fixture','tenant_host_isolated',
+            'healthz_verified','robots_noindex_verified','unknown_path_404'
+          ])assert.equal(data[field],true,field);
+          for(const field of [
+            'production_current_modified','production_caddy_modified','services_restarted',
+            'dns_modified','public_deploy_performed','customer_release_authorized',
+            'public_hostname_tested','real_tls_tested','external_browser_tested'
+          ])assert.equal(data[field],false,field);
+          console.log('CLIENT001_REAL_CADDY_SANDBOX_AND_ROLLBACK_PASS');
+          NODE
       - name: Test immutable release staging on disposable CI host
         run: |
           set -euo pipefail
@@ -194,6 +252,7 @@ jobs:
             ${{ runner.temp }}/client001-caddy-adapted.json
             ${{ runner.temp }}/client001-domain-rdap.json
             ${{ runner.temp }}/client001-field-preflight.json
+            ${{ runner.temp }}/client001-nextgen-reversible-hosting.json
             ${{ runner.temp }}/fabric-existing.adapted.json
             ${{ runner.temp }}/client001-composed.adapted.json
             ${{ runner.temp }}/client001-composed-stdin.adapted.json

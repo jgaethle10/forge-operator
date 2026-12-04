@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 import {planKaidanceNextAction,writeKaidanceNextAction}
  from '../systemia/organism/kaidance-next-action.mjs';
 
@@ -154,5 +155,54 @@ test('unrecognized output directory never scans unrelated sibling merchant data'
    companyReport,companyQueue,now});
   assert.equal(result.report.current_next_action.work_key,'product:aliev:adapter-admission');
   assert.equal(result.report.source_status.checkout,'missing');
+ }finally{fs.rmSync(base,{recursive:true,force:true})}
+});
+
+const merchant='acct_SYNTHETIC';
+const paymentSession='cs_live_SYNTHETIC';
+const paymentKey='hosted-'+createHash('sha256').update(JSON.stringify([merchant,paymentSession])).digest('hex').slice(0,32);
+function paymentInbox(reversal=false){
+ return {schema:'evercraft.systemia.hosted-payment-review-inbox.v1',source:'evercraft_payments_private_provider_journal',
+  generated_at:stamp,merchant_account_id:merchant,total:1,paid_pending_scope_review:reversal?0:1,reversal_attention:reversal?1:0,
+  fulfillment_jobs_created:0,customer_messages_sent:0,orders:[{
+   schema:'evercraft.systemia.hosted-payment-review.v1',review_key:'review:'+paymentKey,canonical_payment_order_key:paymentKey,
+   merchant_account_id:merchant,provider_receipt_ref:'stripe:checkout:'+paymentSession,offer_key:'weekly-social',amount_cents:10000,currency:'usd',
+   state:reversal?'payment_reversal_attention_required':'payment_verified_scope_and_capacity_review_required',
+   customer_contact_present:false,scope_accepted:false,capacity_approved:false,fulfillment_job_created:false,entitlement_issued:false,operator_action_required:true,payout_verified:false}]};
+}
+function paidPlan(inbox,account=merchant,extra={}){
+ return planKaidanceNextAction({now,companyReport,companyQueue,approvedAccountId:account,
+  sources:{paymentReview:fresh(inbox),checkout:fresh(checkout),checkoutActions:fresh(checkoutActions),...extra}});
+}
+test('existing private payment review outranks prospective checkout, never authorizes work',()=>{
+ const {report}=paidPlan(paymentInbox());
+ assert.equal(report.current_next_action.action_key,'reconcile_current_payment_scope_delivery_and_capacity_before_admission');
+ assert.equal(report.current_next_action.dispatch_authorized,false);
+ assert.equal(report.execution_performed,false);
+ assert.equal(report.provider_receipt_independently_refetched,false);
+ assert.ok(!JSON.stringify(report).includes(paymentSession));
+ assert.ok(!JSON.stringify(report).includes(merchant));
+});
+test('reversal outranks prospective paid work; wrong amount, account, duplicate or stale snapshot holds',()=>{
+ assert.equal(paidPlan(paymentInbox(true)).report.current_next_action.action_key,'hold_and_reconcile_reversed_payment');
+ for(const [inbox,account] of [[paymentInbox(),'acct_WRONG'],[{...paymentInbox(),generated_at:'2026-11-22T22:00:00Z'},merchant],[{...paymentInbox(),orders:[{...paymentInbox().orders[0],amount_cents:1}]},merchant],[{...paymentInbox(),total:2,paid_pending_scope_review:2,orders:[...paymentInbox().orders,...paymentInbox().orders]},merchant]]){
+  const r=paidPlan(inbox,account).report;
+  assert.equal(r.status,'requires_reconciliation');
+  assert.equal(r.current_next_action.action_key,'reconcile_private_merchant_review_inbox');
+  assert.equal(r.execution_performed,false);
+ }
+});
+test('actual canonical payment sibling is optional, private, and stale snapshots do not nominate a payment',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-paid-work-first-'));
+ try{
+  const out=path.join(base,'kaidance-company-heartbeat');
+  const file=path.join(base,'payments','systemia-review-inbox.json');
+  privateWrite(file,paymentInbox());
+  const read=()=>writeKaidanceNextAction({outDir:out,companyReport,companyQueue,now,approvedAccountId:merchant});
+  assert.equal(read().report.current_next_action.action_key,'reconcile_current_payment_scope_delivery_and_capacity_before_admission');
+  assert.equal(read().snapshot.counts.changed,0);
+  privateWrite(file,{...paymentInbox(),generated_at:'2026-11-22T22:00:00Z'});
+  assert.equal(read().report.source_status.paymentReview,'stale');
+  assert.equal(read().report.current_next_action.work_key,'product:aliev:adapter-admission');
  }finally{fs.rmSync(base,{recursive:true,force:true})}
 });
