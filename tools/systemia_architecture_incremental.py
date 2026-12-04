@@ -194,6 +194,7 @@ def init_db(conn: sqlite3.Connection) -> None:
         "created_utc TEXT NOT NULL, source_revision TEXT NOT NULL,"
         "topology_json TEXT NOT NULL, change_json TEXT NOT NULL)"
     )
+    conn.execute("CREATE TABLE IF NOT EXISTS scope_binding (identity INTEGER PRIMARY KEY CHECK(identity=1), root TEXT NOT NULL)")
     conn.execute("PRAGMA user_version=1")
 
 
@@ -222,6 +223,11 @@ def synchronize(root: Path, db: Path, export: Path | None = None) -> dict:
     with sqlite3.connect(db, timeout=5) as conn:
         conn.execute("BEGIN IMMEDIATE")
         init_db(conn)
+        scope = conn.execute("SELECT root FROM scope_binding WHERE identity=1").fetchone()
+        if scope is not None and scope[0] != str(root):
+            raise Hold("cache_bound_to_different_source_root")
+        if scope is None:
+            conn.execute("INSERT INTO scope_binding(identity,root) VALUES (1,?)", (str(root),))
         old = {
             row[0]: {"hash": row[1], "scan": json.loads(row[2])}
             for row in conn.execute("SELECT path,byte_hash,scan_json FROM file_cache")
@@ -229,12 +235,14 @@ def synchronize(root: Path, db: Path, export: Path | None = None) -> dict:
         if any(rel not in FILES for rel in old):
             raise Hold("cached_scope_mismatch")
         current = {}
+        seen_hashes = {}
         rescanned = []
         removed = []
         reused = []
         added = []
         for rel in FILES:
             data = read_source(root, rel)
+            seen_hashes[rel] = None if data is None else digest_bytes(data)
             if data is None:
                 if rel in old:
                     removed.append(rel)
@@ -252,6 +260,13 @@ def synchronize(root: Path, db: Path, export: Path | None = None) -> dict:
             rescanned.append(rel)
             if rel not in old:
                 added.append(rel)
+        # Check all five files again, including unchanged cached files, to refuse
+        # a mixed snapshot if anything moved between hash/read and commit.
+        for rel in FILES:
+            latest = read_source(root, rel)
+            latest_hash = None if latest is None else digest_bytes(latest)
+            if seen_hashes[rel] != latest_hash:
+                raise Hold("source_changed_during_scan")
         topology = assemble(root, current)
         changed = bool(rescanned or removed or not conn.execute(
             "SELECT 1 FROM revisions LIMIT 1"
@@ -282,12 +297,14 @@ def synchronize(root: Path, db: Path, export: Path | None = None) -> dict:
     return {
         "schema": VERSION, "state": "UPDATED" if changed else "UNCHANGED",
         "revision_id": revision, "source_revision": topology["source_revision"],
+        "index_mode": ("bootstrap_allowlist" if changed and len(old) == 0
+                       else "selective_delta" if changed else "cache_reuse"),
         "rescanned": rescanned, "removed": removed, "reused": reused,
         "added": added, "counts": topology["counts"],
         "topology_exported": export is not None,
         "evidence": {
             "source_scope": "pinned_public_five_file_fixture",
-            "full_rescan_performed": False,
+            "full_repository_scan_performed": False,
             "unchanged_file_graphs_reused": True,
             "source_code_executed": False,
             "application_tests_executed": False,
