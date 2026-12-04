@@ -63,3 +63,64 @@ test('legacy case without structured identity review remains unknown',()=>{
  delete r.identity_review;
  assert.equal(summarizeRecovery(r).identity_review.state,'profile_review_required');
 });
+
+test('resolution review preserves all recovery paths and missing identity',()=>{
+ const r=createRecoveryCase({description:'Unknown old gear'});
+ const plan=summarizeRecovery(r).resolution_review;
+ assert.equal(plan.routes.length,6);
+ assert.equal(plan.next_action,'collect_identity_evidence');
+ assert.ok(plan.routes.every(x=>x.state==='identity_review_required'&&x.search_exhausted===false&&x.execution_authorized===false));
+ assert.equal(plan.resolved,false);
+});
+test('technical evidence is a review lead, not an exhausted or resolved search',()=>{
+ let r=createRecoveryCase({description:'Washer gear',identity_profile:'appliance',identity_fields:{manufacturer:'FixtureCo',model_number:'T-10'}});
+ assert.equal(summarizeRecovery(r).resolution_review.next_action,'research_original_and_alternative_routes');
+ r=addRecoveryEvidence(r,{track:'interchange',url:'https://example.org/catalog',claim:'Possible documented replacement'});
+ const plan=summarizeRecovery(r).resolution_review;
+ assert.equal(plan.next_action,'review_candidate_evidence');
+ assert.equal(plan.routes.find(x=>x.track==='interchange').state,'candidate_evidence_review');
+ assert.ok(plan.routes.find(x=>x.track==='interchange').required_review.includes('documented_cross_reference'));
+ assert.ok(plan.routes.find(x=>x.track==='salvage').required_review.includes('condition_inspection'));
+ assert.ok(plan.routes.find(x=>x.track==='cad_fabrication').required_review.includes('functional_requirements'));
+ assert.equal(plan.routes.find(x=>x.track==='original').state,'research_needed');
+ assert.equal(plan.purchase_authorized,false);
+ assert.equal(plan.fabrication_authorized,false);
+});
+test('safety-critical part requires qualified review before all alternatives',()=>{
+ const r=createRecoveryCase({description:'Replacement brake assembly',identity_profile:'automotive',identity_fields:{year:2001,make:'FixtureCo',model:'T',position:'front'}});
+ const plan=summarizeRecovery(r).resolution_review;
+ assert.equal(plan.next_action,'qualified_safety_review');
+ assert.ok(plan.routes.every(x=>x.state==='safety_review_required'&&x.required_review.includes('qualified_safety_review')));
+ assert.equal(plan.publication_authorized,false);
+});
+test('malformed or missing resolution routes are rejected',()=>{
+ const r=createRecoveryCase({description:'Old gear'});
+ r.tracks.pop();
+ assert.throws(()=>summarizeRecovery(r),/invalid_resolution_tracks/);
+});
+test('vendor outcome statistic uses reviewed completed orders only',async()=>{
+ const {summarizeVendorOutcomes}=await import('../systemia/findmypart/resolution-review.mjs');
+ const vendorKey='fixture-vendor';
+ const outcomes=['delivered_as_ordered','delivered_as_ordered','failed','unresolved'].map((outcome,i)=>({vendor_key:vendorKey,order_key:'o'+i,outcome}));
+ const r=summarizeVendorOutcomes({vendorKey,outcomes,coverageReviewed:true});
+ assert.equal(r.completed_outcomes,3);
+ assert.equal(r.unresolved,1);
+ assert.equal(r.observed_success_rate,2/3);
+ assert.ok(r.wilson_lower_95>0&&r.wilson_lower_95<r.observed_success_rate);
+ assert.equal(r.independent_verification,false);
+ assert.equal(r.purchase_authorized,false);
+});
+test('vendor unknown coverage or no completed orders never becomes a score',async()=>{
+ const {summarizeVendorOutcomes}=await import('../systemia/findmypart/resolution-review.mjs');
+ const vendorKey='fixture-vendor';
+ assert.equal(summarizeVendorOutcomes({vendorKey,outcomes:[{vendor_key:vendorKey,order_key:'o1',outcome:'delivered_as_ordered'}]}).observed_success_rate,null);
+ const r=summarizeVendorOutcomes({vendorKey,outcomes:[{vendor_key:vendorKey,order_key:'o1',outcome:'unresolved'}],coverageReviewed:true});
+ assert.equal(r.observed_success_rate,null);
+ assert.equal(r.wilson_lower_95,null);
+});
+test('vendor mismatched and duplicate outcome identity fail closed',async()=>{
+ const {summarizeVendorOutcomes}=await import('../systemia/findmypart/resolution-review.mjs');
+ const vendorKey='fixture-vendor',row={vendor_key:vendorKey,order_key:'o1',outcome:'failed'};
+ assert.throws(()=>summarizeVendorOutcomes({vendorKey,outcomes:[row,row],coverageReviewed:true}),/invalid_or_duplicate/);
+ assert.throws(()=>summarizeVendorOutcomes({vendorKey,outcomes:[{...row,vendor_key:'different-vendor'}]}),/invalid_or_duplicate/);
+});
