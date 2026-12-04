@@ -1,0 +1,9 @@
+{
+  "name": "competition-evidence-review",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node -e \"import('./src/graph.mjs').then(async m=>{const r=await m.graphTests();console.log(JSON.stringify(r,null,2));process.exitCode=Number(r.total!==r.passed)})\""
+  }
+}
