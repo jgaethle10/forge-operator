@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {matchesVisualIngestReceipt as matches} from './ingest-receipt.mjs';
+const digest='a'.repeat(64),slug='fixture';
+const expected={digest,slug,httpStatus:201};
+const receipt={ok:true,schema:'evercraft.visual-desk.ingest-receipt.v1',story_sha256:digest,slug,receipt_id:'visual-ingest:'+digest.slice(0,24),status:'materialized',publicationAuthority:false,external_social_publish_performed:false};
+test('exact materialization receipt accepted',()=>assert.equal(matches(receipt,expected),true));
+test('exact deduplication receipt accepted',()=>assert.equal(matches({...receipt,status:'deduped'},{...expected,httpStatus:200}),true));
+for(const [name,body] of Object.entries({generic:{ok:true},wrongDigest:{...receipt,story_sha256:'b'.repeat(64)},wrongSlug:{...receipt,slug:'other'},missingReceipt:{...receipt,receipt_id:null},wrongReceipt:{...receipt,receipt_id:'visual-ingest:other'},wrongStatus:{...receipt,status:'queued'},publicationAuthority:{...receipt,publicationAuthority:true},socialPublish:{...receipt,external_social_publish_performed:true},missingAuthority:{...receipt,publicationAuthority:undefined}}))test('reject '+name,()=>assert.equal(matches(body,expected),false));
+test('wrong HTTP status rejected',()=>assert.equal(matches(receipt,{...expected,httpStatus:200}),false));
