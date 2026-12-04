@@ -38,7 +38,8 @@ function updateLab(){
 for(const id of labIds)$(id).addEventListener("input",updateLab);
 $("lab-reset").onclick=()=>{["200","4","1000"].forEach((v,i)=>$(labIds[i]).value=v);updateLab()};
 updateLab();
-function updateWorkDoor(){const has=Boolean(chosen&&direction);$("resume-local").hidden=!has;$("local-work-status").textContent=has?(record?"Current practice record is available in this browser.":"You have a practice direction selected."):"No practice selected yet.";}
-$("resume-local").onclick=()=>{if(!chosen||!direction)return;renderLesson();if(record){$("output").textContent=JSON.stringify(record,null,2);show("receipt")}else show("lesson")};
+function currentPracticeRecord(){return Boolean(record&&record.observation===$("observed").value.trim()&&record.evidence===$("evidence").value.trim()&&record.device===chosen&&JSON.stringify(record.direction)===JSON.stringify(direction))}
+function updateWorkDoor(){const has=Boolean(chosen&&direction);$("resume-local").hidden=!has;$("local-work-status").textContent=has?(currentPracticeRecord()?"Current practice record is available in this browser.":"You have a practice direction selected."):"No practice selected yet.";}
+$("resume-local").onclick=()=>{if(!chosen||!direction)return;renderLesson();if(currentPracticeRecord()){$("output").textContent=JSON.stringify(record,null,2);show("receipt")}else show("lesson")};
 const nextObserver=new MutationObserver(updateWorkDoor);nextObserver.observe($("next"),{attributes:true,attributeFilter:["hidden"]});updateWorkDoor();
 </script></html>
