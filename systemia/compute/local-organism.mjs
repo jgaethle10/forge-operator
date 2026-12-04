@@ -94,6 +94,7 @@ export async function startLocalOrganism({
   // Explicitly requested owner-controlled admission; off by default.
   leilandObservatory = null,
   companyHeartbeatEnabled = false,
+  becomingWorldsAdmission = null,
   zeroSpendCapacity = true,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
@@ -265,6 +266,7 @@ export async function startLocalOrganism({
         kaidance_deployment_id: 'kaidance-local-resident',
         // Only owner-approved activation; existing Systemia Core supervisor owns this cadence.
         company_heartbeat_enabled: companyHeartbeatEnabled === true,
+        ...(becomingWorldsAdmission ? {becoming_worlds:becomingWorldsAdmission} : {}),
         clip_eps_ingress_url: String(clipEpsIngressUrl || '').trim(),
         clip_shared_secret_file: admittedClipSecretFile,
         raven_inference_provider: String(ravenInferenceProvider || '').trim(),
@@ -556,6 +558,11 @@ if (isCli) {
       '',
     ravenOllamaOrigin: process.env.RAVEN_OLLAMA_ORIGIN || '',
     companyHeartbeatEnabled: process.env.SYSTEMIA_KAIDANCE_COMPANY_HEARTBEAT_ENABLED === 'true',
+    becomingWorldsAdmission: process.env.SYSTEMIA_BECOMING_CONTINUITY_ENABLED === 'true'
+      ? {enabled:true,
+         source_dir:process.env.SYSTEMIA_BECOMING_STAGE_SOURCE_DIR||'',
+         source_commit:process.env.SYSTEMIA_BECOMING_STAGE_COMMIT||''}
+      : null,
     // Service manager must explicitly enable and supply both bindings;
     // no default publication root or guessed release is ever authorized.
     leilandObservatory:

@@ -109,6 +109,12 @@ fs.writeFileSync(configPath, JSON.stringify({
       stale_after_seconds: 900
     },
     {
+      source_key: 'kaidance-becoming-worlds-continuity',
+      path: '../kaidance-becoming-worlds-continuity/mission-snapshot.json',
+      required: false,
+      stale_after_seconds: 900
+    },
+    {
       source_key: 'kaidance-source-candidate',
       path: '../kaidance-source-candidate/mission-snapshot.json',
       required: false,
