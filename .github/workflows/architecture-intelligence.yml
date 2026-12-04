@@ -11,6 +11,8 @@ on:
       - "tests/test_systemia_architecture_reconcile.py"
       - "tests/test_systemia_architecture_health.py"
       - "tests/test_systemia_architecture_query.py"
+      - "systemia/organism/nextgen-heartbeat-readback.mjs"
+      - "tests/nextgen-heartbeat-readback.test.mjs"
       - "docs/SYSTEMIA_ARCHITECTURE_INTELLIGENCE.md"
       - ".github/workflows/architecture-intelligence.yml"
   push:
@@ -24,6 +26,8 @@ on:
       - "tests/test_systemia_architecture_reconcile.py"
       - "tests/test_systemia_architecture_health.py"
       - "tests/test_systemia_architecture_query.py"
+      - "systemia/organism/nextgen-heartbeat-readback.mjs"
+      - "tests/nextgen-heartbeat-readback.test.mjs"
       - "docs/SYSTEMIA_ARCHITECTURE_INTELLIGENCE.md"
       - ".github/workflows/architecture-intelligence.yml"
   workflow_dispatch:
@@ -43,6 +47,13 @@ jobs:
 
       - name: Unit tests
         run: python -m unittest discover -s tests -p 'test_systemia_architecture_*.py' -v
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Owner-private NextGen readback contract (synthetic only)
+        run: node --test tests/nextgen-heartbeat-readback.test.mjs
 
       - name: Scan this public repository
         run: |
