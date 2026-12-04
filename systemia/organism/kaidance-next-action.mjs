@@ -226,6 +226,23 @@ export function planKaidanceNextAction({
     'existing_systemia_operator_review'));
   }
  }
+ // Existing commercial demand receipt, not contact or bidding authority.
+ const commercial=companyReport.commercial_demand;
+ if(commercial?.state==='checkpoint_reconciled'&&commercial.send_authority===false&&commercial.payment_verified===false){
+  const rows=(companyQueue.candidates||[]).filter(r=>
+   r?.lane_key==='revenue'&&/^commercial-demand:[a-f0-9]{24}$/.test(r.work_key||'')&&
+   ['verify_original_demand_and_prepare_scoped_offer','capture_original_notice_and_extract_scope'].includes(r.action)&&
+   r.authority==='systemia_operator_review_required'&&r.execution_authorized===false&&
+   r.outreach_authorized===false&&r.application_authorized===false&&r.payment_verified===false&&
+   Date.parse(r.deadline)>+at&&r.original_deadline_verified===false&&
+   ['source_explicit_offset','canadabuys_documented_csv_utc_minus_05'].includes(r.deadline_basis)&&
+   Array.isArray(r.offer_keys)&&(r.action==='capture_original_notice_and_extract_scope'?r.offer_keys.length===0:r.offer_keys.length>0)&&
+   (()=>{try{const u=new URL(r.evidence_ref);return u.protocol==='https:'&&!u.username&&!u.password&&!u.hash}catch{return false}})());
+  for(const row of rows.slice(0,4)){
+   choices.push(action(row.findmypart_priority===true?1:2,row.work_key,'revenue',
+    row.action,'company',row.evidence_ref,'systemia_operator_review_required'));
+  }
+ }
  // Kaidance's existing revenue lane can nominate a sourced global notice.
  // This is research triage only. The final buyer/deadline/eligibility and
  // existing private Interaction Ledger / Passport permit stay separate.
