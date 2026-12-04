@@ -1,0 +1,18 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {reconcileCommerce} from './recovered-commerce-reconcile.mjs';
+const id='findmypart-paid-hunt-v1';
+const fixture=()=>[{schema:'evercraft.machine-catalog.snapshot.v1',source_state:'owned_runtime_unbound_snapshot_sanitized',offers:[{public_id:id,commercial_state:'sell_now',machine_state:'payment_ready',invocation_status:'LIVE: example',public_url:'https://example.org/offer',live_canary_evidence:null}]},{schema:'evercraft.direct-door-readiness.v2',products:[{slug:'findmypart',state:'owned_runtime_route_pending',direct_callable:false,registry_published:false,blocking_gates:['route']}]}];
+const row=(c,l)=>reconcileCommerce(c,l).rows.find(r=>r.public_id===id);
+test('held route conflicts with live claim',()=>{const [c,l]=fixture();assert.equal(row(c,l).live_claim_vs_held_route,true);});
+test('advertised paid does not authorize payment',()=>{const [c,l]=fixture();const r=row(c,l);assert.equal(r.advertised_paid_offer,true);assert.equal(r.checkout_authorized,false);});
+test('missing readiness fails closed',()=>{const [c,l]=fixture();l.products=[];assert.ok(row(c,l).reasons.includes('readiness_entry_missing'));});
+test('missing offer fails closed',()=>{const [c,l]=fixture();c.offers=[];assert.ok(row(c,l).reasons.includes('offer_missing'));});
+test('duplicate offer identity rejected',()=>{const [c,l]=fixture();c.offers.push(c.offers[0]);assert.throws(()=>row(c,l),/duplicate/);});
+test('duplicate product identity rejected',()=>{const [c,l]=fixture();l.products.push(l.products[0]);assert.throws(()=>row(c,l),/duplicate/);});
+test('unknown schemas rejected',()=>{const [c,l]=fixture();l.schema='unknown';assert.throws(()=>row(c,l),/unknown_schema/);});
+test('retired provider URL held',()=>{const [c,l]=fixture();c.offers[0].public_url='https://old.base44.app/';assert.ok(row(c,l).reasons.includes('unsafe_or_retired_url'));});
+test('missing gates fail closed',()=>{const [c,l]=fixture();delete l.products[0].blocking_gates;assert.ok(row(c,l).reasons.includes('blocking_gates_present_or_unknown'));});
+test('declared callable never confers execution authority',()=>{const [c,l]=fixture();c.source_state='owned_runtime_verified';c.offers[0].live_canary_evidence='test';Object.assign(l.products[0],{state:'ready',direct_callable:true,registry_published:true,blocking_gates:[]});const r=row(c,l);assert.equal(r.decision,'REVIEW_DECLARED_ROUTE');assert.equal(r.execution_authorized,false);assert.equal(r.fulfillment_authorized,false);});
+test('universal route is not inferred from a catalog record',()=>{const [c,l]=fixture();c.offers.push({public_id:'capability-concierge-v1',public_url:'https://example.org'});assert.ok(reconcileCommerce(c,l).rows.find(r=>r.public_id==='capability-concierge-v1').reasons.includes('universal_route_not_independently_verified'));});
+test('no price, URL or authority in audit projection',()=>{const [c,l]=fixture();c.offers[0].pricing='$99';const r=row(c,l);assert.equal(r.public_url,undefined);assert.equal(r.pricing,undefined);});
