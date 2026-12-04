@@ -61,11 +61,12 @@ const state = createWorkState({
 
 const seen = new Set();
 const flakyAdapter = {
+  retryPreEffectErrors: true,
   async runAssignment({ assignment }) {
     const key = assignment.work.key;
     if (Number(key.split('-').pop()) % 7 === 0 && !seen.has(key)) {
       seen.add(key);
-      throw new Error('simulated transient worker loss');
+      throw Object.assign(new Error('simulated transient worker loss'), { code: 'SABAN_PRE_EFFECT_RETRY' });
     }
     return {
       status: 'completed',
