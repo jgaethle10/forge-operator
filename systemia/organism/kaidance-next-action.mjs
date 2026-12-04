@@ -327,7 +327,9 @@ export function planKaidanceNextAction({
    x.action==='reconcile_owned_aliev_session_ingest_freshness_and_report_consumption'&&
    x.authority==='systemia_operator_review_required'&&x.execution_authorized===false&&
    x.source_ingest_authorized===false&&x.report_release_authorized===false);
-  if(task)choices.push(action(1,task.work_key,task.lane_key,task.action,'company',
+  // Standing blocked-source work remains visible, but must not starve actionable receipts.
+  // Review it ahead of generic unbound-product triage (4), after existing operational choices (0-3).
+  if(task)choices.push(action(3.5,task.work_key,task.lane_key,task.action,'company',
    'source:systemia/organism/rivet-session-freshness.workflow.json','existing_systemia_operator_review'));
  }
  const eventCandidates=companyQueue.candidates?.filter(x=>
