@@ -25,7 +25,7 @@ Output is restricted to statuses, reasons, timestamps and counts. No raw private
 
 Its two independent views are:
 - `COMPANY_HEARTBEAT_VERIFIED` if recent receipt, supervisor and company latest/state checks all pass. This is **local private evidence** only, not independently authenticated remote or process-at-launch proof.
-- `worlds_review_cycle_state`: recent successful **supervised cycle** evidence versus HOLD. This is **not** proof Saban completed a particular task, published, or delivered anything. Use the existing owned-resident readback for deeper Worlds/publisher proof.
+- `worlds_review_cycle_state`: recent successful **supervised cycle** evidence, or `OPTIONAL_NOT_ADMITTED` only when the supervisor reports disabled/unconfigured with zero runs and a verified recent `cycle.disabled` receipt, or `HOLD_SEPARATE_GATE` for other unavailable evidence. Optional non-admission never counts as a successful Saban run. Both non-success states retain a separate review gate. This is **not** proof Saban completed a particular task, published, or delivered anything. Use the existing owned-resident readback for deeper Worlds/publisher proof.
 
 The inspector does not run tests from the existing release; it does not execute scanned source, change systemd, restart anything, alter paths, create a database, or attach Saban/graph to Kaidance. The receipt hashes are **unkeyed** and must never be called device identity signatures. Live deployment SHA attestation, scheduler uniqueness, and signed downstream work receipts remain separate gates.
 
@@ -45,6 +45,6 @@ Output `state=HOLD` is expected when the default state path is wrong, configured
 node --test tests/nextgen-heartbeat-readback.test.mjs
 ```
 
-Seven synthetic tests exercise valid supervisor and company receipt evidence, missing ledger, stale evidence, company tick mismatch, tampering, symlinks and a separate Worlds-only HOLD. The existing architecture-intelligence CI validates this contract as a source-level test; it cannot read the owner's NextGen private state.
+Nine synthetic tests exercise valid supervisor and company receipt evidence, missing ledger, stale evidence, company tick mismatch, tampering, symlinks and a separate Worlds-only HOLD. The existing architecture-intelligence CI validates this contract as a source-level test; it cannot read the owner's NextGen private state.
 
 **Promotion gate:** after owner-host verified heartbeat and separate source release readback, reconcile owned code-intelligence PRs #2693 and #2750 against current main/active V6.1 without losing FindMyPart P0, NodeSeed identity, private R&D, existing Core clock or commercial services. No automatic activation.
