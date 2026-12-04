@@ -51,6 +51,7 @@ import {STUDIO_INTRO_PROJECT,STUDIO_PROJECT_OPTIONS} from './studio-offer-contra
 import {createWebsiteAuditInquiryHandler,websiteAuditInquiryReadiness,createWebsiteAuditAlertDispatcher} from './website-audit-inquiry.mjs';
 import { createSignalBuyerInquiryHandler,signalBuyerIntakeReadiness,createSignalInquiryAlertDispatcher } from './signal-public-inquiry.mjs';
 import { createFindMyPartInquiryHandler, createFindMyPartInquiryAlertDispatcher, findMyPartInquiryReadiness } from './findmypart-public-inquiry.mjs';
+import {pilotAuthorized} from '../findmypart/pilot-photo-intake.mjs';
 import { createStudioAlertDispatcher } from './studio-lead-relay.mjs';
 import {createPartnerApplicationHandler,createPartnerApplicationDispatcher} from './partners-public-inquiry.mjs';
 import {createCloseoutInquiryHandler,createCloseoutInquiryAlertDispatcher,closeoutInquiryReadiness} from './closeout-public-inquiry.mjs';
@@ -890,10 +891,11 @@ export async function startFabricLocalRuntime({
       // buyer tries to submit PII. Never exposes paths, key, identity or volume.
       if(new URL(String(req.url||'/'),'http://fabric.local').pathname==='/api/findmypart/readiness'){
         if(req.method!=='GET')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
-        return sendJson(res,200,{schema:'evercraft.findmypart.intake-readiness.v1',
-          ...findMyPartInquiryReadiness({
-            storeDir:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey,
-          }),payment_ready:false,payment_verified:false});
+        const intake=findMyPartInquiryReadiness({storeDir:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey});
+        const pilotToken=req.headers['x-fmp-pilot-token'];
+        return sendJson(res,200,{schema:'evercraft.findmypart.intake-readiness.v1',...intake,
+          ...(pilotToken!==undefined?{pilot_intake_available:intake.intake_available&&pilotAuthorized(pilotToken,process.env.EVERCRAFT_FINDMYPART_PILOT_TOKEN_SHA256||'')}:{}),
+          payment_ready:false,payment_verified:false});
       }
 
       // Founding-partner inquiries are encrypted before acknowledging receipt.
@@ -1293,6 +1295,9 @@ export async function startFabricLocalRuntime({
         ['/findmypart/','public/findmypart/index.html'],
         ['/findmypart/index.html','public/findmypart/index.html'],
         ['/findmypart/app.mjs','public/findmypart/app.mjs'],
+        ['/findmypart/pilot','public/findmypart/pilot/index.html'],
+        ['/findmypart/pilot/','public/findmypart/pilot/index.html'],
+        ['/findmypart/pilot/app.mjs','public/findmypart/pilot/app.mjs'],
         ['/findmypart/sample-report','public/findmypart/sample-report/index.html'],
         ['/findmypart/sample-report/','public/findmypart/sample-report/index.html'],
         ['/findmypart/brand/mark.svg','public/findmypart/brand/mark.svg'],
@@ -1309,6 +1314,7 @@ export async function startFabricLocalRuntime({
         const svg=findMyPartPath.endsWith('.svg');
         const script=findMyPartPath.endsWith('.mjs');
         const photo=findMyPartPath.endsWith('.jpg');
+        const pilotPage=findMyPartPath==='/findmypart/pilot'||findMyPartPath==='/findmypart/pilot/';
         res.writeHead(200,{
           'content-type':svg?'image/svg+xml; charset=utf-8':photo?'image/jpeg':script?'text/javascript; charset=utf-8':'text/html; charset=utf-8',
           'content-length':payload.length,
@@ -1316,7 +1322,7 @@ export async function startFabricLocalRuntime({
           'x-content-type-options':'nosniff',
           'x-robots-tag':'noindex, nofollow',
           'referrer-policy':'no-referrer',
-          'content-security-policy':svg||photo?"default-src 'none'; style-src 'unsafe-inline'; sandbox":"default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", /* Read-only static assets, front-end JS only. */
+          'content-security-policy':svg||photo?"default-src 'none'; style-src 'unsafe-inline'; sandbox":"default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:"+(pilotPage?" blob:":"")+"; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", /* Read-only static assets, front-end JS only. */
         });
         if(req.method==='HEAD')return res.end();
         return res.end(payload);

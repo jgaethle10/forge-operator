@@ -33,6 +33,12 @@ on:
       - 'tests/findmypart-resident-release-gate.test.mjs'
       - 'tests/findmypart-owned-edge-404-doctor.test.mjs'
       - 'tests/findmypart-public-inquiry.test.mjs'
+      - 'tests/findmypart-pilot-photo-intake.test.mjs'
+      - 'tests/findmypart-residential-investigation.test.mjs'
+      - 'tests/findmypart-residential-source-report.test.mjs'
+      - 'tests/findmypart-recovery-path-assessment.test.mjs'
+      - 'tests/findmypart-recovery-discovery.test.mjs'
+      - 'tests/findmypart-edelbrock-1406-review.test.mjs'
       - 'systemia/mcp/fabric-local-runtime.mjs'
       - 'tests/findmypart-launch-system.test.mjs'
       - '.github/workflows/findmypart-launch-gate.yml'
@@ -48,6 +54,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Private photo pilot image dependency (hosted CI only)
+        run: sudo apt-get install -y python3-pil
+      - name: Private photo pilot synthetic acceptance
+        run: |
+          node --check public/findmypart/pilot/app.mjs
+          node --check systemia/findmypart/pilot-photo-intake.mjs
+          (cd systemia/findmypart && /usr/bin/python3 -m unittest -v test_normalize_photo)
+          node --test tests/findmypart-pilot-photo-intake.test.mjs tests/findmypart-residential-investigation.test.mjs tests/findmypart-residential-source-report.test.mjs tests/findmypart-recovery-path-assessment.test.mjs tests/findmypart-recovery-discovery.test.mjs tests/findmypart-edelbrock-1406-review.test.mjs
       - name: Brand and owned first-party route acceptance
         run: node --test tests/findmypart-launch-system.test.mjs
       - name: Check frontend module and private lead handler syntax
