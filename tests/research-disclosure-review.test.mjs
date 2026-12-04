@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { reviewResearchDisclosure } from '../systemia/organism/research-disclosure-review.mjs';
+const a='a'.repeat(64), b='b'.repeat(64), c='c'.repeat(64);
+const valid=()=>({schema:'evercraft.research-disclosure-review.v1',artifact_sha256:a,agreement_sha256:b,dependency_manifest_sha256:c,release_kind:'competition_submission',destination_id:'synthetic-destination',ownership_verified:true,agreement_reviewed:true,dependency_rights_verified:true,confidentiality_reviewed:true,prior_disclosure_reviewed:true,patent_review_complete:true,required_deliverables_complete:true,privacy_and_safety_reviewed:true,review:{decision:'reviewed_for_owner_decision',reviewer_id:'synthetic-reviewer',evidence_id:'synthetic-evidence',artifact_sha256:a,agreement_sha256:b,dependency_manifest_sha256:c,release_kind:'competition_submission',destination_id:'synthetic-destination'}});
+test('missing record held',()=>assert.equal(reviewResearchDisclosure(null).status,'held_review_required'));
+test('valid metadata never authorizes disclosure',()=>assert.deepEqual(reviewResearchDisclosure(valid()),{status:'candidate_for_owner_decision',reasons:[],external_release_authorized:false,dispatch_authorized:false}));
+test('missing checks held',()=>{for(const k of Object.keys(valid()).filter(k=>valid()[k]===true)){const r=valid();delete r[k];assert.equal(reviewResearchDisclosure(r).status,'held_review_required');}});
+test('changed artifact, agreement, dependency, destination or kind held',()=>{for(const [k,v] of [['artifact_sha256','d'.repeat(64)],['agreement_sha256','d'.repeat(64)],['dependency_manifest_sha256','d'.repeat(64)],['destination_id','other'],['release_kind','publication']]){const r=valid();r[k]=v;assert.equal(reviewResearchDisclosure(r).status,'held_review_required');}});
+test('untrusted approval or bad digest held',()=>{const r=valid();r.review.decision='approved';assert.equal(reviewResearchDisclosure(r).status,'held_review_required');r.artifact_sha256='bad';assert.equal(reviewResearchDisclosure(r).status,'held_review_required');});
+test('output does not echo private metadata',()=>{const r=valid();r.destination_id='SECRET_SENTINEL';assert.equal(JSON.stringify(reviewResearchDisclosure(r)).includes('SECRET_SENTINEL'),false);});
