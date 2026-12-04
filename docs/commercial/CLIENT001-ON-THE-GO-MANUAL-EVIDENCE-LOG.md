@@ -16,6 +16,55 @@ Until a first-party measurement route has the client's approval, Evercraft docum
 
 **Status as of this note:** On The Go customer inquiries specifically caused by Evercraft = **unknown**; paid services from Evercraft marketing = **unknown**; revenue from referrals = **unknown**; total business revenue growth = **unknown**. Never replace “unknown” with 0.
 
+
+## December 4 founder clarification and source-to-sale engineering
+
+The founder reports that **Juan has already approved the website**. Treat this
+as owner-reported site approval; do not repeatedly ask him to approve the
+design. The source-to-paid reporting work does not require or imply access
+to Juan's financial accounts, receipts, customer lists, Square, or inbox.
+Exact public domain ownership, DNS authority, real production ingress and
+external customer-host verification remain independent technical gates.
+
+**New first-party inquiry label:** The self-contained English/Spanish page
+can carry a bounded, nonpersonal \`otg_source\` campaign label in its URL.
+The *prepared* email request appends a short reference to its subject and
+body. No click event or submission is transmitted to Evercraft by this
+feature; the customer can cancel the email. Juan keeps receiving inquiries
+at his existing business address. Phone links still go straight to Juan
+and remain **unattributed unless he voluntarily reports a source**.
+
+| Campaign link suffix | Prepared email reference |
+| --- | --- |
+| \`?otg_source=fb-post\` | \`OTG-FB-POST\` |
+| \`?otg_source=fb-reel\` | \`OTG-FB-REEL\` |
+| \`?otg_source=ig-reel\` | \`OTG-IG-REEL\` |
+| \`?otg_source=qr\` | \`OTG-QR\` |
+| \`?otg_source=partner\` | \`OTG-PARTNER\` |
+| unknown source or regular website visit | \`OTG-WEB\` |
+
+An email reference identifies the *link or page used*, not proof that the
+email was actually sent, an appointment made, or money collected. Do not
+read, import, forward or record Juan's private customer emails without
+his separate authorization. A client-side mailto cannot track calls.
+
+**Private Evercraft ledger:** \`scripts/client001-revenue-evidence.mjs\`
+stores only permitted aggregate observations in the local operator's
+\`~/.local/share/evercraft/storage/commercial/client001/aggregate-evidence.jsonl\`.
+The default report command is read-only and returns \`null\` (unknown)
+for paid visits and revenue until actual evidence is recorded.
+It does not publish private data in GitHub, issue an invoice, or estimate
+a fee. See \`docs/commercial/CLIENT001-SOURCE-TO-PAID-REVENUE-PROOF.md\`.
+
+Reconciliation rule: **paid first-time service + source evidence + owner's
+voluntary aggregate confirmation** is a source-associated result.
+Campaign reach, website clicks, an opened mail application, inquiries
+and bookings are NOT booked revenue. An increase in the business's
+monthly totals is an observed difference but not by itself proof that
+Evercraft caused it. Attribution-based compensation requires agreed
+written terms, not a fabricated 10% commission or an automatic invoice.
+
+
 ## The only workflow
 
 1. **Evercraft records actions from our side**, including what was posted/sent, channel, link, date, and whether it worked. Keep original evidence in authorized storage rather than copying personal messages into this repo.
