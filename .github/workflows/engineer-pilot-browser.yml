@@ -6,6 +6,10 @@ on:
       - 'systemia/mcp/fabric-local-runtime.mjs'
       - 'tests/fabric-engineer-pilot.test.mjs'
       - 'scripts/engineer-pilot-browser.mjs'
+      - 'docs/education/academy-evidence-lessons.v1.json'
+      - 'scripts/academy-project-lessons.mjs'
+      - 'tests/academy-evidence-lessons.test.mjs'
+      - 'public/partners/index.html'
       - '.github/workflows/engineer-pilot-browser.yml'
   workflow_dispatch:
 permissions:
@@ -19,6 +23,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Curriculum provenance and projection regression
+        run: |
+          node scripts/academy-project-lessons.mjs --check
+          node --test tests/academy-evidence-lessons.test.mjs
       - name: Exact route and method boundaries
         run: node --test tests/fabric-engineer-pilot.test.mjs
       - name: Install isolated supported browsers
