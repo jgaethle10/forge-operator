@@ -1,0 +1,21 @@
+{
+  "mission_key": "FOOD-TRANSPARENCY-001",
+  "goal_key": "food-transparency-regional-source-expansion",
+  "objective": "Extend the reconciled American Food Transparency evidence base with official Yakima County apple production volume and yield evidence for FAIE.",
+  "success_condition": "One bounded source qualification receipt identifies official source, geography, observation years, measurement units, missing or suppressed values and replay proof; acreage alone is not treated as output or demand.",
+  "context_refs": [
+    "github:issue:2596",
+    "github:pr:2597",
+    "sha256:464d9982e7cb67bf3250445ba906779378953d6df6f07067f6a924ddbecffc2b"
+  ],
+  "tasks": [
+    {
+      "work_key": "qualify-apple-production-volume-yield",
+      "title": "Qualify official regional apple production and yield evidence",
+      "work_type": "research",
+      "software_id": "faie",
+      "execution_gate_required": true,
+      "parallel": false
+    }
+  ]
+}
