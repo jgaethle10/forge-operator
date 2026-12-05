@@ -1,0 +1,105 @@
+# Evercraft Commercial Release Chain | Evidence-First Gate
+
+Owner priority: FindMyPart P0. Status: **DRAFT, READ-ONLY, RELEASE HOLD**.
+No service changes, payment requests, customer messages or new schedulers.
+
+## What the live GitHub canary actually saw
+
+The `Saban Checkout Production Truth` main-branch run
+`47405360955`, observed December 4, 2026 Pacific (December 5 UTC),
+reported `deployment_receipt_unbound` and incomplete public form
+contracts for `website-audit`, `ibmi-rescue`, `legacy-rescue`,
+`findmypart`, and `site-survive`.
+
+This does **not** prove a specific Stripe merchant is unavailable or that
+provider billing failed. This public test performs **GET only** and
+intentionally does **not** create a checkout session, authorize a purchase,
+verify a provider payment, ship an artifact or attribute revenue.
+
+Separate Fabric developer public acceptance run `47403467518` found the
+public health endpoint, public HTML/JSON and MCP tools responsive, but a
+source-release mismatch: expected
+`7f4e2feef10a4d85c1e9cc2c5da899c3cbbdd616`,
+observed `8af59cf10daa941baafe8ea22e5a011b2cd568b2`, and no verified
+deployment receipt binding. That source SHA comparison was measured by
+a different external acceptance canary and cannot be replaced by checking
+only `source_release_ref_bound=true` in self-reported `/health`.
+
+## Existing source contract
+
+`systemia/mcp/owned-payment-transport.mjs` requires both:
+`EVERCRAFT_PURCHASE_INTENT_OWNED_URL` and
+`EVERCRAFT_PAYMENT_OPS_OWNED_URL`.
+They must be approved HTTPS endpoints; a missing, unapproved, or partial
+configuration means the runtime should display assisted contact instead of
+an online checkout form. Those endpoint variables are *configuration names*,
+not user-supplied URLs or secret values. Never print, paste or commit their
+contents to GitHub.
+
+`systemia/mcp/fabric-local-runtime.mjs` exposes
+`human_offer_checkout_enabled` based on the owned transport being fully
+configured. The read-only public canary now checks this explicit health
+field, separately from source and deployment receipt flags.
+
+## Read-only operator analysis, no network or customer secrets
+
+The existing Saban canary saves a local `latest.json` evidence artifact.
+The triage reads that artifact as a **private mode-0600 absolute path**
+and outputs only bounded, non-sensitive status fields:
+
+```bash
+node scripts/checkout-fabric-release-triage.mjs \
+  /ABS/PRIVATE/PATH/checkout-health/latest.json
+```
+
+The output always reports `overall_state=HOLD`. It will show individual
+form readiness for each of the five approved offer doors, with FindMyPart
+at the top, plus separate unverified checkout creation, settlement,
+fulfillment and attribution. Even if five GET routes pass, the output
+**never** certifies money collected or production release authority.
+
+If the original canary JSON is owned by the GitHub runner, retrieve it into
+an approved private local directory (0700) and set its local file mode
+to 0600; do not place a customer-, credential-, provider- or
+account-bearing receipt in the repository or public CI.
+
+Run source-only regression:
+
+```bash
+node --test scripts/checkout-fabric-live-canary.test.mjs \
+  scripts/checkout-fabric-release-triage.test.mjs
+```
+
+The existing hourly GitHub checkout canary retains its current schedule;
+this change adds **no** new timer and **no** extra live GET probes.
+
+## Real release dependency gates
+
+1. **FindMyPart P0 first:** compare the actual external five-door GET
+   receipts, exact scope and fixed tier/offer catalog. Held assisted contact
+   is not a production checkout; do not disguise the hold or route buyers
+   to an unverified fallback.
+2. **Production source identity:** verify operator-approved source revision,
+   bound release and provenance with the existing Yard/Compute receipts,
+   separately from self-reported public health. A working /health page
+   can expose the wrong release.
+3. **Owned payment transport:** independently inspect the presence and
+   authority of the two existing owned endpoint bindings on the admitted
+   host without printing secrets; preserve fail-closed fallback while either
+   is missing. Do not invent endpoints or copy ChatGPT merchant credentials.
+4. **Exact authorized provider test:** only in the separately approved
+   commerce workflow, verify correct SKU, merchant, amount, customer consent,
+   idempotency, paid/failed states and independent provider receipt. A
+   checkout link or return URL alone is not settlement.
+5. **Delivery and profit truth:** separately verify scoped customer intake,
+   deliverability, shipment receipt, acknowledgment, attributable fees,
+   refunds, cost and net revenue. No synthetic QA as paid orders.
+6. **Cross-node acceptance:** audit Penguin/NextGen ownership, existing
+   revenue-desk and Demand Command connections before promoting changes.
+   Do not restart the healthy 32-service live organism or deploy the
+   unrelated 36-service music candidate based on passing source tests.
+
+**Admission decision:** until the above evidence is independently observed,
+the public commerce launch remains HELD; consented inquiries and manually
+verified authorized business arrangements can proceed via their existing
+separate workflows, without a false automated checkout claim.
