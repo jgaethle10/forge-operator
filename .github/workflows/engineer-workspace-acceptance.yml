@@ -95,6 +95,30 @@ jobs:
                 await page.screenshot({path:out+'/'+name+'-builder-intro.png',fullPage:true});
                 await page.reload();
                 assert.equal(await l('builder-interest').inputValue(),'');
+                await open('writing-studio');
+                await l('writing-title').fill('Fictional field notes');
+                await l('writing-purpose').fill('Organize original notes');
+                await l('writing-section').fill('Observation');
+                await l('writing-body').fill('Original first paragraph.\n\nSecond paragraph.');
+                await l('writing-sources').fill('Reference A');
+                await l('writing-save').click();
+                await l('writing-new').click();
+                await l('writing-section').fill('Open questions');
+                await l('writing-body').fill('What remains unknown?');
+                await l('writing-save').click();
+                await l('writing-preview').click();
+                assert.match(await l('writing-output').textContent(),/## Observation/);
+                assert.match(await l('writing-output').textContent(),/Original first paragraph/);
+                const [manuscriptDownload]=await Promise.all([page.waitForEvent('download'),l('writing-export').click()]);
+                const formatted=await readFile(await manuscriptDownload.path(),'utf8');
+                assert.match(formatted,/## Open questions/);
+                assert.match(formatted,/Reference A/);
+                await overflow();
+                await page.screenshot({path:out+'/'+name+'-writing.png',fullPage:true});
+                await page.reload();
+                await open('writing-studio');
+                assert.match(await l('writing-count').textContent(),/2 saved sections/);
+                assert.equal(await l('writing-title').inputValue(),'Fictional field notes');
                 await open('ai-workstation');
                 await l('ai-plan').click();
                 assert.match(await l('ai-title').textContent(),name==='desktop'?/hardware details/:/Start in your browser/);
@@ -209,6 +233,7 @@ jobs:
                 await page.screenshot({path:out+'/'+name+'-contributions.png',fullPage:true});
                 await l('forget').click();
                 assert.equal(await page.evaluate(()=>localStorage.getItem('evercraft.builder.contribution-portfolio.v1')),null);
+                assert.equal(await page.evaluate(()=>localStorage.getItem('evercraft.builder.writing.v1')),null);
                 assert.equal(await l('start').isVisible(),true);
                 const state=await page.evaluate(()=>({research:localStorage.getItem('evercraft.builder.research.v1'),ai:localStorage.getItem('evercraft.builder.ai-setup.v1')}));
                 assert.deepEqual(state,{research:null,ai:null});
@@ -232,7 +257,7 @@ jobs:
                 assert.equal(await page.evaluate(()=>localStorage.getItem('evercraft.builder.research.v1')),null);
                 assert.deepEqual(errors,[]);
                 assert.deepEqual(outside,[]);
-                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,reviewed_ai_proposal:true,local_paired_comparison:true,interactive_comparison_chart:true,full_comparison_export:true,contribution_candidate_export:true,local_contribution_portfolio:true,builder_introduction:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
+                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,reviewed_ai_proposal:true,local_paired_comparison:true,interactive_comparison_chart:true,full_comparison_export:true,contribution_candidate_export:true,local_contribution_portfolio:true,builder_introduction:true,writing_studio:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
               } finally { await browser.close(); }
             }
           } finally {
