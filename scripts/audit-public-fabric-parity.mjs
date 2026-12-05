@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { loadFabricCatalogFromRepository } from '../systemia/mcp/fabric-directory.mjs';
 const ROOT=path.resolve(fileURLToPath(new URL('../',import.meta.url)));
 const ORIGIN='https://fabric.systemiacommandcenters.com';
 const read=(p)=>JSON.parse(fs.readFileSync(path.join(ROOT,p),'utf8'));
@@ -87,18 +88,74 @@ async function getJson(url){
  if(!r.ok)throw new Error('read_http_'+r.status+':'+url);
  return r.json();
 }
-async function getMcpList(){
- const r=await fetch(ORIGIN+'/mcp',{
-  method:'POST',headers:{'content-type':'application/json','accept':'application/json','user-agent':'Evercraft-ReadOnly-ParityCanary/1.0'},
-  body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'list_evercraft_capabilities',arguments:{limit:100}}}),
-  signal:timeout(16000),
+// Compare the same source projection used by the runtime, preserving the
+// generated machine catalog's advertised route for existing entries.
+export function projectParitySource(machineSource, runtimeCatalog){
+ if(!Array.isArray(machineSource?.capabilities)||!Array.isArray(runtimeCatalog)||
+    !machineSource.capabilities.length||!runtimeCatalog.length)
+  throw new Error('parity_source_projection_missing');
+ const original=new Map(machineSource.capabilities.map(row=>[row.public_id,row]));
+ if(original.size!==machineSource.capabilities.length)
+  throw new Error('parity_source_projection_duplicate');
+ const seen=new Set();
+ const capabilities=runtimeCatalog.map(entry=>{
+  const id=entry.public_id;
+  if(typeof id!=='string'||!id||seen.has(id))throw new Error('parity_source_projection_invalid_id');
+  seen.add(id);
+  if(original.has(id))return original.get(id);
+  const publicUrl=entry.connections?.find(connection=>connection.type==='website')?.url;
+  if(!publicUrl||new URL(publicUrl).protocol!=='https:')
+   throw new Error('parity_source_projection_missing_public_url:'+id);
+  return {public_id:id,public_url:publicUrl};
  });
- if(!r.ok)throw new Error('mcp_http_'+r.status);
- const body=await r.json();
- const out=body?.result?.structuredContent;
- if(body?.error||body?.result?.isError||out?.transactional!==false||out?.external_action_taken!==false||
-   !Array.isArray(out.capabilities))throw new Error('mcp_read_only_catalog_unverified');
- return out.capabilities.map(c=>c.public_id);
+ for(const id of original.keys())if(!seen.has(id))
+  throw new Error('parity_source_projection_lost_machine_id:'+id);
+ return {capabilities};
+}
+
+// The published list contract is paginated. A partial first page is not
+// evidence of missing or extra capabilities. Reject inconsistent pages.
+export async function collectPaginatedCatalog(fetchPage){
+ const ids=[],seen=new Set();
+ let offset=0,total=null;
+ const limit=100,maxEntries=256;
+ for(let page=0;page<Math.ceil(maxEntries/limit);page++){
+  const out=await fetchPage({limit,offset});
+  if(out?.ok!==true||out.transactional!==false||out.external_action_taken!==false||
+     !Array.isArray(out.capabilities)||!Number.isSafeInteger(out.total)||
+     out.total<1||out.total>maxEntries||out.offset!==offset||
+     out.returned!==out.capabilities.length||
+     out.returned!==Math.min(limit,out.total-offset)||
+     (total!==null&&out.total!==total))
+   throw new Error('mcp_catalog_page_inconsistent');
+  total=out.total;
+  for(const entry of out.capabilities){
+   const id=entry?.public_id;
+   if(typeof id!=='string'||!id||seen.has(id))throw new Error('mcp_catalog_duplicate_or_invalid_id');
+   seen.add(id);ids.push(id);
+  }
+  const next=offset+out.returned;
+  if(next===total){
+   if(out.next_offset!==null||ids.length!==total)throw new Error('mcp_catalog_invalid_terminal_cursor');
+   return ids;
+  }
+  if(out.next_offset!==next||next<=offset)throw new Error('mcp_catalog_invalid_next_cursor');
+  offset=next;
+ }
+ throw new Error('mcp_catalog_page_limit_exceeded');
+}
+async function getMcpList(){
+ return collectPaginatedCatalog(async args=>{
+  const r=await fetch(ORIGIN+'/mcp',{
+   method:'POST',headers:{'content-type':'application/json','accept':'application/json','user-agent':'Evercraft-ReadOnly-ParityCanary/1.0'},
+   body:JSON.stringify({jsonrpc:'2.0',id:1,method:'tools/call',params:{name:'list_evercraft_capabilities',arguments:args}}),
+   signal:timeout(16000),
+  });
+  if(!r.ok)throw new Error('mcp_http_'+r.status);
+  const body=await r.json();
+  if(body?.error||body?.result?.isError)throw new Error('mcp_read_only_catalog_unverified');
+  return body?.result?.structuredContent;
+ });
 }
 async function observe(row){
  try{
@@ -118,7 +175,7 @@ async function inBatches(items,n,fn){
  const out=[];for(let i=0;i<items.length;i+=n)out.push(...await Promise.all(items.slice(i,i+n).map(fn)));return out;
 }
 export async function collectLiveFabricParity({now=new Date().toISOString()}={}){
- const source=read('public/chum/capabilities.json');
+ const source=projectParitySource(read('public/chum/capabilities.json'),loadFabricCatalogFromRepository());
  const exceptions=read('audits/fabric-parity-known-exceptions-2026-10-15.json');
  const [health,liveIds,observations]=await Promise.all([
   getJson(ORIGIN+'/health'),getMcpList(),inBatches(source.capabilities,7,observe)
