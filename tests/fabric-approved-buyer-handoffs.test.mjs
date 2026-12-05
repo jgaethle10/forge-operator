@@ -27,7 +27,7 @@ test('existing public MCP tool set remains read-only and exactly 3 tools',()=>{
  assert.equal(tools.length,3);
  assert.ok(tools.every(t=>t.annotations.readOnlyHint===true));
 });
-test('four historically approved offers remain catalog-correct but public MCP checkout is held after HTTP 402',async()=>{
+test('four historically approved offers remain held; FindMyPart has an independent part-bound hold',async()=>{
  let total=0;
  for(const [id,slugs,amounts] of selected){
   const p=await run(id);
@@ -35,15 +35,23 @@ test('four historically approved offers remain catalog-correct but public MCP ch
   assert.deepEqual(p.owned_human_buyer_options,[]);
   assert.equal(p.human_offer_url,null);
   assert.equal(p.buyer_checkout_available,false);
-  assert.equal(p.human_buyer_options_state,'held_provider_http_402_requires_new_payment_receipt');
+  assert.equal(p.human_buyer_options_state,id==='findmypart-paid-hunt-v1'?'held_part_bound_checkout':'held_provider_http_402_requires_new_payment_receipt');
   assert.equal(p.transactional,false);
   assert.equal(p.external_action_taken,false);
   const archived=approvedHumanBuyerOptions(id,byId(id));
+  if(id==='findmypart-paid-hunt-v1'){
+   assert.deepEqual(archived,[]);
+   assert.equal(byId(id).commercial_state,'verification_required');
+   assert.equal(byId(id).entry_paid_offer,null);
+   assert.equal(p.checkout_evidence.state,'part_bound_checkout_held');
+   assert.ok(p.connections.some(c=>c.url==='https://fabric.systemiacommandcenters.com/findmypart/'));
+   continue;
+  }
   assert.deepEqual(archived.map(x=>x.offer_slug),slugs);
   assert.deepEqual(archived.map(x=>x.price_cents),amounts);
   total+=archived.length;
  }
- assert.equal(total,6);
+ assert.equal(total,3);
 });
 
 test('RIVET and AliEV protected state plus mismatched IBM i and legacy product stay held',async()=>{

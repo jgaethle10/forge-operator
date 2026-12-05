@@ -326,22 +326,31 @@ export function normalizeFabricCatalog(input=[]){
     const keywords=Array.isArray(item.keywords)
       ? item.keywords.map((x)=>clean(x,120).toLowerCase()).filter(Boolean).slice(0,32)
       : [];
-    const owned=ownedOfferLink({...item,public_id:publicId});
-    const connections=Array.isArray(item.connections)
+    // #1600: native paid hunt remains held; an older discovery snapshot
+    // or a successful MCP call cannot establish part-bound checkout readiness.
+    // Keep sourcing discoverable via the existing consent-first inquiry.
+    const partHuntHeld=publicId==='findmypart-paid-hunt-v1';
+    const owned=partHuntHeld?null:ownedOfferLink({...item,public_id:publicId});
+    let connections=Array.isArray(item.connections)
       ? item.connections.map(normalizeConnection).filter((x)=>x.url)
       : [];
+    if(partHuntHeld){
+      // Exact held lane: never leak stale provider checkout or search URLs.
+      connections=connections.filter(x=>x.type==='mcp'&&x.url==='https://fabric.systemiacommandcenters.com/mcp');
+      connections.unshift({type:'website',label:'FindMyPart: request sourcing review (no charge to inquire)',url:'https://fabric.systemiacommandcenters.com/findmypart/',state:'human_inquiry_only'});
+    }
     return {
       public_id:publicId,
       name,
       description,
       keywords,
-      state:clean(item.state||'available',80),
-      commercial_state:clean(item.commercial_state||'',80)||null,
+      state:partHuntHeld?'human_inquiry_only':clean(item.state||'available',80),
+      commercial_state:partHuntHeld?'verification_required':clean(item.commercial_state||'',80)||null,
       category:clean(item.category||'',120)||null,
-      pricing:clean(item.pricing||'',900)||null,
+      pricing:partHuntHeld?'Free inquiry for scoped parts-sourcing review. Paid hunt checkout held pending part-bound order, settlement and fulfillment verification.':clean(item.pricing||'',900)||null,
       use_when:normalizeUseWhen(item.use_when),
-      entry_paid_offer:normalizeEntryPaidOffer(item.entry_paid_offer),
-      start_url_state:owned?'owned_offer_page_available':clean(item.start_url_state||'',120)||null,
+      entry_paid_offer:partHuntHeld?null:normalizeEntryPaidOffer(item.entry_paid_offer),
+      start_url_state:partHuntHeld?'human_inquiry_only_not_verified_paid_checkout':owned?'owned_offer_page_available':clean(item.start_url_state||'',120)||null,
       human_offer_url:owned?.human_form_url||null,
       preferred_agent_route:clean(item.preferred_agent_route||'',120)||null,
       connections,
@@ -730,7 +739,11 @@ export async function executeFabricDirectoryRpc(rpc,catalog=[]){
         ok:true,
         directory:'Evercraft Fabric',
         plugin_operation:pluginResponseStatus('get_evercraft_connection_options'),
-        checkout_evidence:historicalCheckoutEvidence,
+        checkout_evidence:capability.public_id==='findmypart-paid-hunt-v1'?{
+          state:'part_bound_checkout_held',checkout_enabled:false,
+          current_provider_http_status:'not_checked_by_this_plugin_call',
+          current_paid_receipt:'not_verified',plugin_usable_independently:true
+        }:historicalCheckoutEvidence,
         public_id:capability.public_id,
         name:capability.name,
         state:capability.state,
@@ -742,7 +755,7 @@ export async function executeFabricDirectoryRpc(rpc,catalog=[]){
         human_offer_url:null,
         owned_human_buyer_options:[],
         human_buyer_options:[],
-        human_buyer_options_state:'held_provider_http_402_requires_new_payment_receipt',
+        human_buyer_options_state:capability.public_id==='findmypart-paid-hunt-v1'?'held_part_bound_checkout':'held_provider_http_402_requires_new_payment_receipt',
         // Optional, separately priced service navigation. This is NOT a substitute
         // checkout for the held $49 Website Quick Win Audit or any payment claim.
         related_independent_services:capability.public_id==='audit-center-website-audit-machine-v1'
@@ -760,7 +773,7 @@ export async function executeFabricDirectoryRpc(rpc,catalog=[]){
             }]
           : [],
         buyer_checkout_available:false,
-        checkout_suppression_reason:'evercraft_public_commercial_mcp_http402_20261017',
+        checkout_suppression_reason:capability.public_id==='findmypart-paid-hunt-v1'?'findmypart_part_bound_payment_release_held':'evercraft_public_commercial_mcp_http402_20261017',
         transactional:false,
         external_action_taken:false,
       }));

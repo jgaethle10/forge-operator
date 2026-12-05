@@ -37,7 +37,7 @@ test('the resident directory merges source products, deduplicated, without dropp
   const unique=new Set(catalog.map(c=>c.public_id));
   assert.equal(unique.size,catalog.length);
   assert.ok(catalog.length>=100);
-  assert.ok(catalog.some(c=>c.public_id==='findmypart-paid-hunt-v1' && c.commercial_state==='sell_now'));
+  assert.ok(catalog.some(c=>c.public_id==='findmypart-paid-hunt-v1' && c.commercial_state==='verification_required'));
   assert.ok(catalog.some(c=>c.public_id==='product:evercraft-rewards' && c.commercial_state==='discovery_only'));
   assert.ok(catalog.some(c=>c.public_id==='product:evercraft-partners' && c.entry_paid_offer===null));
 });
