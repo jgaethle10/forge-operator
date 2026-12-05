@@ -136,24 +136,28 @@ for(const [key,choices] of pathChoices){const el=$("path-"+key);for(const [value
 
 const choiceSets=Object.fromEntries(pathChoices),titles={goal:"What would make your life better right now?",skill:"What do you enjoy or know how to do?",mode:"Where would you prefer to work?",region:"Where should we look for opportunities?"};
 const shortGoals={paid_now:"Earn money soon",paid_later:"Find steady work",outside_job:"Find a job anywhere",school:"Go to school",trades:"Learn a trade",stability:"Get help getting back on my feet",learn:"Learn something new",partner:"Build or grow a business",business:"Get help with my business",customer:"Find a product or service",support:"Help or contribute",unsure:"I'm not sure yet"};
-let question=0;
+const goalGroups={work:{label:'Find work or earn money',goals:['paid_now','paid_later','outside_job']},education:{label:'Learn something new',goals:['school','trades','learn']},enterprise:{label:'Start or grow a business',goals:['partner','business','customer']},help:{label:'Get help getting back on my feet',goals:['stability']},contribute:{label:'Help or contribute',goals:['support']},direction:{label:"I'm not sure yet",goals:['unsure']}};
+let group=null,question=0;
 function showQuestion(focus=false){
  const keys=pathQuestionKeys($("path-goal").value),key=keys[question]||"goal";
  const root=$("path-answers");root.replaceChildren();
- $("path-heading").textContent=titles[key];$("path-form").hidden=false;$("path-result").hidden=true;
- $("path-progress").hidden=question===0;$("path-step-label").textContent="Step "+(question+1)+" of "+keys.length;$("path-meter").max=keys.length;$("path-meter").value=question+1;$("path-back").hidden=question===0;
- for(const [value,label] of Object.entries(key==="goal"?shortGoals:choiceSets[key])){
-  const btn=document.createElement("button");btn.type="button";btn.textContent=label;btn.dataset.answer=value;btn.setAttribute("aria-pressed",String($("path-"+key).value===value));
+ $("path-heading").textContent=key==="goal"&&group?"What sounds closest to what you need?":titles[key];$("path-form").hidden=false;$("path-result").hidden=true;
+ $("path-progress").hidden=question===0;$("path-step-label").textContent="Step "+(question+1)+" of "+keys.length;$("path-meter").max=keys.length;$("path-meter").value=question+1;$("path-back").hidden=question===0&&!group;
+ const options=key==="goal"?(group?Object.fromEntries(goalGroups[group].goals.map(k=>[k,shortGoals[k]])):Object.fromEntries(Object.entries(goalGroups).map(([k,v])=>[k,v.label]))):choiceSets[key];
+ for(const [value,label] of Object.entries(options)){
+  const btn=document.createElement("button");btn.type="button";btn.textContent=label;btn.dataset.answer=value;btn.setAttribute("aria-pressed",String(key==="goal"&&!group?goalGroups[value].goals.includes($("path-goal").value):$("path-"+key).value===value));
   btn.addEventListener("click",()=>{
-   if(key==="goal"&&$("path-goal").value!==value){for(const k of ["skill","time","mode","resources"])$("path-"+k).value="unsure";}
-   $("path-"+key).value=value;
+   let chosen=value;
+   if(key==="goal"&&!group){group=value;const goals=goalGroups[group].goals;if(goals.length>1){showQuestion(true);return;}chosen=goals[0];}
+   if(key==="goal"&&$("path-goal").value!==chosen){for(const k of ["skill","time","mode","resources"])$("path-"+k).value="unsure";}
+   $("path-"+key).value=chosen;
    const next=pathQuestionKeys($("path-goal").value);
    if(question+1<next.length){question++;showQuestion(true);}else{$("path-form").requestSubmit();}
   });root.append(btn);
  }
  if(focus)$("path-heading").focus({preventScroll:true});
 }
-$("path-back").addEventListener("click",()=>{question=Math.max(0,question-1);showQuestion(true);});
+$("path-back").addEventListener("click",()=>{if(question===0)group=null;else{question--;if(question===0&&group&&goalGroups[group].goals.length===1)group=null;}showQuestion(true);});
 $("path-region").addEventListener("change",()=>{if(!$("path-form").hidden&&pathQuestionKeys($("path-goal").value)[question]==="region")showQuestion();else if($("path-form").hidden)showQuestion();});
 $("path-skill").value="unsure";
 showQuestion();
@@ -169,7 +173,7 @@ $("path-form").addEventListener("submit",event=>{
  if(!plan.independentResources.length)root.append(pathText("p","No location-specific resource is listed for your choices yet. Choose a supported region if relevant, or contact your local public employment, education or business support office. You can still save these steps."));
 
  const actions=document.createElement("div");actions.className="path-actions";const email=document.createElement("a");email.className="action primary";email.href=makePathEmail(plan);email.textContent="Discuss my path with Evercraft";
- const browse=document.createElement("button");browse.type="button";browse.textContent="Explore related areas";browse.addEventListener("click",()=>{$("directory-extra").open=true;activeSkill=plan.skill==="unsure"?"":plan.skill;$("query").value="";$("sector").value="";$("kind").value="";visibleLimit=12;render();jumpToResults();});const save=document.createElement("button");save.type="button";save.textContent="Save my path";save.addEventListener("click",()=>{const body=formatPortablePath(plan);if(!body)return;const url=URL.createObjectURL(new Blob([body],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="my-next-step.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});const edit=document.createElement("button");edit.type="button";edit.textContent="Start again";edit.addEventListener("click",()=>{question=0;showQuestion(true);});actions.append(save,email,edit);if(plan.ids.length)actions.append(browse);root.append(actions);root.tabIndex=-1;root.focus({preventScroll:true});root.scrollIntoView({block:"start"});
+ const browse=document.createElement("button");browse.type="button";browse.textContent="Explore related areas";browse.addEventListener("click",()=>{$("directory-extra").open=true;activeSkill=plan.skill==="unsure"?"":plan.skill;$("query").value="";$("sector").value="";$("kind").value="";visibleLimit=12;render();jumpToResults();});const save=document.createElement("button");save.type="button";save.textContent="Save my path";save.addEventListener("click",()=>{const body=formatPortablePath(plan);if(!body)return;const url=URL.createObjectURL(new Blob([body],{type:"text/plain;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="my-next-step.txt";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);});const edit=document.createElement("button");edit.type="button";edit.textContent="Start again";edit.addEventListener("click",()=>{question=0;group=null;showQuestion(true);});actions.append(save,email,edit);if(plan.ids.length)actions.append(browse);root.append(actions);root.tabIndex=-1;root.focus({preventScroll:true});root.scrollIntoView({block:"start"});
 });
 
 function tile(root,label,sub,action,color){const b=document.createElement("button");b.type="button";b.setAttribute("aria-pressed","false");const h=document.createElement("strong");h.textContent=label;const p=document.createElement("small");p.textContent=sub;b.append(h,p);if(color)b.style.setProperty("--sector-color",color);b.addEventListener("click",action);root.append(b);return b;}

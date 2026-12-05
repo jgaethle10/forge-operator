@@ -111,7 +111,7 @@ try{
 
     await page.locator('#sky-settings summary').click();
     const answer=key=>page.locator('#path-answers button[data-answer="'+key+'"]').click();
-    await answer('paid_now');
+    await answer('work');await answer('paid_now');
     if(!/enjoy/.test(await page.locator('#path-heading').innerText()))throw Error('one tap did not advance');
     await page.locator('#path-back').click();
     if(await page.locator('#path-answers button[data-answer="paid_now"]').getAttribute('aria-pressed')!=='true')throw Error('back lost answer');
@@ -120,12 +120,12 @@ try{
     if(!/no current work/i.test(await page.locator('#path-result').innerText()))throw Error('path lacks verification disclaimer');
     if(!/not%20authorized%20an%20external%20referral/.test(await page.getByRole('link',{name:'Discuss my path with Evercraft'}).getAttribute('href')))throw Error('path consent boundary missing');
     await page.getByRole('button',{name:'Start again'}).click();
-    await answer('learn');await answer('logistics');await answer('yakima');
+    await answer('education');await answer('learn');await answer('logistics');await answer('yakima');
     if(!/difference 2/.test(await page.locator('#path-result').innerText()))throw Error('practice completion criteria missing');
-    await page.getByRole('button',{name:'Start again'}).click();await answer('school');await answer('yakima');
+    await page.getByRole('button',{name:'Start again'}).click();await answer('education');await answer('school');await answer('yakima');
     if(!await page.getByRole('link',{name:'Yakima Valley College workforce education'}).isVisible())throw Error('local school resource missing');
     if(!await page.getByRole('button',{name:'Save my path'}).isVisible())throw Error('portable path missing');
-    await page.getByRole('button',{name:'Start again'}).click();await answer('school');await answer('other');
+    await page.getByRole('button',{name:'Start again'}).click();await answer('education');await answer('school');await answer('other');
     if(await page.getByRole('link',{name:'Yakima Valley College workforce education'}).count())throw Error('wrong-region school link');
     await page.locator('#directory-extra summary').click();
     await page.locator('#business-open').click();
