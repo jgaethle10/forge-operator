@@ -4,6 +4,7 @@
 // NO browser, network, CRM, outreach, service management, or file writes.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
@@ -161,20 +162,60 @@ export function parseRuntimeBindings(raw){
   throw Error('HOLD_NONCANONICAL_INBOX_PATH');
  return {root,inbox};
 }
+// Installed local-organism v2026-11 creates these owner-private paths
+// IN PROCESS, inside Compute's Systemia Core serviceEnv. They will not appear
+// in the parent organism service's /proc/$pid/environ. Trust only the pinned
+// legacy supervisor contract and a verified healthy resident before deriving
+// a path. Never print the path itself or infer an alternate directory.
+export function deriveAdmittedOwnerWorkspace({stateRoot,registry,health}={}){
+ if(typeof stateRoot!=='string'||!path.isAbsolute(stateRoot)||
+    registry?.schema!=='evercraft.systemia.resident-supervisor-config.v1'||
+    !Array.isArray(registry.services)||
+    health?.schema!=='evercraft.systemia.resident-supervisor-health.v1'||
+    health.running!==true||!Array.isArray(health.services))
+  throw Error('HOLD_OWNER_SUPERVISOR_NOT_VERIFIED');
+ const registered=registry.services.filter(s=>
+  s?.service_key==='kaidance-public-demand-documents');
+ if(registered.length!==1||
+    registered[0].mode!=='cycle'||
+    registered[0].cadence_seconds!==300||
+    registered[0].executable!=='systemia/revenue-desk/public-demand-document-cycle.mjs'||
+    registered[0].env_args?.['--root']!=='SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT'||
+    registered[0].env_args?.['--inbox']!=='SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX')
+  throw Error('HOLD_OWNER_LEGACY_REGISTRATION_NOT_VERIFIED');
+ const service=health.services.filter(s=>s?.service_key==='kaidance-public-demand-documents');
+ if(service.length!==1||!['idle','running','failed','held'].includes(service[0].status))
+  throw Error('HOLD_OWNER_LEGACY_SERVICE_NOT_ADMITTED');
+ const root=path.join(path.resolve(stateRoot),'compute','services',
+   'systemia-core','workspace','public-demand-research');
+ return {root,inbox:path.join(root,'document-inbox.json')};
+}
 function readOwnerRuntimeBindings(){
+ // systemctl reveals only bounded service state, no environment or secrets.
  const r=spawnSync('systemctl',['--user','show','evercraft-local-organism.service',
-  '-p','MainPID','--value'],{encoding:'utf8',timeout:5000,maxBuffer:16384,
-  env:{PATH:'/usr/bin:/bin:/usr/local/bin',
-   XDG_RUNTIME_DIR:process.env.XDG_RUNTIME_DIR||'/run/user/'+process.getuid(),
-   DBUS_SESSION_BUS_ADDRESS:process.env.DBUS_SESSION_BUS_ADDRESS||'',
-   HOME:process.env.HOME||''}});
+  '-p','LoadState','-p','ActiveState','-p','MainPID','-p','WorkingDirectory'],
+  {encoding:'utf8',timeout:5000,maxBuffer:16384,
+   env:{PATH:'/usr/bin:/bin:/usr/local/bin',
+    XDG_RUNTIME_DIR:process.env.XDG_RUNTIME_DIR||'/run/user/'+process.getuid(),
+    DBUS_SESSION_BUS_ADDRESS:process.env.DBUS_SESSION_BUS_ADDRESS||'',
+    HOME:process.env.HOME||''}});
  if(r.error||r.status!==0)throw Error('HOLD_OWNER_SERVICE_NOT_READABLE');
- const pid=(r.stdout||'').trim();
- if(!/^[0-9]{1,8}$/.test(pid)||+pid<=1)throw Error('HOLD_OWNER_SERVICE_NOT_RUNNING');
- let raw;
- try{raw=fs.readFileSync('/proc/'+pid+'/environ')}
- catch{throw Error('HOLD_OWNER_PROCESS_ENVIRONMENT_UNAVAILABLE')}
- return parseRuntimeBindings(raw);
+ const fields=new Map(r.stdout.trim().split(/\r?\n/).map(line=>{
+  const idx=line.indexOf('=');
+  return [line.slice(0,idx),line.slice(idx+1)];
+ }));
+ const pid=fields.get('MainPID')||'';
+ if(fields.get('LoadState')!=='loaded'||fields.get('ActiveState')!=='active'||
+    !/^[0-9]{1,8}$/.test(pid)||+pid<=1)
+  throw Error('HOLD_OWNER_SERVICE_NOT_RUNNING');
+ const install=path.join(os.homedir(),'.local','share','evercraft','forge-operator');
+ if(fields.get('WorkingDirectory')!==install)
+  throw Error('HOLD_OWNER_INSTALL_ROOT_UNRECOGNIZED');
+ const stateRoot=path.join(os.homedir(),'.local','state','evercraft','organism');
+ const registry=parse(readBounded(path.join(install,'systemia/core/resident-services.json'),150000));
+ const health=parse(readBounded(path.join(stateRoot,'compute','services',
+   'systemia-core','supervisor','health.json'),1000000));
+ return deriveAdmittedOwnerWorkspace({stateRoot,registry,health});
 }
 
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
