@@ -19,6 +19,14 @@ The hardened audit now authenticates the actual live owner process with the kern
 
 The small PR's CI and isolated tests validate code safety, **not** the actual NextGen backlog. The live organism has not been modified or restarted. Stop if the next SHA-pinned probe returns a new HOLD; do not bypass the check or browse private paths manually.
 
+## December 5 follow-up: mutable process working directory is not a release identity
+
+The owner ran the previous pinned inspector at `8e66d68a24e2b47d966a4b49bef7c4093b12309d`; it stopped with `HOLD_OWNER_PROCESS_CWD_UNVERIFIED` without disclosing private data, writing files or making a network request. This means the live process's kernel-resolved working directory did not match the checkout path the inspector expected. **It does not establish that the document workspace is missing or damaged.**
+
+A running application can change its current working directory. That property is not an immutable service identity. The corrected inspector now relies on four existing authority boundaries instead: loaded and active user service's **systemd MainPID**, the exact absolute `node <installed>/systemia/compute/local-organism.mjs` entrypoint at `/proc/<MainPID>/cmdline`, the previously verified installed source SHA `12a70de4a149a33ab67169fa4fec2c3f80f87067`, and the nested Systemia resident service registry/health. It does **not** bypass the private owner-directory and receipt provenance gates.
+
+The exact matching Node entrypoint must be `argv[1]`, not an arbitrary later argument. An unexpected PID, entrypoint, release revision, absent nested supervisor or missing private records still fails closed. The next owner-local inspection is required to establish the actual queue counts. No service restarts or new timers.
+
 ## Private, read-only inspector
 
 The module `systemia/organism/legacy-public-demand-readonly.mjs` is a new, non-executing audit in this current-mainline PR. It is **NOT** the historical document-cycle implementation and never imports it. It reads only the exact old inbox/capture/receipt structure and performs zero remote requests, new document acquisition, outreach, payments, publication, scheduler operations or writes.
