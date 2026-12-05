@@ -51,6 +51,10 @@ test('approved sandbox handler records only aggregate page/CTA counters, not raw
   assert.equal(rows.length,2);
   assert.equal(rows.find(x=>x.stage==='page_visit').count,2);
   assert.equal(rows.find(x=>x.stage==='cta_intent').count,1);
+  const report=renderMonthlyImpact({month:'2026-12',webRows:rows});
+  assert.match(report,/Page-view signals.*2/);
+  assert.match(report,/CTA intent signals.*1/);
+  assert.match(report,/paid services: Not evidenced/);
   assert.ok(rows.every(x=>x.evidence==='technical'&&x.source_type==='web'));
   const content=fs.readFileSync(path.join(state,'aggregate-'+day+'.json'),'utf8');
   for(const secret of ['203.0.113.1','5555551212','SENSITIVE USER AGENT',
