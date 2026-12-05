@@ -1,0 +1,30 @@
+{
+  "observed_at": "2026-12-05",
+  "runtime": {
+    "node": "v24.22.3",
+    "npm": "11.19.1",
+    "devvit_web": "0.15.4"
+  },
+  "command": "npm run verify",
+  "checks": {
+    "unit_tests": { "passed": 5, "failed": 0 },
+    "deterministic_days": 730,
+    "exhaustive_combinations_per_day": 56,
+    "invalid_input_rejected": true,
+    "streak_and_idempotency": true,
+    "typescript": "pass",
+    "eslint": "pass",
+    "devvit_vite_build": "pass"
+  },
+  "build_time_ms": 581,
+  "package_lock_sha256": "fbde667e9b6a2376a2f873176ae96ddebbdbdcdc0aee9a7a09c000c925db4e72",
+  "scope": "local source, unit, type, lint and Devvit build verification only",
+  "not_verified": [
+    "Devpost registration",
+    "Reddit/Devvit authentication",
+    "app upload/listing",
+    "public subreddit demo post",
+    "actual Reddit desktop or mobile interaction",
+    "final hackathon submission"
+  ]
+}

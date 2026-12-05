@@ -1,0 +1,23 @@
+{
+  "mission_id": "DAILYGAME-000",
+  "status": "devvit_source_build_verified",
+  "admission_state": "pending_verified_systemia_admission",
+  "deadline": "2026-12-09T02:00:00Z",
+  "budget_usd": 0,
+  "owner": "Evercraft LLC",
+  "issue": 2735,
+  "pull_request": 2736,
+  "implementation": "experiments/dailygame-000/devvit",
+  "sdk": "Devvit Web 0.15.4",
+  "next_action": "Founder-authenticate Devpost and Reddit/Devvit; upload private app, create public test post, perform real Reddit playtest and record receipts",
+  "heartbeat": "existing owner-authorized 300-second cycle only; no new scheduler; no runtime admission claimed",
+  "dependencies": [
+    "Aiden's Lab #2408",
+    "Aiden's Lab #2386",
+    "Kaidance #1426",
+    "#2214"
+  ],
+  "founders_arena_recovery": "no verifiable GitHub source located; no source reused",
+  "registration": "unverified",
+  "reddit_playtest": "unverified"
+}
