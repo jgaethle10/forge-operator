@@ -1,36 +1,43 @@
-# AliEV: first verified paid pilot, not another unverified sales claim
-**P0 owner revenue gate, sourced December 2, 2026 Pacific. Review only; never an authorization to sell held EV assets.**
+# AliEV | First verified paid $250 pilot
+**Updated December 5, 2026. Founder correction: there is no current AliEV legal hold. Revenue execution is authorized, subject to ordinary payment, data provenance, buyer-consent, and fulfillment controls.**
 
-## Existing owned capacity: checked, not duplicated
+## 1. What is already built
 
-Live Stripe connected account **Systemia Forge** (not `Evercraft LLC`) contains three active AliEV products with USD prices:
-- **$250** AliEV Qualified Opportunity Pack · Pilot (one time).
-- **$299** AliEV Preliminary Site Opportunity Report (one time).
-- **$495** AliEV California EV Charger Readiness Audit · Single Site (one time).
+The existing connected live **Systemia Forge** Stripe account holds three active AliEV products/prices:
+- **$250** AliEV Qualified Opportunity Pack · Pilot, one time.
+- **$299** AliEV Preliminary Site Opportunity Report, one time.
+- **$495** AliEV California EV Charger Readiness Audit · Single Site, one time.
 
-A read-only inspection of all **13** payment links in that account, including their line items, found **no active AliEV matching link**. One old, separate RIVET invoice link is not AliEV checkout authority. Reported AliEV successful Checkout sessions for the queried product IDs were zero in the available, daily-refreshed reporting window; don't extend this to off-Stripe transactions or other accounts.
+The prior live read of all **13** Payment Links in that account found **zero** links selling any of these three AliEV products. A historical **RIVET invoice link is not an AliEV checkout**. The available metric for the three AliEV product IDs reported zero successful Checkout sessions for the queried buckets, with a reporting refresh at December 1. This does not measure all possible external payment channels.
 
-Do **not** create duplicate Stripe products or prices. The source catalog publicly calls AliEV `sell_now` yet the authoritative buyer-door exclusions explicitly state **“Founder legal hold. No new EV commercialization.”** The human buyer handoff exclusions similarly hold AliEV/RIVET. Until independent rights and scope clearance is explicitly documented and authenticated by the existing Systemia governance path, **do not send AliEV outreach, create live links, use disputed datasets, pay fees, bid, sell or deliver**. This module is intentionally read-only and cannot remove the hold.
+**Do not create duplicate products/prices or another checkout platform.** Reuse the existing $250 Stripe pilot price and Systemia Forge account.
 
-## Immediate, public, source-backed demand (not confirmed customers)
+## 2. Superseded legal-hold wording
 
-1. **Washington WSDOT NEVI Round 2**: official state grant solicitation, up to $69M for charging infrastructure on designated alternative-fuel corridors, monthly reviews and public program deadline **Oct 20, 2027**. Strong *market signal*, **not** a contract opportunity in which Evercraft is known to be a buyer/awardee. Plausible separate customers include independently verified proposal teams, site owners, developers and contractors needing bounded factual corridor opportunity research. Need rights clearance and contact-history suppression before any approach.
-   - Primary: https://wsdot.wa.gov/business-wsdot/grants/zero-emission-vehicle-grants/national-electric-vehicle-infrastructure-grant
-   - Official RFP/FAQ dates differ (RFP text Oct 19; public page and official FAQ Oct 20). Recheck official updates before action.
-2. **Northwest Seaport Alliance, EB1 EV Charging Engineering Design Services**, procurement **082026-1053**, prime civil/electrical design qualifications **due Dec 14, 2026 at 2:00 PM** on the Port of Tacoma procurement page; questions deadline Nov 30 (past). An actual open procurement, but **not a direct $250 AliEV purchase request**. Evercraft cannot represent itself as a qualified professional engineering prime without proving qualifications and scope. A potential **subcontract research need** is only a hypothesis, requiring a legitimate prime and permission before outreach.
-   - Primary: https://www.portoftacoma.com/business/contracting/procurement/eb1-ev-charging-engineering-design-services
+The October 14 buyer-door and October 15 human-handoff snapshots were erroneously treated as current restrictions. On December 5, the founder directly clarified **“there is no legal hold dude lol.”** The present commercial direction is recorded at `governance/aliev-current-commercial-direction.v1.json`.
 
-**No buyer has agreed to pay $250.** Research prospects are not replies, appointments, qualified buyers, settled payments, or deliverables.
+Both historical buyer snapshots have been corrected to explain their remaining actual limitation: **no verified direct AliEV payment link in those historical snapshots**. The records are not proof that the founder barred EV commerce, nor is absence of a link proof of lost ownership or a legal dispute. Do not state there is a legal hold again without new firsthand evidence.
 
-## First-sale release gates (one existing Systemia/Revenue Desk, not a new scheduler)
+This does *not* authorize using somebody else's proprietary code, customer details or unlicensed data. Use source-backed public / licensed inputs; do not silently substitute RIVET formal engineering reports for AliEV opportunity packs.
 
-1. **LEGAL + IP:** reviewed document from rights authority confirming ownership/licensed use of *the exact $250 pilot deliverable*, public datasets, sales brand, commercial contacts and release authority. Preserve RIVET/RIVET-derived assets, prior customers and partners separately if held.
-2. **PRODUCT:** require an auditable example of the actual deliverable with independently sourced public evidence, provenance/date, known vs modeled vs missing, explicit no-engineering/permit/utility-approval boundary, fulfillment scope and customer rights.
-3. **PAYMENTS:** after (1) and (2), reuse existing *Systemia Forge* $250 product/price. Check live Stripe Tax configuration and customer billing terms. Create no link before authorization; use **one** human-confirmed payment link tied to the correct price and owner account, verify its hosted page and buyer consent. A link is not revenue.
-4. **BUYER:** dedupe target identity against existing Gmail/Interaction Ledger/Passport and do-not-contact suppressions; qualify one actual independent buyer and the specific project need before individually reviewing any proposed outreach. No outbound blasts.
-5. **PROOF:** record source -> qualified -> contacted -> replied -> quoted -> accepted -> provider-settled -> evidence delivered, with timestamps, IDs, refunds and reversals. **No successful sale until settled and delivered.**
+## 3. Immediate buyer opportunities (research, not customers)
 
-## Read-only machine gate
-`node systemia/organism/aliev-first-sale-readiness.mjs` reports commercial contradictions and a HOLD, without requesting Stripe tokens or doing writes. `node --test tests/aliev-first-sale-readiness.test.mjs` verifies that an existing product, mock active link, missing exclusion record or incorrect `sell_now` metadata can NEVER silently grant sale authority.
+- **WSDOT NEVI Round 2**: public charging-infrastructure funding program, approximately $69M in stated scope. Program webpage lists Oct 20, 2027 as a rolling deadline; official solicitation text has shown Oct 19, so verify the current definitive deadline before any formal action. Potential first customer is an independently qualified developer, installer, property/fleet operator or project consultant doing site-selection research, not WSDOT automatically. Official: https://wsdot.wa.gov/business-wsdot/grants/zero-emission-vehicle-grants/national-electric-vehicle-infrastructure-grant
+- **Northwest Seaport Alliance, EB1 EV Charging Engineering Design Services**, procurement `082026-1053`, potential prime qualification due Dec 14, 2026 at 2:00 p.m., with the Nov 30 question deadline passed. A prospect for *an independently verifiable* market-research subcontract if a prime needs one, **not** proof the port wants an AliEV $250 report. Do not offer licensed engineering services unless qualified. Official: https://www.portoftacoma.com/business/contracting/procurement/eb1-ev-charging-engineering-design-services
 
-**No production change, no new daemon, no real checkout, no partner outreach.**
+A source listing, tender, grant or existing Stripe product is never a customer or settlement.
+
+## 4. Next revenue actions, ordered for actual payment
+
+1. **Product:** build one original public-source-backed example pack that states exactly what the $250 buyer receives: scoped area, dated station inventory, known corridor/dwell context, clearly labelled source gaps, ranked research opportunities with methodology, and actionable next verification steps. Never present estimates as observed usage or guarantee eligibility, interconnection, permitting or ROI.
+2. **Payment:** confirm how the seller handles sales tax / VAT / GST and exact delivery terms, then **reuse the existing $250 active price** to issue a single properly configured live Stripe Payment Link through the already connected Systemia Forge merchant context. Test the hosted checkout without charging anyone. A link does not count as revenue.
+3. **Buyer acquisition:** use a genuinely relevant named developer, installer, operator or consultant, compare exact business needs against AliEV's pack, dedupe prior Gmail/CRM touchpoints, and send one individualized accurate offer through the existing governed outreach lane. The founder's correction removes the previously asserted blanket EV sales prohibition; it is not permission to spam, use protected contacts or break unsubscribe instructions.
+4. **Evidence:** capture lead identified → contact authorized → sent → replied → scope agreed → paid/settled verified in provider → actual pack delivered. Never report a paid customer based on a product price, link, synthetic demo, grant total or automated heartbeat.
+
+## 5. Source and test entrypoints
+
+- `node systemia/organism/aliev-first-sale-readiness.mjs`: pure read-only diagnostic. Parses the December 5 founder direction and historic buyer snapshots, reports **commercial_sales_permitted:true** while **checkout_link_ready:false** unless verified provider link evidence is supplied. Does not fetch Stripe, send email, create links or deploy anything.
+- `node --test tests/aliev-first-sale-readiness.test.mjs`: tests separate founder clearance, known pilot price, link mismatch, mock matching link, current authority missing, and historical stale marker supersession.
+- PR-only CI; no duplicate service or scheduler. Current One Body and existing FindMyPart priority remain unchanged.
+
+**Current truth: no current AliEV legal hold. Existing products/prices ready for commercial setup. One confirmed $250 AliEV checkout and first paying customer remain unverified.**
