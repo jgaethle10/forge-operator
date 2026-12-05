@@ -188,21 +188,22 @@ export function deriveAdmittedOwnerWorkspace({stateRoot,registry,health}={}){
    'systemia-core','workspace','public-demand-research');
  return {root,inbox:path.join(root,'document-inbox.json')};
 }
-// The systemd WorkingDirectory *property* can be formatted differently from
-// the kernel-resolved process working directory. Authorize only the actual
-// live service's cwd + entrypoint + the exact previously inspected source SHA.
-// No private command-line fields are emitted or persisted.
+// A running process may chdir legitimately. The kernel working directory is
+// NOT a durable service identity. Instead authenticate a systemd-owned active
+// MainPID, the exact ExecStart Node entrypoint, and the installed source SHA.
+// Never output process arguments, private paths or the environment.
 const EXPECTED_INSTALLED_SHA='12a70de4a149a33ab67169fa4fec2c3f80f87067';
 const ORGANISM_ENTRY='systemia/compute/local-organism.mjs';
-export function verifyOwnerServiceIdentity({expectedInstall,processCwd,processArgv,installedSha}={}){
- if(typeof expectedInstall!=='string'||!path.isAbsolute(expectedInstall)||
-    typeof processCwd!=='string'||processCwd!==expectedInstall)
-  throw Error('HOLD_OWNER_PROCESS_CWD_UNVERIFIED');
+export function verifyOwnerServiceIdentity({expectedInstall,processArgv,installedSha}={}){
+ if(typeof expectedInstall!=='string'||!path.isAbsolute(expectedInstall))
+  throw Error('HOLD_OWNER_INSTALL_ROOT_UNVERIFIED');
  if(installedSha!==EXPECTED_INSTALLED_SHA)
   throw Error('HOLD_OWNER_SOURCE_REVISION_UNVERIFIED');
  const entry=path.join(expectedInstall,ORGANISM_ENTRY);
+ // The installed systemd ExecStart has node <absolute-entrypoint>, without
+ // intermediary script arguments. An entrypoint only in later argv is unsafe.
  if(!Array.isArray(processArgv)||processArgv.length<2||
-    !processArgv.some(x=>typeof x==='string'&&x===entry))
+    processArgv[1]!==entry)
   throw Error('HOLD_OWNER_PROCESS_ENTRYPOINT_UNVERIFIED');
  return true;
 }
@@ -232,18 +233,17 @@ function readOwnerRuntimeBindings(){
     !/^[0-9]{1,8}$/.test(pid)||+pid<=1)
   throw Error('HOLD_OWNER_SERVICE_NOT_RUNNING');
  const install=path.join(os.homedir(),'.local','share','evercraft','forge-operator');
- // Never trust the systemctl string property alone: verify the process
- // actually running in that directory under the recorded pinned source.
- let processCwd,processArgv,expectedInstall;
+ // Inspect only the PID that systemd identifies as its live main process.
+ // Deliberately do not require /proc/PID/cwd: it can change after startup.
+ let processArgv,expectedInstall;
  try{
   expectedInstall=fs.realpathSync(install);
-  processCwd=fs.realpathSync('/proc/'+pid+'/cwd');
   const raw=fs.readFileSync('/proc/'+pid+'/cmdline');
   if(raw.length>65536)throw Error('command_line_oversized');
   processArgv=raw.toString('utf8').split('\0').filter(Boolean);
  }catch{throw Error('HOLD_OWNER_PROCESS_IDENTITY_UNREADABLE')}
  verifyOwnerServiceIdentity({
-  expectedInstall,processCwd,processArgv,
+  expectedInstall,processArgv,
   installedSha:verifiedInstalledSourceSha(install)
  });
  const stateRoot=path.join(os.homedir(),'.local','state','evercraft','organism');
