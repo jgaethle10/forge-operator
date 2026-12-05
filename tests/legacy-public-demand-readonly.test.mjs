@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
-import {auditLegacyPublicDemand,deriveAdmittedOwnerWorkspace,verifyOwnerServiceIdentity} from '../systemia/organism/legacy-public-demand-readonly.mjs';
+import {auditLegacyPublicDemand,deriveAdmittedOwnerWorkspace,verifyOwnerServiceIdentity,readPinnedSourceRegistry} from '../systemia/organism/legacy-public-demand-readonly.mjs';
 
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const flags={qualified:false,contact_authorized:false,execution_authorized:false,send_performed:false};
@@ -213,4 +213,41 @@ test('owner process check does not accept paths or source pins from malformed in
  sample.processArgv=[];
  sample.expectedInstall='relative/untrusted/source';
  assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_PROCESS_CWD_UNVERIFIED/);
+});
+
+test('SHA-verified Git resident registry with ordinary mode 0644 is readable',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'resident-registry-source-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const file=path.join(dir,'resident-services.json');
+ fs.writeFileSync(file,JSON.stringify({schema:'evercraft.systemia.resident-supervisor-config.v1',
+  services:[{service_key:'legacy'}]}),{mode:0o644});
+ fs.chmodSync(file,0o644);
+ assert.equal(readPinnedSourceRegistry(file).services[0].service_key,'legacy');
+});
+test('source registry symlinks and wrong schema remain prohibited',t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'resident-registry-unsafe-'));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const target=path.join(dir,'real.json'),link=path.join(dir,'link.json');
+ fs.writeFileSync(target,JSON.stringify({schema:'wrong',services:[]}),{mode:0o644});
+ assert.throws(()=>readPinnedSourceRegistry(target),/HOLD_SOURCE_REGISTRY_UNREADABLE/);
+ fs.symlinkSync(target,link);
+ assert.throws(()=>readPinnedSourceRegistry(link),/HOLD_SOURCE_REGISTRY_UNREADABLE/);
+});
+test('old inbox permits up to 20 distinct document indices in bounded captures',t=>{
+ const {root,parentKey}=setup(t);
+ const parentFile=path.join(root,'captures',parentKey+'.json');
+ const parent=JSON.parse(fs.readFileSync(parentFile));
+ parent.capture.document_pointers=Array.from({length:4},(_,i)=>({
+  url:'https://www.susta.org/approved'+i+'.pdf',
+  status:'unverified_document_pointer'
+ }));
+ const raw=Buffer.from(JSON.stringify(parent));fs.writeFileSync(parentFile,raw,{mode:0o600});
+ const inboxFile=path.join(root,'document-inbox.json');
+ const inbox=JSON.parse(fs.readFileSync(inboxFile));
+ inbox.captures[0].sha256=sha(raw);
+ inbox.captures[0].indices=[0,1,2,3];
+ fs.writeFileSync(inboxFile,JSON.stringify(inbox),{mode:0o600});
+ const report=auditLegacyPublicDemand({root});
+ assert.equal(report.planned_jobs,4);
+ assert.equal(report.pending_jobs,4);
 });
