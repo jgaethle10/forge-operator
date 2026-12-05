@@ -40,6 +40,25 @@ function readBounded(file,maxBytes=2000000){
   throw Error('HOLD_PRIVATE_FILE_UNAVAILABLE');
  }finally{if(fd!==undefined)fs.closeSync(fd)}
 }
+// Registry files are public source in the SHA-verified installed checkout,
+// normally mode 0644. Do NOT impose private receipt mode 0600 on them.
+export function readPinnedSourceRegistry(file){
+ let fd;
+ try{
+  fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|
+   (fs.constants.O_NONBLOCK||0));
+  const st=fs.fstatSync(fd);
+  if(!st.isFile()||st.uid!==process.getuid()||st.size>150000)
+   throw Error('HOLD_UNSAFE_SOURCE_REGISTRY');
+  const value=JSON.parse(fs.readFileSync(fd));
+  if(value?.schema!=='evercraft.systemia.resident-supervisor-config.v1'||
+     !Array.isArray(value.services)||value.services.length>100)
+   throw Error('HOLD_INVALID_SOURCE_REGISTRY');
+  return value;
+ }catch{
+  throw Error('HOLD_SOURCE_REGISTRY_UNREADABLE');
+ }finally{if(fd!==undefined)fs.closeSync(fd)}
+}
 function parse(raw){try{return JSON.parse(raw)}catch{throw Error('HOLD_INVALID_PRIVATE_JSON')}}
 function secureUrl(p,source){
  let u,origin;
@@ -85,7 +104,7 @@ export function auditLegacyPublicDemand({root,inbox}={}){
  const inboxHash=sha(raw),jobs=new Set();
  for(const c of manifest.captures){
   if(!HEX.test(c?.key||'')||!HEX.test(c?.sha256||'')||
-     !Array.isArray(c.indices)||!c.indices.length||c.indices.length>3||
+     !Array.isArray(c.indices)||!c.indices.length||c.indices.length>20||
      c.indices.some(x=>!Number.isInteger(x)||x<0)||new Set(c.indices).size!==c.indices.length)
    throw Error('HOLD_INVALID_CAPTURE_BINDING');
   const parentRaw=readBounded(path.join(dir,'captures',c.key+'.json'));
@@ -228,7 +247,7 @@ function readOwnerRuntimeBindings(){
   installedSha:verifiedInstalledSourceSha(install)
  });
  const stateRoot=path.join(os.homedir(),'.local','state','evercraft','organism');
- const registry=parse(readBounded(path.join(install,'systemia/core/resident-services.json'),150000));
+ const registry=readPinnedSourceRegistry(path.join(install,'systemia/core/resident-services.json'));
  const health=parse(readBounded(path.join(stateRoot,'compute','services',
    'systemia-core','supervisor','health.json'),1000000));
  return deriveAdmittedOwnerWorkspace({stateRoot,registry,health});
