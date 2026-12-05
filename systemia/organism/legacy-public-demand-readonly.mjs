@@ -141,27 +141,6 @@ export function auditLegacyPublicDemand({root,inbox}={}){
 // Resolve only two known directory bindings from the *existing* owner user unit.
 // Private environment is consumed locally, never echoed, logged or persisted.
 // No shell, no service restart, no extra systemd unit and no private payload dump.
-export function parseRuntimeBindings(raw){
- if(!Buffer.isBuffer(raw)||raw.length>524288)throw Error('HOLD_UNSAFE_OWNER_ENVIRONMENT');
- const values=new Map();
- for(const entry of raw.toString('utf8').split('\0')){
-  const i=entry.indexOf('=');
-  if(i<1)continue;
-  const key=entry.slice(0,i);
-  if(key==='SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT'||
-     key==='SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX'){
-    if(values.has(key))throw Error('HOLD_DUPLICATE_OWNER_BINDING');
-    values.set(key,entry.slice(i+1));
-  }
- }
- const root=values.get('SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT');
- const inbox=values.get('SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX');
- if(!root||!inbox||!path.isAbsolute(root)||!path.isAbsolute(inbox))
-  throw Error('HOLD_PRIVATE_OWNER_BINDINGS_UNAVAILABLE');
- if(path.resolve(inbox)!==path.join(path.resolve(root),'document-inbox.json'))
-  throw Error('HOLD_NONCANONICAL_INBOX_PATH');
- return {root,inbox};
-}
 // Installed local-organism v2026-11 creates these owner-private paths
 // IN PROCESS, inside Compute's Systemia Core serviceEnv. They will not appear
 // in the parent organism service's /proc/$pid/environ. Trust only the pinned
