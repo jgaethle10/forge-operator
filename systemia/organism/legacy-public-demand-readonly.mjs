@@ -157,9 +157,10 @@ export function auditLegacyPublicDemand({root,inbox}={}){
  return stats;
 }
 
-// Resolve only two known directory bindings from the *existing* owner user unit.
-// Private environment is consumed locally, never echoed, logged or persisted.
-// No shell, no service restart, no extra systemd unit and no private payload dump.
+// Derive only the two historical, fixed document directory bindings after
+// checking the existing active user service, its entrypoint/release, the
+// installed registry and the nested supervisor. No private environment read,
+// shell, restart, new unit, or private payload disclosure.
 // Installed local-organism v2026-11 creates these owner-private paths
 // IN PROCESS, inside Compute's Systemia Core serviceEnv. They will not appear
 // in the parent organism service's /proc/$pid/environ. Trust only the pinned
