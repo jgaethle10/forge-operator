@@ -97,7 +97,16 @@ test('existing company tick includes GEMS held R&D without duplicating a schedul
  assert.equal(r.queue.execution_authorized,false);
  assert.equal(r.mission_snapshot.counts.admitted,0);
  assert.equal(r.report.gems_research.held_workstreams,3);
- assert.equal(r.mission_snapshot.counts.held,0,'historical GEMS holds must not inflate company action holds');
+ // Historical GEMS research holds are not current company actions.
+ // LightForge's separate blocked consumer release is a genuine company hold.
+ const lightforge=r.report.lightforge_development;
+ assert.equal(lightforge?.status,'release_blocked');
+ const lightforgeCandidate=r.queue.candidates.find(x=>
+  x.work_key==='lightforge:gate:canonical-source'&&x.lane_key==='lightforge');
+ assert.equal(lightforgeCandidate?.execution_authorized,false);
+ assert.equal(lightforgeCandidate?.publication_authorized,false);
+ assert.equal(r.mission_snapshot.counts.held,Number(lightforge.status==='release_blocked'),
+  'GEMS historical holds must not inflate company holds; LightForge release gate remains held');
  assert.ok(r.mission_snapshot.evidence_refs.some(x=>x==='source:registry/kaidance-gems-research-continuity.v1.json'));
  assert.equal(r.duplicate,false);
  const dup=runCompanyHeartbeat({root:'.',outDir:out,now});
