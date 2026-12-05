@@ -482,6 +482,22 @@
       },
       "max_restarts_per_hour": 8,
       "restart_backoff_ms": 5000
+    },
+    {
+      "service_key": "kaidance-music-nextgen-review",
+      "mode": "cycle",
+      "manifest": "systemia/media-studio/nextgen-music-heartbeat.workflow.json",
+      "executable": "systemia/media-studio/nextgen-music-heartbeat.mjs",
+      "cadence_seconds": 300,
+      "optional_when_unconfigured": true,
+      "env_args": {
+        "--heartbeat": "SYSTEMIA_MUSIC_COMPANY_HEARTBEAT_FILE",
+        "--qa": "SYSTEMIA_MUSIC_V16_QA_FILE",
+        "--out": "SYSTEMIA_MUSIC_NEXTGEN_OUT_DIR"
+      },
+      "optional_env_args": {
+        "--audio-dir": "SYSTEMIA_MUSIC_V16_AUDIO_DIR"
+      }
     }
   ]
 }
