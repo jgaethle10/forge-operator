@@ -58,6 +58,8 @@
     "medical_official_source_poll": "bounded_six_hour_read_only",
     "medical_auto_publication": false,
     "medical_private_patient_data": false,
+    "nextgen_handoff": "owner_opt_in_bounded_checksum_custody_only",
+    "nextgen_handoff_execution": false,
     "external_skill_metadata_observation": "read_only_bounded_source",
     "external_skill_install": false,
     "external_skill_runtime_execution": false,
@@ -83,6 +85,7 @@
     "medical_original_history_handoff_verified_after_source_merge": false,
     "medical_resident_mission_ingress_verified_after_source_merge": false,
     "medical_verified_treatment_outcomes": false,
+    "nextgen_handoff_live_verified_after_merge": false,
     "external_skills_installed_every_tick": false,
     "external_skill_review_is_customer_delivery": false
   }

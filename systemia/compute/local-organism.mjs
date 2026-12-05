@@ -70,6 +70,12 @@ function nodeIdDefault() {
   return `chromebook-${os.hostname().replace(/[^a-zA-Z0-9._-]/g, '-')}`;
 }
 
+// The owner-bound NodeSeed identity must survive releases and host label changes.
+// Never replace the enrolled device ID with a generated fallback during upgrade.
+export function resolveLocalOrganismNodeId(cliNodeId = null, envNodeId = process.env.EVERCRAFT_LOCAL_ORGANISM_NODE_ID) {
+  return cliNodeId || envNodeId || nodeIdDefault();
+}
+
 export async function startLocalOrganism({
   root,
   nodeId = nodeIdDefault(),
@@ -87,6 +93,7 @@ export async function startLocalOrganism({
   ravenOllamaOrigin = '',
   // Explicitly requested owner-controlled admission; off by default.
   leilandObservatory = null,
+  companyHeartbeatEnabled = false,
   zeroSpendCapacity = true,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
@@ -256,6 +263,8 @@ export async function startLocalOrganism({
         state_root: coreRoot,
         yard_state_dir: yardState,
         kaidance_deployment_id: 'kaidance-local-resident',
+        // Only owner-approved activation; existing Systemia Core supervisor owns this cadence.
+        company_heartbeat_enabled: companyHeartbeatEnabled === true,
         clip_eps_ingress_url: String(clipEpsIngressUrl || '').trim(),
         clip_shared_secret_file: admittedClipSecretFile,
         raven_inference_provider: String(ravenInferenceProvider || '').trim(),
@@ -522,7 +531,7 @@ if (isCli) {
   );
   const organism = await startLocalOrganism({
     root,
-    nodeId: arg('--node-id', nodeIdDefault()),
+    nodeId: resolveLocalOrganismNodeId(arg('--node-id'), process.env.EVERCRAFT_LOCAL_ORGANISM_NODE_ID),
     releaseRef: arg('--release-ref', sourceReleaseRef()),
     remoteBrokerUrl: arg(
       '--remote-broker',
@@ -546,6 +555,7 @@ if (isCli) {
       process.env.EVERCRAFT_CREDENTIAL_STATE_DIR ||
       '',
     ravenOllamaOrigin: process.env.RAVEN_OLLAMA_ORIGIN || '',
+    companyHeartbeatEnabled: process.env.SYSTEMIA_KAIDANCE_COMPANY_HEARTBEAT_ENABLED === 'true',
     // Service manager must explicitly enable and supply both bindings;
     // no default publication root or guessed release is ever authorized.
     leilandObservatory:

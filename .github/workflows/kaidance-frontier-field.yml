@@ -22,6 +22,7 @@ on:
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
       - 'docs/operations/medical-discovery-nextgen-v10.md'
       - 'systemia/events/event-opportunity-*.mjs'
@@ -52,6 +53,13 @@ on:
       - 'tests/kaidance-next-action.test.mjs'
       - 'systemia/organism/kaidance-company-heartbeat.workflow.json'
       - 'systemia/organism/kaidance-network-development.mjs'
+      - 'systemia/organism/kaidance-world-radio-development.mjs'
+      - 'systemia/organism/kaidance-world-radio-source-review.mjs'
+      - 'tests/kaidance-world-radio-source-review.test.mjs'
+      - 'tests/kaidance-world-radio-source-review-integration.test.mjs'
+      - 'tests/kaidance-world-radio-development.test.mjs'
+      - 'tests/kaidance-world-radio-heartbeat-integration.test.mjs'
+      - 'registry/kaidance-world-radio-development.v1.json'
       - 'tests/kaidance-network-development.test.mjs'
       - 'tests/kaidance-network-heartbeat-integration.test.mjs'
       - 'registry/kaidance-network-development.v1.json'
@@ -83,6 +91,10 @@ on:
       - 'systemia/saban/external-skill-intake*.mjs'
       - 'systemia/saban/external-skill-candidates.json'
       - 'systemia/saban/technology-source-observations-20261128.json'
+      - 'tests/kaidance-owned-company-admission.test.mjs'
+      - 'systemia/compute/kaidance-company-resident-admission.mjs'
+      - 'systemia/compute/local-organism.mjs'
+      - 'systemia/compute/runtime-node.mjs'
       - 'tests/kaidance-earth-pulse-source.test.mjs'
       - 'systemia/organism/kaidance-earth-pulse-source.mjs'
       - 'systemia/earth-pulse/**'
@@ -114,6 +126,7 @@ on:
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
       - 'docs/operations/medical-discovery-nextgen-v10.md'
       - 'systemia/events/event-opportunity-*.mjs'
@@ -144,6 +157,13 @@ on:
       - 'tests/kaidance-next-action.test.mjs'
       - 'systemia/organism/kaidance-company-heartbeat.workflow.json'
       - 'systemia/organism/kaidance-network-development.mjs'
+      - 'systemia/organism/kaidance-world-radio-development.mjs'
+      - 'systemia/organism/kaidance-world-radio-source-review.mjs'
+      - 'tests/kaidance-world-radio-source-review.test.mjs'
+      - 'tests/kaidance-world-radio-source-review-integration.test.mjs'
+      - 'tests/kaidance-world-radio-development.test.mjs'
+      - 'tests/kaidance-world-radio-heartbeat-integration.test.mjs'
+      - 'registry/kaidance-world-radio-development.v1.json'
       - 'tests/kaidance-network-development.test.mjs'
       - 'tests/kaidance-network-heartbeat-integration.test.mjs'
       - 'registry/kaidance-network-development.v1.json'
@@ -171,10 +191,10 @@ on:
       - 'tests/kaidance-offer-checkout.test.mjs'
       - 'registry/kaidance-company-lanes.v1.json'
       - 'tests/kaidance-company-heartbeat.test.mjs'
-      - 'tests/kaidance-external-skill-intake.test.mjs'
-      - 'systemia/saban/external-skill-intake*.mjs'
-      - 'systemia/saban/external-skill-candidates.json'
-      - 'systemia/saban/technology-source-observations-20261128.json'
+      - 'tests/kaidance-owned-company-admission.test.mjs'
+      - 'systemia/compute/kaidance-company-resident-admission.mjs'
+      - 'systemia/compute/local-organism.mjs'
+      - 'systemia/compute/runtime-node.mjs'
       - 'tests/kaidance-earth-pulse-source.test.mjs'
       - 'systemia/organism/kaidance-earth-pulse-source.mjs'
       - 'systemia/earth-pulse/**'
@@ -222,6 +242,8 @@ jobs:
             artifacts/kaidance-company-heartbeat/learning-community/state.json
             artifacts/kaidance-company-heartbeat/aircore-development/state.json
             artifacts/kaidance-network-development/state.json
+            artifacts/kaidance-world-radio-development/state.json
+            artifacts/kaidance-world-radio-development/source-review.json
             artifacts/kaidance-creative-development/state.json
             artifacts/kaidance-global-opportunities/state.json
             artifacts/aiw-evidence-watch/state.json
@@ -234,6 +256,9 @@ jobs:
           key: kaidance-frontier-state-${{ runner.os }}-${{ github.run_id }}
           restore-keys: |
             kaidance-frontier-state-${{ runner.os }}-
+
+      - name: Prove inert NextGen handoff custody contracts
+        run: node --test systemia/organism/kaidance-nextgen-handoff.test.mjs
 
       - name: Prove frontier + science/hazard contracts
         run: node systemia/organism/kaidance-frontier-proof.mjs
@@ -278,7 +303,7 @@ jobs:
         run: node --test tests/kaidance-global-opportunity-scout.test.mjs
 
       - name: Validate KAIDANCE company heartbeat safety and truthful progress
-        run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-rd-continuity.test.mjs tests/kaidance-external-skill-intake.test.mjs systemia/saban/external-skill-intake.test.mjs tests/kaidance-earth-pulse-source.test.mjs tests/earth-pulse-photo-observation.test.mjs tests/earth-pulse-repeat-review.test.mjs tests/earth-pulse-waterway-context.test.mjs tests/kaidance-gems-research-continuity.test.mjs
+        run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-owned-company-admission.test.mjs tests/kaidance-rd-continuity.test.mjs tests/kaidance-external-skill-intake.test.mjs systemia/saban/external-skill-intake.test.mjs tests/kaidance-earth-pulse-source.test.mjs tests/earth-pulse-photo-observation.test.mjs tests/earth-pulse-repeat-review.test.mjs tests/earth-pulse-waterway-context.test.mjs tests/kaidance-gems-research-continuity.test.mjs
 
       - name: Prove existing mission continuity assessor
         run: node systemia/organism/mission-continuity-readonly.proof.mjs
@@ -296,6 +321,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: node systemia/organism/kaidance-network-development.mjs --out artifacts/kaidance-network-development
+
+      - name: Validate World Radio continuous-improvement source, dedupe and Systemia queue
+        run: node --test tests/kaidance-world-radio-development.test.mjs tests/kaidance-world-radio-heartbeat-integration.test.mjs tests/kaidance-world-radio-source-review.test.mjs tests/kaidance-world-radio-source-review-integration.test.mjs
+
+      - name: Route World Radio PR engineering state into the existing KAIDANCE five-minute pulse
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node systemia/organism/kaidance-world-radio-development.mjs --out artifacts/kaidance-world-radio-development --review-source
 
       - name: Prove KAIDANCE learning/Circles source and protected development work
         run: node --test tests/kaidance-learning-community-cycle.test.mjs tests/evercraft-circles-kaidance.test.mjs tests/systemia-university-kaidance.test.mjs tests/kaidance-education-family-source.test.mjs
@@ -334,6 +367,7 @@ jobs:
         env:
           SYSTEMIA_AIW_EVIDENCE_RECEIPT_FILE: artifacts/aiw-evidence-watch/latest.json
           SYSTEMIA_NETWORK_DEVELOPMENT_RECEIPT_FILE: artifacts/kaidance-network-development/latest.json
+          SYSTEMIA_WORLD_RADIO_DEVELOPMENT_RECEIPT_FILE: artifacts/kaidance-world-radio-development/latest.json
         run: node systemia/organism/kaidance-company-heartbeat-runner.mjs --out artifacts/kaidance-company-heartbeat --prove-worlds --prove-learning --prove-aircore
 
       - name: Verify durable Systemia goal and actual registered Saban World Engine assignment
@@ -384,6 +418,8 @@ jobs:
             artifacts/kaidance-company-heartbeat/learning-community/state.json
             artifacts/kaidance-company-heartbeat/aircore-development/state.json
             artifacts/kaidance-network-development/state.json
+            artifacts/kaidance-world-radio-development/state.json
+            artifacts/kaidance-world-radio-development/source-review.json
             artifacts/kaidance-creative-development/state.json
             artifacts/kaidance-global-opportunities/state.json
             artifacts/aiw-evidence-watch/state.json
@@ -421,6 +457,9 @@ jobs:
             artifacts/kaidance-creative-development/mission-snapshot.json
             artifacts/kaidance-network-development/latest.json
             artifacts/kaidance-network-development/mission-snapshot.json
+            artifacts/kaidance-world-radio-development/latest.json
+            artifacts/kaidance-world-radio-development/mission-snapshot.json
+            artifacts/kaidance-world-radio-development/source-review.json
             artifacts/event-opportunity-scout/latest.json
             artifacts/event-opportunity-us-sam/latest.json
             artifacts/event-opportunity-regional/latest.json

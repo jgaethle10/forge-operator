@@ -64,6 +64,42 @@ node --test systemia/revenue-desk/gmail-reconciliation.test.mjs \
   systemia/revenue-desk/owned-gmail-import.test.mjs
 ```
 
+## December 2026 authorization state clarification
+
+The founder superseded the November 25 **global** outbound pause on December 2. A
+historical suspended-reservation review must not report that pause as a
+current cause of every hold. This does **not** remove organization-level
+do-not-contact, Circle H/Circle K timing, opt-out, failed delivery, duplicate
+contact, per-recipient Passport, sender authentication, or legal footer gates.
+
+**Why live 350–400/day does not currently execute:** source-level Gmail
+metadata importing and atomic reservations are not an installed send system.
+The current `reviewSuspendedReservations` is a non-dispatch reviewer,
+not a provider executor. There is no proven owned OAuth send credential,
+authenticated complete Gmail coverage + signed freshness, cross-node atomic
+reservation authority, live pre-send Passport recheck, Gmail provider
+idempotency/receipt reconciliation, verified suppression and DSN handling,
+or an actual approved set of hundreds of fresh buyer-specific prospects.
+The Google personal Gmail public 500-message ceiling is **not** a guaranteed
+entitlement or observed daily capacity. A reply reserve remains necessary.
+
+**Next executable stage (same Systemia/Passport/Interaction Ledger,
+no duplicate scheduler):** prove one owned authorized send-to-self canary
+on the exact Gmail sender and compare API message ID to an independently
+fetched Sent receipt; then a real recipient who explicitly requested the
+contact with current consent and verified compliance footer; enforce
+single shared reservation/receipt atomicity, bounce + opt-out test, and
+escalating owner-approved batches only while provider/deliverability signals
+are healthy. Do not treat an automatic message creation in one unrelated
+ChatGPT-connected tool as an owned NextGen OAuth grant.
+
+**Business strategy is not an email quota:** pursue actual inbound requests,
+repeat paid customers, no-fee buyer-invited engineering contracts, agency
+referral/white-label relationships, consented FindMyPart shop demand,
+owned search/agent discovery and verified offer-to-payment conversion in
+parallel. Track qualified buyers, written acceptances, collected accessible
+cash, and fulfilled outcomes rather than artificial send volume.
+
 ## Release gates to true owned 400/day operation
 
 1. DONE IN SOURCE ONLY: authorized read-only Gmail metadata importer with paging, private storage and synthetic tests. STILL NEEDED: provider OAuth/read-scope verification on owned compute, complete coverage and truthful scoped signer, DSN/opt-out handling, full cross-sender and alias inventory and independent live canary. Verify all accounts/agents that share quota; the existing connected Gmail connector is not an owned runtime adapter.

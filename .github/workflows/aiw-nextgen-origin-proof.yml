@@ -1,0 +1,41 @@
+name: AIW NextGen Systemia owned static origin proof
+
+on:
+  pull_request:
+    paths:
+      - 'systemia/infrastructure-watch/aiw-nextgen-static-origin.mjs'
+      - 'systemia/infrastructure-watch/aiw-nextgen-static-origin.workflow.json'
+      - 'systemia/core/resident-services.json'
+      - 'tests/aiw-nextgen-static-origin.test.mjs'
+      - '.github/workflows/aiw-nextgen-origin-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract-and-real-release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify only explicit Systemia Core resident can admit static origin
+        run: |
+          node --check systemia/infrastructure-watch/aiw-nextgen-static-origin.mjs
+          node --test tests/aiw-nextgen-static-origin.test.mjs
+          node systemia/core/resident-supervisor.proof.mjs
+      - name: Reconstruct exact approved public release (no external server)
+        run: bash research/infrastructure-watch/release/aiw-nextgen-fetch-stage.sh
+      - name: Verify exact NextGen public content before authorizing any service
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$HOME/.local/share/evercraft/storage/engineering/aiw-nextgen-public/releases/270291e8a8c3b32f10ca3f6dc47142e9e3542238-47d8da45c45d-evercraft-brand-v2"
+          test -f "$ROOT/index.html"
+          node systemia/infrastructure-watch/aiw-nextgen-static-origin.mjs \
+            --site-root "$ROOT" --check
+          ! ss -lnt 2>/dev/null | grep -E ':(8896|443)[[:space:]]'
+          echo "PUBLIC_LISTENER_MUTATION=NONE"
