@@ -1,6 +1,7 @@
 // FindMyPart operator-only scope and quote preparation. Never sends, charges,
 // claims inventory, or allows a synthetic intake to become paid revenue.
 import {publicPaymentOffer} from './public-payment-offers.mjs';
+import {createRecoveryCase,summarizeRecovery} from '../findmypart/recovery-engine.mjs';
 
 const TIERS=Object.freeze({
  quick:Object.freeze({tier:'Quick Hunt',offer_slug:'findmypart',offer_key:'findmypart.quick_hunt_19.v1',amount_cents:1900,
@@ -11,10 +12,11 @@ const TIERS=Object.freeze({
   work:'Investigate deeper recovery paths, including feasible repair or fabrication directions, with explicit safety and verification limits.'})
 });
 export const FINDMYPART_QUOTE_TIERS=TIERS;
+const REVIEW_SCOPE=Object.freeze({quick:['original','interchange'],deep:['original','interchange','salvage'],rescue:['original','interchange','salvage','cad_fabrication','repair','engineered_substitute']});
 
 export function prepareFindMyPartQuote(record,tierId){
- const tier=TIERS[String(tierId||'')];
- if(!tier)throw new Error('exact_hunt_tier_required');
+ if(typeof tierId!=='string'||!Object.hasOwn(TIERS,tierId))throw new Error('exact_hunt_tier_required');
+ const tier=TIERS[tierId];
  if(!record||record.schema!=='evercraft.findmypart.customer-inquiry.v1'||
   !/^FMP-[A-F0-9]{24}$/.test(String(record.reference||''))||
   record.consent!==true||record.state!=='NEW_HUMAN_REVIEW_REQUIRED'||
@@ -30,6 +32,15 @@ export function prepareFindMyPartQuote(record,tierId){
   if(!canonical||canonical.offer_key!==tier.offer_key||canonical.amount_cents!==tier.amount_cents)
    throw new Error('approved_hunt_catalog_mismatch');
  }
+ // Private operator preparation, not approval or execution.
+ const recovery=createRecoveryCase({description:part,equipment:machine});
+ const plan=summarizeRecovery(recovery).resolution_review;
+ const included=new Set(REVIEW_SCOPE[tierId]);
+ const research_review={schema:'evercraft.findmypart.quote-research-review.v1',reference:record.reference,
+  next_action:plan.next_action,selected_routes:plan.routes.filter(x=>included.has(x.track)),
+  out_of_scope_routes:plan.routes.filter(x=>!included.has(x.track)).map(x=>x.track),
+  resolved:false,source_search_performed:false,execution_authorized:false,external_contact_authorized:false,
+  purchase_authorized:false,fabrication_authorized:false};
  const price='$'+(tier.amount_cents/100).toFixed(2);
  const body=[
   'Thanks for sending your FindMyPart request.',
@@ -50,7 +61,7 @@ export function prepareFindMyPartQuote(record,tierId){
  return Object.freeze({
   schema:'evercraft.findmypart.private-quote-draft.v1',reference:record.reference,
   recipient:email,subject:'FindMyPart | Research scope for '+record.reference,
-  body,tier:tier.tier,offer_slug:tier.offer_slug,offer_key:tier.offer_key,
+  body,research_review,tier:tier.tier,offer_slug:tier.offer_slug,offer_key:tier.offer_key,
   amount_cents:tier.amount_cents,currency:'usd',billing:'one_time',
   quote_status:'DRAFT_NOT_SENT',checkout_created:false,
   payment_confirmed:false,fulfillment_authorized:false,

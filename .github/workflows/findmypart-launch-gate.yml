@@ -24,6 +24,9 @@ on:
       - 'systemia/mcp/findmypart-private-quote.mjs'
       - 'scripts/findmypart-review-inquiry.mjs'
       - 'tests/findmypart-private-quote.test.mjs'
+      - 'systemia/mcp/findmypart-intake.mjs'
+      - 'systemia/payments/findmypart-private-intake.mjs'
+      - 'tests/findmypart-private-intake.test.mjs'
       - 'scripts/findmypart-owner-inbox.mjs'
       - 'scripts/provision-findmypart-owned-intake.mjs'
       - 'tests/findmypart-owned-provision.test.mjs'
@@ -62,6 +65,8 @@ jobs:
         run: node --test tests/findmypart-public-inquiry.test.mjs
       - name: Check private inquiry to quote handoff never creates payment
         run: node --test tests/findmypart-private-quote.test.mjs
+      - name: Verify isolated encrypted prepayment scope (no checkout)
+        run: node --test tests/findmypart-private-intake.test.mjs
       - name: Check private owned-edge setup and rollback configuration
         run: node --test tests/findmypart-owned-provision.test.mjs
       - name: Check read-only FindMyPart 404 root-cause separation

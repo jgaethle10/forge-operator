@@ -45,19 +45,54 @@ export function createWorkState({ softwareId, assignments, leaseSeconds = 300, m
   };
 }
 
+// Lease expiry means the outcome is unknown, not that execution failed.
+function holdJob(job, now, reason) {
+  job.state = 'recovery_hold';
+  job.recovery_hold = {
+    schema: 'evercraft.saban.lease-recovery-hold.v1',
+    reason,
+    attempt: job.attempts,
+    lease: structuredClone(job.lease ?? null),
+    held_at: nowIso(now),
+    external_effect: 'unknown',
+    auto_replay_allowed: false
+  };
+  job.error = { code: 'lease_recovery_required', message: 'Authoritative outcome reconciliation required before retry.' };
+  job.lease = null;
+  job.updated_at = nowIso(now);
+}
+
+function validClock(now) {
+  if (!Number.isSafeInteger(now) || now < 0 || now > 8640000000000000) throw new Error('Invalid lease clock');
+}
+function leaseTtl(job, override, now) {
+  const ttl = Number(override ?? job.lease_seconds ?? 300);
+  if (!Number.isSafeInteger(ttl) || ttl < 1 || !Number.isSafeInteger(now + ttl * 1000) || now + ttl * 1000 > 8640000000000000) throw new Error('Invalid lease TTL');
+  return ttl;
+}
+function leaseProblem(job, now) {
+  const lease = job.lease;
+  if (!lease || typeof lease.lease_id !== 'string' || !lease.lease_id || !Number.isSafeInteger(job.attempts) || job.attempts < 1 || lease.attempt !== job.attempts || typeof lease.worker_id !== 'string' || !lease.worker_id) return 'unfenced_or_invalid_lease';
+  const acquired = Date.parse(lease.acquired_at), heartbeat = Date.parse(lease.heartbeat_at), expires = Date.parse(lease.expires_at);
+  if (![acquired, heartbeat, expires].every(Number.isFinite) || acquired > heartbeat || heartbeat >= expires || heartbeat > now) return 'invalid_lease_clock';
+  if (expires <= now) return 'lease_expired_outcome_unknown';
+  return null;
+}
+function requireLease(job, { workerId, expectedAttempt, leaseId, now }) {
+  validClock(now);
+  if (job.state !== 'leased' || job.lease?.worker_id !== workerId || job.lease?.lease_id !== leaseId || !leaseId || job.attempts !== expectedAttempt || !Number.isSafeInteger(expectedAttempt) || leaseProblem(job, now)) {
+    throw new Error('Lease rejected: stale, expired, or unfenced attempt');
+  }
+}
+
 export function expireLeases(state, now = Date.now()) {
+  validClock(now);
   let changed = false;
   for (const job of Object.values(state.jobs || {})) {
-    if (job.state !== 'leased' || !job.lease?.expires_at) continue;
-    if (Date.parse(job.lease.expires_at) > now) continue;
-
-    job.state = job.attempts >= job.max_attempts ? 'dead_letter' : 'queued';
-    job.error = {
-      code: 'lease_expired',
-      message: 'Worker lease expired before completion.'
-    };
-    job.lease = null;
-    job.updated_at = nowIso(now);
+    const reason = job.state === 'leased' ? leaseProblem(job, now)
+      : ['queued', 'dead_letter'].includes(job.state) && job.error?.code === 'lease_expired' ? 'legacy_expiry_outcome_unknown' : null;
+    if (!reason) continue;
+    holdJob(job, now, reason);
     changed = true;
   }
   if (changed) state.updated_at = nowIso(now);
@@ -65,8 +100,9 @@ export function expireLeases(state, now = Date.now()) {
 }
 
 export function leaseNext(state, { workerId, now = Date.now(), leaseSeconds = null } = {}) {
-  if (!workerId) throw new Error('workerId is required');
+  if (typeof workerId !== 'string' || !workerId.trim()) throw new Error('workerId is required');
   expireLeases(state, now);
+  if (Object.values(state.jobs || {}).some(job => job.state === 'recovery_hold')) return null;
 
   const job = Object.values(state.jobs || {})
     .filter((row) => row.state === 'queued')
@@ -78,11 +114,14 @@ export function leaseNext(state, { workerId, now = Date.now(), leaseSeconds = nu
 
   if (!job) return null;
 
+  const ttl = leaseTtl(job, leaseSeconds, now);
+  if (!Number.isSafeInteger(job.attempts) || job.attempts < 0 || !Number.isSafeInteger(job.max_attempts) || job.attempts >= job.max_attempts) throw new Error('Invalid queued attempt budget');
   job.attempts += 1;
-  const ttl = Number(leaseSeconds ?? job.lease_seconds ?? 300);
   job.state = 'leased';
   job.lease = {
     worker_id: workerId,
+    lease_id: crypto.randomUUID(),
+    attempt: job.attempts,
     acquired_at: nowIso(now),
     heartbeat_at: nowIso(now),
     expires_at: nowIso(now + ttl * 1000)
@@ -92,14 +131,12 @@ export function leaseNext(state, { workerId, now = Date.now(), leaseSeconds = nu
   return structuredClone(job);
 }
 
-export function heartbeat(state, { jobId, workerId, now = Date.now(), leaseSeconds = null }) {
+export function heartbeat(state, { jobId, workerId, expectedAttempt, leaseId, now = Date.now(), leaseSeconds = null }) {
   const job = state.jobs?.[jobId];
   if (!job) throw new Error(`Unknown job: ${jobId}`);
-  if (job.state !== 'leased' || job.lease?.worker_id !== workerId) {
-    throw new Error('Heartbeat rejected: worker does not own the active lease.');
-  }
+  requireLease(job, { workerId, expectedAttempt, leaseId, now });
 
-  const ttl = Number(leaseSeconds ?? job.lease_seconds ?? 300);
+  const ttl = leaseTtl(job, leaseSeconds, now);
   job.lease.heartbeat_at = nowIso(now);
   job.lease.expires_at = nowIso(now + ttl * 1000);
   job.updated_at = nowIso(now);
@@ -107,14 +144,14 @@ export function heartbeat(state, { jobId, workerId, now = Date.now(), leaseSecon
   return structuredClone(job);
 }
 
-export function checkpoint(state, { jobId, workerId, data, now = Date.now() }) {
+export function checkpoint(state, { jobId, workerId, expectedAttempt, leaseId, data, now = Date.now() }) {
   const job = state.jobs?.[jobId];
   if (!job) throw new Error(`Unknown job: ${jobId}`);
-  if (job.state !== 'leased' || job.lease?.worker_id !== workerId) {
-    throw new Error('Checkpoint rejected: worker does not own the active lease.');
-  }
+  requireLease(job, { workerId, expectedAttempt, leaseId, now });
 
   job.checkpoint = {
+    attempt: expectedAttempt,
+    lease_id: leaseId,
     at: nowIso(now),
     data: data ?? null
   };
@@ -123,12 +160,10 @@ export function checkpoint(state, { jobId, workerId, data, now = Date.now() }) {
   return structuredClone(job);
 }
 
-export function complete(state, { jobId, workerId, result, metrics = null, now = Date.now() }) {
+export function complete(state, { jobId, workerId, expectedAttempt, leaseId, result, metrics = null, now = Date.now() }) {
   const job = state.jobs?.[jobId];
   if (!job) throw new Error(`Unknown job: ${jobId}`);
-  if (job.state !== 'leased' || job.lease?.worker_id !== workerId) {
-    throw new Error('Completion rejected: worker does not own the active lease.');
-  }
+  requireLease(job, { workerId, expectedAttempt, leaseId, now });
 
   job.state = 'completed';
   job.result = result ?? null;
@@ -140,12 +175,20 @@ export function complete(state, { jobId, workerId, result, metrics = null, now =
   return structuredClone(job);
 }
 
-export function fail(state, { jobId, workerId, error, retry = true, now = Date.now() }) {
+// A thrown adapter error does not establish that an external effect did not occur.
+export function holdUnknownOutcome(state, { jobId, workerId, expectedAttempt, leaseId, now = Date.now() }) {
   const job = state.jobs?.[jobId];
   if (!job) throw new Error(`Unknown job: ${jobId}`);
-  if (job.state !== 'leased' || job.lease?.worker_id !== workerId) {
-    throw new Error('Failure rejected: worker does not own the active lease.');
-  }
+  requireLease(job, { workerId, expectedAttempt, leaseId, now });
+  holdJob(job, now, 'adapter_error_outcome_unknown');
+  state.updated_at = nowIso(now);
+  return structuredClone(job);
+}
+
+export function fail(state, { jobId, workerId, expectedAttempt, leaseId, error, retry = true, now = Date.now() }) {
+  const job = state.jobs?.[jobId];
+  if (!job) throw new Error(`Unknown job: ${jobId}`);
+  requireLease(job, { workerId, expectedAttempt, leaseId, now });
 
   const canRetry = retry && job.attempts < job.max_attempts;
   job.state = canRetry ? 'queued' : 'dead_letter';
@@ -160,6 +203,7 @@ export function fail(state, { jobId, workerId, error, retry = true, now = Date.n
 }
 
 export function summarizeWorkState(state, now = Date.now()) {
+  state = structuredClone(state);
   expireLeases(state, now);
   const counts = {};
   for (const job of Object.values(state.jobs || {})) {

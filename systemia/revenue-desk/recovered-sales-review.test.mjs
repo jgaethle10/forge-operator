@@ -1,0 +1,18 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {reviewSalesOutcomes as review} from './recovered-sales-review.mjs';
+const now='2026-12-03T22:00:00Z';
+const a={opportunity_key:'a',organization_key:'org',offer_key:'fmp',stage:'new',source_checked_at:now};
+const b={...a,opportunity_key:'b',offer_key:'audit'};
+const r={receipt_key:'r',organization_key:'org',opportunity_key:'a',offer_key:'fmp',kind:'payment_verified',occurred_at:now};
+const run=(opportunities=[a,b],receipts=[],coverageReviewed=true)=>review({opportunities,receipts,coverageReviewed,now});
+test('payment claim only selects its exact opportunity for review',()=>{const v=run([a,b],[r]);assert.equal(v.rows[0].action,'review_provider_payment_evidence');assert.equal(v.rows[1].action,'review_proof_and_scope');assert.equal(v.provider_payment_independently_verified,false)});
+test('organization opt out dominates payment claim',()=>assert.ok(run([a,b],[r,{...r,receipt_key:'x',kind:'opt_out'}]).rows.every(x=>x.action==='hold_organization_opt_out')));
+test('unknown history holds',()=>assert.equal(run([a],[r],false).rows[0].action,'hold_unknown_history'));
+test('duplicate receipts refused',()=>assert.throws(()=>run([a],[r,r]),/duplicate/));
+test('duplicate opportunities refused',()=>assert.throws(()=>run([a,a]),/duplicate/));
+test('wrong offer refused',()=>assert.throws(()=>run([a],[{...r,offer_key:'audit'}]),/scope/));
+test('unknown opportunity refused',()=>assert.throws(()=>run([a],[{...r,opportunity_key:'c'}]),/unbound/));
+test('future receipt refused',()=>assert.throws(()=>run([a],[{...r,occurred_at:'2027-01-01'}]),/invalid/));
+test('refund requires review',()=>assert.equal(run([a],[r,{...r,receipt_key:'rr',kind:'refund'}]).rows[0].action,'review_refund_and_entitlement'));
+test('prior contact is not a new lead',()=>assert.equal(run([a],[{...r,kind:'sent'}]).rows[0].action,'hold_prior_contact'));
+test('stale evidence requires refresh',()=>assert.equal(run([{...a,source_checked_at:'2026-11-01'}]).rows[0].action,'refresh_source_evidence'));
+test('all outputs are non-authoritative',()=>{const v=run([a],[r]);for(const o of [v,...v.rows])for(const k of ['send_authorized','payment_authorized','crm_mutation_authorized','fulfillment_authorized'])assert.equal(o[k],false)});

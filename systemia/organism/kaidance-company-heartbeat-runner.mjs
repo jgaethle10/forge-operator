@@ -16,6 +16,7 @@ import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mj
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
 import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
 import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
+import {inspectAliEvSessionContinuity,alievSessionReviewCandidate} from './kaidance-aliev-session-continuity.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
 import {runNextgenHandoff} from './kaidance-nextgen-handoff.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
@@ -496,6 +497,8 @@ export function runCompanyHeartbeat({
  const hackathons=inspectHackathonIntake({root:repo,now});
  // Metadata only; an explicit owner-private inbox binding is required. No customer data decrypted.
  const findmypart=inspectFindMyPartDemand();
+ // Owner-private aggregate index metadata only. The frozen refresh route stays frozen.
+ const alievSessions=inspectAliEvSessionContinuity({root:repo,now,indexFile:process.env.SYSTEMIA_ALIEV_SESSION_INDEX_FILE||''});
  const scout=eventScoutReview(out,now);
  const usScout=usSAMScoutReview(out,now);
  const regionalScout=regionalEventReview(out,now);
@@ -508,13 +511,14 @@ export function runCompanyHeartbeat({
  const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
   research_continuity:researchContinuity,gems_research:gemsResearch,
   hackathon_opportunities:{...hackathons,candidates:undefined},
-  findmypart_p0:findmypart,earth_pulse:earthPulse,
+  findmypart_p0:findmypart,earth_pulse:earthPulse,aliev_session_continuity:alievSessions,
   global_opportunities:global,network_development:network,world_radio_development:radio,
   learning_community:learningSummary,aircore_development:aircoreSummary};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
   execution_authorized:false,
   candidates:[
    findMyPartRevenueReviewCandidate(findmypart),
+   alievSessionReviewCandidate(alievSessions),
    ...hackathons.candidates,
    ...(proof.status==='failed'?[{work_key:'worlds:source-proof-failure',lane_key:'worlds',priority:1,action:'investigate_failed_source_tests',authority:'review_required'}]:[]),
    ...(proof.status==='due_not_executed'?[{work_key:'worlds:source-proof-due',lane_key:'worlds',priority:2,action:'run_bounded_source_proof',authority:'existing_allowlisted_local_only'}]:[]),

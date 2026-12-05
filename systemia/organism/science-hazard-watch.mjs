@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { checkScienceHazardSource } from './science-hazard-source-shape.mjs';
 
 const sha = (value) => createHash('sha256').update(String(value)).digest('hex');
 
@@ -41,7 +42,7 @@ function quakeSummary(payload) {
   const features = Array.isArray(payload?.features) ? payload.features : [];
   const rows = features.map((item) => ({
     id: item?.id || null,
-    magnitude: Number.isFinite(Number(item?.properties?.mag)) ? Number(item.properties.mag) : null,
+    magnitude: Number.isFinite(item?.properties?.mag) ? item.properties.mag : null,
     place: item?.properties?.place || null,
     time: item?.properties?.time || null,
     url: item?.properties?.url || null
@@ -116,10 +117,13 @@ export async function runScienceHazardWatch({
 } = {}) {
   if (typeof fetcher !== 'function') throw new Error('fetcher_required');
 
-  const [quakeRaw, volcanoRaw] = await Promise.all([
+  const [quakeResponse, volcanoResponse] = await Promise.all([
     fetchJson(SOURCES.earthquakes, fetcher),
     fetchJson(SOURCES.volcanoes, fetcher)
   ]);
+
+  const quakeRaw = checkScienceHazardSource('earthquakes', quakeResponse);
+  const volcanoRaw = checkScienceHazardSource('volcanoes', volcanoResponse);
 
   const { search } = pubmedUrls();
   const pubmedRaw = await fetchJson(search.toString(), fetcher);
