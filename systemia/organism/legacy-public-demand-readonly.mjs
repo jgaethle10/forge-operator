@@ -169,6 +169,31 @@ export function deriveAdmittedOwnerWorkspace({stateRoot,registry,health}={}){
    'systemia-core','workspace','public-demand-research');
  return {root,inbox:path.join(root,'document-inbox.json')};
 }
+// The systemd WorkingDirectory *property* can be formatted differently from
+// the kernel-resolved process working directory. Authorize only the actual
+// live service's cwd + entrypoint + the exact previously inspected source SHA.
+// No private command-line fields are emitted or persisted.
+const EXPECTED_INSTALLED_SHA='12a70de4a149a33ab67169fa4fec2c3f80f87067';
+const ORGANISM_ENTRY='systemia/compute/local-organism.mjs';
+export function verifyOwnerServiceIdentity({expectedInstall,processCwd,processArgv,installedSha}={}){
+ if(typeof expectedInstall!=='string'||!path.isAbsolute(expectedInstall)||
+    typeof processCwd!=='string'||processCwd!==expectedInstall)
+  throw Error('HOLD_OWNER_PROCESS_CWD_UNVERIFIED');
+ if(installedSha!==EXPECTED_INSTALLED_SHA)
+  throw Error('HOLD_OWNER_SOURCE_REVISION_UNVERIFIED');
+ const entry=path.join(expectedInstall,ORGANISM_ENTRY);
+ if(!Array.isArray(processArgv)||processArgv.length<2||
+    !processArgv.some(x=>typeof x==='string'&&x===entry))
+  throw Error('HOLD_OWNER_PROCESS_ENTRYPOINT_UNVERIFIED');
+ return true;
+}
+function verifiedInstalledSourceSha(install){
+ const result=spawnSync('git',['-C',install,'rev-parse','HEAD'],
+  {encoding:'utf8',timeout:5000,maxBuffer:4096,
+   env:{PATH:'/usr/bin:/bin:/usr/local/bin',HOME:process.env.HOME||''}});
+ if(result.error||result.status!==0)return '';
+ return String(result.stdout||'').trim();
+}
 function readOwnerRuntimeBindings(){
  // systemctl reveals only bounded service state, no environment or secrets.
  const r=spawnSync('systemctl',['--user','show','evercraft-local-organism.service',
@@ -188,8 +213,20 @@ function readOwnerRuntimeBindings(){
     !/^[0-9]{1,8}$/.test(pid)||+pid<=1)
   throw Error('HOLD_OWNER_SERVICE_NOT_RUNNING');
  const install=path.join(os.homedir(),'.local','share','evercraft','forge-operator');
- if(fields.get('WorkingDirectory')!==install)
-  throw Error('HOLD_OWNER_INSTALL_ROOT_UNRECOGNIZED');
+ // Never trust the systemctl string property alone: verify the process
+ // actually running in that directory under the recorded pinned source.
+ let processCwd,processArgv,expectedInstall;
+ try{
+  expectedInstall=fs.realpathSync(install);
+  processCwd=fs.realpathSync('/proc/'+pid+'/cwd');
+  const raw=fs.readFileSync('/proc/'+pid+'/cmdline');
+  if(raw.length>65536)throw Error('command_line_oversized');
+  processArgv=raw.toString('utf8').split('\0').filter(Boolean);
+ }catch{throw Error('HOLD_OWNER_PROCESS_IDENTITY_UNREADABLE')}
+ verifyOwnerServiceIdentity({
+  expectedInstall,processCwd,processArgv,
+  installedSha:verifiedInstalledSourceSha(install)
+ });
  const stateRoot=path.join(os.homedir(),'.local','state','evercraft','organism');
  const registry=parse(readBounded(path.join(install,'systemia/core/resident-services.json'),150000));
  const health=parse(readBounded(path.join(stateRoot,'compute','services',
@@ -210,7 +247,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     readOwnerRuntimeBindings():{root:args[1]};
    const report=auditLegacyPublicDemand(binding);
    report.binding_source=args[0]==='--owner-runtime'?
-    'existing_owner_service_environment':'explicit_owner_root';
+    'verified_nested_systemia_workspace':'explicit_owner_root';
    console.log(JSON.stringify(report,null,2));
   }catch(e){
    // Error codes only: NEVER print private file content, path or URL.
