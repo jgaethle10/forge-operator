@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
+import {capturePeerSource,reviewPeerRejoin,inspectPeerRejoinInput} from './one-body-peer-rejoin.mjs';
 import {reviewAdvancement,advancementFindings,inspectAdvancementInput,inspectOwnedSourceDrift} from './one-body-advancement.mjs';
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'one-body-advance-'));
@@ -80,4 +81,35 @@ test('owned checkout drift distinguishes divergence, ahead, behind, missing and 
  assert.equal(f.git('status','--porcelain'),'');
  f.write('shared.mjs','dirty');
  assert.equal(inspect(f.parallel).status,'dirty_checkout_hold');
+});
+
+test('returning peer preserves offline histories, stale observations and dirty work',t=>{
+ const f=fixture(t),now=new Date();
+ f.git('checkout','--detach',f.head);
+ const peer=capturePeerSource({root:f.root,node:'peer-a',now});
+ f.git('checkout','--detach',f.parallel);
+ const opts={root:f.root,node:'peer-b',peer,now};
+ const a=reviewPeerRejoin(opts);
+ assert.equal(a.status,'diverged_preserve_both');assert.equal(a.local_ahead,1);assert.equal(a.peer_ahead,1);
+ assert.equal(a.execution_authority,false);assert.equal(a.peer_identity_attested,false);
+ assert.equal(reviewPeerRejoin({...opts,now:new Date(+now+900001)}).status,'peer_observation_stale_missing_or_invalid');
+ assert.equal(reviewPeerRejoin({...opts,peer:{...peer,node:'peer-b'}}).status,'peer_observation_stale_missing_or_invalid');
+ assert.equal(reviewPeerRejoin({...opts,peer:{...peer,identity_attested:true}}).status,'peer_observation_stale_missing_or_invalid');
+ assert.equal(reviewPeerRejoin({...opts,peer:{...peer,worktree_clean:false}}).status,'preserve_uncommitted_work');
+ f.git('checkout','--detach',f.head);
+ const parity=reviewPeerRejoin(opts);
+ assert.equal(parity.status,'reported_source_parity');assert.equal(parity.live_deployment_verified,false);
+ assert.equal(parity.findings.length,1);
+ f.write('uncommitted.txt','must preserve');
+ assert.equal(reviewPeerRejoin(opts).status,'preserve_uncommitted_work');
+ assert.equal(fs.readFileSync(path.join(f.root,'uncommitted.txt'),'utf8'),'must preserve');
+ fs.unlinkSync(path.join(f.root,'uncommitted.txt'));
+ const outDir=fs.mkdtempSync(path.join(os.tmpdir(),'one-body-peer-'));
+ t.after(()=>fs.rmSync(outDir,{recursive:true,force:true}));
+ const file=path.join(outDir,'peer-source-observation.json');
+ assert.equal(inspectPeerRejoinInput({...opts,outDir}).status,'peer_observation_stale_missing_or_invalid');
+ fs.writeFileSync(file,JSON.stringify(peer),{mode:0o600});
+ assert.equal(inspectPeerRejoinInput({...opts,outDir}).status,'reported_source_parity');
+ fs.chmodSync(file,0o644);
+ assert.equal(inspectPeerRejoinInput({...opts,outDir}).status,'peer_observation_stale_missing_or_invalid');
 });
