@@ -26,3 +26,20 @@ for(const [path,audience] of [["public/apps/evercraft-academy/start.html","engin
   assert.ok(block.includes('Video and voice production pending.'));
  });
 }
+
+import {validate,project,render,targets} from '../scripts/academy-project-lessons.mjs';
+test('canonical generator matches all published candidate projections and is idempotent',()=>{
+ validate(catalog);
+ for(const [path,a] of targets){const html=read(path);assert.equal(project(html,catalog,a),html);assert.equal(project(project(html,catalog,a),catalog,a),html);}
+});
+test('reject incomplete, duplicate, misrouted or unsupported media lessons',()=>{
+ for(const mutate of [c=>c.lessons.push(c.lessons[0]),c=>delete c.lessons[0].source.limits,c=>c.lessons[0].audiences.push('admin'),c=>c.lessons[0].media.asset='fake.mp4',c=>c.lessons[0].rubric=[]]){
+  const c=structuredClone(catalog);mutate(c);assert.throws(()=>validate(c));
+ }
+ assert.throws(()=>project('missing',catalog,'engineer'));
+ assert.throws(()=>project(render(catalog,'engineer').repeat(2),catalog,'engineer'));
+});
+test('text remains inert even if a lesson contains HTML-like markup',()=>{
+ const c=structuredClone(catalog);c.lessons[0].title='<script>alert("test")</script>';
+ const html=render(c,'engineer');assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'));
+});
