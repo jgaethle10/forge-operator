@@ -24,17 +24,17 @@ export function normalizeGrowthRow(row){
  if(!EVIDENCE.includes(row.evidence))invalid('invalid_evidence');
  integer(row.count,'count');
  if(!/^[a-zA-Z0-9_.:-]{1,64}$/.test(row.evidence_ref||''))invalid('invalid_evidence_ref');
- if(row.campaign!==undefined&&!/^[a-zA-Z0-9_.:-]{1,64}$/.test(row.campaign))invalid('invalid_campaign');
+ if(row.campaign!==undefined&&row.campaign!==null&&!/^[a-zA-Z0-9_.:-]{1,64}$/.test(row.campaign))invalid('invalid_campaign');
  if(row.source_type==='web'&&!['page_visit','cta_intent'].includes(row.stage))invalid('web_events_cannot_establish_sales');
  if(row.source_type==='distribution'&&row.stage!=='distributed')invalid('distribution_cannot_establish_leads');
  if(row.source_type==='owner_aggregate'&&['distributed','page_visit','cta_intent'].includes(row.stage))invalid('owner_aggregate_wrong_stage');
  if(row.stage==='completed_paid'&&row.source_type!=='owner_aggregate')invalid('paid_outcome_requires_owner_aggregate');
- if(row.amount_cents!==undefined){
+ if(row.amount_cents!==undefined&&row.amount_cents!==null){
   integer(row.amount_cents,'amount_cents');
   if(row.stage!=='completed_paid'||!['client_reported','documented','payment_verified'].includes(row.evidence))
    invalid('money_requires_paid_stage_and_outcome_evidence');
   if(row.currency!=='USD')invalid('usd_required');
- }else if(row.currency!==undefined)invalid('currency_without_amount');
+ }else if(row.currency!==undefined&&row.currency!==null)invalid('currency_without_amount');
  // Money received by a customer is NOT Evercraft's revenue, and reporting
  // cannot infer causal lift from source-associated outcomes.
  return Object.freeze({day:row.day,source:row.source,source_type:row.source_type,
