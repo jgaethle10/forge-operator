@@ -26,7 +26,8 @@
     "events_regional_review_receipt": "artifacts/event-opportunity-regional/latest.json",
     "medical_private_pulse": "artifacts/kaidance-medical-discovery/latest.json",
     "medical_private_snapshot": "artifacts/kaidance-medical-discovery/mission-snapshot.json",
-    "medical_private_source_state": "artifacts/kaidance-medical-discovery/state.json"
+    "medical_private_source_state": "artifacts/kaidance-medical-discovery/state.json",
+    "atmosphere_friday_private_discovery": "artifacts/kaidance-atmosphere-friday/<local-friday-date>/discovery.json"
   },
   "authority": {
     "inventory_read": "autonomous",
@@ -58,7 +59,9 @@
     "medical_auto_publication": false,
     "medical_private_patient_data": false,
     "nextgen_handoff": "owner_opt_in_bounded_checksum_custody_only",
-    "nextgen_handoff_execution": false
+    "nextgen_handoff_execution": false,
+    "atmosphere_friday_source_poll": "owner_opt_in_bounded_read_only_existing_company_tick_only",
+    "atmosphere_friday_auto_publication": false
   },
   "claims": {
     "all_public_products_inventoried": true,
@@ -80,6 +83,8 @@
     "medical_original_history_handoff_verified_after_source_merge": false,
     "medical_resident_mission_ingress_verified_after_source_merge": false,
     "medical_verified_treatment_outcomes": false,
-    "nextgen_handoff_live_verified_after_merge": false
+    "nextgen_handoff_live_verified_after_merge": false,
+    "atmosphere_friday_live_verified_after_merge": false,
+    "atmosphere_friday_editorial_delivery_verified": false
   }
 }
