@@ -1,0 +1,339 @@
+{
+  "schema": "evercraft.fallen.phenomenon.v1",
+  "id": "local-resilience-where-your-money-goes",
+  "title": "WHERE YOUR MONEY GOES",
+  "subtitle": "Same $100. Two possible paths. Illustrative, not measured.",
+  "callout": "Local jobs and outside suppliers exist on both paths. Local ownership may create more opportunities for recirculation.",
+  "durationSec": 12,
+  "aspectRatio": "9:16",
+  "geography": {
+    "bounds": {
+      "north": 90,
+      "south": 0,
+      "west": 0,
+      "east": 100
+    },
+    "outlines": [
+      {
+        "id": "divider",
+        "points": [
+          {
+            "lat": 8,
+            "lon": 50
+          },
+          {
+            "lat": 78,
+            "lon": 50
+          }
+        ]
+      }
+    ],
+    "labels": [
+      {
+        "label": "$100",
+        "lat": 81,
+        "lon": 50
+      },
+      {
+        "label": "CHAIN STORE",
+        "lat": 67,
+        "lon": 25
+      },
+      {
+        "label": "LOCAL STORE",
+        "lat": 67,
+        "lon": 75
+      },
+      {
+        "label": "LOCAL WAGES",
+        "lat": 47,
+        "lon": 15
+      },
+      {
+        "label": "LOCAL WAGES",
+        "lat": 47,
+        "lon": 65
+      },
+      {
+        "label": "HQ / SUPPLIERS",
+        "lat": 24,
+        "lon": 27
+      },
+      {
+        "label": "LOCAL SERVICES",
+        "lat": 28,
+        "lon": 71
+      },
+      {
+        "label": "OUTSIDE SUPPLIERS",
+        "lat": 18,
+        "lon": 63
+      },
+      {
+        "label": "LOCAL SERVICES",
+        "lat": 35,
+        "lon": 9
+      }
+    ]
+  },
+  "encoding": {
+    "motionLabel": "Direction only; particle count is not a dollar amount",
+    "color": {
+      "label": "Illustrative route type",
+      "min": 0,
+      "max": 1,
+      "palette": [
+        "#d9a06d",
+        "#c4cbd1",
+        "#70d5c0"
+      ]
+    }
+  },
+  "field": {
+    "kind": "flow",
+    "evidenceState": "synthetic_visualization",
+    "sourceRefs": [
+      "model:local-resilience-spending-paths-v1"
+    ],
+    "streamlines": [
+      {
+        "id": "purchase-chain",
+        "points": [
+          {
+            "lat": 78,
+            "lon": 50,
+            "colorValue": 0.4
+          },
+          {
+            "lat": 74,
+            "lon": 38,
+            "colorValue": 0.4
+          },
+          {
+            "lat": 70,
+            "lon": 25,
+            "colorValue": 0.4
+          }
+        ],
+        "particles": 6,
+        "speed": 1.4,
+        "sourceRefs": [
+          "model:local-resilience-spending-paths-v1"
+        ]
+      },
+      {
+        "id": "purchase-local",
+        "points": [
+          {
+            "lat": 78,
+            "lon": 50,
+            "colorValue": 1
+          },
+          {
+            "lat": 74,
+            "lon": 62,
+            "colorValue": 1
+          },
+          {
+            "lat": 70,
+            "lon": 75,
+            "colorValue": 1
+          }
+        ],
+        "particles": 6,
+        "speed": 1.4,
+        "sourceRefs": [
+          "model:local-resilience-spending-paths-v1"
+        ]
+      },
+      {
+        "id": "chain-local-wages",
+        "points": [
+          {
+            "lat": 64,
+            "lon": 25,
+            "colorValue": 0.4
+          },
+          {
+            "lat": 55,
+            "lon": 20,
+            "colorValue": 0.4
+          },
+          {
+            "lat": 50,
+            "lon": 15,
+            "colorValue": 0.4
+          }
+        ],
+        "particles": 6,
+        "speed": 1.4,
+        "sourceRefs": [
+          "model:local-resilience-spending-paths-v1"
+        ]
+      },
+      {
+        "id": "chain-external",
+        "points": [
+          {
+            "lat": 64,
+            "lon": 25,
+            "colorValue": 0
+          },
+          {
+            "lat": 47,
+            "lon": 30,
+            "colorValue": 0
+          },
+          {
+            "lat": 27,
+            "lon": 27,
+            "colorValue": 0
+          }
+        ],
+        "particles": 6,
+        "speed": 1.4,
+        "sourceRefs": [
+          "model:local-resilience-spending-paths-v1"
+        ]
+      },
+      {
+        "id": "local-wages",
+        "points": [
+          {
+            "lat": 64,
+            "lon": 75,
+            "colorValue": 1
+          },
+          {
+            "lat": 56,
+            "lon": 69,
+            "colorValue": 1
+          },
+          {
+            "lat": 50,
+            "lon": 65,
+            "colorValue": 1
+          }
+        ],
+        "particles": 6,
+        "speed": 1.4,
+        "sourceRefs": [
+          "model:local-resilience-spending-paths-v1"
+        ]
+      },
+      {
+        "id": "local-services",
+        "points": [
+          {
+            "lat": 44,
+            "lon": 65,
+            "colorValue": 1
+          },
+          {
+            "lat": 36,
+            "lon": 69,
+            "colorValue": 1
+          },
+          {
+            "lat": 31,
+            "lon": 82,
+            "colorValue": 1
+          }
+        ],
+        "particles": 6,
+        "speed": 1.4,
+        "sourceRefs": [
+          "model:local-resilience-spending-paths-v1"
+        ]
+      },
+      {
+        "id": "local-recirculation",
+        "points": [
+          {
+            "lat": 31,
+            "lon": 85,
+            "colorValue": 1
+          },
+          {
+            "lat": 43,
+            "lon": 91,
+            "colorValue": 1
+          },
+          {
+            "lat": 58,
+            "lon": 89,
+            "colorValue": 1
+          },
+          {
+            "lat": 64,
+            "lon": 78,
+            "colorValue": 1
+          }
+        ],
+        "particles": 6,
+        "speed": 1.4,
+        "sourceRefs": [
+          "model:local-resilience-spending-paths-v1"
+        ]
+      },
+      {
+        "id": "local-external",
+        "points": [
+          {
+            "lat": 64,
+            "lon": 75,
+            "colorValue": 0
+          },
+          {
+            "lat": 43,
+            "lon": 78,
+            "colorValue": 0
+          },
+          {
+            "lat": 13,
+            "lon": 73,
+            "colorValue": 0
+          }
+        ],
+        "particles": 6,
+        "speed": 1.4,
+        "sourceRefs": [
+          "model:local-resilience-spending-paths-v1"
+        ]
+      },
+      {
+        "id": "chain-wage-recirculation",
+        "points": [
+          {
+            "lat": 44,
+            "lon": 15,
+            "colorValue": 0.4
+          },
+          {
+            "lat": 38,
+            "lon": 11,
+            "colorValue": 0.4
+          },
+          {
+            "lat": 36,
+            "lon": 9,
+            "colorValue": 0.4
+          }
+        ],
+        "particles": 6,
+        "speed": 1.4,
+        "sourceRefs": [
+          "model:local-resilience-spending-paths-v1"
+        ]
+      }
+    ],
+    "particleDensity": 1,
+    "trailFraction": 0.065
+  },
+  "source": {
+    "label": "Schematic illustration • not geographic coordinates or measured economic flows",
+    "refs": [
+      "model:local-resilience-spending-paths-v1"
+    ]
+  }
+}
