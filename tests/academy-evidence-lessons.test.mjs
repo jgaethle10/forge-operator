@@ -43,3 +43,28 @@ test('text remains inert even if a lesson contains HTML-like markup',()=>{
  const c=structuredClone(catalog);c.lessons[0].title='<script>alert("test")</script>';
  const html=render(c,'engineer');assert.ok(html.includes('&lt;script&gt;'));assert.ok(!html.includes('<script>'));
 });
+
+import {prepare,writePacket} from '../scripts/academy-fallen-handoff.mjs';
+import {createHash} from 'node:crypto';
+import {mkdtempSync,rmSync,existsSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+test('Fallen packets use exact narration and version-bound digests, never dispatch',()=>{
+ const packets=prepare(catalog);assert.equal(packets.length,catalog.lessons.length);
+ for(const [i,p] of packets.entries()){
+  const l=catalog.lessons[i];assert.equal(p.id,l.id);assert.equal(p.script,l.narration.trim());
+  assert.equal(p.brief.scriptSha256,createHash('sha256').update(p.script).digest('hex'));
+  assert.equal(p.brief.lessonSha256,createHash('sha256').update(JSON.stringify(l)).digest('hex'));
+  assert.equal(p.brief.catalogVersion,catalog.version);assert.equal(p.brief.renderAuthorized,false);assert.equal(p.brief.publishAuthorized,false);
+  assert.equal(p.brief.audition.offlineOnly,true);assert.equal(p.brief.audition.noSubstitute,true);
+ }
+});
+test('Fallen private export is exclusive and does not create audio or publish receipts',()=>{
+ const root=mkdtempSync(join(tmpdir(),'academy-fallen-test-'));
+ try{
+  const dest=join(root,'candidate');assert.equal(writePacket(catalog,dest),catalog.lessons.length);
+  const index=JSON.parse(readFileSync(join(dest,'index.json'),'utf8'));assert.equal(index.executionAuthorized,false);
+  for(const item of index.items){assert.ok(existsSync(join(dest,item.id,'narration.txt')));assert.ok(!existsSync(join(dest,item.id,'private-auditions')));}
+  assert.throws(()=>writePacket(catalog,dest));
+ }finally{rmSync(root,{recursive:true,force:true});}
+});
