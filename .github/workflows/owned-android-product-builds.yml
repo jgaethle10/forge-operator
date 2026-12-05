@@ -1,0 +1,68 @@
+name: Owned Android product builds
+
+on:
+  pull_request:
+    paths:
+      - 'native/android/**'
+      - 'public/apps/evernest-atlas/**'
+      - 'public/apps/infinite-classroom/play/**'
+      - 'tests/android-owned-product-packaging.test.mjs'
+      - '.github/workflows/owned-android-product-builds.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'native/android/**'
+      - 'public/apps/evernest-atlas/**'
+      - 'public/apps/infinite-classroom/play/**'
+      - 'tests/android-owned-product-packaging.test.mjs'
+      - '.github/workflows/owned-android-product-builds.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/android-owned-product-packaging.test.mjs
+
+  unsigned-bundles:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android API 36 from hosted SDK
+        shell: bash
+        run: |
+          set +o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          set -o pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.6.0'
+      - name: Build separate unsigned app bundles
+        working-directory: native/android
+        run: gradle --no-daemon :evernestAtlas:bundleRelease :infiniteClassroom:bundleRelease
+      - name: Verify bundle identities
+        run: |
+          test -s native/android/evernestAtlas/build/outputs/bundle/release/evernestAtlas-release.aab
+          test -s native/android/infiniteClassroom/build/outputs/bundle/release/infiniteClassroom-release.aab
+          sha256sum native/android/*/build/outputs/bundle/release/*.aab | tee android-bundle-sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-owned-android-bundles
+          path: |
+            native/android/*/build/outputs/bundle/release/*.aab
+            android-bundle-sha256.txt
+          if-no-files-found: error
+          retention-days: 14
