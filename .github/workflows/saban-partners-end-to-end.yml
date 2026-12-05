@@ -39,7 +39,8 @@ jobs:
         run: node --test tests/findmypart-public-inquiry.test.mjs
 
   browser-mobile-desktop:
-    runs-on: ubuntu-latest
+    # Playwright 1.58.2 browser dependencies require a supported runner OS.
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
