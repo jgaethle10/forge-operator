@@ -8,6 +8,7 @@ on:
     paths:
       - "systemia/organism/portfolio-sentinel**"
       - "systemia/organism/one-body-advancement**"
+      - "systemia/organism/one-body-peer-rejoin**"
       - "systemia/organism/estate-convergence.mjs"
       - "systemia/saban/estate-inventory.snapshot.json"
       - "systemia/saban/estate-dispositions.json"
@@ -38,6 +39,7 @@ on:
     paths:
       - "systemia/organism/portfolio-sentinel**"
       - "systemia/organism/one-body-advancement**"
+      - "systemia/organism/one-body-peer-rejoin**"
       - "systemia/organism/estate-convergence.mjs"
       - "systemia/saban/estate-inventory.snapshot.json"
       - "systemia/saban/estate-dispositions.json"
