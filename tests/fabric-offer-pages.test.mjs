@@ -329,3 +329,14 @@ test('all FindMyPart native checkout aliases hold until owned scope binding is p
     assert.equal(calls.length,0);
   }finally{await runtime.close()}
 });
+
+
+test('FindMyPart offer pages direct customers to free scope inquiry even with transport configured',()=>{
+ for(const [id,price] of [['findmypart-paid-hunt-v1','$19'],['payment-offer-part-deep','$49'],['payment-offer-part-rescue','$99']]){
+  const page=renderOfferPage({public_id:id,name:'FindMyPart',pricing:price+' one-time',entry_paid_offer:{name:'Part research',price}},{checkoutConfigured:true});
+  assert.ok(page,id);
+  assert.match(page,/href="\/findmypart\/">Describe your missing part/);
+  assert.match(page,/Online checkout remains on hold/);
+  assert.doesNotMatch(page,/Continue to checkout|action="\/api\/offers\/[^"]+\/checkout"/);
+ }
+});
