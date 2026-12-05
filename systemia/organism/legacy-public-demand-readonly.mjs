@@ -93,15 +93,24 @@ export function auditLegacyPublicDemand({root,inbox}={}){
  const stats={
   schema,status:'REVIEW_REQUIRED',
   inbox_capture_entries:manifest.captures.length,
-  planned_jobs:0,pending_jobs:0,recorded_receipts:0,
-  held_receipts:0,human_review_receipts:0,other_receipts:0,
+  planned_jobs:0,pending_jobs:0,receipt_files_present:0,
+  recorded_receipts:0,held_receipts:0,human_review_receipts:0,
+  other_receipts:0,
+  // Historical runner keeps receipts when the inbox changes and only checks
+  // whether the same stable job key exists. A previous inbox SHA is a
+  // lineage gap, NOT independently proven file tampering/corruption.
+  historical_inbox_lineage_unverified_receipts:0,
+  historical_manifest_fingerprints_observed:0,
+  historical_held_receipts_unverified:0,
+  historical_human_review_receipts_unverified:0,
+  historical_other_receipts_unverified:0,
   invalid_receipt_bindings:0,source_refresh_receipt_count:0,
   owner_review_required:true,legacy_service_retirement_authorized:false,
   source_refresh_authority_verified:false,private_content_disclosed:false,
   private_files_modified:false,network_performed:false,
   outreach_authorized:false,real_revenue_verified:false
  };
- const inboxHash=sha(raw),jobs=new Set();
+ const inboxHash=sha(raw),jobs=new Set(),historicalHashes=new Set();
  for(const c of manifest.captures){
   if(!HEX.test(c?.key||'')||!HEX.test(c?.sha256||'')||
      !Array.isArray(c.indices)||!c.indices.length||c.indices.length>20||
@@ -125,14 +134,28 @@ export function auditLegacyPublicDemand({root,inbox}={}){
    stats.planned_jobs++;
    const receipt=path.join(dir,'document-cycle-receipts',key+'.json');
    if(!fs.existsSync(receipt)){stats.pending_jobs++;continue;}
+   stats.receipt_files_present++;
    const r=parse(readBounded(receipt));
-   // The old runner treats a file with this key as completed. Preserve that
-   // fact, but never count it as trustworthy if its lineage is unresolved.
+   // Stable job identity and owner-offline safety flags must match. The
+   // historical runner only checks file existence for this stable key;
+   // its per-receipt inbox SHA is pinned to the inbox at time of that run.
    if(r?.schema!=='evercraft.public-demand.document-cycle-receipt.v1'||
       r.document_key!==key||r.source_url!==job.url||
-      r.parent_receipt_sha256!==c.sha256||r.inbox_sha256!==inboxHash||
-      !validFlags(r)){
+      r.parent_receipt_sha256!==c.sha256||
+      !HEX.test(r.inbox_sha256||'')||!validFlags(r)){
     stats.invalid_receipt_bindings++;
+    continue;
+   }
+   if(r.inbox_sha256!==inboxHash){
+    // The original manifest bytes are not retained or validated here.
+    // Treat this as unverified historical binding, NOT certified history.
+    stats.historical_inbox_lineage_unverified_receipts++;
+    historicalHashes.add(r.inbox_sha256);
+    const kind=classify(r);
+    if(kind==='held_receipts')stats.historical_held_receipts_unverified++;
+    else if(kind==='human_review_receipts')
+      stats.historical_human_review_receipts_unverified++;
+    else stats.historical_other_receipts_unverified++;
     continue;
    }
    stats.recorded_receipts++;
@@ -150,7 +173,10 @@ export function auditLegacyPublicDemand({root,inbox}={}){
    }
   }
  }
+ stats.historical_manifest_fingerprints_observed=historicalHashes.size;
  stats.status=stats.invalid_receipt_bindings?'HOLD_INVALID_RECEIPT_PROVENANCE':
+  stats.historical_inbox_lineage_unverified_receipts?
+   'HOLD_HISTORICAL_INBOX_LINEAGE_UNVERIFIED':
   stats.pending_jobs?'HOLD_PENDING_RESEARCH_JOBS':
   stats.held_receipts?'HOLD_UNRESOLVED_DOCUMENT_HOLDS':
   'HOLD_OWNER_MIGRATION_DECISION';
