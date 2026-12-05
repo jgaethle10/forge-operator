@@ -55,6 +55,8 @@ export function discoverySources(w){
  return [
   {key:'crossref',url:cross.href,parse:b=>crossrefRows(JSON.parse(b),w)},
   {key:'nasa_earth_observatory',url:'https://science.nasa.gov/feed/earth-observatory/image-of-the-day',parse:b=>rssRows(b,w,'science.nasa.gov')},
+  // Published by NASA's Earth Observatory RSS directory; payload qualification remains runtime evidence.
+  {key:'nasa_natural_events',url:'https://science.nasa.gov/feed/earth-observatory/natural-events',parse:b=>rssRows(b,w,'science.nasa.gov')},
   {key:'noaa_research',url:'https://www.noaa.gov/taxonomy/term/55/feed',parse:b=>rssRows(b,w,'www.noaa.gov')}
  ];
 }
@@ -99,7 +101,11 @@ export async function runFridayAtmosphere({enabled=false,githubActions=false,com
    try{
     const body=await boundedRead(fetchImpl,source.url),rows=source.parse(body);
     receipts.push({key:source.key,url:source.url,retrieved_at:at,body_sha256:sha(body),status:'read',eligible_count:rows.length});
-    for(const row of rows)if(!unique.has(row.key))unique.set(row.key,{...row,discovery_source:source.key,source_content_reviewed:false,story_angle:null,key_findings:null,observations:null,models:null,uncertainty:null});
+    for(const row of rows){
+     const prior=unique.get(row.key);
+     if(prior){if(!prior.discovery_sources.includes(source.key))prior.discovery_sources.push(source.key);continue;}
+     unique.set(row.key,{...row,discovery_source:source.key,discovery_sources:[source.key],source_content_reviewed:false,story_angle:null,key_findings:null,observations:null,models:null,uncertainty:null});
+    }
    }catch{receipts.push({key:source.key,url:source.url,status:'held_source_failure'});}
   }
   if(!receipts.some(r=>r.status==='read')){write(attemptFile,{at,attempt,status:'all_sources_held',receipts});return {status:'all_sources_held',edition:w.edition,publication_authorized:false}}
