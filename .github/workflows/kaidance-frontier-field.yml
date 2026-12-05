@@ -24,6 +24,8 @@ on:
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
       - 'systemia/organism/lightforge-development-intake.mjs'
       - 'tests/lightforge-development-intake.test.mjs'
+      - 'systemia/organism/lightforge-private-source-readback.mjs'
+      - 'tests/lightforge-private-source-readback.test.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
       - 'docs/operations/medical-discovery-nextgen-v10.md'
       - 'systemia/events/event-opportunity-*.mjs'
@@ -122,6 +124,8 @@ on:
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
       - 'systemia/organism/lightforge-development-intake.mjs'
       - 'tests/lightforge-development-intake.test.mjs'
+      - 'systemia/organism/lightforge-private-source-readback.mjs'
+      - 'tests/lightforge-private-source-readback.test.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
       - 'docs/operations/medical-discovery-nextgen-v10.md'
       - 'systemia/events/event-opportunity-*.mjs'
@@ -291,7 +295,7 @@ jobs:
         run: node --test tests/kaidance-global-opportunity-scout.test.mjs
 
       - name: Verify unpublished LightForge source gating
-        run: node --test tests/lightforge-development-intake.test.mjs
+        run: node --test tests/lightforge-development-intake.test.mjs tests/lightforge-private-source-readback.test.mjs
 
       - name: Validate KAIDANCE company heartbeat safety and truthful progress
         run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-owned-company-admission.test.mjs tests/kaidance-rd-continuity.test.mjs tests/kaidance-earth-pulse-source.test.mjs tests/earth-pulse-photo-observation.test.mjs tests/earth-pulse-repeat-review.test.mjs tests/earth-pulse-waterway-context.test.mjs tests/kaidance-gems-research-continuity.test.mjs
