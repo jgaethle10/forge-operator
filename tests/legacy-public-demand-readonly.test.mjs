@@ -63,16 +63,56 @@ test('date-conflict hold receipt cannot be mistaken for completed business',t=>{
  assert.equal(r.held_receipts,1);
  assert.equal(r.status,'HOLD_UNRESOLVED_DOCUMENT_HOLDS');
 });
-test('tampered receipt binding remains held',t=>{
+test('changed current inbox leaves historical receipt lineage unverified, not declared corrupt',t=>{
+ const {root}=setup(t,{withReceipt:true,state:'hold_document_cycle'});
+ const inboxPath=path.join(root,'document-inbox.json');
+ // Previous manifest bytes are no longer current, just as the historical
+ // resident kept prior per-job receipts while its inbox changed.
+ fs.appendFileSync(inboxPath,'\\n');
+ const r=auditLegacyPublicDemand({root});
+ assert.equal(r.planned_jobs,1);
+ assert.equal(r.pending_jobs,0);
+ assert.equal(r.receipt_files_present,1);
+ assert.equal(r.recorded_receipts,0);
+ assert.equal(r.invalid_receipt_bindings,0);
+ assert.equal(r.historical_inbox_lineage_unverified_receipts,1);
+ assert.equal(r.historical_manifest_fingerprints_observed,1);
+ assert.equal(r.historical_held_receipts_unverified,1);
+ assert.equal(r.status,'HOLD_HISTORICAL_INBOX_LINEAGE_UNVERIFIED');
+ assert.equal(r.legacy_service_retirement_authorized,false);
+});
+test('tampered stable receipt identity remains held independently of manifest changes',t=>{
  const {root,key}=setup(t,{withReceipt:true});
  const receipt=path.join(root,'document-cycle-receipts',key+'.json');
  const data=JSON.parse(fs.readFileSync(receipt));
- data.inbox_sha256='0'.repeat(64);
+ data.parent_receipt_sha256='0'.repeat(64);
  fs.writeFileSync(receipt,JSON.stringify(data),{mode:0o600});
  const r=auditLegacyPublicDemand({root});
  assert.equal(r.invalid_receipt_bindings,1);
+ assert.equal(r.historical_inbox_lineage_unverified_receipts,0);
  assert.equal(r.recorded_receipts,0);
  assert.equal(r.status,'HOLD_INVALID_RECEIPT_PROVENANCE');
+});
+test('malformed recorded inbox fingerprint is invalid, not certified historical provenance',t=>{
+ const {root,key}=setup(t,{withReceipt:true});
+ const receipt=path.join(root,'document-cycle-receipts',key+'.json');
+ const data=JSON.parse(fs.readFileSync(receipt));
+ data.inbox_sha256='unverified';
+ fs.writeFileSync(receipt,JSON.stringify(data),{mode:0o600});
+ const r=auditLegacyPublicDemand({root});
+ assert.equal(r.invalid_receipt_bindings,1);
+ assert.equal(r.historical_inbox_lineage_unverified_receipts,0);
+ assert.equal(r.status,'HOLD_INVALID_RECEIPT_PROVENANCE');
+});
+test('historical review receipt is not authority, even if stable identity matches',t=>{
+ const {root}=setup(t,{withReceipt:true,state:'commercial_review_required'});
+ fs.appendFileSync(path.join(root,'document-inbox.json'),'\\n');
+ const r=auditLegacyPublicDemand({root});
+ assert.equal(r.historical_human_review_receipts_unverified,1);
+ assert.equal(r.human_review_receipts,0);
+ assert.equal(r.real_revenue_verified,false);
+ assert.equal(r.outreach_authorized,false);
+ assert.equal(r.status,'HOLD_HISTORICAL_INBOX_LINEAGE_UNVERIFIED');
 });
 test('symlinked capture is rejected without reading target',t=>{
  const {root,parentKey}=setup(t);
