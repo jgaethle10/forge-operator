@@ -58,6 +58,7 @@
       "cadence_seconds": 300,
       "products": [
         "opportunity-fabric",
+        "skyops-parking",
         "systemia-portfolio-sentinel",
         "payflow",
         "systemia-website-audit"

@@ -1,0 +1,45 @@
+{
+  "schema": "evercraft.skyops.prospect-source-registry.v1",
+  "observed_at": "2026-11-30T08:00:00.000Z",
+  "mission_key": "skyops-owned-rebuild-and-buyer-discovery-v1",
+  "source_scope": "public_operator_websites_only",
+  "outreach_authorized": false,
+  "prospects": [
+    {
+      "name": "Ajax Parking R Us",
+      "source_url": "https://ajaxparkingrus.com/",
+      "observed_signals": [
+        "email_reservations",
+        "phone_return_pickup"
+      ],
+      "evidence_excerpt": "The public site directs customers to email their name, check-in date and time, and phone number for a reservation, then call after returning for shuttle pickup."
+    },
+    {
+      "name": "Spotted Road Parking Express",
+      "source_url": "https://spottedroadparking.com/index.html",
+      "observed_signals": [
+        "phone_return_pickup",
+        "valet_operations",
+        "hotel_shuttle"
+      ],
+      "evidence_excerpt": "The public site describes a small family-owned facility with self-park, valet, airport and hotel shuttle service, and asks returning customers to call for pickup."
+    },
+    {
+      "name": "RDM Parking and RDM Shuttle",
+      "source_url": "https://www.redmondairportshuttle.com/",
+      "observed_signals": [
+        "multi_location"
+      ],
+      "evidence_excerpt": "The public site presents RDM Parking and multiple shuttle or taxi service lines under one cooperative and states that service is advance-booking only."
+    },
+    {
+      "name": "AirPark Portland",
+      "source_url": "https://www.theparkingspot.com/locations/portland",
+      "observed_signals": [
+        "marketplace_dependency",
+        "hotel_shuttle"
+      ],
+      "evidence_excerpt": "The Parking Spot identifies AirPark Portland as an independently operated partner facility and provides marketplace reservation access plus continuous airport shuttle service."
+    }
+  ]
+}

@@ -1,0 +1,50 @@
+{
+  "schema": "evercraft.kaidance.skyops-development.v1",
+  "mission_key": "skyops-owned-rebuild-and-buyer-discovery-v1",
+  "product_key": "skyops-parking",
+  "lane_key": "revenue",
+  "heartbeat_seconds": 300,
+  "systemia_review_required": true,
+  "source_authority": "github_canonical",
+  "source_files": [
+    "registry/skyops-prospect-evidence.v1.json",
+    "systemia/skyops/auth.mjs",
+    "systemia/skyops/domain.mjs",
+    "systemia/skyops/edge-runtime.mjs",
+    "systemia/skyops/http-service.mjs",
+    "systemia/skyops/rate-limit-store.mjs",
+    "systemia/skyops/security.mjs",
+    "systemia/skyops/store.mjs",
+    "systemia/skyops/buyer-discovery.mjs",
+    "systemia/skyops/README.md"
+  ],
+  "proof_tests": [
+    "tests/skyops-owned-core.test.mjs",
+    "tests/skyops-store.test.mjs",
+    "tests/skyops-auth.test.mjs",
+    "tests/skyops-http-service.test.mjs",
+    "tests/skyops-edge-runtime.test.mjs",
+    "tests/skyops-rate-limit-store.test.mjs",
+    "tests/skyops-security.test.mjs",
+    "tests/skyops-contention.test.mjs"
+  ],
+  "policy": {
+    "new_scheduler_authorized": false,
+    "automatic_outreach_authorized": false,
+    "automatic_production_mutation_authorized": false,
+    "payment_capture_authorized": false,
+    "customer_data_import_authorized": false,
+    "legacy_base44_runtime_authoritative": false,
+    "legacy_base44_reference_allowed": true
+  },
+  "gates": {
+    "G0": "owned_domain_contract_and_source_tests",
+    "G1": "durable_tenant_scoped_persistence_and_migrations",
+    "G2": "authenticated_owner_manager_employee_access_matrix",
+    "G3": "public_booking_capacity_lock_and_server_pricing",
+    "G4": "stripe_checkout_verified_webhooks_refunds_and_receipts",
+    "G5": "twilio_consent_delivery_opt_out_and_failure_handling",
+    "G6": "two_consecutive_phone_based_end_to_end_acceptance_runs",
+    "G7": "first_operator_pilot_contract_and_controlled_cutover"
+  }
+}
