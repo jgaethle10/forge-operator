@@ -257,3 +257,13 @@ test('old inbox permits up to 20 distinct document indices in bounded captures',
  assert.equal(report.planned_jobs,4);
  assert.equal(report.pending_jobs,4);
 });
+
+test('verified install symlink alias may name same installed systemd entrypoint',()=>{
+ const sample=ownerProcessFixture();
+ sample.verifiedInstallAlias='/home/coach/.local/share/evercraft/forge-operator';
+ sample.expectedInstall='/mnt/verified-worktree/forge-operator';
+ assert.equal(verifyOwnerServiceIdentity(sample),true);
+ sample.processArgv=['/usr/bin/node','/other/unsafe/entry.mjs',
+  sample.verifiedInstallAlias+'/systemia/compute/local-organism.mjs'];
+ assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_PROCESS_ENTRYPOINT_UNVERIFIED/);
+});
