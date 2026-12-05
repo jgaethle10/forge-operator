@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Evercraft Academy | Explorer</title>
+<style>
+:root{color-scheme:dark;--bg:#10151b;--ink:#edf2f7;--muted:#c5d2dc;--accent:#baf16c}*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 system-ui,sans-serif}main{max-width:620px;margin:auto;padding:24px 16px 42px}h1{font-size:clamp(34px,9vw,52px);line-height:1.06;margin:10px 0}h2{font-size:27px;line-height:1.2}p{margin:8px 0 16px}.eyebrow{color:var(--accent);font-size:13px;font-weight:800;letter-spacing:.15em;text-transform:uppercase}.panel{background:#1a222c;border:1px solid #435365;border-radius:18px;padding:18px;margin-top:20px}button{font:inherit;text-align:left;display:block;width:100%;min-height:54px;padding:13px;border:1px solid #718295;border-radius:12px;background:#263545;color:var(--ink);margin:10px 0;cursor:pointer;overflow-wrap:anywhere}button.primary{background:var(--accent);color:#17230c;font-weight:750;text-align:center}button:disabled{opacity:.65;cursor:default}button:focus-visible,a:focus-visible{outline:3px solid var(--accent);outline-offset:3px}a{color:#c0e9ff}progress{width:100%;height:15px;accent-color:var(--accent)}.muted{color:var(--muted);font-size:14px}#feedback{min-height:1.6em} [hidden]{display:none!important}
+</style></head><body><main><div class="eyebrow">Evercraft Academy / Explorer</div><h1>Think. Try. Discover.</h1><p>Five mini missions for curious minds. Every retry is a chance to learn.</p><p class="muted">Fictional, on-screen practice only. No account, personal information, real-world experiments, work assignments, purchases or uploads. Progress resets when you close or refresh this page.</p>
+<section class="panel" aria-labelledby="title"><p id="progress-label"></p><progress id="progress" value="0" max="5" aria-label="Challenges completed"></progress><h2 id="title" tabindex="-1"></h2><p id="story"></p><p id="prompt"></p><div id="choices"></div><p id="feedback" role="status" aria-live="polite"></p><button class="primary" id="next" hidden>Next mission</button><button id="restart" hidden>Play again</button></section><p class="muted">Explore at your own pace. No leaderboard or performance ranking.</p></main>
+<script id="explorer-data" type="application/json">[{"title":"Flight lab","story":"A virtual airplane needs to travel farther. Test A changes the wing shape and the aircraft weight at the same time. Test B changes just the wing shape.","prompt":"Which test helps you learn what the wing shape changes?","choices":["Test A: change two things","Test B: change one thing","Neither: guess the result"],"answer":1,"explanation":"Changing one variable at a time makes it easier to understand what caused the result."},{"title":"Bridge builder","story":"A virtual bridge has two designs. Design A carries 10 blocks. Design B carries 15 blocks in the same simulated test.","prompt":"What does the evidence support?","choices":["B carried more blocks in this test","B is safe for real trucks","A will never work"],"answer":0,"explanation":"You can describe the simulated result without claiming that a real bridge is safe."},{"title":"AI detective","story":"An AI says a planet has three moons. The supplied observation log shows two moons and says the count may be incomplete.","prompt":"What should you conclude?","choices":["The AI must be right","The log proves there are exactly two","Two were observed; the total is uncertain"],"answer":2,"explanation":"AI answers and observations are different kinds of evidence. Check uncertainty instead of inventing certainty."},{"title":"Resourceful robot","story":"A virtual robot cannot reach a marked square. You have a map, three movement blocks, and a retry button.","prompt":"What is a resourceful first step?","choices":["Buy more blocks immediately","Inspect the map and try a new route","Claim the robot already arrived"],"answer":1,"explanation":"Start with the tools you already have. Try, observe, and improve."},{"title":"Digital safety","story":"A fictional game message offers a free upgrade if you enter a password.","prompt":"What is the safest response?","choices":["Enter the password","Share a friend's password instead","Do not share it; ask a trusted adult"],"answer":2,"explanation":"Passwords stay private. A trusted adult can help you check suspicious requests."}]</script>
+<script>
+"use strict";
+const questions=JSON.parse(document.getElementById("explorer-data").textContent);
+const $=id=>document.getElementById(id);
+let index=0, solved=false;
+function show(focus=false){
+  const q=questions[index];solved=false;
+  $("progress-label").textContent="Mission "+(index+1)+" of "+questions.length;
+  $("progress").value=index;$("title").textContent=q.title;$("story").textContent=q.story;$("prompt").textContent=q.prompt;
+  $("feedback").textContent="";$("next").hidden=true;$("restart").hidden=true;
+  $("choices").replaceChildren(...q.choices.map((label,i)=>{const button=document.createElement("button");button.type="button";button.textContent=label;button.addEventListener("click",()=>answer(i,button));return button;}));
+  if(focus)$("title").focus();
+}
+function answer(i,button){
+  if(solved)return;
+  const q=questions[index];
+  if(i!==q.answer){$("feedback").textContent="Try again. "+q.explanation;return;}
+  solved=true;$("feedback").textContent="You got it! "+q.explanation;$("progress").value=index+1;
+  Array.from($("choices").children).forEach(b=>b.disabled=true);
+  $("next").textContent=index===questions.length-1?"Finish exploration":"Next mission";$("next").hidden=false;$("next").focus();
+}
+$("next").addEventListener("click",()=>{if(!solved)return;if(index<questions.length-1){index++;show(true);return;}$("title").textContent="Explorer journey complete!";$("story").textContent="You practiced evidence, experiments, resourcefulness and digital safety.";$("prompt").textContent="";$("choices").replaceChildren();$("feedback").textContent="Keep asking good questions.";$("progress-label").textContent=questions.length+" of "+questions.length+" missions completed";$("next").hidden=true;$("restart").hidden=false;$("title").focus();});
+$("restart").addEventListener("click",()=>{index=0;show(true)});
+show();
+</script></body></html>
