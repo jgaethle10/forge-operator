@@ -1,0 +1,32 @@
+name: AliEV first-sale legal and payment readiness
+
+on:
+  pull_request:
+    paths:
+      - 'systemia/organism/aliev-first-sale-readiness.mjs'
+      - 'tests/aliev-first-sale-readiness.test.mjs'
+      - 'docs/revenue/aliev-first-paid-pilot-release-gate-20261202.md'
+      - 'governance/aliev-current-commercial-direction.v1.json'
+      - 'public/.well-known/evercraft-machine-catalog.json'
+      - 'public/.well-known/evercraft-payments-buyer-doors.json'
+      - 'public/.well-known/evercraft-fabric-human-buyer-handoffs.json'
+      - '.github/workflows/aliev-first-sale-readiness.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  read-only-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify fail-closed AliEV legal and payment semantics
+        run: node --test tests/aliev-first-sale-readiness.test.mjs
+      - name: Verify read-only authority diagnostic
+        run: |
+          node systemia/organism/aliev-first-sale-readiness.mjs > "$RUNNER_TEMP/aliev-readiness.json"
+          node -e "const f=require('fs');const p=JSON.parse(f.readFileSync(process.env.RUNNER_TEMP+'/aliev-readiness.json','utf8'));if(p.commercial_sales_permitted!==true||p.legal_hold_active!==false||p.checkout_link_ready!==false||p.live_links_created!==0||p.payment_settled!==false)process.exit(1)"

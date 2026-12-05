@@ -38,8 +38,8 @@
     }
   ],
   "exclusions": {
-    "rivet-site-underwriting-v1": "Protected commercial and legal hold. Never auto-route RIVET to another offer.",
-    "aliev-site-opportunity-snapshot-v1": "Protected commercial and legal hold.",
+    "rivet-site-underwriting-v1": "No exact verified RIVET checkout in this historical snapshot. Preserve product separation; never substitute an AliEV offer for a RIVET buyer request. Not a legal-hold assertion.",
+    "aliev-site-opportunity-snapshot-v1": "No exact verified AliEV hosted $250 Stripe buyer-handoff URL in this historical October snapshot. Founder confirmed no legal hold on December 5, 2026. Not a prohibition on new AliEV sales.",
     "ibmi-rescue-v1": "Public capability primary IBM i Estate X-Ray is not the same scoped offer as the 7.4 Upgrade X-Ray buyer door; no automatic interchange.",
     "legacy-rescue-lab-v1": "Source listing advertises a $299 Rescue Scan, not the separate $250 Legacy Software X-Ray buyer offer.",
     "faie-signal-brief-v1": "No exact $250 authorized hosted buyer offer in the 13-offer directory.",
@@ -48,5 +48,12 @@
   "source_status": "explicit_crosswalk_for_read_only_directory_only",
   "checkout_created": false,
   "paid_verified": false,
-  "fulfillment_proven": false
+  "fulfillment_proven": false,
+  "founder_correction": {
+    "date": "2026-12-05",
+    "statement": "No current AliEV legal hold",
+    "operational_policy": "AliEV commercial sales may proceed; current hosted buyer checkout and fulfillment remain independently verifiable.",
+    "current_source": "governance/aliev-current-commercial-direction.v1.json",
+    "historical_snapshot_preserved": true
+  }
 }

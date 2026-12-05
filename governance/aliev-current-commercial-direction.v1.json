@@ -1,0 +1,19 @@
+{
+  "schema": "evercraft.aliev.commercial-direction.v1",
+  "recorded_at": "2026-12-05",
+  "source": "Direct founder clarification in Evercraft owner conversation",
+  "founder_direction": "no_aliev_legal_hold",
+  "commercial_sales_may_proceed": true,
+  "historical_exclusion_status": "superseded",
+  "operational_rules": {
+    "preserve_historical_records": true,
+    "do_not_invent_customer_payments": true,
+    "do_not_auto_create_payment_link_without_owner_approved_tax_terms": true,
+    "use_existing_systemia_forge_product_and_price": true,
+    "avoid_duplicate_outreach": true,
+    "require_provenance_for_external_public_and_licensed_data": true,
+    "do_not_auto_route_distinct_rivet_reports_to_aliev": true,
+    "use_existing_systemia_and_kaidance": true
+  },
+  "note": "Founder states there is no legal hold. Treat older October 2026 legal-hold messages as outdated for AliEV. This is a commercial policy correction, not an assertion that every third-party dataset is licensed or that checkout/fulfillment has been verified."
+}
