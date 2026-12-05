@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs/promises';
+import {constants as FS} from 'node:fs';
 import path from 'node:path';
 import { buildFindMyPartIntake } from '../mcp/findmypart-intake.mjs';
 
@@ -17,6 +18,28 @@ const equal=(a,b)=>{
   return left.length===right.length&&timingSafeEqual(left,right);
 };
 const keyOf=(value)=>createHash('sha256').update(value).digest('hex');
+const owner=(stat)=>typeof process.getuid!=='function'||stat.uid===process.getuid();
+async function privateDirectory(folder){
+  const stat=await fs.lstat(folder);
+  if(!stat.isDirectory()||stat.isSymbolicLink()||!owner(stat)||(stat.mode&0o777)!==0o700)
+    throw fail('private_storage_directory_permissions_invalid');
+}
+async function readPrivate(file,limit){
+  const handle=await fs.open(file,FS.O_RDONLY|FS.O_NOFOLLOW|FS.O_NONBLOCK);
+  try{
+    const stat=await handle.stat();
+    if(!stat.isFile()||!owner(stat)||stat.nlink!==1||(stat.mode&0o777)!==0o600||stat.size<1||stat.size>limit)
+      throw fail('intake_record_integrity_failed');
+    const bytes=Buffer.alloc(stat.size+1);
+    const {bytesRead}=await handle.read(bytes,0,bytes.length,0);
+    if(bytesRead!==stat.size)throw fail('intake_record_integrity_failed');
+    return bytes.subarray(0,bytesRead).toString('utf8');
+  }finally{await handle.close()}
+}
+async function syncDirectory(folder){
+  const handle=await fs.open(folder,FS.O_RDONLY|FS.O_DIRECTORY|FS.O_NOFOLLOW);
+  try{await handle.sync()}finally{await handle.close()}
+}
 const protectedRecord=(record,key)=>{
   const nonce=randomBytes(12);
   const cipher=createCipheriv('aes-256-gcm',key,nonce);
@@ -48,26 +71,43 @@ export async function createFindMyPartPrivateIntakeLedger({
   if(!Number.isSafeInteger(ttlMs)||ttlMs<60_000||ttlMs>30*86400_000)throw fail('private_storage_ttl_out_of_range');
   await fs.mkdir(stateDir,{recursive:true,mode:0o700});
   const root=await fs.realpath(stateDir);
-  const rootStat=await fs.stat(root);
-  if(!rootStat.isDirectory()||(rootStat.mode&0o077)!==0)
-    throw fail('private_storage_directory_permissions_invalid');
+  if(root!==path.resolve(stateDir))throw fail('private_storage_directory_permissions_invalid');
+  await privateDirectory(root);
+  function clock(){
+    const t=now();
+    if(!Number.isSafeInteger(t)||t<0||!Number.isSafeInteger(t+ttlMs))
+      throw fail('findmypart_clock_invalid');
+    return t;
+  }
+  function validateLifetime(record,t){
+    if(!Number.isSafeInteger(record.created_at)||!Number.isSafeInteger(record.expires_at)||
+       record.created_at<0||record.created_at>t||record.expires_at<=record.created_at||
+       record.expires_at-record.created_at>30*86400_000)
+      throw fail('findmypart_clock_invalid');
+  }
   const target=(orderKey)=>path.join(root,keyOf(orderKey));
   async function read(orderKey){
     const folder=target(orderKey);
     try{
       // A completed ready marker is required; partial/crashed files are never purchase authority.
-      await fs.access(path.join(folder,'ready'));
-      const text=await fs.readFile(path.join(folder,'intake.enc'),'utf8');
+      await privateDirectory(root);
+      await privateDirectory(folder);
+      const marker=await readPrivate(path.join(folder,'ready'),1);
+      if(marker!=='1')throw fail('intake_record_integrity_failed');
+      const text=await readPrivate(path.join(folder,'intake.enc'),64*1024);
       const record=unprotect(text,secret);
-      if(record.order_key!==orderKey)throw fail('intake_record_integrity_failed');
+      if(record.schema!=='evercraft.findmypart.private-admission.v1'||record.order_key!==orderKey||
+         record.payment_state!=='not_created'||record.fulfillment_release!==false)
+        throw fail('intake_record_integrity_failed');
       return record;
     }catch(e){
       if(e?.code==='ENOENT')throw fail('intake_not_persisted');
+      if(e?.code==='ELOOP')throw fail('intake_record_integrity_failed');
       throw e;
     }
   }
   function offer(slug,offer_key){
-    const found=PRICES[slug];
+    const found=Object.hasOwn(PRICES,slug)?PRICES[slug]:null;
     if(!found||found[0]!==offer_key)throw fail('findmypart_offer_mismatch');
     return found;
   }
@@ -82,13 +122,15 @@ export async function createFindMyPartPrivateIntakeLedger({
     const normalize=buildFindMyPartIntake({...raw,scope_confirmed:raw.customer_scope_confirmed===true},{slug,customerEmail:customer_email});
     if(!normalize.ok||!equal(normalize.intake_digest,payload.intake_digest)||JSON.stringify(normalize.intake)!==JSON.stringify(raw))
       throw fail('findmypart_scope_invalid_or_changed');
+    const t=clock();
+    await privateDirectory(root);
     const newRecord={
       schema:'evercraft.findmypart.private-admission.v1',order_key,customer_email,
       offer_slug:slug,offer_key,amount_cents,currency:'usd',
       intake_digest:normalize.intake_digest,
       intake_ref:'fmp-intake-'+randomBytes(18).toString('hex'),
       intake:normalize.intake,
-      created_at:Number(now()),expires_at:Number(now())+ttlMs,
+      created_at:t,expires_at:t+ttlMs,
       payment_state:'not_created',fulfillment_release:false,
     };
     const folder=target(order_key);
@@ -97,8 +139,9 @@ export async function createFindMyPartPrivateIntakeLedger({
     }catch(e){
       if(e?.code!=='EEXIST')throw e;
       const old=await read(order_key);
+      validateLifetime(old,t);
       if(!equal(old.customer_email,customer_email)||old.offer_key!==offer_key||
-         old.offer_slug!==slug||!equal(old.intake_digest,normalize.intake_digest)||old.expires_at<=Number(now()))
+         old.offer_slug!==slug||!equal(old.intake_digest,normalize.intake_digest)||old.expires_at<=t)
         throw fail('findmypart_order_scope_conflict');
       return {
         ok:true,schema:'raven.findmypart-context-preflight.v1',
@@ -109,9 +152,13 @@ export async function createFindMyPartPrivateIntakeLedger({
     try{await handle.writeFile(protectedRecord(newRecord,secret));await handle.sync()}finally{await handle.close()}
     const ready=await fs.open(path.join(folder,'ready'),'wx',0o600);
     try{await ready.writeFile('1');await ready.sync()}finally{await ready.close()}
+    await syncDirectory(folder);
+    await syncDirectory(root);
+    const persisted=await read(order_key);
+    if(!equal(persisted.intake_ref,newRecord.intake_ref)||!equal(persisted.intake_digest,newRecord.intake_digest))throw fail('intake_record_integrity_failed');
     return {
       ok:true,schema:'raven.findmypart-context-preflight.v1',
-      checkout_created:false,intake_persisted:true,intake_ref:newRecord.intake_ref,intake_digest:newRecord.intake_digest,
+      checkout_created:false,intake_persisted:true,intake_ref:persisted.intake_ref,intake_digest:persisted.intake_digest,
     };
   }
   async function authorizeCheckout(payload={}){
@@ -121,10 +168,12 @@ export async function createFindMyPartPrivateIntakeLedger({
     const customer_email=String(payload.customer_email||'').trim().toLowerCase();
     const offer_key=String(payload.offer_key||'');
     const [expectedKey,expectedAmount]=offer(record.offer_slug,record.offer_key);
-    if(record.expires_at<=Number(now()))throw fail('findmypart_intake_expired');
+    const t=clock();
+    validateLifetime(record,t);
+    if(record.expires_at<=t)throw fail('findmypart_intake_expired');
     if(!equal(record.customer_email,customer_email)||offer_key!==expectedKey||
        !equal(record.intake_digest,payload.intake_digest)||!equal(record.intake_ref,payload.intake_ref)||
-       Number(payload.amount_cents)!==expectedAmount||String(payload.currency||'').toLowerCase()!=='usd')
+       payload.amount_cents!==expectedAmount||payload.currency!=='usd')
       throw fail('findmypart_checkout_scope_mismatch');
     return {ok:true,context_persisted:true,intake_ref:record.intake_ref,
       intake_digest:record.intake_digest,offer_key:record.offer_key,
