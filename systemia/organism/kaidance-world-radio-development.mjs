@@ -6,6 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomBytes} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
+import {inspectPinnedRadioHead,validateCachedRadioReview}
+ from './kaidance-world-radio-source-review.mjs';
 
 const ROOT=fileURLToPath(new URL('../../',import.meta.url));
 const REPO='jgaethle10/forge-operator',PR=1846,BRANCH='feat/worlds-live-radio-20261103';
@@ -121,7 +123,8 @@ function privateJson(file,datum){
  }finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}
 }
 export async function runWorldRadioDevelopment({
- root=ROOT,outDir,now=new Date(),token=process.env.GITHUB_TOKEN||'',fetcher=fetch
+ root=ROOT,outDir,now=new Date(),token=process.env.GITHUB_TOKEN||'',fetcher=fetch,
+ reviewSource=false,sourceReviewer=inspectPinnedRadioHead
 }={}){
  if(typeof outDir!=='string'||!outDir.trim())throw Error('world_radio_output_required');
  const out=path.resolve(outDir),source=path.resolve(root);
@@ -151,13 +154,69 @@ export async function runWorldRadioDevelopment({
   }catch{pr=null;workflows=null;}
  }
  const {report,state}=planWorldRadioDevelopment({config,pr,workflows,previous,now});
+ // This runs ONLY on the same established company clock. No arbitrary source
+ // or URL, branch writes or Saban capacity grants. Review exact head once,
+ // then reuse its hash-checked private receipt until the PR head changes.
+ let review=null,reusedReview=false;
+ if(reviewSource&&report.phase==='ci_green_development_queued'){
+  const receiptFile=path.join(out,'source-review.json');
+  try{
+   if(fs.existsSync(receiptFile)){
+    const st=fs.lstatSync(receiptFile);
+    if(!st.isFile()||st.isSymbolicLink()||(st.mode&0o077)!==0||st.size>32768)
+     throw Error('radio_source_review_previous_receipt_untrusted');
+    const prior=JSON.parse(fs.readFileSync(receiptFile,'utf8'));
+    if(validateCachedRadioReview(prior,report.head_sha)){
+     review=prior;reusedReview=true;
+    }
+   }
+   if(!review){
+    review=await sourceReviewer({head_sha:report.head_sha,token,fetcher,now});
+    if(!validateCachedRadioReview(review,report.head_sha))
+     throw Error('radio_source_review_receipt_unverified');
+    privateJson(receiptFile,review);
+   }
+  }catch(error){
+   review={schema:'evercraft.kaidance.world-radio.source-review.v1',
+    head_sha:report.head_sha,status:'source_read_or_integrity_hold',
+    reason:'fixed_head_source_read_or_cache_failed',
+    worker_dispatched:false,automated_code_changes:0,
+    provider_mutations:0,independent_production_release_verified:false};
+  }
+ }
+ report.source_review_status=review?.status||'not_requested';
+ report.source_review_head_sha=review?.head_sha||null;
+ report.source_review_receipt_ref=review?.receipt_hash||null;
+ report.source_review_reused_from_private_cache=reusedReview;
+ report.source_review_runtime_dns_verified=false;
+ report.source_review_browser_redirect_verified=false;
+ report.code_changes=0;report.worker_dispatched=false;
+ if(reviewSource&&report.phase==='ci_green_development_queued'&&
+    report.source_review_status!=='review_complete_release_held'){
+  // An incomplete source inspection must not nominate a development-ready
+  // increment as though guardrail evidence existed.
+  report.candidate.action='reconcile_current_world_radio_source_review';
+  report.candidate.next_increment=null;
+ }
+ if(reviewSource){
+  const decision_ref=hash({ci_decision:report.decision_ref,
+   source_review_status:report.source_review_status,
+   source_review_receipt_ref:report.source_review_receipt_ref});
+  report.decision_ref=decision_ref;
+  report.newly_seen=previous?.decision_ref===decision_ref?0:1;
+  state.decision_ref=decision_ref;
+ }
+ // The source-review packet does NOT promote the existing green-CI state
+ // to launch-ready, and cannot supply missing station rights/device proof.
+ report.receipt_hash=hash({...report,receipt_hash:null});
  privateJson(path.join(out,'latest.json'),report);
  privateJson(path.join(out,'mission-snapshot.json'),{
   schema:'evercraft.kaidance.mission-snapshot.v1',
   observed_at:report.observed_at,snapshot_ref:report.decision_ref,
   counts:{scanned:report.head_sha?1:0,changed:report.newly_seen,admitted:0,
    held:report.phase==='ci_green_development_queued'?1:1},
-  evidence_refs:[report.source_reference,report.head_sha].filter(Boolean)
+  evidence_refs:[report.source_reference,report.head_sha,
+   report.source_review_receipt_ref].filter(Boolean)
  });
  privateJson(file,state);
  return report;
@@ -166,10 +225,13 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
  const i=process.argv.indexOf('--out');
  const out=i>=0?process.argv[i+1]:path.join(ROOT,'artifacts/kaidance-world-radio-development');
  try{
-  const r=await runWorldRadioDevelopment({outDir:out});
+  const r=await runWorldRadioDevelopment({outDir:out,
+   reviewSource:process.argv.includes('--review-source')});
   console.log(JSON.stringify({schema:r.schema,phase:r.phase,head_sha:r.head_sha,
    decision_ref:r.decision_ref,newly_seen:r.newly_seen,
-   review_queued:true,worker_dispatched:false,code_changes:0}));
+   review_queued:true,source_review_status:r.source_review_status,
+   source_review_reused:r.source_review_reused_from_private_cache,
+   worker_dispatched:false,code_changes:0}));
  }catch(e){console.error(JSON.stringify({status:'HELD',
   reason:String(e?.message||e).slice(0,100)}));process.exitCode=1;}
 }
