@@ -54,6 +54,9 @@ on:
       - 'systemia/organism/kaidance-company-heartbeat.workflow.json'
       - 'systemia/organism/kaidance-network-development.mjs'
       - 'systemia/organism/kaidance-world-radio-development.mjs'
+      - 'systemia/organism/kaidance-world-radio-source-review.mjs'
+      - 'tests/kaidance-world-radio-source-review.test.mjs'
+      - 'tests/kaidance-world-radio-source-review-integration.test.mjs'
       - 'tests/kaidance-world-radio-development.test.mjs'
       - 'tests/kaidance-world-radio-heartbeat-integration.test.mjs'
       - 'registry/kaidance-world-radio-development.v1.json'
@@ -151,6 +154,9 @@ on:
       - 'systemia/organism/kaidance-company-heartbeat.workflow.json'
       - 'systemia/organism/kaidance-network-development.mjs'
       - 'systemia/organism/kaidance-world-radio-development.mjs'
+      - 'systemia/organism/kaidance-world-radio-source-review.mjs'
+      - 'tests/kaidance-world-radio-source-review.test.mjs'
+      - 'tests/kaidance-world-radio-source-review-integration.test.mjs'
       - 'tests/kaidance-world-radio-development.test.mjs'
       - 'tests/kaidance-world-radio-heartbeat-integration.test.mjs'
       - 'registry/kaidance-world-radio-development.v1.json'
@@ -233,6 +239,7 @@ jobs:
             artifacts/kaidance-company-heartbeat/aircore-development/state.json
             artifacts/kaidance-network-development/state.json
             artifacts/kaidance-world-radio-development/state.json
+            artifacts/kaidance-world-radio-development/source-review.json
             artifacts/kaidance-creative-development/state.json
             artifacts/kaidance-global-opportunities/state.json
             artifacts/aiw-evidence-watch/state.json
@@ -312,12 +319,12 @@ jobs:
         run: node systemia/organism/kaidance-network-development.mjs --out artifacts/kaidance-network-development
 
       - name: Validate World Radio continuous-improvement source, dedupe and Systemia queue
-        run: node --test tests/kaidance-world-radio-development.test.mjs tests/kaidance-world-radio-heartbeat-integration.test.mjs
+        run: node --test tests/kaidance-world-radio-development.test.mjs tests/kaidance-world-radio-heartbeat-integration.test.mjs tests/kaidance-world-radio-source-review.test.mjs tests/kaidance-world-radio-source-review-integration.test.mjs
 
       - name: Route World Radio PR engineering state into the existing KAIDANCE five-minute pulse
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        run: node systemia/organism/kaidance-world-radio-development.mjs --out artifacts/kaidance-world-radio-development
+        run: node systemia/organism/kaidance-world-radio-development.mjs --out artifacts/kaidance-world-radio-development --review-source
 
       - name: Prove KAIDANCE learning/Circles source and protected development work
         run: node --test tests/kaidance-learning-community-cycle.test.mjs tests/evercraft-circles-kaidance.test.mjs tests/systemia-university-kaidance.test.mjs tests/kaidance-education-family-source.test.mjs
@@ -408,6 +415,7 @@ jobs:
             artifacts/kaidance-company-heartbeat/aircore-development/state.json
             artifacts/kaidance-network-development/state.json
             artifacts/kaidance-world-radio-development/state.json
+            artifacts/kaidance-world-radio-development/source-review.json
             artifacts/kaidance-creative-development/state.json
             artifacts/kaidance-global-opportunities/state.json
             artifacts/aiw-evidence-watch/state.json
@@ -447,6 +455,7 @@ jobs:
             artifacts/kaidance-network-development/mission-snapshot.json
             artifacts/kaidance-world-radio-development/latest.json
             artifacts/kaidance-world-radio-development/mission-snapshot.json
+            artifacts/kaidance-world-radio-development/source-review.json
             artifacts/event-opportunity-scout/latest.json
             artifacts/event-opportunity-us-sam/latest.json
             artifacts/event-opportunity-regional/latest.json
