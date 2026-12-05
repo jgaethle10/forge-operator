@@ -84,8 +84,8 @@ test('expired intake and interrupted writes fail closed',async(t)=>{
  }),/findmypart_intake_expired/);
  const partial=payload('findmypart','buyer-incomplete-001');
  const dir=path.join(stateDir,createHash('sha256').update(partial.order_key).digest('hex'));
- await fs.mkdir(dir);
- await fs.writeFile(path.join(dir,'intake.enc'),'garbage');
+ await fs.mkdir(dir,{mode:0o700});
+ await fs.writeFile(path.join(dir,'intake.enc'),'garbage',{mode:0o600});
  await assert.rejects(()=>ledger.preflight(partial),/intake_not_persisted/);
 });
 test('unapproved offer, wrong digest and modified ciphertext never prepare checkout',async(t)=>{
@@ -111,4 +111,57 @@ test('unsafe shared storage directory is refused before any customer data write'
  t.after(()=>fs.rm(stateDir,{recursive:true,force:true}));
  await fs.chmod(stateDir,0o755);
  await assert.rejects(()=>createFindMyPartPrivateIntakeLedger({stateDir,key}),/private_storage_directory_permissions_invalid/);
+});
+
+test('invalid and backwards clocks cannot admit or reauthorize a scope',async(t)=>{
+ let time=1700000000000;
+ const {ledger,stateDir}=await setup(t,()=>time);
+ const req=payload();
+ time=NaN;
+ await assert.rejects(()=>ledger.preflight(req),/findmypart_clock_invalid/);
+ assert.deepEqual(await fs.readdir(stateDir),[]);
+ time=1700000000000;
+ const ack=await ledger.preflight(req);
+ const context={order_key:req.order_key,customer_email:req.customer_email,offer_key:req.offer_key,
+   amount_cents:1900,currency:'usd',intake_ref:ack.intake_ref,intake_digest:ack.intake_digest};
+ for(const bad of [NaN,Infinity,-1,1700000000000.5,1699999999999]){
+   time=bad;
+   await assert.rejects(()=>ledger.authorizeCheckout(context),/findmypart_clock_invalid/);
+   await assert.rejects(()=>ledger.preflight(req),/findmypart_clock_invalid/);
+ }
+ time=1700000000000;
+ assert.equal((await ledger.authorizeCheckout(context)).checkout_created,false);
+ await assert.rejects(()=>ledger.authorizeCheckout({...context,amount_cents:'1900'}),/findmypart_checkout_scope_mismatch/);
+});
+test('private scope readback rejects symlinks and unsafe file modes',async(t)=>{
+ const {stateDir,ledger}=await setup(t);
+ const req=payload();
+ const ack=await ledger.preflight(req);
+ const folder=path.join(stateDir,createHash('sha256').update(req.order_key).digest('hex'));
+ const file=path.join(folder,'intake.enc');
+ const context={order_key:req.order_key,customer_email:req.customer_email,offer_key:req.offer_key,
+   amount_cents:1900,currency:'usd',intake_ref:ack.intake_ref,intake_digest:ack.intake_digest};
+ await fs.chmod(file,0o644);
+ await assert.rejects(()=>ledger.authorizeCheckout(context),/intake_record_integrity_failed/);
+ await fs.chmod(file,0o600);
+ const moved=file+'.saved';
+ await fs.rename(file,moved);
+ await fs.symlink(moved,file);
+ await assert.rejects(()=>ledger.authorizeCheckout(context),/intake_record_integrity_failed/);
+ await fs.unlink(file);
+ await fs.rename(moved,file);
+ await fs.link(file,moved);
+ await assert.rejects(()=>ledger.authorizeCheckout(context),/intake_record_integrity_failed/);
+ await fs.unlink(moved);
+ await fs.writeFile(path.join(folder,'ready'),'x',{mode:0o600});
+ await assert.rejects(()=>ledger.authorizeCheckout(context),/intake_record_integrity_failed/);
+});
+test('private ledger refuses redirected order directories',async(t)=>{
+ const {stateDir,ledger}=await setup(t);
+ const req=payload();
+ await ledger.preflight(req);
+ const folder=path.join(stateDir,createHash('sha256').update(req.order_key).digest('hex'));
+ await fs.rename(folder,folder+'.saved');
+ await fs.symlink(folder+'.saved',folder);
+ await assert.rejects(()=>ledger.preflight(req),/private_storage_directory_permissions_invalid/);
 });
