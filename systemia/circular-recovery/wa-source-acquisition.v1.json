@@ -1,0 +1,148 @@
+{
+  "schema": "evercraft.circular-recovery.source-acquisition.v1",
+  "catalog": "https://ecology.wa.gov/research-data/data-resources/solid-waste-recycling-data",
+  "catalogReviewedOn": "2026-11-27",
+  "sources": [
+    {
+      "key": "wa-generation-recovery-2024",
+      "url": "https://ecology.wa.gov/getattachment/e6ac336e-0d78-41bc-a332-30a02d42618b/Waste-Generation-and-Recovery-Data-2024-updated-23-July-2026.xlsx",
+      "scope": "state material generation and recovery",
+      "year": 2024,
+      "catalogAlias": "https://ecology.wa.gov/waste-generations-and-recovery",
+      "endpointEvidence": {
+        "state": "owner_reported_http_301",
+        "host": "ecology.wa.gov",
+        "https": true,
+        "queryPresent": false,
+        "credentialsPresent": false,
+        "bodyCaptured": false,
+        "diagnosticSourceRevision": "05ae035e555350197f0f8ee0739305ec9c063110"
+      }
+    },
+    {
+      "key": "wa-material-sector-2024",
+      "url": "https://ecology.wa.gov/getattachment/14608503-73f5-420e-a43e-311fc7ab1354/data-Sector-CollectionType-2024.xlsx",
+      "scope": "state recovered material by collection type and sector",
+      "year": 2024,
+      "catalogAlias": "https://ecology.wa.gov/materials-collection-type-and-sector-2024",
+      "endpointEvidence": {
+        "state": "owner_reported_http_301",
+        "host": "ecology.wa.gov",
+        "https": true,
+        "queryPresent": false,
+        "credentialsPresent": false,
+        "bodyCaptured": false,
+        "diagnosticSourceRevision": "05ae035e555350197f0f8ee0739305ec9c063110"
+      }
+    },
+    {
+      "key": "wa-county-disposal-1994-2024",
+      "url": "https://ecology.wa.gov/getattachment/5750e753-1097-4b3e-8a6f-64028bdf516e/solid-waste-disposal-data-by-county-1994-to-2024-updated-23-July-2026.xlsx",
+      "scope": "county disposal history",
+      "year": 2024,
+      "catalogAlias": "https://ecology.wa.gov/disposal-by-county",
+      "endpointEvidence": {
+        "state": "owner_reported_http_301",
+        "observedOn": "2026-11-28",
+        "host": "ecology.wa.gov",
+        "https": true,
+        "queryPresent": false,
+        "credentialsPresent": false,
+        "bodyCaptured": false
+      }
+    },
+    {
+      "key": "wa-facility-disposal-2024",
+      "url": "https://ecology.wa.gov/getattachment/bf6272b9-7a57-407b-9d7b-bc53a3593d4a/solid-waste-disposal-data-by-facility-2024-updated-24-Feb-2026.xlsx",
+      "scope": "facility disposal",
+      "year": 2024,
+      "catalogAlias": "https://ecology.wa.gov/disposal-by-facility",
+      "endpointEvidence": {
+        "state": "owner_reported_http_301",
+        "host": "ecology.wa.gov",
+        "https": true,
+        "queryPresent": false,
+        "credentialsPresent": false,
+        "bodyCaptured": false,
+        "diagnosticSourceRevision": "05ae035e555350197f0f8ee0739305ec9c063110"
+      }
+    }
+  ],
+  "captureState": "four_owner_reported_captures_inventoried_schema_review_pending",
+  "workbookBytesCaptured": 1506539,
+  "rowsVerified": 0,
+  "interpretationGate": [
+    "Verify source reporting period and methodology notes",
+    "Record exact worksheet/cell references and published mass units",
+    "Keep state recovery distinct from county disposal",
+    "Do not equate disposal with collectable supply"
+  ],
+  "maxBytes": 33554432,
+  "ownerReportedCapture": {
+    "sourceKey": "wa-county-disposal-1994-2024",
+    "bytes": 1105057,
+    "sha256": "e4e8e151fe889f859f15207de9a9624ffda97ee506303c0bfc0e7fe281e0020d",
+    "metadataInspected": true,
+    "sourceBytesIndependentlyRead": false
+  },
+  "ownerReportedCaptures": [
+    {
+      "sourceKey": "wa-county-disposal-1994-2024",
+      "bytes": 1105057,
+      "sha256": "e4e8e151fe889f859f15207de9a9624ffda97ee506303c0bfc0e7fe281e0020d",
+      "metadataInspected": true,
+      "sourceBytesIndependentlyRead": false,
+      "sheetCount": 31
+    },
+    {
+      "sourceKey": "wa-generation-recovery-2024",
+      "bytes": 133745,
+      "sha256": "e4ba723f2f8a9741657749d9d12cd240bc2243de3f5811adb6e65849a87b938c",
+      "sheetNames": [
+        "1-Waste Gen Recovery Data",
+        "2-Charts",
+        "3-Info-Notes"
+      ],
+      "sheetCount": 3,
+      "metadataInspected": true,
+      "sourceBytesIndependentlyRead": false,
+      "workbookSchemaVerified": false,
+      "unitsVerified": false,
+      "rowsVerified": 0
+    },
+    {
+      "sourceKey": "wa-material-sector-2024",
+      "bytes": 232146,
+      "sha256": "4c3bb9f06fa77baa6cd1abfdaf364c162f6b942829516caf25cc471ec588de89",
+      "sheetNames": [
+        "Graphs",
+        "Trend Summary",
+        "Separated non-org 2024",
+        "Commingled non-org 2024",
+        "Organics 2024"
+      ],
+      "sheetCount": 5,
+      "metadataInspected": true,
+      "sourceBytesIndependentlyRead": false,
+      "workbookSchemaVerified": false,
+      "unitsVerified": false,
+      "rowsVerified": 0
+    },
+    {
+      "sourceKey": "wa-facility-disposal-2024",
+      "bytes": 35591,
+      "sha256": "c3f6dd48df8c47093b76896d0b2478e0d58d301ba075038282a53ff89a76eb17",
+      "sheetNames": [
+        "2024",
+        "Notes"
+      ],
+      "sheetCount": 2,
+      "metadataInspected": true,
+      "sourceBytesIndependentlyRead": false,
+      "workbookSchemaVerified": false,
+      "unitsVerified": false,
+      "rowsVerified": 0
+    }
+  ],
+  "ownerReportedCaptureRevision": "7fe50cdd75244de9e5dfac0d48168d417ca4d45d"
+}
