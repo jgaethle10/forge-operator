@@ -8,6 +8,7 @@ on:
       - 'scripts/engineer-pilot-browser.mjs'
       - 'docs/education/academy-evidence-lessons.v1.json'
       - 'scripts/academy-project-lessons.mjs'
+      - 'scripts/academy-fallen-handoff.mjs'
       - 'tests/academy-evidence-lessons.test.mjs'
       - 'public/partners/index.html'
       - '.github/workflows/engineer-pilot-browser.yml'
