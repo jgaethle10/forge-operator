@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import { buyerOrderKey, verifyNativePaymentReturn } from './payment-return.mjs';
 import { publicPaymentOffer } from './public-payment-offers.mjs';
+import { FINDMYPART_PURCHASE_SLUGS } from './findmypart-intake.mjs';
 import {renderForensiScopeBuyerPage} from './forensiscope-sales-page.mjs';
 import { ownedPaymentTransportConfig } from './owned-payment-transport.mjs';
 import {createWingCourierFabricProxy} from '../wing-courier/fabric-proxy.mjs';
@@ -1353,6 +1354,20 @@ export async function startFabricLocalRuntime({
         const directOffer=publicPaymentOffer(slug);
         const capabilityKey=offerPurchaseKeyForSlug(slug);
         if(!capabilityKey) return sendJson(res,404,{ok:false,error:'offer_not_found'});
+        // #1600: scope storage exists in source, but the owned payment service
+        // has not been proven to enforce it. Never forward a generic buyer
+        // confirmation as permission to open an unbound FindMyPart checkout.
+        if(FINDMYPART_PURCHASE_SLUGS.includes(slug)){
+          const form=String(req.headers['content-type']||'').toLowerCase().includes('application/x-www-form-urlencoded');
+          if(form)return sendText(res,409,renderPaymentHoldPage({slug,noAttempt:true}),{contentType:'text/html; charset=utf-8'});
+          return sendJson(res,409,{
+            ok:false,error:'findmypart_owned_scope_binding_required',
+            authority:'Evercraft Payments',
+            scope_url:'https://fabric.systemiacommandcenters.com/findmypart/',
+            checkout_ready:false,order_created:false,checkout_created:false,
+            payment_confirmed:false,fulfillment_release:false
+          });
+        }
         // A published Signal SKU does not confer payment authority before scope
         // approval and exact provider-accepted native checkout evidence.
         if(directOffer?.native_order_enabled===false){
