@@ -11,6 +11,14 @@ Founder NextGen WSL2 readback on November 30, 2026:
 - The old service's source at that installed SHA reads an owner-private `document-inbox.json`, parent capture receipts, per-document cycle receipts and optional source-refresh receipts. Its old source had explicit deny-by-default outreach and payment flags.
 - Current mainline does **not** contain the original `systemia/revenue-desk/public-demand-document-cycle.mjs`. Its removal is a **production migration hold**, tracked in issue #2690. The unified Flight Sentinel source review is draft PR #2689 and must not be blindly installed.
 
+## December 5 owner-host readback correction
+
+The verified owner-host command at the previously pinned SHA `acec79a22df2a102d3083d3eacb75e89ad83cfbb` returned `HOLD_OWNER_INSTALL_ROOT_UNRECOGNIZED` before any private inbox was opened. **That is a strict identity-check rejection, not evidence of absent or corrupted research data.** A past owner readback had shown the expected installed working directory, but the exact formatting/reason for this mismatch is not yet established.
+
+The hardened audit now authenticates the actual live owner process with the kernel's `/proc/<MainPID>/cwd`, its entrypoint and installed Git revision **`12a70de4a149a33ab67169fa4fec2c3f80f87067`** rather than trusting exact text equality of the `systemctl` WorkingDirectory property. It still fails closed if any of those identities disagree. Command-line values and private environment data are never printed. A normal 0644 public source registry is now read with separate trusted-source rules; private health, inbox and receipts still require owner-only permissions. The legacy inbox guard now permits up to 20 indices, matching the installed old planner's schema, with per-job source checks.
+
+The small PR's CI and isolated tests validate code safety, **not** the actual NextGen backlog. The live organism has not been modified or restarted. Stop if the next SHA-pinned probe returns a new HOLD; do not bypass the check or browse private paths manually.
+
 ## Private, read-only inspector
 
 The module `systemia/organism/legacy-public-demand-readonly.mjs` is a new, non-executing audit in this current-mainline PR. It is **NOT** the historical document-cycle implementation and never imports it. It reads only the exact old inbox/capture/receipt structure and performs zero remote requests, new document acquisition, outreach, payments, publication, scheduler operations or writes.
