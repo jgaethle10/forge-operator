@@ -1,0 +1,11 @@
+# Opportunity Directory: workforce and business inquiry handoff
+
+Source candidate for Systemia review (#2648, #2650; YTP #2672, #2674). No live deployment, hiring, referral, or automation authority.
+
+1. A visitor independently sends their own fit/business inquiry. The private owner inbox or existing private interaction ledger remains the source of record.
+2. An authenticated owner-side reviewer resolves an actual received message, verifies source receipt and permission for internal review, assigns an opaque case ID and revision, and constructs the exact minimal envelope in directory-interest-intake.mjs. No names, contact details, raw messages, demographics, health or employment records in the candidate. The opaque private interaction reference is a pointer, not independent proof of custody; the integration must verify the underlying receipt before calling the adapter.
+3. The existing Passport-scoped Intake Fabric admits a candidate only. It must not treat a caller flag or an email as verified permission, a job opening, or execution authority. Revisions are explicit; a changed digest under the same revision is rejected by the adapter.
+4. Workforce inquiries are for internal human discussion only. An independently confirmed employer need, scope, compensation, location, lawful qualifications and consent from both parties must precede any introduction. No automated candidate ranking, rejection, eligibility prediction or placement. Business resource requests can be considered for the existing YTP review lane, not sent to a provider. The YTP bridge requires separate consent, verified participants, and human approval. BBSI remains proposed.
+5. Kaidance can carry a private candidate receipt and next review action through the existing heartbeat only after owner runtime wiring and actual receipt verification. No second scheduler, CRM or roster. Circles and Rewards remain potential consent-based follow-up paths, not enrollment, payouts or benefits created here.
+
+Acceptance: run the existing partner release gate, verify genuine owner-side receipt lookup and authorized adapter binding, confirm no external side effects, test idempotency using synthetic material, and inspect existing Kaidance receipt ingestion. Never put private case material into GitHub. No real inquiries processed by this source change.
