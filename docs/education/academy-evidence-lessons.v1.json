@@ -1,0 +1,189 @@
+{
+  "schema": "evercraft.academy.evidence-lessons.v1",
+  "status": "candidate_requires_content_and_release_review",
+  "version": "2026-12-05.1",
+  "lessons": [
+    {
+      "id": "EC-FOUND-001",
+      "title": "Start with what you have",
+      "audiences": [
+        "engineer",
+        "training"
+      ],
+      "minutes": 5,
+      "prerequisites": "Browser only; no installation needed.",
+      "source": {
+        "path": "public/apps/evercraft-academy/start.html",
+        "commit": "9dcf6683cd67bd9804d4f20ca99aca7487af592b",
+        "grade": "inspected_source",
+        "limits": "Device-specific local practice exists in source; not evidence of participant success or production release."
+      },
+      "objective": "Choose a useful first task that fits the equipment you actually have.",
+      "explanation": "Evercraft's device-first practice starts with the available device, not a shopping list. A phone can inspect a web page; a computer can run a small local command. Both can produce useful observations.",
+      "steps": [
+        "Choose a device you already have.",
+        "Inspect an example page or a local non-sensitive file.",
+        "Write one observation, one limitation and one safe next step."
+      ],
+      "scenario": "A learner has a phone but no computer. A mentor asks for a reproducible report about a button clipped at a narrow screen width.",
+      "question": "What should the learner do first?",
+      "answer": "Use the phone to document expected behavior, actual behavior and screen conditions; avoid purchasing equipment or claiming the bug is fixed.",
+      "rubric": [
+        "States actual device and constraints without private identifiers.",
+        "Records an observable result and a bounded next step."
+      ],
+      "narration": "You do not need a new computer to begin. Start with the device in your hand. Pick a tiny task you can actually finish. Observe what happens. Record the conditions and one next step. Evidence is more useful than a promise.",
+      "shotPlan": [
+        "Show a neutral phone viewport with a fictional clipped button; label illustrative reconstruction.",
+        "Show a sanitized local browser observation record.",
+        "Reveal the completed practice rubric."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
+    },
+    {
+      "id": "EC-ENG-002",
+      "title": "A passing test is not a deployment",
+      "audiences": [
+        "engineer",
+        "training",
+        "partner"
+      ],
+      "minutes": 7,
+      "prerequisites": "Browser only.",
+      "source": {
+        "url": "https://github.com/jgaethle10/forge-operator/pull/2695#issuecomment-7360860495",
+        "grade": "documented_release_receipt_claim",
+        "limits": "Historical PR comment reports focused Chromium/WebKit job passed and other workflow failures; this lesson does not independently rerun or verify live release."
+      },
+      "objective": "Separate a passing focused check, whole-release readiness and production proof.",
+      "explanation": "A historical Academy release report documented that focused browser acceptance passed while two unrelated workflow checks failed. The team did not treat a passing focused test as permission to deploy. A later change addressed a browser environment issue, but required fresh checks.",
+      "steps": [
+        "Write three columns: focused check, release decision, live proof.",
+        "Place each documented event in the correct column.",
+        "Identify evidence still required before telling a customer the product is available."
+      ],
+      "scenario": "A feature passes its own browser test. Two other release gates fail. No live endpoint was independently verified.",
+      "question": "Can you say the feature is live and ready?",
+      "answer": "No. Record the focused pass, investigate the failed gates and require authorized release plus independent live verification.",
+      "rubric": [
+        "Distinguishes source/test evidence from live availability.",
+        "Does not waive unrelated failures or invent deployment proof."
+      ],
+      "narration": "A green check is evidence, not a universal permission slip. In our Academy release history, a focused browser check passed while other gates failed. The right response was to preserve both results, investigate the failures, and wait for an authorized release and live verification. Tell people exactly what you know.",
+      "shotPlan": [
+        "Show labeled illustrative three-column evidence board, not fabricated CI footage.",
+        "If authorized, capture the actual redacted historical PR receipt.",
+        "Show an example of a correctly bounded release statement."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
+    },
+    {
+      "id": "EC-MEDIA-003",
+      "title": "Revise a video without losing the original",
+      "audiences": [
+        "engineer",
+        "training"
+      ],
+      "minutes": 6,
+      "prerequisites": "Browser only; fictional media exercise.",
+      "source": {
+        "path": "docs/commercial/fallen-note-to-saban-20261118.md",
+        "commit": "9dcf6683cd67bd9804d4f20ca99aca7487af592b",
+        "grade": "inspected_source_documentation",
+        "limits": "Owner-local proposal and staging documented; not evidence of completed rendering, voice audition or customer delivery."
+      },
+      "objective": "Preserve version identity and distinguish review, approval, staging and actual media production.",
+      "explanation": "Fallen's documented review handoff binds a note to an exact preview and timeline version. A stale version needs a fresh review. Approved staging prepares candidate requirements, not an edited video.",
+      "steps": [
+        "Write a fictional revision note for cut 2.",
+        "Imagine cut 3 is now current; explain why the old note needs review.",
+        "Write a short acceptance checklist for the actual revised video."
+      ],
+      "scenario": "A customer asks to change narration on an older preview after another edit has already been approved.",
+      "question": "Should the old request automatically overwrite the current project?",
+      "answer": "No. Match the exact version, re-review the request and approve a reversible proposal before producing or accepting a new cut.",
+      "rubric": [
+        "Identifies the current version and approval boundary.",
+        "Separates a proposal from a rendered and reviewed deliverable."
+      ],
+      "narration": "Editing is not overwriting. A request belongs to a specific version. Fallen's documented workflow preserves the original, checks the current timeline, and stages a candidate only after review. A staged instruction is not a finished video. Verify the actual picture, narration, captions and approved cut before delivery.",
+      "shotPlan": [
+        "Illustrate two labeled timeline versions with a fictional note.",
+        "Highlight the review and approval boundary.",
+        "Show the final quality checklist; do not depict unverified actual customer media."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
+    },
+    {
+      "id": "EC-PARTNER-004",
+      "title": "From an introduction to a verified outcome",
+      "audiences": [
+        "partner",
+        "training",
+        "engineer"
+      ],
+      "minutes": 6,
+      "prerequisites": "Browser only; hypothetical scenario, no customer contact.",
+      "source": {
+        "path": "docs/commercial/evercraft-partners-release-handbook-20261029.md",
+        "commit": "9dcf6683cd67bd9804d4f20ca99aca7487af592b",
+        "grade": "inspected_historical_policy_document",
+        "limits": "Historical release handbook; current terms and authority require confirmation. No guaranteed commissions or active partner status."
+      },
+      "objective": "Understand the difference between interest, approval, a referral, a verified sale and a payout.",
+      "explanation": "The Partners handbook explicitly separates an applicant from an activated partner, a referral from a paid customer, and payment verification from payout approval. These distinctions protect trust and prevent misleading earnings claims.",
+      "steps": [
+        "Draw five stages: interest, approved scope, referral, verified customer payment and fulfillment, approved payout.",
+        "Assign the appropriate evidence to each stage.",
+        "Write a truthful update for a fictional prospect who has expressed interest but has not paid."
+      ],
+      "scenario": "A prospect sends an interested message. There is no signed agreement, verified payment or delivered work.",
+      "question": "Can a partner count this as revenue or commission?",
+      "answer": "No. Record interest only. Follow approved terms, obtain appropriate authorization and verify actual payment and fulfillment before counting a sale or approved payout.",
+      "rubric": [
+        "Does not imply earnings, partner activation or commission from interest.",
+        "Identifies the evidence needed before reporting a commercial result."
+      ],
+      "narration": "An introduction can open a door, but it is not a sale. Keep every stage separate. Interest is not approval. A referral is not payment. A payment is not automatically a payout. Record the evidence, follow the agreed terms and never promise earnings that are not verified.",
+      "shotPlan": [
+        "Animate a clearly hypothetical five-stage relationship diagram.",
+        "Show fictional interest and payment states side by side.",
+        "End with the truthful update example."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
+    }
+  ],
+  "recoveryQueue": [
+    {
+      "family": "GEMS and Living Infrastructure",
+      "status": "source_recovery_required",
+      "note": "No primary experiment artifact verified in this pass; do not publish reported numerical results as independently validated."
+    },
+    {
+      "family": "Systemia/Kaidance, Fabric, FindMyPart, LightForge, Decision Lab, Remote Ops",
+      "status": "source_recovery_required",
+      "note": "Recover exact versions, failure cases, rights and tested demonstrations before authoring claims."
+    },
+    {
+      "family": "Historical conversations, recordings, partner training and commercial work",
+      "status": "private_review_required",
+      "note": "Only authorized sanitized excerpts; no raw customer, learner, identity or credentials."
+    }
+  ]
+}
