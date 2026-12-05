@@ -12,6 +12,9 @@ on:
       - "tests/test_systemia_architecture_health.py"
       - "tests/test_systemia_architecture_query.py"
       - "docs/SYSTEMIA_ARCHITECTURE_INTELLIGENCE.md"
+      - "docs/SYSTEMIA_OWNED_CODE_INTELLIGENCE.md"
+      - "systemia/code-intelligence/**"
+      - "systemia/saban/code-impact-advisor*"
       - ".github/workflows/architecture-intelligence.yml"
   push:
     branches: [main]
@@ -25,6 +28,9 @@ on:
       - "tests/test_systemia_architecture_health.py"
       - "tests/test_systemia_architecture_query.py"
       - "docs/SYSTEMIA_ARCHITECTURE_INTELLIGENCE.md"
+      - "docs/SYSTEMIA_OWNED_CODE_INTELLIGENCE.md"
+      - "systemia/code-intelligence/**"
+      - "systemia/saban/code-impact-advisor*"
       - ".github/workflows/architecture-intelligence.yml"
   workflow_dispatch:
 
@@ -43,6 +49,13 @@ jobs:
 
       - name: Unit tests
         run: python -m unittest discover -s tests -p 'test_systemia_architecture_*.py' -v
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Evercraft owned-code impact tests
+        run: node --test systemia/code-intelligence/*.test.mjs systemia/saban/code-impact-advisor.test.mjs
 
       - name: Scan this public repository
         run: |
