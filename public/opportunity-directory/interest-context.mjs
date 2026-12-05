@@ -96,3 +96,11 @@ export function interpretSkyObservation(observation,now=Date.now()){
  const condition=/snow|sleet|ice pellet/.test(s)?'snow':/rain|drizzle|shower|thunder/.test(s)?'rain':/fog|mist|haze|smoke/.test(s)?'fog':/partly|few|scattered/.test(s)?'partly':/clear|fair|sunny/.test(s)&&! /mostly|cloud/.test(s)?'clear':'cloudy';
  return {condition,description,timestamp:new Date(t).toISOString()};
 }
+
+export function pathQuestionKeys(goal){
+ if(!Object.hasOwn(PATH_GOALS,goal))return ['goal'];
+ if(['school','trades','outside_job','stability'].includes(goal))return ['goal','region'];
+ if(['business','customer'].includes(goal))return ['goal','region'];
+ if(['paid_now','paid_later'].includes(goal))return ['goal','skill','mode','region'];
+ return ['goal','skill','region'];
+}

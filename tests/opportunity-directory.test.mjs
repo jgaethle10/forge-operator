@@ -68,4 +68,14 @@ test('meadow uses approximate coordinates and explicit resource regions',()=>{
  assert.equal(interpretSkyObservation(obs('Fair'),now+4*3600000),null);
 });
 
-test('shareable landing has honest metadata and optional guided questions',()=>{const html=load('public/opportunity-directory/index.html');assert.match(html,/property="og:title"/);assert.match(html,/No account required/);assert.match(html,/Find my next step/);assert.match(html,/id="path-progress"/);assert.match(html,/See all questions/);assert.match(html,/noindex,nofollow/);});
+test('shareable landing has honest metadata and optional guided questions',()=>{const html=load('public/opportunity-directory/index.html');assert.match(html,/property="og:title"/);assert.match(html,/No account required/);assert.match(html,/What would make your life better right now/);assert.match(html,/id="path-progress"/);assert.match(html,/id="path-answers"/);assert.match(html,/id="directory-extra"/);assert.match(html,/noindex,nofollow/);});
+
+import {pathQuestionKeys} from '../public/opportunity-directory/interest-context.mjs';
+test('one-tap journey asks only relevant questions',()=>{
+ assert.deepEqual(pathQuestionKeys(''),['goal']);
+ assert.deepEqual(pathQuestionKeys('school'),['goal','region']);
+ assert.deepEqual(pathQuestionKeys('outside_job'),['goal','region']);
+ assert.deepEqual(pathQuestionKeys('paid_now'),['goal','skill','mode','region']);
+ assert.deepEqual(pathQuestionKeys('learn'),['goal','skill','region']);
+ for(const goal of Object.keys(PATH_GOALS))assert.ok(pathQuestionKeys(goal).length<=4);
+});
