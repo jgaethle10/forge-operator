@@ -12,7 +12,7 @@
     "choose show",
     "play"
   ],
-  "source_status": "local_artifact_not_yet_admitted_to_canonical_repository",
+  "source_status": "private_github_source_verified_systemia_binding_pending",
   "deployment_status": "not_deployed",
   "commercial_status": "do_not_sell_as_finished_product",
   "gates": [
@@ -20,7 +20,7 @@
       "key": "canonical-source",
       "priority": 0,
       "state": "unverified",
-      "next_action": "Admit source privately under Evercraft ownership; preserve history and release evidence"
+      "next_action": "Bind privately held canonical source to the existing Systemia mission with scoped read-only access and a verifiable receipt; keep engineering writes and release blocked"
     },
     {
       "key": "windows-clean-install",
@@ -67,5 +67,14 @@
     "publish": false,
     "send_outreach": false,
     "accept_payment": false
+  },
+  "private_source_reference": {
+    "repository": "jgaethle10/lightforge-studio",
+    "visibility": "private_verified",
+    "baseline_commit": "9f16d420faa0a3ad183d0bbd31c2fc46249beb36",
+    "baseline_tree": "f5dc7f98019421f25ad662c5cd1b78766ccf1c67",
+    "systemia_private_reader": "not_active",
+    "code_write_authorized": false,
+    "release_authorized": false
   }
 }
