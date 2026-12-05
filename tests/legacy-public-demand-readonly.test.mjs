@@ -184,17 +184,17 @@ test('process cwd, entrypoint and exact installed source authenticate existing o
  const sample=ownerProcessFixture();
  assert.equal(verifyOwnerServiceIdentity(sample),true);
 });
-test('metadata WorkingDirectory can be formatted or stale without bypassing actual live cwd verification',()=>{
+test('metadata WorkingDirectory and process cwd are non-authoritative if PID entrypoint and release are pinned',()=>{
  const sample=ownerProcessFixture();
  // String-form systemctl metadata is deliberately not an authority gate.
  const simulatedWorkingDirectoryMetadata='- /home/coach/.local/share/evercraft/forge-operator';
  assert.notEqual(simulatedWorkingDirectoryMetadata,sample.processCwd);
  assert.equal(verifyOwnerServiceIdentity(sample),true);
 });
-test('wrong actual process working directory fails closed',()=>{
+test('changing the live process cwd does not change systemd-owned entrypoint identity',()=>{
  const sample=ownerProcessFixture();
- sample.processCwd='/tmp/other-application';
- assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_PROCESS_CWD_UNVERIFIED/);
+ sample.processCwd='/tmp/runtime-private-workspace';
+ assert.equal(verifyOwnerServiceIdentity(sample),true);
 });
 test('another Node entrypoint never inherits organism authority',()=>{
  const sample=ownerProcessFixture();
@@ -206,13 +206,19 @@ test('changing the running installed source pin holds a replacement release',()=
  sample.installedSha='0'.repeat(40);
  assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_SOURCE_REVISION_UNVERIFIED/);
 });
-test('owner process check does not accept paths or source pins from malformed inputs',()=>{
+test('owner process check does not accept malformed entrypoint or untrusted root',()=>{
  const sample=ownerProcessFixture();
  sample.processArgv='NODE_PATH=leak';
  assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_PROCESS_ENTRYPOINT_UNVERIFIED/);
  sample.processArgv=[];
  sample.expectedInstall='relative/untrusted/source';
- assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_PROCESS_CWD_UNVERIFIED/);
+ assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_INSTALL_ROOT_UNVERIFIED/);
+});
+test('a later argv matching the expected source cannot impersonate ExecStart',()=>{
+ const sample=ownerProcessFixture();
+ sample.processArgv=['/usr/bin/node','/tmp/unsafe-entrypoint.mjs',
+  sample.expectedInstall+'/systemia/compute/local-organism.mjs'];
+ assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_PROCESS_ENTRYPOINT_UNVERIFIED/);
 });
 
 test('SHA-verified Git resident registry with ordinary mode 0644 is readable',t=>{
