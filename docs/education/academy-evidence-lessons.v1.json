@@ -1,7 +1,7 @@
 {
   "schema": "evercraft.academy.evidence-lessons.v1",
   "status": "candidate_requires_content_and_release_review",
-  "version": "2026-12-05.1",
+  "version": "2026-12-05.2",
   "lessons": [
     {
       "id": "EC-FOUND-001",
@@ -167,6 +167,213 @@
         "approval": "required",
         "asset": null
       }
+    },
+    {
+      "id": "EC-SYS-005",
+      "title": "One heartbeat, many missions",
+      "audiences": [
+        "engineer",
+        "training"
+      ],
+      "minutes": 7,
+      "prerequisites": "Browser and optional paper or local notes. No accounts, installation or external actions required.",
+      "source": {
+        "path": "systemia/organism/KAIDANCE-COMPANY-HEARTBEAT.md",
+        "commit": "9dcf6683cd67bd9804d4f20ca99aca7487af592b",
+        "grade": "inspected_source_documentation",
+        "limits": "Historical source design only; actual scheduled runs, dispatch, admission and production cadence require separate evidence."
+      },
+      "objective": "Design a bounded, deduplicated mission cycle rather than another scheduler.",
+      "explanation": "Kaidance's documented heartbeat reuses one company clock. Systemia owns mission admission. A repeated cycle should recognize existing work, check dependencies and avoid replaying an uncertain side effect.",
+      "steps": [
+        "Create three fictional tasks with stable IDs and dependencies.",
+        "Mark one task already running and another blocked.",
+        "Describe which task may be proposed next and what evidence a completed attempt must return."
+      ],
+      "scenario": "A cycle sees task A already running, task B waiting for A, and task C ready for review.",
+      "question": "Should the cycle start another copy of A?",
+      "answer": "No. Reconcile the existing task, keep B blocked, and propose C only within the existing authority and resource limits.",
+      "rubric": [
+        "Recognizes duplicate work and dependency gates.",
+        "Separates proposed work from admitted or verified execution."
+      ],
+      "narration": "A company clock should coordinate work, not multiply it. Give every mission a stable identity. Respect dependencies and resource limits. If a task is already running, reconcile its state rather than launching a duplicate. A proposal is not a completed result.",
+      "shotPlan": [
+        "Illustrative three-task board with A running, B blocked, C ready.",
+        "Animate two cycles using the same task identifiers.",
+        "Show the difference between an unexecuted proposal and a verified receipt."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
+    },
+    {
+      "id": "EC-PART-006",
+      "title": "Identify a part before sourcing it",
+      "audiences": [
+        "engineer",
+        "training",
+        "partner"
+      ],
+      "minutes": 6,
+      "prerequisites": "Browser and optional paper or local notes. No accounts, installation or external actions required.",
+      "source": {
+        "path": "public/chum/capabilities/findmypart-part-passport-v1/llms.txt",
+        "commit": "9dcf6683cd67bd9804d4f20ca99aca7487af592b",
+        "grade": "inspected_source_documentation",
+        "limits": "Inspected capability description; current availability, fitment, stock, prices and fulfillment not independently verified."
+      },
+      "objective": "Build a cautious identity record and identify missing compatibility evidence.",
+      "explanation": "FindMyPart's Part Passport describes a triage record containing observed identifiers, function, missing evidence and safety gates. A candidate is not confirmed interchangeable simply because some attributes match.",
+      "steps": [
+        "Use the fictional labels in the scenario to list known identifiers.",
+        "Mark each missing dimension, model reference or official cross-reference as unknown.",
+        "Write a safe next evidence request without buying or contacting anyone."
+      ],
+      "scenario": "A fictional pump label reads P-42, 24 V. A replacement listing says P-42A and 24 V but omits mounting dimensions and official cross-reference.",
+      "question": "Is the listing sufficient to confirm compatibility?",
+      "answer": "No. Preserve it as a candidate and identify the official model cross-reference and missing mechanical/electrical requirements before any consequential selection.",
+      "rubric": [
+        "Distinguishes observed identifiers from inference.",
+        "Does not present a sourcing candidate as fitment or safety proof."
+      ],
+      "narration": "The best part search starts with a trustworthy identity. Copy the markings, record the equipment model, and keep unknown details unknown. A candidate that looks similar may still be incompatible. Gather evidence before you make a recommendation.",
+      "shotPlan": [
+        "Illustrate fictional pump label and candidate listing.",
+        "Highlight matching and missing fields.",
+        "Show a sample evidence passport with unknown compatibility."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
+    },
+    {
+      "id": "EC-RES-007",
+      "title": "Make a fair, reproducible experiment",
+      "audiences": [
+        "engineer",
+        "training"
+      ],
+      "minutes": 8,
+      "prerequisites": "Browser and optional paper or local notes. No accounts, installation or external actions required.",
+      "source": {
+        "path": "systemia/university/README.md",
+        "commit": "9dcf6683cd67bd9804d4f20ca99aca7487af592b",
+        "grade": "inspected_source_documentation",
+        "limits": "University documentation describes evidence and evaluator states; no actual competency, benchmark or experimental result is verified by this lesson."
+      },
+      "objective": "Freeze a question, test conditions and rubric before comparing results.",
+      "explanation": "Systemia University documents bounded missions with common rubrics, evidence lineage, uncertainty and repeatable attempts. A completed attempt is not automatically verified competency. These same ideas make experiments easier to compare.",
+      "steps": [
+        "Choose a fictional question about whether a web page loads faster after a change.",
+        "Define a baseline, one change, a measurement and identical test conditions.",
+        "Write a result record template with uncertainty, failure and repeat-test fields."
+      ],
+      "scenario": "One trial uses a fast connection and another uses a slow connection while comparing different page versions.",
+      "question": "Can the difference be attributed to the page change alone?",
+      "answer": "No. Connection conditions are a confounding variable. Use comparable conditions and record repeated observations before attributing the effect.",
+      "rubric": [
+        "Defines a fixed baseline and consistent rubric.",
+        "Reports uncertainty and a repeatable method instead of a causal claim."
+      ],
+      "narration": "A useful experiment begins before the first result. Freeze the question, the conditions and what counts as success. Change one thing where practical. Record failed attempts as well as successes. Repeat the comparison and let the evidence, not enthusiasm, determine the conclusion.",
+      "shotPlan": [
+        "Illustrative side-by-side test setup with identical controls.",
+        "Show a confounding connection change and flag it.",
+        "Display a fictional experiment record labeled simulation."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
+    },
+    {
+      "id": "EC-BIZ-008",
+      "title": "Compare options before adding payroll",
+      "audiences": [
+        "engineer",
+        "training",
+        "partner"
+      ],
+      "minutes": 7,
+      "prerequisites": "Browser and optional paper or local notes. No accounts, installation or external actions required.",
+      "source": {
+        "path": "registry/systemia-decision-lab/README.md",
+        "commit": "9dcf6683cd67bd9804d4f20ca99aca7487af592b",
+        "grade": "inspected_source_documentation",
+        "limits": "Public discovery metadata only; not evidence of live report availability, employment advice, paid work or a business outcome."
+      },
+      "objective": "Frame a business decision with explicit alternatives and assumptions.",
+      "explanation": "Decision Lab's documented scope is owner-side workforce planning: compare hiring, outsourcing, automation or restructuring. A report supports human judgment and does not rank people or make employment decisions.",
+      "steps": [
+        "Describe a fictional recurring task and its weekly workload.",
+        "Compare doing it manually, outsourcing it and automating one safe step.",
+        "List costs, quality checks, risks and what would change your decision."
+      ],
+      "scenario": "A fictional business spends six hours weekly assembling a report. A tool could automate formatting but not judgment.",
+      "question": "Should the owner immediately replace the worker?",
+      "answer": "No. Compare bounded alternatives, preserve human oversight, account for errors and transition costs, and make consequential decisions through lawful human review.",
+      "rubric": [
+        "Compares options using explicit assumptions.",
+        "Separates decision support from employment decisions."
+      ],
+      "narration": "Before making a staffing decision, ask what problem actually needs solving. Compare reasonable options, including improving the existing process. State the assumptions, the cost and the quality standard. Technology can help analyze choices; people remain responsible for the decision.",
+      "shotPlan": [
+        "Illustrative workload map with manual, outsource and automate options.",
+        "Show a fictional cost and quality comparison with assumptions.",
+        "End on a human review gate, not an automated staffing decision."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
+    },
+    {
+      "id": "EC-LIN-009",
+      "title": "Preserve the history of your work",
+      "audiences": [
+        "engineer",
+        "training"
+      ],
+      "minutes": 7,
+      "prerequisites": "Browser and optional paper or local notes. No accounts, installation or external actions required.",
+      "source": {
+        "path": "systemia/lineage/README.md",
+        "commit": "9dcf6683cd67bd9804d4f20ca99aca7487af592b",
+        "grade": "inspected_source_documentation",
+        "limits": "Inspected design documentation describes local history primitives; no current deployment, integration or integrity test is claimed."
+      },
+      "objective": "Understand immutable checkpoints, provenance, branches and conflict review.",
+      "explanation": "Lineage's documented object model tracks artifacts, actors, rationale, evidence and authority. Separate branches allow competing edits to be reviewed, while conflicting changes must not be silently guessed into a final version.",
+      "steps": [
+        "Sketch a fictional original document and two competing revisions.",
+        "Give each revision an actor label, rationale and evidence reference.",
+        "Describe how to resolve a conflict through review while preserving the original."
+      ],
+      "scenario": "Two contributors change the same instruction in different ways, and neither has final approval.",
+      "question": "Should an AI silently choose one revision?",
+      "answer": "No. Preserve both proposals, surface the conflict and obtain authorized review before changing the accepted version.",
+      "rubric": [
+        "Preserves original and competing versions.",
+        "Separates recorded authorship from permission to publish or merge."
+      ],
+      "narration": "Your work is more than the latest file. It has a history, a reason for changing and evidence behind it. Preserve the original, record who proposed each change, and review competing edits. A saved version is not permission to publish. Keep the path back as carefully as the path forward.",
+      "shotPlan": [
+        "Illustrative branching history for a fictional document.",
+        "Highlight actor, rationale and evidence fields.",
+        "Show a conflict stopping at review rather than silently merging."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
     }
   ],
   "recoveryQueue": [
@@ -176,9 +383,9 @@
       "note": "No primary experiment artifact verified in this pass; do not publish reported numerical results as independently validated."
     },
     {
-      "family": "Systemia/Kaidance, Fabric, FindMyPart, LightForge, Decision Lab, Remote Ops",
+      "family": "Fabric, LightForge, Remote Ops and deeper Systemia/Kaidance, FindMyPart, Decision Lab, Lineage implementation history",
       "status": "source_recovery_required",
-      "note": "Recover exact versions, failure cases, rights and tested demonstrations before authoring claims."
+      "note": "Initial source-documentation lessons authored; recover exact code, tests, failure cases, rights and actual demonstrations for deeper tracks."
     },
     {
       "family": "Historical conversations, recordings, partner training and commercial work",
