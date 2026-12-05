@@ -1,0 +1,24 @@
+name: NextGen legacy public-demand continuity read-only proof
+on:
+  pull_request:
+    paths:
+      - 'systemia/organism/legacy-public-demand-readonly.mjs'
+      - 'tests/legacy-public-demand-readonly.test.mjs'
+      - 'docs/operations/nextgen-legacy-public-demand-continuity.md'
+      - '.github/workflows/legacy-public-demand-continuity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  continuity-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check source parses
+        run: node --check systemia/organism/legacy-public-demand-readonly.mjs
+      - name: Validate offline private receipt audit, no runtime effects
+        run: node --test tests/legacy-public-demand-readonly.test.mjs
