@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
-import {auditLegacyPublicDemand,parseRuntimeBindings} from '../systemia/organism/legacy-public-demand-readonly.mjs';
+import {auditLegacyPublicDemand,deriveAdmittedOwnerWorkspace} from '../systemia/organism/legacy-public-demand-readonly.mjs';
 
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const flags={qualified:false,contact_authorized:false,execution_authorized:false,send_performed:false};
@@ -115,29 +115,59 @@ test('private refresh receipts are counted without listing names or contents',t=
  assert.doesNotMatch(JSON.stringify(r),/slot-23/);
 });
 
-test('owner runtime adapter extracts only two explicit private bindings',()=>{
- const root='/home/coach/private-research';
- const inbox=root+'/document-inbox.json';
- const data=Buffer.from('TOKEN=never-output-secret\0SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT='+root+
-  '\0SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX='+inbox+'\0PASSWORD=other-secret\0');
- const binding=parseRuntimeBindings(data);
- assert.deepEqual(binding,{root,inbox});
- assert.doesNotMatch(JSON.stringify(binding),/never-output-secret|other-secret/);
+
+function admittedFixture(){
+ const service={service_key:'kaidance-public-demand-documents',
+  mode:'cycle',cadence_seconds:300,
+  executable:'systemia/revenue-desk/public-demand-document-cycle.mjs',
+  env_args:{'--root':'SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT',
+    '--inbox':'SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX'}};
+ const registry={schema:'evercraft.systemia.resident-supervisor-config.v1',
+  services:[service]};
+ const health={schema:'evercraft.systemia.resident-supervisor-health.v1',
+  running:true,services:[{service_key:service.service_key,status:'idle',
+    run_count:371,last_exit_code:0}]};
+ const stateRoot='/home/coach/.local/state/evercraft/organism';
+ return {stateRoot,registry,health};
+}
+test('owner nested Core workspace derives only pinned legacy private path',()=>{
+ const fixture=admittedFixture();
+ const b=deriveAdmittedOwnerWorkspace(fixture);
+ assert.equal(b.root,fixture.stateRoot+'/compute/services/systemia-core/workspace/public-demand-research');
+ assert.equal(b.inbox,b.root+'/document-inbox.json');
+ assert.equal(Object.keys(b).length,2);
+ assert.doesNotMatch(JSON.stringify(b),/TOKEN|PASSWORD|DOCUMENT_TEXT/);
 });
-test('owner runtime adapter holds absent, duplicate and noncanonical bindings',()=>{
- assert.throws(()=>parseRuntimeBindings(Buffer.from('TOKEN=secret\0')),
-  /HOLD_PRIVATE_OWNER_BINDINGS_UNAVAILABLE/);
- assert.throws(()=>parseRuntimeBindings(Buffer.from(
-  'SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT=/a\0'+
-  'SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT=/b\0'+
-  'SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX=/a/document-inbox.json\0')),
-  /HOLD_DUPLICATE_OWNER_BINDING/);
- assert.throws(()=>parseRuntimeBindings(Buffer.from(
-  'SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT=/a\0'+
-  'SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX=/b/document-inbox.json\0')),
-  /HOLD_NONCANONICAL_INBOX_PATH/);
+test('parent environment absence is not fatal when nested supervisor is authoritative',()=>{
+ const f=admittedFixture();
+ // Actual installed Compute code passes paths via its in-process serviceEnv,
+ // not via /proc/$pid/environ of the user organism.
+ assert.equal(deriveAdmittedOwnerWorkspace(f).inbox.endsWith('/document-inbox.json'),true);
 });
-test('runtime environment parser cannot be fed oversized or nonbuffer input',()=>{
- assert.throws(()=>parseRuntimeBindings(Buffer.alloc(524289)),/HOLD_UNSAFE_OWNER_ENVIRONMENT/);
- assert.throws(()=>parseRuntimeBindings('raw-secret'),/HOLD_UNSAFE_OWNER_ENVIRONMENT/);
+test('missing or stopped supervisor holds regardless of root existence',()=>{
+ const f=admittedFixture();
+ f.health.running=false;
+ assert.throws(()=>deriveAdmittedOwnerWorkspace(f),/HOLD_OWNER_SUPERVISOR_NOT_VERIFIED/);
+ f.health.running=true;f.health.schema='unverified';
+ assert.throws(()=>deriveAdmittedOwnerWorkspace(f),/HOLD_OWNER_SUPERVISOR_NOT_VERIFIED/);
+});
+test('removed, changed, and duplicate legacy registration cannot grant read access',()=>{
+ const f=admittedFixture();
+ f.registry.services[0].executable='another/module.mjs';
+ assert.throws(()=>deriveAdmittedOwnerWorkspace(f),/HOLD_OWNER_LEGACY_REGISTRATION_NOT_VERIFIED/);
+ f.registry.services[0].executable='systemia/revenue-desk/public-demand-document-cycle.mjs';
+ f.registry.services.push({...f.registry.services[0]});
+ assert.throws(()=>deriveAdmittedOwnerWorkspace(f),/HOLD_OWNER_LEGACY_REGISTRATION_NOT_VERIFIED/);
+});
+test('missing historical admitted service row rejects derived path',()=>{
+ const f=admittedFixture();
+ f.health.services=[];
+ assert.throws(()=>deriveAdmittedOwnerWorkspace(f),/HOLD_OWNER_LEGACY_SERVICE_NOT_ADMITTED/);
+ f.health.services=[{service_key:'kaidance-public-demand-documents',status:'disabled'}];
+ assert.throws(()=>deriveAdmittedOwnerWorkspace(f),/HOLD_OWNER_LEGACY_SERVICE_NOT_ADMITTED/);
+});
+test('unrelated service does not substitute for historical document admission',()=>{
+ const f=admittedFixture();
+ f.health.services=[{service_key:'kaidance-mission-publisher',status:'running'}];
+ assert.throws(()=>deriveAdmittedOwnerWorkspace(f),/HOLD_OWNER_LEGACY_SERVICE_NOT_ADMITTED/);
 });
