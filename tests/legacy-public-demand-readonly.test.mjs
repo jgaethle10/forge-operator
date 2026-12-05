@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import {createHash} from 'node:crypto';
-import {auditLegacyPublicDemand,deriveAdmittedOwnerWorkspace} from '../systemia/organism/legacy-public-demand-readonly.mjs';
+import {auditLegacyPublicDemand,deriveAdmittedOwnerWorkspace,verifyOwnerServiceIdentity} from '../systemia/organism/legacy-public-demand-readonly.mjs';
 
 const sha=v=>createHash('sha256').update(v).digest('hex');
 const flags={qualified:false,contact_authorized:false,execution_authorized:false,send_performed:false};
@@ -170,4 +170,47 @@ test('unrelated service does not substitute for historical document admission',(
  const f=admittedFixture();
  f.health.services=[{service_key:'kaidance-mission-publisher',status:'running'}];
  assert.throws(()=>deriveAdmittedOwnerWorkspace(f),/HOLD_OWNER_LEGACY_SERVICE_NOT_ADMITTED/);
+});
+
+const pinnedOwnerRevision='12a70de4a149a33ab67169fa4fec2c3f80f87067';
+function ownerProcessFixture(){
+ const expectedInstall='/home/coach/.local/share/evercraft/forge-operator';
+ return {expectedInstall,processCwd:expectedInstall,
+  processArgv:['/usr/bin/node',expectedInstall+'/systemia/compute/local-organism.mjs',
+   '--root','/private/owner/instrumentation/never-print'],
+  installedSha:pinnedOwnerRevision};
+}
+test('process cwd, entrypoint and exact installed source authenticate existing owner organism',()=>{
+ const sample=ownerProcessFixture();
+ assert.equal(verifyOwnerServiceIdentity(sample),true);
+});
+test('metadata WorkingDirectory can be formatted or stale without bypassing actual live cwd verification',()=>{
+ const sample=ownerProcessFixture();
+ // String-form systemctl metadata is deliberately not an authority gate.
+ const simulatedWorkingDirectoryMetadata='- /home/coach/.local/share/evercraft/forge-operator';
+ assert.notEqual(simulatedWorkingDirectoryMetadata,sample.processCwd);
+ assert.equal(verifyOwnerServiceIdentity(sample),true);
+});
+test('wrong actual process working directory fails closed',()=>{
+ const sample=ownerProcessFixture();
+ sample.processCwd='/tmp/other-application';
+ assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_PROCESS_CWD_UNVERIFIED/);
+});
+test('another Node entrypoint never inherits organism authority',()=>{
+ const sample=ownerProcessFixture();
+ sample.processArgv=['/usr/bin/node','/tmp/other/launch.mjs'];
+ assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_PROCESS_ENTRYPOINT_UNVERIFIED/);
+});
+test('changing the running installed source pin holds a replacement release',()=>{
+ const sample=ownerProcessFixture();
+ sample.installedSha='0'.repeat(40);
+ assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_SOURCE_REVISION_UNVERIFIED/);
+});
+test('owner process check does not accept paths or source pins from malformed inputs',()=>{
+ const sample=ownerProcessFixture();
+ sample.processArgv='NODE_PATH=leak';
+ assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_PROCESS_ENTRYPOINT_UNVERIFIED/);
+ sample.processArgv=[];
+ sample.expectedInstall='relative/untrusted/source';
+ assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_PROCESS_CWD_UNVERIFIED/);
 });
