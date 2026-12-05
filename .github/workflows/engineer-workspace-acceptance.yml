@@ -81,6 +81,20 @@ jobs:
                 assert.equal(await page.locator('html').getAttribute('data-world'),'workshop');
                 assert.equal(await page.locator('html').getAttribute('data-quality'),'light');
                 await l('devices').locator('button').nth(name==='desktop'?2:0).click();
+                await open('builder-intake');
+                await l('builder-interest').fill('Bridge materials');
+                await l('builder-skill').fill('Learn evidence review');
+                await l('builder-time').selectOption('1 hour');
+                await l('builder-prepare').click();
+                const intro=JSON.parse(await l('builder-output').textContent());
+                assert.equal(intro.status,'local_unsent_interest');
+                assert.equal(intro.authority.work_authorized,false);
+                const [introDownload]=await Promise.all([page.waitForEvent('download'),l('builder-download').click()]);
+                assert.deepEqual(JSON.parse(await readFile(await introDownload.path(),'utf8')),intro);
+                await overflow();
+                await page.screenshot({path:out+'/'+name+'-builder-intro.png',fullPage:true});
+                await page.reload();
+                assert.equal(await l('builder-interest').inputValue(),'');
                 await open('ai-workstation');
                 await l('ai-plan').click();
                 assert.match(await l('ai-title').textContent(),name==='desktop'?/hardware details/:/Start in your browser/);
@@ -218,7 +232,7 @@ jobs:
                 assert.equal(await page.evaluate(()=>localStorage.getItem('evercraft.builder.research.v1')),null);
                 assert.deepEqual(errors,[]);
                 assert.deepEqual(outside,[]);
-                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,reviewed_ai_proposal:true,local_paired_comparison:true,interactive_comparison_chart:true,full_comparison_export:true,contribution_candidate_export:true,local_contribution_portfolio:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
+                receipts.push({name,engine:engine.name(),viewport,theme_count:8,appearance_reload:true,ai_preferences:true,research_failure_export:true,portable_restore:true,reviewed_ai_proposal:true,local_paired_comparison:true,interactive_comparison_chart:true,full_comparison_export:true,contribution_candidate_export:true,local_contribution_portfolio:true,builder_introduction:true,forged_authority_rejected:true,lesson_navigation:true,clear_local_state:true,no_external_requests:true,physical_device:false,public_deployment:false});
               } finally { await browser.close(); }
             }
           } finally {
@@ -233,4 +247,17 @@ jobs:
           name: engineer-workspace-browser
           path: artifacts/academy-workspace
           if-no-files-found: warn
+          retention-days: 14
+      - name: Assemble tested offline builder preview
+        run: |
+          mkdir -p artifacts/engineer-preview
+          cp public/apps/evercraft-academy/start.html artifacts/engineer-preview/Engineer-with-Evercraft.html
+          printf '%s\n' 'Open Engineer-with-Evercraft.html in a desktop browser. This is an offline practice preview, not enrollment or paid work. No live inference, dispatch, synchronization or payouts. On mobile, local HTML behavior varies by browser. Share only your reviewed introduction with your Evercraft contact.' > artifacts/engineer-preview/README.txt
+          git rev-parse HEAD > artifacts/engineer-preview/SOURCE-COMMIT.txt
+          (cd artifacts/engineer-preview && sha256sum Engineer-with-Evercraft.html > SHA256SUMS.txt)
+      - name: Preserve tested offline preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: engineer-offline-preview
+          path: artifacts/engineer-preview
           retention-days: 14
