@@ -13,6 +13,7 @@ import {classifyNext} from '../evermaps/cemetery/source-classification.mjs';
 import {writeKaidanceNextAction} from './kaidance-next-action.mjs';
 import {runGlobalOpportunityScout} from './kaidance-global-opportunity-scout.mjs';
 import {assessLightForgeProject} from './lightforge-development-intake.mjs';
+import {observeLightForgePrivateSource} from './lightforge-private-source-readback.mjs';
 import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mjs';
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
 import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
@@ -385,7 +386,8 @@ export function runCompanyHeartbeat({
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
  spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,
- worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false
+ worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,
+ lightforgePrivateReadbackEnabled=false,lightforgeSourceReader=observeLightForgePrivateSource
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -442,6 +444,10 @@ export function runCompanyHeartbeat({
  const radio=classifyWorldRadioDevelopmentReceipt(worldRadioDevelopmentReceipt,now);
  // Unpublished product: source-review evidence only. No device IO or code writer.
  const lightforge=assessLightForgeProject(readJson(path.join(repo,'registry/kaidance-lightforge-development.v1.json')));
+ // Existing Core 300-second tick only, explicitly owner-enabled on NextGen.
+ // GitHub Actions cannot access private source, and no code or worker is dispatched.
+ const lightforgePrivate=lightforgeSourceReader({enabled:lightforgePrivateReadbackEnabled,
+  githubActions:process.env.GITHUB_ACTIONS==='true'});
  const learningSummary=learning?.report?{
   state:'source_reconciled',tracked:learning.report.counts.tracked,
   source_proofs_run:learning.report.counts.source_proofs_run,
@@ -488,7 +494,7 @@ export function runCompanyHeartbeat({
   research_continuity:researchContinuity,gems_research:gemsResearch,earth_pulse:earthPulse,
   global_opportunities:global,network_development:network,world_radio_development:radio,
   learning_community:learningSummary,aircore_development:aircoreSummary,
-   lightforge_development:lightforge.report};
+   lightforge_development:lightforge.report,lightforge_private_source:lightforgePrivate};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
   execution_authorized:false,
   candidates:[
@@ -551,7 +557,7 @@ export function runCompanyHeartbeat({
   no_remote_work_dispatched:true,no_code_changes_made:true};
  const snapshot={...planned.snapshot,
   counts:{...planned.snapshot.counts,
-   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+(network.status==='verified_receipt'?1:0)+(radio.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0)+1,
+   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+(network.status==='verified_receipt'?1:0)+(radio.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0)+1+(lightforgePrivate.status==='verified_private_source_readback'?1:0),
    changed:planned.snapshot.counts.changed+(global.newly_seen||0)+(network.newly_seen||0)+(radio.newly_seen||0)+(aircore?.report?.newly_seen||0),
    held:planned.snapshot.counts.held+aiw.review_candidates.length+global.review_candidates.length+network.review_candidates.length+radio.review_candidates.length+(learning?.report?.counts?.failed||0)+
     (aircore?.held||['source_proof_failed','missing_source_hold'].includes(aircore?.report?.source_status)?1:0)+1},
@@ -570,7 +576,11 @@ export function runCompanyHeartbeat({
       'source:registry/kaidance-network-development.v1.json',network.decision_ref]:[]),
     ...(radio.status==='verified_receipt'?[
       'source:registry/kaidance-world-radio-development.v1.json',radio.decision_ref]:[]),
-     'source:registry/kaidance-lightforge-development.v1.json',lightforge.report.source_digest
+     'source:registry/kaidance-lightforge-development.v1.json',lightforge.report.source_digest,
+     ...(lightforgePrivate.status==='verified_private_source_readback'?[
+       'source:owner-private:lightforge-studio',sha(JSON.stringify({
+         commit:lightforgePrivate.remote_head,source_proof_status:lightforgePrivate.source_proof_status,
+         proof_run_id:lightforgePrivate.proof_run_id}))]:[])
   ].slice(0,30)};
  fs.mkdirSync(out,{recursive:true,mode:0o700});
  // Commit the cycle watermark LAST. An interrupted write must be retryable
@@ -615,7 +625,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
-    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
+    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
+    lightforgePrivateReadbackEnabled:process.env.SYSTEMIA_LIGHTFORGE_PRIVATE_READBACK_ENABLED==='true'});
   // The medical desk is a private SUB-LANE of the existing 300-second company
   // cycle, not a second resident service or another scheduler. CI stays inert.
   let medical={status:'not_admitted',source_queries:0};
@@ -669,6 +680,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    learning_community_state:result.report?.learning_community?.state||null,
    learning_source_proofs_run:result.report?.learning_community?.source_proofs_run||0,
    aircore_source_status:result.report?.aircore_development?.source_status||null,
+    lightforge_private_source_status:result.report?.lightforge_private_source?.status||null,
    gems_research_source_status:result.report?.gems_research?.status||null,
    gems_scientific_validation_verified:false,gems_capture_retried:false,
    aircore_verified_cadr_cfm:null,aircore_prototype_built:false,
