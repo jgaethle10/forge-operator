@@ -6,7 +6,7 @@ function mockFetch({old=false,missing=null,receipt=true}={}){
   const fetchImpl=async(url,opts)=>{
     calls.push({url,method:opts.method});
     const route=new URL(url).pathname;
-    if(route==='/health')return new Response(JSON.stringify({source_release_ref:receipt?'a'.repeat(40):null,source_release_ref_bound:receipt,deployment_receipt_bound:receipt}),{status:200});
+    if(route==='/health')return new Response(JSON.stringify({source_release_ref:receipt?'a'.repeat(40):null,source_release_ref_bound:receipt,deployment_receipt_bound:receipt,human_offer_checkout_enabled:receipt}),{status:200});
     if(route==='/offers/'+missing)return new Response('{"error":"offer_not_found"}',{status:404});
     const prices={'website-audit':'$49','ibmi-rescue':'$250','legacy-rescue':'$299','findmypart':'$19','site-survive':'$250'};
     const slug=route.split('/').at(-1);
@@ -25,6 +25,7 @@ test('stale production cannot pass only because screenshots rendered',async()=>{
   assert.equal(r.passed,false);
   assert.ok(r.failures.includes('source_release_unbound'));
   assert.ok(r.failures.includes('deployment_receipt_unbound'));
+  assert.ok(r.failures.includes('checkout_transport_unconfigured'));
   assert.ok(r.failures.includes('website-audit_contract_incomplete'));
 });
 test('404 paid offer is P0 even if other pages render',async()=>{
