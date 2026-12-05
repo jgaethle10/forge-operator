@@ -297,3 +297,35 @@ test('audit checkout collects a target and rejects missing or unsupported custod
     }finally{await runtime.close();}
   }
 });
+
+
+test('all FindMyPart native checkout aliases hold until owned scope binding is proven',async()=>{
+  const calls=[];
+  const runtime=await startFabricLocalRuntime({
+    host:'127.0.0.1',port:0,catalog:[websiteAudit],faieSurfaceEnabled:false,
+    purchaseIntentUrl:'https://fabric.systemiacommandcenters.com/api/payments/intent',
+    paymentOpsUrl:'https://fabric.systemiacommandcenters.com/api/payments/ops',
+    purchaseIntentFetch:async(url,init)=>{calls.push(String(url));throw Error('unbound request must never reach payment transport');}
+  });
+  try{
+    for(const slug of ['findmypart','part-quick','part-deep','part-rescue']){
+      const response=await fetch(runtime.url+'/api/offers/'+slug+'/checkout',{
+        method:'POST',headers:{'content-type':'application/json'},
+        body:JSON.stringify({user_confirmed:true,customer_ref:'fixture@example.test',
+          intake_persisted:true,intake_ref:'fmp-intake-pretended',intake_digest:'a'.repeat(64)})
+      });
+      assert.equal(response.status,409,slug);
+      const result=await response.json();
+      assert.equal(result.error,'findmypart_owned_scope_binding_required',slug);
+      for(const key of ['checkout_ready','order_created','checkout_created','payment_confirmed','fulfillment_release'])
+        assert.equal(result[key],false,key);
+      assert.match(result.scope_url,/\/findmypart\/$/);
+    }
+    const form=await fetch(runtime.url+'/api/offers/part-deep/checkout',{
+      method:'POST',body:new URLSearchParams({user_confirmed:'true',customer_ref:'fixture@example.test'})
+    });
+    assert.equal(form.status,409);
+    assert.match(form.headers.get('content-type'),/text\/html/);
+    assert.equal(calls.length,0);
+  }finally{await runtime.close()}
+});
