@@ -68,7 +68,7 @@ test('changed current inbox leaves historical receipt lineage unverified, not de
  const inboxPath=path.join(root,'document-inbox.json');
  // Previous manifest bytes are no longer current, just as the historical
  // resident kept prior per-job receipts while its inbox changed.
- fs.appendFileSync(inboxPath,'\\n');
+ fs.appendFileSync(inboxPath,'\n');
  const r=auditLegacyPublicDemand({root});
  assert.equal(r.planned_jobs,1);
  assert.equal(r.pending_jobs,0);
@@ -106,7 +106,7 @@ test('malformed recorded inbox fingerprint is invalid, not certified historical 
 });
 test('historical review receipt is not authority, even if stable identity matches',t=>{
  const {root}=setup(t,{withReceipt:true,state:'commercial_review_required'});
- fs.appendFileSync(path.join(root,'document-inbox.json'),'\\n');
+ fs.appendFileSync(path.join(root,'document-inbox.json'),'\n');
  const r=auditLegacyPublicDemand({root});
  assert.equal(r.historical_human_review_receipts_unverified,1);
  assert.equal(r.human_review_receipts,0);
