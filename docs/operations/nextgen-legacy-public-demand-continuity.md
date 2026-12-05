@@ -21,7 +21,7 @@ After checking out the **exact reviewed SHA** of this PR into a private, isolate
 node systemia/organism/legacy-public-demand-readonly.mjs --owner-runtime
 ```
 
-This mode obtains two required private path bindings from the **existing** `evercraft-local-organism.service` user process environment without printing the environment, file names, source URLs, document contents or secrets. It fails closed with `HOLD_PRIVATE_OWNER_BINDINGS_UNAVAILABLE` when the runtime process does not provide both bindings. It does **not** infer a fallback path.
+**Correction after founder NextGen readback (December 5, 2026):** the first owner-runtime probe returned `HOLD_PRIVATE_OWNER_BINDINGS_UNAVAILABLE`, with no disclosure or mutation. Inspection of the exact installed `12a70de4` Compute code showed why: the two public-demand path bindings are constructed inside the **nested Systemia Core supervisor's in-process `serviceEnv`**, and are not exported to the parent organism process environment. The new owner-runtime mode reads only the existing user unit's `LoadState`, `ActiveState`, `MainPID` and `WorkingDirectory`, validates the installed historical service registry and the nested supervisor's bounded health record, and only then derives the **fixed admitted private workspace path** specified by the installed source (`compute/services/systemia-core/workspace/public-demand-research`). It never reads a process environment, prints private paths/contents, searches for alternate roots, or executes the historical document cycle. Unknown installations, missing admission, invalid supervisor health, and unsafe private files produce a HOLD. An owner can still use `--root` explicitly if authorized.
 
 Alternatively, a trusted owner can run:
 
@@ -47,6 +47,6 @@ Every successful audit still returns a **migration HOLD**. An empty pending queu
 
 The operator runs this only from a pinned, reviewed commit of the source. Do not paste private inbox JSON, source URLs, private environment variables, receipt bodies or tokens into chat or GitHub. A small bounded counter/status output is sufficient for further review.
 
-The companion tests `tests/legacy-public-demand-readonly.test.mjs` exercise synthetic pending/complete/held/invalid/symlink/URL-scope fixtures and owner-environment parsing. CI is pull-request-only and **does not schedule any NextGen work**.
+The companion tests `tests/legacy-public-demand-readonly.test.mjs` exercise synthetic pending/complete/held/invalid/symlink/URL-scope fixtures and nested Systemia supervisor admission verification. CI is pull-request-only and **does not schedule any NextGen work**.
 
 **Current status:** source-level review only. This does not deploy or upgrade the organism, does not restore the historical cycle, does not merge Flight Sentinel PR #2689, and does not grant a new Systemia mission.
