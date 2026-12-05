@@ -1,6 +1,6 @@
 import {createHash} from 'node:crypto';
-import {readFileSync,mkdirSync,writeFileSync} from 'node:fs';
-import {resolve,relative,isAbsolute,join} from 'node:path';
+import {readFileSync,mkdirSync,writeFileSync,realpathSync} from 'node:fs';
+import {resolve,relative,isAbsolute,join,dirname,basename,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {catalogPath,validate} from './academy-project-lessons.mjs';
 const digest=s=>createHash('sha256').update(s,'utf8').digest('hex');
@@ -14,9 +14,11 @@ export function prepare(c){
  });
 }
 export function writePacket(c,out){
- const root=fileURLToPath(new URL('../',import.meta.url));
- const dest=resolve(out);const rel=relative(root,dest);
- if(rel===''||(!rel.startsWith('..'+(process.platform==='win32'?'\\':'/'))&&rel!=='..'&&!isAbsolute(rel)))throw Error('Choose a new owner-private output directory outside the repository');
+ const root=realpathSync(fileURLToPath(new URL('../',import.meta.url)));
+ const requested=resolve(out);
+ const dest=join(realpathSync(dirname(requested)),basename(requested));
+ const rel=relative(root,dest);
+ if(rel===''||(!rel.startsWith('..'+sep)&&rel!=='..'&&!isAbsolute(rel)))throw Error('Choose a new owner-private output directory outside the repository');
  const packets=prepare(c);
  mkdirSync(dest,{mode:0o700}); // no overwrite, no recursive creation
  for(const p of packets){const dir=join(dest,p.id);mkdirSync(dir,{mode:0o700});writeFileSync(join(dir,'narration.txt'),p.script+'\n',{mode:0o600,flag:'wx'});writeFileSync(join(dir,'brief.json'),JSON.stringify(p.brief,null,2)+'\n',{mode:0o600,flag:'wx'});}
