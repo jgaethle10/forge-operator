@@ -27,6 +27,21 @@ A running application can change its current working directory. That property is
 
 The exact matching Node entrypoint must be `argv[1]`, not an arbitrary later argument. An unexpected PID, entrypoint, release revision, absent nested supervisor or missing private records still fails closed. The next owner-local inspection is required to establish the actual queue counts. No service restarts or new timers.
 
+## December 5: first real document backlog readback
+
+A founder-executed, SHA-pinned explicit-root readback using `887674cba86cdc8c7e398f1ac522e05abbbffe2e` **successfully reached** NextGen's retained owner-private research files and reported:
+
+- `inbox_capture_entries=6` and `planned_jobs=20`.
+- `pending_jobs=0`, which means **all 20 job keys have cycle receipt filenames**, not that all 20 documents were successfully researched.
+- `recorded_receipts=1` and `held_receipts=1` under the inspector's original *strict current inbox SHA* check.
+- `invalid_receipt_bindings=19` from that first strict inspection.
+- `source_refresh_receipt_count=30`, a count of retained refresh filenames, **not** 30 successful or fresh source updates.
+- `owner_review_required=true`, `legacy_service_retirement_authorized=false`, `real_revenue_verified=false`, and no private disclosure, file writes, or network use.
+
+**Important code-contract correction:** The installed historical `public-demand-document-cycle.mjs` creates each cycle receipt with `inbox_sha256=SHA256(manifestRaw)` at **that run's time**. It later decides which jobs are pending by checking for an existing receipt file with the **stable document job key**. When the inbox is expanded or reformatted, prior receipts remain valid for that job key yet may have an older inbox fingerprint. Therefore `19` mismatches under the original check **do not establish 19 corrupted documents or missing work**.
+
+The corrected audit now distinguishes stable-field provenance failures (`invalid_receipt_bindings`) from receipts that match their stable job identity and safety flags but refer to an **unverified historical inbox SHA** (`historical_inbox_lineage_unverified_receipts`). It also reports the number of distinct historical inbox fingerprint values **without printing the hashes**, historical hold/review counts, and count of existing receipt files. These are inspection classifications only. **They do not authenticate old inbox bytes, certify historical receipts, or infer new customers or revenue.** Explicit review and the NextGen release HOLD remain mandatory.
+
 ## Private, read-only inspector
 
 The module `systemia/organism/legacy-public-demand-readonly.mjs` is a new, non-executing audit in this current-mainline PR. It is **NOT** the historical document-cycle implementation and never imports it. It reads only the exact old inbox/capture/receipt structure and performs zero remote requests, new document acquisition, outreach, payments, publication, scheduler operations or writes.
