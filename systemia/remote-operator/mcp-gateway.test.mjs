@@ -138,8 +138,9 @@ const exec = await executeRemoteOperatorMcpRpc({
   gateway,
   authorization: 'Bearer ' + clientToken,
 });
-assert.equal(exec.result.structuredContent.ok, true);
-assert.equal(seen.at(-1).body.approval_ref, 'proof:user-approved');
+assert.equal(exec.error.message, 'remote_operator_scoped_approval_verifier_not_configured');
+assert.ok(!seen.some(x=>x.url.endsWith('/v1/operator/exec')));
+assert.throws(()=>new RemoteOperatorGateway({capacityEndpoint:'http://127.0.0.1:43210/nodes/proof-node',controlToken,clientToken:controlToken,fetchImpl:fakeFetch}), /credentials_must_be_distinct/);
 
 for (const entry of seen) {
   assert.notEqual(entry.authorization, 'Bearer ' + clientToken);
