@@ -294,3 +294,27 @@ test('local contribution portfolio persists distinct candidates without granting
  c.get('portfolio-clear').onclick();
  assert.equal(a.store.has(key),false);
 });
+
+test('first-session builder introduction is explicit, non-enrolling, and cleared on navigation',()=>{
+ const a=harness(),$=a.get;
+ $('devices').children[0].onclick();
+ $('builder-prepare').onclick();
+ assert.equal($('builder-download').hidden,true);
+ a.put('builder-interest','Research bridge materials');
+ a.put('builder-skill','Learn evidence review');
+ $('builder-time').value='1 hour';
+ $('builder-time').onchange();
+ $('builder-prepare').onclick();
+ const x=JSON.parse($('builder-output').textContent);
+ assert.equal(x.status,'local_unsent_interest');
+ assert.equal(x.interest,'Research bridge materials');
+ assert.equal(x.availability,'1 hour');
+ assert.deepEqual(x.authority,{enrolled:false,work_authorized:false,compensation_agreed:false});
+ assert.equal([...a.store.values()].some(v=>v.includes('Research bridge materials')),false);
+ a.put('builder-interest','Weather');
+ assert.equal($('builder-download').hidden,true);
+ $('builder-prepare').onclick();
+ $('topics').children[0].onclick();
+ assert.equal($('builder-interest').value,'');
+ assert.equal($('builder-download').hidden,true);
+});
