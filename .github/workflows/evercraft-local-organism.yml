@@ -4,6 +4,15 @@ on:
   pull_request:
     paths:
       - 'systemia/compute/local-organism.mjs'
+      - 'systemia/compute/medical-core-bindings*.mjs'
+      - 'systemia/compute/kaidance-company-resident-admission.mjs'
+      - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
+      - 'systemia/revenue-desk/public-demand-*.mjs'
+      - 'systemia/revenue-desk/kaidance-public-demand-documents.workflow.json'
+      - 'systemia/core/resident-services.json'
+      - 'systemia/core/supervisor.evercraft.compute.json'
+      - 'tests/public-demand-*.test.mjs'
+      - 'tests/nextgen-v10-upgrade-continuity.test.mjs'
       - 'systemia/compute/runtime-node.mjs'
       - 'systemia/compute/node-seed.mjs'
       - 'systemia/evercraft-web/browser-worker/native-runtime.mjs'
@@ -28,6 +37,15 @@ on:
       - main
     paths:
       - 'systemia/compute/local-organism.mjs'
+      - 'systemia/compute/medical-core-bindings*.mjs'
+      - 'systemia/compute/kaidance-company-resident-admission.mjs'
+      - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
+      - 'systemia/revenue-desk/public-demand-*.mjs'
+      - 'systemia/revenue-desk/kaidance-public-demand-documents.workflow.json'
+      - 'systemia/core/resident-services.json'
+      - 'systemia/core/supervisor.evercraft.compute.json'
+      - 'tests/public-demand-*.test.mjs'
+      - 'tests/nextgen-v10-upgrade-continuity.test.mjs'
       - 'systemia/compute/node-seed.mjs'
       - 'systemia/evercraft-web/browser-worker/native-runtime.mjs'
       - 'systemia/compute/local-organism-health-watch.mjs'
@@ -58,6 +76,10 @@ jobs:
         run: node --test systemia/raven/seal-inference-key.test.mjs
       - name: Prove deferred browser startup cannot outlive node or lease
         run: node --test systemia/compute/browser-start-shutdown.test.mjs
+      - name: Prove medical opt-in uses existing company heartbeat without duplicate scheduler
+        run: node --test systemia/compute/medical-core-bindings.test.mjs systemia/organism/kaidance-medical-nextgen-cycle.test.mjs
+      - name: Prove preservation of existing private demand cycle and retired Rivet egress
+        run: node --test tests/nextgen-v10-upgrade-continuity.test.mjs tests/public-demand-*.test.mjs
       - name: Prove current-stack local organism and restart continuity
         run: node systemia/compute/local-organism.proof.mjs
       - name: Prove local-organism self-healing health watch

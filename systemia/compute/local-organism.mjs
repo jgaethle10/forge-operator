@@ -94,12 +94,17 @@ export async function startLocalOrganism({
   // Explicitly requested owner-controlled admission; off by default.
   leilandObservatory = null,
   companyHeartbeatEnabled = false,
+  // Medical uses this one existing heartbeat, never starts another.
+  medicalDiscoveryEnabled = false,
+  publicDemandDocuments = false,
   zeroSpendCapacity = true,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
   placementLabels = ['opportunistic', 'private', 'outbound-only', 'personal-compute', 'persistent-storage'],
 } = {}) {
   if (!root) throw new Error('root is required');
+  if (medicalDiscoveryEnabled === true && companyHeartbeatEnabled !== true)
+    throw new Error('medical_requires_existing_company_heartbeat');
   if (!/^[a-f0-9]{40}$/i.test(String(releaseRef || ''))) {
     throw new Error('releaseRef must be a 40-character immutable source reference');
   }
@@ -265,6 +270,8 @@ export async function startLocalOrganism({
         kaidance_deployment_id: 'kaidance-local-resident',
         // Only owner-approved activation; existing Systemia Core supervisor owns this cadence.
         company_heartbeat_enabled: companyHeartbeatEnabled === true,
+        ...(medicalDiscoveryEnabled === true ? {medical_discovery:{enabled:true}} : {}),
+        ...(publicDemandDocuments === true ? {public_demand_documents:true} : {}),
         clip_eps_ingress_url: String(clipEpsIngressUrl || '').trim(),
         clip_shared_secret_file: admittedClipSecretFile,
         raven_inference_provider: String(ravenInferenceProvider || '').trim(),
@@ -556,6 +563,8 @@ if (isCli) {
       '',
     ravenOllamaOrigin: process.env.RAVEN_OLLAMA_ORIGIN || '',
     companyHeartbeatEnabled: process.env.SYSTEMIA_KAIDANCE_COMPANY_HEARTBEAT_ENABLED === 'true',
+    medicalDiscoveryEnabled: process.env.SYSTEMIA_MEDICAL_DISCOVERY_ENABLED === 'true',
+    publicDemandDocuments: process.env.EVERCRAFT_PUBLIC_DEMAND_DOCUMENTS_ADMISSION === 'true',
     // Service manager must explicitly enable and supply both bindings;
     // no default publication root or guessed release is ever authorized.
     leilandObservatory:

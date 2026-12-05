@@ -283,6 +283,33 @@ try {
     physical_field_certification_claimed: false,
     named_cloud_required: false,
   }, null, 2));
+} catch (error) {
+  // Diagnostics only. Never bypass a failed Core route or print secret-bearing
+  // health receipts. An unloaded runtime can fail before organism is returned.
+  const healthFile=path.join(root,'compute','services','systemia-core',
+    'supervisor','health.json');
+  let persisted=null;
+  try {
+    if(fs.existsSync(healthFile))
+      persisted=coreStatus(JSON.parse(fs.readFileSync(healthFile,'utf8')));
+  } catch { persisted={readable:false}; }
+  let routeState='not_available';
+  if(organism){
+    try {
+      const r=await organism.yard.verifyRoute('systemia-core-local-resident');
+      routeState=String(r?.state||'unknown').slice(0,60);
+      if(!persisted)persisted=coreStatus(r?.health);
+    } catch { routeState='verification_error'; }
+  }
+  console.error('REMOTE_ADMISSION_CORE_HOLD',JSON.stringify({
+    error_class:String(error?.name||'Error').slice(0,45),
+    error_code:String(error?.code||'').slice(0,60),
+    route_state:routeState,
+    supervisor:persisted,
+    owner_private_receipts_disclosed:false,
+    health_contract_relaxed:false
+  }));
+  throw error;
 } finally {
   if (organism) {
     try { await organism.close(); } catch {}

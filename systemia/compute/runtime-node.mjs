@@ -13,6 +13,7 @@ import { COMPLETION_WORKLOAD, validCompletionNonce, signContentHashCompletion } 
 import { SystemiaCoreResidentSupervisor } from '../core/resident-supervisor.mjs';
 import {planOwnedCompanyHeartbeat} from './kaidance-company-resident-admission.mjs';
 import { resolveLeilandCoreBindings } from '../leiland/core-admission.mjs';
+import { prepareMedicalCoreBindings } from './medical-core-bindings.mjs';
 import { runRegisteredAssignment } from '../saban/registered-worker.mjs';
 import { startChumPublicOrigin } from '../chum/public-origin-runtime.mjs';
 import { startOutboundCapacityBroker } from '../network/outbound-capacity-broker.mjs';
@@ -2873,6 +2874,35 @@ export async function startEvercraftComputeNode({
             if(!directory.isDirectory()||directory.isSymbolicLink()||(directory.mode&0o077))
               return send(res,422,{error:'company_heartbeat_private_directory_required'});
           }
+          // Mainline owns the one 300-second company heartbeat. Medical adds
+          // only a private sibling and a separate publication-held mission source.
+          let medicalCoreBindings;
+          try {
+            medicalCoreBindings=prepareMedicalCoreBindings({
+              admission:body.input?.medical_discovery,
+              workspaceRoot,companyHeartbeat
+            });
+          } catch {
+            return send(res,422,{error:'medical_core_private_admission_held'});
+          }
+          // Preserve only the old explicit, existing private document inbox.
+          // Browser source refresh is not re-enabled by this migration.
+          const publicDemandEnabled=body.input?.public_demand_documents===true;
+          const publicDemandRoot=path.join(workspaceRoot,'public-demand-research');
+          if(publicDemandEnabled){
+            const inbox=path.join(publicDemandRoot,'document-inbox.json');
+            try {
+              const rootStat=fs.lstatSync(publicDemandRoot);
+              const inboxStat=fs.lstatSync(inbox);
+              if(rootStat.isSymbolicLink()||!rootStat.isDirectory()||
+                rootStat.uid!==process.getuid()||(rootStat.mode&0o077)!==0||
+                inboxStat.isSymbolicLink()||!inboxStat.isFile()||
+                inboxStat.uid!==process.getuid()||(inboxStat.mode&0o077)!==0||
+                inboxStat.size>65536||
+                !isWithin(fs.realpathSync(allowedRoot),fs.realpathSync(publicDemandRoot)))
+                  return send(res,422,{error:'public_demand_existing_private_inbox_invalid'});
+            }catch{return send(res,422,{error:'public_demand_existing_private_inbox_unavailable'});}
+          }
           atomicJson(missionSourcesConfig, {
             schema: 'evercraft.kaidance.mission-fabric-config.v1',
             sources: [
@@ -2925,6 +2955,7 @@ export async function startEvercraftComputeNode({
                 stale_after_seconds: 900,
               },
               ...companyHeartbeat.mission_sources,
+              ...medicalCoreBindings.missionSources,
             ],
           });
 
@@ -3004,6 +3035,8 @@ export async function startEvercraftComputeNode({
           }
 
           const serviceEnv = {
+            SYSTEMIA_PUBLIC_DEMAND_RESEARCH_ROOT:publicDemandEnabled?publicDemandRoot:'',
+            SYSTEMIA_PUBLIC_DEMAND_DOCUMENT_INBOX:publicDemandEnabled?path.join(publicDemandRoot,'document-inbox.json'):'',
             NODE_ENV: String(process.env.NODE_ENV || 'production'),
             EVERCRAFT_RELEASE_REF: releaseRef,
             SYSTEMIA_YARD_STATE_DIR: yardStateDir,
@@ -3077,6 +3110,7 @@ export async function startEvercraftComputeNode({
             RAVEN_INFERENCE_GATEWAY_PORT: ravenInference.configured ? '4322' : '',
             RAVEN_OLLAMA_ORIGIN: ravenInference.ollama_origin,
             ...leilandEnv,
+            ...medicalCoreBindings.env,
           };
 
           if (serviceEnv.EVERCRAFT_CLIP_EPS_INGRESS_URL) {
