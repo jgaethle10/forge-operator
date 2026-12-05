@@ -191,7 +191,15 @@ export function readMeasurementRows({stateDir,month}){
 const out=v=>v===null?'Not evidenced':String(v);
 export function renderMonthlyImpact({month,webRows=[],ownerRows=[],distributionRows=[]}){
  if(typeof month!=='string'||!MONTH.test(month))err('invalid_month');
- const all=[...webRows,...ownerRows,...distributionRows].map(normalizeGrowthRow)
+ // normalizeGrowthRow returns explicit nulls; strip those only before
+ // validating the immutable normalized aggregate rows a second time.
+ const normalizeAgain=value=>{
+  const clean={...value};
+  for(const key of ['amount_cents','currency','campaign'])
+   if(clean[key]===null)delete clean[key];
+  return normalizeGrowthRow(clean);
+ };
+ const all=[...webRows,...ownerRows,...distributionRows].map(normalizeAgain)
   .filter(x=>x.day.startsWith(month));
  const summary=summarizeGrowth(all);
  const observed=stage=>all.some(r=>r.stage===stage)?summary.stage_counts[stage]:null;
