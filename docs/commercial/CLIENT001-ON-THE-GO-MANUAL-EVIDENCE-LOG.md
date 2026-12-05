@@ -43,3 +43,66 @@ Until a first-party measurement route has the client's approval, Evercraft docum
 - After there is an actual reported or verified paid first visit, produce a case note that labels its evidence level.
 
 **Rule:** Better evidence beats big invented numbers. Juan gets useful work, not administrative overhead. Future revenue sharing requires a separately agreed contract.
+
+## Owner-approved site versus measurement and payment authority (2026-12-04)
+
+The founder confirms Juan **already approved the website**. That supersedes the
+older "approval pending" shorthand in this historical log. Preserve the
+original artifact and date-specific notes as historical evidence, but do not
+keep asking for the same site approval. This confirmation does **not**, by
+itself, establish a registered domain, delegated DNS, a live customer hostname,
+financial data access, permission for tracking, or any fee based on results.
+
+### Proof-first, zero-homework measurement plan
+
+- **Before launch:** Evercraft takes a dated snapshot of observable website
+  functionality, existing public discoverability, existing distributions,
+  campaign links, and any *already available* public lead signals. Existing
+  monthly paid jobs, revenue and inbound calls are **unknown** absent a
+  consensual aggregate from Juan. Unknown is never zero.
+- **Our distribution:** Use short, campaign-specific source codes on Evercraft's
+  own approved links and keep a private evidence reference for each posted
+  creative, channel and date. Clicks and impressions are not customers.
+- **Our site:** First-party aggregated page visits and CTA *intent* may be
+  observed only after an approved privacy notice and measurement deployment.
+  No cookies, pixels, fingerprinting, visitor IDs, raw IP storage or third-party
+  marketing SDK by default. A tap to email or call does not prove an actual
+  inquiry, booking or paid job. An email drafted on the visitor's device may
+  never be sent.
+- **Qualified outcomes:** Allow the owner, if he *volunteers* a simple monthly
+  total, to report aggregate inquiries, bookings, completed paid jobs and
+  rough revenue separately. No access to his books, bank, Square, customer
+  contacts, VINs or client records. Stop if he does not want to participate.
+- **Compare:** Show dated before/after observed rates with matching observation
+  windows and clear conditions: seasonality, job capacity, response time,
+  geography, organic demand and other promotions. Don't present correlation as
+  proven incremental sales or claim a precise percentage of all growth.
+- **Value and compensation:** Distinguish customer gross sales, gross profit,
+  attributed leads, verified completed jobs, and **Evercraft's fee**. No
+  commission or performance claim arises from an analytics event. A separate
+  agreement must define attribution window, baseline, disputed sources,
+  cancellations, refunded work, collection, margin, consent and audit rights.
+  Never calculate the fee from unverifiable job counts.
+
+The pure offline model at `systemia/clients/client001/growth-ledger.mjs`
+validates aggregate records without network calls. Test with:
+
+```bash
+node --test tests/client001-growth-ledger.test.mjs
+```
+
+Example **synthetic**, not a real On The Go result:
+
+```js
+import {summarizeGrowth} from './systemia/clients/client001/growth-ledger.mjs';
+const summary=summarizeGrowth([
+  {day:'2026-12-04',source:'evercraft_social',source_type:'distribution',
+   stage:'distributed',count:1,evidence:'observed',evidence_ref:'synthetic001'}
+]);
+// 1 distribution; inquiry=0, completed_paid=0 for this synthetic input;
+// customer revenue=null, incremental revenue=null, Evercraft fee=null.
+```
+
+**No customer analytics is live by adding this model.** Deployment and
+recording of real observations need scoped authority, retention and privacy
+review. Store private aggregate ledgers outside the public Git repository.

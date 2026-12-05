@@ -1,0 +1,85 @@
+{
+  "schema": "evercraft.kaidance.hackathon-intake.v1",
+  "authority": "official_rules_and_owner_registration_welcome_only",
+  "snapshot_as_of": "2026-12-03",
+  "fixed_rules": "A welcome email is not an eligible/accepted entry; a source registry is not a build, submission, win, or payment. No agents, installs, purchases, scheduling, account actions, or publication are authorized by this file.",
+  "records": [
+    {
+      "key": "deck-the-pixels-2026",
+      "name": "Deck the Pixels",
+      "official_url": "https://deckthepixels.devpost.com/rules",
+      "deadline_utc": "2026-12-07T21:00:00Z",
+      "cash_prize_pool_usd": 25000,
+      "registration_state": "welcome_email_observed",
+      "eligibility_state": "unverified",
+      "submission_state": "not_verified",
+      "next_gate": "obtain compliant user-authorized portrait/avatar and actual Adobe Photoshop Nano Banana layered source proof; submit two images plus layers screenshot",
+      "required_technology": [
+        "adobe-photoshop",
+        "nano-banana"
+      ],
+      "prior_source_reuse": "requires_rules_review"
+    },
+    {
+      "key": "qnx-global-2026",
+      "name": "QNX Global Hackathon",
+      "official_url": "https://qnx.devpost.com/rules",
+      "deadline_utc": "2026-12-15T19:00:00Z",
+      "cash_prize_pool_usd": 50000,
+      "registration_state": "welcome_email_observed",
+      "eligibility_state": "unverified",
+      "submission_state": "not_verified",
+      "next_gate": "build independently testable QNX 8 application or permitted Linux host developer tool; capture execution evidence and official category requirements",
+      "required_technology": [
+        "qnx-8-or-host-tools"
+      ],
+      "prior_source_reuse": "requires_rules_review"
+    },
+    {
+      "key": "codegeist-2026",
+      "name": "Atlassian Codegeist 2026",
+      "official_url": "https://codegeist2026.devpost.com/rules",
+      "deadline_utc": "2026-12-22T20:00:00Z",
+      "cash_prize_pool_usd": 120000,
+      "registration_state": "welcome_email_observed",
+      "eligibility_state": "unverified",
+      "submission_state": "not_verified",
+      "next_gate": "prove real Forge app integrated with at least one Atlassian capability, test in approved developer tenant, submit <5-minute video",
+      "required_technology": [
+        "atlassian-forge",
+        "atlassian-product-integration"
+      ],
+      "prior_source_reuse": "requires_rules_review"
+    },
+    {
+      "key": "cloud9-jetbrains-2026",
+      "name": "Cloud9 x JetBrains Sky's The Limit 2026",
+      "official_url": "https://cloud9.devpost.com/rules",
+      "deadline_utc": "2027-01-12T19:00:00Z",
+      "cash_prize_pool_usd": 25000,
+      "registration_state": "welcome_email_observed",
+      "eligibility_state": "unverified",
+      "submission_state": "not_verified",
+      "next_gate": "pick one official VALORANT/LoL coaching or booth-game category; implement in JetBrains toolchain with authentic AI-workflow proof",
+      "required_technology": [
+        "jetbrains-ide"
+      ],
+      "prior_source_reuse": "requires_rules_review"
+    },
+    {
+      "key": "twilio-voice-2026",
+      "name": "Twilio Voice AI Hackathon",
+      "official_url": "https://twilio.devpost.com/rules",
+      "deadline_utc": "2027-01-26T01:00:00Z",
+      "cash_prize_pool_usd": 30000,
+      "registration_state": "welcome_email_observed",
+      "eligibility_state": "unverified",
+      "submission_state": "not_verified",
+      "next_gate": "verify approved free Twilio account, build working real-time voice agent, publish open-source repo and YouTube demo under 3 minutes",
+      "required_technology": [
+        "twilio-voice-api"
+      ],
+      "prior_source_reuse": "requires_rules_review"
+    }
+  ]
+}
