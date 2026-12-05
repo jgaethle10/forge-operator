@@ -6,6 +6,7 @@ on:
       - 'systemia/organism/aliev-first-sale-readiness.mjs'
       - 'tests/aliev-first-sale-readiness.test.mjs'
       - 'docs/revenue/aliev-first-paid-pilot-release-gate-20261202.md'
+      - 'governance/aliev-current-commercial-direction.v1.json'
       - 'public/.well-known/evercraft-machine-catalog.json'
       - 'public/.well-known/evercraft-payments-buyer-doors.json'
       - 'public/.well-known/evercraft-fabric-human-buyer-handoffs.json'
@@ -28,4 +29,4 @@ jobs:
       - name: Verify read-only authority diagnostic
         run: |
           node systemia/organism/aliev-first-sale-readiness.mjs > "$RUNNER_TEMP/aliev-readiness.json"
-          node -e "const f=require('fs');const p=JSON.parse(f.readFileSync(process.env.RUNNER_TEMP+'/aliev-readiness.json','utf8'));if(p.commercial_release_authorized!==false||p.live_links_created!==0||p.payment_settled!==false)process.exit(1)"
+          node -e "const f=require('fs');const p=JSON.parse(f.readFileSync(process.env.RUNNER_TEMP+'/aliev-readiness.json','utf8'));if(p.commercial_sales_permitted!==true||p.legal_hold_active!==false||p.checkout_link_ready!==false||p.live_links_created!==0||p.payment_settled!==false)process.exit(1)"
