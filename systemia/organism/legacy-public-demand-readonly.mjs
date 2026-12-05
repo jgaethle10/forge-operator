@@ -194,16 +194,22 @@ export function deriveAdmittedOwnerWorkspace({stateRoot,registry,health}={}){
 // Never output process arguments, private paths or the environment.
 const EXPECTED_INSTALLED_SHA='12a70de4a149a33ab67169fa4fec2c3f80f87067';
 const ORGANISM_ENTRY='systemia/compute/local-organism.mjs';
-export function verifyOwnerServiceIdentity({expectedInstall,processArgv,installedSha}={}){
+export function verifyOwnerServiceIdentity({
+ expectedInstall,verifiedInstallAlias,processArgv,installedSha
+}={}){
  if(typeof expectedInstall!=='string'||!path.isAbsolute(expectedInstall))
   throw Error('HOLD_OWNER_INSTALL_ROOT_UNVERIFIED');
  if(installedSha!==EXPECTED_INSTALLED_SHA)
   throw Error('HOLD_OWNER_SOURCE_REVISION_UNVERIFIED');
  const entry=path.join(expectedInstall,ORGANISM_ENTRY);
- // The installed systemd ExecStart has node <absolute-entrypoint>, without
- // intermediary script arguments. An entrypoint only in later argv is unsafe.
+ const aliasEntry=typeof verifiedInstallAlias==='string'&&
+  path.isAbsolute(verifiedInstallAlias)?
+  path.join(verifiedInstallAlias,ORGANISM_ENTRY):null;
+ // The installed systemd ExecStart is "node <absolute-entrypoint>".
+ // Accept only the resolved repo entrypoint or its separately verified
+ // installed path alias. A matching later argv can never grant authority.
  if(!Array.isArray(processArgv)||processArgv.length<2||
-    processArgv[1]!==entry)
+    (processArgv[1]!==entry&&processArgv[1]!==aliasEntry))
   throw Error('HOLD_OWNER_PROCESS_ENTRYPOINT_UNVERIFIED');
  return true;
 }
@@ -243,7 +249,7 @@ function readOwnerRuntimeBindings(){
   processArgv=raw.toString('utf8').split('\0').filter(Boolean);
  }catch{throw Error('HOLD_OWNER_PROCESS_IDENTITY_UNREADABLE')}
  verifyOwnerServiceIdentity({
-  expectedInstall,processArgv,
+  expectedInstall,verifiedInstallAlias:install,processArgv,
   installedSha:verifiedInstalledSourceSha(install)
  });
  const stateRoot=path.join(os.homedir(),'.local','state','evercraft','organism');
