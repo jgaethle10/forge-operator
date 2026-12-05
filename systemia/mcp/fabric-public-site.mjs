@@ -1,4 +1,5 @@
 import { PUBLIC_PAYMENT_OFFERS } from './public-payment-offers.mjs';
+import { FINDMYPART_PURCHASE_SLUGS } from './findmypart-intake.mjs';
 import {renderWebsiteAuditDecisionJourney} from './website-audit-experience.mjs';
 import crypto from 'node:crypto';
 function escapeHtml(value='') {
@@ -517,9 +518,11 @@ export function renderOfferPage(item,{checkoutConfigured=true,auditInquiryAvaila
   const offerName=entry?.name||item.name;
   const send=copy.send.map((x)=>'<li>'+escapeHtml(x)+'</li>').join('');
   const get=copy.get.map((x)=>'<li>'+escapeHtml(x)+'</li>').join('');
-  const steps=copy.steps.map(([title,body])=>'<div class="offer-step"><strong>'+escapeHtml(title)+'</strong><span>'+escapeHtml(body)+'</span></div>').join('');
+  const stepRows=FINDMYPART_PURCHASE_SLUGS.includes(copy.slug)?[['1. Describe the part','Send a free private inquiry.'],['2. Review the research scope','Evercraft confirms the proposed tier and missing evidence.'],['3. Verify payment before research','A payment option requires separately verified scope and settlement readiness.']]:copy.steps;
+  const steps=stepRows.map(([title,body])=>'<div class="offer-step"><strong>'+escapeHtml(title)+'</strong><span>'+escapeHtml(body)+'</span></div>').join('');
   const idempotencyKey='offer-'+copy.slug+'-'+crypto.randomUUID();
-  const checkoutHeld=!checkoutConfigured||PUBLIC_PAYMENT_OFFERS[copy.slug]?.native_order_enabled===false;
+  const findMyPartOffer=FINDMYPART_PURCHASE_SLUGS.includes(copy.slug);
+  const checkoutHeld=findMyPartOffer||!checkoutConfigured||PUBLIC_PAYMENT_OFFERS[copy.slug]?.native_order_enabled===false;
   const auditOffer=copy.slug==='website-audit';
   const auditHeroVisual=copy.heroVisual?'<div class="offer-visual"><picture>'+(copy.heroVisualMobile?'<source media="(max-width: 700px)" srcset="'+escapeHtml(copy.heroVisualMobile)+'">':'')+'<img src="'+escapeHtml(copy.heroVisual)+'" alt="" loading="eager"></picture></div>':'';
   const supportSubject=encodeURIComponent('Evercraft | '+copy.slug+' | assisted invoice request');
@@ -533,7 +536,9 @@ export function renderOfferPage(item,{checkoutConfigured=true,auditInquiryAvaila
     auditOffer?'':auditHeroVisual,
     '<div class="offer-price">'+escapeHtml(price)+'</div>',
     '<div class="offer-price-note">'+escapeHtml(offerName)+(copy.slug==='website-audit'?' · one public website · five prioritized fixes':' · '+escapeHtml(item.pricing||''))+'</div>',
-    ...(checkoutHeld ? (copy.slug==='website-audit'&&auditInquiryAvailable ? [
+    ...(findMyPartOffer ? [
+      '<section class="offer-panel" aria-label="Part research request"><h2>Describe your missing part first.</h2><p>Start with a free inquiry. Evercraft will review the requested part and research scope before any payment option is offered. Online checkout remains on hold; no order or charge is created here.</p><div class="actions"><a class="btn primary" href="/findmypart/">Describe your missing part</a></div></section>',
+    ] : checkoutHeld ? (copy.slug==='website-audit'&&auditInquiryAvailable ? [
       renderHeldWebsiteAuditInquiryForm(),
     ] : [
       '<section class="offer-panel" aria-label="Assisted purchase request">',
