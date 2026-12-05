@@ -318,3 +318,37 @@ test('first-session builder introduction is explicit, non-enrolling, and cleared
  assert.equal($('builder-interest').value,'');
  assert.equal($('builder-download').hidden,true);
 });
+
+test('writing studio preserves original text, section ordering, edit identity and reload',()=>{
+ const a=harness(),$=a.get,key='evercraft.builder.writing.v1';
+ $('devices').children[0].onclick();
+ a.put('writing-title','Field notes');
+ a.put('writing-purpose','Explore a fictional observation.');
+ a.put('writing-section','First');
+ a.put('writing-body','Original text.\n\nSecond paragraph.');
+ a.put('writing-sources','Reference A');
+ $('writing-save').onclick();
+ $('writing-new').onclick();
+ a.put('writing-section','Second');
+ a.put('writing-body','Keep <literal> text unchanged.');
+ $('writing-save').onclick();
+ const saved=JSON.parse(a.store.get(key));
+ assert.equal(saved.sections.length,2);
+ assert.equal(saved.sections[0].body,'Original text.\n\nSecond paragraph.');
+ $('writing-preview').onclick();
+ assert.match($('writing-output').textContent,/## First/);
+ assert.match($('writing-output').textContent,/Keep <literal> text unchanged/);
+ a.put('writing-body','Unsaved edit');
+ assert.equal($('writing-export').hidden,true);
+ $('writing-preview').onclick();
+ assert.match($('writing-status').textContent,/Save your current changes/);
+ $('writing-save').onclick();
+ assert.equal(JSON.parse(a.store.get(key)).sections.length,2);
+ const b=harness(a.store);
+ assert.equal(b.get('writing-title').value,'Field notes');
+ assert.match(b.get('writing-count').textContent,/2 saved sections/);
+ b.get('writing-preview').onclick();
+ assert.match(b.get('writing-output').textContent,/Unsaved edit/);
+ b.get('forget').onclick();
+ assert.equal(a.store.has(key),false);
+});
