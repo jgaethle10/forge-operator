@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { inspectAdvancementInput, inspectOwnedSourceDrift } from './one-body-advancement.mjs';
+import { inspectPeerRejoinInput } from './one-body-peer-rejoin.mjs';
 import {
   PORTFOLIO_SENTINEL,
   buildPortfolioDelta,
@@ -333,6 +334,10 @@ async function main() {
   const findings = [...local.findings, ...humanExperience.findings, ...advancement.findings];
   const network = { url_probes: [], github: null, journal_freshness: null };
   let sourceDrift={status:'not_configured',live_deployment_verified:false};
+  const peerRejoin=!process.env.CI&&!process.env.GITHUB_ACTIONS&&process.env.PORTFOLIO_SENTINEL_OWNER_SOURCE_DRIFT==='true'
+    ?inspectPeerRejoinInput({root:rootDir,outDir,node:process.env.PORTFOLIO_SENTINEL_OWNER_PEER_NODE})
+    :{status:'not_configured',findings:[],live_deployment_verified:false};
+  findings.push(...peerRejoin.findings);
   let scanned = local.scanned + Number(humanExperience.receipt?.summary?.surfaces || 0);
 
   if (!args.offline) {
@@ -531,7 +536,7 @@ async function main() {
       github: network.github,
       human_experience: humanExperience.receipt?.summary || null,
       estate_convergence: estateConvergence?.summary || null,
-      advancement_feedback: {status:advancement.status,coverage_complete:false,reviews:advancement.reviews,source_drift:sourceDrift}
+      advancement_feedback: {status:advancement.status,coverage_complete:false,reviews:advancement.reviews,source_drift:sourceDrift,peer_rejoin:peerRejoin}
     },
     local_checks: local.checks,
     network,
