@@ -307,3 +307,40 @@ test('verified install symlink alias may name same installed systemd entrypoint'
   sample.verifiedInstallAlias+'/systemia/compute/local-organism.mjs'];
  assert.throws(()=>verifyOwnerServiceIdentity(sample),/HOLD_OWNER_PROCESS_ENTRYPOINT_UNVERIFIED/);
 });
+
+test('historical document hold stage aggregates without leaking raw reason',t=>{
+ const {root,key}=setup(t,{withReceipt:true,state:'hold_document_cycle'});
+ const file=path.join(root,'document-cycle-receipts',key+'.json');
+ const row=JSON.parse(fs.readFileSync(file));
+ row.stage='extraction';row.reason='PRIVATE_DOCUMENT_PATH_AND_SECRET:do-not-show';
+ fs.writeFileSync(file,JSON.stringify(row),{mode:0o600});
+ fs.appendFileSync(path.join(root,'document-inbox.json'),'\n');
+ const r=auditLegacyPublicDemand({root});
+ assert.equal(r.historical_held_receipts_unverified,1);
+ assert.equal(r.historical_hold_stage_counts_unverified.extraction,1);
+ assert.equal(r.current_hold_stage_counts.extraction,0);
+ assert.equal(r.status,'HOLD_HISTORICAL_INBOX_LINEAGE_UNVERIFIED');
+ assert.doesNotMatch(JSON.stringify(r),/PRIVATE_DOCUMENT_PATH_AND_SECRET|do-not-show/);
+});
+test('current holds are counted separately from historical holds',t=>{
+ const {root,key}=setup(t,{withReceipt:true,state:'hold_document_cycle'});
+ const file=path.join(root,'document-cycle-receipts',key+'.json');
+ const row=JSON.parse(fs.readFileSync(file));
+ row.stage='triage';
+ fs.writeFileSync(file,JSON.stringify(row),{mode:0o600});
+ const r=auditLegacyPublicDemand({root});
+ assert.equal(r.current_hold_stage_counts.triage,1);
+ assert.equal(r.historical_hold_stage_counts_unverified.triage,0);
+ assert.equal(r.recorded_receipts,1);
+});
+test('untrusted private hold stage cannot appear in sanitized result',t=>{
+ const {root,key}=setup(t,{withReceipt:true,state:'hold_document_cycle'});
+ const file=path.join(root,'document-cycle-receipts',key+'.json');
+ const row=JSON.parse(fs.readFileSync(file));
+ row.stage='/private/DO_NOT_PRINT';
+ row.reason='secret-value';
+ fs.writeFileSync(file,JSON.stringify(row),{mode:0o600});
+ const r=auditLegacyPublicDemand({root});
+ assert.equal(r.current_hold_stage_counts.unknown,1);
+ assert.doesNotMatch(JSON.stringify(r),/private|secret-value|DO_NOT_PRINT/);
+});
