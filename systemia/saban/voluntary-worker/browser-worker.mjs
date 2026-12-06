@@ -75,7 +75,7 @@ export async function createBrowserVoluntaryWorker({
     },
   });
   const headers={authorization:`Bearer ${registration.provider_token}`};
-  let running=false;
+  let running=false,withdrawn=false,withdrawReceipt=null;
   let loopPromise=null;
   let lastHeartbeat=0;
   const seenProposals=new Set();
@@ -95,6 +95,7 @@ export async function createBrowserVoluntaryWorker({
       `${base}/v1/providers/${encodeURIComponent(providerId)}/proposals`,
       {headers}
     );
+    if(withdrawn)return null;
     const proposal=(result.proposals||[]).find((row)=>!seenProposals.has(row.proposal_id));
     if(!proposal) return null;
     seenProposals.add(proposal.proposal_id);
@@ -109,6 +110,7 @@ export async function createBrowserVoluntaryWorker({
       );
     }
     const decision=await decideProposal(structuredClone(proposal));
+    if(withdrawn)return null;
     const allowed=new Set(['accept','counter','reject']);
     if(!allowed.has(String(decision?.decision||''))){
       throw new Error('proposal_decision_invalid');
@@ -132,6 +134,7 @@ export async function createBrowserVoluntaryWorker({
       `${base}/v1/providers/${encodeURIComponent(providerId)}/jobs/next`,
       {headers}
     );
+    if(withdrawn||shouldPause())return null;
     const job=result.job;
     if(!job||seenJobs.has(job.job_id)) return null;
     seenJobs.add(job.job_id);
@@ -157,6 +160,7 @@ export async function createBrowserVoluntaryWorker({
         job_id:job.job_id,
         agreement_id:job.agreement_id,
       });
+      if(withdrawn)return null;
       return requestJson(
         `${base}/v1/providers/${encodeURIComponent(providerId)}/jobs/${encodeURIComponent(job.job_id)}/result`,
         {
@@ -171,6 +175,7 @@ export async function createBrowserVoluntaryWorker({
         }
       );
     }catch(error){
+      if(withdrawn)return null;
       return requestJson(
         `${base}/v1/providers/${encodeURIComponent(providerId)}/jobs/${encodeURIComponent(job.job_id)}/result`,
         {
@@ -191,9 +196,11 @@ export async function createBrowserVoluntaryWorker({
   );
 
   const tick=async()=>{
+    if(withdrawn)return {paused:true,withdrawn:true};
     if(Date.now()-lastHeartbeat>=heartbeatMs) await heartbeat();
-    if(shouldPause()) return {paused:true};
+    if(withdrawn||shouldPause()) return {paused:true};
     const proposal=await handleProposal();
+    if(withdrawn||shouldPause())return {paused:true};
     const job=await handleJob();
     return {paused:false,proposal:Boolean(proposal),job:Boolean(job)};
   };
@@ -215,15 +222,20 @@ export async function createBrowserVoluntaryWorker({
     resources:detectedResources(resources),
     tick,
     start(){
+      if(withdrawn)throw Error('worker_withdrawn_new_enrollment_required');
       if(running) return loopPromise;
       running=true;
       loopPromise=loop();
       return loopPromise;
     },
     async stop(){
-      running=false;
+      running=false;withdrawn=true;
+      // Stop admission immediately; a running handler may still be draining.
+      // Do not claim remote withdrawal if the network request fails.
+      if(!withdrawReceipt)withdrawReceipt=await requestJson(`${base}/v1/providers/${encodeURIComponent(providerId)}/withdraw`,{method:'POST',headers,body:{}});
       await loopPromise;
       loopPromise=null;
+      return withdrawReceipt;
     },
   };
 }
