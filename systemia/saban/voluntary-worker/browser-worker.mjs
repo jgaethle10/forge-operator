@@ -15,11 +15,11 @@ async function requestJson(url,{method='GET',headers={},body=null}={}){
 }
 
 function detectedResources(overrides={}){
-  const cpu=Number(overrides.cpu_units||globalThis.navigator?.hardwareConcurrency||1);
-  const deviceMemory=Number(overrides.memory_gb||globalThis.navigator?.deviceMemory||0);
+  const cpu=Number(overrides.cpu_units??0);
+  const deviceMemory=0;
   return {
-    cpu_units:Math.max(0.25,cpu),
-    memory_mb:Math.max(256,Number(overrides.memory_mb||deviceMemory*1024||512)),
+    cpu_units:cpu,
+    memory_mb:Number(overrides.memory_mb??deviceMemory),
     storage_gb:Math.max(0,Number(overrides.storage_gb||0)),
     gpu_count:Math.max(0,Number(overrides.gpu_count||0)),
     gpu_models:Array.isArray(overrides.gpu_models)?overrides.gpu_models:[],
@@ -32,12 +32,17 @@ export async function createBrowserVoluntaryWorker({
   handlers,
   resources={},
   economics={zero_cost:true,hourly_usd:0},
-  decideProposal=async()=>({decision:'accept'}),
+  enrollmentConsent=false,
+  decideProposal,
   pollMs=1000,
   heartbeatMs=30000,
   pauseWhenHidden=true,
   admissionToken='',
 }={}){
+  // An interactive owner-approved enrollment must explicitly opt in before
+  // any device metadata is transmitted. Proposal authority is never inferred.
+  if(enrollmentConsent!==true) throw new Error('explicit_compute_enrollment_consent_required');
+  if(typeof decideProposal!=='function') throw new Error('explicit_compute_proposal_policy_required');
   const base=String(exchangeEndpoint||'').replace(/\/$/,'');
   if(!base) throw new Error('exchangeEndpoint_required');
   if(!providerId) throw new Error('providerId_required');
@@ -48,6 +53,13 @@ export async function createBrowserVoluntaryWorker({
     if(typeof handler!=='function') throw new Error(`invalid_handler:${workload}`);
   }
 
+  // Capacity is an offered limit, not unrestricted access to this machine.
+  // Never advertise automatically detected full-device capacity for enrollment.
+  if(!Number.isFinite(resources.cpu_units)||resources.cpu_units<=0||
+     !Number.isFinite(resources.memory_mb)||resources.memory_mb<=0||
+     !Number.isFinite(resources.storage_gb)||resources.storage_gb<0||
+     resources.gpu_count>0||resources.gpu_models?.length)
+    throw new Error('explicit_browser_capacity_limits_required');
   const registration=await requestJson(`${base}/v1/providers/register`,{
     method:'POST',
     headers:admissionToken

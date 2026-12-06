@@ -4,6 +4,11 @@ import { createBrowserVoluntaryWorker } from './browser-worker.mjs';
 import { createEvercraftVoluntaryMarketAdapter } from '../markets/evercraft-voluntary.mjs';
 import { negotiateCompute } from '../compute-exchange.mjs';
 
+// These reject before any network request or device registration.
+const unapproved={exchangeEndpoint:'http://127.0.0.1:1',providerId:'held-worker',handlers:{'proof':async()=>({})},resources:{cpu_units:1,memory_mb:256,storage_gb:0}};
+await assert.rejects(createBrowserVoluntaryWorker(unapproved),/explicit_compute_enrollment_consent_required/);
+await assert.rejects(createBrowserVoluntaryWorker({...unapproved,enrollmentConsent:true}),/explicit_compute_proposal_policy_required/);
+await assert.rejects(createBrowserVoluntaryWorker({...unapproved,enrollmentConsent:true,decideProposal:async()=>({decision:'reject'}),resources:{}}),/explicit_browser_capacity_limits_required/);
 const exchange=await startVoluntaryComputeExchange({
   host:'127.0.0.1',
   port:0,
@@ -17,6 +22,7 @@ try{
   worker=await createBrowserVoluntaryWorker({
     exchangeEndpoint:exchange.endpoint,
     providerId:'browser-worker-proof',
+    enrollmentConsent:true,
     resources:{
       cpu_units:2,
       memory_mb:2048,
@@ -96,6 +102,9 @@ try{
     ok:true,
     schema:'evercraft.saban.browser-voluntary-worker-proof.v1',
     browser_compatible_provider_registered:true,
+    explicit_enrollment_consent_required:true,
+    explicit_proposal_policy_required:true,
+    explicit_advertised_capacity_required:true,
     host_supplied_handler_only:true,
     negotiated_through_same_exchange:true,
     bounded_job_executed:true,
