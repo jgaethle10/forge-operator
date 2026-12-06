@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile, readFile, readdir } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createDirectHttpLineageRemote } from './http-remote.mjs';
@@ -134,5 +135,96 @@ test('corrupt remote chunks are not treated as reusable and are repaired on push
     await runtime.close();
     await rm(sourceRoot, { recursive: true, force: true });
     await rm(remoteRoot, { recursive: true, force: true });
+  }
+});
+
+
+// A reproducible test fixture, not a physical radiation model. Only copies of
+// synthetic bytes are mutated; each selected byte receives exactly one bit flip.
+function seededBitFault(bytes, seed, count) {
+  assert.ok(Number.isInteger(count) && count > 0 && count <= bytes.length);
+  const changed = Buffer.from(bytes);
+  const offsets = new Set();
+  let state = seed >>> 0;
+  while (offsets.size < count) {
+    state = (Math.imul(state, 1664525) + 1013904223) >>> 0;
+    let offset = state % changed.length;
+    while (offsets.has(offset)) offset = (offset + 1) % changed.length;
+    offsets.add(offset);
+    changed[offset] ^= 1 << ((state >>> 24) & 7);
+  }
+  return changed;
+}
+const independentDigest = bytes => createHash('sha256').update(bytes).digest('hex');
+
+test('seeded same-length bit faults are detected, contained and repaired byte-for-byte', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lineage-seeded-fault-'));
+  let runtime;
+  try {
+    const source = new LargeObjectStore(join(root, 'source'));
+    const target = new LargeObjectStore(join(root, 'target'));
+    await source.init();
+    await target.init();
+    runtime = await startLineageRemoteRuntime({ stateDir: join(root, 'remote') });
+    const remote = createDirectHttpLineageRemote(runtime.service_url);
+    // Deterministic non-customer fixture with distinct chunks.
+    const bytes = Buffer.concat(Array.from({ length: 6144 }, (_, i) =>
+      createHash('sha256').update('lineage-fixture:' + i).digest()));
+    const expected = independentDigest(bytes);
+    const stored = await source.putBuffer(bytes, { logicalName: 'synthetic.bin', chunking });
+    const manifest = await source.readManifest(stored.manifest_id);
+    assert.equal(manifest.content_sha256, expected);
+    assert.ok(manifest.chunks.length > 1);
+    await pushLargeObject({ store: source, remote, manifestId: stored.manifest_id, concurrency: 1 });
+    const victim = manifest.chunks[manifest.chunks.length - 1];
+    const original = await source.getChunk(victim.id);
+    assert.ok(original.length >= 33);
+    const remotePath = runtime.large_object_store.chunkPath(victim.id);
+    const outputDir = join(root, 'output');
+    const output = join(outputDir, 'accepted.bin');
+    await runtime.large_object_store.writeToFile(stored.manifest_id, output);
+    assert.deepEqual(await readFile(output), bytes);
+
+    for (const count of [1, 33]) {
+      const mutated = seededBitFault(original, 1337, count);
+      assert.deepEqual(mutated, seededBitFault(original, 1337, count));
+      assert.equal(mutated.length, original.length);
+      assert.equal(mutated.filter((byte, i) => byte !== original[i]).length, count);
+      assert.ok(mutated.every((byte, i) => {
+        const difference = byte ^ original[i];
+        return (difference & (difference - 1)) === 0;
+      }));
+      assert.notEqual(independentDigest(mutated), victim.id);
+      await writeFile(remotePath, mutated);
+      assert.equal(await remote.hasChunk(victim.id), false);
+      await assert.rejects(runtime.large_object_store.verify(stored.manifest_id), /digest mismatch/i);
+      await assert.rejects(runtime.large_object_store.writeToFile(stored.manifest_id, output), /digest mismatch/i);
+      assert.deepEqual(await readFile(output), bytes, 'failed write must preserve last accepted output');
+      assert.deepEqual(await readdir(outputDir), ['accepted.bin'], 'failed write must remove temporary output');
+      assert.deepEqual(await source.getChunk(victim.id), original);
+      const repaired = await pushLargeObject({ store: source, remote, manifestId: stored.manifest_id, concurrency: 1 });
+      assert.ok(repaired.transferred_chunks >= 1);
+      assert.equal(await remote.hasChunk(victim.id), true);
+      const restored = await runtime.large_object_store.materialize(stored.manifest_id);
+      assert.deepEqual(restored, bytes);
+      assert.equal(independentDigest(restored), expected);
+      const repeat = await pushLargeObject({ store: source, remote, manifestId: stored.manifest_id, concurrency: 1 });
+      assert.equal(repeat.transferred_chunks, 0);
+    }
+
+    await fetchLargeObject({ store: target, remote, manifestId: stored.manifest_id, concurrency: 1 });
+    await writeFile(target.chunkPath(victim.id), seededBitFault(original, 1337, 33));
+    assert.equal(await target.hasChunk(victim.id), false);
+    await assert.rejects(target.materialize(stored.manifest_id), /digest mismatch/i);
+    const repaired = await fetchLargeObject({ store: target, remote, manifestId: stored.manifest_id, concurrency: 1 });
+    assert.ok(repaired.transferred_chunks >= 1);
+    const restored = await target.materialize(stored.manifest_id);
+    assert.deepEqual(restored, bytes);
+    assert.equal(independentDigest(restored), expected);
+    const repeat = await fetchLargeObject({ store: target, remote, manifestId: stored.manifest_id, concurrency: 1 });
+    assert.equal(repeat.transferred_chunks, 0);
+  } finally {
+    if (runtime) await runtime.close();
+    await rm(root, { recursive: true, force: true });
   }
 });
