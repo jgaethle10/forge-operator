@@ -1,6 +1,6 @@
 # SUPERTEAM-000: recover the Evercraft super-agent team
 
-Founder directive: recover the original team across the full historical product library, not just Arena Hub. Current handoff reports 22 names, 747 historical files and 15 agent-related archived files. No complete original agent definition is verified. See the private Library source locator (Super-agent-source-locator.csv); archived bytes remain quarantined. The recovery register distinguishes reported identities from related owned source, not verified identity bindings.
+Founder directive: recover the original team across the full historical product library, not just Arena Hub. Current handoff reports 26 candidate names, 768 reported historical files plus four Raven/Talon configuration fields and 15 agent-related archived files. No complete original agent definition is verified. See the private Library source locator (Super-agent-source-locator.csv); archived bytes remain quarantined. The recovery register distinguishes reported identities from related owned source, not verified identity bindings.
 
 ## Architecture
 
@@ -13,3 +13,7 @@ Recover Raven specialist/full-team definitions and their adapter canaries from t
 ## Recovery gates
 
 Each agent needs original definition provenance or explicitly labeled reconstruction, rights/privacy review, owned implementation binding, isolated behavioral tests, permission/authority checks, bounded cost and owner-local runtime receipts. Unknown roles remain unknown. Do not claim active AI or full historical restoration from a directory entry. Keep the convergence release PR #2797 independent.
+
+## Universal inherited DNA (founder directive, December 6)
+
+Every commissioned agent must inherit Sentinel defense and Juniper institutional memory. Neither is a separate member of the 21-agent TOWI run. Preserve historical instructions verbatim when recovered; separately label modern executable mappings. Sentinel requires independently enforced least privilege, untrusted-input handling, evidence checks, containment and explicit authorization. Juniper requires scoped retrieval, source provenance, contradiction/supersession, durable learning receipts and role-aware reuse. A prompt declaration alone is not runtime proof. Verify both inherited capabilities for every agent before commissioning; do not weaken existing Systemia, Passport, Context Fabric or Execution Gate controls. Historical TOWI-077 documents 21 contribution lanes; four newly tracked names are Sable, Melody, Tempo and Lattice. Original formal roles for Tempo and Lattice remain pending. Historical role conflicts must be preserved, not overwritten. The Workforce 21-file increment remains quarantined and is not evidence of restored agents.

@@ -2,7 +2,7 @@
   "schema": "evercraft.super-agent-recovery.v1",
   "mission": "SUPERTEAM-000",
   "source_revision": "b30f943d5647a61acd83fcf5750ec32b7daec35d",
-  "reported_historical_files": 747,
+  "reported_historical_files": 768,
   "reported_agent_source_files": 15,
   "complete_historical_roster_verified": false,
   "fully_recovered_agents_verified": 0,
@@ -16,21 +16,45 @@
       "id": "raven",
       "name": "Raven",
       "reported_role": "team review",
-      "evidence_state": "partial source",
+      "evidence_state": "partial source; two original configuration fields reported archived",
       "related_owned_path": "systemia/raven/team-review-runtime.mjs",
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "description_and_instructions_reported_archived_pending_rights_review",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "synthesis",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "talon",
       "name": "Talon",
-      "reported_role": "unverified",
-      "evidence_state": "live agent reported",
+      "reported_role": "adversarial review",
+      "evidence_state": "partial source; two original configuration fields reported archived",
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "description_and_instructions_reported_archived_pending_rights_review",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "adversarial review",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "haley",
@@ -40,7 +64,19 @@
       "related_owned_path": "systemia/organism/medical-review-packet.mjs",
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "health mechanisms",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "maple",
@@ -50,7 +86,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "ecology mechanisms",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "meridian",
@@ -60,7 +108,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "bounded scenarios",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "systemia",
@@ -70,7 +130,19 @@
       "related_owned_path": "systemia/control-plane/control-plane.mjs",
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "orchestration and reconciliation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "kaidance",
@@ -80,7 +152,13 @@
       "related_owned_path": "systemia/organism/kaidance-company-heartbeat-runner.mjs",
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery"
     },
     {
       "id": "hudson",
@@ -90,7 +168,13 @@
       "related_owned_path": "systemia/hudson/README.md",
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery"
     },
     {
       "id": "forge",
@@ -100,7 +184,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "artifact engineering",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "atlas",
@@ -110,7 +206,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "economic exposure",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "aster",
@@ -120,7 +228,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "operations and monitoring",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "solstice",
@@ -130,7 +250,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "cross-lane integration",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "oracle",
@@ -140,7 +272,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "quantitative reconciliation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "archimedes",
@@ -150,7 +294,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "engineering resilience",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "sage",
@@ -160,7 +316,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "legal architecture",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "prometheus",
@@ -170,7 +338,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "source verification",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "vesper",
@@ -180,7 +360,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "evidence presentation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "mnemosyne",
@@ -190,7 +382,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "provenance lineage",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "scribe",
@@ -200,7 +404,19 @@
       "related_owned_path": null,
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "editorial QA",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
     },
     {
       "id": "saban",
@@ -210,7 +426,13 @@
       "related_owned_path": "systemia/saban/multiplication-registry.json",
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery"
     },
     {
       "id": "fallen",
@@ -220,7 +442,13 @@
       "related_owned_path": "systemia/media-studio/saban-adapter.mjs",
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery"
     },
     {
       "id": "rivet",
@@ -230,7 +458,144 @@
       "related_owned_path": "systemia/evercraft-os/dispatchers/rivet-report.mjs",
       "identity_binding_verified": false,
       "live_execution_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery"
+    },
+    {
+      "id": "sable",
+      "name": "Sable",
+      "reported_role": "forensic intelligence",
+      "evidence_state": "historical contribution documented",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "forensic claim auditing",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
+    },
+    {
+      "id": "melody",
+      "name": "Melody",
+      "reported_role": "creative production executive (reported commissioning)",
+      "evidence_state": "historical contribution documented",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "structural observation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
+    },
+    {
+      "id": "tempo",
+      "name": "Tempo",
+      "reported_role": "formal role pending",
+      "evidence_state": "historical contribution documented",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "temporal observation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
+    },
+    {
+      "id": "lattice",
+      "name": "Lattice",
+      "reported_role": "formal role pending",
+      "evidence_state": "historical contribution documented",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "dependency observation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      }
+    }
+  ],
+  "reported_agent_configuration_fields": 4,
+  "recovery_checkpoint": {
+    "date": "2026-12-06",
+    "workforce_increment": 21,
+    "archive_state": "reported_verified_quarantined",
+    "prior_checkpoint": 747
+  },
+  "inherited_dna": {
+    "sentinel": {
+      "required": true,
+      "purpose": "defense, risk and authority safeguards"
+    },
+    "juniper": {
+      "required": true,
+      "purpose": "durable provenance-aware institutional memory and learning"
+    },
+    "evidence": "Founder directive and historical Chat Archive System canonical doctrine dated 2026-08-28",
+    "runtime_inheritance_verified": false
+  },
+  "source_catalog": [
+    {
+      "title": "TOWI Full 21-Agent Founder Review",
+      "date": "2026-08-30",
+      "type": "historical contribution manifest",
+      "reviewed": true
+    },
+    {
+      "title": "Chat Archive System — Canonical Index & Doctrine",
+      "date": "2026-08-28",
+      "type": "institutional learning and embedded DNA doctrine",
+      "reviewed": true
+    },
+    {
+      "title": "Evercraft Sovereign AI — Canonical Build Record",
+      "type": "historical architecture",
+      "reviewed": "partial"
+    },
+    {
+      "title": "Original commissioning conversations",
+      "type": "verbatim identity recovery",
+      "reviewed": false
     }
   ]
 }
