@@ -1,9 +1,9 @@
 // Current-user read-only graph. Visible Jira status is not release authorization.
 async function inspectDependencyGraph(root, request, options={}) {
- const limit=options.limit??30, maxDepth=options.depth??5;
+ const limit=options.limit??30, maxDepth=options.depth??5, edgeLimit=options.edgeLimit??250;
  const keyOk=k=>typeof k==="string"&&/^[A-Z][A-Z0-9_]*-\d+$/.test(k);
- if(!keyOk(root)||!Number.isSafeInteger(limit)||limit<1||limit>50||!Number.isSafeInteger(maxDepth)||maxDepth<0||maxDepth>8)return {state:"unavailable",reads:0,blockers:[],unknown:["Invalid review settings"],cycles:[]};
- const cache=new Map(),active=new Set(),done=new Set(),blockers=new Set(),unknown=new Set(),cycles=new Set();let reads=0,rootStatus=null;
+ if(!keyOk(root)||!Number.isSafeInteger(limit)||limit<1||limit>50||!Number.isSafeInteger(maxDepth)||maxDepth<0||maxDepth>8||!Number.isSafeInteger(edgeLimit)||edgeLimit<1||edgeLimit>1000)return {state:"unavailable",reads:0,blockers:[],unknown:["Invalid review settings"],cycles:[]};
+ const cache=new Map(),active=new Set(),done=new Set(),blockers=new Set(),unknown=new Set(),cycles=new Set();let reads=0,edges=0,rootStatus=null;
  async function visit(key,depth){
   if(!keyOk(key)){unknown.add("Invalid dependency reference");return;}
   if(active.has(key)){cycles.add(key);return;}
@@ -18,18 +18,27 @@ async function inspectDependencyGraph(root, request, options={}) {
    if(data?.key!==key||!["new","indeterminate","done"].includes(s)||!Array.isArray(f.issuelinks)||!Array.isArray(f.subtasks)){unknown.add("Issue data incomplete");return;}
    if(key===root)rootStatus=s;else if(s!=="done")blockers.add(key);
    for(const link of f.issuelinks){
-    if(link?.inwardIssue){
+    if(edges>=edgeLimit){unknown.add("Relationship budget reached");break;}
+    edges++;
+    if(!link||typeof link!=="object"||Boolean(link.inwardIssue)===Boolean(link.outwardIssue)){unknown.add("Invalid relationship reference");continue;}
+    if(link.inwardIssue){
      if(link.type?.outward==="blocks"&&link.type?.inward==="is blocked by")await visit(link.inwardIssue.key,depth+1);
      else unknown.add("Unmapped inward relationship");
+    }else if(!keyOk(link.outwardIssue.key)||typeof link.type?.outward!=="string"||typeof link.type?.inward!=="string"){
+     unknown.add("Invalid relationship reference");
     }
    }
-   for(const sub of f.subtasks)await visit(sub?.key,depth+1);
+   for(const sub of f.subtasks){
+    if(edges>=edgeLimit){unknown.add("Relationship budget reached");break;}
+    edges++;
+    await visit(sub?.key,depth+1);
+   }
   }catch{unknown.add("Issue read failed");}
   finally{active.delete(key);done.add(key);}
  }
  await visit(root,0);
  const state=rootStatus===null?"unavailable":blockers.size||cycles.size?"blocked":unknown.size?"incomplete":rootStatus==="done"?"done_no_visible_blockers":"open_no_visible_blockers";
- return {state,reads,blockers:[...blockers].sort(),unknown:[...unknown].sort(),cycles:[...cycles].sort(),rootStatus};
+ return {state,reads,edges,blockers:[...blockers].sort(),unknown:[...unknown].sort(),cycles:[...cycles].sort(),rootStatus};
 }
 
 async function graphTests(){
@@ -48,6 +57,12 @@ async function graphTests(){
  r=await inspectDependencyGraph("X-1",request({}));check("unauthorized root",r.state==="unavailable");
  r=await inspectDependencyGraph("../bad",()=>{throw Error("never")});check("invalid key no read",r.reads===0);
  r=await inspectDependencyGraph("X-1",request({"X-1":item("X-1","done",[],[{outwardIssue:{key:"X-2"},type:{outward:"blocks",inward:"is blocked by"}}])}));check("outward relation not upstream dependency",r.state==="done_no_visible_blockers"&&r.reads===1);
+ r=await inspectDependencyGraph("X-1",request({"X-1":item("X-1","done",[],[null])}));check("null relationship cannot clear",r.state==="incomplete");
+ r=await inspectDependencyGraph("X-1",request({"X-1":item("X-1","done",[],[{inwardIssue:{key:"X-2"},outwardIssue:{key:"X-3"},type:{outward:"blocks",inward:"is blocked by"}}])}));check("ambiguous direction cannot clear",r.state==="incomplete");
+ r=await inspectDependencyGraph("X-1",request({"X-1":item("X-1","done",["X-2","X-2","X-3"]),"X-2":item("X-2"),"X-3":item("X-3","new")}),{edgeLimit:2});check("edge budget prevents false clear",r.state==="incomplete"&&r.edges===2);
+ r=await inspectDependencyGraph("X-1",request({"X-1":item("X-1","done",[],[{outwardIssue:{key:"bad"},type:{outward:"blocks",inward:"is blocked by"}}])}));check("malformed downstream reference cannot clear",r.state==="incomplete");
+ r=await inspectDependencyGraph("X-1",request({"X-1":item("X-1","done",["X-2"]),"X-2":item("X-2")}),{edgeLimit:1});check("exact edge budget with no omission clears",r.state==="done_no_visible_blockers"&&r.edges===1);
+ r=await inspectDependencyGraph("X-1",request(base),{edgeLimit:0});check("invalid edge budget no reads",r.state==="unavailable"&&r.reads===0);
  return {scope:"mock_jira_graph",total:ck.length,passed:ck.filter(x=>x.pass).length,checks:ck};
 }
 export {inspectDependencyGraph,graphTests};
