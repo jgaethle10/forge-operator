@@ -8,6 +8,7 @@ import os from 'node:os';
 import {createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
+import {classifyDocumentRecovery} from './public-demand-recovery-policy.mjs';
 
 const sha=b=>createHash('sha256').update(b).digest('hex');
 const HEX=/^[0-9a-f]{64}$/;
@@ -194,6 +195,9 @@ export function auditLegacyPublicDemand({root,inbox}={}){
   stats.pending_jobs?'HOLD_PENDING_RESEARCH_JOBS':
   stats.held_receipts?'HOLD_UNRESOLVED_DOCUMENT_HOLDS':
   'HOLD_OWNER_MIGRATION_DECISION';
+ // Sanitize and conservatively gate every downstream interpretation:
+ // no file-presence claim can certify completed research or auto-retry.
+ stats.recovery_policy=classifyDocumentRecovery(stats);
  return stats;
 }
 
