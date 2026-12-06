@@ -97,3 +97,27 @@ test('refreshed remote channels distinguish career terms from contractor intake'
  assert.ok(r.candidates.every(c=>!c.execution_authorized&&!c.application_authorized&&c.rate_usd===null));
  assert.equal(r.qualified_buyers,0);
 });
+
+import {assessFieldAssignment} from '../systemia/organism/field-intelligence-assignment-economics.mjs';
+const exampleAssignment={source_rechecked:true,scope_confirmed:true,engagement_terms_confirmed:true,
+ eligibility_confirmed:true,rights_confirmed:true,capacity_confirmed:true,written_payment_terms_confirmed:true,
+ gross_cents:15000,direct_cost_cents:1000,travel_cost_cents:0,fee_cents:500,upfront_cost_cents:0,
+ minimum_net_hourly_cents:2500,production_minutes:120,travel_minutes:0,revision_minutes:30,administration_minutes:30,payout_days:7};
+test('synthetic assignment economics include revision and administration time without counting revenue',()=>{
+ const r=assessFieldAssignment(exampleAssignment);
+ assert.equal(r.status,'reviewable_estimate');
+ assert.equal(r.estimate.estimated_net_cents,13500);
+ assert.equal(r.estimate.estimated_net_hourly_cents,4500);
+ assert.equal(r.earned_revenue_cents,0);
+ assert.equal(r.execution_authorized,false);
+});
+test('unknown rate, payout, eligibility or rights never pass economics review',()=>{
+ for(const key of ['gross_cents','payout_days','eligibility_confirmed','rights_confirmed']){
+  const r=assessFieldAssignment({...exampleAssignment,[key]:null});assert.equal(r.status,'held');
+ }
+});
+test('upfront expense or unprofitable work is held',()=>{
+ for(const change of [{upfront_cost_cents:1},{gross_cents:100},{minimum_net_hourly_cents:5000}]){
+  assert.equal(assessFieldAssignment({...exampleAssignment,...change}).status,'held');
+ }
+});
