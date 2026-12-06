@@ -467,3 +467,25 @@ The resident-service result and health contract explicitly report:
 - `public_route_required: false`.
 
 The workload deliberately does not implement identity, passwords, public ingress, or authenticated sessions. Evercraft Identity/Passport, Home, Yard, and the Compute service bridge remain the layers responsible for admitting a human or system to the private read-only service. Access to the Control Room therefore never becomes implicit authority to mutate Lineage history.
+
+
+### Seeded corruption resilience proof
+
+The existing large-object remote test suite includes a synthetic, temporary
+loopback experiment with seed 1337 and one or 33 distinct single-bit flips.
+Unlike replacing a chunk with a shorter string, this preserves its length.
+The proof checks detection by digest, refusal to materialize damaged data,
+preservation of an already accepted output, temporary-file cleanup,
+repair from an intact source, and independent full-byte/SHA-256 equality.
+It also exercises a damaged receiving cache repaired by the existing fetch
+operation and verifies that a subsequent transfer sends no chunks.
+
+Run `node --test systemia/lineage/large-object-remote.test.mjs` from the
+reviewed repository. This is software fault injection, not a simulation of
+radiation physics, live hardware failure, automatic recovery scheduling,
+or recovery when all copies are damaged. All mutations are synthetic test
+fixtures inside a temporary directory. No production store is touched.
+
+**Apprentice lesson:** a checksum detects damage; a trusted intact copy
+enables repair; independently comparing the restored bytes proves recovery.
+These are different engineering accomplishments.
