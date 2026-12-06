@@ -56,3 +56,6 @@ jobs:
             systemia/raven/run-tieton-recovery-review.test.mjs
       - name: Prove Raven resident runtime wiring
         run: node --test systemia/raven/resident-runner.test.mjs
+
+      - name: Prove superteam commissioning evidence boundary
+        run: node --test systemia/raven/superteam-commissioning.test.mjs
