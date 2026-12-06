@@ -1,0 +1,64 @@
+{
+  "passed": 18,
+  "example": {
+    "schema": "evercraft.hana.mesh-comparison.v1",
+    "frame": "fixture-mm",
+    "sourceKind": "synthetic_fixture",
+    "inventory": [
+      {
+        "id": "n",
+        "kind": "nerve",
+        "coverage": "observed",
+        "audit": {
+          "vertices": 3,
+          "triangles": 1,
+          "area_mm2": 50,
+          "bounds_mm": [
+            [
+              0,
+              0,
+              0
+            ],
+            [
+              10,
+              10,
+              0
+            ]
+          ],
+          "boundary_edges": 3,
+          "nonmanifold_edges": 0,
+          "unused_vertices": 0,
+          "closed_by_edge_incidence": false,
+          "note": "Edge incidence is not a proof of watertightness, orientation or lack of self-intersection."
+        }
+      },
+      {
+        "id": "l",
+        "kind": "lymphatic",
+        "coverage": "unavailable"
+      }
+    ],
+    "rows": [
+      {
+        "id": "p",
+        "distances": [
+          {
+            "layer": "n",
+            "status": "observed_fixture",
+            "metric": "unsigned_mesh_surface_distance_mm",
+            "distance_mm": 3
+          },
+          {
+            "layer": "l",
+            "status": "not_evaluable",
+            "distance_mm": null
+          }
+        ]
+      }
+    ],
+    "real_anatomy_used": false,
+    "clinical_claims_authorized": false
+  },
+  "execution": "Same authored JS functions executed in ChatGPT tool, not CI or owner host",
+  "source_commit": "19447da540bc081eb44a391f1c5fc047e6098879"
+}
