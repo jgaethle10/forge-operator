@@ -158,3 +158,21 @@ Context Fabric reconciliation
 ```
 
 The point is not to make every Evercraft system know everything. The point is to let every system receive exactly the context it is permitted to know, with enough evidence lineage to reason responsibly.
+
+
+## Contradictions beyond the returned result budget
+
+A returned record's `active_conflict_present` warns when competing claim
+values exist among already-authorized current records in the selected
+namespace and evidence-state scope, even if ranking or the result budget
+omits the alternatives. Detailed conflicts remain limited to the returned
+results. The warning discloses no additional record identifiers, values,
+source references or text. Historical, retracted and superseded claims
+do not themselves create an active warning.
+
+A false warning bit is not proof of truth, completeness or agreement
+outside the selected scope. This remains deterministic claim comparison,
+not semantic fact checking, and does not grant any authority.
+
+**Apprentice lesson:** A search that returns one answer has not necessarily
+found the only answer. Check for conflicting evidence before acting.
