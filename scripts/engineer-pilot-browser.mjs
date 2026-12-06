@@ -121,6 +121,34 @@ try{
    await page.screenshot({path:out+'/'+name+'-saved-note.png'});
    await page.locator('#receipt-work').click();
    assert.match(await page.locator('#saved-practice-list').textContent(),/Which measurements can be compared/);
+   const savedSession=page.locator('#saved-practice-list details').filter({hasText:'Which measurements can be compared'});
+   await savedSession.locator('summary').click();
+   await savedSession.getByRole('button',{name:'Help build Evercraft',exact:true}).click();
+   assert.equal(await page.locator('#contribute-note').inputValue(),'Which measurements can be compared?');
+   assert.equal(await page.locator('#contribute-idea').inputValue(),'');
+   assert.equal(await page.locator('#contribute-evidence').inputValue(),'');
+   assert.equal(await page.locator('#contribution-save').isEnabled(),false);
+   await page.locator('#contribute-confirm').check();
+   await page.locator('#contribute-note').fill('A public-safe improvement proposal');
+   assert.equal(await page.locator('#contribute-confirm').isChecked(),false);
+   assert.equal(await page.locator('#contribution-save').isEnabled(),false);
+   await page.locator('#contribute-confirm').check();
+   await page.locator('#contribution-save').click();
+   assert.match(await page.locator('#contribution-status').textContent(),/Nothing was submitted/);
+   await page.locator('#contribute-close').click();
+   await page.reload();
+   assert.match(await page.locator('#saved-practice-list').textContent(),/Which measurements can be compared/);
+   await page.locator('#contribution-portfolio summary').click();
+   assert.match(await page.locator('#portfolio-list').textContent(),/A public-safe improvement proposal/);
+   assert.doesNotMatch(await page.locator('#portfolio-list').textContent(),/Compare movement and energy/);
+   const [contribution]=await Promise.all([page.waitForEvent('download'),page.locator('#portfolio-list button').first().click()]);
+   const draft=JSON.parse(await readFile(await contribution.path(),'utf8'));
+   assert.equal(draft.status,'local_unsubmitted_candidate');
+   assert.equal(draft.practice.direction.idea,'');
+   assert.equal(draft.practice.evidence,'');
+   assert.equal(draft.practice.observation,'A public-safe improvement proposal');
+   assert.ok(Object.values(draft.authority).every(x=>x===false));
+   await page.screenshot({path:out+'/'+name+'-contribution.png',fullPage:true});
    await page.locator('#academy-home').click();
    await page.locator('[data-destination=learn]').click();
    await page.locator('#idea').fill('A separate synthetic question');
@@ -213,7 +241,7 @@ try{
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');
    assert.deepEqual(errors,[]);
    assert.deepEqual(outside,[]);
-   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',focus_glass_shell:true,six_focused_destinations:true,guided_custom_idea_transfer:true,contextual_help_and_persistent_tip_preference:true,readable_local_session_archive:true,home_resume_preserves_draft_and_receipt:true,research_prompt_preview:true,consent_invalidation:true,manuscript_backup_restore:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
+   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',focus_glass_shell:true,six_focused_destinations:true,guided_custom_idea_transfer:true,contextual_help_and_persistent_tip_preference:true,readable_local_session_archive:true,selective_contribution_draft:true,home_resume_preserves_draft_and_receipt:true,research_prompt_preview:true,consent_invalidation:true,manuscript_backup_restore:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
   }finally{await browser.close()}
  }
  await writeFile(out+'/receipt.json',JSON.stringify(receipts,null,2));
