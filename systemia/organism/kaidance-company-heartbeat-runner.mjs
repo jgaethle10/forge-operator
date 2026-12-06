@@ -18,6 +18,7 @@ import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs
 import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
 import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
+import {runNextgenHandoff} from './kaidance-nextgen-handoff.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
 import {inspectHackathonIntake} from './kaidance-hackathon-intake.mjs';
@@ -39,7 +40,7 @@ function atomicJson(file,value){
 export function sourceFingerprint(root,files){
  const hash=createHash('sha256');
  for(const file of [...files].sort()){
-  if(!/^(?:public\/worlds|tests)\/[a-z0-9./-]+$/.test(file)||file.includes('..'))throw Error('untrusted_company_source_path');
+  if(!/^(?:(?:public\/worlds|tests)\/[a-z0-9./-]+|research\/reality-engine\/(?:benchmark\.py|demo\.html|depth-motion\.mjs|depth-demo\.html|selective\.mjs))$/.test(file)||file.includes('..'))throw Error('untrusted_company_source_path');
   const full=path.join(root,file);
   if(fs.lstatSync(full).isSymbolicLink())throw Error('company_source_symlink_refused');
   hash.update(file+'\0');hash.update(fs.readFileSync(full));hash.update('\0');
@@ -299,7 +300,23 @@ export function classifyWorldRadioDevelopmentReceipt(v,now=new Date()){
  if(!Number.isFinite(age)||age< -60000||age>15*60000)return {...empty,status:'stale'};
  const checks=['Evercraft Worlds browser projection','Systemia Chat Mission Bridge',
    'Evercraft Worlds owned public readiness (read-only)'];
- const valid=v.schema==='evercraft.kaidance.world-radio-development.v1'&&
+ const status=v.source_review_status||'not_requested';
+ const reviewingHold=v.phase==='ci_green_development_queued'&&
+  ['source_read_or_integrity_hold','source_guardrail_gap_held'].includes(status);
+ const reviewValid=!Object.hasOwn(v,'source_review_status')||(
+  ['not_requested','review_complete_release_held',
+   'source_guardrail_gap_held','source_read_or_integrity_hold'].includes(status)&&
+  v.source_review_runtime_dns_verified===false&&
+  v.source_review_browser_redirect_verified===false&&
+  typeof v.source_review_reused_from_private_cache==='boolean'&&
+  (status==='not_requested'?
+   v.source_review_head_sha===null&&v.source_review_receipt_ref===null:
+   v.source_review_head_sha===v.head_sha)&&
+  (['not_requested','source_read_or_integrity_hold'].includes(status)?
+   v.source_review_receipt_ref===null:
+   /^sha256:[a-f0-9]{64}$/.test(v.source_review_receipt_ref||'')));
+ const valid=reviewValid&&
+  v.schema==='evercraft.kaidance.world-radio-development.v1'&&
   v.repo==='jgaethle10/forge-operator'&&v.pr_number===1846&&
   v.mission_key==='evercraft-worlds-live-radio-development'&&
   v.goal_key==='world-radio-continuous-improvement'&&v.heartbeat_seconds===300&&
@@ -322,7 +339,7 @@ export function classifyWorldRadioDevelopmentReceipt(v,now=new Date()){
   v.candidate?.lane_key==='worlds'&&
   v.candidate?.work_key==='world-radio:'+v.phase+':'+
    (v.head_sha?v.head_sha.slice(0,12):'unverified')&&
-  v.candidate?.action===phaseAction[v.phase]&&
+  v.candidate?.action===(reviewingHold?'reconcile_current_world_radio_source_review':phaseAction[v.phase])&&
   v.candidate?.authority==='existing_systemia_saban_review_required'&&
   v.candidate?.dispatch_authorized===false&&
   v.candidate?.execution_authorized===false&&
@@ -336,6 +353,7 @@ export function classifyWorldRadioDevelopmentReceipt(v,now=new Date()){
  return {status:'verified_receipt',phase:v.phase,head_sha:v.head_sha,
   decision_ref:v.decision_ref,last_observed_at:v.observed_at,
   newly_seen:v.newly_seen,review_candidates:[v.candidate],
+  source_review_status:status,source_review_receipt_ref:v.source_review_receipt_ref||null,
   code_write_authorized:false,execution_authorized:false};
 }
 function readAiWReceipt(file){
@@ -628,6 +646,11 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
     revenuePulseEnabled:process.env.SYSTEMIA_KAIDANCE_REVENUE_PULSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
     buyerDiscoveryDirectory:process.env.SYSTEMIA_KAIDANCE_BUYER_DISCOVERY_DIR||''});
+  const handoff=runNextgenHandoff({
+   githubActions:process.env.GITHUB_ACTIONS==='true',
+   companyDuplicate:result.duplicate,tick:result.tick,
+   companyOutDir:path.resolve(outDir)
+  });
   // The medical desk is a private SUB-LANE of the existing 300-second company
   // cycle, not a second resident service or another scheduler. CI stays inert.
   let medical={status:'not_admitted',source_queries:0};
@@ -686,6 +709,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    aircore_verified_cadr_cfm:null,aircore_prototype_built:false,
    next_action_execution_authorized:false,
    creative_development:creative,
+   nextgen_handoff:handoff,
    medical_discovery:{status:medical.status,source_queries:medical.source_queries,
     publication_authorized:false,verified_clinical_outcomes:0,
     evidence_receipt:medical.receipt_hash||null},

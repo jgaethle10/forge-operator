@@ -32,3 +32,22 @@ node systemia/organism/kaidance-world-radio-development.mjs --out artifacts/kaid
 ```
 
 The second command, without a GitHub token, deliberately produces `held_source`. On the feature branch, CI validates only the integration; no scheduled mainline execution has occurred until a reviewed merge and an actual new main heartbeat receipt.
+
+
+## December 2 source-bound engineering review advancement
+
+The existing 300-second Kaidance GitHub cycle now also has a **bounded read-only source reviewer**, not a separate schedule:
+
+- Fixed allowlist: \`public/worlds/world-radio-core.mjs\`, \`public/worlds/world-radio.mjs\`, \`tests/world-radio.test.mjs\`, and \`scripts/probe-worlds-radio-public.mjs\`.
+- Each GET pins the exact current Radio PR head SHA; GitHub Content API path, blob type, base64 length and Git blob SHA-1 are checked before interpreting file text. Source code is never evaluated or executed by this reviewer.
+- The reviewer inspects source-shape evidence for HTTPS-only station URL policy, rejection of local/IP destinations, cookie/referrer-free directory GETs, click-to-play, existing regression tests and the separate owned-asset probe.
+- It explicitly **cannot verify** the final URL following a broadcaster redirect, DNS rebinding or resolved private IP, audio heard from a physical device, broadcaster rights, or live public deployment. All remain held.
+- The private \`source-review.json\` caches the immutable reviewed head and SHA-256 receipt for subsequent cycles. A new head forces one new bounded review; a failed/missing blob produces \`source_read_or_integrity_hold\` and a reconciliation action in Systemia, not a false green.
+- \`review_complete_release_held\` means the bounded source-shape check is finished; **it does not mean stream safety or release acceptance is complete**.
+- The next work remains \`world-radio:stream-redirect-dns-security-review\`; a real Saban code-writing worker, reviewable patch, and release gates still require independent admission and authority. Nothing in this feature submits or modifies a PR, invokes a model to edit code, changes DNS, records broadcast content, sends messages or spends money.
+- The existing five-minute workflow calls the same radio observer with \`--review-source\`; the required four-source review is triggered only for current-head green CI. Cache loss may repeat a harmless read-only review. GitHub scheduled runs are best-effort and owner-resident live activation still needs separately observed receipts.
+
+Unit and company integration proof:
+\`\`\`sh
+node --test tests/kaidance-world-radio-source-review.test.mjs tests/kaidance-world-radio-source-review-integration.test.mjs
+\`\`\`

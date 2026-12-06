@@ -26,13 +26,24 @@
         "public/worlds/wayfinder-core.mjs",
         "public/worlds/gateway/index.html",
         "public/worlds/flight/index.html",
-        "public/worlds/hidden-world/yakima-walk/index.html"
+        "public/worlds/hidden-world/yakima-walk/index.html",
+        "research/reality-engine/benchmark.py",
+        "research/reality-engine/demo.html",
+        "research/reality-engine/depth-motion.mjs",
+        "research/reality-engine/depth-demo.html",
+        "research/reality-engine/selective.mjs",
+        "tests/reality-engine-proof.test.mjs",
+        "tests/reality-depth-motion.test.mjs",
+        "tests/reality-selective.test.mjs"
       ],
       "proof_tests": [
         "tests/worlds-destinations.test.mjs",
         "tests/worlds-destination-portal.test.mjs",
         "tests/worlds-wayfinder-navigation.test.mjs",
-        "tests/worlds-navigation-public-readback.test.mjs"
+        "tests/worlds-navigation-public-readback.test.mjs",
+        "tests/reality-engine-proof.test.mjs",
+        "tests/reality-depth-motion.test.mjs",
+        "tests/reality-selective.test.mjs"
       ],
       "proof_expiry_seconds": 3600,
       "priority": 1,

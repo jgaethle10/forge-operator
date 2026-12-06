@@ -297,7 +297,10 @@ export function planKaidanceNextAction({
   const rows=companyQueue.candidates?.filter(row=>
    row?.lane_key==='worlds'&&
    /^world-radio:(ci_failed|ci_pending|ci_green_development_queued|merged_release_held):[a-f0-9]{12}$/.test(row.work_key||'')&&
-   phases.some((phase,i)=>row.work_key.startsWith('world-radio:'+phase+':')&&row.action===allowed[i])&&
+   phases.some((phase,i)=>row.work_key.startsWith('world-radio:'+phase+':')&&
+    (row.action===allowed[i]||
+     phase==='ci_green_development_queued'&&
+     row.action==='reconcile_current_world_radio_source_review'))&&
    row.mission_key==='evercraft-worlds-live-radio-development'&&
    row.goal_key==='world-radio-continuous-improvement'&&
    row.authority==='existing_systemia_saban_review_required'&&
@@ -307,7 +310,8 @@ export function planKaidanceNextAction({
    row.release_authorized===false)||[];
   if(rows.length){
    const row=rows[0];
-   choices.push(action(row.action==='investigate_current_world_radio_ci_failure'?1:3,
+   choices.push(action(['investigate_current_world_radio_ci_failure',
+    'reconcile_current_world_radio_source_review'].includes(row.action)?1:3,
     row.work_key,'worlds',row.action,'company',row.evidence_ref,
     'existing_systemia_saban_review_required'));
   }
