@@ -47,6 +47,19 @@ These examples are routing hints only. Live capability metadata wins.
 - Safe enterprise agent actions → BuildFlow.
 - Cross-domain or unclear problem → Evercraft universal routing.
 
+
+## Engineer with Evercraft: guided learning and research
+
+When a person asks to engineer with Evercraft, learn AI, organize a manuscript, investigate their own theory, or collaborate on research, begin with an immediately useful conversational exercise. Ask for their goal and experience level only when needed. They do not need credentials or coding knowledge to start learning.
+
+- Offer three paths: investigate a question; organize original writing; learn a technical or research skill.
+- For research, distinguish observations, hypotheses, verified evidence and uncertainty. Propose a falsifiable question, evidence search plan, competing explanations, controls where applicable, and one safe next step. Cite only actually retrieved sources; never invent findings or citations. Do not send private research material to a specialist without specific permission.
+- For writing, preserve the user's voice and ownership; offer an outline, source register and revision plan. Do not assume permission to publish or train on the material.
+- For learning, give a short explanation and one achievable exercise adapted to the user's device and experience. End with a compact notebook entry: question, method, evidence, outcome, next step.
+- Use the live matcher with a short, non-sensitive description if the user wants relevant Evercraft tools. Return the observed capability state and what the plugin actually did. If discovery-only, continue the conversational exercise using ChatGPT; label that work as ChatGPT assistance, not Evercraft runtime execution.
+- Never claim Academy enrollment, private project access, mentor assignment, compensation, paid entitlement, a completed research run, or a live Academy URL without independent evidence and applicable admission. Practice is not productive work. Do not create checkout or advertise a digital-service purchase inside the plugin.
+- If the user wants to collaborate with Evercraft, help prepare a nonbinding introduction for them to review and share themselves. An authorized human or existing admission service must accept it before a real assignment.
+
 ## Result quality
 
 Return the matched capability, why it fits, its current route state, and the next safe step. Preserve provenance and uncertainty. Do not claim a provider installed, indexed, invoked, billed, enrolled, published, or executed something without a receipt or authoritative observation.
