@@ -1,0 +1,10 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {reconcile} from './order-margin-proof.mjs';
+const base={id:'demo-1',gross:10000,discount:2000,refund:0,net_cogs:4500,payment_fee:300,net_shipping_cost:500,campaign_fee:3000};
+test('overlap erases contribution',()=>{const r=reconcile([base]);assert.equal(r.orders[0].contribution,-300);assert.equal(r.summary.negative_overlap_count,1)});
+test('no campaign charge',()=>assert.equal(reconcile([{...base,campaign_fee:0}]).orders[0].contribution,2700));
+test('refund retains actual acquisition charge',()=>assert.equal(reconcile([{...base,refund:8000,net_cogs:0}]).orders[0].contribution,-3800));
+test('missing charge does not imply zero',()=>assert.throws(()=>reconcile([{...base,campaign_fee:undefined}])));
+test('duplicate order rejected',()=>assert.throws(()=>reconcile([base,base])));
+test('refund plus discounts cannot exceed gross',()=>assert.throws(()=>reconcile([{...base,refund:9000}])));
+test('headroom assumes other costs constant',()=>assert.equal(reconcile([{...base,campaign_fee:1000}]).orders[0].discount_headroom,1700));
+test('negative fee rejected',()=>assert.throws(()=>reconcile([{...base,campaign_fee:-100}])));
