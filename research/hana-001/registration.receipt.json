@@ -1,0 +1,63 @@
+{
+  "passed": 10,
+  "synthetic": true,
+  "exact_transform": {
+    "sourceFrame": "fixture-a",
+    "targetFrame": "fixture-b",
+    "units": "mm",
+    "rotation": [
+      [
+        0,
+        -1,
+        0
+      ],
+      [
+        1,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        1
+      ]
+    ],
+    "translation": [
+      20,
+      30,
+      40
+    ],
+    "fitErrors": [
+      {
+        "id": "0",
+        "error_mm": 0
+      },
+      {
+        "id": "1",
+        "error_mm": 0
+      },
+      {
+        "id": "2",
+        "error_mm": 0
+      }
+    ],
+    "holdoutErrors": [
+      {
+        "id": "3",
+        "error_mm": 0
+      },
+      {
+        "id": "4",
+        "error_mm": 0
+      }
+    ],
+    "holdoutRmsMm": 0,
+    "maxErrorMm": 0,
+    "thresholdMm": 0.1,
+    "accepted": true,
+    "validation": "landmark residual only; no tissue coverage or clinical validity"
+  },
+  "real_anatomy_used": false,
+  "source_commit": "83e1b4e026c4f4e2b28fb4f8e462fbae813dc177",
+  "execution": "Same functions executed in ChatGPT JavaScript environment, not GitHub CI or NextGen"
+}
