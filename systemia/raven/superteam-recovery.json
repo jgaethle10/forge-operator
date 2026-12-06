@@ -32,7 +32,9 @@
         "date": "2026-08-30",
         "lane": "synthesis",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "talon",
@@ -54,7 +56,9 @@
         "date": "2026-08-30",
         "lane": "adversarial review",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "haley",
@@ -76,7 +80,9 @@
         "date": "2026-08-30",
         "lane": "health mechanisms",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "maple",
@@ -98,7 +104,9 @@
         "date": "2026-08-30",
         "lane": "ecology mechanisms",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "meridian",
@@ -120,7 +128,9 @@
         "date": "2026-08-30",
         "lane": "bounded scenarios",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "systemia",
@@ -142,7 +152,9 @@
         "date": "2026-08-30",
         "lane": "orchestration and reconciliation",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "kaidance",
@@ -158,7 +170,9 @@
         "juniper"
       ],
       "dna_runtime_verified": false,
-      "original_prompt_status": "pending_verbatim_recovery"
+      "original_prompt_status": "pending_verbatim_recovery",
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "hudson",
@@ -174,7 +188,9 @@
         "juniper"
       ],
       "dna_runtime_verified": false,
-      "original_prompt_status": "pending_verbatim_recovery"
+      "original_prompt_status": "pending_verbatim_recovery",
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "forge",
@@ -196,7 +212,9 @@
         "date": "2026-08-30",
         "lane": "artifact engineering",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "atlas",
@@ -218,7 +236,9 @@
         "date": "2026-08-30",
         "lane": "economic exposure",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "aster",
@@ -240,7 +260,9 @@
         "date": "2026-08-30",
         "lane": "operations and monitoring",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "solstice",
@@ -262,7 +284,9 @@
         "date": "2026-08-30",
         "lane": "cross-lane integration",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "oracle",
@@ -284,7 +308,9 @@
         "date": "2026-08-30",
         "lane": "quantitative reconciliation",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "archimedes",
@@ -306,7 +332,9 @@
         "date": "2026-08-30",
         "lane": "engineering resilience",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "sage",
@@ -328,7 +356,9 @@
         "date": "2026-08-30",
         "lane": "legal architecture",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "prometheus",
@@ -350,7 +380,9 @@
         "date": "2026-08-30",
         "lane": "source verification",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "vesper",
@@ -372,7 +404,9 @@
         "date": "2026-08-30",
         "lane": "evidence presentation",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "mnemosyne",
@@ -394,7 +428,9 @@
         "date": "2026-08-30",
         "lane": "provenance lineage",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "scribe",
@@ -416,7 +452,9 @@
         "date": "2026-08-30",
         "lane": "editorial QA",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "saban",
@@ -432,7 +470,9 @@
         "juniper"
       ],
       "dna_runtime_verified": false,
-      "original_prompt_status": "pending_verbatim_recovery"
+      "original_prompt_status": "pending_verbatim_recovery",
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "fallen",
@@ -448,7 +488,9 @@
         "juniper"
       ],
       "dna_runtime_verified": false,
-      "original_prompt_status": "pending_verbatim_recovery"
+      "original_prompt_status": "pending_verbatim_recovery",
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "rivet",
@@ -464,7 +506,9 @@
         "juniper"
       ],
       "dna_runtime_verified": false,
-      "original_prompt_status": "pending_verbatim_recovery"
+      "original_prompt_status": "pending_verbatim_recovery",
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "sable",
@@ -486,7 +530,9 @@
         "date": "2026-08-30",
         "lane": "forensic claim auditing",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "melody",
@@ -508,7 +554,9 @@
         "date": "2026-08-30",
         "lane": "structural observation",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "tempo",
@@ -530,7 +578,9 @@
         "date": "2026-08-30",
         "lane": "temporal observation",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     },
     {
       "id": "lattice",
@@ -552,7 +602,9 @@
         "date": "2026-08-30",
         "lane": "dependency observation",
         "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
-      }
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
     }
   ],
   "reported_agent_configuration_fields": 4,
@@ -597,5 +649,11 @@
       "type": "verbatim identity recovery",
       "reviewed": false
     }
-  ]
+  ],
+  "reconstruction_policy": {
+    "original_prompt_recovery": "parallel_optional_for_modern_definition",
+    "modern_definition_authorized": true,
+    "verification_required": true,
+    "live_execution_authorized": false
+  }
 }

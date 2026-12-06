@@ -37,3 +37,7 @@ A deterministic fixture-only rehearsal represents Talon, Sable and Mnemosyne con
 ## Parallel full-team reconstruction
 
 All 26 candidates are in scope concurrently. The proposed rehearsal partitions 24 specialist identities into three groups of eight, below Raven's 12-reviewer ceiling; Systemia admission is simulated and Raven group synthesis uses fixtures. These groups are reconstruction decisions, not historical organizational evidence. All candidates require both DNA declarations; missing identities or mandatory lanes block full-team completion. A fixture-only run is not real inference, admission, commissioning or global synthesis. Do not serialize original prompt and knowledge recovery behind the initial four-agent rehearsal. Live activation requires independent proof for each identity and existing authority gates. Preserve FindMyPart P0 and the existing heartbeat.
+
+## Founder-authorized modern reconstruction
+
+Verbatim historical prompts are no longer a prerequisite for drafting modern definitions. All 26 candidate profiles now have updated mandates plus shared Sentinel and Juniper instructions. Preserve original prompts and role conflicts separately when recovered; Tempo and Lattice titles are explicitly modern assignments, not recovered historical titles. These are draft profiles, not runtime bindings or execution authority. Commissioning evidence, rights/privacy checks, independent enforcement, actual retrieval and learning proofs, bounded cost and runtime admission still apply. No production activation or new scheduler is authorized.
