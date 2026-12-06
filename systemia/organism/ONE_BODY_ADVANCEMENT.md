@@ -51,3 +51,28 @@ From the verified tooling checkout on either authorized owner machine, capture i
 On the receiving machine, the existing Sentinel can review an owner-only `peer-source-observation.json` (0600, outside the checkout, in its existing private output directory). Enable the existing owner drift opt-in and configure `PORTFOLIO_SENTINEL_OWNER_PEER_NODE` to the receiving node's owner-selected identifier. Reports older than 15 minutes, duplicate node IDs, dirty worktrees, unsafe files, missing commits and shallow histories cannot authorize convergence. Exact parity is still held for independently verified identity, live health, release binding and downstream receipts.
 
 This slice does not implement transport scheduling, authenticated node attestation, automatic observation exchange, source object transfer, merging or deployment. Use existing Lineage/Network/owner transports for those steps. The existing Sentinel finding remains visible, with redacted status and counts only. No new resident or timer.
+
+
+## Adoption feedback (source diagnostic)
+
+The existing Sentinel cycle renders the Capability Mesh once on the normal
+successful path and passes that same mesh into the local scan. It compares
+the new per-product declaration snapshot against the last valid baseline
+in the existing `state.json` and exposes `inventory.adoption_feedback`.
+The first valid observation establishes a baseline, not a completion.
+A failed or inconsistent observation retains the last usable baseline;
+the next comparison may therefore span several cycles. Invalid prior
+baseline data establishes a replacement baseline with an explicit status,
+not an inferred improvement. Catalog removal, new debt and closure of
+existing declaration debt remain distinct.
+
+This is source-level accounting, not authenticated historic evidence,
+live deployment proof, consumer acknowledgment, or measured execution
+throughput. The diagnostic does not change findings, repair admission,
+scheduling or priorities. The existing ratchet and release gates remain
+authoritative.
+
+**Apprentice lesson:** If a measuring instrument stops reporting, do not
+record zero. Preserve the last valid measurement and mark the missing
+interval. When measurements resume, compare them to the actual previous
+baseline rather than inventing progress.
