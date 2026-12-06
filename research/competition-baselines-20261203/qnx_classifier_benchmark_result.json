@@ -1,0 +1,499 @@
+{
+  "scope": "linux_host_controlled_fixture_only",
+  "os": "Linux",
+  "source_sha256": "ba24be754bc8466dbef0bc3743e5a6c1e77e8b6c2de21b4b02d8b85315ef3878",
+  "qcc_found": false,
+  "total": 60,
+  "baseline_correct": 30,
+  "candidate_correct": 60,
+  "median_ms": {
+    "ready": 0.853,
+    "exit": 0.724,
+    "silent": 0.732,
+    "bad": 0.794,
+    "signal": 0.736,
+    "hang": 250.856
+  },
+  "rows": [
+    {
+      "mode": "hang",
+      "expected": "timeout",
+      "observed": "timeout",
+      "baseline": "timeout",
+      "exit_code": null,
+      "elapsed_ms": 251.19
+    },
+    {
+      "mode": "bad",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 1.132
+    },
+    {
+      "mode": "bad",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.865
+    },
+    {
+      "mode": "ready",
+      "expected": "ready",
+      "observed": "ready",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.815
+    },
+    {
+      "mode": "silent",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.685
+    },
+    {
+      "mode": "ready",
+      "expected": "ready",
+      "observed": "ready",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.68
+    },
+    {
+      "mode": "bad",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.836
+    },
+    {
+      "mode": "exit",
+      "expected": "exit",
+      "observed": "exit",
+      "baseline": "exit",
+      "exit_code": 7,
+      "elapsed_ms": 0.758
+    },
+    {
+      "mode": "silent",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.679
+    },
+    {
+      "mode": "bad",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.802
+    },
+    {
+      "mode": "exit",
+      "expected": "exit",
+      "observed": "exit",
+      "baseline": "exit",
+      "exit_code": 7,
+      "elapsed_ms": 0.611
+    },
+    {
+      "mode": "ready",
+      "expected": "ready",
+      "observed": "ready",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 1.276
+    },
+    {
+      "mode": "hang",
+      "expected": "timeout",
+      "observed": "timeout",
+      "baseline": "timeout",
+      "exit_code": null,
+      "elapsed_ms": 250.792
+    },
+    {
+      "mode": "exit",
+      "expected": "exit",
+      "observed": "exit",
+      "baseline": "exit",
+      "exit_code": 7,
+      "elapsed_ms": 0.984
+    },
+    {
+      "mode": "ready",
+      "expected": "ready",
+      "observed": "ready",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.73
+    },
+    {
+      "mode": "hang",
+      "expected": "timeout",
+      "observed": "timeout",
+      "baseline": "timeout",
+      "exit_code": null,
+      "elapsed_ms": 250.827
+    },
+    {
+      "mode": "signal",
+      "expected": "signal",
+      "observed": "signal",
+      "baseline": "exit",
+      "exit_code": -15,
+      "elapsed_ms": 0.975
+    },
+    {
+      "mode": "silent",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.756
+    },
+    {
+      "mode": "exit",
+      "expected": "exit",
+      "observed": "exit",
+      "baseline": "exit",
+      "exit_code": 7,
+      "elapsed_ms": 0.706
+    },
+    {
+      "mode": "hang",
+      "expected": "timeout",
+      "observed": "timeout",
+      "baseline": "timeout",
+      "exit_code": null,
+      "elapsed_ms": 251.67
+    },
+    {
+      "mode": "hang",
+      "expected": "timeout",
+      "observed": "timeout",
+      "baseline": "timeout",
+      "exit_code": null,
+      "elapsed_ms": 251.705
+    },
+    {
+      "mode": "ready",
+      "expected": "ready",
+      "observed": "ready",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.993
+    },
+    {
+      "mode": "signal",
+      "expected": "signal",
+      "observed": "signal",
+      "baseline": "exit",
+      "exit_code": -15,
+      "elapsed_ms": 0.738
+    },
+    {
+      "mode": "hang",
+      "expected": "timeout",
+      "observed": "timeout",
+      "baseline": "timeout",
+      "exit_code": null,
+      "elapsed_ms": 250.885
+    },
+    {
+      "mode": "ready",
+      "expected": "ready",
+      "observed": "ready",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 1.008
+    },
+    {
+      "mode": "bad",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.718
+    },
+    {
+      "mode": "signal",
+      "expected": "signal",
+      "observed": "signal",
+      "baseline": "exit",
+      "exit_code": -15,
+      "elapsed_ms": 0.719
+    },
+    {
+      "mode": "bad",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.787
+    },
+    {
+      "mode": "exit",
+      "expected": "exit",
+      "observed": "exit",
+      "baseline": "exit",
+      "exit_code": 7,
+      "elapsed_ms": 0.617
+    },
+    {
+      "mode": "silent",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.713
+    },
+    {
+      "mode": "hang",
+      "expected": "timeout",
+      "observed": "timeout",
+      "baseline": "timeout",
+      "exit_code": null,
+      "elapsed_ms": 250.793
+    },
+    {
+      "mode": "silent",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 1.055
+    },
+    {
+      "mode": "hang",
+      "expected": "timeout",
+      "observed": "timeout",
+      "baseline": "timeout",
+      "exit_code": null,
+      "elapsed_ms": 250.933
+    },
+    {
+      "mode": "bad",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 1.132
+    },
+    {
+      "mode": "silent",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.981
+    },
+    {
+      "mode": "ready",
+      "expected": "ready",
+      "observed": "ready",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.924
+    },
+    {
+      "mode": "exit",
+      "expected": "exit",
+      "observed": "exit",
+      "baseline": "exit",
+      "exit_code": 7,
+      "elapsed_ms": 0.717
+    },
+    {
+      "mode": "signal",
+      "expected": "signal",
+      "observed": "signal",
+      "baseline": "exit",
+      "exit_code": -15,
+      "elapsed_ms": 0.733
+    },
+    {
+      "mode": "signal",
+      "expected": "signal",
+      "observed": "signal",
+      "baseline": "exit",
+      "exit_code": -15,
+      "elapsed_ms": 0.698
+    },
+    {
+      "mode": "signal",
+      "expected": "signal",
+      "observed": "signal",
+      "baseline": "exit",
+      "exit_code": -15,
+      "elapsed_ms": 0.886
+    },
+    {
+      "mode": "silent",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.66
+    },
+    {
+      "mode": "signal",
+      "expected": "signal",
+      "observed": "signal",
+      "baseline": "exit",
+      "exit_code": -15,
+      "elapsed_ms": 0.781
+    },
+    {
+      "mode": "ready",
+      "expected": "ready",
+      "observed": "ready",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.687
+    },
+    {
+      "mode": "bad",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.713
+    },
+    {
+      "mode": "silent",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.584
+    },
+    {
+      "mode": "ready",
+      "expected": "ready",
+      "observed": "ready",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.678
+    },
+    {
+      "mode": "exit",
+      "expected": "exit",
+      "observed": "exit",
+      "baseline": "exit",
+      "exit_code": 7,
+      "elapsed_ms": 0.636
+    },
+    {
+      "mode": "hang",
+      "expected": "timeout",
+      "observed": "timeout",
+      "baseline": "timeout",
+      "exit_code": null,
+      "elapsed_ms": 250.802
+    },
+    {
+      "mode": "signal",
+      "expected": "signal",
+      "observed": "signal",
+      "baseline": "exit",
+      "exit_code": -15,
+      "elapsed_ms": 1.137
+    },
+    {
+      "mode": "silent",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.863
+    },
+    {
+      "mode": "signal",
+      "expected": "signal",
+      "observed": "signal",
+      "baseline": "exit",
+      "exit_code": -15,
+      "elapsed_ms": 0.673
+    },
+    {
+      "mode": "exit",
+      "expected": "exit",
+      "observed": "exit",
+      "baseline": "exit",
+      "exit_code": 7,
+      "elapsed_ms": 0.748
+    },
+    {
+      "mode": "signal",
+      "expected": "signal",
+      "observed": "signal",
+      "baseline": "exit",
+      "exit_code": -15,
+      "elapsed_ms": 0.717
+    },
+    {
+      "mode": "silent",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.75
+    },
+    {
+      "mode": "bad",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.703
+    },
+    {
+      "mode": "hang",
+      "expected": "timeout",
+      "observed": "timeout",
+      "baseline": "timeout",
+      "exit_code": null,
+      "elapsed_ms": 250.819
+    },
+    {
+      "mode": "exit",
+      "expected": "exit",
+      "observed": "exit",
+      "baseline": "exit",
+      "exit_code": 7,
+      "elapsed_ms": 1.035
+    },
+    {
+      "mode": "ready",
+      "expected": "ready",
+      "observed": "ready",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.891
+    },
+    {
+      "mode": "bad",
+      "expected": "protocol",
+      "observed": "protocol",
+      "baseline": "ready",
+      "exit_code": 0,
+      "elapsed_ms": 0.712
+    },
+    {
+      "mode": "exit",
+      "expected": "exit",
+      "observed": "exit",
+      "baseline": "exit",
+      "exit_code": 7,
+      "elapsed_ms": 0.73
+    }
+  ]
+}
