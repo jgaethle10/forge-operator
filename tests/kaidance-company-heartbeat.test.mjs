@@ -332,3 +332,44 @@ test('FindMyPart P0 inventory does not claim verified commercial execution on la
  assert.equal(second.report.advancement.production_deployments,0);
  assert.equal(second.snapshot.counts.admitted,0);
 });
+
+test('company runner consumes a private commercial checkpoint only when explicitly admitted',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'kaidance-commercial-review-'));
+ const directory=path.join(root,'discovery'),out=path.join(root,'company');
+ const at=new Date('2026-11-28T16:00:00Z'),ts='2026-11-28T15:55:00Z';
+ const fixture={schema:'evercraft.kaidance.discovery-checkpoint.v1',last_cycle_at:ts,
+  receipt:{schema:'evercraft.kaidance.discovery-checkpoint-receipt.v1',observed_at:ts,
+   qualified_count:0,send_performed:false,crm_write_performed:false,
+   sources:[{source:'uk',state:'observed',candidates:1}]},
+  records:[{candidate_ref:'uk:abc',source_url:'https://www.find-tender.service.gov.uk/Notice/123456-2026',
+   buyer:'PRIVATE_FIXTURE_BUYER',title:'Website technical SEO audit',deadline:'2026-12-03T12:00:00Z',
+   deadline_timezone:null,stage:'research_required',qualified:false,contact_authorized:false,last_seen_at:ts}]};
+ const options={root:'.',buyerDiscoveryDirectory:directory,now:at,proveWorlds:false};
+ try{
+  fs.mkdirSync(directory,{mode:0o700});
+  fs.writeFileSync(path.join(directory,'checkpoint.json'),JSON.stringify(fixture),{mode:0o600});
+  const off=runCompanyHeartbeat({...options,outDir:path.join(root,'off')});
+  assert.equal(off.report.commercial_demand.state,'not_admitted');
+  assert.equal(off.queue.candidates.some(x=>x.work_key.startsWith('commercial-demand:')),false);
+  const on=runCompanyHeartbeat({...options,outDir:out,revenuePulseEnabled:true});
+  assert.equal(on.report.commercial_demand.state,'checkpoint_reconciled');
+  assert.equal(on.report.commercial_demand.matched,1);
+  assert.equal(on.report.commercial_demand.queued,1);
+  const rows=on.queue.candidates.filter(x=>x.work_key.startsWith('commercial-demand:'));
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].execution_authorized,false);
+  assert.equal(rows[0].outreach_authorized,false);
+  assert.equal(rows[0].application_authorized,false);
+  assert.equal(rows[0].payment_verified,false);
+  assert.ok(on.next_action.candidates.some(x=>x.work_key===rows[0].work_key&&x.dispatch_authorized===false));
+  assert.equal(on.next_action.customer_contacts,0);
+  for(const name of ['latest.json','queue.json','next-action.json']){
+   assert.ok(!fs.readFileSync(path.join(out,name),'utf8').includes('PRIVATE_FIXTURE_BUYER'));
+  }
+  assert.equal(runCompanyHeartbeat({...options,outDir:out,revenuePulseEnabled:true}).duplicate,true);
+  const stale=runCompanyHeartbeat({...options,outDir:out,revenuePulseEnabled:true,
+   now:new Date(at.getTime()+65*60000)});
+  assert.equal(stale.report.commercial_demand.state,'checkpoint_or_portfolio_held');
+  assert.equal(stale.queue.candidates.some(x=>x.work_key.startsWith('commercial-demand:')),false);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
