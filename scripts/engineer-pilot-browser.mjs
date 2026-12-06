@@ -41,6 +41,36 @@ try{
    await goal.fill('');
    assert.equal(await copy.isEnabled(),false);
    await page.locator('#chatgpt-research-bridge summary').click();
+   await page.locator('#writing-studio summary').click();
+   await page.locator('#writing-title').fill('Synthetic manuscript');
+   await page.locator('#writing-section').fill('Opening');
+   await page.locator('#writing-body').fill('Original words <preserved> & unchanged.');
+   await page.locator('#writing-save').click();
+   await page.locator('#writing-preview').click();
+   assert.match(await page.locator('#writing-output').textContent(),/Original words <preserved> & unchanged/);
+   const [backup]=await Promise.all([page.waitForEvent('download'),page.locator('#writing-backup').click()]);
+   const backupBytes=await readFile(await backup.path());
+   const saved=JSON.parse(backupBytes.toString('utf8'));
+   assert.equal(saved.sections[0].body,'Original words <preserved> & unchanged.');
+   const input=page.locator('#writing-import-file');
+   await input.setInputFiles({name:'invalid.json',mimeType:'application/json',buffer:Buffer.from('{}')});
+   await page.locator('#writing-import-preview').click();
+   await page.waitForFunction(()=>document.querySelector('#writing-import-status').textContent.includes('Backup rejected'));
+   assert.match(await page.locator('#writing-count').textContent(),/1 saved sections/);
+   await input.setInputFiles({name:'backup.json',mimeType:'application/json',buffer:backupBytes});
+   await page.locator('#writing-import-preview').click();
+   await page.locator('#writing-import-apply').waitFor({state:'visible'});
+   await page.locator('#writing-body').fill('Changed unsaved words');
+   await page.locator('#writing-import-apply').click();
+   assert.match(await page.locator('#writing-import-status').textContent(),/changed/);
+   await page.locator('#writing-import-preview').click();
+   await page.locator('#writing-import-apply').waitFor({state:'visible'});
+   page.once('dialog',dialog=>dialog.accept());
+   await page.locator('#writing-import-apply').click();
+   assert.match(await page.locator('#writing-import-status').textContent(),/restored locally/);
+   await page.getByRole('button',{name:'Edit Opening',exact:true}).click();
+   assert.equal(await page.locator('#writing-body').inputValue(),'Original words <preserved> & unchanged.');
+   await page.locator('#writing-studio summary').click();
    await page.locator('#build-now').click();
    await page.locator('#site-name').fill('My test <site>');
    await page.locator('#site-description').fill('Fictional engineering demonstration.');
@@ -62,7 +92,7 @@ try{
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');
    assert.deepEqual(errors,[]);
    assert.deepEqual(outside,[]);
-   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',research_prompt_preview:true,consent_invalidation:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
+   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',research_prompt_preview:true,consent_invalidation:true,manuscript_backup_restore:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
   }finally{await browser.close()}
  }
  await writeFile(out+'/receipt.json',JSON.stringify(receipts,null,2));
