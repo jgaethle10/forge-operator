@@ -51,11 +51,14 @@ export function createRavenReadOnlyTeamAdapter({
   bridgeUrl = "",
   bridgeToken = "",
   receiptDir = "",
+  localOnly = false,
   fetchImpl = globalThis.fetch,
   now = () => new Date(),
 } = {}) {
   const normalizedUrl = normalizeBridgeUrl(bridgeUrl);
   const token = clean(bridgeToken);
+  if (localOnly !== false && localOnly !== true) throw new Error("local_only_invalid");
+  if (localOnly && normalizedUrl !== "http://127.0.0.1:4321") throw new Error("local_raven_bridge_required");
 
   return {
     capability_key: "raven.nexus.readonly-team-review.v1",
@@ -128,6 +131,7 @@ export function createRavenReadOnlyTeamAdapter({
           no_payment: true,
           no_account_changes: true,
           no_credential_return: true,
+          ...(localOnly ? { local_only: true } : {}),
         },
       };
 
@@ -135,7 +139,13 @@ export function createRavenReadOnlyTeamAdapter({
       let response;
       let body;
       try {
+        if (localOnly) {
+          const h = await fetchImpl(normalizedUrl + "/health", { redirect: "error", signal: AbortSignal.timeout(3000) });
+          const b = await h.json();
+          if (!h.ok || b?.ok !== true || b.service !== "raven-nexus-private" || b.loopback_only !== true || b.local_only_constraint_supported !== true) throw new Error("local_raven_constraint_unverified");
+        }
         response = await fetchImpl(`${normalizedUrl}/v1/team-review`, {
+          redirect: "error",
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -234,6 +244,7 @@ export async function executeSystemiaRavenPlan({
   bridgeUrl = "",
   bridgeToken = "",
   receiptDir = "",
+  localOnly = false,
   fetchImpl = globalThis.fetch,
   now = () => new Date(),
 } = {}) {
@@ -279,6 +290,7 @@ export async function executeSystemiaRavenPlan({
       bridgeUrl,
       bridgeToken,
       receiptDir,
+      localOnly,
       fetchImpl,
       now,
     }),

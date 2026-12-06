@@ -1,0 +1,53 @@
+# One Body advancement feedback
+
+This extends the existing Portfolio Sentinel cycle. It is not another resident, scheduler, deployment agent, authority store or source-of-truth registry.
+
+## Input and evidence
+
+An owner or existing Systemia/Lineage export supplies `advancement-review-input.json` in the existing Sentinel output directory, regular owner-only file (0600), no symlink. Example:
+
+```json
+{
+  "schema": "evercraft.one-body.advancement-review-input.v1",
+  "contributions": [
+    {
+      "key": "circular-recovery",
+      "base": "6d2395f2988c162df3226cfcbeaa962f31e79e50",
+      "head": "9e4a2ea93fa3bec25a63b97e6bfea70bbd379305",
+      "consumers": ["towi", "kaidance", "portfolio-sentinel", "findmypart"]
+    }
+  ]
+}
+```
+
+Consumers are declared review recipients, not independently inferred dependencies or proof of work. The caller must preserve provenance, review the exact contribution and deduplicate against the existing mission ledger. The reviewer verifies base-to-head ancestry, compares exact Git tree entries for every changed path against the current checkout revision, and never fetches code or mutates refs. Missing ancestry (including shallow clones), dirty tracked worktree, and unsafe or malformed input are held. Fetch source objects on a separate owner-authorized integration checkout, not by pulling a live tree.
+
+- `source_update_needed`: the exact base content is present and the advancement has not been applied.
+- `reconciliation_required`: at least one unresolved path has independent changes or a deletion requiring review. Do not choose ours/theirs wholesale.
+- `exact_delta_present`: every changed path matches the advancement head exactly. This is **not** runtime or consumer adoption proof; later legitimate changes require semantic review, not rollback.
+
+The existing Sentinel finding, delta, repair queue and mission snapshot provide durable deduplication for unresolved contributions. Exact source inclusion reduces the finding to medium severity; it remains open for live release and consumer receipt verification rather than silently resolving. Each declared consumer gets a review next action in the inventory; consumer acknowledgment remains false until downstream receipt integration exists. The report explicitly leaves portfolio coverage incomplete.
+
+## Owner convergence
+
+1. Preserve verified local One Body candidate and all independent contribution pins.
+2. Reconcile exact deltas in a separate clean checkout; never discard unknown concurrent improvements.
+3. Run focused tests and whole-company regressions, including FindMyPart P0.
+4. Use existing Shipping/Yard immutable-release and rollback contract for deployment.
+5. Independently bind the running process and two genuine heartbeat cycles to the approved source; verify consumer work receipts before calling the advance absorbed.
+
+No automatic branch discovery, semantic dependency inference, consumer acknowledgment persistence, release promotion or deployment is provided by this first slice. Connect those to existing Systemia, Lineage, Shipping and Kaidance rather than inventing new stores. No private input file should be uploaded to a public repository or CI artifact.
+
+## Owned source freshness (opt-in)
+
+The existing online Portfolio Sentinel scan can also observe the exact public main ref when `PORTFOLIO_SENTINEL_OWNER_SOURCE_DRIFT=true` on the authorized owner service (disabled in CI). This sends no local revision or private topology to GitHub. It compares the local checkout HEAD with that upstream observation and, if both commits and full ancestry are locally present, distinguishes ahead, behind and divergence. Missing objects, shallow history, unavailable upstream observation and dirty tracked source are explicit holds. It does not fetch missing objects or reset/merge the active checkout.
+
+Main is not a release authorization. An exact match verifies only checkout identity, not the running process or downstream adoption. The existing immutable-release and live readback gates still apply. The owner must configure this opt-in in the verified unified release; this change does not modify installed services.
+
+## Returning owned peer
+
+From the verified tooling checkout on either authorized owner machine, capture its existing source checkout with `node systemia/organism/one-body-peer-rejoin.mjs /absolute/owned/checkout node-id`. This reads Git HEAD, worktree cleanliness (including untracked files), shallow status and observation time; no paths, filenames, secrets, service control or network calls are emitted. Use the established authenticated owner transport to exchange observations. Do not invent or enroll a new peer.
+
+On the receiving machine, the existing Sentinel can review an owner-only `peer-source-observation.json` (0600, outside the checkout, in its existing private output directory). Enable the existing owner drift opt-in and configure `PORTFOLIO_SENTINEL_OWNER_PEER_NODE` to the receiving node's owner-selected identifier. Reports older than 15 minutes, duplicate node IDs, dirty worktrees, unsafe files, missing commits and shallow histories cannot authorize convergence. Exact parity is still held for independently verified identity, live health, release binding and downstream receipts.
+
+This slice does not implement transport scheduling, authenticated node attestation, automatic observation exchange, source object transfer, merging or deployment. Use existing Lineage/Network/owner transports for those steps. The existing Sentinel finding remains visible, with redacted status and counts only. No new resident or timer.
