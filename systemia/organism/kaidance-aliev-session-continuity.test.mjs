@@ -7,7 +7,7 @@ import {inspectAliEvSessionContinuity as inspect,alievSessionReviewCandidate as 
 const now=new Date('2026-12-04T19:00:00Z');
 function fixture(fn){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-review-'));
- const write=(name,value,mode=0o600)=>{const file=path.join(root,name);fs.mkdirSync(path.dirname(file),{recursive:true,mode:0o700});fs.writeFileSync(file,JSON.stringify(value),{mode});return file;};
+ const write=(name,value,mode=0o600)=>{const file=path.join(root,name);fs.mkdirSync(path.dirname(file),{recursive:true,mode:0o700});fs.writeFileSync(file,JSON.stringify(value),{mode});fs.chmodSync(file,mode);assert.equal(fs.statSync(file).mode&0o777,mode);return file;};
  try{fn(root,write);}finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 const base={schema:'evercraft.rivet.session-coverage-baseline.v2',mission_id:'rivet-us-session-sprawl-001',as_of:'2026-09-29T00:27:00Z',accepted_spatial_site_period_rows:6103,unique_spatial_sites:224,observed_sessions_represented:685235,jurisdiction_count:5};
