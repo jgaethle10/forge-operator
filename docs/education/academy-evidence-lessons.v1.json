@@ -1,7 +1,7 @@
 {
   "schema": "evercraft.academy.evidence-lessons.v1",
   "status": "candidate_requires_content_and_release_review",
-  "version": "2026-12-05.2",
+  "version": "2026-12-05.3",
   "lessons": [
     {
       "id": "EC-FOUND-001",
@@ -374,18 +374,185 @@
         "approval": "required",
         "asset": null
       }
+    },
+    {
+      "id": "EC-MAT-010",
+      "title": "What a simulated material can tell us",
+      "audiences": [
+        "engineer",
+        "training"
+      ],
+      "minutes": 9,
+      "prerequisites": "Browser and optional paper or local notes. No installation, purchases, external actions or physical experiments.",
+      "source": {
+        "url": "https://github.com/jgaethle10/forge-operator/issues/2788",
+        "grade": "documented_historical_simulation",
+        "limits": "The issue reports original synthetic normalized results; underlying model is not a physical specimen, a bridge assessment or calibrated material. No physical application is authorized."
+      },
+      "objective": "Calculate directional conductance ratios and explain their evidence boundary.",
+      "explanation": "The documented Signal Atlas Phase 04 study compared four synthetic resistor-lattice families, with 100 lattices per family and two directional solves per lattice. The directional family reported mean normalized conductance of 0.466444 horizontally and 0.036946 vertically. Their ratio is approximately 12.63. The model uses abstract bond occupation, not a physical material concentration.",
+      "steps": [
+        "Divide 0.466444 by 0.036946 using a calculator or paper.",
+        "Record the result as a dimensionless ratio of simulated means, not a measured material property.",
+        "Explain why a zero-conductance control and a dense network comparison matter.",
+        "Propose a measurement and an environmental control that a qualified laboratory would need before making a physical claim."
+      ],
+      "scenario": "A report says the simulated directional network conducts about 12.6 times more strongly in one direction, so it declares that a concrete bridge is self-monitoring and safe.",
+      "question": "Which portion of that statement is supported?",
+      "answer": "Only the reported synthetic directional ratio. A real bridge claim would require measured material specimens, environmental controls, independent structural validation and applicable engineering review.",
+      "rubric": [
+        "Calculates approximately 12.6 using the supplied simulated means.",
+        "Labels normalized synthetic data correctly and does not infer safety, physical properties or actual sensor performance."
+      ],
+      "narration": "A simulation can teach us something without proving everything. In the documented Signal Atlas lattice study, directionally organized connections produced very different mean conductances along two axes. The ratio is about twelve point six. That is a property of the abstract model, not a measurement of concrete. Real materials need independent measurement and structural validation.",
+      "shotPlan": [
+        "Illustrative horizontal and vertical resistor grids, labeled synthetic.",
+        "Show the two normalized means and their division.",
+        "Close with a diagram separating model, laboratory specimen and structural validation."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
+    },
+    {
+      "id": "EC-RES-011",
+      "title": "When an experiment looks better but fails the real test",
+      "audiences": [
+        "engineer",
+        "training"
+      ],
+      "minutes": 8,
+      "prerequisites": "Browser and optional paper or local notes. No installation, purchases, external actions or physical experiments.",
+      "source": {
+        "url": "https://github.com/jgaethle10/forge-operator/issues/2260",
+        "grade": "historical_research_intake_and_sanitized_method",
+        "limits": "The public intake documents GEMS development and independent holdout requirements. Numerical examples below are invented for instruction, not GEMS leaderboard results or private evaluation."
+      },
+      "objective": "Recognize proxy metrics, holdout reuse and model-selection risk.",
+      "explanation": "The GEMS research program documented the need for frozen spatial holdouts, matching baselines and independent validation. A proxy score computed on already mapped faults can guide experimentation without proving performance on genuinely unseen regions. Repeated decisions based on one holdout can gradually overfit that holdout.",
+      "steps": [
+        "Write down the fictional baseline and candidate scores before looking at the final example.",
+        "Compare the development proxy separately from the unseen-region score.",
+        "State whether to select the candidate and what evidence could change that choice.",
+        "Design a new independent geographic test with frozen criteria."
+      ],
+      "scenario": "Fictional teaching example: model A scores 0.070 on a development proxy and 0.055 on an unseen test. Model B scores 0.075 on the proxy and 0.047 on the unseen test. Both use the same metric.",
+      "question": "Is the higher development score sufficient reason to select B?",
+      "answer": "No. B improves the proxy but performs worse on the supplied unseen test. Preserve the baseline, report the disagreement and use an independently defined test rather than repeatedly tuning the same holdout.",
+      "rubric": [
+        "Correctly identifies the proxy gain and unseen-test regression.",
+        "Proposes genuinely independent validation without confusing fictional scores with GEMS results."
+      ],
+      "narration": "An improvement on familiar data is not always an improvement on the problem you care about. GEMS taught us to preserve the baseline, freeze geographic validation criteria and distinguish proxy performance from genuinely unseen evidence. When those results disagree, do not hide the failure. That disagreement is valuable research.",
+      "shotPlan": [
+        "Draw two fictional model cards with proxy and unseen-test scores.",
+        "Animate a map divided into development and held-out regions, explicitly schematic.",
+        "Show the decision to preserve a baseline until stronger evidence exists."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
+    },
+    {
+      "id": "EC-OPS-012",
+      "title": "Stress-test a business decision with arithmetic",
+      "audiences": [
+        "engineer",
+        "training",
+        "partner"
+      ],
+      "minutes": 9,
+      "prerequisites": "Browser and optional paper or local notes. No installation, purchases, external actions or physical experiments.",
+      "source": {
+        "path": "systemia/yard/remote-ops-specialist.proof.mjs",
+        "commit": "9dcf6683cd67bd9804d4f20ca99aca7487af592b",
+        "grade": "inspected_source_test_fixture",
+        "limits": "Numbers are a synthetic test fixture encoded in source assertions, not customer financials, actual profit, a forecast or evidence of live product availability."
+      },
+      "objective": "Calculate operating contribution and distinguish growth from improved financial performance.",
+      "explanation": "A Remote Ops proof fixture models $10,000 monthly revenue, a 50% gross margin and $3,500 recurring fixed/payroll/other costs. The baseline contribution is $1,500. A hypothetical growth case raises revenue to $12,000 but recurring costs to $5,000, reducing contribution to $1,000. A $2,000 one-time outlay also reduces modeled starting cash from $12,000 to $10,000.",
+      "steps": [
+        "Compute baseline revenue times gross margin minus recurring costs.",
+        "Compute the same quantity for the growth scenario.",
+        "Find the monthly difference and cash after the one-time outlay.",
+        "List two assumptions to validate before acting."
+      ],
+      "scenario": "A fictional service business celebrates 20% revenue growth in the scenario but has not calculated its new costs.",
+      "question": "Is the growth scenario automatically better?",
+      "answer": "No. Modeled operating contribution falls by $500 per month and modeled cash falls by $2,000 initially. Demand, margin, costs and timing need independent evidence; this is not a recommendation to execute.",
+      "rubric": [
+        "Computes $1,500 baseline and $1,000 scenario contribution.",
+        "Identifies the $500 decrease and $10,000 post-outlay cash without claiming actual results."
+      ],
+      "narration": "More revenue does not always mean a stronger business. In this fictional Remote Ops test, sales rise, but operating costs rise faster than gross contribution. The result is five hundred dollars less monthly contribution. Run the arithmetic, challenge the assumptions and keep a simulated decision separate from real execution.",
+      "shotPlan": [
+        "Illustrative baseline and scenario ledger.",
+        "Animate revenue, margin and costs into two contribution totals.",
+        "Highlight the cash outlay and a human decision gate."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
+    },
+    {
+      "id": "EC-INFRA-013",
+      "title": "Recover systems without destroying work",
+      "audiences": [
+        "engineer",
+        "training"
+      ],
+      "minutes": 7,
+      "prerequisites": "Browser and optional paper or local notes. No installation, purchases, external actions or physical experiments.",
+      "source": {
+        "path": "scripts/rescue-fabric-journal-edge.sh",
+        "commit": "9dcf6683cd67bd9804d4f20ca99aca7487af592b",
+        "grade": "inspected_source_safety_preflight",
+        "limits": "Historical read-only diagnostic script, not current host status or an instruction to execute privileged commands. No live infrastructure action or recovery is implied."
+      },
+      "objective": "Explain why recovery starts with identity, changes and a preservation hold.",
+      "explanation": "Evercraft's Fabric rescue diagnostic was changed into a read-only preflight. It checks the authorized repository identity and inspects unpublished changes before permitting any subsequent recovery consideration. It explicitly does not restore, clean, reset, merge or restart services.",
+      "steps": [
+        "Imagine a fictional working folder with an unpublished document and two modified source files.",
+        "Write a read-only inventory: identity, revision, pending changes and service observation.",
+        "Choose what must be preserved and reviewed before a separate authorized recovery action.",
+        "Write a truthful status statement that distinguishes inspection from repair."
+      ],
+      "scenario": "A service is unavailable and its checkout contains unpublished work. A suggested shortcut would erase all local changes and restart it.",
+      "question": "Should the shortcut run automatically?",
+      "answer": "No. Preserve unpublished work, verify the authorized source and reconcile changes before considering a separately approved recovery. An inspection receipt is not a recovery or deployment receipt.",
+      "rubric": [
+        "Identifies unpublished work as a preservation blocker.",
+        "Separates diagnosis, repair authorization and live verification."
+      ],
+      "narration": "When a system goes down, speed matters, but so does the work you could lose. Evercraft's Fabric diagnostic checks identity and unpublished changes without modifying them. Stop when preservation is uncertain. A read-only inspection tells you what you know, not that the system has been repaired.",
+      "shotPlan": [
+        "Illustrative fictional checkout with modified files.",
+        "Show a read-only inspection and a preservation hold.",
+        "Show separate review, authorized repair and verification gates."
+      ],
+      "media": {
+        "state": "not_rendered",
+        "approval": "required",
+        "asset": null
+      }
     }
   ],
   "recoveryQueue": [
     {
       "family": "GEMS and Living Infrastructure",
-      "status": "source_recovery_required",
-      "note": "No primary experiment artifact verified in this pass; do not publish reported numerical results as independently validated."
+      "status": "initial_methods_recovered_deeper_source_review_required",
+      "note": "Initial teaching cases use public-safe issue references and clearly fictional GEMS example. Private experiment archives need rights and content review before further publication."
     },
     {
-      "family": "Fabric, LightForge, Remote Ops and deeper Systemia/Kaidance, FindMyPart, Decision Lab, Lineage implementation history",
+      "family": "LightForge and deeper implementation histories across Fabric, Remote Ops, Systemia/Kaidance, FindMyPart, Decision Lab and Lineage",
       "status": "source_recovery_required",
-      "note": "Initial source-documentation lessons authored; recover exact code, tests, failure cases, rights and actual demonstrations for deeper tracks."
+      "note": "Recover exact code, test receipts, failure cases and authorized demonstrations."
     },
     {
       "family": "Historical conversations, recordings, partner training and commercial work",
