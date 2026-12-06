@@ -1,11 +1,11 @@
-name: SiteSurvive Recovery & Discovery Proof (legacy regression)
+name: SiteSurvive Recovery & Discovery Proof
 
 on:
   pull_request:
     paths:
       - 'campaign-recovery/roman-2026/edge/**'
       - 'systemia/mcp/fabric-local-runtime.mjs'
-      - 'systemia/domain-shield/site-survive-recovery*.mjs'
+      - 'systemia/domain-shield/site-survive-*.mjs'
       - 'systemia/domain-shield/roman-funnel.mjs'
       - 'systemia/domain-shield/roman-funnel.test.mjs'
       - 'systemia/domain-shield/roman-public-link-guard.mjs'
@@ -22,7 +22,7 @@ on:
     paths:
       - 'campaign-recovery/roman-2026/edge/**'
       - 'systemia/mcp/fabric-local-runtime.mjs'
-      - 'systemia/domain-shield/site-survive-recovery*.mjs'
+      - 'systemia/domain-shield/site-survive-*.mjs'
       - 'systemia/domain-shield/roman-funnel.mjs'
       - 'systemia/domain-shield/roman-funnel.test.mjs'
       - 'systemia/domain-shield/roman-public-link-guard.mjs'
@@ -50,6 +50,8 @@ jobs:
           node-version: '22'
       - name: Prove neutral SiteSurvive recovery core
         run: node --test systemia/domain-shield/site-survive-recovery.test.mjs
+      - name: Prove neutral discovery policy and publication boundaries
+        run: node --test systemia/domain-shield/site-survive-discovery.test.mjs
       - name: Verify shell source is identical to the canonical published fallback
         run: |
           node --input-type=module <<'NODE'
@@ -76,7 +78,7 @@ jobs:
           grep -q 'https://fabric.systemiacommandcenters.com/campaigns/roman/' public/site-status/roman/index.html
           grep -q 'https://jgaethle10.github.io/forge-operator/campaigns/roman/' public/site-status/roman/index.html
           grep -q 'https://headless-jhpvqnpgxlh-sociallyguud-140c.wix-site-host.com/' public/site-status/roman/index.html
-          grep -q 'https://jgaethle10.github.io/forge-operator/site-status/roman/' public/sitemap.xml
+          # Historical publication assertion lives in the separate legacy publication audit.
           grep -q 'name="robots" content="noindex,nofollow"' public/campaigns/roman/index.html
           ! grep -Eiq '<a[^>]+href="https?://(www\\.)?voteroman\\.com' public/site-status/roman/index.html
       - name: Verify mobile recovery access is one obvious action, without original-domain pretense

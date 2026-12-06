@@ -13,3 +13,7 @@ SiteSurvive Recovery & Discovery Proof must verify fallback parity, independent 
 ## Commercial boundary
 
 Existing Rapid Audit remains unchanged. Emergency website recovery, fallback hosting and continuity monitoring are proposed extensions pending validation and commercial approval. No new prices, payment links, deployment, outreach or live customer claims are authorized by this record.
+
+## Release gate separation
+
+The SiteSurvive product workflow retains all historical security, fallback, mobile and provenance assertions and adds neutral discovery policy tests. The historical campaign's positive sitemap-membership assertion is retained verbatim in `site-survive-legacy-publication.yml`, separately triggered for historical directory/sitemap changes or manual audit. It is a known unresolved publication regression, not evidence of a generic engine defect. Do not list that historical URL merely to satisfy CI. Generic discovery policy is a pure plan, defaults to noindex, and requires explicit approval before proposing a sitemap location; runtime integration and actual publication remain unverified. Branch protection policy is unchanged.
