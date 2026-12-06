@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { inspectAdvancementInput, inspectOwnedSourceDrift } from './one-body-advancement.mjs';
+import { inspectAdvancementInput, inspectOwnedSourceDrift, reconcileAdoptionObservation } from './one-body-advancement.mjs';
+import { renderCapabilityMesh } from '../capability-mesh/mesh.mjs';
 import { inspectPeerRejoinInput } from './one-body-peer-rejoin.mjs';
 import {
   PORTFOLIO_SENTINEL,
@@ -324,7 +325,14 @@ async function main() {
   const previous = loadJson(stateFile, { schema: 'evercraft.portfolio-sentinel.state.v1', active_findings: [] });
   const observedAt = new Date();
 
-  const local = inspectLocalPortfolio({ rootDir });
+  let capabilityMesh = null;
+  try { capabilityMesh = renderCapabilityMesh(rootDir); } catch { /* existing scan retains failure reporting */ }
+  const local = inspectLocalPortfolio({ rootDir, capabilityMesh });
+  const adoption = reconcileAdoptionObservation({
+    mesh: capabilityMesh,
+    previous: previous.schema === 'evercraft.portfolio-sentinel.state.v1' ? previous.adoption_baseline : null,
+    observedAt
+  });
   const humanExperience = loadHumanExperienceFindings(rootDir);
   const estateConvergence = loadJson(
     path.join(rootDir, 'artifacts/portfolio-sentinel/estate-convergence.json'),
@@ -533,6 +541,7 @@ async function main() {
     },
     inventory: {
       ...local.inventory,
+      adoption_feedback: adoption.report,
       github: network.github,
       human_experience: humanExperience.receipt?.summary || null,
       estate_convergence: estateConvergence?.summary || null,
@@ -586,7 +595,10 @@ async function main() {
       }))
   });
   atomicJson(path.join(outDir, 'admission.json'), admission || { schema: 'evercraft.portfolio-sentinel.admission.v1', admitted: false, reason: 'no_active_material_repairs', observed_at: report.observed_at });
-  atomicJson(stateFile, buildSentinelState({ findings: activeFindings, observedAt }));
+  atomicJson(stateFile, {
+    ...buildSentinelState({ findings: activeFindings, observedAt }),
+    adoption_baseline: adoption.next_baseline
+  });
 
   const blockingFindings = activeFindings.filter((row) => ['critical', 'high'].includes(row.severity));
   const healthy = blockingFindings.length === 0;

@@ -5,6 +5,7 @@ import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {makeFinding} from './portfolio-sentinel.mjs';
+import {compareCapabilityAdoption, snapshotCapabilityAdoption} from '../capability-mesh/mesh.mjs';
 const SHA=/^[a-f0-9]{40}$/;
 const KEY=/^[a-z0-9][a-z0-9-]{0,79}$/;
 const FILE=/^[A-Za-z0-9_.@/-]{1,300}$/;
@@ -139,4 +140,48 @@ export function inspectOwnedSourceDrift({root,upstreamRevision}={}){
    'Owned source review: '+report.status+'. Preserve local work, reconcile on an isolated checkout and verify approved release; do not pull or reset live source.',
    report.status==='local_ahead_review'?'medium':'high'));
  return report;
+}
+
+
+// Diagnostic only. Persist in existing Sentinel state, not a second ledger.
+// A failed scan preserves the last usable baseline and reports no movement.
+export function reconcileAdoptionObservation({mesh=null,previous=null,observedAt=new Date()}={}){
+ const at=new Date(observedAt).toISOString();
+ const report={schema:'evercraft.one-body.adoption-feedback.v1',status:'held',
+  observed_at:at,baseline_at:null,current_counts:null,delta:null,
+  runtime_verified:false,execution_authorized:false,throughput_verified:false};
+ let prior=null,priorInvalid=false;
+ if(previous!=null){
+  try{
+   if(!Number.isFinite(Date.parse(previous.observed_at))||Date.parse(previous.observed_at)>Date.parse(at))
+    throw Error('adoption_baseline_time_invalid');
+   compareCapabilityAdoption(null,previous.observation);
+   prior={observed_at:previous.observed_at,observation:{
+    schema:previous.observation.schema,
+    products:previous.observation.products.map(({product_key,state})=>({product_key,state}))
+   }};
+  }catch{priorInvalid=true}
+ }
+ report.baseline_at=prior?.observed_at??null;
+ let current;
+ try{
+  if(mesh?.schema!=='evercraft.capability-mesh.coverage.v1'||!Array.isArray(mesh.products))
+   throw Error('adoption_mesh_unavailable');
+  current=snapshotCapabilityAdoption(mesh.products);
+  if(mesh.summary?.public_product_count!==current.counts.catalog_products)
+   throw Error('adoption_catalog_count_mismatch');
+ }catch{
+  report.status='current_observation_unavailable';
+  report.prior_baseline_invalid=priorInvalid;
+  return {report,next_baseline:prior};
+ }
+ const next={observed_at:at,observation:{schema:current.schema,products:current.products}};
+ report.current_counts=current.counts;
+ if(priorInvalid)report.status='invalid_baseline_replaced';
+ else if(!prior)report.status='baseline_established';
+ else{
+  report.delta=compareCapabilityAdoption(prior.observation,current);
+  report.status='source_observations_compared';
+ }
+ return {report,next_baseline:next};
 }

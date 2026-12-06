@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {capturePeerSource,reviewPeerRejoin,inspectPeerRejoinInput} from './one-body-peer-rejoin.mjs';
-import {reviewAdvancement,advancementFindings,inspectAdvancementInput,inspectOwnedSourceDrift} from './one-body-advancement.mjs';
+import {reviewAdvancement,advancementFindings,inspectAdvancementInput,inspectOwnedSourceDrift,reconcileAdoptionObservation} from './one-body-advancement.mjs';
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'one-body-advance-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -112,4 +112,47 @@ test('returning peer preserves offline histories, stale observations and dirty w
  assert.equal(inspectPeerRejoinInput({...opts,outDir}).status,'reported_source_parity');
  fs.chmodSync(file,0o644);
  assert.equal(inspectPeerRejoinInput({...opts,outDir}).status,'peer_observation_stale_missing_or_invalid');
+});
+
+
+function meshObservation(entries){
+ return {schema:'evercraft.capability-mesh.coverage.v1',
+  summary:{public_product_count:entries.length},
+  products:entries.map(([product_key,adoption_stage])=>({product_key,adoption_stage,
+   contract_state:adoption_stage==='missing'?'missing':adoption_stage==='incomplete'?'incomplete_declaration':'complete_declaration'}))};
+}
+test('adoption feedback preserves baseline through unavailable scans and distinguishes deletion from repair',()=>{
+ const a=reconcileAdoptionObservation({mesh:meshObservation([['repair','missing'],['remove','missing'],['stable','private_runtime']]),observedAt:'2026-12-01T00:00:00Z'});
+ assert.equal(a.report.status,'baseline_established');
+ assert.equal(a.report.delta,null);
+ assert.equal(a.report.current_counts.declaration_debt,2);
+ const hold=reconcileAdoptionObservation({previous:JSON.parse(JSON.stringify(a.next_baseline)),observedAt:'2026-12-01T00:05:00Z'});
+ assert.equal(hold.report.status,'current_observation_unavailable');
+ assert.equal(hold.report.delta,null);
+ assert.deepEqual(hold.next_baseline,a.next_baseline);
+ const b=reconcileAdoptionObservation({previous:hold.next_baseline,mesh:meshObservation([['repair','shared_runtime'],['stable','private_runtime'],['new','missing']]),observedAt:'2026-12-01T00:10:00Z'});
+ assert.equal(b.report.status,'source_observations_compared');
+ assert.equal(b.report.baseline_at,a.next_baseline.observed_at);
+ assert.deepEqual(b.report.delta.existing_debt_closed,['repair']);
+ assert.deepEqual(b.report.delta.removed_catalog_debt,['remove']);
+ assert.deepEqual(b.report.delta.new_catalog_debt,['new']);
+ assert.equal(b.report.delta.declaration_debt_net_change,-1);
+ assert.equal(b.report.runtime_verified,false);
+ assert.equal(b.report.execution_authorized,false);
+ assert.equal(b.report.throughput_verified,false);
+});
+test('invalid observation or baseline cannot manufacture improvement',()=>{
+ const mesh=meshObservation([['alpha','missing']]);
+ const now='2026-12-01T00:00:00Z';
+ const initial=reconcileAdoptionObservation({mesh,observedAt:now});
+ const corrupt={...mesh,summary:{public_product_count:0}};
+ const held=reconcileAdoptionObservation({mesh:corrupt,previous:initial.next_baseline,observedAt:now});
+ assert.deepEqual(held.next_baseline,initial.next_baseline);
+ assert.equal(held.report.delta,null);
+ const bad=reconcileAdoptionObservation({mesh,previous:{observed_at:'2026-12-02T00:00:00Z',observation:initial.next_baseline.observation},observedAt:now});
+ assert.equal(bad.report.status,'invalid_baseline_replaced');
+ assert.equal(bad.report.delta,null);
+ const unchanged=reconcileAdoptionObservation({mesh,previous:bad.next_baseline,observedAt:'2026-12-01T00:05:00Z'});
+ assert.equal(unchanged.report.delta.declaration_debt_net_change,0);
+ assert.deepEqual(unchanged.report.delta.existing_debt_closed,[]);
 });
