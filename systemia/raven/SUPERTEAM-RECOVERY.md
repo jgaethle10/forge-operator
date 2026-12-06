@@ -25,3 +25,7 @@ The read-only evaluator requires eight distinct independently verified, non-synt
 ## Signed evidence adapter (reconstruction)
 
 The operator-side adapter validates Ed25519 signatures, canonical payload digest, issuer proof scope, trust epoch, explicit revocation snapshot, identity and revision binding. Trust snapshots and evidence observation must be obtained from independently controlled sources; signatures attest to a verifier's claims, not the underlying outcome by themselves. The adapter is an isolated library, not a production trust-store loader. No keys are enrolled, no live receipts issued, and no agent activated. Synthetic CI fixtures exercise the contract only. Deployment requires authenticated fresh trust snapshots and real evidence collection; never accept trust configuration from agents or inbound work packets.
+
+## Mandatory collaborative review lanes
+
+Existing Raven executor now accepts operator-configured required reviewer IDs, rejects duplicate or oversized role sets instead of silently truncating, and blocks synthesis when a mandatory lane fails or returns blank text. Default six generic roles and default optional-lane behavior are preserved. This is not named-agent commissioning: historical identities require independently verified bindings before role configuration. No request packet may change the operator mandatory-reviewer configuration. No new inference provider or runtime deployment is authorized.

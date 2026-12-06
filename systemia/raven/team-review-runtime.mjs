@@ -195,9 +195,22 @@ export function createRavenTeamReviewExecutor({
   inferenceAdapter,
   roles = TEAM_REVIEW_ROLES,
   now = () => new Date(),
+  requiredReviewerIds = [],
 } = {}) {
   if (!inferenceAdapter || typeof inferenceAdapter.infer !== "function") return null;
-  const reviewers = roles.filter(Boolean).slice(0, 12);
+  // Operator-side configuration only. Never derive mandatory reviewers from a request.
+  if (!Array.isArray(roles) || roles.length < 1 || roles.length > 12 ||
+      roles.some(r => !r || typeof r.reviewer_id !== "string" ||
+        !/^[a-z][a-z0-9_-]{0,63}$/.test(r.reviewer_id) ||
+        r.reviewer_id === "synthesis" ||
+        typeof r.label !== "string" || !r.label.trim() ||
+        typeof r.brief !== "string" || !r.brief.trim())) throw new Error("invalid_review_roles");
+  const reviewers = roles.map(r => Object.freeze({reviewer_id:r.reviewer_id,label:r.label,brief:r.brief}));
+  const ids = new Set(reviewers.map(r => r.reviewer_id));
+  if (ids.size !== reviewers.length) throw new Error("duplicate_review_role");
+  if (!Array.isArray(requiredReviewerIds) || new Set(requiredReviewerIds).size !== requiredReviewerIds.length ||
+      requiredReviewerIds.some(id => !ids.has(id))) throw new Error("invalid_required_reviewers");
+  const mandatory = new Set(requiredReviewerIds);
 
   return async function executeTeamReview(request) {
     assertRequest(request);
@@ -210,6 +223,7 @@ export function createRavenTeamReviewExecutor({
           role: role.reviewer_id,
           prompt: rolePrompt(request, role),
         });
+        if (typeof result?.text !== "string" || !result.text.trim()) throw new Error("empty_reviewer_response");
         return {
           reviewer_id: role.reviewer_id,
           label: role.label,
@@ -246,6 +260,19 @@ export function createRavenTeamReviewExecutor({
       };
     }
 
+    const missingMandatory = outputs.filter(row => mandatory.has(row.reviewer_id) && row.status !== "completed").map(row => row.reviewer_id);
+    if (missingMandatory.length) {
+      return {
+        status: "blocked",
+        blocked_reason: "Mandatory Raven review lanes failed.",
+        missing_required_reviewers: missingMandatory,
+        started_at: startedAt,
+        completed_at: now().toISOString(),
+        results: outputs,
+        provider_receipt: null,
+      };
+    }
+
     let synthesis = null;
     try {
       synthesis = await inferenceAdapter.infer({
@@ -253,6 +280,7 @@ export function createRavenTeamReviewExecutor({
         role: "synthesis",
         prompt: synthesisPrompt(request, completed),
       });
+      if (typeof synthesis?.text !== "string" || !synthesis.text.trim()) throw new Error("empty_synthesis_response");
     } catch (error) {
       return {
         status: "blocked",
