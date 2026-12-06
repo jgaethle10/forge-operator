@@ -7,7 +7,7 @@ test('Engineer pilot serves only the exact local-only public page',async()=>{
  const server=await startFabricLocalRuntime({host:'127.0.0.1',port:0,catalog:[],faieSurfaceEnabled:false});
  try{
   const expected=await readFile(new URL('../public/apps/evercraft-academy/start.html',import.meta.url),'utf8');
-  for(const route of ['/engineer','/engineer/']){
+  for(const route of ['/engineer','/engineer/','/engineer/?preview=1']){
    const r=await fetch(server.url+route);
    assert.equal(r.status,200);
    assert.match(r.headers.get('content-type')||'',/text\/html/);

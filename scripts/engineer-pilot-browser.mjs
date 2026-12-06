@@ -22,6 +22,25 @@ try{
    assert.match(await page.title(),/Engineer with Evercraft/);
    await page.locator('#devices button').first().click();
    assert.equal(await page.locator('#next').isVisible(),true);
+   // Research prompt preparation remains local; never navigate to a third party.
+   const goal=page.locator('#chatgpt-research-goal');
+   const prepare=page.locator('#chatgpt-research-prepare');
+   const preview=page.locator('#chatgpt-research-prompt');
+   const copy=page.locator('#chatgpt-research-copy');
+   await goal.fill('Synthetic seed germination experiment');
+   await prepare.click();
+   assert.equal(await preview.isVisible(),true);
+   assert.match(await preview.inputValue(),/Synthetic seed germination experiment/);
+   assert.match(await preview.inputValue(),/Never invent citations/);
+   assert.equal(await copy.isEnabled(),true);
+   await page.locator('#chatgpt-research-mode').selectOption('manuscript');
+   assert.equal(await preview.isVisible(),false);
+   assert.equal(await copy.isEnabled(),false);
+   await prepare.click();
+   assert.match(await preview.inputValue(),/manuscript outline/);
+   await goal.fill('');
+   assert.equal(await copy.isEnabled(),false);
+   await page.locator('#chatgpt-research-bridge summary').click();
    await page.locator('#build-now').click();
    await page.locator('#site-name').fill('My test <site>');
    await page.locator('#site-description').fill('Fictional engineering demonstration.');
@@ -43,7 +62,7 @@ try{
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');
    assert.deepEqual(errors,[]);
    assert.deepEqual(outside,[]);
-   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
+   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',research_prompt_preview:true,consent_invalidation:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
   }finally{await browser.close()}
  }
  await writeFile(out+'/receipt.json',JSON.stringify(receipts,null,2));
