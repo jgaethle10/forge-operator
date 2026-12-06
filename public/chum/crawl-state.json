@@ -2,7 +2,7 @@
   "schema": "evercraft.chum.crawl-state.v1",
   "provider": "Evercraft LLC",
   "coordinator": "CHUM",
-  "updated_at": "2026-12-06T02:39:24.094Z",
+  "updated_at": "2026-12-06T03:31:22.057Z",
   "url_count": 3020,
   "doctrine": {
     "crawl_can_be_requested_not_forced": true,
@@ -141,8 +141,8 @@
     },
     "/chum/hot/index.json": {
       "path": "/chum/hot/index.json",
-      "content_sha256": "3a94a6f065fcb60f98d260acc30632afdf3e6bbb382d969fa9ac4f174fa61825",
-      "last_changed": "2026-12-06T02:39:24.094Z",
+      "content_sha256": "faf2c5c00b9601851e0e11ff29b8735b2b3f1b195a4f3e12203e9d4bd3aeaf5d",
+      "last_changed": "2026-12-06T03:31:22.057Z",
       "priority": 80
     },
     "/chum/strike/": {
@@ -153,20 +153,20 @@
     },
     "/chum/strike/index.json": {
       "path": "/chum/strike/index.json",
-      "content_sha256": "4019459d098ba589a38ecd0ad260a3f2cf27720b35ef6ce29fb623200a81fbfd",
-      "last_changed": "2026-12-05T22:40:50.204Z",
+      "content_sha256": "3e2de92da89f666016d64b2080656ba181137d476690378521435df36ac4eceb",
+      "last_changed": "2026-12-06T03:31:22.057Z",
       "priority": 80
     },
     "/chum/crawler-radar.json": {
       "path": "/chum/crawler-radar.json",
-      "content_sha256": "385666417bcfd093445a3564ae341d68bc2932341a9d60d87bcccc0413e76caa",
-      "last_changed": "2026-12-05T22:40:50.204Z",
+      "content_sha256": "d6d4cbaffe46fc1efed07b6c1c2e22c17fad0d69954d03b14c504d06021b6334",
+      "last_changed": "2026-12-06T03:31:22.057Z",
       "priority": 80
     },
     "/chum/crawler-radar.txt": {
       "path": "/chum/crawler-radar.txt",
-      "content_sha256": "cc2ca75a2d590f5e0737282c126a6fab433eb3d96970fcbe9b4395de3b675522",
-      "last_changed": "2026-12-05T22:40:50.204Z",
+      "content_sha256": "bf1d38539d392b9a0c4ddd8d5a481b8b759c7b66599340ef859e73045987f54b",
+      "last_changed": "2026-12-06T03:31:22.057Z",
       "priority": 80
     },
     "/chum/proof/": {
