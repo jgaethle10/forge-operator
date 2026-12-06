@@ -49,3 +49,7 @@ Saban and Rivet are software capabilities, not historical super-agent identities
 ## Legacy reporting brand separation
 
 Founder direction: do not retain the retired RIVET name for new capabilities or specialist identities. The neutral internal descriptor Evercraft Evidence Reporting and proposed Evidence Analyst are not public brand launches or trademark clearance. Retired RIVET remains an archival reference only; no current agent may bind to it. Preserve all existing frozen historical artifacts, paths, APIs, data and partner evidence unchanged under governance/RIVET_CHANGE_CONTROL.md. New reporting must use independently implemented or specifically rights-cleared Evercraft capabilities with separate product-scope authority. Historical ownership templates and current retirement doctrine are not a substitute for checking rights to individual code, datasets, marks or customer information. No public naming, checkout, deployment, DNS or partner contact is authorized by this change.
+
+## Modern profile compiler
+
+All 24 checked-in profiles can be compiled into bounded internal inference drafts with identity and input hashes. Caller-supplied context is explicitly unverified; no retrieval, tool authority, admission, provider invocation or commissioning occurs. This is an input-preparation library for the existing Raven inference interface, not a new dispatcher. Local Ollama availability and operator-side admission must be verified before any real inference rehearsal; no paid provider fallback is authorized.

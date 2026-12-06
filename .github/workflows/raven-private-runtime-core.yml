@@ -71,3 +71,6 @@ jobs:
 
       - name: Verify all modern superteam definitions
         run: node --test systemia/raven/superteam-modern-profiles.test.mjs
+
+      - name: Verify modern specialist inference drafts
+        run: node --test systemia/raven/superteam-profile-compiler.test.mjs
