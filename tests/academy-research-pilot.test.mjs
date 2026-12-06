@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {createAcademyResearchPilot,RESEARCH_SCOPE} from "../systemia/evercraft-home/academy-research-pilot.mjs";
 const session={ok:true,mode:"passport",scope:RESEARCH_SCOPE,subject:"fixture:participant",grant_id:"fixture:grant"};
 const request={question:"What evidence would support this hypothesis?",consent:true};
-const permit=async({subject,grant_id,scope})=>({approved:true,subject,grant_id,scope,isolated_data:true,local_only:true,compute_reserved:true,reservation_id:"fixture:reservation"});
+const permit=async({subject,grant_id,scope})=>({approved:true,subject,grant_id,scope,isolated_data:true,local_only:true,compute_reserved:true,reservation_id:"fixture:reservation",finish:async x=>x.state==="analysis_draft"});
 const config={admit:permit,bridgeUrl:"http://127.0.0.1:4321",bridgeToken:"fixture",receiptDir:"fixture",repoRoot:"fixture"};
 function output(provider="ollama"){return {state:"executed",execution_performed:true,external_side_effects_authorized:false,output:{provider,summary:"Hypothesis; evidence needed.",receipt_path:"private-path",raven_receipt:{external_side_effects_authorized:false,receipt_hash:"sha256:"+"a".repeat(64)}}}}
 test("scope and consent are mandatory; no provider override",async()=>{
@@ -39,3 +39,5 @@ test("unexpected provider, missing receipt and execution error are blocked",asyn
  const e=createAcademyResearchPilot({...config,execute:async()=>{throw Error("private error")}});
  assert.deepEqual(await e({session,request}),{ok:false,state:"blocked",reason:"execution_failed",output:null,independently_verified:false,external_actions_authorized:false});
 });
+
+test("a successful inference must reconcile its reservation before exposing output",async()=>{const p=createAcademyResearchPilot({...config,admit:async x=>({...await permit(x),finish:async()=>false}),execute:async()=>output()});assert.equal((await p({session,request})).reason,"reservation_reconciliation_failed")});
