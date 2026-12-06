@@ -29,3 +29,7 @@ The operator-side adapter validates Ed25519 signatures, canonical payload digest
 ## Mandatory collaborative review lanes
 
 Existing Raven executor now accepts operator-configured required reviewer IDs, rejects duplicate or oversized role sets instead of silently truncating, and blocks synthesis when a mandatory lane fails or returns blank text. Default six generic roles and default optional-lane behavior are preserved. This is not named-agent commissioning: historical identities require independently verified bindings before role configuration. No request packet may change the operator mandatory-reviewer configuration. No new inference provider or runtime deployment is authorized.
+
+## First named-team rehearsal
+
+A deterministic fixture-only rehearsal represents Talon, Sable and Mnemosyne contribution lanes with Raven synthesis, derived from the TOWI-077 contribution manifest. It is not a recovery of original prompts, a real model run, or evidence of commissioned identities or live DNA. It uses existing mandatory reviewer handling and explicitly strips the generic internal receipt from its result; the returned synthetic report is ineligible for commissioning. No provider can be injected. The fictional checkout-versus-collected-payment scenario tests evidence boundaries and mandatory failure propagation. Existing production defaults remain unchanged.

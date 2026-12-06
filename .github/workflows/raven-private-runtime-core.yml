@@ -62,3 +62,6 @@ jobs:
 
       - name: Prove signed commissioning evidence boundary
         run: node --test systemia/raven/superteam-signed-evidence.test.mjs
+
+      - name: Rehearse named superteam failure boundaries
+        run: node --test systemia/raven/superteam-rehearsal.test.mjs
