@@ -33,6 +33,17 @@ try{
    assert.equal(await page.locator('#destination-learn').isVisible(),true);
    assert.equal(await page.locator('#destination-research').isVisible(),false);
    assert.equal(await page.locator('#next').isVisible(),true);
+   assert.equal(await page.locator('#topics .topic-card').count(),6);
+   assert.equal(await page.locator('#topics .topic-card svg').count(),6);
+   assert.equal(await page.locator('#idea').isVisible(),false);
+   await page.locator('#custom-topic summary').click();
+   await page.locator('#idea').fill('Synthetic custom idea');
+   await page.locator('#academy-home').click();
+   await page.locator('[data-destination=learn]').click();
+   assert.equal(await page.locator('#idea').inputValue(),'Synthetic custom idea');
+   await page.locator('#idea').fill('');
+   await page.locator('#custom-topic summary').click();
+   await page.screenshot({path:out+'/'+name+'-learn.png'});
    await page.locator('#topics button').first().click();
    await page.locator('#observed').fill('Synthetic unfinished observation');
    await page.locator('#evidence').fill('Synthetic evidence');
