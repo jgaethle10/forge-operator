@@ -25,7 +25,13 @@ try{
    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(17, 23, 30)');
    assert.equal(await page.locator('#academy-home').isVisible(),true);
    await page.screenshot({path:out+'/'+name+'-home.png'});
+   assert.equal(await page.locator('.destination-card').count(),6);
+   assert.equal(await page.locator('#next').isVisible(),false);
+   await page.locator('#device-settings summary').click();
    await page.locator('#devices button').first().click();
+   await page.locator('[data-destination=learn]').click();
+   assert.equal(await page.locator('#destination-learn').isVisible(),true);
+   assert.equal(await page.locator('#destination-research').isVisible(),false);
    assert.equal(await page.locator('#next').isVisible(),true);
    await page.locator('#topics button').first().click();
    await page.locator('#observed').fill('Synthetic unfinished observation');
@@ -46,6 +52,12 @@ try{
    assert.equal(await page.locator('#receipt').isVisible(),true);
    assert.match(await page.locator('#output').textContent(),/Synthetic unfinished observation/);
    await page.locator('#again').click();
+   await page.locator('#academy-home').click();
+   await page.locator('[data-destination=research]').click();
+   assert.equal(await page.locator('#destination-research').isVisible(),true);
+   assert.equal(await page.locator('#destination-write').isVisible(),false);
+   assert.equal(await page.locator('#research-workspace').getAttribute('open'),'');
+   await page.locator('#chatgpt-research-bridge summary').click();
    // Research prompt preparation remains local; never navigate to a third party.
    const goal=page.locator('#chatgpt-research-goal');
    const prepare=page.locator('#chatgpt-research-prepare');
@@ -64,8 +76,9 @@ try{
    assert.match(await preview.inputValue(),/manuscript outline/);
    await goal.fill('');
    assert.equal(await copy.isEnabled(),false);
-   await page.locator('#chatgpt-research-bridge summary').click();
-   await page.locator('#writing-studio summary').click();
+   await page.locator('#academy-home').click();
+   await page.locator('[data-destination=write]').click();
+   assert.equal(await page.locator('#destination-research').isVisible(),false);
    await page.locator('#writing-title').fill('Synthetic manuscript');
    await page.locator('#writing-section').fill('Opening');
    await page.locator('#writing-body').fill('Original words <preserved> & unchanged.');
@@ -94,7 +107,8 @@ try{
    assert.match(await page.locator('#writing-import-status').textContent(),/restored locally/);
    await page.getByRole('button',{name:'Edit Opening',exact:true}).click();
    assert.equal(await page.locator('#writing-body').inputValue(),'Original words <preserved> & unchanged.');
-   await page.locator('#writing-studio summary').click();
+   await page.locator('#academy-home').click();
+   await page.locator('[data-destination=build]').click();
    await page.locator('#build-now').click();
    await page.locator('#site-name').fill('My test <site>');
    await page.locator('#site-description').fill('Fictional engineering demonstration.');
@@ -121,7 +135,7 @@ try{
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');
    assert.deepEqual(errors,[]);
    assert.deepEqual(outside,[]);
-   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',focus_glass_shell:true,home_resume_preserves_draft_and_receipt:true,research_prompt_preview:true,consent_invalidation:true,manuscript_backup_restore:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
+   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',focus_glass_shell:true,six_focused_destinations:true,home_resume_preserves_draft_and_receipt:true,research_prompt_preview:true,consent_invalidation:true,manuscript_backup_restore:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
   }finally{await browser.close()}
  }
  await writeFile(out+'/receipt.json',JSON.stringify(receipts,null,2));
