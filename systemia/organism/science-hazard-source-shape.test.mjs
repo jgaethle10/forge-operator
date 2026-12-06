@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {checkScienceHazardSource as check} from './science-hazard-source-shape.mjs';
+const raw=value=>({ok:true,value});
+const quake={id:'fixture',properties:{mag:4,time:1}};
+for(const [label,value] of [['missing features',{}],['null',null],['non-array',{features:{}}],['malformed entry',{features:[{}]}],['numeric string magnitude',{features:[{...quake,properties:{mag:'4',time:1}}]}]])test('earthquake rejects '+label,()=>assert.equal(check('earthquakes',raw(value)).ok,false));
+test('explicit empty feature array accepted as structurally valid',()=>assert.equal(check('earthquakes',raw({features:[]})).ok,true));
+test('valid earthquake and unknown magnitude remain distinct',()=>{for(const mag of [0,4,null])assert.deepEqual(check('earthquakes',raw({features:[{...quake,properties:{mag,time:1}}]})),raw({features:[{...quake,properties:{mag,time:1}}]}));});
+for(const [label,value] of [['missing arrays',{}],['null',null],['non-array',{data:{}}],['malformed row',{volcanoes:[{}]}]])test('volcano rejects '+label,()=>assert.equal(check('volcanoes',raw(value)).ok,false));
+test('supported volcano array envelopes including explicit emptiness',()=>{for(const value of [[],{volcanoes:[]},{data:[{volcano_name:'fixture'}]}])assert.equal(check('volcanoes',raw(value)).ok,true)});
+test('source transport failures remain failures',()=>{const r={ok:false,error:'timeout'};assert.equal(check('earthquakes',r),r)});
+test('unknown source lane fails closed',()=>assert.equal(check('unknown',raw([])).ok,false));

@@ -375,3 +375,56 @@ test('longform article preserves separate paragraphs without letting HTML execut
   assert.match(article, /&lt;script&gt;alert/);
   assert.doesNotMatch(article, /<script>alert\("never"\);<\/script>/);
 });
+
+
+test('rejects live/archive slug collision before any publication writes', () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'journal-batch-slug-'));
+  try {
+    const first=story(), second=story();
+    second.story_id='journal:test:second';
+    second.freshness_expires_at='2026-09-30T21:30:00.000Z';
+    assert.throws(()=>publishJournalStories([first,second],{
+      outDir:root,now:new Date('2026-09-30T22:00:00.000Z')
+    }),/Duplicate Journal story slug/);
+    assert.deepEqual(fs.readdirSync(root),[]);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('rejects repeated story identity with different slugs before writing', () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'journal-batch-id-'));
+  try {
+    const first=story(), second=story();
+    second.slug='different-article';
+    assert.throws(()=>publishJournalStories([first,second],{
+      outDir:root,now:new Date('2026-09-30T22:00:00.000Z')
+    }),/Duplicate Journal story identity/);
+    assert.deepEqual(fs.readdirSync(root),[]);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('reserved Journal surfaces cannot be replaced by an article', () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'journal-batch-reserved-'));
+  try {
+    for(const slug of ['assets','archive','about','production','receipts','data']){
+      const fixture=story();fixture.slug=slug;
+      assert.throws(()=>publishJournalStories([fixture],{
+        outDir:root,now:new Date('2026-09-30T22:00:00.000Z')
+      }),/reserved surface/);
+      assert.deepEqual(fs.readdirSync(root),[]);
+    }
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('machine evidence paths cannot be overwritten by a second story in the batch', () => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'journal-batch-evidence-'));
+  try {
+    const first=story(), second=story();
+    second.slug='second-evidence-story';second.story_id='journal:test:second';
+    first.machine_evidence={schema:'evercraft.journal.machine-evidence.v1',relative_path:'data/shared.json',payload:{value:1}};
+    second.machine_evidence={schema:'evercraft.journal.machine-evidence.v1',relative_path:'data/shared.json',payload:{value:2}};
+    assert.throws(()=>publishJournalStories([first,second],{
+      outDir:root,now:new Date('2026-09-30T22:00:00.000Z')
+    }),/Duplicate Journal machine evidence path/);
+    assert.deepEqual(fs.readdirSync(root),[]);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});

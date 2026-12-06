@@ -1,4 +1,5 @@
 import { queryAliEvDomain } from './domain-store.mjs';
+import { buildSessionFreshness } from './session-evidence-freshness.mjs';
 
 const REQUIRED_DOMAINS=[
   'geocoding','charging_inventory','traffic','traffic_temporal','utility_service_area','utility_tariff','incentives',
@@ -8,7 +9,7 @@ const clean=(v)=>String(v??'').trim();
 const arr=(v)=>Array.isArray(v)?v:[];
 const n=(v)=>{if(v===null||v===undefined||String(v).trim()==='')return null;const x=Number(v);return Number.isFinite(x)?x:null;};
 
-function publicRecord(row){
+function publicRecord(row,domain){
   const { _meta, _distance_miles, ...record }=row||{};
   const distance=n(_distance_miles);
   if(distance!==null && record.distance_miles===undefined) record.distance_miles=Math.round(distance*100)/100;
@@ -19,7 +20,9 @@ function publicRecord(row){
     if(!record.evidence_state&&_meta.source.evidence_state) record.evidence_state=_meta.source.evidence_state;
     if(!record.data_status&&_meta.source.data_status) record.data_status=_meta.source.data_status;
   }
-  if(!record.source_retrieved_at&&_meta?.retrieved_at) record.source_retrieved_at=_meta.retrieved_at;
+  // Historical session-store metadata can fall back to ingest or update time.
+  // Do not turn that fallback into an asserted source retrieval timestamp.
+  if(domain!=='observed_sessions'&&!record.source_retrieved_at&&_meta?.retrieved_at) record.source_retrieved_at=_meta.retrieved_at;
   return record;
 }
 function coverage(state,count,sourceStatus){
@@ -34,40 +37,8 @@ function refs(rows){
   return [...out];
 }
 function records(stateDir,domain,query){
-  return queryAliEvDomain({stateDir,domain,...query}).map(publicRecord);
+  return queryAliEvDomain({stateDir,domain,...query}).map(row=>publicRecord(row,domain));
 }
-function parsedMs(value){
-  const ms=Date.parse(clean(value));
-  return Number.isFinite(ms)?ms:null;
-}
-function newestIso(rows,fields){
-  let best=null;
-  for(const row of arr(rows)){
-    for(const field of fields){
-      const ms=parsedMs(row?.[field]);
-      if(ms!==null && (best===null || ms>best)) best=ms;
-    }
-  }
-  return best===null?null:new Date(best).toISOString();
-}
-function buildSessionFreshness(rows,collectedAt,{freshScanMinutes=90}={}){
-  const refreshedAt=newestIso(rows,['source_retrieved_at','retrieved_at','updated_at','updated_date']);
-  const latestObservedAt=newestIso(rows,['period_end','session_end','period_start','session_start','source_vintage','source_updated_at']);
-  const nowMs=parsedMs(collectedAt);
-  const refreshMs=parsedMs(refreshedAt);
-  const ageMinutes=nowMs!==null&&refreshMs!==null?Math.max(0,Math.round((nowMs-refreshMs)/60000)):null;
-  return {
-    schema:'evercraft.rivet.session-freshness.v1',
-    refreshed_at:refreshedAt,
-    latest_observed_at:latestObservedAt,
-    refresh_age_minutes:ageMinutes,
-    freshness_state:!rows.length?'NO_OBSERVED_ROWS':refreshedAt===null?'UNKNOWN':ageMinutes<=freshScanMinutes?'FRESH':'STALE',
-    fresh_scan_threshold_minutes:freshScanMinutes,
-    observed_record_count:rows.length,
-    semantics:'refreshed_at is when Evercraft last retrieved the session evidence; latest_observed_at is the newest observation contained in that evidence. A recent scan does not make old observations new.'
-  };
-}
-
 export async function censusOnelineGeocode(address,{fetchImpl=fetch,endpoint='https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress'}={}){
   const url=new URL(endpoint);
   url.searchParams.set('address',clean(address));

@@ -352,6 +352,24 @@ export function publishJournalStories(inputStories, {
   archivedStories.sort((a, b) => b.published_at.localeCompare(a.published_at));
   if (!stories.length && !archivedStories.length) throw new Error('At least one approved story is required.');
 
+  // Validate the entire live/archive batch before writing any output. A second
+  // approved story is not permission to replace another story's files.
+  const reservedSlugs = new Set(['assets', 'archive', 'about', 'production', 'receipts', 'data']);
+  const slugs = new Set(), storyIds = new Set(), evidencePaths = new Set();
+  for (const story of [...stories, ...archivedStories]) {
+    if (reservedSlugs.has(story.slug)) throw new Error('Journal story slug collides with a reserved surface.');
+    if (slugs.has(story.slug)) throw new Error('Duplicate Journal story slug in publication batch.');
+    if (storyIds.has(clean(story.story_id))) throw new Error('Duplicate Journal story identity in publication batch.');
+    slugs.add(story.slug);
+    storyIds.add(clean(story.story_id));
+    if (story.machine_evidence) {
+      const evidencePath = clean(story.machine_evidence.relative_path);
+      if (evidencePaths.has(evidencePath)) throw new Error('Duplicate Journal machine evidence path in publication batch.');
+      evidencePaths.add(evidencePath);
+    }
+  }
+
+
   fs.mkdirSync(outDir, { recursive: true });
   fs.mkdirSync(path.join(outDir, "assets"), { recursive: true });
   fs.copyFileSync(new URL("./assets/listen.js", import.meta.url), path.join(outDir, "assets", "listen.js"));

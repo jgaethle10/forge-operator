@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { normalizeVisualStory } from './factory.mjs';
+import { matchesVisualIngestReceipt } from './ingest-receipt.mjs';
 
 const clean=(value)=>String(value ?? '').trim();
 
@@ -113,9 +114,19 @@ export async function transportVisualOutbox({
         });
         continue;
       }
+      if(!matchesVisualIngestReceipt(body,{digest:envelope.story_sha256,slug:normalizeVisualStory(story).slug,httpStatus:response.status})){
+        results.push({
+          slug:story.slug,
+          status:'failed',
+          http_status:response.status,
+          error:'visual_transport_receipt_unverified',
+          story_sha256:envelope.story_sha256,
+        });
+        continue;
+      }
       results.push({
         slug:story.slug,
-        status:clean(body.status)||'materialized',
+        status:body.status,
         http_status:response.status,
         canonical_url:body.canonical_url||null,
         story_sha256:envelope.story_sha256,
