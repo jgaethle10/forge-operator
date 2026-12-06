@@ -171,6 +171,36 @@
       "outreach_authorized": false,
       "application_authorized": false,
       "payment_verified": false
+    },
+    {
+      "name": "1 OAK Studios remote video editor",
+      "url": "https://oneoakstudios.squarespace.com/video-editor",
+      "category": "contractor_listing",
+      "fulfillment": "remote_media",
+      "description": "Remote video editing role covering property, commercial and social media; employment or contractor terms and compensation require confirmation.",
+      "status": "human_source_review_only",
+      "observed_on": "2026-12-05",
+      "mission": "FIELD-001",
+      "connector_implemented": false,
+      "qualified_buyer": false,
+      "outreach_authorized": false,
+      "application_authorized": false,
+      "payment_verified": false
+    },
+    {
+      "name": "Estate Media remote editing careers",
+      "url": "https://www.estatemedia.io/careers",
+      "category": "contractor_listing",
+      "fulfillment": "remote_media",
+      "description": "Remote photo and video editing positions. HDR Lightroom photo workflow or Premiere-based 4K property films; terms and pay not published.",
+      "status": "human_source_review_only",
+      "observed_on": "2026-12-05",
+      "mission": "FIELD-001",
+      "connector_implemented": false,
+      "qualified_buyer": false,
+      "outreach_authorized": false,
+      "application_authorized": false,
+      "payment_verified": false
     }
   ],
   "duplication_and_suppression_policy": {
