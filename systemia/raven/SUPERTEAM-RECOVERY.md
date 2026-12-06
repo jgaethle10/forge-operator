@@ -53,3 +53,7 @@ Founder direction: do not retain the retired RIVET name for new capabilities or 
 ## Modern profile compiler
 
 All 24 checked-in profiles can be compiled into bounded internal inference drafts with identity and input hashes. Caller-supplied context is explicitly unverified; no retrieval, tool authority, admission, provider invocation or commissioning occurs. This is an input-preparation library for the existing Raven inference interface, not a new dispatcher. Local Ollama availability and operator-side admission must be verified before any real inference rehearsal; no paid provider fallback is authorized.
+
+## Juniper scoped retrieval integration
+
+The operator-side reader invokes existing Context Fabric with a fixed agent identity and explicit bounded namespaces, verifies packet integrity and preserves source references, evidence states and contradiction warnings in the modern inference draft. Passport filters record access. The factory requires an independently authenticated operator-side actor binding; matching strings alone are not authentication. Do not expose the factory to agents or inbound requests. No grants, memory writes, inference, commissioning or production wiring occur. Tests use actual isolated Context Fabric and Passport stores with synthetic records. Retired RIVET namespace is excluded; production namespace assignments and grants require separate verified identity and data-scope review.

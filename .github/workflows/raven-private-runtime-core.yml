@@ -74,3 +74,6 @@ jobs:
 
       - name: Verify modern specialist inference drafts
         run: node --test systemia/raven/superteam-profile-compiler.test.mjs
+
+      - name: Verify Juniper scoped profile retrieval
+        run: node --test systemia/raven/superteam-juniper-reader.test.mjs
