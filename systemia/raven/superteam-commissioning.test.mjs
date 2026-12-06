@@ -15,8 +15,8 @@ function fixture(){
  return {args,refs,store};
 }
 test("all tracked identities require both DNA layers",()=>{
- assert.equal(registry.agents.length,26);
- assert.equal(new Set(registry.agents.map(a=>a.id)).size,26);
+ assert.equal(registry.agents.length,24);
+ assert.equal(new Set(registry.agents.map(a=>a.id)).size,24);
  for(const a of registry.agents) assert.deepEqual(a.required_dna,["sentinel","juniper"]);
 });
 test("complete trusted fixture only permits operator review",()=>{

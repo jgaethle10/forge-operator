@@ -457,47 +457,11 @@
       "modern_definition_status": "draft_reconstructed"
     },
     {
-      "id": "saban",
-      "name": "Saban",
-      "reported_role": "elastic execution",
-      "evidence_state": "historical definition unverified",
-      "related_owned_path": "systemia/saban/multiplication-registry.json",
-      "identity_binding_verified": false,
-      "live_execution_verified": false,
-      "execution_authorized": false,
-      "required_dna": [
-        "sentinel",
-        "juniper"
-      ],
-      "dna_runtime_verified": false,
-      "original_prompt_status": "pending_verbatim_recovery",
-      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
-      "modern_definition_status": "draft_reconstructed"
-    },
-    {
       "id": "fallen",
       "name": "Fallen",
       "reported_role": "media production",
       "evidence_state": "historical definition unverified",
       "related_owned_path": "systemia/media-studio/saban-adapter.mjs",
-      "identity_binding_verified": false,
-      "live_execution_verified": false,
-      "execution_authorized": false,
-      "required_dna": [
-        "sentinel",
-        "juniper"
-      ],
-      "dna_runtime_verified": false,
-      "original_prompt_status": "pending_verbatim_recovery",
-      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
-      "modern_definition_status": "draft_reconstructed"
-    },
-    {
-      "id": "rivet",
-      "name": "Rivet",
-      "reported_role": "engineering/reporting",
-      "evidence_state": "related source only",
-      "related_owned_path": "systemia/evercraft-os/dispatchers/rivet-report.mjs",
       "identity_binding_verified": false,
       "live_execution_verified": false,
       "execution_authorized": false,
@@ -655,5 +619,81 @@
     "modern_definition_authorized": true,
     "verification_required": true,
     "live_execution_authorized": false
-  }
+  },
+  "infrastructure_capabilities": [
+    {
+      "id": "saban",
+      "name": "Saban",
+      "classification": "software_capability_not_historical_agent",
+      "related_owned_path": "systemia/saban/multiplication-registry.json",
+      "classification_source": "founder correction 2026-12-06",
+      "historical_registry_entry": {
+        "id": "saban",
+        "name": "Saban",
+        "reported_role": "elastic execution",
+        "evidence_state": "historical definition unverified",
+        "related_owned_path": "systemia/saban/multiplication-registry.json",
+        "identity_binding_verified": false,
+        "live_execution_verified": false,
+        "execution_authorized": false,
+        "required_dna": [
+          "sentinel",
+          "juniper"
+        ],
+        "dna_runtime_verified": false,
+        "original_prompt_status": "pending_verbatim_recovery",
+        "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+        "modern_definition_status": "draft_reconstructed"
+      },
+      "agent_execution_authorized": false
+    },
+    {
+      "id": "rivet",
+      "name": "Rivet",
+      "classification": "software_capability_not_historical_agent",
+      "related_owned_path": "systemia/evercraft-os/dispatchers/rivet-report.mjs",
+      "classification_source": "founder correction 2026-12-06",
+      "historical_registry_entry": {
+        "id": "rivet",
+        "name": "Rivet",
+        "reported_role": "engineering/reporting",
+        "evidence_state": "related source only",
+        "related_owned_path": "systemia/evercraft-os/dispatchers/rivet-report.mjs",
+        "identity_binding_verified": false,
+        "live_execution_verified": false,
+        "execution_authorized": false,
+        "required_dna": [
+          "sentinel",
+          "juniper"
+        ],
+        "dna_runtime_verified": false,
+        "original_prompt_status": "pending_verbatim_recovery",
+        "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+        "modern_definition_status": "draft_reconstructed"
+      },
+      "agent_execution_authorized": false
+    }
+  ],
+  "proposed_new_agents": [
+    {
+      "id": "saban-coordinator",
+      "purpose": "Read-only capacity, partitioning and reconciliation analysis for existing Saban execution engine",
+      "status": "proposal_not_commissioned",
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "execution_authorized": false
+    },
+    {
+      "id": "rivet-analyst",
+      "purpose": "Evidence and report QA using existing Rivet report capabilities within approved product scopes",
+      "status": "proposal_not_commissioned",
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "execution_authorized": false
+    }
+  ]
 }

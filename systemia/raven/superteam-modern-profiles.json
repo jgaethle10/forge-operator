@@ -23,7 +23,14 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": [
+        {
+          "id": "saban",
+          "status": "candidate_binding_only",
+          "direct_execution_authorized": false
+        }
+      ]
     },
     {
       "agent_id": "talon",
@@ -38,7 +45,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "haley",
@@ -53,7 +61,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "maple",
@@ -68,7 +77,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "meridian",
@@ -83,7 +93,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "systemia",
@@ -98,7 +109,14 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": [
+        {
+          "id": "saban",
+          "status": "candidate_binding_only",
+          "direct_execution_authorized": false
+        }
+      ]
     },
     {
       "agent_id": "kaidance",
@@ -113,7 +131,14 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": [
+        {
+          "id": "saban",
+          "status": "candidate_binding_only",
+          "direct_execution_authorized": false
+        }
+      ]
     },
     {
       "agent_id": "hudson",
@@ -128,7 +153,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "forge",
@@ -143,7 +169,14 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": [
+        {
+          "id": "saban",
+          "status": "candidate_binding_only",
+          "direct_execution_authorized": false
+        }
+      ]
     },
     {
       "agent_id": "atlas",
@@ -158,7 +191,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "aster",
@@ -173,7 +207,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "solstice",
@@ -188,7 +223,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "oracle",
@@ -203,7 +239,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "archimedes",
@@ -218,7 +255,14 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": [
+        {
+          "id": "rivet",
+          "status": "candidate_binding_only",
+          "direct_execution_authorized": false
+        }
+      ]
     },
     {
       "agent_id": "sage",
@@ -233,7 +277,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "prometheus",
@@ -248,7 +293,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "vesper",
@@ -263,7 +309,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "mnemosyne",
@@ -278,7 +325,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "scribe",
@@ -293,22 +341,14 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
-    },
-    {
-      "agent_id": "saban",
-      "name": "Saban",
-      "title": "Parallel execution coordination",
-      "mandate": "Route bounded authorized work to existing worker capacity; prevent duplicate execution and enforce resource limits.",
-      "definition_origin": "modern_reconstruction_2026-12-06",
-      "historical_role_basis": "elastic execution",
-      "original_prompt_status": "pending_verbatim_recovery",
-      "required_dna": [
-        "sentinel",
-        "juniper"
-      ],
-      "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": [
+        {
+          "id": "rivet",
+          "status": "candidate_binding_only",
+          "direct_execution_authorized": false
+        }
+      ]
     },
     {
       "agent_id": "fallen",
@@ -323,22 +363,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
-    },
-    {
-      "agent_id": "rivet",
-      "name": "Rivet",
-      "title": "Engineering and evidence reporting",
-      "mandate": "Build reproducible technical reports and verification artifacts; distinguish observed results from proposed findings.",
-      "definition_origin": "modern_reconstruction_2026-12-06",
-      "historical_role_basis": "engineering/reporting",
-      "original_prompt_status": "pending_verbatim_recovery",
-      "required_dna": [
-        "sentinel",
-        "juniper"
-      ],
-      "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "sable",
@@ -353,7 +379,14 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": [
+        {
+          "id": "rivet",
+          "status": "candidate_binding_only",
+          "direct_execution_authorized": false
+        }
+      ]
     },
     {
       "agent_id": "melody",
@@ -368,7 +401,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "tempo",
@@ -383,7 +417,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     },
     {
       "agent_id": "lattice",
@@ -398,7 +433,8 @@
         "juniper"
       ],
       "identity_binding_verified": false,
-      "execution_authorized": false
+      "execution_authorized": false,
+      "capability_candidates": []
     }
   ]
 }

@@ -3,8 +3,8 @@ import { createRavenTeamReviewExecutor } from "./team-review-runtime.mjs";
 // Proposed rehearsal groups, not a recovered historical organization chart.
 // Systemia and Raven are control-plane roles, not duplicate specialist calls.
 export const GROUPS = Object.freeze([
- Object.freeze({id:"commercial-operations",members:Object.freeze(["hudson","atlas","aster","meridian","kaidance","saban","solstice","oracle"])}),
- Object.freeze({id:"research-engineering",members:Object.freeze(["haley","maple","prometheus","archimedes","forge","rivet","tempo","lattice"])}),
+ Object.freeze({id:"commercial-operations",members:Object.freeze(["hudson","atlas","aster","meridian","kaidance","solstice","oracle"])}),
+ Object.freeze({id:"research-engineering",members:Object.freeze(["haley","maple","prometheus","archimedes","forge","tempo","lattice"])}),
  Object.freeze({id:"evidence-creative",members:Object.freeze(["talon","sable","mnemosyne","sage","vesper","scribe","fallen","melody"])})
 ]);
 const allMembers = GROUPS.flatMap(g=>g.members);
