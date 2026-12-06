@@ -5,6 +5,7 @@ on:
     paths:
       - 'campaign-recovery/roman-2026/edge/**'
       - 'systemia/mcp/fabric-local-runtime.mjs'
+      - 'systemia/domain-shield/site-survive-recovery*.mjs'
       - 'systemia/domain-shield/roman-funnel.mjs'
       - 'systemia/domain-shield/roman-funnel.test.mjs'
       - 'systemia/domain-shield/roman-public-link-guard.mjs'
@@ -21,6 +22,7 @@ on:
     paths:
       - 'campaign-recovery/roman-2026/edge/**'
       - 'systemia/mcp/fabric-local-runtime.mjs'
+      - 'systemia/domain-shield/site-survive-recovery*.mjs'
       - 'systemia/domain-shield/roman-funnel.mjs'
       - 'systemia/domain-shield/roman-funnel.test.mjs'
       - 'systemia/domain-shield/roman-public-link-guard.mjs'
@@ -46,6 +48,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Prove neutral SiteSurvive recovery core
+        run: node --test systemia/domain-shield/site-survive-recovery.test.mjs
       - name: Verify shell source is identical to the canonical published fallback
         run: |
           node --input-type=module <<'NODE'
