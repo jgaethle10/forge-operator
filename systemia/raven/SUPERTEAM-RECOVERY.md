@@ -33,3 +33,7 @@ Existing Raven executor now accepts operator-configured required reviewer IDs, r
 ## First named-team rehearsal
 
 A deterministic fixture-only rehearsal represents Talon, Sable and Mnemosyne contribution lanes with Raven synthesis, derived from the TOWI-077 contribution manifest. It is not a recovery of original prompts, a real model run, or evidence of commissioned identities or live DNA. It uses existing mandatory reviewer handling and explicitly strips the generic internal receipt from its result; the returned synthetic report is ineligible for commissioning. No provider can be injected. The fictional checkout-versus-collected-payment scenario tests evidence boundaries and mandatory failure propagation. Existing production defaults remain unchanged.
+
+## Parallel full-team reconstruction
+
+All 26 candidates are in scope concurrently. The proposed rehearsal partitions 24 specialist identities into three groups of eight, below Raven's 12-reviewer ceiling; Systemia admission is simulated and Raven group synthesis uses fixtures. These groups are reconstruction decisions, not historical organizational evidence. All candidates require both DNA declarations; missing identities or mandatory lanes block full-team completion. A fixture-only run is not real inference, admission, commissioning or global synthesis. Do not serialize original prompt and knowledge recovery behind the initial four-agent rehearsal. Live activation requires independent proof for each identity and existing authority gates. Preserve FindMyPart P0 and the existing heartbeat.

@@ -65,3 +65,6 @@ jobs:
 
       - name: Rehearse named superteam failure boundaries
         run: node --test systemia/raven/superteam-rehearsal.test.mjs
+
+      - name: Rehearse all 26 superteam identities and failure boundaries
+        run: node --test systemia/raven/superteam-full-rehearsal.test.mjs
