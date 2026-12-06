@@ -50,6 +50,16 @@ There are 30 source-refresh receipt filenames. No freshness or content validity 
 
 A further source-only enhancement aggregates historical and current document-cycle HOLD stages into five hard-coded categories (`acquisition`, `extraction`, `review`, `triage`, `unknown`) without outputting raw private error reasons, document paths or source URLs. Stage information may reveal a systematic missing dependency but does not certify the earlier inbox, PDF extraction, triage outcomes, commercial opportunities or a successful migration. The historical counts remain labelled *unverified*. Preserve original receipt bytes and avoid retrying held documents merely because receipt files exist.
 
+## Recovery policy: presence is not progress
+
+The owner-host evidence shows the underlying liveness problem: the installed `public-demand-document-cycle.mjs` computes pending work solely from **absence of a receipt filename**. Its 20 current plan keys have 20 receipt files, so the timer can be `idle` even while **19 receipts carry held states** (one current, 18 with unverified older inbox provenance). The one other historical receipt carries `commercial_review_required`, **not** a validated buyer or outreach permission. This issue is tracked in #2791.
+
+A separate, pure, **read-only** `systemia/organism/public-demand-recovery-policy.mjs` now turns the existing aggregate audit into an explicit safety decision. It checks that all aggregate totals reconcile, including current versus historically unverified hold stages, and fails closed on inconsistent counts or any asserted write, outreach, revenue or deployment authority. The embedded `recovery_policy` summary distinguishes `receipt_files_present` from `document_work_completion_verified` (always false), and identifies **held jobs, unverified historical jobs and possible owner review work**.
+
+The default outcome is `OWNER_REVIEW_HOLD`. Automatic retry, external document downloads, source refresh, outreach, payments, new timers, production deployment and legacy service retirement all remain **unauthorized**. Successful receipt-file inventory cannot certify work completion, date freshness, commercial relevance or safe migration. The policy never emits source URLs, private paths, free-text error reasons or document contents. Test fixtures replicate the founder's actual 20-receipt aggregate readback without incorporating private records.
+
+**What the owner must resolve before any repair:** which hold stages share a recoverable dependency, whether an older manifest can be independently authenticated, and whether the single historical human-review item is currently relevant. Retained original receipts are immutable evidence; any future attempt at research recovery requires a separate owner-authorized workflow that does not overwrite them.
+
 ## Private, read-only inspector
 
 The module `systemia/organism/legacy-public-demand-readonly.mjs` is a new, non-executing audit in this current-mainline PR. It is **NOT** the historical document-cycle implementation and never imports it. It reads only the exact old inbox/capture/receipt structure and performs zero remote requests, new document acquisition, outreach, payments, publication, scheduler operations or writes.
