@@ -7,8 +7,8 @@
   "service": "evercraft-home",
   "authority": "evercraft",
   "auth_mode": "passport",
-  "instance_id": "home_4f860f31-b426-41d4-bd5f-3f7ba7d3edf1",
-  "source_release_ref": "132fd5a4a30cfac446377195d0126cdc4b43b878",
+  "instance_id": "home_35676666-2b50-4202-8b1d-2c0d64cd5bdb",
+  "source_release_ref": "bf8a8769ae983c4288ed2715d9961f7761ed42bc",
   "clip_connection_ui_verified": true,
   "clip_diagnostic_anonymous_access_denied": true,
   "clip_auto_publishing_verified": false,
@@ -23,5 +23,5 @@
   "external_identity_provider_required": false,
   "external_ai_required": false,
   "base44_required": false,
-  "observed_at": "2026-12-06T22:08:26Z"
+  "observed_at": "2026-12-06T22:48:03Z"
 }
