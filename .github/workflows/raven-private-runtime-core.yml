@@ -77,3 +77,6 @@ jobs:
 
       - name: Verify Juniper scoped profile retrieval
         run: node --test systemia/raven/superteam-juniper-reader.test.mjs
+
+      - name: Verify specialist benchmark and fail-closed routing
+        run: node --test systemia/raven/superteam-specialty-benchmark.test.mjs
