@@ -1,4 +1,4 @@
-name: Roman Evercraft edge shell proof
+name: SiteSurvive Recovery & Discovery Proof (legacy regression)
 
 on:
   pull_request:
