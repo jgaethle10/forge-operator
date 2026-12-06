@@ -21,3 +21,7 @@ Every commissioned agent must inherit Sentinel defense and Juniper institutional
 ## Commissioning evidence evaluator
 
 The read-only evaluator requires eight distinct independently verified, non-synthetic, unrevoked and time-valid evidence receipts bound to the same agent and candidate revision. The trusted lookup must be operator-controlled and independently authenticate the records; the evaluator cannot establish authenticity on its own. No agent-supplied lookup or self-report is acceptable. Passing only makes a candidate eligible for operator review, never grants execution authority. Runtime/store wiring remains pending. Existing Raven CI runs synthetic regression fixtures, not real commissioning proofs.
+
+## Signed evidence adapter (reconstruction)
+
+The operator-side adapter validates Ed25519 signatures, canonical payload digest, issuer proof scope, trust epoch, explicit revocation snapshot, identity and revision binding. Trust snapshots and evidence observation must be obtained from independently controlled sources; signatures attest to a verifier's claims, not the underlying outcome by themselves. The adapter is an isolated library, not a production trust-store loader. No keys are enrolled, no live receipts issued, and no agent activated. Synthetic CI fixtures exercise the contract only. Deployment requires authenticated fresh trust snapshots and real evidence collection; never accept trust configuration from agents or inbound work packets.

@@ -59,3 +59,6 @@ jobs:
 
       - name: Prove superteam commissioning evidence boundary
         run: node --test systemia/raven/superteam-commissioning.test.mjs
+
+      - name: Prove signed commissioning evidence boundary
+        run: node --test systemia/raven/superteam-signed-evidence.test.mjs
