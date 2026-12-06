@@ -19,3 +19,12 @@ test("historical uncertainties survive modern commissioning drafts",()=>{
 });
 
 test("infrastructure cannot be mistaken for commissioned identity",()=>{for(const id of ["saban","rivet"]){assert.ok(r.infrastructure_capabilities.some(c=>c.id===id));assert.ok(!d.profiles.some(p=>p.agent_id===id));assert.ok(!r.agents.some(a=>a.id===id));}assert.equal(r.proposed_new_agents.length,2);assert.ok(r.proposed_new_agents.every(a=>a.execution_authorized===false));});
+
+test("retired branding cannot be bound to modern profiles",()=>{
+ const legacy=r.infrastructure_capabilities.find(c=>c.id==="rivet");
+ assert.equal(legacy.status,"retired_historical_only");assert.equal(legacy.candidate_binding_allowed,false);assert.equal(legacy.public_release_authorized,false);
+ assert.ok(d.profiles.every(p=>!(p.capability_candidates||[]).some(b=>b.id==="rivet")));
+ const reporting=r.infrastructure_capabilities.find(c=>c.id==="evidence-reporting");
+ assert.equal(reporting.related_owned_path,null);assert.equal(reporting.agent_execution_authorized,false);
+ assert.ok(r.proposed_new_agents.some(a=>a.id==="evidence-analyst"&&a.execution_authorized===false));
+});

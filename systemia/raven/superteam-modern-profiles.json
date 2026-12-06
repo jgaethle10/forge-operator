@@ -258,8 +258,8 @@
       "execution_authorized": false,
       "capability_candidates": [
         {
-          "id": "rivet",
-          "status": "candidate_binding_only",
+          "id": "evidence-reporting",
+          "status": "proposed_capability_pending_rights_and_implementation",
           "direct_execution_authorized": false
         }
       ]
@@ -344,8 +344,8 @@
       "execution_authorized": false,
       "capability_candidates": [
         {
-          "id": "rivet",
-          "status": "candidate_binding_only",
+          "id": "evidence-reporting",
+          "status": "proposed_capability_pending_rights_and_implementation",
           "direct_execution_authorized": false
         }
       ]
@@ -382,8 +382,8 @@
       "execution_authorized": false,
       "capability_candidates": [
         {
-          "id": "rivet",
-          "status": "candidate_binding_only",
+          "id": "evidence-reporting",
+          "status": "proposed_capability_pending_rights_and_implementation",
           "direct_execution_authorized": false
         }
       ]

@@ -618,7 +618,8 @@
     "original_prompt_recovery": "parallel_optional_for_modern_definition",
     "modern_definition_authorized": true,
     "verification_required": true,
-    "live_execution_authorized": false
+    "live_execution_authorized": false,
+    "reporting_brand": "neutral_internal_descriptor_pending_public_name_clearance"
   },
   "infrastructure_capabilities": [
     {
@@ -671,7 +672,20 @@
         "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
         "modern_definition_status": "draft_reconstructed"
       },
-      "agent_execution_authorized": false
+      "agent_execution_authorized": false,
+      "status": "retired_historical_only",
+      "candidate_binding_allowed": false,
+      "public_release_authorized": false
+    },
+    {
+      "id": "evidence-reporting",
+      "name": "Evercraft Evidence Reporting",
+      "classification": "proposed_owned_capability_not_historical_agent",
+      "status": "design_only_pending_independent_implementation_and_rights_review",
+      "legacy_brand_reuse": false,
+      "public_release_authorized": false,
+      "agent_execution_authorized": false,
+      "related_owned_path": null
     }
   ],
   "proposed_new_agents": [
@@ -686,14 +700,15 @@
       "execution_authorized": false
     },
     {
-      "id": "rivet-analyst",
-      "purpose": "Evidence and report QA using existing Rivet report capabilities within approved product scopes",
+      "id": "evidence-analyst",
+      "purpose": "Evidence and technical report QA using authorized independently implemented or rights-cleared Evercraft reporting capabilities",
       "status": "proposal_not_commissioned",
       "required_dna": [
         "sentinel",
         "juniper"
       ],
-      "execution_authorized": false
+      "execution_authorized": false,
+      "legacy_brand_reuse": false
     }
   ]
 }
