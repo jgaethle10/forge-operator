@@ -27,6 +27,13 @@ export function freezeForwardPaperCohort(candidateReview, evaluation, {
     throw new Error("edge_forward_paper_evaluation_mismatch");
   }
 
+  if (!Number.isFinite(transaction_cost_bps) || transaction_cost_bps < 0) {
+    throw new Error("edge_forward_paper_transaction_cost_invalid");
+  }
+  if (!["NEGATIVE_EXCESS_RETURN", "POSITIVE_EXCESS_RETURN"].includes(evaluation.learned_direction)) {
+    throw new Error("edge_forward_paper_direction_invalid");
+  }
+
   const protocol = {
     schema: "evercraft.daytrade.forward-paper-protocol.v1",
     signal_key: evaluation.signal_key,
@@ -76,15 +83,26 @@ export function scoreForwardPaperCohort(protocol, measurements = []) {
     new Date(row.observed_at).getTime() > cutoff
   );
   const origins = [...new Set(rows.map((row) => row.origin_entity_ref).filter(Boolean))];
+  // A frozen direction changes the sign of excess return, never the sign of costs.
+  // Validate historical protocols at scoring time too, without changing their hashes.
+  const validCost = Number.isFinite(protocol.transaction_cost_bps) && protocol.transaction_cost_bps >= 0;
+  const validDirection = ["NEGATIVE_EXCESS_RETURN", "POSITIVE_EXCESS_RETURN"].includes(protocol.learned_direction);
+  const direction = protocol.learned_direction === "NEGATIVE_EXCESS_RETURN" ? -1 : 1;
+  const cost = protocol.transaction_cost_bps / 10000;
   const signed = rows.map((row) => {
-    const raw = Number(row.forward_return || 0) - Number(row.benchmark_return || 0);
-    const net = raw - Math.sign(raw || 1) * (Number(protocol.transaction_cost_bps) / 10000);
-    return protocol.learned_direction === "NEGATIVE_EXCESS_RETURN" ? -net : net;
+    if (!Number.isFinite(row.forward_return) || !Number.isFinite(row.benchmark_return)) return Number.NaN;
+    return direction * (row.forward_return - row.benchmark_return) - cost;
   });
-  const meanNet = signed.length ? signed.reduce((a,b) => a+b,0) / signed.length : 0;
+  const validReturns = signed.every(Number.isFinite);
+  const meanNet = validCost && validDirection && validReturns && signed.length
+    ? signed.reduce((a,b) => a+b,0) / signed.length
+    : 0;
   const checks = {
     minimum_forward_events: rows.length >= Number(protocol.minimum_forward_events),
     minimum_distinct_origins: origins.length >= Number(protocol.minimum_distinct_origins),
+    valid_cost: validCost,
+    valid_direction: validDirection,
+    valid_finite_returns: validReturns,
     frozen_direction_positive_after_costs: meanNet > 0,
     no_retroactive_events: rows.every((row) => new Date(row.observed_at).getTime() > cutoff),
   };
