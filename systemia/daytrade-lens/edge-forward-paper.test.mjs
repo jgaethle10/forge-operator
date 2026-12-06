@@ -1,3 +1,4 @@
+import crypto from "node:crypto";
 import assert from "node:assert/strict";
 import {
   freezeForwardPaperCohort,
@@ -42,6 +43,60 @@ assert.equal(score.forward_events, 2);
 assert.equal(score.distinct_origins, 2);
 assert.equal(score.status, "FORWARD_PAPER_PASS");
 assert.equal(score.live_trade_authority, false);
+
+// Regression: expenses must worsen returns, regardless of frozen direction.
+const negProtocol = freezeForwardPaperCohort(review, {
+  ...evaluation, learned_direction: "NEGATIVE_EXCESS_RETURN",
+}, { enrolled_at: enrolled, transaction_cost_bps: 5, minimum_forward_events: 2, minimum_distinct_origins: 2 });
+function scoreMove(p, move) {
+  return scoreForwardPaperCohort(p, rows.slice(1).map(row => ({
+    ...row, forward_return: move, benchmark_return: 0,
+  })));
+}
+for (const [p, move, expected, status] of [
+  [protocol, -0.0002, -0.0007, "FORWARD_PAPER_PENDING_OR_FAIL"],
+  [negProtocol, 0.0002, -0.0007, "FORWARD_PAPER_PENDING_OR_FAIL"],
+  [protocol, 0.0002, -0.0003, "FORWARD_PAPER_PENDING_OR_FAIL"],
+  [negProtocol, -0.0002, -0.0003, "FORWARD_PAPER_PENDING_OR_FAIL"],
+  [protocol, 0.001, 0.0005, "FORWARD_PAPER_PASS"],
+  [negProtocol, -0.001, 0.0005, "FORWARD_PAPER_PASS"],
+  [protocol, 0, -0.0005, "FORWARD_PAPER_PENDING_OR_FAIL"],
+  [negProtocol, 0, -0.0005, "FORWARD_PAPER_PENDING_OR_FAIL"],
+]) {
+  const result = scoreMove(p, move);
+  assert.ok(Math.abs(result.mean_signed_excess_return_net - expected) < 1e-12);
+  assert.equal(result.status, status);
+  assert.equal(result.live_trade_authority, false);
+}
+for (const invalid of [undefined, null, "", "0.01", false, Infinity, NaN]) {
+  for (const field of ["forward_return", "benchmark_return"]) {
+    const result = scoreForwardPaperCohort(protocol, [rows[1], { ...rows[2], [field]: invalid }]);
+    assert.equal(result.checks.valid_finite_returns, false);
+    assert.equal(result.status, "FORWARD_PAPER_PENDING_OR_FAIL");
+  }
+}
+for (const invalid of [-5, NaN, Infinity, "5"]) {
+  assert.throws(() => freezeForwardPaperCohort(review, evaluation, {
+    transaction_cost_bps: invalid,
+  }), /transaction_cost_invalid/);
+}
+assert.throws(() => freezeForwardPaperCohort(review, { ...evaluation, learned_direction: "UNKNOWN" }),
+  /direction_invalid/);
+
+// Legacy protocol hashes remain unchanged, but invalid legacy parameters cannot pass.
+const { protocol_hash: oldHash, cohort_id: oldId, ...legacyBody } = protocol;
+for (const change of [{ transaction_cost_bps: -5 }, { learned_direction: "UNKNOWN" }]) {
+  const body = { ...legacyBody, ...change };
+  function stable(value) {
+    if (Array.isArray(value)) return value.map(stable);
+    if (value && typeof value === "object") return Object.fromEntries(Object.keys(value).sort().map(k => [k, stable(value[k])]));
+    return value;
+  }
+  const hash = crypto.createHash("sha256").update(JSON.stringify(stable(body))).digest("hex");
+  const legacy = { ...body, protocol_hash: hash, cohort_id: "edgepaper_" + hash.slice(0,20) };
+  assert.equal(validateFrozenProtocol(legacy), true);
+  assert.equal(scoreForwardPaperCohort(legacy, rows).status, "FORWARD_PAPER_PENDING_OR_FAIL");
+}
 
 console.log(JSON.stringify({
   ok: true,
