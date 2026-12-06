@@ -62,7 +62,7 @@ import {evaluateFieldSnapshot} from '../systemia/organism/kaidance-field-intelli
 const snapshot=JSON.parse(fs.readFileSync(new URL('../registry/field-intelligence-source-review.2026-12-03.json',import.meta.url)));
 test('five actual first-party reviewed sources become review-only candidates at evidence time',()=>{
  const r=evaluateFieldSnapshot(snapshot,registry,{now:new Date(snapshot.reviewed_at)});
- assert.equal(r.registered_sources,9);
+ assert.equal(r.registered_sources,sources.length);
  assert.equal(r.candidates.length,5);
  assert.equal(r.candidates[0].fulfillment,'remote_media');
  assert.equal(r.candidates[1].fulfillment,'remote_media_or_field');
@@ -85,4 +85,15 @@ test('manual snapshot cannot assert live fetch or change evidence URLs',()=>{
   const s=structuredClone(snapshot);mutate(s);
   assert.throws(()=>evaluateFieldSnapshot(s,registry,{now:new Date(snapshot.reviewed_at)}));
  }
+});
+
+const remoteSnapshot=JSON.parse(fs.readFileSync(new URL('../registry/field-intelligence-source-review.2026-12-05.json',import.meta.url)));
+test('refreshed remote channels distinguish career terms from contractor intake',()=>{
+ const r=evaluateFieldSnapshot(remoteSnapshot,registry,{now:new Date(remoteSnapshot.reviewed_at)});
+ assert.equal(r.candidates.length,4);
+ assert.equal(r.candidates.filter(c=>c.qualification==='career_terms_review_only').length,2);
+ assert.equal(r.candidates.filter(c=>c.category==='contractor_listing').length,1);
+ assert.equal(r.candidates.filter(c=>c.category==='contractor_intake').length,1);
+ assert.ok(r.candidates.every(c=>!c.execution_authorized&&!c.application_authorized&&c.rate_usd===null));
+ assert.equal(r.qualified_buyers,0);
 });
