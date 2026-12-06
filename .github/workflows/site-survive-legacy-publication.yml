@@ -1,0 +1,20 @@
+name: SiteSurvive historical publication audit
+
+# Historical campaign publication is held; this audit does not publish or repair it.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'public/site-status/roman/**'
+      - 'public/sitemap.xml'
+      - '.github/workflows/site-survive-legacy-publication.yml'
+permissions:
+  contents: read
+jobs:
+  legacy-publication:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Historical sitemap assertion (known unresolved regression)
+        run: |
+          grep -q 'https://jgaethle10.github.io/forge-operator/site-status/roman/' public/sitemap.xml

@@ -20,14 +20,20 @@ test('every additional approved offer serves its own price and exact payment key
    const html=await page.text();assert.ok(html.includes('$'+offer.amount_cents/100),slug);
    const send=confirmed=>fetch(runtime.url+'/api/offers/'+slug+'/checkout',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({user_confirmed:confirmed,customer_ref:'qa@example.com',idempotency_key:'qa-offer-'+slug})});
    const count=seen.length;
-   if(offer.native_order_enabled===false){
+   const findMyPartHeld=['part-deep','part-rescue'].includes(slug);
+   if(findMyPartHeld||offer.native_order_enabled===false){
     assert.ok(!html.includes('Continue to checkout'),slug+' is explicitly held');
     assert.match(html,/checkout on hold|online checkout is temporarily unavailable/i);
     for(const confirmed of [false,true]){
      const blocked=await send(confirmed);
      assert.equal(blocked.status,409,slug);
      const receipt=await blocked.json();
-     assert.equal(receipt.error,'offer_requires_scope_acceptance',slug);
+     assert.equal(receipt.error,findMyPartHeld?'findmypart_owned_scope_binding_required':'offer_requires_scope_acceptance',slug);
+     if(findMyPartHeld){
+      assert.equal(receipt.checkout_created,false,slug);
+      assert.equal(receipt.payment_confirmed,false,slug);
+      assert.match(html,/href="\/findmypart\/">Describe your missing part/);
+     }
      assert.equal(receipt.checkout_ready,false,slug);
      assert.equal(receipt.order_created,false,slug);
      assert.equal(receipt.fulfillment_release,false,slug);

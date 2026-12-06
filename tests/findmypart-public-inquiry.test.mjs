@@ -301,6 +301,15 @@ test('operator can prepare one exact-price unsent quote without creating payment
    assert.equal(output.quote_status,'DRAFT_NOT_SENT');
    assert.equal(output.checkout_created,false);
    assert.equal(output.payment_confirmed,false);
+   assert.equal(output.fulfillment_authorized,false);
+   assert.equal(output.research_review.reference,reference);
+   assert.equal(output.research_review.next_action,'collect_identity_evidence');
+   assert.equal(output.research_review.source_search_performed,false);
+   assert.equal(output.research_review.external_contact_authorized,false);
+   assert.equal(output.research_review.execution_authorized,false);
+   assert.equal(output.research_review.selected_routes.length,{quick:2,deep:3,rescue:6}[tier]);
+   assert.ok(output.research_review.selected_routes.every(route=>route.fitment_verified===false&&route.execution_authorized===false));
+   assert.doesNotMatch(JSON.stringify(output.research_review),/customer@example|power selector|Ford 3600/);
   }
   const files=fs.readdirSync(dir);
   assert.equal(files.filter(name=>name.endsWith('.enc')).length,1);

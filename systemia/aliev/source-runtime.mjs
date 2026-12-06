@@ -5,6 +5,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { ingestAliEvDomainRecords, aliEvDomainHealth } from './domain-store.mjs';
 import { buildOwnedAliEvSiteSnapshot, censusOnelineGeocode } from './source-engine.mjs';
 import { refreshOwnedAliEvSiteDomains } from './collectors/us.mjs';
+import { buildSessionFreshness } from './session-evidence-freshness.mjs';
 
 const COVERAGE_SCHEMA='evercraft.rivet.source-coverage.v1';
 const REQUIRED_DOMAINS=[
@@ -226,7 +227,31 @@ export async function startAliEvSourceRuntime({
             throw error;
           }
         }
-        return send(res,200,found.snapshot);
+        // Preserve the stored snapshot bytes. Re-evaluate retrieval age on the
+        // owned response boundary, not in the retired report implementation.
+        const snapshot=found.snapshot;
+        const selected=Array.isArray(snapshot.nearby_observed_usage)?snapshot.nearby_observed_usage:[];
+        // Older snapshots could have synthesized source_retrieved_at from an
+        // ingest/update clock. Only the revised owned snapshot contract may
+        // carry that field into freshness without further reconciliation.
+        const revised=snapshot.session_freshness?.source_scan_verified===false &&
+          typeof snapshot.session_freshness?.evaluated_at==='string' &&
+          snapshot.session_freshness?.observed_record_count===selected.length;
+        const rows=revised?selected:selected.map(row=>{
+          const {source_retrieved_at,...rest}=row||{};
+          return rest;
+        });
+        return send(res,200,{...snapshot,
+          session_freshness:buildSessionFreshness(rows,new Date().toISOString()),
+          session_evidence_readback:{
+            schema:'evercraft.aliev.session-evidence-readback.v1',
+            stored_snapshot_sha256:found.entry.sha256,
+            stored_snapshot_preserved:true,
+            legacy_retrieval_metadata_withheld:!revised,
+            publisher_refresh_performed:false,
+            selected_evidence_only:true
+          }
+        });
       }
 
       if(req.method==='GET'&&req.url==='/v1/snapshots'){
