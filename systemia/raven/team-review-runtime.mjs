@@ -144,11 +144,20 @@ export function createHttpInferenceAdapter({
 
   return {
     adapter_id: "raven.http-inference.v1",
-    async infer({ request_id, role, prompt }) {
+    local_only_constraint_supported: base === "http://127.0.0.1:4322",
+    async infer({ request_id, role, prompt, local_only = false }) {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
+        if (local_only !== false && local_only !== true) throw new Error("inference_local_only_invalid");
+        if (local_only) {
+          if (base !== "http://127.0.0.1:4322") throw new Error("local_inference_origin_required");
+          const healthResponse = await fetchImpl(base + "/health", { redirect: "error", signal: controller.signal });
+          const health = await healthResponse.json();
+          if (!healthResponse.ok || health?.ok !== true || health.service !== "raven-inference-gateway" || health.provider !== "ollama" || health.loopback_only !== true || health.local_only_constraint_supported !== true) throw new Error("local_inference_gate_unverified");
+        }
         const response = await fetchImpl(base + "/v1/infer", {
+          redirect: "error",
           method: "POST",
           headers: {
             "content-type": "application/json",
@@ -163,6 +172,7 @@ export function createHttpInferenceAdapter({
               internal_analysis_only: true,
               no_external_actions: true,
               no_credential_return: true,
+              ...(local_only ? { local_only: true } : {}),
             },
           }),
           signal: controller.signal,
@@ -199,8 +209,11 @@ export function createRavenTeamReviewExecutor({
   if (!inferenceAdapter || typeof inferenceAdapter.infer !== "function") return null;
   const reviewers = roles.filter(Boolean).slice(0, 12);
 
-  return async function executeTeamReview(request) {
+  const executeTeamReview = async function executeTeamReview(request) {
     assertRequest(request);
+    const localOnly = request.constraints.local_only ?? false;
+    if (localOnly !== false && localOnly !== true) throw new Error("team_review_local_only_invalid");
+    if (localOnly && inferenceAdapter.local_only_constraint_supported !== true) throw new Error("team_review_local_constraint_unavailable");
     const startedAt = now().toISOString();
     const outputs = await Promise.all(reviewers.map(async (role) => {
       const callId = clean(request.request_id, 200) + ":" + role.reviewer_id;
@@ -209,6 +222,7 @@ export function createRavenTeamReviewExecutor({
           request_id: callId,
           role: role.reviewer_id,
           prompt: rolePrompt(request, role),
+          ...(localOnly ? { local_only: true } : {}),
         });
         return {
           reviewer_id: role.reviewer_id,
@@ -252,6 +266,7 @@ export function createRavenTeamReviewExecutor({
         request_id: clean(request.request_id, 200) + ":synthesis",
         role: "synthesis",
         prompt: synthesisPrompt(request, completed),
+        ...(localOnly ? { local_only: true } : {}),
       });
     } catch (error) {
       return {
@@ -290,4 +305,6 @@ export function createRavenTeamReviewExecutor({
       raven_receipt: { ...receiptCore, receipt_hash: receiptHash },
     };
   };
+  executeTeamReview.local_only_constraint_supported = inferenceAdapter.local_only_constraint_supported === true;
+  return executeTeamReview;
 }

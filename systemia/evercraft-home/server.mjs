@@ -16,6 +16,8 @@ import { readLocalVaultReadiness } from "./continuity-adapter.mjs";
 import { readRavenOverview } from "./raven-adapter.mjs";
 import { executeRavenCommand, planRavenCommand } from "./raven-command-adapter.mjs";
 import { askIntelligence, intelligenceOptions } from "./intelligence-router.mjs";
+import { createAcademyParticipantHttp } from "./academy-participant-http.mjs";
+import { createAcademyResearchPilot } from "./academy-research-pilot.mjs";
 import { ProviderCredentialVault } from "./credential-vault.mjs";
 import { normalizeProviderCredentialRequest } from "./provider-credentials.mjs";
 import { inspectClipFacebookConnection } from "../clip/facebook-page-connection-diagnostic.mjs";
@@ -150,6 +152,8 @@ export async function startEvercraftHomeServer({
   clipFacebookFetch = globalThis.fetch,
   clipLinkedInFetch = globalThis.fetch,
   paymentsReadbackFetch = globalThis.fetch,
+  academyAdmission = null,
+  academyReceiptDir = "",
 } = {}) {
   const loopback = ["127.0.0.1", "localhost", "::1"].includes(host);
   if (authMode === "local" && !loopback) {
@@ -412,8 +416,17 @@ export async function startEvercraftHomeServer({
     }
   }
 
+  // Disabled unless the existing Systemia supervisor supplies an admission callback and dedicated private receipt directory.
+  const academy = createAcademyParticipantHttp({
+    identity, passport, signingKeys, identitySecret, identityKeyId,
+    enabled: authMode === "passport" && cookieSecure && typeof academyAdmission === "function" && Boolean(academyReceiptDir) && ravenWorkBridgeUrl === "http://127.0.0.1:4321" && Boolean(ravenWorkBridgeToken),
+    cookieBase: normalizedCookiePath,
+    research: createAcademyResearchPilot({admit:academyAdmission,bridgeUrl:ravenWorkBridgeUrl,bridgeToken:ravenWorkBridgeToken,receiptDir:academyReceiptDir,repoRoot}),
+    readBody:readJsonBody, respond:json,
+  });
   const app = http.createServer(async (req, res) => {
     const url = new URL(req.url || "/", "http://localhost");
+    if (await academy({req,res,url})) return;
     if (await handleAtlasHomeRequest({
       req, res, url, ledger: atlasPrivateLedger,
       homeSession: sessionFor, sessionToken: cookies(req).evercraft_session,
