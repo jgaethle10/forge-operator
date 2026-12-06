@@ -1,0 +1,236 @@
+{
+  "schema": "evercraft.super-agent-recovery.v1",
+  "mission": "SUPERTEAM-000",
+  "source_revision": "b30f943d5647a61acd83fcf5750ec32b7daec35d",
+  "reported_historical_files": 747,
+  "reported_agent_source_files": 15,
+  "complete_historical_roster_verified": false,
+  "fully_recovered_agents_verified": 0,
+  "authority": "systemia-organism",
+  "continuity": "existing_kaidance_heartbeat",
+  "execution": "existing_saban_and_execution_gate",
+  "review": "raven",
+  "historical_archive_reuse": "held_pending_rights_and_privacy_review",
+  "agents": [
+    {
+      "id": "raven",
+      "name": "Raven",
+      "reported_role": "team review",
+      "evidence_state": "partial source",
+      "related_owned_path": "systemia/raven/team-review-runtime.mjs",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "talon",
+      "name": "Talon",
+      "reported_role": "unverified",
+      "evidence_state": "live agent reported",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "haley",
+      "name": "Haley",
+      "reported_role": "medical research review",
+      "evidence_state": "dispatch only",
+      "related_owned_path": "systemia/organism/medical-review-packet.mjs",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "maple",
+      "name": "MAPLE",
+      "reported_role": "environmental systems",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "meridian",
+      "name": "Meridian",
+      "reported_role": "economic forecasting",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "systemia",
+      "name": "Systemia",
+      "reported_role": "mission authority",
+      "evidence_state": "partial source",
+      "related_owned_path": "systemia/control-plane/control-plane.mjs",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "kaidance",
+      "name": "Kaidance",
+      "reported_role": "continuity",
+      "evidence_state": "partial source",
+      "related_owned_path": "systemia/organism/kaidance-company-heartbeat-runner.mjs",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "hudson",
+      "name": "Hudson",
+      "reported_role": "sales operations",
+      "evidence_state": "partial source",
+      "related_owned_path": "systemia/hudson/README.md",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "forge",
+      "name": "Forge",
+      "reported_role": "build and execution",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "atlas",
+      "name": "Atlas",
+      "reported_role": "prospecting",
+      "evidence_state": "identity mapping unverified",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "aster",
+      "name": "Aster",
+      "reported_role": "growth strategy",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "solstice",
+      "name": "Solstice",
+      "reported_role": "human systems",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "oracle",
+      "name": "Oracle",
+      "reported_role": "foresight",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "archimedes",
+      "name": "Archimedes",
+      "reported_role": "engineering",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "sage",
+      "name": "Sage",
+      "reported_role": "governance",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "prometheus",
+      "name": "Prometheus",
+      "reported_role": "research and development",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "vesper",
+      "name": "Vesper",
+      "reported_role": "creative strategy",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "mnemosyne",
+      "name": "Mnemosyne",
+      "reported_role": "memory",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "scribe",
+      "name": "Scribe",
+      "reported_role": "communication",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "saban",
+      "name": "Saban",
+      "reported_role": "elastic execution",
+      "evidence_state": "historical definition unverified",
+      "related_owned_path": "systemia/saban/multiplication-registry.json",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "fallen",
+      "name": "Fallen",
+      "reported_role": "media production",
+      "evidence_state": "historical definition unverified",
+      "related_owned_path": "systemia/media-studio/saban-adapter.mjs",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    },
+    {
+      "id": "rivet",
+      "name": "Rivet",
+      "reported_role": "engineering/reporting",
+      "evidence_state": "related source only",
+      "related_owned_path": "systemia/evercraft-os/dispatchers/rivet-report.mjs",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false
+    }
+  ]
+}
