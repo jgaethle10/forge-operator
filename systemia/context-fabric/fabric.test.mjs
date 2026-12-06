@@ -378,3 +378,60 @@ test('context character budget is strict even when the first result metadata is 
 
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+
+test('a top-one retrieval warns about competing authorized active evidence without returning omitted details', () => {
+  const {root,fabric}=setup();
+  try {
+    ingest(fabric,{title:'Precisely ranked verification target',text:'Precisely ranked verification target',claim_value:'ready'});
+    ingest(fabric,{idempotency_key:'ctx:alternative',record_id:'ctx_alternative',
+      title:'Independent audit',text:'Separate observation',tags:[],claim_value:'not_ready',
+      evidence_state:'user_supplied',content_trust_state:'untrusted_external',source_ref:'source:alternative'});
+    const packet=fabric.query({query:'Precisely ranked verification target',
+      actor_ref:'agent:rivet-assistant',at:'2026-09-27T19:00:00Z',max_results:1});
+    assert.equal(packet.result_count,1);
+    assert.equal(packet.results[0].record_id,'ctx_rivet_001');
+    assert.equal(packet.results[0].active_conflict_present,true);
+    assert.equal(packet.active_conflict_warning_count,1);
+    assert.equal(packet.conflict_count,0);
+    assert.equal(packet.conflict_detail_scope,'returned_results_only');
+    assert.equal(JSON.stringify(packet).includes('ctx_alternative'),false);
+    assert.equal(JSON.stringify(packet).includes('not_ready'),false);
+    assert.equal(packet.context_chars,JSON.stringify(packet.results[0]).length);
+    const filtered=fabric.query({query:'Precisely ranked verification target',
+      actor_ref:'agent:rivet-assistant',at:'2026-09-27T19:00:00Z',evidence_states:['observed']});
+    assert.equal(filtered.results[0].active_conflict_present,false);
+    assert.match(filtered.active_conflict_warning_scope,/selected_namespace_and_evidence_scope/);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('unauthorized alternatives do not leak through the conflict warning',()=>{
+  const {root,fabric}=setup();
+  try {
+    ingest(fabric);
+    const query={query:'6405 report',actor_ref:'agent:rivet-assistant',at:'2026-09-27T19:00:00Z'};
+    const before=fabric.query(query);
+    ingest(fabric,{idempotency_key:'ctx:hidden:alternative',record_id:'ctx_hidden_alternative',
+      namespace:'systemia',claim_value:'private_alternative',source_ref:'private:alternative'});
+    assert.deepEqual(fabric.query(query),before);
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('superseded and retracted claims do not count as active contradictions',()=>{
+  const {root,fabric}=setup();
+  try {
+    ingest(fabric);
+    ingest(fabric,{idempotency_key:'ctx:successor',record_id:'ctx_successor',
+      claim_value:'full_ready',supersedes_record_id:'ctx_rivet_001',source_ref:'source:successor'});
+    ingest(fabric,{idempotency_key:'ctx:withdrawn',record_id:'ctx_withdrawn',
+      claim_value:'not_ready',source_ref:'source:withdrawn'});
+    fabric.retractRecord({idempotency_key:'retract:withdrawn',record_id:'ctx_withdrawn',
+      actor_ref:'agent:systemia-indexer',reason:'withdrawn',evidence_ref:'qa:withdrawn',
+      retracted_at:'2026-09-27T20:00:00Z'});
+    const packet=fabric.query({query:'6405 report',actor_ref:'agent:rivet-assistant',
+      at:'2026-09-27T21:00:00Z',include_history:true});
+    assert.equal(packet.result_count,3);
+    assert.equal(packet.active_conflict_warning_count,0);
+    assert.ok(packet.results.every(row=>row.active_conflict_present===false));
+  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
