@@ -1,0 +1,49 @@
+{
+  "schema": "evercraft.field-intelligence.manual-source-review.v1",
+  "reviewed_at": "2026-12-04T07:27:49.000Z",
+  "method": "first_party_public_browser_review",
+  "source_claims_live": false,
+  "authority": "research_only_no_enrollment_or_outreach",
+  "observations": [
+    {
+      "source_url": "https://konahmedia.com/careers/remote-real-estate-photo-editor",
+      "status": "open_on_review",
+      "reviewed_at": "2026-12-04T07:27:49.000Z",
+      "source_excerpt": "Photos are due within 24 hours of reaching your queue; video takes 48 to 72 hours.",
+      "evidence_ref": "https://konahmedia.com/careers/remote-real-estate-photo-editor",
+      "review_note": "US remote, 1099; Lightroom/Photoshop and Premiere or Resolve requested; actual samples required. Pay private after approval; do not buy software."
+    },
+    {
+      "source_url": "https://novorealestatemedia.com/for-photographers/",
+      "status": "intake_on_review",
+      "reviewed_at": "2026-12-04T07:27:49.000Z",
+      "source_excerpt": "Editors from anywhere, video editors most of all.",
+      "evidence_ref": "https://novorealestatemedia.com/for-photographers/",
+      "review_note": "Remote video editing preferred; portfolio review; editor rates not published. Photographer 42% share is not editor compensation."
+    },
+    {
+      "source_url": "https://eyesonproperty.com/vendors",
+      "status": "intake_on_review",
+      "reviewed_at": "2026-12-04T07:27:49.000Z",
+      "source_excerpt": "Per-assignment pay Review the rate before accepting",
+      "evidence_ref": "https://eyesonproperty.com/vendors",
+      "review_note": "Local vendor photo tasks; no guaranteed assignment volume. Scope/access limits, vehicle, smartphone and applicable insurance required."
+    },
+    {
+      "source_url": "https://beacon-inspection.breezy.hr/p/21b95bc30dcd-contract-field-equipment-inspector-class-b-mechanically-inclined",
+      "status": "open_on_review",
+      "reviewed_at": "2026-12-04T07:27:49.000Z",
+      "source_excerpt": "paid a flat rate fee per inspection + mileage reimbursement.",
+      "evidence_ref": "https://beacon-inspection.breezy.hr/p/21b95bc30dcd-contract-field-equipment-inspector-class-b-mechanically-inclined",
+      "review_note": "Technical vehicle/equipment experience and diagnostic equipment required; actual flat fee and local assignments unknown. No purchases."
+    },
+    {
+      "source_url": "https://redwoodpreservation.com/become-a-vendor",
+      "status": "intake_on_review",
+      "reviewed_at": "2026-12-04T07:27:49.000Z",
+      "source_excerpt": "Vendor payments are generally processed weekly",
+      "evidence_ref": "https://redwoodpreservation.com/become-a-vendor",
+      "review_note": "Weekly processing subject to contract, QC, completed work and invoice. Local service area and licensing/insurance unverified."
+    }
+  ]
+}

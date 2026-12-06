@@ -1,0 +1,41 @@
+{
+  "schema": "evercraft.field-intelligence.manual-source-review.v1",
+  "reviewed_at": "2026-12-06T05:39:00.000Z",
+  "method": "first_party_public_browser_review",
+  "source_claims_live": false,
+  "authority": "research_only_no_enrollment_or_outreach",
+  "observations": [
+    {
+      "source_url": "https://novorealestatemedia.com/for-photographers/",
+      "status": "intake_on_review",
+      "reviewed_at": "2026-12-06T05:39:00.000Z",
+      "source_excerpt": "Editors can work from anywhere today.",
+      "evidence_ref": "https://novorealestatemedia.com/for-photographers/",
+      "review_note": "Video-editing intake; portfolio, turnaround and consent requested; editor compensation not published. Existing commercial samples need rights clearance."
+    },
+    {
+      "source_url": "https://konahmedia.com/careers/remote-real-estate-photo-editor",
+      "status": "open_on_review",
+      "reviewed_at": "2026-12-06T05:39:00.000Z",
+      "source_excerpt": "Pay details are shared privately once you're approved.",
+      "evidence_ref": "https://konahmedia.com/careers/remote-real-estate-photo-editor",
+      "review_note": "1099 remote US; Lightroom/Photoshop and Premiere or Resolve listed. Actual software and HDR experience unverified; no purchasing."
+    },
+    {
+      "source_url": "https://oneoakstudios.squarespace.com/video-editor",
+      "status": "open_on_review",
+      "reviewed_at": "2026-12-06T05:39:00.000Z",
+      "source_excerpt": "Remote Video Editor to join our production team.",
+      "evidence_ref": "https://oneoakstudios.squarespace.com/video-editor",
+      "review_note": "Property, commercial, event and social edits; several editing packages preferred. Contract vs employment, rate and availability unconfirmed."
+    },
+    {
+      "source_url": "https://www.estatemedia.io/careers",
+      "status": "open_on_review",
+      "reviewed_at": "2026-12-06T05:39:00.000Z",
+      "source_excerpt": "We are currently seeking remote photo editors",
+      "evidence_ref": "https://www.estatemedia.io/careers",
+      "review_note": "Photo editing requires HDR/Lightroom skills; video role requests Premiere and 4K hardware. Employment vs contract terms and compensation unknown."
+    }
+  ]
+}
