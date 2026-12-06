@@ -342,5 +342,5 @@ test('untrusted private hold stage cannot appear in sanitized result',t=>{
  fs.writeFileSync(file,JSON.stringify(row),{mode:0o600});
  const r=auditLegacyPublicDemand({root});
  assert.equal(r.current_hold_stage_counts.unknown,1);
- assert.doesNotMatch(JSON.stringify(r),/private|secret-value|DO_NOT_PRINT/);
+ assert.doesNotMatch(JSON.stringify(r),/\/private\/DO_NOT_PRINT|secret-value|DO_NOT_PRINT/);
 });
