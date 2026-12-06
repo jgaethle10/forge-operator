@@ -3,7 +3,8 @@
 import {createHash} from 'node:crypto';
 const hash=s=>createHash('sha256').update(s).digest('hex');
 const DAY=86400000;
-const categories=new Set(['contractor_intake','contractor_listing','platform_onboarding','public_record_research']);
+const categories=new Set(['contractor_intake','contractor_listing','career_listing','platform_onboarding','public_record_research']);
+const listings=new Set(['contractor_listing','career_listing']);
 const modes=new Set(['remote_media','remote_media_or_field','local_field','remote_research']);
 const states=new Set(['open_on_review','intake_on_review','reference_only','closed','unavailable']);
 const text=(s,min,max)=>typeof s==='string'&&s.trim().length>=min&&s.length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(s);
@@ -53,13 +54,13 @@ export function reviewFieldEvidence({registry,observations,now=new Date()}={}){
   const reason=rejected.length?'batch_contains_invalid_evidence':ambiguous.has(key)?'conflicting_same_time_evidence':
    clock-at>3*DAY?'stale_evidence':['closed','unavailable'].includes(o.status)?o.status:
    s.category==='public_record_research'||o.status==='reference_only'?'reference_not_demand':
-   s.category==='contractor_listing'&&o.status!=='open_on_review'?'listing_status_unverified':
-   s.category!=='contractor_listing'&&o.status!=='intake_on_review'?'intake_status_unverified':null;
+   listings.has(s.category)&&o.status!=='open_on_review'?'listing_status_unverified':
+   !listings.has(s.category)&&o.status!=='intake_on_review'?'intake_status_unverified':null;
   if(reason){held.push({work_key:key,source_url:s.url,reason});continue;}
   candidates.push({work_key:key,source_url:s.url,title:s.name,category:s.category,fulfillment:s.fulfillment,
    reviewed_at:o.reviewed_at,source_status:o.status,source_excerpt:o.source_excerpt,evidence_ref:o.evidence_ref,
    evidence_hash:'sha256:'+signature,source_claims_live:false,source_excerpt_is_untrusted:true,
-   qualification:'contractor_or_platform_review_only',buyer_verified:false,eligibility_verified:false,
+   qualification:s.category==='career_listing'?'career_terms_review_only':'contractor_or_platform_review_only',buyer_verified:false,eligibility_verified:false,
    fulfillment_verified:false,deadline_at:null,rate_usd:null,revenue_usd:null,
    outreach_authorized:false,application_authorized:false,execution_authorized:false,payment_verified:false,
    next_action:'Verify current opening, required skills, asset rights, contractor eligibility, payment terms and owner approval.'});
