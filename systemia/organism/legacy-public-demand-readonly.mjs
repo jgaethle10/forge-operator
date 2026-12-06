@@ -75,6 +75,14 @@ function classify(r){
  if(state==='commercial_review_required')return 'human_review_receipts';
  return 'other_receipts';
 }
+// Do not publish raw stage/reason strings from private receipts. Only known
+// phases of the historical document runner may enter bounded aggregate counts.
+const HOLD_STAGES=['acquisition','extraction','review','triage','unknown'];
+function newStageCounts(){return Object.fromEntries(HOLD_STAGES.map(k=>[k,0]))}
+function countHeldStage(report,receipt){
+ const stage=HOLD_STAGES.includes(receipt?.stage)?receipt.stage:'unknown';
+ report[stage]++;
+}
 function ensureRoot(root,inbox){
  if(typeof root!=='string'||!path.isAbsolute(root)||typeof inbox!=='string'||
     !path.isAbsolute(inbox))throw Error('HOLD_EXPLICIT_ABSOLUTE_PATH_REQUIRED');
@@ -104,6 +112,8 @@ export function auditLegacyPublicDemand({root,inbox}={}){
   historical_held_receipts_unverified:0,
   historical_human_review_receipts_unverified:0,
   historical_other_receipts_unverified:0,
+  current_hold_stage_counts:newStageCounts(),
+  historical_hold_stage_counts_unverified:newStageCounts(),
   invalid_receipt_bindings:0,source_refresh_receipt_count:0,
   owner_review_required:true,legacy_service_retirement_authorized:false,
   source_refresh_authority_verified:false,private_content_disclosed:false,
@@ -152,14 +162,18 @@ export function auditLegacyPublicDemand({root,inbox}={}){
     stats.historical_inbox_lineage_unverified_receipts++;
     historicalHashes.add(r.inbox_sha256);
     const kind=classify(r);
-    if(kind==='held_receipts')stats.historical_held_receipts_unverified++;
-    else if(kind==='human_review_receipts')
+    if(kind==='held_receipts'){
+      stats.historical_held_receipts_unverified++;
+      countHeldStage(stats.historical_hold_stage_counts_unverified,r);
+    }else if(kind==='human_review_receipts')
       stats.historical_human_review_receipts_unverified++;
     else stats.historical_other_receipts_unverified++;
     continue;
    }
    stats.recorded_receipts++;
-   stats[classify(r)]++;
+   const kind=classify(r);
+   stats[kind]++;
+   if(kind==='held_receipts')countHeldStage(stats.current_hold_stage_counts,r);
   }
  }
  const refreshed=path.join(dir,'source-refresh-receipts');
