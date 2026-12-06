@@ -62,13 +62,43 @@ try{
    await page.locator('#resume-practice').click();
    assert.equal(await page.locator('#receipt').isVisible(),true);
    assert.match(await page.locator('#output').textContent(),/Synthetic unfinished observation/);
+   assert.equal(await page.locator('#output').isVisible(),false);
+   assert.match(await page.locator('#receipt-note').textContent(),/Synthetic unfinished observation/);
    await page.locator('#again').click();
+   await page.locator('#academy-home').click();
+   await page.locator('[data-destination=work]').click();
+   assert.match(await page.locator('#saved-practice-list').textContent(),/Synthetic unfinished observation/);
+   await page.locator('#academy-home').click();
+   await page.locator('[data-destination=learn]').click();
+   const idea='Compare movement and energy in astronomy, geology and tissue';
+   if(!await page.locator('#idea').isVisible())await page.locator('#custom-topic summary').click();
+   await page.locator('#idea').fill(idea);
+   await page.locator('#custom').click();
+   assert.equal(await page.locator('#lesson-idea').textContent(),idea);
+   await page.locator('#observed').fill('Which measurements can be compared?');
+   await page.locator('#continue-research').click();
+   assert.equal(await page.locator('#research-question').inputValue(),idea);
+   assert.equal(await page.locator('#chatgpt-research-goal').inputValue(),idea);
+   await page.locator('#research-plan-next').click();
+   await page.reload();
+   assert.equal(await page.locator('#research-question').inputValue(),idea);
+   await page.locator('#academy-home').click();
+   await page.locator('[data-destination=learn]').click();
+   await page.locator('#custom').click();
+   assert.equal(await page.locator('#observed').inputValue(),'Which measurements can be compared?');
+   await page.locator('#finish').click();
+   assert.match(await page.locator('#receipt-note-label').textContent(),/next step/);
+   assert.equal(await page.locator('#output').isVisible(),false);
+   await page.screenshot({path:out+'/'+name+'-saved-note.png'});
+   await page.locator('#receipt-work').click();
+   assert.match(await page.locator('#saved-practice-list').textContent(),/Which measurements can be compared/);
    await page.locator('#academy-home').click();
    await page.locator('[data-destination=research]').click();
    assert.equal(await page.locator('#destination-research').isVisible(),true);
    assert.equal(await page.locator('#destination-write').isVisible(),false);
+   if(!await page.locator('#research-question').isVisible())await page.locator('#research-workspace summary').click();
    assert.equal(await page.locator('#research-workspace').getAttribute('open'),'');
-   await page.locator('#chatgpt-research-bridge summary').click();
+   if(!await page.locator('#chatgpt-research-goal').isVisible())await page.locator('#chatgpt-research-bridge summary').click();
    // Research prompt preparation remains local; never navigate to a third party.
    const goal=page.locator('#chatgpt-research-goal');
    const prepare=page.locator('#chatgpt-research-prepare');
@@ -146,7 +176,7 @@ try{
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');
    assert.deepEqual(errors,[]);
    assert.deepEqual(outside,[]);
-   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',focus_glass_shell:true,six_focused_destinations:true,home_resume_preserves_draft_and_receipt:true,research_prompt_preview:true,consent_invalidation:true,manuscript_backup_restore:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
+   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',focus_glass_shell:true,six_focused_destinations:true,guided_custom_idea_transfer:true,readable_local_session_archive:true,home_resume_preserves_draft_and_receipt:true,research_prompt_preview:true,consent_invalidation:true,manuscript_backup_restore:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
   }finally{await browser.close()}
  }
  await writeFile(out+'/receipt.json',JSON.stringify(receipts,null,2));
