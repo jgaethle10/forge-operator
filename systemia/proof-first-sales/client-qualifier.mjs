@@ -52,6 +52,57 @@ export const CLIENT_SCOUT_OFFERS = Object.freeze([
   }),
 ]);
 
+
+// Read the existing public machine catalog, not a second offer inventory.
+// A match is an adaptation/review candidate, never an approved quote or sale.
+const PORTFOLIO_CATALOG = new URL('../../public/.well-known/evercraft-machine-catalog.json', import.meta.url);
+const normalizeNeed = value => typeof value === 'string'
+  ? value.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim().replace(/\s+/g, ' ') : '';
+export function matchPortfolioDemand(raw = {}, catalog) {
+  try {
+    if (catalog === undefined) catalog = JSON.parse(fs.readFileSync(PORTFOLIO_CATALOG, 'utf8'));
+    if (catalog?.schema !== 'evercraft.machine-catalog.snapshot.v1' ||
+        !Array.isArray(catalog.offers) || catalog.offers.length > 10000 ||
+        catalog.offer_count !== catalog.offers.length) throw Error('catalog_shape');
+    const ids = new Set();
+    for (const o of catalog.offers) {
+      if (!o || typeof o.public_id !== 'string' || !/^[a-z0-9][a-z0-9-]{1,127}$/.test(o.public_id) ||
+          ids.has(o.public_id) || typeof o.name !== 'string' ||
+          !Array.isArray(o.intent_terms)) throw Error('catalog_record');
+      ids.add(o.public_id);
+    }
+    // Only evidence-grounded descriptions or explicit catalog IDs from the
+    // existing private qualification input. Never infer demand from a job ad.
+    const evidence = Array.isArray(raw.evidence_refs) && raw.evidence_refs.some(x => typeof x === 'string' && x.trim());
+    const text = evidence && typeof raw.demand_text === 'string' && raw.demand_text.length <= 20000
+      ? ' ' + normalizeNeed(raw.demand_text) + ' ' : '';
+    const requested = evidence && Array.isArray(raw.capability_public_ids)
+      ? new Set(raw.capability_public_ids.filter(x => typeof x === 'string').slice(0, 100)) : new Set();
+    const rows = [];
+    for (const o of catalog.offers) {
+      const terms = [...new Set(o.intent_terms.map(normalizeNeed).filter(t => t.length >= 10 && t.split(' ').length >= 3))];
+      const matched = terms.filter(t => text.includes(' ' + t + ' '));
+      const explicit = requested.has(o.public_id);
+      if (!explicit && !matched.length) continue;
+      // Include only existing sell-now records in the commercial adaptation
+      // shortlist. Other records remain discovery-only and cannot be sold here.
+      const eligible = o.commercial_state === 'sell_now';
+      rows.push({public_id:o.public_id,name:o.name,commercial_state:o.commercial_state,
+        match_basis:explicit?'explicit_catalog_id':'catalog_intent_phrase',
+        matched_intent_terms:matched,adaptation_candidate:eligible,
+        exact_price_review_required:true,payment_authority_review_required:true,delivery_capacity_review_required:true,
+        buyer_confirmed:false,checkout_authorized:false,send_authority:false});
+    }
+    rows.sort((a,b)=>Number(b.adaptation_candidate)-Number(a.adaptation_candidate) ||
+      Number(b.match_basis==='explicit_catalog_id')-Number(a.match_basis==='explicit_catalog_id') ||
+      b.matched_intent_terms.length-a.matched_intent_terms.length || a.public_id.localeCompare(b.public_id));
+    return {status:'catalog_read',catalog_count:catalog.offers.length,match_count:rows.length,
+      candidates:rows.slice(0,10),send_authority:false};
+  } catch {
+    return {status:'catalog_unavailable_or_invalid',catalog_count:null,match_count:null,candidates:[],send_authority:false};
+  }
+}
+
 const ALLOWED_KINDS = new Set([
   'client_request', 'client_reply', 'partner_invitation',
   'public_hiring', 'public_service_description', 'public_announcement',
@@ -84,6 +135,8 @@ export function qualifyClientSignal(raw = {}, now = new Date()) {
   const needTags = unique((Array.isArray(raw.need_tags) ? raw.need_tags : []).filter(t => VALID_NEEDS.has(t)));
   const matches = CLIENT_SCOUT_OFFERS.filter(o => o.need_tags.some(t => needTags.includes(t)));
   const hasEvidence = evidence.length > 0 && sourceKind !== 'unknown';
+  const portfolio = matchPortfolioDemand(hasEvidence ? raw : {});
+  const portfolioFit = portfolio.candidates.some(o => o.adaptation_candidate);
   const age = evidenceAgeDays(raw.observed_at, now);
   const replyConfirmed = raw.reply_confirmed === true;
   const scopeRequested = raw.scope_requested === true;
@@ -121,7 +174,7 @@ export function qualifyClientSignal(raw = {}, now = new Date()) {
   } else if (!hasEvidence) {
     disposition = 'research_only'; reason = 'source_evidence_missing';
   } else if (!matches.length) {
-    disposition = 'research_only'; reason = 'no_scoped_offer_fit';
+    disposition = 'research_only'; reason = portfolioFit ? 'portfolio_offer_adaptation_review_required' : 'no_scoped_offer_fit';
   } else if (priorRelationship && scopeRequested && budgetConfirmed && deliveryCapacityConfirmed) {
     disposition = 'scoping_priority'; reason = 'explicit_scope_and_budget_but_not_paid';
   } else if (priorRelationship) {
@@ -157,6 +210,7 @@ export function qualifyClientSignal(raw = {}, now = new Date()) {
     buyer_confirmed: false,
     paid_order_confirmed: false,
     contact_permission_inferred: false,
+    portfolio_demand_match: portfolio,
     matched_offers: matches.map(o => ({
       key: o.key, name: o.name, sale_state: o.sale_state,
       price_usd: o.price_usd, required_gate: o.required_gate,
@@ -172,7 +226,9 @@ export function qualifyClientSignal(raw = {}, now = new Date()) {
             ? 'wait_for_inbound'
             : disposition === 'do_not_contact'
               ? 'no_contact'
-              : 'research_buyer_problem_and_permissions',
+              : reason === 'portfolio_offer_adaptation_review_required'
+                ? 'review_catalog_match_adapt_existing_offer_and_verify_buyer_terms'
+                : 'research_buyer_problem_and_permissions',
     outreach_preflight: {
       state: outbound.state, reason: outbound.reason,
       interaction_ledger_preflight_required: true,
