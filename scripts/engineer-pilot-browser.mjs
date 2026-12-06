@@ -8,20 +8,44 @@ await mkdir(out,{recursive:true});
 const server=await startFabricLocalRuntime({host:'127.0.0.1',port:0,catalog:[],faieSurfaceEnabled:false});
 const receipts=[];
 try{
- for(const [name,engine,viewport] of [['desktop',chromium,{width:1440,height:900}],['phone',webkit,{width:390,height:844}]]){
+ for(const [name,engine,viewport] of [['desktop',chromium,{width:1440,height:900}],['phone',webkit,{width:390,height:844}],['narrow',webkit,{width:320,height:720}]]){
   const browser=await engine.launch({headless:true});
   try{
-   const context=await browser.newContext({viewport,acceptDownloads:true,isMobile:name==='phone',hasTouch:name==='phone'});
+   const context=await browser.newContext({viewport,acceptDownloads:true,isMobile:name!=='desktop',hasTouch:name!=='desktop'});
    const outside=[];
    await context.route('**/*',route=>{const u=new URL(route.request().url());if(u.origin===server.url||['about:','data:','blob:'].includes(u.protocol))return route.continue();outside.push(u.origin);return route.abort()});
    const page=await context.newPage();
    const errors=[];
    page.on('pageerror',err=>errors.push(err.message));
+   await page.addInitScript(()=>{try{localStorage.setItem('evercraft.builder.appearance.v1',JSON.stringify({world:'glacier',quality:'balanced'}))}catch{}});
    const response=await page.goto(server.url+'/engineer/');
    assert.equal(response.status(),200);
    assert.match(await page.title(),/Engineer with Evercraft/);
+   assert.equal(await page.locator('#workspace-art,.world-picker,#world-quality').count(),0);
+   assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(17, 23, 30)');
+   assert.equal(await page.locator('#academy-home').isVisible(),true);
+   await page.screenshot({path:out+'/'+name+'-home.png'});
    await page.locator('#devices button').first().click();
    assert.equal(await page.locator('#next').isVisible(),true);
+   await page.locator('#topics button').first().click();
+   await page.locator('#observed').fill('Synthetic unfinished observation');
+   await page.locator('#evidence').fill('Synthetic evidence');
+   await page.locator('#academy-home').click();
+   assert.equal(await page.locator('#start').isVisible(),true);
+   await page.reload();
+   assert.equal(await page.locator('#resume-practice').isVisible(),true);
+   await page.locator('#resume-practice').click();
+   assert.equal(await page.locator('#lesson').isVisible(),true);
+   assert.equal(await page.locator('#observed').inputValue(),'Synthetic unfinished observation');
+   assert.equal(await page.locator('#evidence').inputValue(),'Synthetic evidence');
+   await page.screenshot({path:out+'/'+name+'-lesson.png'});
+   await page.locator('#finish').click();
+   await page.locator('#academy-home').click();
+   await page.reload();
+   await page.locator('#resume-practice').click();
+   assert.equal(await page.locator('#receipt').isVisible(),true);
+   assert.match(await page.locator('#output').textContent(),/Synthetic unfinished observation/);
+   await page.locator('#again').click();
    // Research prompt preparation remains local; never navigate to a third party.
    const goal=page.locator('#chatgpt-research-goal');
    const prepare=page.locator('#chatgpt-research-prepare');
@@ -87,12 +111,17 @@ try{
    await page.screenshot({path:out+'/'+name+'-builder.png',fullPage:true});
    await page.reload();
    assert.equal(await page.locator('#site-name').inputValue(),'My test <site>');
+   await page.locator('#academy-home').click();
+   assert.equal(await page.locator('#start').isVisible(),true);
+   await page.locator('#resume-practice').click();
+   assert.equal(await page.locator('#build').isVisible(),true);
+   assert.equal(await page.locator('#site-name').inputValue(),'My test <site>');
    await page.locator('#site-back').click();
    await page.screenshot({path:out+'/'+name+'-directions.png',fullPage:true});
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');
    assert.deepEqual(errors,[]);
    assert.deepEqual(outside,[]);
-   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',research_prompt_preview:true,consent_invalidation:true,manuscript_backup_restore:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
+   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',focus_glass_shell:true,home_resume_preserves_draft_and_receipt:true,research_prompt_preview:true,consent_invalidation:true,manuscript_backup_restore:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
   }finally{await browser.close()}
  }
  await writeFile(out+'/receipt.json',JSON.stringify(receipts,null,2));
