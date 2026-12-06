@@ -45,6 +45,8 @@ test("authorized contribution enters existing restricted context and Intake exac
   const record=context.getRecord(ref,{actor_ref:reviewer});
   assert.equal(record.content_sha256,candidate.content_fingerprint);assert.equal(record.evidence_state,"user_supplied");assert.equal(record.visibility,"restricted");assert.equal(record.content_is_instruction,false);
   assert.equal(JSON.parse(record.text).draft.practice.observation,"Selected contribution only");
+  const projectDraft=structuredClone(draft);projectDraft.practice.device="browser";projectDraft.practice.direction.key="parts";
+  assert.equal((await submit({session,request:{draft:projectDraft,consent:true}})).ok,true);
   active=false;assert.equal((await submit({session,request})).reason,"contribution_scope_denied");
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });

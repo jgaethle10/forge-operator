@@ -154,6 +154,7 @@ export async function startEvercraftHomeServer({
   paymentsReadbackFetch = globalThis.fetch,
   academyAdmission = null,
   academyReceiptDir = "",
+  academyContributionIntake = null,
 } = {}) {
   const loopback = ["127.0.0.1", "localhost", "::1"].includes(host);
   if (authMode === "local" && !loopback) {
@@ -420,6 +421,8 @@ export async function startEvercraftHomeServer({
   const academy = createAcademyParticipantHttp({
     identity, passport, signingKeys, identitySecret, identityKeyId,
     enabled: authMode === "passport" && cookieSecure && typeof academyAdmission === "function" && Boolean(academyReceiptDir) && ravenWorkBridgeUrl === "http://127.0.0.1:4321" && Boolean(ravenWorkBridgeToken),
+    contributionEnabled: authMode === "passport" && cookieSecure && typeof academyContributionIntake === "function",
+    contribute: academyContributionIntake,
     cookieBase: normalizedCookiePath,
     research: createAcademyResearchPilot({admit:academyAdmission,bridgeUrl:ravenWorkBridgeUrl,bridgeToken:ravenWorkBridgeToken,receiptDir:academyReceiptDir,repoRoot}),
     readBody:readJsonBody, respond:json,

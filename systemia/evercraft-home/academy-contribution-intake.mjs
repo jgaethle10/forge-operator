@@ -32,9 +32,9 @@ function normalize(request){
  !exact(d.authority,authorityKeys)||!authorityKeys.every(k=>d.authority[k]===false)||
  !exact(p,["schema","device","lesson","direction","observation","evidence","created_at"])||
  p.schema!=="evercraft.builder.practice.v1"||
- !["phone","tablet","windows","mac","linux","chromebook"].includes(p.device)||
+ !["phone","tablet","windows","mac","linux","browser"].includes(p.device)||
  !bounded(p.lesson,200)||!p.lesson.trim()||
- !exact(p.direction,["key","idea"])||!["foundation","software","science","business","sports","music","custom"].includes(p.direction.key)||!bounded(p.direction.idea,600)||
+ !exact(p.direction,["key","idea"])||!["foundation","software","science","business","sports","music","custom","parts","lab","weather","safety","infrastructure","space"].includes(p.direction.key)||!bounded(p.direction.idea,600)||
  !bounded(p.observation,6000)||!p.observation.trim()||!bounded(p.evidence,2000)||!bounded(p.created_at,30)||!Number.isFinite(Date.parse(p.created_at)))return null;
  // Preserve exactly the chosen strings; no source notebook or other records.
  return {schema:d.schema,status:d.status,practice:{schema:p.schema,device:p.device,lesson:p.lesson,direction:{key:p.direction.key,idea:p.direction.idea},observation:p.observation,evidence:p.evidence,created_at:p.created_at},authority:Object.fromEntries(authorityKeys.map(k=>[k,false]))};
