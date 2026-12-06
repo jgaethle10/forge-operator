@@ -46,6 +46,7 @@ try{
    await page.screenshot({path:out+'/'+name+'-learn.png'});
    await page.locator('#topics button').first().click();
    await page.locator('#observed').fill('Synthetic unfinished observation');
+   await page.locator('#optional-evidence summary').click();
    await page.locator('#evidence').fill('Synthetic evidence');
    await page.locator('#academy-home').click();
    assert.equal(await page.locator('#start').isVisible(),true);
@@ -82,6 +83,7 @@ try{
    await page.locator('#research-plan-next').click();
    await page.reload();
    assert.equal(await page.locator('#research-question').inputValue(),idea);
+   assert.equal(await page.locator('#chatgpt-research-goal').inputValue(),idea);
    await page.locator('#academy-home').click();
    await page.locator('[data-destination=learn]').click();
    await page.locator('#custom').click();
@@ -92,6 +94,14 @@ try{
    await page.screenshot({path:out+'/'+name+'-saved-note.png'});
    await page.locator('#receipt-work').click();
    assert.match(await page.locator('#saved-practice-list').textContent(),/Which measurements can be compared/);
+   await page.locator('#academy-home').click();
+   await page.locator('[data-destination=learn]').click();
+   await page.locator('#idea').fill('A separate synthetic question');
+   page.once('dialog',dialog=>dialog.accept());
+   await page.locator('#custom').click();
+   await page.locator('#continue-research').click();
+   assert.equal(await page.locator('#research-question').inputValue(),idea);
+   assert.match(await page.locator('#research-transfer-note').textContent(),/existing research is safe/);
    await page.locator('#academy-home').click();
    await page.locator('[data-destination=research]').click();
    assert.equal(await page.locator('#destination-research').isVisible(),true);
