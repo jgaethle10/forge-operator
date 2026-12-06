@@ -24,6 +24,20 @@ try{
    assert.equal(await page.locator('#workspace-art,.world-picker,#world-quality').count(),0);
    assert.equal(await page.evaluate(()=>getComputedStyle(document.body).backgroundColor),'rgb(17, 23, 30)');
    assert.equal(await page.locator('#academy-home').isVisible(),true);
+   assert.equal(await page.locator('.home-guide').isVisible(),true);
+   await page.locator('#academy-help').click();
+   assert.equal(await page.locator('#help-dialog').isVisible(),true);
+   await page.getByRole('button',{name:'Is this AI?',exact:true}).click();
+   assert.match(await page.locator('#help-answer').textContent(),/not a live AI/);
+   await page.locator('#help-tips').uncheck();
+   await page.locator('#help-close').click();
+   assert.equal(await page.locator('.home-guide').isVisible(),false);
+   await page.reload();
+   assert.equal(await page.locator('.home-guide').isVisible(),false);
+   await page.locator('#academy-help').click();
+   await page.locator('#help-tips').check();
+   await page.locator('#help-close').click();
+   assert.equal(await page.locator('.home-guide').isVisible(),true);
    await page.screenshot({path:out+'/'+name+'-home.png'});
    assert.equal(await page.locator('.destination-card').count(),6);
    assert.equal(await page.locator('#next').isVisible(),false);
@@ -31,6 +45,10 @@ try{
    await page.locator('#devices button').first().click();
    await page.locator('[data-destination=learn]').click();
    assert.equal(await page.locator('#destination-learn').isVisible(),true);
+   await page.locator('#academy-help').click();
+   await page.getByRole('button',{name:'What do I do here?',exact:true}).click();
+   assert.match(await page.locator('#help-answer').textContent(),/Pick a topic/);
+   await page.locator('#help-close').click();
    assert.equal(await page.locator('#destination-research').isVisible(),false);
    assert.equal(await page.locator('#next').isVisible(),true);
    assert.equal(await page.locator('#topics .topic-card').count(),6);
@@ -45,7 +63,16 @@ try{
    await page.locator('#custom-topic summary').click();
    await page.screenshot({path:out+'/'+name+'-learn.png'});
    await page.locator('#topics button').first().click();
+   assert.equal(await page.locator('#guide-finish').isVisible(),true);
    await page.locator('#observed').fill('Synthetic unfinished observation');
+   await page.locator('#academy-help').click();
+   await page.locator('#help-tips').uncheck();
+   await page.locator('#help-close').click();
+   assert.equal(await page.locator('#guide-finish').isVisible(),false);
+   assert.equal(await page.locator('#observed').inputValue(),'Synthetic unfinished observation');
+   await page.locator('#academy-help').click();
+   await page.locator('#help-tips').check();
+   await page.locator('#help-close').click();
    await page.locator('#optional-evidence summary').click();
    await page.locator('#evidence').fill('Synthetic evidence');
    await page.locator('#academy-home').click();
@@ -186,7 +213,7 @@ try{
    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,'horizontal overflow');
    assert.deepEqual(errors,[]);
    assert.deepEqual(outside,[]);
-   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',focus_glass_shell:true,six_focused_destinations:true,guided_custom_idea_transfer:true,readable_local_session_archive:true,home_resume_preserves_draft_and_receipt:true,research_prompt_preview:true,consent_invalidation:true,manuscript_backup_restore:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
+   receipts.push({device:name,engine:engine.name(),route:'loopback_owned_fabric',focus_glass_shell:true,six_focused_destinations:true,guided_custom_idea_transfer:true,contextual_help_and_persistent_tip_preference:true,readable_local_session_archive:true,home_resume_preserves_draft_and_receipt:true,research_prompt_preview:true,consent_invalidation:true,manuscript_backup_restore:true,website_preview:true,download:true,reload:true,no_external_requests:true,physical_device:false,public_deployment:false});
   }finally{await browser.close()}
  }
  await writeFile(out+'/receipt.json',JSON.stringify(receipts,null,2));
