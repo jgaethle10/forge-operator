@@ -64,3 +64,50 @@ test('unsafe company permissions fail before network',t=>{
  assert.equal(runNextgenHandoff(o).status,'unsafe_company_root');
  assert.deepEqual(o.calls,[]);
 });
+
+test('quota hold persists sanitized reason and backs off across invocations',t=>{
+ const o=fixture(t);
+ const original=o.spawn;
+ const bad={...o,spawn:(cmd,args)=>{
+  o.calls.push(args[0]);return {status:1,stderr:'403 Quota exceeded private credential text'};
+ }};
+ const file=path.join(o.companyOutDir,'nextgen-handoff-status.json');
+ assert.equal(runNextgenHandoff(bad).status,'rate_limited');
+ let x=JSON.parse(fs.readFileSync(file,'utf8'));
+ assert.equal(x.phase,'lsjson');
+ assert.equal(x.next_tick,4);
+ assert.equal(x.failure_streak,1);
+ assert.equal(fs.statSync(file).mode&0o777,0o600);
+ assert.ok(!fs.readFileSync(file,'utf8').includes('credential'));
+ assert.equal(runNextgenHandoff({...bad,tick:2}).status,'transport_backoff');
+ assert.equal(runNextgenHandoff({...bad,tick:3}).status,'transport_backoff');
+ assert.deepEqual(o.calls,['lsjson']);
+ assert.equal(runNextgenHandoff({...bad,tick:4}).status,'rate_limited');
+ x=JSON.parse(fs.readFileSync(file,'utf8'));
+ assert.equal(x.next_tick,10);
+ assert.equal(x.failure_streak,2);
+ assert.equal(runNextgenHandoff({...o,tick:10,spawn:original}).status,'received_verified');
+ x=JSON.parse(fs.readFileSync(file,'utf8'));
+ assert.equal(x.failure_streak,0);
+ assert.equal(x.next_tick,11);
+ assert.equal(x.execution_authorized,false);
+});
+test('timeout and auth error are classified without raw diagnostic content',t=>{
+ const o=fixture(t);
+ assert.equal(runNextgenHandoff({...o,spawn:()=>({error:{code:'ETIMEDOUT'},status:null})}).status,'transport_timeout');
+ assert.equal(runNextgenHandoff({...o,tick:3,spawn:()=>({status:1,stderr:'401 unauthorized'})}).status,'auth_hold');
+});
+test('corrupt status holds before any remote calls',t=>{
+ const o=fixture(t);
+ fs.writeFileSync(path.join(o.companyOutDir,'nextgen-handoff-status.json'),'{}',{mode:0o600});
+ assert.equal(runNextgenHandoff(o).status,'held_status_or_root_error');
+ assert.deepEqual(o.calls,[]);
+});
+test('same or older tick cannot cause a second transport attempt',t=>{
+ const o=fixture(t);
+ assert.equal(runNextgenHandoff(o).status,'received_verified');
+ const count=o.calls.length;
+ assert.equal(runNextgenHandoff(o).status,'duplicate_or_clock_rollback');
+ assert.equal(runNextgenHandoff({...o,tick:0}).status,'duplicate_or_clock_rollback');
+ assert.equal(o.calls.length,count);
+});
