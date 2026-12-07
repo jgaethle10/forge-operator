@@ -30,10 +30,34 @@ jobs:
           test "$(git hash-object systemia/raven/inference-gateway.mjs)" = '84d4898e74ab2aab0aa4bf3ba4ee80177d7d8fa2'
           test "$(git hash-object systemia/raven/team-review-runtime.mjs)" = 'fe2f63065ce4bc151cd0d322ca74836e5cd08db7'
           test "$(git hash-object systemia/raven/private-runtime.mjs)" = '090e690dfbf7297a33915656e5c93714739010f9'
-      - name: Run Raven regressions on exact NextGen tree
+      - name: Compare original NextGen and candidate acceptance without suppressing failures
+        shell: bash
         run: |
-          node --test systemia/raven/*.test.mjs
-          node systemia/raven/private-runtime.proof.mjs
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/nextgen-proof"
+          git worktree add --detach "$RUNNER_TEMP/nextgen-original" '12a70de4a149a33ab67169fa4fec2c3f80f87067'
+          set +e
+          (cd "$RUNNER_TEMP/nextgen-original" && node --test systemia/raven/*.test.mjs) > "$RUNNER_TEMP/nextgen-proof/original.txt" 2>&1
+          original=$?
+          node --test systemia/raven/*.test.mjs > "$RUNNER_TEMP/nextgen-proof/candidate.txt" 2>&1
+          candidate=$?
+          node systemia/raven/private-runtime.proof.mjs > "$RUNNER_TEMP/nextgen-proof/runtime-proof.txt" 2>&1
+          proof=$?
+          set -e
+          cat "$RUNNER_TEMP/nextgen-proof/"*.txt
+          printf 'original=%s candidate=%s runtime_proof=%s\n' "$original" "$candidate" "$proof"
+          mkdir -p artifacts
+          cp "$RUNNER_TEMP/nextgen-proof/"*.txt artifacts/
+          test "$candidate" = 0
+          test "$proof" = 0
+      - name: Preserve baseline comparison even on failure
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nextgen-raven-baseline-comparison
+          path: artifacts/*.txt
+          if-no-files-found: warn
+          retention-days: 14
       - name: Record source-only acceptance
         run: |
           mkdir -p artifacts
