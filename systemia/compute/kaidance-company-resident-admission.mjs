@@ -4,7 +4,8 @@ import path from 'node:path';
 
 export const COMPANY_HEARTBEAT_OWNER_FLAG = 'SYSTEMIA_KAIDANCE_COMPANY_HEARTBEAT_ENABLED';
 
-export function planOwnedCompanyHeartbeat({enabled=false, workspaceRoot=''}={}) {
+export function planOwnedCompanyHeartbeat({enabled=false, internalOpsEnabled=false, workspaceRoot=''}={}) {
+  if(typeof internalOpsEnabled!=='boolean'||internalOpsEnabled&&!enabled) throw Error('internal_ops_owner_opt_in_invalid');
   if(typeof enabled!=='boolean') throw Error('company_heartbeat_owner_opt_in_invalid');
   if(!enabled) return {
     enabled:false,service_env:{},mission_sources:[],
@@ -17,7 +18,7 @@ export function planOwnedCompanyHeartbeat({enabled=false, workspaceRoot=''}={}) 
   return {
     enabled:true,
     out_dir:outDir,
-    service_env:{SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR:outDir},
+    service_env:{SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR:outDir,...(internalOpsEnabled?{SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED:'true',SYSTEMIA_KAIDANCE_INTERNAL_OPS_LOCAL_AI:'false',SYSTEMIA_INTERNAL_OPS_ON_DEMAND_MODEL:'false'}:{})},
     mission_sources:[{
       source_key:'kaidance-company-heartbeat',
       path:'kaidance-company-heartbeat/mission-snapshot.json',
