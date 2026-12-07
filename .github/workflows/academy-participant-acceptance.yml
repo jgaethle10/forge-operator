@@ -19,6 +19,6 @@ jobs:
         with:
           node-version: 22
       - name: Verify auth, scoped inference and provider isolation
-        run: node --test tests/academy-participant-http.test.mjs tests/academy-local-inference-boundary.test.mjs tests/academy-research-pilot.test.mjs tests/academy-execution-admission.test.mjs tests/academy-contribution-intake.test.mjs tests/academy-contribution-integrated.test.mjs tests/academy-research-access.test.mjs
+        run: node --test tests/academy-participant-http.test.mjs tests/academy-local-inference-boundary.test.mjs tests/academy-research-pilot.test.mjs tests/academy-execution-admission.test.mjs tests/academy-contribution-intake.test.mjs tests/academy-contribution-integrated.test.mjs tests/academy-research-access.test.mjs tests/academy-research-home-binding.test.mjs
       - name: Preserve existing owner runtime compatibility
         run: node systemia/compute/evercraft-home-runtime.proof.mjs
