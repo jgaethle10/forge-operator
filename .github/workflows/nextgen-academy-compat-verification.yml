@@ -1,0 +1,46 @@
+name: NextGen pinned Raven compatibility verification
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/nextgen-academy-compat-verification.yml'
+permissions:
+  contents: read
+jobs:
+  verify-pinned-nextgen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: '3f04daf66b35f84c490be27556b7467f4af24da5'
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify exact release and scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = '3f04daf66b35f84c490be27556b7467f4af24da5'
+          test "$(git rev-parse HEAD^)" = '12a70de4a149a33ab67169fa4fec2c3f80f87067'
+          expected="$(printf '%s\n' systemia/raven/inference-gateway.mjs systemia/raven/inference-gateway.test.mjs systemia/raven/nextgen-academy-compat.test.mjs systemia/raven/private-runtime.mjs systemia/raven/team-review-runtime.mjs)"
+          actual="$(git diff --name-only HEAD^ HEAD | LC_ALL=C sort)"
+          test "$actual" = "$expected"
+          test "$(git hash-object systemia/raven/inference-gateway.mjs)" = '84d4898e74ab2aab0aa4bf3ba4ee80177d7d8fa2'
+          test "$(git hash-object systemia/raven/team-review-runtime.mjs)" = 'fe2f63065ce4bc151cd0d322ca74836e5cd08db7'
+          test "$(git hash-object systemia/raven/private-runtime.mjs)" = '090e690dfbf7297a33915656e5c93714739010f9'
+      - name: Run Raven regressions on exact NextGen tree
+        run: |
+          node --test systemia/raven/*.test.mjs
+          node systemia/raven/private-runtime.proof.mjs
+      - name: Record source-only acceptance
+        run: |
+          mkdir -p artifacts
+          printf '%s\n' '{"state":"passed","release":"3f04daf66b35f84c490be27556b7467f4af24da5","parent":"12a70de4a149a33ab67169fa4fec2c3f80f87067","runtime_files":3,"test_files":2,"real_hardware_verified":false,"production_changed":false}' > artifacts/nextgen-raven-compat.json
+          cat artifacts/nextgen-raven-compat.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nextgen-raven-compatibility
+          path: artifacts/nextgen-raven-compat.json
+          retention-days: 14
