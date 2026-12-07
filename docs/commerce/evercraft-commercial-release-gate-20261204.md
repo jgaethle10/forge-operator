@@ -25,6 +25,54 @@ deployment receipt binding. That source SHA comparison was measured by
 a different external acceptance canary and cannot be replaced by checking
 only `source_release_ref_bound=true` in self-reported `/health`.
 
+## Fresh public and provider verification, December 7, 2026 UTC
+
+Independent public read-only HTML/health inspection found:
+
+- Fabric public `/health` reported source SHA
+  `2058267875d34d7085b4872c3fe354c8b901b465` (also observed as
+  GitHub main HEAD at the time), `source_release_ref_bound=true`,
+  **`deployment_receipt_bound=false`**, and
+  **`human_offer_checkout_enabled=false`**.
+  Both `checkout_purchase_intent_configured` and
+  `checkout_direct_offer_ops_configured` reported **false**.
+  These are self-reported public facts, not independent signed release
+  or authorized native-payment transport proof.
+- `/offers/findmypart` prominently states *online checkout on hold*
+  and offers manual scope/invoicing contact only. This is the correct
+  fail-closed public behavior, not a native payment flow.
+- The `/offers/website-audit` public page **separately links**
+  to the exact Stripe-hosted checkout
+  `https://buy.stripe.com/bJe28kfD885M9SP49n0Jq07`,
+  which is not the owned Fabric `/api/offers/.../checkout` transport.
+  Do not mark it down merely because the generic native form is absent.
+- Connected **Evercraft LLC live Stripe** provider read verified the
+  Website Audit Payment Link `plink_1UcF345rgRECaZMDssa3Q87v`
+  is active with line item
+  `price_1UcF2D5rgRECaZMDEz4rR5VW`, **USD $49 one-time, quantity 1**.
+  The separate Founding 30-second Commercial Payment Link
+  `plink_1Ucspt5rgRECaZMDrHsAtflv` is also active at
+  **USD $50 one-time, quantity 1**. An active Stripe Payment Link
+  is a provider payment *entry point*, not a paid order, authorized
+  fulfillment, delivery receipt or revenue booking.
+- A read-only list of available **Evercraft LLC** and **Systemia**
+  merchant payment links did not establish an approved product-bound
+  FindMyPart Quick Hunt link. Some live $19 links in the Evercraft LLC
+  account have line-item description `test`: they are **not** an
+  acceptable substitute for the approved `findmypart.quick_hunt_19.v1`
+  SKU. The other connected merchant accounts were not searched.
+- The Website Audit live Payment Link reports
+  `automatic_tax.enabled=false`, while the public page discusses
+  *applicable tax*. Confirm the seller's tax registrations and exact
+  checkout tax handling with the owner before representing tax collection
+  as verified; do not silently change the Stripe configuration.
+
+The GET-only canary now distinguishes a publicly visible exact hosted
+Website Audit Stripe URL from **unconfigured native Fabric checkout**.
+It retains the production release and paid-to-delivery **HOLD**. Current
+Stripe readback is useful dated owner evidence, not a GitHub-hosted
+secret or authorization to mutate the merchant account.
+
 ## Existing source contract
 
 `systemia/mcp/owned-payment-transport.mjs` requires both:
