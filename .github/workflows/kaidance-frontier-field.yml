@@ -249,6 +249,9 @@ jobs:
       - name: Prove inert NextGen handoff custody contracts
         run: node --test systemia/organism/kaidance-nextgen-handoff.test.mjs
 
+      - name: Prove Academy local-only research and informed challenger contracts
+        run: node --test tests/academy-local-inference-boundary.test.mjs
+
       - name: Prove frontier + science/hazard contracts
         run: node systemia/organism/kaidance-frontier-proof.mjs
 
