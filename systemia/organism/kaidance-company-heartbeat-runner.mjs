@@ -11,6 +11,7 @@ import {planCompanyHeartbeat,validateCompanyLanes} from './kaidance-company-hear
 import {researchCycle} from '../evermaps/cemetery/research-cycle.mjs';
 import {classifyNext} from '../evermaps/cemetery/source-classification.mjs';
 import {writeKaidanceNextAction} from './kaidance-next-action.mjs';
+import {runRevenuePulse} from '../proof-first-sales/kaidance-revenue-pulse.mjs';
 import {runGlobalOpportunityScout} from './kaidance-global-opportunity-scout.mjs';
 import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mjs';
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
@@ -405,7 +406,8 @@ export function runCompanyHeartbeat({
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
  spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,
- worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false
+ worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,
+ revenuePulseEnabled=false,buyerDiscoveryDirectory=''
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -488,8 +490,8 @@ export function runCompanyHeartbeat({
  }:{state:aircore?.held?'held':'not_executed',reason:aircore?.reason||null,
   physical_prototype_built:false,worker_dispatched:false};
  const researchContinuity=runPrivateResearchContinuity({enabled:rdContinuityEnabled,root:repo,outDir:out,now});
- // Quarantined external source metadata is reviewed on the EXISTING company tick.
- // This does not install, fetch or execute any external skill, or authorize outreach.
+ // Quarantined skill metadata review on the already-owned five-minute company tick.
+ // No network fetch, untrusted code execution, install, promotion or outreach.
  const externalSkills=reviewKaidanceExternalSkills({root:repo,now});
  // Source presence is not a research receipt or private Systemia admission.
  const earthPulse=inspectEarthPulseSource({root:repo});
@@ -509,7 +511,8 @@ export function runCompanyHeartbeat({
    regional_source_status:regionalScout.status,regional_crawl_performed:false,
    external_work_performed:false,source_regions:['United Kingdom','United States'],
    any_buyer_contact:false,any_sponsor_commitment:false};
- const report={...planned.report,proof,event_discovery:eventDiscovery,infrastructure_watch:aiw,
+ const commercial=runRevenuePulse({enabled:revenuePulseEnabled,directory:buyerDiscoveryDirectory,root:repo,now});
+ const report={...planned.report,proof,commercial_demand:commercial.summary,event_discovery:eventDiscovery,infrastructure_watch:aiw,
   research_continuity:researchContinuity,external_skill_intake:externalSkills,gems_research:gemsResearch,
   hackathon_opportunities:{...hackathons,candidates:undefined},
   findmypart_p0:findmypart,earth_pulse:earthPulse,
@@ -553,6 +556,7 @@ export function runCompanyHeartbeat({
    ...radio.review_candidates.map(row=>({...row,
     evidence_ref:'source:github:pull:1846:'+radio.head_sha,
     source_authority:'github_rest_read_only',dispatch_authorized:false})),
+   ...commercial.candidates,
    ...global.review_candidates.slice(0,8).map(row=>({
     work_key:row.work_key,lane_key:'revenue',priority:2,
     action:'verify_worldbank_notice_deadline_buyer_eligibility_and_delivery_fit',
@@ -646,7 +650,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
-    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'});
+    rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
+    revenuePulseEnabled:process.env.SYSTEMIA_KAIDANCE_REVENUE_PULSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
+    buyerDiscoveryDirectory:process.env.SYSTEMIA_KAIDANCE_BUYER_DISCOVERY_DIR||''});
   const handoff=runNextgenHandoff({
    githubActions:process.env.GITHUB_ACTIONS==='true',
    companyDuplicate:result.duplicate,tick:result.tick,

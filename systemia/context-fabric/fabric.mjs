@@ -483,6 +483,21 @@ export class EvercraftContextFabric {
         .filter(Boolean)
     );
 
+    // Evaluate contradictions before lexical ranking and result truncation.
+    // Only already-authorized, active records in the selected query scope
+    // participate. Store at most one canonical value and a conflict bit.
+    const activeClaims = new Map();
+    for (const record of authorized) {
+      if (retracted.has(record.record_id) || superseded.has(record.record_id) ||
+          !record.entity_ref || !record.predicate || record.claim_value === null) continue;
+      const key = JSON.stringify([record.entity_ref, record.predicate]);
+      const existing = activeClaims.get(key);
+      if (existing?.conflict) continue;
+      const value = claimValueKey(record.claim_value);
+      if (!existing) activeClaims.set(key, { value, conflict: false });
+      else if (existing.value !== value) existing.conflict = true;
+    }
+
     const candidates = authorized
       .filter((record) =>
         includeHistory ||
@@ -525,6 +540,9 @@ export class EvercraftContextFabric {
         entity_ref: row.record.entity_ref,
         predicate: row.record.predicate,
         claim_value: row.record.claim_value,
+        active_conflict_present: Boolean(
+          activeClaims.get(JSON.stringify([row.record.entity_ref, row.record.predicate]))?.conflict
+        ),
         evidence_state: row.record.evidence_state,
         content_trust_state: row.record.content_trust_state || 'unknown',
         content_is_instruction: false,
@@ -563,7 +581,7 @@ export class EvercraftContextFabric {
     const claims = new Map();
     for (const result of results) {
       if (!result.entity_ref || !result.predicate || result.claim_value === null) continue;
-      const key = result.entity_ref + '|' + result.predicate;
+      const key = JSON.stringify([result.entity_ref, result.predicate]);
       const bucket = claims.get(key) || [];
       bucket.push(result);
       claims.set(key, bucket);
@@ -577,7 +595,7 @@ export class EvercraftContextFabric {
         (distinct.get(valueKey) || distinct.set(valueKey, []).get(valueKey)).push(row);
       }
       if (distinct.size <= 1) continue;
-      const [entityRef, predicate] = key.split('|');
+      const [entityRef, predicate] = JSON.parse(key);
       conflicts.push({
         entity_ref: entityRef,
         predicate,
@@ -608,6 +626,9 @@ export class EvercraftContextFabric {
       results,
       conflicts,
       conflict_count: conflicts.length,
+      active_conflict_warning_scope: 'authorized_current_records_in_selected_namespace_and_evidence_scope',
+      active_conflict_warning_count: results.filter(row => row.active_conflict_present).length,
+      conflict_detail_scope: 'returned_results_only',
       queried_at: at,
       query_persisted: false,
       truth_boundary: {

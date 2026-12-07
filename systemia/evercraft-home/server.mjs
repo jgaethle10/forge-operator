@@ -16,6 +16,10 @@ import { readLocalVaultReadiness } from "./continuity-adapter.mjs";
 import { readRavenOverview } from "./raven-adapter.mjs";
 import { executeRavenCommand, planRavenCommand } from "./raven-command-adapter.mjs";
 import { askIntelligence, intelligenceOptions } from "./intelligence-router.mjs";
+import { createAcademyParticipantHttp } from "./academy-participant-http.mjs";
+import { createAcademyResearchPilot } from "./academy-research-pilot.mjs";
+import { bindAcademyResearchHome } from "./academy-research-home-binding.mjs";
+import { createAcademyContributionIntake } from "./academy-contribution-intake.mjs";
 import { ProviderCredentialVault } from "./credential-vault.mjs";
 import { normalizeProviderCredentialRequest } from "./provider-credentials.mjs";
 import { inspectClipFacebookConnection } from "../clip/facebook-page-connection-diagnostic.mjs";
@@ -150,6 +154,11 @@ export async function startEvercraftHomeServer({
   clipFacebookFetch = globalThis.fetch,
   clipLinkedInFetch = globalThis.fetch,
   paymentsReadbackFetch = globalThis.fetch,
+  academyAdmission = null,
+  academyReceiptDir = "",
+  academyResearchConfig = null,
+  academyContributionIntake = null,
+  academyContributionConfig = null,
 } = {}) {
   const loopback = ["127.0.0.1", "localhost", "::1"].includes(host);
   if (authMode === "local" && !loopback) {
@@ -412,8 +421,61 @@ export async function startEvercraftHomeServer({
     }
   }
 
+  // Operator-supplied configuration binds the existing Identity service to real
+  // Intake and Context stores. No environment flag or network request can enable it.
+  let academyContribute=academyContributionIntake;
+  if(academyContributionConfig!==null){
+    if(academyContribute!==null||authMode!=="passport"||!cookieSecure||!identity||
+       typeof academyContributionConfig.checkReviewEligibility!=="function")
+      throw Error("academy_contribution_private_configuration_required");
+    const dirs=[academyContributionConfig.contextStateDir,academyContributionConfig.intakeStateDir,passportStateDir,identityStateDir];
+    const roots=dirs.map(d=>{
+      if(typeof d!=="string"||!path.isAbsolute(d))throw Error("academy_private_state_required");
+      const real=fs.realpathSync(d),resolved=path.resolve(d);
+      const st=fs.lstatSync(resolved);
+      if(real!==resolved||!st.isDirectory()||(st.mode&0o077)!==0||st.uid!==process.getuid())throw Error("academy_private_state_required");
+      const rel=path.relative(repoRoot,real);
+      if(!rel||(!rel.startsWith(".."+path.sep)&&rel!==".."))throw Error("academy_private_state_inside_source");
+      return real;
+    });
+    for(let i=0;i<roots.length;i++)for(let j=i+1;j<roots.length;j++){
+      if(roots[i]===roots[j]||roots[i].startsWith(roots[j]+path.sep)||roots[j].startsWith(roots[i]+path.sep))throw Error("academy_private_state_overlap");
+    }
+    academyContribute=createAcademyContributionIntake({
+      contextStateDir:roots[0],intakeStateDir:roots[1],passportStateDir:roots[2],
+      checkReviewEligibility:academyContributionConfig.checkReviewEligibility,
+      assertSessionActive:async session=>{
+        try{
+          return Date.parse(session.expires_at)>Date.now()&&
+            identity.getSubject(session.subject)?.status==="active"&&
+            identity.assertSessionActive({subject_ref:session.subject,session_id:session.session_id,issued_at:session.issued_at}).active===true;
+        }catch{return false}
+      }
+    });
+  }
+  if (academyResearchConfig !== null) {
+    if (academyAdmission !== null || academyReceiptDir || authMode !== "passport" || !cookieSecure ||
+        !identity || ravenWorkBridgeUrl !== "http://127.0.0.1:4321" || !ravenWorkBridgeToken)
+      throw Error("academy_research_private_configuration_required");
+    const binding = bindAcademyResearchHome({identity, passportStateDir, repoRoot,
+      config: academyResearchConfig, ownerSubjectRef, ravenReceiptDir,
+      contributionStateDirs: academyContributionConfig ? [academyContributionConfig.contextStateDir, academyContributionConfig.intakeStateDir] : []});
+    academyAdmission = binding.admit;
+    academyReceiptDir = binding.receiptDir;
+  }
+  // Disabled unless the existing Systemia supervisor supplies an admission callback and dedicated private receipt directory.
+  const academy = createAcademyParticipantHttp({
+    identity, passport, signingKeys, identitySecret, identityKeyId,
+    enabled: authMode === "passport" && cookieSecure && typeof academyAdmission === "function" && Boolean(academyReceiptDir) && ravenWorkBridgeUrl === "http://127.0.0.1:4321" && Boolean(ravenWorkBridgeToken),
+    contributionEnabled: authMode === "passport" && cookieSecure && typeof academyContribute === "function",
+    contribute: academyContribute,
+    cookieBase: normalizedCookiePath,
+    research: createAcademyResearchPilot({admit:academyAdmission,bridgeUrl:ravenWorkBridgeUrl,bridgeToken:ravenWorkBridgeToken,receiptDir:academyReceiptDir,repoRoot}),
+    readBody:readJsonBody, respond:json,
+  });
   const app = http.createServer(async (req, res) => {
     const url = new URL(req.url || "/", "http://localhost");
+    if (await academy({req,res,url})) return;
     if (await handleAtlasHomeRequest({
       req, res, url, ledger: atlasPrivateLedger,
       homeSession: sessionFor, sessionToken: cookies(req).evercraft_session,
