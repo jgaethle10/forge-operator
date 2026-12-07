@@ -26,7 +26,8 @@
     "events_regional_review_receipt": "artifacts/event-opportunity-regional/latest.json",
     "medical_private_pulse": "artifacts/kaidance-medical-discovery/latest.json",
     "medical_private_snapshot": "artifacts/kaidance-medical-discovery/mission-snapshot.json",
-    "medical_private_source_state": "artifacts/kaidance-medical-discovery/state.json"
+    "medical_private_source_state": "artifacts/kaidance-medical-discovery/state.json",
+    "external_skill_intake_review": "artifacts/kaidance-company-heartbeat/latest.json#external_skill_intake"
   },
   "authority": {
     "inventory_read": "autonomous",
@@ -58,7 +59,11 @@
     "medical_auto_publication": false,
     "medical_private_patient_data": false,
     "nextgen_handoff": "owner_opt_in_bounded_checksum_custody_only",
-    "nextgen_handoff_execution": false
+    "nextgen_handoff_execution": false,
+    "external_skill_metadata_observation": "read_only_bounded_source",
+    "external_skill_install": false,
+    "external_skill_runtime_execution": false,
+    "external_skill_customer_data": false
   },
   "claims": {
     "all_public_products_inventoried": true,
@@ -80,6 +85,8 @@
     "medical_original_history_handoff_verified_after_source_merge": false,
     "medical_resident_mission_ingress_verified_after_source_merge": false,
     "medical_verified_treatment_outcomes": false,
-    "nextgen_handoff_live_verified_after_merge": false
+    "nextgen_handoff_live_verified_after_merge": false,
+    "external_skills_installed_every_tick": false,
+    "external_skill_review_is_customer_delivery": false
   }
 }
