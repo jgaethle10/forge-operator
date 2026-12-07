@@ -38,4 +38,5 @@ const cases=[
  ['missing trust status',x=>{delete x.trusted.receipt_status},'hold']
 ];
 for(const [name,mutate,status] of cases){const x=sample();mutate(x);const r=verifyStewardshipReceipt(x,x.trusted);assert.equal(r.status,status,name);assert.equal(r.execution_authorized,false,name);assert.equal(JSON.stringify(r).includes('synthetic'),false,name);}
-console.log(`${cases.length}/${cases.length} receipt checks passed; execution authority always false`);
+for(const invalid of [null,undefined,42,{}]){const r=verifyStewardshipReceipt(invalid,undefined);assert.equal(r.status,'hold');assert.equal(r.execution_authorized,false);}
+console.log(`${cases.length+4}/${cases.length+4} receipt checks passed; execution authority always false`);
