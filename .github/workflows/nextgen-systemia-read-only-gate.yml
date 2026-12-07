@@ -1,0 +1,33 @@
+name: NextGen read-only Systemia proof gate
+on:
+  pull_request:
+    paths:
+      - 'scripts/nextgen/read-only-systemia-gate.mjs'
+      - 'scripts/nextgen/read-only-systemia-gate.test.mjs'
+      - 'docs/operations/NEXTGEN-READ-ONLY-PROOF-GATE.md'
+      - '.github/workflows/nextgen-systemia-read-only-gate.yml'
+  push:
+    branches:
+      - feature/systemia-nextgen-proof-gate-20261207
+    paths:
+      - 'scripts/nextgen/read-only-systemia-gate.mjs'
+      - 'scripts/nextgen/read-only-systemia-gate.test.mjs'
+      - 'docs/operations/NEXTGEN-READ-ONLY-PROOF-GATE.md'
+      - '.github/workflows/nextgen-systemia-read-only-gate.yml'
+permissions:
+  contents: read
+jobs:
+  read-only-local-evidence:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Syntax validation
+        run: |
+          node --check scripts/nextgen/read-only-systemia-gate.mjs
+          node --check scripts/nextgen/read-only-systemia-gate.test.mjs
+      - name: Synthetic private evidence and negative safety checks
+        run: node --test scripts/nextgen/read-only-systemia-gate.test.mjs
