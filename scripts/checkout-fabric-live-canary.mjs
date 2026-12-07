@@ -6,6 +6,8 @@ import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 
 const ORIGIN='https://fabric.systemiacommandcenters.com';
+// Public exact-link reference only; an HTML href does not prove provider activity.
+const WEBSITE_AUDIT_HOSTED_URL='https://buy.stripe.com/bJe28kfD885M9SP49n0Jq07';
 const OFFERS=[['website-audit','$49'],['ibmi-rescue','$250'],['legacy-rescue','$299'],['findmypart','$19'],['site-survive','$250']];
 async function request(url,fetchImpl){
   const r=await fetchImpl(url,{method:'GET',redirect:'follow',headers:{accept:'text/html,application/json','user-agent':'Evercraft-Saban-Checkout-Canary/1.0'},signal:AbortSignal.timeout(12000)});
@@ -31,9 +33,25 @@ export async function runCanary({origin=ORIGIN,fetchImpl=fetch}={}){
       const cta=res.body.includes('Continue to checkout');
       const form=res.body.includes('/api/offers/'+slug+'/checkout');
       const correctPrice=res.body.includes(price);
-      receipt.checks.push({route,http:res.status,email,cta,form,correct_price:correctPrice,price});
+      const hostedLinkVisible=slug==='website-audit'&&correctPrice&&(
+        res.body.includes('href="'+WEBSITE_AUDIT_HOSTED_URL+'"')||
+        res.body.includes("href='"+WEBSITE_AUDIT_HOSTED_URL+"'")
+      );
+      const assistedContactHold=res.body.includes('Online checkout is temporarily unavailable');
+      receipt.checks.push({
+        route,http:res.status,email,cta,form,correct_price:correctPrice,price,
+        hosted_link_visible:hostedLinkVisible,
+        assisted_contact_hold:assistedContactHold,
+        checkout_mode:hostedLinkVisible?'hosted_link_visible_provider_unverified':
+          assistedContactHold?'assisted_contact_no_online_checkout':
+          form&&cta?'native_form_visible_provider_unverified':'incomplete_or_unknown'
+      });
       if(res.status!==200)receipt.failures.push(slug+'_http_'+res.status);
-      if(res.status===200&&(!email||!cta||!form||!correctPrice))receipt.failures.push(slug+'_contract_incomplete');
+      if(res.status===200&&(!email||!cta||!form||!correctPrice))
+        receipt.failures.push(
+          hostedLinkVisible?slug+'_hosted_link_requires_independent_provider_and_fulfillment_verification':
+          slug+'_contract_incomplete'
+        );
     }catch(e){receipt.checks.push({route,error:String(e?.message||e).slice(0,180)});receipt.failures.push(slug+'_unreachable');}
   }
   receipt.passed=receipt.failures.length===0;
