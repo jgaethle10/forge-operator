@@ -34,10 +34,14 @@ test('five complete GET forms are not a provider payment, release or revenue rec
   const {fetchImpl,calls}=offlineGetFixture();
   const observed=await runCanary({fetchImpl});
   assert.equal(observed.passed,true);
-  const report=interpretCommercialCanary(observed);
+  const report=interpretCommercialCanary(observed,{expectedReleaseSha:'a'.repeat(40)});
   assert.equal(report.overall_state,'HOLD');
   assert.equal(report.complete_public_form_claim,true);
   assert.equal(report.release_provenance_independently_verified,false);
+  assert.equal(report.source_revision_comparison,'source_sha_matches_declared_expectation');
+  assert.equal(report.local_receipt_sha256_consistent,true);
+  assert.equal(report.public_get_receipt_fresh,true);
+  assert.equal(report.stage_gates.public_release,'revision_claim_matches_pin_not_attested');
   assert.equal(report.offers.length,5);
   assert.equal(report.offers[0].slug,'findmypart');
   assert.ok(report.offers.every(x=>x.state==='form_observed'));
@@ -87,6 +91,44 @@ test('invalid, empty and duplicated evidence does not elevate public readiness',
   assert.equal(out.public_health_http,null);
 });
 
+
+test('missing approved release pin never passes commercial form readiness',async()=>{
+  const canary=await runCanary({fetchImpl:offlineGetFixture().fetchImpl});
+  const report=interpretCommercialCanary(canary);
+  assert.equal(report.complete_public_form_claim,false);
+  assert.equal(report.source_revision_comparison,'expected_release_not_supplied');
+  assert.equal(report.stage_gates.public_release,'expected_release_not_supplied');
+  assert.equal(report.overall_state,'HOLD');
+});
+
+test('release drift fails even if checkout forms, transport and deployment claim all pass',async()=>{
+  const canary=await runCanary({fetchImpl:offlineGetFixture().fetchImpl});
+  const report=interpretCommercialCanary(canary,{expectedReleaseSha:'b'.repeat(40)});
+  assert.equal(report.source_revision_comparison,'source_revision_mismatch');
+  assert.equal(report.complete_public_form_claim,false);
+  assert.ok(report.next_actions.includes('reconcile_expected_and_observed_fabric_source_without_redeploying'));
+  assert.equal(report.stage_gates.settlement,'not_verified');
+});
+
+test('tampered or stale public canary cannot be counted as current production form',async()=>{
+  const canary=await runCanary({fetchImpl:offlineGetFixture().fetchImpl});
+  canary.checks[1].form=false;
+  const tampered=interpretCommercialCanary(canary,{expectedReleaseSha:'a'.repeat(40)});
+  assert.equal(tampered.local_receipt_sha256_consistent,false);
+  assert.equal(tampered.complete_public_form_claim,false);
+  const original=await runCanary({fetchImpl:offlineGetFixture().fetchImpl});
+  const stale=interpretCommercialCanary(original,{
+    expectedReleaseSha:'a'.repeat(40),
+    now:new Date(Date.parse(original.observed_at)+16*60*1000)
+  });
+  assert.equal(stale.public_get_receipt_fresh,false);
+  assert.equal(stale.complete_public_form_claim,false);
+});
+
+test('malformed owner release pin is rejected, not inferred from public health',async()=>{
+  const canary=await runCanary({fetchImpl:offlineGetFixture().fetchImpl});
+  assert.throws(()=>interpretCommercialCanary(canary,{expectedReleaseSha:'latest'}),/expected_release_sha_invalid/);
+});
 test('CLI only reads private absolute receipt file and prints sanitized summary',async(t)=>{
   const fixture=offlineGetFixture({ready:false});
   const receipt=await runCanary({fetchImpl:fixture.fetchImpl});
@@ -98,6 +140,13 @@ test('CLI only reads private absolute receipt file and prints sanitized summary'
   const ok=run(file);
   assert.equal(ok.status,0,ok.stderr);
   assert.equal(JSON.parse(ok.stdout).overall_state,'HOLD');
+  assert.equal(JSON.parse(ok.stdout).source_revision_comparison,'expected_release_not_supplied');
+  const withPin=spawnSync(process.execPath,[
+    new URL('./checkout-fabric-release-triage.mjs',import.meta.url).pathname,
+    file,'--expected-release-sha','a'.repeat(40)
+  ],{encoding:'utf8',timeout:10000});
+  assert.equal(withPin.status,0,withPin.stderr);
+  assert.equal(JSON.parse(withPin.stdout).source_revision_comparison,'source_sha_matches_declared_expectation');
   fs.chmodSync(file,0o644);
   const denied=run(file);
   assert.equal(denied.status,2);
