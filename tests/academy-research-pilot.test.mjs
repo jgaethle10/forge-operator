@@ -10,7 +10,7 @@ const session={ok:true,mode:"passport",scope:RESEARCH_SCOPE,subject:"fixture:par
 const request={question:"What evidence would support this hypothesis?",consent:true};
 const permit=async({subject,grant_id,scope})=>({approved:true,subject,grant_id,scope,isolated_data:true,local_only:true,compute_reserved:true,reservation_id:"fixture:reservation",finish:async x=>x.state==="analysis_draft"});
 const config={admit:permit,bridgeUrl:"http://127.0.0.1:4321",bridgeToken:"fixture",receiptDir:root,repoRoot:"fixture"};
-function output(provider="ollama"){return {state:"executed",execution_performed:true,external_side_effects_authorized:false,output:{provider,summary:"Hypothesis; evidence needed.",receipt_path:"private-path",raven_receipt:{external_side_effects_authorized:false,receipt_hash:"sha256:"+"a".repeat(64)}}}}
+function output(provider="ollama"){return {state:"executed",execution_performed:true,external_side_effects_authorized:false,output:{provider,summary:"Hypothesis; evidence needed.",receipt_path:"private-path",raven_receipt:{review_profile:"academy_research_v1",external_side_effects_authorized:false,receipt_hash:"sha256:"+"a".repeat(64)}}}}
 test("scope and consent are mandatory; no provider override",async()=>{
  let calls=0;const pilot=createAcademyResearchPilot({...config,execute:async()=>{calls++;return output()}});
  assert.equal((await pilot({session:{...session,scope:"home.raven.execute"},request})).reason,"participant_scope_required");
@@ -28,7 +28,7 @@ test("unconfigured, remote bridge and mismatched admission fail closed",async()=
  assert.equal(calls,0);
 });
 test("approved research reaches existing executor with fixed lane and bounded projection",async()=>{
- const pilot=createAcademyResearchPilot({...config,execute:async x=>{assert.equal(x.lane,"research");assert.equal(x.localOnly,true);assert.equal(x.bridgeUrl,"http://127.0.0.1:4321");assert.ok(x.message.includes(request.question));return output()}});
+ const pilot=createAcademyResearchPilot({...config,execute:async x=>{assert.equal(x.lane,"research");assert.equal(x.localOnly,true);assert.equal(x.reviewProfile,"academy_research_v1");assert.equal(x.bridgeUrl,"http://127.0.0.1:4321");assert.ok(x.message.includes(request.question));return output()}});
  const result=await pilot({session,request});
  assert.equal(result.ok,true);
  assert.equal(result.state,"analysis_draft");

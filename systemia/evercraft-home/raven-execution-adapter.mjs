@@ -52,6 +52,7 @@ export function createRavenReadOnlyTeamAdapter({
   bridgeToken = "",
   receiptDir = "",
   localOnly = false,
+  reviewProfile,
   fetchImpl = globalThis.fetch,
   now = () => new Date(),
 } = {}) {
@@ -59,6 +60,7 @@ export function createRavenReadOnlyTeamAdapter({
   const token = clean(bridgeToken);
   if (localOnly !== false && localOnly !== true) throw new Error("local_only_invalid");
   if (localOnly && normalizedUrl !== "http://127.0.0.1:4321") throw new Error("local_raven_bridge_required");
+  if(reviewProfile!==undefined&&(reviewProfile!=="academy_research_v1"||!localOnly))throw Error("research_profile_requires_local_route");
 
   return {
     capability_key: "raven.nexus.readonly-team-review.v1",
@@ -95,6 +97,7 @@ export function createRavenReadOnlyTeamAdapter({
         };
       }
 
+      if(reviewProfile&&workType!=="research")throw Error("research_profile_requires_research_work");
       const missionKey = clean(work?.mission_key || goal?.mission_key || goal?.goal_key);
       const workKey = clean(work?.work_key);
       const requestId = `raven-${shortHash(JSON.stringify({
@@ -115,6 +118,7 @@ export function createRavenReadOnlyTeamAdapter({
         title: clean(work?.title),
         assigned_agents: safeArray(work?.assigned_agents),
         requested_team: "commissioned",
+        ...(reviewProfile?{review_profile:reviewProfile}:{}),
         response_contract: {
           verdict_required: true,
           disagreements_required: true,
@@ -143,6 +147,7 @@ export function createRavenReadOnlyTeamAdapter({
           const h = await fetchImpl(normalizedUrl + "/health", { redirect: "error", signal: AbortSignal.timeout(3000) });
           const b = await h.json();
           if (!h.ok || b?.ok !== true || b.service !== "raven-nexus-private" || b.loopback_only !== true || b.local_only_constraint_supported !== true) throw new Error("local_raven_constraint_unverified");
+          if(reviewProfile&&b.academy_research_profile_supported!==true)throw Error("research_profile_unverified");
         }
         response = await fetchImpl(`${normalizedUrl}/v1/team-review`, {
           redirect: "error",
@@ -189,6 +194,7 @@ export function createRavenReadOnlyTeamAdapter({
         };
       }
 
+      if(reviewProfile&&body?.raven_receipt?.review_profile!==reviewProfile)return {result:"blocked",blocker:"Research profile receipt mismatch",evidence_refs:[]};
       if (!summary && results.length === 0) {
         return {
           result: "blocked",
@@ -245,6 +251,7 @@ export async function executeSystemiaRavenPlan({
   bridgeToken = "",
   receiptDir = "",
   localOnly = false,
+  reviewProfile,
   fetchImpl = globalThis.fetch,
   now = () => new Date(),
 } = {}) {
@@ -291,6 +298,7 @@ export async function executeSystemiaRavenPlan({
       bridgeToken,
       receiptDir,
       localOnly,
+      reviewProfile,
       fetchImpl,
       now,
     }),

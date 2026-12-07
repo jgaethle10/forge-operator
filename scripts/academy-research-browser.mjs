@@ -25,7 +25,7 @@ const token="synthetic-raven-control-token-for-ci-only-0123456789",gatewayToken=
 const password="synthetic participant password only";
 const question="What evidence could distinguish two competing hypotheses?";
 const output="Synthetic analysis: compare predictions and record uncertainty. <img src=x onerror=alert(1)>";
-let providerCalls=0,allocationApproved=false;
+let providerCalls=0,allocationApproved=false;const roles=new Set();
 try{
  const dirs=Object.fromEntries(["identity","passport","gate","meter","receipts","slot","raven"].map(k=>{const d=path.join(root,k);fs.mkdirSync(d,{mode:0o700});return [k,d]}));
  const identity=new EvercraftIdentity({stateDir:dirs.identity});
@@ -39,7 +39,7 @@ try{
  const gw=await startRavenInferenceGateway({host:"127.0.0.1",port:4322,controlToken:gatewayToken,provider:"ollama",model:"synthetic-ci-model",fetchImpl:async(url,opts)=>{
   assert.equal(url,"http://127.0.0.1:11434/api/generate");assert.equal(opts.redirect,"error");
   const b=JSON.parse(opts.body);assert.equal(b.model,"synthetic-ci-model");assert.equal(b.stream,false);
-  assert.ok(b.prompt.includes(question));providerCalls++;
+  assert.ok(b.prompt.includes(question));providerCalls++;if(b.prompt.includes("LOCAL RESEARCH SYNTHESIS"))roles.add("synthesis");else{const role=b.prompt.match(/ROLE: ([^\n]+)/)?.[1];assert.ok(role);roles.add(role)}
   return {ok:true,json:async()=>({response:output,done:true,done_reason:"stop",model:"synthetic-ci-model"})};
  }});closes.push(()=>gw.close());
  const raven=await startRavenPrivateRuntime({host:"127.0.0.1",port:4321,stateDir:dirs.raven,controlToken:token,teamReviewExecutor:createRavenTeamReviewExecutor({inferenceAdapter:createHttpInferenceAdapter({origin:gw.url,token:gatewayToken})})});closes.push(()=>raven.close());
@@ -106,7 +106,7 @@ try{
    results.push({viewport:name,passed:true,provider_calls:7,synthetic_model:true,synthetic_allocation:true,external_requests:0});
   }finally{await browser.close()}
  }
- assert.equal(providerCalls,21);
+ assert.equal(providerCalls,21);assert.equal(roles.size,7);
  assert.equal(gate.meter.getEntitlementState(access.entitlement_id).available,0);
  assert.equal(fs.readdirSync(path.join(dirs.slot,"history")).length,3);
  assert.equal(fs.existsSync(path.join(dirs.slot,"active")),false);

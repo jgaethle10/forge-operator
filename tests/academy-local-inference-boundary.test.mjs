@@ -34,3 +34,16 @@ test("legacy bridge receives health request only",async()=>{
  assert.equal(result.result,"blocked");assert.match(result.blocker,/local_raven_constraint_unverified/);assert.equal(calls,1);
  assert.throws(()=>createRavenReadOnlyTeamAdapter({bridgeUrl:"https://example.org",localOnly:true}),/local_raven_bridge_required/);
 });
+
+test("research profile uses six evidence-oriented roles and requires all local reviews",async()=>{
+ const calls=[];let failRole=false;
+ const execute=createRavenTeamReviewExecutor({inferenceAdapter:{local_only_constraint_supported:true,async infer(x){calls.push(x);if(failRole&&x.role==="methods")throw Error("fixture fail");return {text:"Synthetic evidence gap",provider:"ollama"}}}});
+ const req={schema:"evercraft.nexus.team-review.request.v1",request_id:"fixture",mission_key:"fixture",work_key:"fixture",work_type:"research",objective:"Synthetic question",requested_team:"commissioned",review_profile:"academy_research_v1",constraints:Object.fromEntries(["internal_analysis_only","read_only","no_external_messages","no_publication","no_deployment","no_purchase","no_payment","no_account_changes","no_credential_return","local_only"].map(k=>[k,true]))};
+ const good=await execute(req);
+ assert.equal(good.status,"completed");assert.equal(good.raven_receipt.review_profile,"academy_research_v1");
+ assert.deepEqual(calls.map(x=>x.role),["question","hypotheses","methods","evidence","uncertainty","challenger","synthesis"]);
+ assert.ok(calls.every(x=>x.local_only===true));assert.match(calls[6].prompt,/No external evidence search/);
+ failRole=true;calls.length=0;assert.equal((await execute(req)).status,"blocked");assert.equal(calls.length,6);
+ await assert.rejects(execute({...req,constraints:{...req.constraints,local_only:false}}),/profile_invalid/);
+ await assert.rejects(execute({...req,review_profile:"arbitrary"}),/profile_invalid/);
+});
