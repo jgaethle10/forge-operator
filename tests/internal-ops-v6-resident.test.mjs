@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {fileURLToPath} from 'node:url';
+import {planOwnedCompanyHeartbeat} from '../systemia/compute/kaidance-company-resident-admission.mjs';
+import {runCompanyHeartbeat} from '../systemia/organism/kaidance-company-heartbeat-runner.mjs';
+const root=fileURLToPath(new URL('../',import.meta.url));
+test('V6 company admission is unchanged by default; Internal Ops uses only existing clock and private path',()=>{
+ const workspaceRoot=path.join(os.tmpdir(),'internal-ops-v6-admission');
+ const baseline=planOwnedCompanyHeartbeat({enabled:true,workspaceRoot});
+ assert.deepEqual(Object.keys(baseline.service_env),['SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR']);
+ assert.throws(()=>planOwnedCompanyHeartbeat({enabled:false,internalOpsEnabled:true,workspaceRoot}));
+ const enabled=planOwnedCompanyHeartbeat({enabled:true,internalOpsEnabled:true,workspaceRoot});
+ assert.equal(enabled.out_dir,baseline.out_dir);
+ assert.deepEqual(enabled.mission_sources,baseline.mission_sources);
+ assert.equal(enabled.new_scheduler_created,false);
+ assert.equal(enabled.service_added,false);
+ assert.equal(enabled.service_env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED,'true');
+ assert.equal(enabled.service_env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_LOCAL_AI,'false');
+ assert.equal(enabled.service_env.SYSTEMIA_INTERNAL_OPS_ON_DEMAND_MODEL,'false');
+});
+test('V6 runner records private simulator memory on consecutive existing ticks with inference held',()=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'internal-ops-v6-'));
+ try{
+  const now=new Date('2026-12-04T07:00:00Z');
+  const disabledOut=path.join(tmp,'disabled','kaidance-company-heartbeat');
+  const disabled=runCompanyHeartbeat({root,outDir:disabledOut,now});
+  assert.equal(disabled.report.internal_ops.state,'not_admitted');
+  assert.equal(fs.existsSync(path.join(disabledOut,'internal-ops')),false);
+  const outDir=path.join(tmp,'enabled','kaidance-company-heartbeat');
+  const args={root,outDir,now,internalOpsEnabled:true};
+  const first=runCompanyHeartbeat(args);
+  const one=first.report.internal_ops;
+  assert.equal(one.state,'reconciled');
+  assert.equal(one.simulator_status,'passed');
+  assert.equal(one.ai_status,'not_admitted');
+  assert.equal(one.memory_records,1);
+  assert.equal(runCompanyHeartbeat(args).duplicate,true);
+  const second=runCompanyHeartbeat({...args,now:new Date(+now+300000)});
+  assert.equal(second.report.internal_ops.memory_records,2);
+  assert.equal(second.report.internal_ops.simulator_proof_this_tick,false);
+  const file=path.join(outDir,'internal-ops','memory.json');
+  assert.equal(fs.statSync(file).mode&0o777,0o600);
+  const m=JSON.parse(fs.readFileSync(file,'utf8'));
+  assert.equal(m.history.length,2);
+  assert.ok(m.history.every(h=>h.ai_attempted===false));
+  assert.equal(second.report.internal_ops.execution_authorized,false);
+ }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});
