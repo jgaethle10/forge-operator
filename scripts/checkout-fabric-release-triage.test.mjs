@@ -7,7 +7,7 @@ import {spawnSync} from 'node:child_process';
 import {runCanary} from './checkout-fabric-live-canary.mjs';
 import {interpretCommercialCanary,SELL_NOW_OFFERS} from './checkout-fabric-release-triage.mjs';
 
-function offlineGetFixture({ready=true,missing=null,omitted=null,receipt=true}={}){
+function offlineGetFixture({ready=true,missing=null,omitted=null,receipt=true,hostedAudit=false}={}){
   const calls=[];
   const fetchImpl=async(url,opts)=>{
     calls.push({url,method:opts.method});
@@ -25,7 +25,10 @@ function offlineGetFixture({ready=true,missing=null,omitted=null,receipt=true}={
     const price=SELL_NOW_OFFERS.find(x=>x.slug===slug)?.price||'$0';
     const form=ready?'<form action="/api/offers/'+slug+'/checkout"><input name="customer_ref" type="email"><button>Continue to checkout</button>'+price+'</form>':
       '<p>Online checkout is temporarily unavailable</p>'+price;
-    return new Response(slug===omitted?'<p>missing fields</p>'+price:form,{status:200});
+    const hosted=slug==='website-audit'&&hostedAudit?
+      '<a href="https://buy.stripe.com/bJe28kfD885M9SP49n0Jq07">Start my $49 audit</a>'+price:
+      form;
+    return new Response(slug===omitted?'<p>missing fields</p>'+price:hosted,{status:200});
   };
   return {fetchImpl,calls};
 }
@@ -63,6 +66,20 @@ test('unconfigured commerce transport marks all offers held without fake paid cl
   assert.ok(report.next_actions.includes('review_owned_purchase_intent_and_payment_ops_transport_binding_without_exposing_credentials'));
   assert.ok(report.source_canary_failures.includes('checkout_transport_unconfigured'));
   assert.ok(report.offers.every(x=>x.payment_verified===false));
+});
+
+test('real Stripe-hosted website audit is not confused with a native Fabric checkout',async()=>{
+  const canary=await runCanary({fetchImpl:offlineGetFixture({ready:false,receipt:false,hostedAudit:true}).fetchImpl});
+  const readback=interpretCommercialCanary(canary,{expectedReleaseSha:'a'.repeat(40)});
+  const audit=readback.offers.find(x=>x.slug==='website-audit');
+  const part=readback.offers.find(x=>x.slug==='findmypart');
+  assert.equal(audit.state,'hosted_stripe_link_visible_requires_provider_verification');
+  assert.deepEqual(audit.missing,['independent_stripe_link_status_and_paid_to_delivery_proof']);
+  assert.equal(part.state,'assisted_contact_only');
+  assert.equal(readback.overall_state,'HOLD');
+  assert.equal(readback.complete_public_form_claim,false);
+  assert.equal(readback.stage_gates.settlement,'not_verified');
+  assert.ok(canary.failures.includes('website-audit_hosted_link_requires_independent_provider_and_fulfillment_verification'));
 });
 
 test('FindMyPart missing public GET route is P0 even with all other pages',async()=>{
