@@ -67,6 +67,8 @@ test("resident runner starts Raven loopback-only without exposing control token"
       controlTokenFile: tokenFile,
       trustedSubjectRef: "user:raven-resident-proof",
       deploymentReceiptFile: receiptFile,
+      // Use an ephemeral test port, not the existing resident listener.
+      port: "0",
       repoRoot: path.resolve("."),
     });
     const health = runtime.health();
