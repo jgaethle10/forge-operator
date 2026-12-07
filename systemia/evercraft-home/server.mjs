@@ -18,6 +18,7 @@ import { executeRavenCommand, planRavenCommand } from "./raven-command-adapter.m
 import { askIntelligence, intelligenceOptions } from "./intelligence-router.mjs";
 import { createAcademyParticipantHttp } from "./academy-participant-http.mjs";
 import { createAcademyResearchPilot } from "./academy-research-pilot.mjs";
+import { bindAcademyResearchHome } from "./academy-research-home-binding.mjs";
 import { createAcademyContributionIntake } from "./academy-contribution-intake.mjs";
 import { ProviderCredentialVault } from "./credential-vault.mjs";
 import { normalizeProviderCredentialRequest } from "./provider-credentials.mjs";
@@ -155,6 +156,7 @@ export async function startEvercraftHomeServer({
   paymentsReadbackFetch = globalThis.fetch,
   academyAdmission = null,
   academyReceiptDir = "",
+  academyResearchConfig = null,
   academyContributionIntake = null,
   academyContributionConfig = null,
 } = {}) {
@@ -450,6 +452,16 @@ export async function startEvercraftHomeServer({
         }catch{return false}
       }
     });
+  }
+  if (academyResearchConfig !== null) {
+    if (academyAdmission !== null || academyReceiptDir || authMode !== "passport" || !cookieSecure ||
+        !identity || ravenWorkBridgeUrl !== "http://127.0.0.1:4321" || !ravenWorkBridgeToken)
+      throw Error("academy_research_private_configuration_required");
+    const binding = bindAcademyResearchHome({identity, passportStateDir, repoRoot,
+      config: academyResearchConfig, ownerSubjectRef, ravenReceiptDir,
+      contributionStateDirs: academyContributionConfig ? [academyContributionConfig.contextStateDir, academyContributionConfig.intakeStateDir] : []});
+    academyAdmission = binding.admit;
+    academyReceiptDir = binding.receiptDir;
   }
   // Disabled unless the existing Systemia supervisor supplies an admission callback and dedicated private receipt directory.
   const academy = createAcademyParticipantHttp({
