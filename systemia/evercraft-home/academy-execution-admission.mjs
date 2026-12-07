@@ -10,10 +10,10 @@ const validHash=x=>typeof x==="string"&&/^sha256:[0-9a-f]{64}$/.test(x);
 const held=()=>({approved:false});
 export function createAcademyExecutionAdmission({gate,assertSessionActive,reserveLocal}={}){
  if(!(gate instanceof EvercraftExecutionGate)||typeof assertSessionActive!=="function"||typeof reserveLocal!=="function")throw Error("owned_gate_and_capacity_required");
- return async function admit({subject,grant_id,scope,question,session_id,expires_at}={}){
-  if(scope!==RESEARCH_SCOPE||typeof subject!=="string"||!subject||typeof grant_id!=="string"||!grant_id||typeof question!=="string"||question.trim().length<10||question.length>2000||typeof session_id!=="string"||!session_id||!(Date.parse(expires_at)>Date.now()))return held();
+ return async function admit({subject,grant_id,scope,question,session_id,issued_at,expires_at}={}){
+  if(scope!==RESEARCH_SCOPE||typeof subject!=="string"||!subject||typeof grant_id!=="string"||!grant_id||typeof question!=="string"||question.trim().length<10||question.length>2000||typeof session_id!=="string"||!session_id||typeof issued_at!=="string"||!Number.isFinite(Date.parse(issued_at))||Date.parse(issued_at)>Date.now()||!(Date.parse(expires_at)>Date.now())||Date.parse(issued_at)>=Date.parse(expires_at))return held();
   const authorization=()=>gate.passport.authorize({subject_ref:subject,product:"evercraft-home",scope:RESEARCH_SCOPE});
-  const active=async()=>{const a=authorization();return a.decision==="allow"&&a.grant_id===grant_id&&Date.parse(expires_at)>Date.now()&&await assertSessionActive({subject,session_id,expires_at})===true};
+  const active=async()=>{try{const a=authorization();return a.decision==="allow"&&a.grant_id===grant_id&&Date.parse(expires_at)>Date.now()&&await assertSessionActive({subject,session_id,issued_at,expires_at})===true}catch{return false}};
   if(!await active())return held();
   const id="academy:"+randomUUID();
   const fingerprint=requestFingerprint({request:{scope,subject,grant_id,question,request_id:id}});
