@@ -68,6 +68,23 @@ test('external canary passes 13 public-read-only acceptance checks with no side 
   assert.equal(result.passed,true,JSON.stringify(result,null,2));
   assert.equal(result.passed_count,13);
   assert.equal(result.total_checks,13);
+  assert.deepEqual(result.tests.map(row=>row.name),[
+    'MCP initialization',
+    'Catalog contains the public product graph',
+    'Everyday winter home maintenance',
+    'Rewards for a neighbor',
+    'Rewards for a merchant',
+    'Contractor Cloud quote',
+    'New-parent household help',
+    'Earn using printing capacity',
+    'Free everyday utility',
+    'ForensiScope retained specialist',
+    'EarthWorks retained specialist',
+    'Read-only connection: product:evercraft-partners',
+    'Read-only connection: product:evercraft-rewards',
+  ]);
+  assert.equal(calls.length,13);
+  assert.equal(calls.some(call=>/havenly/i.test(JSON.stringify(call.body))),false);
   assert.equal(result.state,'verified_public_discovery');
   assert.equal(result.deployment_performed,false);
   assert.equal(result.customer_data_sent,false);
