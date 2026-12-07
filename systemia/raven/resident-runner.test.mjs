@@ -67,6 +67,9 @@ test("resident runner starts Raven loopback-only without exposing control token"
       controlTokenFile: tokenFile,
       trustedSubjectRef: "user:raven-resident-proof",
       deploymentReceiptFile: receiptFile,
+      // String "0" reaches the existing runner's numeric conversion as port 0;
+      // the OS chooses a free port instead of colliding with the live resident.
+      port: "0",
       repoRoot: path.resolve("."),
     });
     const health = runtime.health();
