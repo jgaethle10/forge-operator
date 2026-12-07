@@ -39,7 +39,7 @@ export function createAcademyParticipantHttp({identity,passport,signingKeys,iden
   const selected=scope||scopes[0];
   if(!scopes.includes(selected))throw Error("participant_scope_required");
   const grant=grantFor(session,selected);
-  return {ok:true,mode:"passport",scope:selected,scopes,subject:session.subject_ref,grant_id:grant.grant_id,session_id:session.session_id,expires_at:session.expires_at};
+  return {ok:true,mode:"passport",scope:selected,scopes,subject:session.subject_ref,grant_id:grant.grant_id,session_id:session.session_id,issued_at:session.issued_at,expires_at:session.expires_at};
  }
  function sessionResponse(res,body,setCookie){
   res.writeHead(200,{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","x-frame-options":"DENY","referrer-policy":"no-referrer","set-cookie":setCookie});
