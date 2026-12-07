@@ -1,6 +1,7 @@
 // Owner-private, read-only continuity reconciliation. No new mission authority.
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import {randomBytes} from 'node:crypto';
 import {inspectMissionContinuity} from './mission-continuity-readonly.mjs';
 
@@ -31,12 +32,14 @@ export function matchGoalReceipt(m,state,now=new Date()){
     return 'completed_work_receipt_not_matched';
   return 'completed_work_checkpoint_matched';
 }
-export function reconcileResearchExport(value,now=new Date(),readGoal=null){
+export function reconcileResearchExport(value,now=new Date(),readGoal=null,{allowPartial=false}={}){
   const clock=+new Date(now), age=clock-Date.parse(value?.exported_at);
   if(!Number.isFinite(clock)||!Number.isFinite(age)||age<0||age>900000)
     return hold('stale_or_missing_export');
-  if(value.schema!=='evercraft.systemia.rd-continuity-export.v1'||
-    value.scope!=='all_rd' || value.coverage_complete!==true ||
+  const partial=allowPartial===true&&value?.scope==='recovered_rd'&&value.coverage_complete===false;
+  const complete=value?.scope==='all_rd'&&value.coverage_complete===true;
+  if(value?.schema!=='evercraft.systemia.rd-continuity-export.v1'||
+    (!complete&&!partial) ||
     !Array.isArray(value.missions)||value.missions.length>2000||
     !Array.isArray(value.priority_mission_ids)||!value.priority_mission_ids.length||
     value.priority_mission_ids.length>200||!value.priority_mission_ids.every(str))
@@ -67,14 +70,14 @@ export function reconcileResearchExport(value,now=new Date(),readGoal=null){
     }
     rows.push({...row,goal_readback:goalReadback,priority:priority.has(m.mission_id)});
   }
-  if(!rows.length)return hold('no_admitted_rows_unverified');
+  if(!rows.length&&!partial)return hold('no_admitted_rows_unverified');
   const priorityMissing=[...priority].filter(id=>!value.missions.some(m=>m.mission_id===id&&m.admission_state==='admitted')).length;
   rows.sort((a,b)=>Number(b.priority)-Number(a.priority)||a.mission_ref.localeCompare(b.mission_ref));
   const attention=rows.filter(r=>r.problems.length).length;
-  return {...base,status:attention||priorityMissing?'review_required':'reported_receipts_reconciled',
-    coverage_verified:false,source_authority:'owner_export_reported_not_independently_verified',
+  return {...base,status:partial?'partial_coverage_review_required':attention||priorityMissing?'review_required':'reported_receipts_reconciled',
+    coverage_reported_complete:complete,coverage_verified:false,source_authority:'owner_export_reported_not_independently_verified',
     observed_at:new Date(now).toISOString(),exported_at:value.exported_at,
-    counts:{reported_rows:value.missions.length,reported_admitted:rows.length,
+    counts:{reported_rows:value.missions.length,reported_admitted:rows.length,reported_nonadmitted:value.missions.length-rows.length,
       attention,priority_missing:priorityMissing,
       goal_checkpoints_matched:rows.filter(r=>r.goal_readback==='completed_work_checkpoint_matched').length},
     missions:rows};
@@ -91,40 +94,94 @@ function readBounded(p){
   const fd=fs.openSync(p,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
   try{
     const s=fs.fstatSync(fd);
-    if(!s.isFile()||s.uid!==process.getuid()||(s.mode&0o077)||s.size>2_000_000)
+    if(!s.isFile()||s.uid!==process.getuid()||(s.mode&0o077)||s.nlink!==1||s.size>2_000_000)
       throw Error('private_export_invalid');
     const b=Buffer.alloc(s.size+1);const n=fs.readSync(fd,b,0,b.length,0);
     if(n!==s.size)throw Error('private_export_changed');
     return JSON.parse(b.subarray(0,n).toString('utf8'));
   }finally{fs.closeSync(fd);}
 }
-export function runPrivateResearchContinuity({enabled=false,root,outDir,now=new Date()}={}){
-  if(!enabled)return {status:'not_configured'};
+// Explicit owner-local paths only. A shared supervisor workspace can be 0750;
+ // neither its permissions nor the original goal custody need to change.
+const within=(base,p)=>p===base||p.startsWith(base+path.sep);
+const components=(rel)=>{
+  if(!str(rel))throw Error('relative_path_required');
+  const parts=rel.split('/');
+  if(parts.length>20||parts.some(p=>!(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,100}$/).test(p)))
+    throw Error('relative_path_invalid');
+  return parts;
+};
+function ownerRoot(base,rel,repo){
+  const parts=components(rel);
+  let current=base;
+  for(const part of parts){
+    current=path.join(current,part);
+    const s=fs.lstatSync(current);
+    if(!s.isDirectory()||s.isSymbolicLink()||s.uid!==process.getuid()||(s.mode&0o022))
+      throw Error('unsafe_authority_ancestor');
+  }
+  privateStat(current,true);
+  if(fs.realpathSync(current)!==current||within(repo,current)||within(current,repo))
+    throw Error('private_root_invalid');
+  return current;
+}
+function goalReader(goalRoot,dir,binding,explicit){
+  if(!str(binding?.goal_key)||!str(binding?.work_key)||!str(binding?.state_relpath))
+    throw Error('goal_binding_invalid');
+  const parts=components(binding.state_relpath);
+  if((!explicit&&parts.length<2)||parts.length>12||!parts.at(-1).endsWith('.json'))
+    throw Error('goal_path_invalid');
+  let current=goalRoot;
+  for(const part of parts.slice(0,-1)){
+    current=path.join(current,part);privateStat(current,true);
+  }
+  const file=path.join(current,parts.at(-1));
+  if(within(dir,file)||fs.realpathSync(file)!==file)throw Error('goal_path_invalid');
+  return readBounded(file);
+}
+export function runPrivateResearchContinuity({enabled=false,root,outDir,now=new Date(),
+  stateRoot=path.join(os.homedir(),'.local','state','evercraft')}={}){
   try{
-    const repo=fs.realpathSync(root), parent=fs.realpathSync(path.dirname(path.resolve(outDir)));
-    const dir=path.join(parent,'kaidance-rd-continuity');
-    if(dir===path.resolve(outDir)||dir===repo||dir.startsWith(repo+path.sep))
-      return {status:'held'};
-    privateStat(parent,true);
-    privateStat(dir,true);
-    if(fs.realpathSync(dir)!==dir)return {status:'held'};
+    const marker=path.join(path.resolve(outDir),'rd-continuity-binding.json');
+    let markerPresent=false;
+    try{fs.lstatSync(marker);markerPresent=true}
+    catch(e){if(e.code!=='ENOENT')throw e}
+    if(!enabled&&!markerPresent)return {status:'not_configured'};
+    const repo=fs.realpathSync(root);
+    let dir,goalRoot,explicit=false;
+    if(markerPresent){
+      // Owner-only marker is an observation opt-in, not an execution grant.
+      const out=path.resolve(outDir);
+      privateStat(out,true);
+      if(fs.realpathSync(out)!==out||within(repo,out))throw Error('company_path_invalid');
+      const base=path.resolve(stateRoot);
+      const s=fs.lstatSync(base);
+      if(!s.isDirectory()||s.isSymbolicLink()||s.uid!==process.getuid()||
+         (s.mode&0o022)||fs.realpathSync(base)!==base||!within(base,out))
+        throw Error('owner_state_root_invalid');
+      // Check every component up to the marker's private directory. Group read
+      // and traverse on the shared workspace are OK; group writes are not.
+      if(ownerRoot(base,path.relative(base,out),repo)!==out)throw Error('company_path_invalid');
+      const binding=readBounded(marker);
+      if(binding?.schema!=='evercraft.owner.rd-continuity-binding.v1'||binding.observation_only!==true||
+         Object.keys(binding).sort().join(',')!=='export_dir,goal_root,observation_only,schema')
+        throw Error('binding_invalid');
+      dir=ownerRoot(base,binding.export_dir,repo);
+      goalRoot=ownerRoot(base,binding.goal_root,repo);
+      if(within(out,dir)||within(dir,out)||within(out,goalRoot)||within(goalRoot,out))
+        throw Error('binding_overlaps_company');
+      explicit=true;
+    }else{
+      const parent=fs.realpathSync(path.dirname(path.resolve(outDir)));
+      dir=path.join(parent,'kaidance-rd-continuity');
+      if(dir===path.resolve(outDir)||within(repo,dir))return {status:'held'};
+      privateStat(parent,true);privateStat(dir,true);
+      if(fs.realpathSync(dir)!==dir)return {status:'held'};
+      goalRoot=parent;
+    }
     let result;
-    try{result=reconcileResearchExport(readBounded(path.join(dir,'mission-export.json')),now,binding=>{
-      // Explicit owner crosswalk only; never crawl a private filesystem.
-      if(!str(binding?.goal_key)||!str(binding?.work_key)||!str(binding?.state_relpath))
-        throw Error('goal_binding_invalid');
-      const parts=binding.state_relpath.split('/');
-      if(parts.length<2||parts.length>12||parts.some(part=>!(/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,100}$/).test(part))||
-         !parts.at(-1).endsWith('.json')||parts[0]==='kaidance-rd-continuity')
-        throw Error('goal_path_invalid');
-      let current=parent;
-      for(const component of parts.slice(0,-1)){
-        current=path.join(current,component);privateStat(current,true);
-      }
-      const file=path.join(current,parts.at(-1));
-      if(fs.realpathSync(file)!==file)throw Error('goal_path_invalid');
-      return readBounded(file);
-    })}
+    try{result=reconcileResearchExport(readBounded(path.join(dir,'mission-export.json')),now,
+      binding=>goalReader(goalRoot,dir,binding,explicit),{allowPartial:explicit})}
     catch{result=hold('export_unavailable_or_invalid')}
     const file=path.join(dir,'latest.json');
     if(fs.existsSync(file))privateStat(file,false);
@@ -132,7 +189,7 @@ export function runPrivateResearchContinuity({enabled=false,root,outDir,now=new 
     try{fs.writeFileSync(temp,JSON.stringify(result,null,2)+'\n',{flag:'wx',mode:0o600});
       fs.renameSync(temp,file);}
     finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}
-    // No counts, identifiers, receipt refs, reasons or file paths escape private state.
-    return {status:result.missions?'private_reconciled':'held'};
+    // Only coarse disposition, never identifiers, receipt refs or paths.
+    return {status:result.missions?(result.coverage_reported_complete?'private_reconciled':'private_partial_review'):'held'};
   }catch{return {status:'held'}}
 }
