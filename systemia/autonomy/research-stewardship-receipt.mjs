@@ -14,9 +14,11 @@ export function stewardshipReceiptBytes(mission, decision, receipt) {
   if (![mission.compute_budget,mission.compute_used,mission.compute_requested,decision.issued_at,decision.expires_at].every(integer)) throw Error('invalid_integer');
   return Buffer.from(JSON.stringify(['evercraft.eshs.receipt.v1',missionKeys.map(k=>mission[k]),decisionKeys.map(k=>decision[k]),receipt.key_id,receipt.nonce,receipt.reservation_ref]),'utf8');
 }
-export function verifyStewardshipReceipt({mission,decision,receipt}, trusted) {
+export function verifyStewardshipReceipt(input, trusted) {
   const hold = reason => Object.freeze({status:'hold',reason,execution_authorized:false});
   try {
+    if (!input || typeof input !== 'object') return hold('invalid_request');
+    const {mission,decision,receipt} = input;
     const bytes = stewardshipReceiptBytes(mission,decision,receipt);
     // trusted must come from the authenticated existing authority, never the requester.
     if (!trusted || !integer(trusted.now) || !integer(trusted.observed_at) || trusted.observed_at > trusted.now || trusted.now-trusted.observed_at > 300000) return hold('trust_state_stale');
