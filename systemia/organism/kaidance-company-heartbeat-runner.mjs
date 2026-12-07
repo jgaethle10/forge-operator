@@ -21,6 +21,7 @@ import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
 import {runNextgenHandoff} from './kaidance-nextgen-handoff.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
+import {runInternalOpsContinuity} from '../internal-ops/decision-lab/continuity.mjs';
 import {inspectHackathonIntake} from './kaidance-hackathon-intake.mjs';
 import {inspectFindMyPartDemand,findMyPartRevenueReviewCandidate} from './kaidance-findmypart-demand-evidence.mjs';
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
@@ -405,7 +406,7 @@ export function runCompanyHeartbeat({
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
  spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,
- worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,
+ worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,internalOpsEnabled=false,
  revenuePulseEnabled=false,buyerDiscoveryDirectory=''
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
@@ -508,7 +509,10 @@ export function runCompanyHeartbeat({
    external_work_performed:false,source_regions:['United Kingdom','United States'],
    any_buyer_contact:false,any_sponsor_commitment:false};
  const commercial=runRevenuePulse({enabled:revenuePulseEnabled,directory:buyerDiscoveryDirectory,root:repo,now});
+ // Resident simulator/memory only; preserve commercial demand priority and all existing lanes.
+ const internalOps=runInternalOpsContinuity({enabled:internalOpsEnabled,allowAI:false,root:repo,outDir:out,now,spawn});
  const report={...planned.report,proof,commercial_demand:commercial.summary,event_discovery:eventDiscovery,infrastructure_watch:aiw,
+  internal_ops:internalOps,
   research_continuity:researchContinuity,gems_research:gemsResearch,
   hackathon_opportunities:{...hackathons,candidates:undefined},
   findmypart_p0:findmypart,earth_pulse:earthPulse,
@@ -644,6 +648,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
+    internalOpsEnabled:process.env.GITHUB_ACTIONS!=='true'&&process.env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED==='true',
     revenuePulseEnabled:process.env.SYSTEMIA_KAIDANCE_REVENUE_PULSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
     buyerDiscoveryDirectory:process.env.SYSTEMIA_KAIDANCE_BUYER_DISCOVERY_DIR||''});
   const handoff=runNextgenHandoff({
