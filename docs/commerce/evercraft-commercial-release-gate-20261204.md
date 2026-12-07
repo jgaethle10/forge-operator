@@ -49,8 +49,19 @@ and outputs only bounded, non-sensitive status fields:
 
 ```bash
 node scripts/checkout-fabric-release-triage.mjs \
-  /ABS/PRIVATE/PATH/checkout-health/latest.json
+  /ABS/PRIVATE/PATH/checkout-health/latest.json \
+  --expected-release-sha YOUR_INDEPENDENTLY_APPROVED_40_HEX_COMMIT
 ```
+
+The expected release SHA must be independently selected from the
+current approved Yard/Compute release receipt. Do **not** recycle a stale CI
+expected SHA or infer approval from the `/health` response.
+A missing pin yields `expected_release_not_supplied`; a mismatch yields
+`source_revision_mismatch`. Even an exact match represents agreement of an
+unauthenticated public claim with a supplied pin, **not** signed deployment
+provenance. A canary older than 15 minutes or with an inconsistent local
+digest cannot be counted as a current public form observation. The local
+digest is a tamper-detection check, **not** an authentication signature.
 
 The output always reports `overall_state=HOLD`. It will show individual
 form readiness for each of the five approved offer doors, with FindMyPart
