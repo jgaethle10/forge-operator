@@ -83,10 +83,9 @@ jobs:
             sleep 1
           done
           mkdir -p /tmp/aiw-browser-qa
-          cp research/infrastructure-watch/tests/aiw-nextgen-local-browser.cjs /tmp/aiw-browser-qa/live.cjs
-          cd /tmp/aiw-browser-qa
-          npm install --no-save --ignore-scripts --no-audit --no-fund playwright@1.57.0
-          AIW_TEST_URL=http://127.0.0.1:8896/ AIW_QA_OUT=/tmp/aiw-nextgen-qa-results node live.cjs
+          npm --prefix /tmp/aiw-browser-qa install --no-save --ignore-scripts --no-audit --no-fund playwright@1.57.0
+          test -f /tmp/aiw-browser-qa/node_modules/playwright/package.json
+          NODE_PATH=/tmp/aiw-browser-qa/node_modules AIW_TEST_URL=http://127.0.0.1:8896/ AIW_QA_OUT=/tmp/aiw-nextgen-qa-results node research/infrastructure-watch/tests/aiw-nextgen-local-browser.cjs
       - name: Preserve actual browser screenshots and error reports
         if: always()
         uses: actions/upload-artifact@v4
