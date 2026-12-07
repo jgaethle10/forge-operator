@@ -254,6 +254,8 @@ export async function startRavenPrivateRuntime({
       external_ai_required: false,
       ai_inference_enabled: typeof teamReviewExecutor === "function",
       internal_readonly_team_review_enabled: typeof teamReviewExecutor === "function",
+      local_only_constraint_supported: teamReviewExecutor?.local_only_constraint_supported === true,
+      academy_research_profile_supported: teamReviewExecutor?.academy_research_profile_supported === true,
       base44_required: false,
       command_planning_enabled: true,
       execution_authority_granted: false,
@@ -291,6 +293,8 @@ export async function startRavenPrivateRuntime({
       }
       try {
         const body = await readBody(req);
+        if (body?.constraints?.local_only === true && teamReviewExecutor.local_only_constraint_supported !== true) throw new Error("team_review_local_constraint_unavailable");
+        if(body?.review_profile!==undefined&&teamReviewExecutor.academy_research_profile_supported!==true)throw Error("team_review_profile_unavailable");
         const result = await teamReviewExecutor(body);
         const status = result?.status === "completed"
           ? 200
