@@ -2843,6 +2843,7 @@ export async function startEvercraftComputeNode({
           const workspaceRoot = path.join(stateRoot, 'workspace');
           const companyHeartbeat = planOwnedCompanyHeartbeat({
             enabled: body.input?.company_heartbeat_enabled === true,
+            internalOpsEnabled: body.input?.internal_ops_continuity_enabled === true && process.env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED === 'true',
             workspaceRoot,
           });
           const legacyOut = path.join(workspaceRoot, 'legacy-rescue-watch');
