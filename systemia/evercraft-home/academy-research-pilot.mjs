@@ -48,12 +48,12 @@ export function createAcademyResearchPilot({admit=null,bridgeUrl="",bridgeToken=
   try{isolated=isolatedReceiptDirectory(receiptDir,session.subject)}catch{await finish({state:"blocked",reason:"receipt_isolation_unavailable"});return blocked("receipt_isolation_unavailable")}
   // The opaque request nonce also separates downstream Raven mission/request
   // identities, without sending participant identifiers to the inference model.
-  try{result=await execute({message:"Isolated request reference: "+isolated.id+"\n"+message,lane:"research",bridgeUrl,bridgeToken,receiptDir:isolated.dir,localOnly:true,fetchImpl},repoRoot)}catch{await finish({state:"blocked",reason:"execution_failed"});return blocked("execution_failed")}
+  try{result=await execute({message:"Isolated request reference: "+isolated.id+"\n"+message,lane:"research",bridgeUrl,bridgeToken,receiptDir:isolated.dir,localOnly:true,reviewProfile:"academy_research_v1",fetchImpl},repoRoot)}catch{await finish({state:"blocked",reason:"execution_failed"});return blocked("execution_failed")}
   // Output is an analysis draft only. Never return internal paths, raw provider
   // response objects, team role records, other participant IDs or credentials.
   const summary=result?.output?.summary;
   const receipt=result?.output?.raven_receipt;
-  if(result?.state!=="executed"||result.execution_performed!==true||result.external_side_effects_authorized!==false||result.output?.provider!=="ollama"||typeof summary!=="string"||!summary.trim()||summary.length>50000||receipt?.external_side_effects_authorized!==false||typeof receipt.receipt_hash!=="string"||!/^sha256:[a-f0-9]{64}$/.test(receipt.receipt_hash)){await finish({state:"blocked",reason:"execution_receipt_not_verified"});return blocked("execution_receipt_not_verified")}
+  if(result?.state!=="executed"||result.execution_performed!==true||result.external_side_effects_authorized!==false||result.output?.provider!=="ollama"||typeof summary!=="string"||!summary.trim()||summary.length>50000||receipt?.external_side_effects_authorized!==false||receipt.review_profile!=="academy_research_v1"||typeof receipt.receipt_hash!=="string"||!/^sha256:[a-f0-9]{64}$/.test(receipt.receipt_hash)){await finish({state:"blocked",reason:"execution_receipt_not_verified"});return blocked("execution_receipt_not_verified")}
   const draft={ok:true,state:"analysis_draft",output:summary,receipt_ref:receipt.receipt_hash,independently_verified:false,external_actions_authorized:false,evidence_search_performed:false};
   if(await finish({state:draft.state,receipt_ref:draft.receipt_ref})!==true)return blocked("reservation_reconciliation_failed");
   return draft;

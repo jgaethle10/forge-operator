@@ -73,6 +73,7 @@ export async function executeRavenCommand({
   bridgeToken = "",
   receiptDir = "",
   localOnly = false,
+  reviewProfile,
   fetchImpl = globalThis.fetch,
   now = () => new Date(),
 } = {}, repoRoot) {
@@ -84,6 +85,7 @@ export async function executeRavenCommand({
     bridgeToken,
     receiptDir,
     localOnly,
+    reviewProfile,
     fetchImpl,
     now,
   });
