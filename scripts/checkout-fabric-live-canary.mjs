@@ -42,7 +42,24 @@ export async function runCanary({origin=ORIGIN,fetchImpl=fetch}={}){
   return receipt;
 }
 export function saveReceipt(receipt,file='artifacts/saban/checkout-health/latest.json'){
-  const output=path.resolve(file);fs.mkdirSync(path.dirname(output),{recursive:true});fs.writeFileSync(output,JSON.stringify(receipt,null,2)+'\n');return output;
+  const output=path.resolve(file);
+  const parent=path.dirname(output);
+  fs.mkdirSync(parent,{recursive:true,mode:0o700});
+  const tmp=path.join(parent,'.checkout-health-'+process.pid+'-'+crypto.randomBytes(8).toString('hex')+'.tmp');
+  // Ensure a pre-existing symlink or group-readable file is never used as a
+  // destination for private receipt bytes. Atomic rename prevents partial data.
+  let fd;
+  try{
+    fd=fs.openSync(tmp,fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_WRONLY,0o600);
+    fs.writeFileSync(fd,JSON.stringify(receipt,null,2)+'\\n');
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);fd=undefined;
+    fs.renameSync(tmp,output);
+  }finally{
+    if(fd!==undefined)fs.closeSync(fd);
+    try{fs.unlinkSync(tmp);}catch(e){if(e.code!=='ENOENT')throw e;}
+  }
+  return output;
 }
 if(process.argv[1]&&fileURLToPath(import.meta.url)===path.resolve(process.argv[1])){
   const receipt=await runCanary();saveReceipt(receipt);
