@@ -51,7 +51,7 @@ export function saveReceipt(receipt,file='artifacts/saban/checkout-health/latest
   let fd;
   try{
     fd=fs.openSync(tmp,fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_WRONLY,0o600);
-    fs.writeFileSync(fd,JSON.stringify(receipt,null,2)+'\\n');
+    fs.writeFileSync(fd,JSON.stringify(receipt,null,2)+'\n');
     fs.fsyncSync(fd);
     fs.closeSync(fd);fd=undefined;
     fs.renameSync(tmp,output);
