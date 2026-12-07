@@ -229,6 +229,15 @@
       "products": [],
       "services": [],
       "priority": 2
+    },
+    {
+      "lane_key": "lightforge",
+      "description": "Private unpublished LightForge application source and tests: read-only source receipt and release review, not code execution",
+      "mode": "observe_existing_workflows",
+      "cadence_seconds": 300,
+      "products": [],
+      "services": [],
+      "priority": 2
     }
   ]
 }

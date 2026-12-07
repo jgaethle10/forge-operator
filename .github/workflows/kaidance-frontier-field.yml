@@ -22,6 +22,9 @@ on:
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/organism/lightforge-*.mjs'
+      - 'tests/lightforge-*.test.mjs'
+      - 'registry/kaidance-lightforge-development.v1.json'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
       - 'docs/operations/medical-discovery-nextgen-v10.md'
@@ -122,6 +125,9 @@ on:
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/organism/lightforge-*.mjs'
+      - 'tests/lightforge-*.test.mjs'
+      - 'registry/kaidance-lightforge-development.v1.json'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
       - 'docs/operations/medical-discovery-nextgen-v10.md'
@@ -297,6 +303,9 @@ jobs:
 
       - name: Verify worldwide source polling, 300-second queue reuse and outreach deny-by-default
         run: node --test tests/kaidance-global-opportunity-scout.test.mjs
+
+      - name: Prove private LightForge source readback and current one-company safety gates
+        run: node --test tests/lightforge-development-intake.test.mjs tests/lightforge-private-source-readback.test.mjs tests/lightforge-current-company-integration.test.mjs
 
       - name: Validate KAIDANCE company heartbeat safety and truthful progress
         run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-owned-company-admission.test.mjs tests/kaidance-rd-continuity.test.mjs tests/kaidance-earth-pulse-source.test.mjs tests/earth-pulse-photo-observation.test.mjs tests/earth-pulse-repeat-review.test.mjs tests/earth-pulse-waterway-context.test.mjs tests/kaidance-gems-research-continuity.test.mjs
