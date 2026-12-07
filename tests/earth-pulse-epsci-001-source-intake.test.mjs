@@ -1,0 +1,12 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {validateFaults,validateCatalog} from '../systemia/earth-pulse/epsci-001-source-intake.mjs';
+const feature=(id,method,confidence='Accurate fault trace')=>({attributes:{OBJECTID:id,FAULT_DETECT_MET_DESC:method,TRACE_SOURCE_CITATION_CD:'fixture',FAULT_CONFIDENCE:confidence},geometry:{paths:[[[-120,46],[-120.1,46.1]]]}});
+const good={spatialReference:{wkid:4326},features:[feature(1,'Mapped trace'),feature(2,'Geophysical lineament'),feature(3,'Multiple data types'),feature(4,'Mapped trace','Inferred fault trace')]};
+test('separate candidate, circular and ambiguous labels',()=>assert.deepEqual(validateFaults(good).counts,{mapped_candidate:1,geophysical_excluded:1,review_required:2}));
+test('candidate is not independently verified',()=>assert.equal(validateFaults(good).independent_labels_verified,false));
+test('truncation fails closed',()=>assert.throws(()=>validateFaults({...good,exceededTransferLimit:true})));
+test('duplicate ID fails closed',()=>assert.throws(()=>validateFaults({...good,features:[feature(1,'Mapped trace'),feature(1,'Mapped trace')]})));
+test('wrong CRS fails closed',()=>assert.throws(()=>validateFaults({...good,spatialReference:{wkid:2927}})));
+test('catalog metadata is not observations',()=>assert.equal(validateCatalog({id:'5e826622e4b01d5092794b38',files:[{name:'fixture',size:20}]}).observation_bytes_acquired,false));
+test('wrong catalog fails closed',()=>assert.throws(()=>validateCatalog({id:'wrong',files:[]})));
