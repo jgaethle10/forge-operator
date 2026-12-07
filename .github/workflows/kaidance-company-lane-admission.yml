@@ -9,6 +9,9 @@ on:
       - 'systemia/organism/kaidance-company-heartbeat.mjs'
       - 'systemia/organism/kaidance-company-heartbeat-runner.mjs'
       - 'tests/kaidance-company-heartbeat.test.mjs'
+      - 'tests/internal-ops-v6-resident.test.mjs'
+      - 'systemia/internal-ops/decision-lab/**'
+      - 'systemia/compute/kaidance-company-resident-admission.mjs'
       - 'tests/kaidance-findmypart-demand-evidence.test.mjs'
       - 'systemia/organism/kaidance-findmypart-demand-evidence.mjs'
       - '.github/workflows/kaidance-company-lane-admission.yml'
@@ -21,6 +24,9 @@ on:
       - 'systemia/organism/kaidance-company-heartbeat.mjs'
       - 'systemia/organism/kaidance-company-heartbeat-runner.mjs'
       - 'tests/kaidance-company-heartbeat.test.mjs'
+      - 'tests/internal-ops-v6-resident.test.mjs'
+      - 'systemia/internal-ops/decision-lab/**'
+      - 'systemia/compute/kaidance-company-resident-admission.mjs'
       - 'tests/kaidance-findmypart-demand-evidence.test.mjs'
       - 'systemia/organism/kaidance-findmypart-demand-evidence.mjs'
       - '.github/workflows/kaidance-company-lane-admission.yml'
@@ -39,3 +45,5 @@ jobs:
           node-version: '22'
       - name: Prove canonical company lanes and FindMyPart P0 non-execution boundary
         run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-findmypart-demand-evidence.test.mjs tests/kaidance-hackathon-intake.test.mjs
+      - name: Prove Internal Ops resident admission, private memory and bounded AI contracts
+        run: node --test tests/internal-ops-v6-resident.test.mjs systemia/internal-ops/decision-lab/continuity.test.mjs
