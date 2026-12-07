@@ -55,7 +55,8 @@ jobs:
           set -euo pipefail
           mkdir -p artifacts
           node scripts/fabric-discovery-public-canary.mjs --output artifacts/evercraft-public-discovery-canary.json
-          jq -e '.passed == true and .total_checks == 15 and .passed_count == 15' artifacts/evercraft-public-discovery-canary.json >/dev/null
+          # The reviewed public scope excludes the two removed independent-business checks.
+          jq -e '.passed == true and .total_checks == 13 and .passed_count == 13 and (.tests | length == 13 and all(.[]; .pass == true) and ([.[].name] | unique | length == 13))' artifacts/evercraft-public-discovery-canary.json >/dev/null
 
       - name: Preserve independent public discovery receipt
         if: always() && github.event_name != 'pull_request'
