@@ -58,11 +58,19 @@ export function interpretCommercialCanary(canary,{expectedReleaseSha=null,now=ne
     const pageLoaded=http===200;
     const formComplete=pageLoaded&&row.email===true&&row.cta===true&&
       row.form===true&&row.correct_price===true&&row.price===price;
+    const hosted=slug==='website-audit'&&row?.hosted_link_visible===true&&pageLoaded&&row.correct_price===true;
+    const assisted=pageLoaded&&row?.assisted_contact_hold===true;
     let state='unreachable_or_missing';
-    if(pageLoaded)state=formComplete?'form_observed':'form_incomplete_or_held';
+    if(pageLoaded)state=hosted?'hosted_stripe_link_visible_requires_provider_verification':
+      assisted?'assisted_contact_only':
+      formComplete?'form_observed':'form_incomplete_or_held';
     const missing=[];
     if(!pageLoaded)missing.push('public_offer_http_200');
-    if(pageLoaded){
+    if(hosted){
+      missing.push('independent_stripe_link_status_and_paid_to_delivery_proof');
+    }else if(assisted){
+      missing.push('approved_owned_payment_transport_or_separate_exact_link');
+    }else if(pageLoaded){
       if(row.email!==true)missing.push('receipt_email_field');
       if(row.cta!==true)missing.push('explicit_checkout_button');
       if(row.form!==true)missing.push('exact_offer_checkout_form_action');
