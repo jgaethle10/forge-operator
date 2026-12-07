@@ -245,3 +245,42 @@ Authoritative inputs are:
 Portfolio Sentinel calls the live renderer directly each cycle.
 
 This prevents a moving `main` branch from invalidating a PR merely because a generated snapshot was computed against an older base. Derived state can be reproduced at any time; source truth cannot be silently replaced by it.
+
+
+## Integration-pressure observations (source-only)
+
+The compiler now exposes `adoption_observation`, a deterministic inventory
+of public product declaration states. It is derived from the existing mesh
+rows; it is not another registry or an execution queue. Missing and
+incomplete contracts count as declaration debt. A complete discovery-only
+or private-runtime declaration may be intentional, and is not automatically
+debt or permission to use a shared runtime.
+
+The exported `compareCapabilityAdoption(previous, current)` distinguishes
+new catalog debt, removed catalog debt, debt opened or closed for a
+continuing product, and shared-runtime declaration changes. Catalog removal
+is not integration work completed. A first observation requires a baseline;
+an unchanged observation reports no movement. Counts are recomputed from
+the rows. Neither observation establishes installed versions, live
+integration, deployment, actual throughput or execution authority.
+
+### Existing Kaidance heartbeat handoff
+
+The company-heartbeat owner may consume `renderCapabilityMesh(root).adoption_observation`
+and compare it with the previous privately persisted observation under the
+existing heartbeat state/atomic-write discipline. Persist the new
+observation only with a successfully completed existing tick. Report it
+as a source diagnostic, not mission progress, a new scheduler or an
+authorization. No changes to the runner are included here while #2671
+owns an overlapping heartbeat change. Preserve FindMyPart P0 and the
+existing decision ordering. Actual work-in-progress limits, verified
+integration completions and throughput require separate receipt-backed
+measurement. Do not infer them from this inventory.
+
+### Apprentice lesson: measuring backlog correctly
+
+If five unfinished items enter a queue while two are completed, the queue
+grows by three. But removing an item from the catalog is not completing it.
+The same principle applies to integration debt: compare the identities
+and states of individual products, not just the total. A smaller
+declaration backlog also does not prove any software was deployed.
