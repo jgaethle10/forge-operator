@@ -187,6 +187,8 @@ export async function runWorldRadioDevelopment({
  report.source_review_status=review?.status||'not_requested';
  report.source_review_head_sha=review?.head_sha||null;
  report.source_review_receipt_ref=review?.receipt_hash||null;
+ report.source_patch_candidate_status=review?.source_patch_candidate?.status||'not_requested';
+ report.source_patch_candidate_digest=review?.source_patch_candidate?.candidate_digest||null;
  report.source_review_reused_from_private_cache=reusedReview;
  report.source_review_runtime_dns_verified=false;
  report.source_review_browser_redirect_verified=false;
@@ -198,10 +200,18 @@ export async function runWorldRadioDevelopment({
   report.candidate.action='reconcile_current_world_radio_source_review';
   report.candidate.next_increment=null;
  }
+ if(reviewSource&&report.phase==='ci_green_development_queued'&&
+    report.source_review_status==='review_complete_release_held'&&
+    report.source_patch_candidate_status==='candidate_proposed'){
+  report.candidate.action='review_radio_vote_patch_candidate_for_sandbox_proof';
+  report.candidate.next_increment='world-radio:untrusted-vote-metadata-red-green';
+ }
  if(reviewSource){
   const decision_ref=hash({ci_decision:report.decision_ref,
    source_review_status:report.source_review_status,
-   source_review_receipt_ref:report.source_review_receipt_ref});
+   source_review_receipt_ref:report.source_review_receipt_ref,
+   source_patch_candidate_digest:report.source_patch_candidate_digest,
+   source_patch_candidate_status:report.source_patch_candidate_status});
   report.decision_ref=decision_ref;
   report.newly_seen=previous?.decision_ref===decision_ref?0:1;
   state.decision_ref=decision_ref;
@@ -216,7 +226,7 @@ export async function runWorldRadioDevelopment({
   counts:{scanned:report.head_sha?1:0,changed:report.newly_seen,admitted:0,
    held:report.phase==='ci_green_development_queued'?1:1},
   evidence_refs:[report.source_reference,report.head_sha,
-   report.source_review_receipt_ref].filter(Boolean)
+   report.source_review_receipt_ref,report.source_patch_candidate_digest].filter(Boolean)
  });
  privateJson(file,state);
  return report;
@@ -231,6 +241,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    decision_ref:r.decision_ref,newly_seen:r.newly_seen,
    review_queued:true,source_review_status:r.source_review_status,
    source_review_reused:r.source_review_reused_from_private_cache,
+   source_patch_candidate_status:r.source_patch_candidate_status,
+   source_patch_candidate_digest:r.source_patch_candidate_digest,
    worker_dispatched:false,code_changes:0}));
  }catch(e){console.error(JSON.stringify({status:'HELD',
   reason:String(e?.message||e).slice(0,100)}));process.exitCode=1;}
