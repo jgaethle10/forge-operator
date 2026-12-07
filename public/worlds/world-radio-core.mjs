@@ -13,6 +13,15 @@ export const RADIO_PRESETS = Object.freeze([
   {name:'São Paulo', lat:-23.5505, lon:-46.6333, countrycode:'BR', state:'São Paulo'}
 ]);
 const finite=(n,min,max)=>Number.isFinite(n)&&n>=min&&n<=max;
+// Radio Browser location metadata is untrusted. Number('') and Number('  ')
+// both become 0, so reject missing and non-decimal coordinates before coercion.
+function stationGeoNumber(value){
+  if(typeof value==='number')return Number.isFinite(value)?value:NaN;
+  if(typeof value!=='string'||value.length>32||value.trim()!==value||
+     !/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(value))return NaN;
+  const parsed=Number(value);
+  return Number.isFinite(parsed)?parsed:NaN;
+}
 const toRad=n=>n*Math.PI/180;
 export function distanceKm(aLat,aLon,bLat,bLon){
   if(!finite(aLat,-90,90)||!finite(bLat,-90,90)||!finite(aLon,-180,180)||!finite(bLon,-180,180))return Infinity;
@@ -67,7 +76,7 @@ export function normalizeRadioStations(rows,lat,lon,radiusKm=350){
   const seen=new Set(),stations=[];
   for(const raw of rows){
     if(!raw||typeof raw!=='object'||typeof raw.stationuuid!=='string'||!(/^[0-9a-f-]{20,50}$/i.test(raw.stationuuid))||seen.has(raw.stationuuid))continue;
-    const slat=raw.geo_lat==null?NaN:Number(raw.geo_lat),slon=raw.geo_long==null?NaN:Number(raw.geo_long);
+    const slat=stationGeoNumber(raw.geo_lat),slon=stationGeoNumber(raw.geo_long);
     if(!finite(slat,-90,90)||!finite(slon,-180,180))continue;
     const km=distanceKm(lat,lon,slat,slon);
     if(km>radiusKm)continue;

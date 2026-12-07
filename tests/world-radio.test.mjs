@@ -105,3 +105,19 @@ test('valid public broadcaster host and custom TLS port remain playable',()=>{
   assert.equal(out.length,1);
   assert.equal(out[0].stream,'https://radio.kcwu.org:8443/live?source=worlds');
 });
+
+test('untrusted Radio Browser coordinates cannot forge a station at zero latitude or longitude',()=>{
+  const malformed=['',' ','  ','0x0','0b0','NaN','Infinity','0,0','00:00',true,false,null,[],{},'0'.repeat(33)];
+  for(const value of malformed){
+    assert.deepEqual(normalizeRadioStations([station({geo_lat:value,geo_long:0})],0,0),[],String(value));
+    assert.deepEqual(normalizeRadioStations([station({geo_lat:0,geo_long:value})],0,0),[],String(value));
+  }
+  const valid=[0,'0','-0','0.0','+0.0','0e0','.0','0.'];
+  for(const value of valid){
+    const out=normalizeRadioStations([station({geo_lat:value,geo_long:value})],0,0);
+    assert.equal(out.length,1,'zero-valued valid coordinate should still work: '+String(value));
+    assert.equal(out[0].distanceKm,0);
+  }
+  const yakima=normalizeRadioStations([station({geo_lat:'46.6021',geo_long:'-120.5059'})],46.6021,-120.5059);
+  assert.equal(yakima.length,1,'legitimate decimal-string coordinates remain supported');
+});
