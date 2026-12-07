@@ -4,6 +4,7 @@ import {verifyEvercraftSession,authorizeEvercraftHome} from "./identity.mjs";
 import {IdentityRateLimiter} from "../identity/identity.mjs";
 import {RESEARCH_SCOPE} from "./academy-research-pilot.mjs";
 import {CONTRIBUTION_SCOPE} from "./academy-contribution-intake.mjs";
+import {serveAcademyResearchWorkspace} from "./academy-research-workspace.mjs";
 const origin="https://fabric.systemiacommandcenters.com";
 const name="evercraft_academy_session";
 const deny=(state)=>({ok:false,state,external_actions_authorized:false});
@@ -48,8 +49,12 @@ export function createAcademyParticipantHttp({identity,passport,signingKeys,iden
  return async({req,res,url})=>{
   if(!url.pathname.startsWith("/api/academy/"))return false;
   const send=(status,body)=>{respond(res,status,body);return true};
-  if(!routes.size||!identity||!passport)return send(503,deny("research_pilot_not_enabled"));
   const route=url.pathname.slice("/api/academy/".length);
+  if(route==="workspace"){
+   if(req.method!=="GET"&&req.method!=="HEAD")return send(405,deny("method_not_allowed"));
+   serveAcademyResearchWorkspace(res,{enabled:routes.has("research")&&Boolean(identity)&&Boolean(passport),head:req.method==="HEAD"});return true;
+  }
+  if(!routes.size||!identity||!passport)return send(503,deny("research_pilot_not_enabled"));
   if(!["login","session","logout","research","contribution"].includes(route))return send(404,deny("not_found"));
   const action=routes.get(route);
   if(["research","contribution"].includes(route)&&!action)return send(503,deny("participant_action_not_enabled"));
