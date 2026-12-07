@@ -303,7 +303,15 @@ export function classifyWorldRadioDevelopmentReceipt(v,now=new Date()){
  const status=v.source_review_status||'not_requested';
  const reviewingHold=v.phase==='ci_green_development_queued'&&
   ['source_read_or_integrity_hold','source_guardrail_gap_held'].includes(status);
- const reviewValid=!Object.hasOwn(v,'source_review_status')||(
+ const proposalState=v.source_patch_candidate_status||'not_requested';
+ const proposalReady=v.phase==='ci_green_development_queued'&&
+  status==='review_complete_release_held'&&proposalState==='candidate_proposed';
+ const proposalValid=!Object.hasOwn(v,'source_patch_candidate_status')||(
+  ['not_requested','candidate_proposed','no_change_required',
+   'held_source_review','held_source_identity','held_source_anchor_drift'].includes(proposalState)&&
+  (proposalReady?/^sha256:[a-f0-9]{64}$/.test(v.source_patch_candidate_digest||''):
+   v.source_patch_candidate_digest===null));
+ const reviewValid=proposalValid&&(!Object.hasOwn(v,'source_review_status')||(
   ['not_requested','review_complete_release_held',
    'source_guardrail_gap_held','source_read_or_integrity_hold'].includes(status)&&
   v.source_review_runtime_dns_verified===false&&
@@ -314,7 +322,7 @@ export function classifyWorldRadioDevelopmentReceipt(v,now=new Date()){
    v.source_review_head_sha===v.head_sha)&&
   (['not_requested','source_read_or_integrity_hold'].includes(status)?
    v.source_review_receipt_ref===null:
-   /^sha256:[a-f0-9]{64}$/.test(v.source_review_receipt_ref||'')));
+   /^sha256:[a-f0-9]{64}$/.test(v.source_review_receipt_ref||''))));
  const valid=reviewValid&&
   v.schema==='evercraft.kaidance.world-radio-development.v1'&&
   v.repo==='jgaethle10/forge-operator'&&v.pr_number===1846&&
@@ -339,7 +347,9 @@ export function classifyWorldRadioDevelopmentReceipt(v,now=new Date()){
   v.candidate?.lane_key==='worlds'&&
   v.candidate?.work_key==='world-radio:'+v.phase+':'+
    (v.head_sha?v.head_sha.slice(0,12):'unverified')&&
-  v.candidate?.action===(reviewingHold?'reconcile_current_world_radio_source_review':phaseAction[v.phase])&&
+  v.candidate?.action===(reviewingHold?'reconcile_current_world_radio_source_review':
+   proposalReady?'review_radio_vote_patch_candidate_for_sandbox_proof':phaseAction[v.phase])&&
+  (!proposalReady||v.candidate?.next_increment==='world-radio:untrusted-vote-metadata-red-green')&&
   v.candidate?.authority==='existing_systemia_saban_review_required'&&
   v.candidate?.dispatch_authorized===false&&
   v.candidate?.execution_authorized===false&&
@@ -354,6 +364,8 @@ export function classifyWorldRadioDevelopmentReceipt(v,now=new Date()){
   decision_ref:v.decision_ref,last_observed_at:v.observed_at,
   newly_seen:v.newly_seen,review_candidates:[v.candidate],
   source_review_status:status,source_review_receipt_ref:v.source_review_receipt_ref||null,
+  source_patch_candidate_status:proposalState,
+  source_patch_candidate_digest:v.source_patch_candidate_digest||null,
   code_write_authorized:false,execution_authorized:false};
 }
 function readAiWReceipt(file){

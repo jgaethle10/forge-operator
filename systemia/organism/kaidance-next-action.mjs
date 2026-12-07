@@ -300,7 +300,8 @@ export function planKaidanceNextAction({
    phases.some((phase,i)=>row.work_key.startsWith('world-radio:'+phase+':')&&
     (row.action===allowed[i]||
      phase==='ci_green_development_queued'&&
-     row.action==='reconcile_current_world_radio_source_review'))&&
+     ['reconcile_current_world_radio_source_review',
+      'review_radio_vote_patch_candidate_for_sandbox_proof'].includes(row.action)))&&
    row.mission_key==='evercraft-worlds-live-radio-development'&&
    row.goal_key==='world-radio-continuous-improvement'&&
    row.authority==='existing_systemia_saban_review_required'&&
