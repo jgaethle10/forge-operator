@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Acquire one open, versioned forearm archive. No extraction or clinical scoring."""
 import argparse
+import datetime
 import hashlib
 import io
 import json
@@ -74,10 +75,22 @@ def self_test():
         print("synthetic archive checks passed")
     else:
         raise AssertionError("unsafe path accepted")
+    try:
+        read_verified_archive(b"not the published archive")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("incorrect publisher checksum accepted")
+
+def read_verified_archive(data):
+    if len(data) > LIMIT or hashlib.md5(data).hexdigest() != MD5:
+        raise ValueError("published archive checksum or size mismatch")
+    return inspect_archive(data)
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", type=Path)
+    parser.add_argument("--local-archive", type=Path, help="Inspect a previously downloaded original; no network call")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -88,15 +101,19 @@ def main():
     out = args.out
     if out.exists():
         raise SystemExit("output must be a new directory")
-    request = urllib.request.Request(URL, headers={"User-Agent": "Evercraft-HANA-research/0.1"})
-    with urllib.request.urlopen(request, timeout=60) as r:
-        data = r.read(LIMIT+1)
-    if len(data) > LIMIT or hashlib.md5(data).hexdigest() != MD5:
-        raise SystemExit("published archive checksum or size mismatch")
-    members = inspect_archive(data)
+    if args.local_archive is not None:
+        with args.local_archive.open("rb") as f:
+            data = f.read(LIMIT+1)
+    else:
+        request = urllib.request.Request(URL, headers={"User-Agent": "Evercraft-HANA-research/0.1"})
+        with urllib.request.urlopen(request, timeout=60) as r:
+            data = r.read(LIMIT+1)
+    members = read_verified_archive(data)
     receipt = {
         "schema": "evercraft.hana.forearm-acquisition.v1",
         "source": URL,
+        "observed_at": datetime.datetime.now(datetime.timezone.utc).isoformat(),
+        "acquisition_mode": "local_archive" if args.local_archive is not None else "network_download",
         "doi": "10.5281/zenodo.3728255",
         "authors": ["Noura Hamze", "Matthias Harders", "Markus Walzthoeni", "Fabio Carrillo", "Philipp Fuernstahl"],
         "license": "CC-BY-4.0",
