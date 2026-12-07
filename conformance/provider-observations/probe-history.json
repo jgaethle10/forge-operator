@@ -1,44 +1,8 @@
 {
   "schema": "evercraft.chum.provider-probe-history.v1",
-  "updated_at": "2026-12-07T09:43:53.307Z",
+  "updated_at": "2026-12-07T14:35:13.975Z",
   "max_records": 500,
   "records": [
-    {
-      "receipt_key_sha256": "e3e66e07f0926984502cfbe8ae468ebff33580c8af82baaf38c67b404886865b",
-      "observed_at": "2026-11-12T12:43:07.045Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "658d286861a766a71e809a5048c1a8ecb3c98759f984bdfa1b5dcce61d52925f",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "eea2efe7feb8d807b1ff033f21027aad376e68cdc6057eb9180b8fae71652f7e",
-      "observed_at": "2026-11-12T16:16:43.990Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "c654741e705d61b99fce0ce3cc064c8f2aa74abcdfd9b87c8ed9816af159e132",
-      "response_sha256": "4d4e8d90b40d33a15d67994ffe2e3178a83b4a69d9fec55dac87d348cb62fa9d",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
     {
       "receipt_key_sha256": "55f0a938c478f5ed762c0596d2f174643942c747d5e8bda7cd04cc381297de2c",
       "observed_at": "2026-11-12T16:16:46.570Z",
@@ -8995,6 +8959,42 @@
       "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
       "pickup_observed": false,
       "provider_receipt_sha256": "b4934b2d9b18e96fd153a07947324915b650fbf93176b97b80b34c6a6fe4b884",
+      "response_sha256": "bf9bfa6324ff13758c8dcb3c157826ce8e23c037f741d9ca702af9467ed87c0b",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "b1de75d52228a3f72cf8535273b83cf463b39c495bc0ad35049e0ca07b7cea7a",
+      "observed_at": "2026-12-07T14:35:02.625Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-overflow-001",
+      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "1b04102fc8872c2f267aa2093f7d80741c6680a7276cdbe55dd8a711567d3adc",
+      "response_sha256": "2450330253d70008126fa3af7b9afca551b26b0616cbc3ce0217bf4ed6bcca4f",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "058689f88024322f6bb5a8069f99537a5e61ccfdcfc546ce35fbfe1573f1a8d8",
+      "observed_at": "2026-12-07T14:35:07.381Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-overflow-large-file-002",
+      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "f676d0da46dab8d0732c7e324b9a6e67c9aefbe6ae5f839e4835cd3411458135",
       "response_sha256": "bf9bfa6324ff13758c8dcb3c157826ce8e23c037f741d9ca702af9467ed87c0b",
       "source": "authorized_provider_probe",
       "privacy": {
