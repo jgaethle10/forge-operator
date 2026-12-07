@@ -62,7 +62,7 @@ test('unconfigured commerce transport marks all offers held without fake paid cl
   assert.equal(report.checkout_transport_configured_claim,false);
   assert.equal(report.deployment_receipt_bound_claim,false);
   assert.equal(report.complete_public_form_claim,false);
-  assert.equal(report.offers.filter(x=>x.state==='form_incomplete_or_held').length,5);
+  assert.equal(report.offers.filter(x=>x.state==='assisted_contact_only').length,5);
   assert.ok(report.next_actions.includes('review_owned_purchase_intent_and_payment_ops_transport_binding_without_exposing_credentials'));
   assert.ok(report.source_canary_failures.includes('checkout_transport_unconfigured'));
   assert.ok(report.offers.every(x=>x.payment_verified===false));
