@@ -6,7 +6,7 @@ import path from "node:path";
 const root=fs.mkdtempSync(path.join(os.tmpdir(),"academy-isolation-"));
 test.after(()=>fs.rmSync(root,{recursive:true,force:true}));
 import {createAcademyResearchPilot,RESEARCH_SCOPE} from "../systemia/evercraft-home/academy-research-pilot.mjs";
-const session={ok:true,mode:"passport",scope:RESEARCH_SCOPE,subject:"fixture:participant",grant_id:"fixture:grant"};
+const session={ok:true,mode:"passport",scope:RESEARCH_SCOPE,subject:"fixture:participant",grant_id:"fixture:grant",session_id:"fixture:session",issued_at:new Date(Date.now()-1000).toISOString(),expires_at:new Date(Date.now()+60000).toISOString()};
 const request={question:"What evidence would support this hypothesis?",consent:true};
 const permit=async({subject,grant_id,scope})=>({approved:true,subject,grant_id,scope,isolated_data:true,local_only:true,compute_reserved:true,reservation_id:"fixture:reservation",finish:async x=>x.state==="analysis_draft"});
 const config={admit:permit,bridgeUrl:"http://127.0.0.1:4321",bridgeToken:"fixture",receiptDir:root,repoRoot:"fixture"};
@@ -73,4 +73,14 @@ test("a nonprivate receipt root blocks execution and reconciles the admission",a
  let called=0,finished=null;
  const p=createAcademyResearchPilot({...config,receiptDir:unsafe,admit:async x=>({...await permit(x),finish:async o=>{finished=o;return false}}),execute:async()=>{called++;return output()}});
  const r=await p({session,request});assert.equal(r.reason,"receipt_isolation_unavailable");assert.equal(called,0);assert.equal(finished.reason,"receipt_isolation_unavailable");
+});
+
+test("the adapter forwards verified session issuance to admission",async()=>{
+ const p=createAcademyResearchPilot({...config,admit:async x=>{
+  assert.equal(x.session_id,session.session_id);
+  assert.equal(x.issued_at,session.issued_at);
+  assert.equal(x.expires_at,session.expires_at);
+  return permit(x);
+ },execute:async()=>output()});
+ assert.equal((await p({session,request})).ok,true);
 });
