@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {validateFaults,validateCatalog} from '../systemia/earth-pulse/epsci-001-source-intake.mjs';
+import {validateFaults,validateCatalog,validateFaultIds,reconcileFaultCoverage} from '../systemia/earth-pulse/epsci-001-source-intake.mjs';
 const feature=(id,method,confidence='Accurate fault trace')=>({attributes:{OBJECTID:id,FAULT_DETECT_MET_DESC:method,TRACE_SOURCE_CITATION_CD:'fixture',FAULT_CONFIDENCE:confidence},geometry:{paths:[[[-120,46],[-120.1,46.1]]]}});
 const good={spatialReference:{wkid:4326},features:[feature(1,'Mapped trace'),feature(2,'Geophysical lineament'),feature(3,'Multiple data types'),feature(4,'Mapped trace','Inferred fault trace')]};
 test('separate candidate, circular and ambiguous labels',()=>assert.deepEqual(validateFaults(good).counts,{mapped_candidate:1,geophysical_excluded:1,review_required:2}));
@@ -10,3 +10,11 @@ test('duplicate ID fails closed',()=>assert.throws(()=>validateFaults({...good,f
 test('wrong CRS fails closed',()=>assert.throws(()=>validateFaults({...good,spatialReference:{wkid:2927}})));
 test('catalog metadata is not observations',()=>assert.equal(validateCatalog({id:'5e826622e4b01d5092794b38',files:[{name:'fixture',size:20}]}).observation_bytes_acquired,false));
 test('wrong catalog fails closed',()=>assert.throws(()=>validateCatalog({id:'wrong',files:[]})));
+
+const manifest=(ids)=>({objectIdFieldName:'OBJECTID',objectIds:ids});
+test('fault ID manifest canonical ordering',()=>assert.deepEqual(validateFaultIds(manifest([3,1,2])).ids,[1,2,3]));
+test('duplicate and empty ID manifests fail closed',()=>{assert.throws(()=>validateFaultIds(manifest([1,1])));assert.throws(()=>validateFaultIds(manifest([])))});
+test('ID manifest cap and truncated response rejected',()=>{assert.throws(()=>validateFaultIds(manifest(Array.from({length:2001},(_,i)=>i))));assert.throws(()=>validateFaultIds({...manifest([1]),exceededTransferLimit:true}))});
+test('matching bracketing manifests do not establish immutable snapshot or independent labels',()=>{const r=reconcileFaultCoverage({ids:[1,2]}, {ids:[1,2]}, {ids:[1,2]});assert.equal(r.status,'matched_id_sets');assert.equal(r.snapshot_verified,false);assert.equal(r.independent_labels_verified,false)});
+test('missing or changed membership fails closed',()=>{for(const after of [undefined,{ids:[1,3]},{ids:[1]}])assert.equal(reconcileFaultCoverage({ids:[1,2]},{ids:[1,2]},after).status,'held')});
+test('same count with substituted feature ID fails closed',()=>assert.equal(reconcileFaultCoverage({ids:[1,2]},{ids:[1,3]},{ids:[1,2]}).status,'held'));
