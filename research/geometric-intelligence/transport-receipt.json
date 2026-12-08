@@ -1,0 +1,365 @@
+{
+  "schema": "evercraft.geo.transport.v1",
+  "evidence": "synthetic resistor grid only",
+  "n": 64,
+  "steps": 1200,
+  "threshold": 0.2,
+  "high": 1,
+  "low": 0.01,
+  "boundary": "opposite fixed 1/0 V, transverse insulated; periodic generation only",
+  "damage": "center column high phase replaced by low phase; not equal removed count",
+  "tests": [
+    [
+      "uniform high analytic x",
+      true
+    ],
+    [
+      "uniform low analytic y",
+      true
+    ],
+    [
+      "stripe parallel analytic",
+      true
+    ],
+    [
+      "stripe series analytic",
+      true
+    ],
+    [
+      "transpose swaps x and y",
+      true
+    ],
+    [
+      "shuffle exact phase count",
+      true
+    ],
+    [
+      "shuffle deterministic",
+      true
+    ],
+    [
+      "damage monotonic",
+      true
+    ],
+    [
+      "stripe directional contrast",
+      true
+    ],
+    [
+      "flux balance",
+      true
+    ],
+    [
+      "zero matrix refused",
+      true
+    ]
+  ],
+  "runs": [
+    {
+      "seed": 42,
+      "kind": "generated",
+      "count": 634,
+      "removed": 10,
+      "original": {
+        "x": {
+          "G": 0.020602876890620035,
+          "iterations": 392,
+          "residual": 9.465604306540344e-11,
+          "fluxImbalance": 1.3534520726388166e-12
+        },
+        "y": {
+          "G": 0.01957268019941743,
+          "iterations": 392,
+          "residual": 8.430460345175706e-11,
+          "fluxImbalance": 1.2778351293762924e-11
+        }
+      },
+      "after": {
+        "x": {
+          "G": 0.018540581477190333,
+          "iterations": 418,
+          "residual": 9.385272591288911e-11,
+          "fluxImbalance": 2.824955547264807e-12
+        },
+        "y": {
+          "G": 0.01894590406016359,
+          "iterations": 415,
+          "residual": 8.52199427815965e-11,
+          "fluxImbalance": 1.0337456585185478e-11
+        }
+      }
+    },
+    {
+      "seed": 42,
+      "kind": "shuffled",
+      "count": 634,
+      "removed": 9,
+      "original": {
+        "x": {
+          "G": 0.01342323055978274,
+          "iterations": 507,
+          "residual": 1.3515465152722344e-10,
+          "fluxImbalance": 2.6783679440978148e-11
+        },
+        "y": {
+          "G": 0.01317815811969687,
+          "iterations": 520,
+          "residual": 9.90563578727489e-11,
+          "fluxImbalance": 4.867348538106775e-11
+        }
+      },
+      "after": {
+        "x": {
+          "G": 0.013350562514966462,
+          "iterations": 503,
+          "residual": 1.3038759490934327e-10,
+          "fluxImbalance": 4.414185683643268e-11
+        },
+        "y": {
+          "G": 0.013143323056951074,
+          "iterations": 520,
+          "residual": 9.52590975600952e-11,
+          "fluxImbalance": 3.716706456491359e-11
+        }
+      }
+    },
+    {
+      "seed": 42,
+      "kind": "horizontal-layer",
+      "count": 634,
+      "removed": 10,
+      "original": {
+        "x": {
+          "G": 0.16541964674720305,
+          "iterations": 290,
+          "residual": 3.070543557837849e-10,
+          "fluxImbalance": 7.975120563941118e-12
+        },
+        "y": {
+          "G": 0.011924736587653154,
+          "iterations": 269,
+          "residual": 7.977161345671353e-10,
+          "fluxImbalance": 5.38333527061452e-11
+        }
+      },
+      "after": {
+        "x": {
+          "G": 0.07350629067419995,
+          "iterations": 310,
+          "residual": 3.0925624487613187e-10,
+          "fluxImbalance": 3.420523586594726e-11
+        },
+        "y": {
+          "G": 0.01192296035057692,
+          "iterations": 266,
+          "residual": 7.43419381945037e-10,
+          "fluxImbalance": 1.0572060588076582e-11
+        }
+      }
+    },
+    {
+      "seed": 43,
+      "kind": "generated",
+      "count": 648,
+      "removed": 10,
+      "original": {
+        "x": {
+          "G": 0.02332934396056294,
+          "iterations": 402,
+          "residual": 9.780328231975579e-11,
+          "fluxImbalance": 5.777572864573699e-12
+        },
+        "y": {
+          "G": 0.0162638873357929,
+          "iterations": 398,
+          "residual": 9.479491397712433e-11,
+          "fluxImbalance": 4.14902834311448e-12
+        }
+      },
+      "after": {
+        "x": {
+          "G": 0.02068199305647086,
+          "iterations": 419,
+          "residual": 8.473641292503568e-11,
+          "fluxImbalance": 1.7829113185818812e-11
+        },
+        "y": {
+          "G": 0.016260370326020332,
+          "iterations": 414,
+          "residual": 9.195874787905142e-11,
+          "fluxImbalance": 3.7271644104386326e-12
+        }
+      }
+    },
+    {
+      "seed": 43,
+      "kind": "shuffled",
+      "count": 648,
+      "removed": 9,
+      "original": {
+        "x": {
+          "G": 0.01347452181472443,
+          "iterations": 543,
+          "residual": 1.933742639490649e-10,
+          "fluxImbalance": 7.241302175942099e-11
+        },
+        "y": {
+          "G": 0.013512052141008894,
+          "iterations": 534,
+          "residual": 1.338359882771954e-10,
+          "fluxImbalance": 3.0229267006243177e-11
+        }
+      },
+      "after": {
+        "x": {
+          "G": 0.01339823420611565,
+          "iterations": 537,
+          "residual": 1.9030829900687518e-10,
+          "fluxImbalance": 5.092991479938025e-11
+        },
+        "y": {
+          "G": 0.013460316596493369,
+          "iterations": 532,
+          "residual": 1.3317311727928283e-10,
+          "fluxImbalance": 4.444948749349198e-11
+        }
+      }
+    },
+    {
+      "seed": 43,
+      "kind": "horizontal-layer",
+      "count": 648,
+      "removed": 10,
+      "original": {
+        "x": {
+          "G": 0.16869678773078903,
+          "iterations": 286,
+          "residual": 3.0761289742028664e-10,
+          "fluxImbalance": 1.7333356971960256e-12
+        },
+        "y": {
+          "G": 0.011973686461702542,
+          "iterations": 274,
+          "residual": 7.775821932237398e-10,
+          "fluxImbalance": 2.642096437466268e-11
+        }
+      },
+      "after": {
+        "x": {
+          "G": 0.07408696717343351,
+          "iterations": 312,
+          "residual": 2.993081535927139e-10,
+          "fluxImbalance": 4.3353570733373203e-11
+        },
+        "y": {
+          "G": 0.011971936697688876,
+          "iterations": 274,
+          "residual": 7.150989228560846e-10,
+          "fluxImbalance": 2.4290170569374325e-11
+        }
+      }
+    },
+    {
+      "seed": 44,
+      "kind": "generated",
+      "count": 641,
+      "removed": 5,
+      "original": {
+        "x": {
+          "G": 0.018558942020544807,
+          "iterations": 386,
+          "residual": 9.085346514874134e-11,
+          "fluxImbalance": 1.2641672431090711e-11
+        },
+        "y": {
+          "G": 0.021290958799771158,
+          "iterations": 390,
+          "residual": 8.725466752147943e-11,
+          "fluxImbalance": 3.5998495850897427e-12
+        }
+      },
+      "after": {
+        "x": {
+          "G": 0.01709469039893825,
+          "iterations": 407,
+          "residual": 8.772188179287756e-11,
+          "fluxImbalance": 6.2789703991761314e-12
+        },
+        "y": {
+          "G": 0.021289222934978296,
+          "iterations": 402,
+          "residual": 9.616913313123889e-11,
+          "fluxImbalance": 1.4004838955194998e-12
+        }
+      }
+    },
+    {
+      "seed": 44,
+      "kind": "shuffled",
+      "count": 641,
+      "removed": 10,
+      "original": {
+        "x": {
+          "G": 0.013308338960583834,
+          "iterations": 521,
+          "residual": 1.2793456048062855e-10,
+          "fluxImbalance": 8.622207114949987e-12
+        },
+        "y": {
+          "G": 0.013422870278259058,
+          "iterations": 527,
+          "residual": 1.7179675907431077e-10,
+          "fluxImbalance": 3.977550060152435e-11
+        }
+      },
+      "after": {
+        "x": {
+          "G": 0.013249638411048353,
+          "iterations": 523,
+          "residual": 1.3855512726077e-10,
+          "fluxImbalance": 8.805679969914326e-11
+        },
+        "y": {
+          "G": 0.013370677614134855,
+          "iterations": 525,
+          "residual": 1.5758691060302664e-10,
+          "fluxImbalance": 2.657192174626566e-12
+        }
+      }
+    },
+    {
+      "seed": 44,
+      "kind": "horizontal-layer",
+      "count": 641,
+      "removed": 10,
+      "original": {
+        "x": {
+          "G": 0.16730360341393963,
+          "iterations": 282,
+          "residual": 3.0360995324147125e-10,
+          "fluxImbalance": 1.466674004468871e-11
+        },
+        "y": {
+          "G": 0.011947635141856032,
+          "iterations": 259,
+          "residual": 7.584415481962483e-10,
+          "fluxImbalance": 2.499221662954909e-11
+        }
+      },
+      "after": {
+        "x": {
+          "G": 0.073840673435449,
+          "iterations": 310,
+          "residual": 2.984701808808272e-10,
+          "fluxImbalance": 4.3033202001829807e-11
+        },
+        "y": {
+          "G": 0.011945871302400954,
+          "iterations": 261,
+          "residual": 7.72986848379835e-10,
+          "fluxImbalance": 1.7022269011013336e-11
+        }
+      }
+    }
+  ]
+}
