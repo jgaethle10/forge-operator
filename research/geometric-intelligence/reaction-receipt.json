@@ -1,0 +1,142 @@
+{
+  "schema": "evercraft.geo.synthetic-reaction-diffusion.v1",
+  "grid": 64,
+  "dx": 1,
+  "steps": 1200,
+  "boundary": "periodic",
+  "params": {
+    "du": 0.16,
+    "dv": 0.08,
+    "f": 0.035,
+    "k": 0.062,
+    "dt": 1,
+    "mode": "full"
+  },
+  "tests": [
+    [
+      "seed repeat",
+      true
+    ],
+    [
+      "seed changes",
+      true
+    ],
+    [
+      "deterministic evolution",
+      true
+    ],
+    [
+      "homogeneous equilibrium",
+      true
+    ],
+    [
+      "periodic diffusion conserves V",
+      true
+    ],
+    [
+      "pure diffusion reduces variance",
+      true
+    ],
+    [
+      "diffusion CFL refusal",
+      true
+    ],
+    [
+      "same physical time",
+      true
+    ],
+    [
+      "short-run timestep agreement RMSE < .02",
+      true
+    ],
+    [
+      "autocatalysis-off V mean decays",
+      true
+    ]
+  ],
+  "runs": [
+    {
+      "seed": 42,
+      "baseline": {
+        "mean": 0.013747117548655296,
+        "sd": 0.057088480784662825,
+        "gradient": 0.000939466173061052,
+        "coverage": 0.054931640625,
+        "max": 0.26997248727828266
+      },
+      "full": {
+        "mean": 0.06072296922388561,
+        "sd": 0.10406437985726279,
+        "gradient": 0.001547676625614157,
+        "coverage": 0.15478515625,
+        "max": 0.3957000615240313
+      },
+      "control": {
+        "mean": 9.19415926379995e-56,
+        "sd": 6.341974839544518e-56,
+        "gradient": 4.263684070027839e-113,
+        "coverage": 0,
+        "max": 2.5877197246168137e-55
+      }
+    },
+    {
+      "seed": 43,
+      "baseline": {
+        "mean": 0.01370200374415844,
+        "sd": 0.05689369830714561,
+        "gradient": 0.0009458354507053406,
+        "coverage": 0.054931640625,
+        "max": 0.2691954870056361
+      },
+      "full": {
+        "mean": 0.061696518571591044,
+        "sd": 0.10469423413040846,
+        "gradient": 0.0016288261440616885,
+        "coverage": 0.158203125,
+        "max": 0.3847194226666807
+      },
+      "control": {
+        "mean": 9.163986865690179e-56,
+        "sd": 6.321533916773979e-56,
+        "gradient": 4.2362813983463477e-113,
+        "coverage": 0,
+        "max": 2.579355219950746e-55
+      }
+    },
+    {
+      "seed": 44,
+      "baseline": {
+        "mean": 0.013754546189661598,
+        "sd": 0.0571153385775846,
+        "gradient": 0.0009484397982912913,
+        "coverage": 0.054931640625,
+        "max": 0.26996886199340225
+      },
+      "full": {
+        "mean": 0.06068633406680837,
+        "sd": 0.10398593754250172,
+        "gradient": 0.0015245024804229261,
+        "coverage": 0.156494140625,
+        "max": 0.37739102361614896
+      },
+      "control": {
+        "mean": 9.199127585943335e-56,
+        "sd": 6.347289471511122e-56,
+        "gradient": 4.271044853314535e-113,
+        "coverage": 0,
+        "max": 2.589757731322828e-55
+      }
+    }
+  ],
+  "refinement": {
+    "dt1_vs_dt05_rmse": 0.006243286151862585,
+    "dt05": {
+      "mean": 0.0604017458083734,
+      "sd": 0.10388334369216952,
+      "gradient": 0.001537659812473527,
+      "coverage": 0.154541015625,
+      "max": 0.39562249408014666
+    }
+  },
+  "evidence": "synthetic numerical experiment; not physical validation"
+}
