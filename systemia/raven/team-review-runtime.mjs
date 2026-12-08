@@ -267,6 +267,12 @@ export function createRavenTeamReviewExecutor({
     const constraintReview=hasPlan?validateExperimentalPlan(request.experimental_plan):null;
     const reviewers=academy?ACADEMY_RESEARCH_ROLES:defaultReviewers;
     const startedAt = now().toISOString();
+    const constraintProjection = constraintReview ? {
+      constraint_review: constraintReview,
+      experimental_plan_scope: "caller_declared_plan_only",
+      synthesis_independently_validated: false,
+      inference_schedule: "serial_per_hybrid_request_v1"
+    } : {};
     const runRole = async (role, priorReviews = []) => {
       const callId = clean(request.request_id, 200) + ":" + role.reviewer_id;
       try {
@@ -303,16 +309,33 @@ export function createRavenTeamReviewExecutor({
     // Preserve commercial review behavior. Academy challenger must see the five
     // completed notes; do not spend another inference call on incomplete inputs.
     const initial = academy ? reviewers.slice(0, -1) : reviewers;
-    const outputs = await Promise.all(initial.map(role => runRole(role)));
-    if (academy && outputs.every(row => row.status === "completed")) {
+    const outputs = [];
+    // A single CPU-backed model may queue concurrent calls until their
+    // deadlines expire. Serialize only structured hybrid research within
+    // each request; do not change commercial or unstructured review behavior.
+    if (constraintReview) {
+      for (const role of initial) {
+        const row = await runRole(role);
+        outputs.push(row);
+        if (row.status !== "completed") break;
+      }
+    } else {
+      outputs.push(...await Promise.all(initial.map(role => runRole(role))));
+    }
+    if (academy && outputs.length === initial.length && outputs.every(row => row.status === "completed")) {
       outputs.push(await runRole(reviewers.at(-1), outputs));
     }
 
     const completed = outputs.filter((row) => row.status === "completed");
+    const partialProjection = constraintReview ? {
+      ...constraintProjection,
+      not_attempted_reviewers: reviewers.filter(role => !outputs.some(row => row.reviewer_id === role.reviewer_id)).map(role => role.reviewer_id)
+    } : {};
     if (completed.length === 0 || (academy && (completed.length !== reviewers.length || completed.some(row=>row.provider!=="ollama")))) {
       return {
         status: "blocked",
         blocked_reason: academy?"Required local research review lanes incomplete.":"All Raven review lanes failed or were unavailable.",
+        ...partialProjection,
         started_at: startedAt,
         completed_at: now().toISOString(),
         results: outputs,
@@ -332,6 +355,7 @@ export function createRavenTeamReviewExecutor({
       return {
         status: "blocked",
         blocked_reason: "Raven review lanes returned, but synthesis failed: " + clean(error?.message || error, 1500),
+        ...partialProjection,
         started_at: startedAt,
         completed_at: now().toISOString(),
         results: outputs,
@@ -339,11 +363,14 @@ export function createRavenTeamReviewExecutor({
       };
     }
 
-    if(academy&&(synthesis.provider!=="ollama" || typeof synthesis.text!=="string" || !synthesis.text.trim()))throw Error("research_synthesis_provider_invalid");
+    if(academy&&(synthesis.provider!=="ollama" || typeof synthesis.text!=="string" || !synthesis.text.trim())){
+      if (!constraintReview) throw Error("research_synthesis_provider_invalid");
+      return {status:"blocked",blocked_reason:"research_synthesis_provider_invalid",...partialProjection,started_at:startedAt,completed_at:now().toISOString(),results:outputs,provider_receipt:null};
+    }
     const receiptCore = {
       schema: "evercraft.raven.team-review-receipt.v1",
       ...(academy?{review_profile:ACADEMY_RESEARCH_PROFILE,review_method:constraintReview?"hybrid_declared_constraints_v1":"cross_role_challenger_v1",scientific_validation:"not_performed"}:{}),
-      ...(constraintReview?{constraint_review_status:constraintReview.status,constraint_review_sha256:constraintReview.receipt_hash}:{}),
+      ...(constraintReview?{constraint_review_status:constraintReview.status,constraint_review_sha256:constraintReview.receipt_hash,inference_schedule:"serial_per_hybrid_request_v1"}:{}),
       request_id: clean(request.request_id, 200),
       mission_key: clean(request.mission_key, 260),
       work_key: clean(request.work_key, 260),
@@ -362,7 +389,7 @@ export function createRavenTeamReviewExecutor({
       provider: synthesis.provider,
       provider_receipt: synthesis.provider_receipt || receiptHash,
       summary: synthesis.text,
-      ...(constraintReview?{constraint_review:constraintReview,experimental_plan_scope:"caller_declared_plan_only",synthesis_independently_validated:false}:{}),
+      ...constraintProjection,
       results: outputs,
       started_at: startedAt,
       completed_at: receiptCore.completed_at,
