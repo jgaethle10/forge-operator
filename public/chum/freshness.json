@@ -2,7 +2,7 @@
   "schema": "evercraft.chum.crawl-pressure.v1",
   "provider": "Evercraft LLC",
   "coordinator": "CHUM",
-  "updated_at": "2026-12-08T04:06:04.172Z",
+  "updated_at": "2026-12-08T08:20:10.628Z",
   "purpose": "Content-hash-backed freshness signals for public Evercraft discovery surfaces. A freshness signal requests attention; it does not prove indexing, ranking, recommendation, citation or provider pickup.",
   "indexnow": {
     "supported": true,
@@ -12,7 +12,7 @@
   "latest_change_batch": [
     {
       "path": "/chum/hot/index.json",
-      "last_changed": "2026-12-08T04:06:04.172Z",
+      "last_changed": "2026-12-08T08:20:10.628Z",
       "priority": 80
     }
   ],
@@ -20,7 +20,7 @@
     {
       "path": "/chum/hot/index.json",
       "url": "/chum/hot/index.json",
-      "last_changed": "2026-12-08T04:06:04.172Z",
+      "last_changed": "2026-12-08T08:20:10.628Z",
       "priority": 80
     },
     {
