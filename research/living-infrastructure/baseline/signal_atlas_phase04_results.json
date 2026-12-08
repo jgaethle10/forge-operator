@@ -1,0 +1,47 @@
+{
+  "seed": 270304,
+  "lattice_size": 8,
+  "units": "normalized; not measured",
+  "results": [
+    {
+      "case": "sparse",
+      "p_horizontal": 0.25,
+      "p_vertical": 0.25,
+      "trials": 100,
+      "x_spans": 0,
+      "y_spans": 0,
+      "mean_g_x": 0.0,
+      "mean_g_y": 0.0
+    },
+    {
+      "case": "intermediate",
+      "p_horizontal": 0.5,
+      "p_vertical": 0.5,
+      "trials": 100,
+      "x_spans": 55,
+      "y_spans": 48,
+      "mean_g_x": 0.09642,
+      "mean_g_y": 0.080804
+    },
+    {
+      "case": "dense",
+      "p_horizontal": 0.75,
+      "p_vertical": 0.75,
+      "trials": 100,
+      "x_spans": 100,
+      "y_spans": 100,
+      "mean_g_x": 0.561576,
+      "mean_g_y": 0.564221
+    },
+    {
+      "case": "directional",
+      "p_horizontal": 0.8,
+      "p_vertical": 0.3,
+      "trials": 100,
+      "x_spans": 100,
+      "y_spans": 33,
+      "mean_g_x": 0.466444,
+      "mean_g_y": 0.036946
+    }
+  ]
+}
