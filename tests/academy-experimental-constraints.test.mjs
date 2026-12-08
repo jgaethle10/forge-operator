@@ -26,7 +26,8 @@ test("wrong declared volume is detected independently",()=>{
 });
 test("fixed volume and derived depth are consistent but not proof of isolated causality",()=>{
  const p=plan();p.factors.volume_cm3="fixed";p.factors.depth_cm="derived";p.conditions[1].volume_cm3=100;p.conditions[1].depth_cm=.5;
- assert.equal(validateExperimentalPlan(p).scientific_validation,"not_performed");
+ const r=validateExperimentalPlan(p);assert.equal(r.scientific_validation,"not_performed");
+ assert.equal(r.status,"review_required");assert.ok(r.findings.some(x=>x.code==="DEPTH_CONFOUND_REVIEW"));
 });
 test("missing replication, metric distinction and environmental controls require review",()=>{
  const p=plan();p.replicates_per_condition=1;p.metrics.pop();p.environment.humidity="monitored";
