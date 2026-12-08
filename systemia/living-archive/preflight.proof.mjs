@@ -1,0 +1,28 @@
+import assert from 'node:assert/strict';
+import {preflightReviewDrafts} from './preflight.mjs';
+const row={record_id:'synthetic-1',source_stream:'synthetic-stream',source_sequence:1,record_sha256:'a'.repeat(64),archive_ref:'synthetic-archive',disposition:'propose_work',route:'engineering',next_action:'Check synthetic capability',priority:3,github_issue:'',rationale:'Synthetic evidence',state:'draft_not_admitted',requires_conflict_check:true,requires_authorized_review:true};
+const batch=(...drafts)=>({schema:'evercraft.archive.review-drafts.v1',authority:'none',requires_systemia_admission:true,drafts});
+const evidence={source_stream:row.source_stream,record_id:row.record_id,source_sequence:row.source_sequence,archive_ref:row.archive_ref,record_sha256:row.record_sha256,verified:true,privacy:'approved_internal_metadata',verification_receipt:'synthetic-verify',project_ref:'synthetic-project'};
+const issue='https://github.com/jgaethle10/forge-operator/issues/1932';
+const work={coverage_complete:true,check_receipt:'synthetic-check',owner_ref:'synthetic-owner',action_ref:'synthetic-action',status:'existing',github_issue:issue,mission_ref:'synthetic-mission'};
+const deps={authorizeReview:async()=>({allowed:true,review_receipt:'synthetic-review'}),resolveEvidence:async()=>evidence,resolveWork:async()=>work};
+const status=async(d=row,over={})=>(await preflightReviewDrafts(batch(d),{...deps,...over})).results[0];
+let checks=0;
+async function test(name,fn){await fn();checks++;console.log('PASS '+name)}
+await test('existing mission proposal only',async()=>{const x=await status();assert.equal(x.status,'propose_link_existing');assert.equal(x.admitted,false);assert.equal(x.proposal.external_action_authorized,false);assert.equal(x.proposal.github_issue,issue)});
+await test('new work stays review',async()=>assert.equal((await status(row,{resolveWork:async()=>({...work,status:'none'})})).status,'propose_new_work_review'));
+await test('denied review stops evidence read',async()=>assert.equal((await status(row,{authorizeReview:async()=>({allowed:false}),resolveEvidence:async()=>{throw Error('not expected')}})).reason,'authorized_review_required'));
+await test('mismatched digest held',async()=>assert.equal((await status(row,{resolveEvidence:async()=>({...evidence,record_sha256:'b'.repeat(64)})})).reason,'evidence_mismatch_or_unverified'));
+await test('wrong source held',async()=>assert.equal((await status(row,{resolveEvidence:async()=>({...evidence,record_id:'other'})})).status,'hold'));
+await test('privacy held',async()=>assert.equal((await status(row,{resolveEvidence:async()=>({...evidence,privacy:'excluded'})})).status,'hold'));
+await test('incomplete work coverage held',async()=>assert.equal((await status(row,{resolveWork:async()=>({...work,coverage_complete:false})})).reason,'work_coverage_incomplete'));
+await test('conflict held',async()=>assert.equal((await status(row,{resolveWork:async()=>({...work,status:'conflict'})})).reason,'work_conflict_or_unknown'));
+await test('explicit issue mismatch held',async()=>assert.equal((await status({...row,github_issue:issue},{resolveWork:async()=>({...work,github_issue:'https://github.com/jgaethle10/forge-operator/issues/1922'})})).reason,'requested_issue_not_reconciled'));
+await test('review does not resolve work',async()=>assert.equal((await status({...row,disposition:'candidate_lesson'},{resolveWork:async()=>{throw Error('not expected')}})).status,'review_only'));
+await test('duplicate draft rejected before callbacks',async()=>assert.rejects(()=>preflightReviewDrafts(batch(row,row),{...deps,authorizeReview:async()=>{throw Error('not expected')}}),/duplicate_draft_identity/));
+await test('forged authority rejected',async()=>assert.rejects(()=>preflightReviewDrafts(batch({...row,state:'admitted'}),deps),/invalid_authority/));
+await test('unknown raw field rejected',async()=>assert.rejects(()=>preflightReviewDrafts(batch({...row,raw:'synthetic'}),deps),/invalid_draft_shape/));
+await test('resolver outage held',async()=>assert.equal((await status(row,{resolveEvidence:async()=>{throw Error('synthetic outage')}})).reason,'resolver_unavailable'));
+await test('stable action identity across repeated preview',async()=>{const a=await status();const b=await status({...row,next_action:'Rephrased synthetic capability'});assert.equal(a.proposal.idempotency_material,b.proposal.idempotency_material)});
+await test('no admission count',async()=>assert.equal((await preflightReviewDrafts(batch(row),deps)).admitted_count,0));
+console.log(checks+' checks passed; synthetic only; no runtime admission');
