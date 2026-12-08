@@ -33,6 +33,7 @@ export function validateExperimentalPlan(plan){
   if(f[key]==="unknown")add("FACTOR_UNKNOWN","hold",key+" has no declared experimental role.");
  }
  if(f.area_cm2!=="varied")add("AREA_NOT_VARIED","hold","This contract cannot compare an area intervention unless area is varied.");
+ if(f.depth_cm!=="fixed")add("DEPTH_CONFOUND_REVIEW","hold","Depth is not declared fixed. An independent depth intervention or justified analysis is needed before an isolated area effect can be claimed.");
  if(!METRICS.every(m=>plan.metrics.includes(m)))add("METRIC_DISTINCTION_MISSING","hold","Specify total mass loss per time and mass loss per time per exposed area separately.");
  if(plan.replicates_per_condition<2)add("REPLICATION_MISSING","hold","At least two independently assigned units per condition are needed to estimate within-condition variability; adequate sample size is not established by this check.");
  for(const key of ENV)if(plan.environment[key]!=="controlled")add("ENVIRONMENT_NOT_CONTROLLED","hold",key+" is not declared controlled; independent variation or a justified analysis is required.");
