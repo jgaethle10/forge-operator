@@ -28,7 +28,7 @@ export function createCensusIntake({intake,gate,resolvePrincipal,adapterActor,ad
  !/^[a-f0-9]{40}$/.test(sourceSha||'')||!hash(rootManifestHash))throw Error('trusted_intake_configuration_required');
  const authorization=(actor,scope)=>gate.passport.authorize({subject_ref:actor,product:CENSUS.product,scope,resource_ref:CENSUS.resource});
  const adapterAllowed=()=>intake.passport.authorize({subject_ref:adapterActor,product:'evercraft-intake',scope:'intake.write.agent'}).decision==='allow';
- return Object.freeze({
+ const api=Object.freeze({
   async submit(request,transportContext){
    try{
     const req=normalizeCensusRequest(request),p=await resolvePrincipal(transportContext);
@@ -64,10 +64,11 @@ export function createCensusIntake({intake,gate,resolvePrincipal,adapterActor,ad
   // current Passport; the incoming envelope never supplies authority.
   async verifyAdmission({mission_key,goal_key,work_key,actor,grant_id,request_fingerprint,request}={}){
    try{
-    const plan=await this.acceptedPlan({request,actor,grantId:grant_id});
+    const plan=await api.acceptedPlan({request,actor,grantId:grant_id});
     return !!plan&&plan.mission_key===mission_key&&plan.goal_key===goal_key&&
      plan.plan[0].work_key===work_key&&plan.context_refs.includes(request_fingerprint);
    }catch{return false;}
   }
  });
+ return api;
 }
