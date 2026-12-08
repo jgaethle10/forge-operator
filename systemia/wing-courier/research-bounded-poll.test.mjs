@@ -49,3 +49,9 @@ test('research poll refuses oversized inbox JSON before parsing',async t=>{
  await assert.rejects(pollWingInbox(f.args),/research_response_limit/);
  assert.equal(f.calls.length,1);assert.deepEqual(fs.readdirSync(f.inbox),[]);
 });
+test('research poll never promotes same-length corrupted ciphertext',async t=>{
+ const f=await fixture(t,[item()],{body:'abc'});
+ const r=await pollWingInbox(f.args);
+ assert.equal(r.received,0);assert.equal(r.results[0].state,'HELD');
+ assert.deepEqual(fs.readdirSync(f.inbox),[]);assert.equal(f.calls.length,2);
+});
