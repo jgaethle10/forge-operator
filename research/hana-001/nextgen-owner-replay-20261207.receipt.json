@@ -1,0 +1,25 @@
+{
+  "schema": "evercraft.hana.owner-reported-host-replay.v1",
+  "date": "2026-12-07",
+  "host_label": "NextGen",
+  "evidence_authority": "owner-pasted terminal output; not independent host attestation",
+  "source_commit": "1edef62063e6b9f045b1b67692e9bbaee83e8c40",
+  "source_integrity": "PASS",
+  "reported_replays": 2,
+  "distinct_test_cases": 66,
+  "counts": {
+    "spatial": 5,
+    "calibration": 9,
+    "registration": 10,
+    "mesh": 18,
+    "topology": 12,
+    "manifest": 12
+  },
+  "python_self_test": "passed",
+  "synthetic_trials_per_replay": 1600,
+  "independent_experimental_trials_added": 0,
+  "actual_anatomy_used": false,
+  "clinical_claims_authorized": false,
+  "systemia_runtime_admission_verified": false,
+  "next_gate": "Acquire publisher-pinned forearm archive, independently rehash and compare member manifest; anatomy units and reference frame remain held."
+}
