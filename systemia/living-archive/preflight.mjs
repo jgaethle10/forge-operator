@@ -24,7 +24,7 @@ export async function preflightReviewDrafts(batch,{resolveEvidence,resolveWork,a
   const seen=new Set();
   // Validate whole batch before contacting any boundary; snapshot against mutation.
   const rows=batch.drafts.map(d=>{check(d);const k=ident(d);if(seen.has(k))throw Error('duplicate_draft_identity');seen.add(k);return Object.freeze({...d})});
-  const results=[];
+  const results=[], proposedActions=new Set();
   for(const d of rows) {
     try {
       // Never forward historical text to an external connector. These callbacks
@@ -44,9 +44,12 @@ export async function preflightReviewDrafts(batch,{resolveEvidence,resolveWork,a
       // Stable action identity comes from existing Systemia resolver, not free text.
       // Existing admission must atomically recheck current evidence, coverage and
       // action identity before issuing a durable receipt. This is not a permit.
+      const actionIdentity=JSON.stringify([evidence.project_ref,work.action_ref]);
+      if(proposedActions.has(actionIdentity)){results.push(hold(d,'duplicate_action_in_batch'));continue}
+      proposedActions.add(actionIdentity);
       results.push({identity:ident(d),status:work.status==='existing'?'propose_link_existing':'propose_new_work_review',admitted:false,
         proposal:{schema:'evercraft.archive.action-proposal.v1',project_ref:evidence.project_ref,owner_ref:work.owner_ref,action_ref:work.action_ref,
-          idempotency_material:JSON.stringify([evidence.project_ref,work.action_ref]),
+          idempotency_material:actionIdentity,
           source_stream:d.source_stream,record_id:d.record_id,source_sequence:d.source_sequence,record_sha256:d.record_sha256,archive_ref:d.archive_ref,
           route:d.route,next_action:d.next_action,review_receipt:auth.review_receipt,verification_receipt:evidence.verification_receipt,work_check_receipt:work.check_receipt,
           github_issue:work.status==='existing'?work.github_issue:null,mission_ref:work.status==='existing'?work.mission_ref:null,
