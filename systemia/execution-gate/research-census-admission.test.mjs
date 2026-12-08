@@ -8,6 +8,9 @@ import {EvercraftMeter} from '../meter/meter.mjs';
 import {EvercraftExecutionGate} from './gate.mjs';
 import {CENSUS,createResearchCensusAdmission} from './research-census-admission.mjs';
 import {createResearchCensusControl} from './research-census-control.mjs';
+import {createCensusResidentDispatch,censusGoalBinding} from './research-census-resident.mjs';
+import {createGoalState,admitGoalPlan} from '../organism/goal-runtime.mjs';
+import {createGoalStateFile,readGoalState} from '../organism/goal-store.mjs';
 const actor='user:census-fixture';
 const request={schema:'evercraft.research-census.request.v1',request_id:'a'.repeat(32)};
 const pins={sourceSha:'b'.repeat(40),rootManifestHash:'sha256:'+'c'.repeat(64)};
@@ -95,4 +98,49 @@ test('started leases cannot be cancelled and completion claims do not expose unv
  f.gate.completeExecution({lease_id:p.lease_id,idempotency_key:'fixture:complete',outcome_evidence_ref:'private:fixture-artifact',outcome_state:'fixture'});
  const observed=await f.control.status(request,'verified-fixture');
  assert.deepEqual(observed,{status:'recorded',lease_state:'completed',execution_verified:false,receipt_available:false});
+});
+
+async function residentFixture(t,{admitted=true,capacity=true,readback=true}={}){
+ const f=fixture(t),root=fs.mkdtempSync(path.join(os.tmpdir(),'census-goal-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const filePath=path.join(root,'goal.json'),grantId='grant_census';
+ const binding=censusGoalBinding({request,actor,grantId,...pins});
+ await createGoalStateFile(filePath,admitGoalPlan({state:createGoalState({goalKey:'fixture-goal',missionKey:'fixture-mission',objective:'candidate inventory',contextRefs:binding.contextRefs}),plan:[binding.plan]}));
+ const counts={scanner:0,readback:0,finalize:[]};
+ const h=c=>'sha256:'+c.repeat(64);
+ const dispatch=createCensusResidentDispatch({gate:f.gate,...pins,
+  verifyAdmission:async()=>admitted,
+  reserveOwnedCapacity:async identity=>({...identity,approved:capacity,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>counts.finalize.push(outcome.state)}),
+  runOwnedScanner:async identity=>{
+   counts.scanner++;const state=await readGoalState(filePath);
+   assert.equal(state.tasks[0].status,'executing');assert.equal(state.tasks[0].attempt_key,identity.attempt_key);
+   assert.equal(f.gate.getLease(binding.leaseId).state,'started');
+   return {...identity,receipt_ref:h('2'),output_sha256:h('3'),input_manifest_sha256:h('4')};
+  },
+  verifyIndependentReadback:async identity=>{counts.readback++;return {...identity,verified:readback,output_sha256:h('3'),input_manifest_sha256:h('4'),verification_receipt_ref:h('5')};}
+ });
+ return {...f,binding,filePath,counts,run:()=>dispatch({filePath,request,actor,grantId})};
+}
+test('resident prepares only after durable goal claim and completes only after independent fixture readback',async t=>{
+ const f=await residentFixture(t);
+ assert.equal(f.gate.getLease(f.binding.leaseId),null);
+ assert.equal((await f.run()).status,'verified_candidate_inventory');
+ assert.equal((await readGoalState(f.filePath)).tasks[0].status,'complete');
+ assert.equal(f.gate.getLease(f.binding.leaseId).state,'completed');
+ assert.equal(f.counts.scanner,1);assert.equal(f.counts.readback,1);assert.deepEqual(f.counts.finalize,['completed']);
+ assert.equal((await f.run()).status,'held');assert.equal(f.counts.scanner,1);
+});
+test('resident denies missing admission and unverified resource allocation before scanner start',async t=>{
+ const a=await residentFixture(t,{admitted:false});assert.equal((await a.run()).status,'held');assert.equal(a.counts.scanner,0);
+ const b=await residentFixture(t,{capacity:false});assert.equal((await b.run()).status,'held');assert.equal(b.counts.scanner,0);
+ assert.equal(b.gate.getLease(b.binding.leaseId),null);
+});
+test('resident retains unknown outcome on failed independent readback and never repeats attempt',async t=>{
+ const f=await residentFixture(t,{readback:false});assert.equal((await f.run()).status,'held');
+ assert.equal(f.gate.getLease(f.binding.leaseId).state,'started');
+ assert.equal((await readGoalState(f.filePath)).tasks[0].recovery_hold.auto_replay_allowed,false);
+ assert.deepEqual(f.counts.finalize,['unknown']);assert.equal((await f.run()).status,'held');assert.equal(f.counts.scanner,1);
+});
+test('resident concurrent attempts cannot launch scanner twice',async t=>{
+ const f=await residentFixture(t);await Promise.all([f.run(),f.run()]);assert.equal(f.counts.scanner,1);
 });
