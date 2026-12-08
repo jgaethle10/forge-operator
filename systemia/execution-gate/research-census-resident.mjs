@@ -35,7 +35,7 @@ export function createCensusResidentDispatch({gate,verifyAdmission,reserveOwnedC
    // verifyAdmission is the existing trusted mission admission lookup, not
    // a Boolean taken from the request/goal. Recheck after the durable claim.
    const admitted=async()=>await verifyAdmission({mission_key:state.mission_key,goal_key:state.goal_key,
-    work_key:workKey,actor,grant_id:grantId,request_fingerprint:binding.fingerprint})===true;
+    work_key:workKey,actor,grant_id:grantId,request_fingerprint:binding.fingerprint,request:normalizeCensusRequest(request)})===true;
    const active=()=>{const a=gate.passport.authorize({subject_ref:actor,product:CENSUS.product,scope:CENSUS.scope,resource_ref:CENSUS.resource});return a.decision==='allow'&&a.grant_id===grantId;};
    if(!await admitted()||!active())return hold('admission_or_scope_denied');
    const registry=createCapabilityRegistry([{capability_key:CENSUS.capability,work_types:[workType],provider_key:CENSUS.node,authority:'read-only',execute:async({work,goal})=>{
