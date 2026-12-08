@@ -7,6 +7,8 @@ import {EvercraftPassport} from '../passport/passport.mjs';
 import {EvercraftMeter} from '../meter/meter.mjs';
 import {EvercraftExecutionGate} from './gate.mjs';
 import {CENSUS,createResearchCensusAdmission} from './research-census-admission.mjs';
+import {EvercraftIntakeFabric} from '../intake-fabric/intake.mjs';
+import {createCensusIntake} from './research-census-intake.mjs';
 import {createResearchCensusControl} from './research-census-control.mjs';
 import {createCensusResidentDispatch,censusGoalBinding} from './research-census-resident.mjs';
 import {createGoalState,admitGoalPlan} from '../organism/goal-runtime.mjs';
@@ -27,7 +29,7 @@ function fixture(t,{scope=CENSUS.scope,capacity=1,registered=true}={}){
  const gate=new EvercraftExecutionGate({stateDir,passportStateDir,meterStateDir,routeLedgerPath});
  const resolvePrincipal=async session=>session==='verified-fixture'?{subject_ref:actor,expires_at:ends_at}:null;
  const admit=createResearchCensusAdmission({gate,resolvePrincipal,...pins});
- return {gate,meter,admit,resolvePrincipal,control:createResearchCensusControl({gate,resolvePrincipal})};
+ return {gate,meter,passport,passportStateDir,root,admit,resolvePrincipal,control:createResearchCensusControl({gate,resolvePrincipal})};
 }
 test('fixed Census request prepares real Passport permit and Meter reservation, never dispatch',async t=>{
  const f=fixture(t),r=await f.admit(request,'verified-fixture');
@@ -143,4 +145,41 @@ test('resident retains unknown outcome on failed independent readback and never 
 });
 test('resident concurrent attempts cannot launch scanner twice',async t=>{
  const f=await residentFixture(t);await Promise.all([f.run(),f.run()]);assert.equal(f.counts.scanner,1);
+});
+
+function intakeFixture(t,{write=true}={}){
+ const f=fixture(t),adapterActor='adapter:census-fixture',admissionReader='systemia:admission-fixture';
+ const starts_at=new Date(Date.now()-60000).toISOString(),ends_at=new Date(Date.now()+3600000).toISOString();
+ function grant(subject,scopes){f.passport.issueGrant({grant_id:'grant:'+subject,idempotency_key:'grant:'+subject,subject_ref:subject,issuer_ref:'fixture:identity',product:'evercraft-intake',scopes,starts_at,ends_at,authority_state:'verified_identity_authority',authority_receipt_ref:'fixture:grant'});}
+ if(write)grant(adapterActor,['intake.write.agent']);
+ grant(admissionReader,['intake.read','intake.admit']);
+ const intake=new EvercraftIntakeFabric({stateDir:path.join(f.root,'intake'),passportStateDir:f.passportStateDir});
+ const api=createCensusIntake({intake,gate:f.gate,...pins,adapterActor,admissionReader,resolvePrincipal:async context=>context==='verified-fixture'?{subject_ref:actor,expires_at:ends_at,identity_receipt_ref:'sha256:'+'e'.repeat(64)}:null});
+ const binding=censusGoalBinding({request,actor,grantId:'grant_census',...pins});
+ const candidateId='candidate_'+binding.leaseId;
+ const accept=()=>intake.decideAdmission({candidate_id:candidateId,actor_ref:admissionReader,idempotency_key:'accept-fixture',decision:'accept',mission_ref:binding.leaseId,reason:'fixture admission',evidence_ref:'fixture:review',admitted_priority:'normal'});
+ return {...f,api,intake,binding,candidateId,accept,admissionReader};
+}
+test('private Census intake creates an inert candidate once with no lease or Meter reservation',async t=>{
+ const f=intakeFixture(t);
+ const a=await f.api.submit(request,'verified-fixture');assert.equal(a.status,'received_for_admission');assert.equal(a.execution_authorized,false);
+ const b=await f.api.submit(request,'verified-fixture');assert.equal(b.duplicate,true);
+ assert.equal(f.gate.getLease(f.binding.leaseId),null);assert.equal(f.meter.getEntitlementState('ent_census').reserved,0);
+ assert.equal(await f.api.acceptedPlan({request,actor,grantId:'grant_census'}),null);
+ f.accept();
+ const p=await f.api.acceptedPlan({request,actor,grantId:'grant_census'});
+ assert.equal(p.mission_key,f.binding.leaseId);assert.equal(p.execution_authorized,false);
+ const verify=f.api.verifyAdmission;
+ assert.equal(await verify({mission_key:p.mission_key,goal_key:p.goal_key,work_key:p.plan[0].work_key,actor,grant_id:'grant_census',request_fingerprint:f.binding.fingerprint,request}),true);
+ assert.equal(await verify({mission_key:p.mission_key,goal_key:p.goal_key,work_key:p.plan[0].work_key,actor,grant_id:'grant_census',request_fingerprint:'sha256:'+'a'.repeat(64),request}),false);
+ assert.equal(f.gate.getLease(f.binding.leaseId),null);
+});
+test('private Census intake denies unauthenticated callers, injected content and missing adapter grant',async t=>{
+ const f=intakeFixture(t);
+ assert.equal((await f.api.submit(request,null)).status,'held');
+ assert.equal((await f.api.submit({...request,command:'ls'},'verified-fixture')).status,'held');
+ assert.equal(f.intake.getCandidate(f.candidateId,{actor_ref:f.admissionReader}),null);
+ const n=intakeFixture(t,{write:false});
+ assert.equal((await n.api.submit(request,'verified-fixture')).status,'held');
+ assert.equal(n.intake.getCandidate(n.candidateId,{actor_ref:n.admissionReader}),null);
 });
