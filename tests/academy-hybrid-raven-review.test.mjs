@@ -68,3 +68,67 @@ test("unstructured Academy questions retain existing method and no validation cl
  assert.equal(r.raven_receipt.constraint_review_sha256,undefined);
  assert.ok(calls.every(c=>!c.prompt.includes("DETERMINISTIC CONSTRAINT REVIEW")));
 });
+
+test("hybrid roles have at most one in-flight inference per request",async()=>{
+ let active=0,peak=0;const order=[];
+ const execute=createRavenTeamReviewExecutor({inferenceAdapter:{local_only_constraint_supported:true,async infer(x){
+  active++;peak=Math.max(peak,active);order.push(x.role);
+  await new Promise(resolve=>setImmediate(resolve));
+  active--;return {text:"Synthetic "+x.role,provider:"ollama"};
+ }}});
+ const result=await execute({...request(),experimental_plan:plan()});
+ assert.equal(result.status,"completed");
+ assert.equal(peak,1);
+ assert.deepEqual(order,["question","hypotheses","methods","evidence","uncertainty","challenger","synthesis"]);
+ assert.equal(result.raven_receipt.inference_schedule,"serial_per_hybrid_request_v1");
+ assert.equal(result.inference_schedule,"serial_per_hybrid_request_v1");
+ const {receipt_hash,...core}=result.raven_receipt;
+ assert.equal(hash(JSON.stringify(core)),receipt_hash);
+});
+test("hybrid timeout preserves completed notes and constraint report without retries or synthesis",async()=>{
+ const calls=[];const p=plan();
+ const execute=createRavenTeamReviewExecutor({inferenceAdapter:{local_only_constraint_supported:true,async infer(x){
+  calls.push(x.role);if(x.role==="evidence")throw Error("timeout fixture");
+  return {text:"Synthetic "+x.role,provider:"ollama"};
+ }}});
+ const result=await execute({...request(),experimental_plan:p});
+ assert.equal(result.status,"blocked");
+ assert.deepEqual(calls,["question","hypotheses","methods","evidence"]);
+ assert.deepEqual(result.not_attempted_reviewers,["uncertainty","challenger"]);
+ assert.deepEqual(result.results.map(r=>r.status),["completed","completed","completed","failed"]);
+ assert.deepEqual(result.constraint_review,validateExperimentalPlan(p));
+ assert.equal(result.synthesis_independently_validated,false);
+ assert.equal(result.raven_receipt,undefined);
+ assert.equal(result.summary,undefined);
+});
+for(const scenario of ["throw","blank","wrong_provider"]){
+ test("hybrid synthesis failure retains deterministic evidence: "+scenario,async()=>{
+  const p=plan();let calls=0;
+  const execute=createRavenTeamReviewExecutor({inferenceAdapter:{local_only_constraint_supported:true,async infer(x){
+   calls++;
+   if(x.role==="synthesis"){
+    if(scenario==="throw")throw Error("timeout fixture");
+    return {text:scenario==="blank"?" ":"Synthetic",provider:scenario==="wrong_provider"?"unexpected":"ollama"};
+   }
+   return {text:"Synthetic",provider:"ollama"};
+  }}});
+  const result=await execute({...request(),experimental_plan:p});
+  assert.equal(calls,7);
+  assert.equal(result.status,"blocked");
+  assert.deepEqual(result.not_attempted_reviewers,[]);
+  assert.equal(result.results.length,6);
+  assert.deepEqual(result.constraint_review,validateExperimentalPlan(p));
+  assert.equal(result.raven_receipt,undefined);
+ });
+}
+test("unstructured Academy initial roles retain parallel scheduling",async()=>{
+ let active=0,peak=0;
+ const execute=createRavenTeamReviewExecutor({inferenceAdapter:{local_only_constraint_supported:true,async infer(x){
+  active++;peak=Math.max(peak,active);await new Promise(resolve=>setImmediate(resolve));active--;
+  return {text:"Synthetic",provider:"ollama"};
+ }}});
+ const result=await execute(request());
+ assert.equal(result.status,"completed");
+ assert.equal(peak,5);
+ assert.equal(result.inference_schedule,undefined);
+});
