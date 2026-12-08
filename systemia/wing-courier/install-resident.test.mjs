@@ -248,3 +248,16 @@ test('world-readable or symlinked goal checkpoint directory fails before service
  assert.throws(()=>evaluateWingResidentConfig({configPath:fx.file}),
   /untrusted_private_directory/);
 }));
+
+test('research preflight is custody-only and standalone installer cannot schedule research',()=>withFixture(async fx=>{
+ fx.cfg.wing='nextgen-research';
+ fx.cfg.senderVerifyPublicKeys={'systemia-research':fx.cfg.senderVerifyPublicKeys.harbor};
+ delete fx.cfg.intakeStateDir;delete fx.cfg.passportStateDir;fx.write();
+ const pre=evaluateWingResidentConfig({configPath:fx.file,wingExpected:'nextgen-research'});
+ assert.equal(pre.wing,'nextgen-research');
+ assert.equal(pre.systemiaIngressConfigured,false);
+ const home=path.join(fx.root,'home');fs.mkdirSync(home,{mode:0o700});
+ await assert.rejects(()=>installWingResident({configPath:fx.file,wingExpected:'nextgen-research',home,activate:true,confirmOwnedHost:true}),/scope_mismatch/);
+ assert.equal(fs.existsSync(path.join(home,'.config')),false);
+ assert.throws(()=>renderWingResidentUnit({wing:'nextgen-research',nodeBin:'/usr/bin/node',sourceRoot:'/tmp/source',configPath:fx.file}),/scope_mismatch/);
+}));
