@@ -226,3 +226,57 @@ test('goal checkpoint rejects unsafe storage and existing unrelated goal',async 
  fs.chmodSync(privateGoalDir,0o755);
  assert.equal((await stage(args)).status,'held');
 });
+
+const {createCensusGoalControl}=await import('./research-census-goal-control.mjs');
+async function lifecycleFixture(t,{verified=true}={}){
+ const f=intakeFixture(t),privateGoalDir=path.join(f.root,'goals');fs.mkdirSync(privateGoalDir,{mode:0o700});
+ const stage=createCensusGoalCheckpoint({privateGoalDir,intakeApi:f.api,...pins});
+ const args={request,actor,grantId:'grant_census'};
+ await f.api.submit(request,'verified-fixture');f.accept();await stage(args);
+ const filePath=path.join(privateGoalDir,f.binding.leaseId+'.goal.json');
+ const h=c=>'sha256:'+c.repeat(64);let runs=0,reads=0,allowReadback=true;
+ const verify=async identity=>{reads++;return {...identity,verified:verified&&allowReadback,output_sha256:h('3'),input_manifest_sha256:h('4'),verification_receipt_ref:h('5'),private_path:'/private/evidence'}};
+ const dispatch=createCensusResidentDispatch({gate:f.gate,...pins,verifyAdmission:f.api.verifyAdmission,
+ reserveOwnedCapacity:async identity=>({...identity,approved:true,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async()=>{}}),
+ runOwnedScanner:async identity=>{runs++;return {...identity,receipt_ref:h('2'),output_sha256:h('3'),input_manifest_sha256:h('4')};},
+ verifyIndependentReadback:verify});
+ const controls=createCensusGoalControl({gate:f.gate,privateGoalDir,resolvePrincipal:f.resolvePrincipal,verifyIndependentReadback:verify,...pins});
+ return {...f,privateGoalDir,controls,stage,args,filePath,run:()=>dispatch({...args,filePath}),counts:()=>({runs,reads}),invalidate:()=>{allowReadback=false}};
+}
+test('queued cancellation is durable and prevents execution and restaging',async t=>{
+ const f=await lifecycleFixture(t);
+ assert.equal((await f.controls.status(request,'verified-fixture')).goal_state,'pending');
+ assert.equal((await f.controls.cancelQueued(request,'verified-fixture')).status,'cancelled');
+ assert.equal((await f.controls.cancelQueued(request,'verified-fixture')).status,'cancelled');
+ assert.equal((await f.controls.status(request,'verified-fixture')).goal_state,'cancelled');
+ assert.equal((await f.stage(f.args)).status,'goal_already_exists');
+ assert.equal((await f.run()).status,'held');assert.equal(f.counts().runs,0);
+ assert.equal(f.gate.getLease(f.binding.leaseId),null);
+});
+test('queued cancellation and dispatch race never both cancel and run',async t=>{
+ const f=await lifecycleFixture(t);
+ const [cancel,run]=await Promise.all([f.controls.cancelQueued(request,'verified-fixture'),f.run()]);
+ assert.ok(!(cancel.status==='cancelled'&&f.counts().runs>0));
+ assert.ok(f.counts().runs<=1);
+ if(cancel.status==='cancelled')assert.equal(run.status,'held');
+});
+test('receipt retrieval requires complete goal and matching gate and revalidates private evidence',async t=>{
+ const f=await lifecycleFixture(t);
+ assert.equal((await f.controls.receipt(request,'verified-fixture')).status,'unavailable');
+ assert.equal((await f.run()).status,'verified_candidate_inventory');
+ assert.equal((await f.controls.cancelQueued(request,'verified-fixture')).status,'not_cancellable');
+ const result=await f.controls.receipt(request,'verified-fixture');
+ assert.equal(result.execution_verified,true);assert.equal(result.output_sha256,'sha256:'+'3'.repeat(64));
+ assert.equal(Object.hasOwn(result,'private_path'),false);assert.equal(f.counts().reads,2);
+ f.invalidate();assert.equal((await f.controls.receipt(request,'verified-fixture')).status,'unavailable');
+});
+test('private goal controls reject anonymous, injected and cross-actor requests',async t=>{
+ const f=await lifecycleFixture(t);
+ const foreign=createCensusGoalControl({gate:f.gate,privateGoalDir:f.privateGoalDir,resolvePrincipal:async()=>({subject_ref:'user:other',expires_at:new Date(Date.now()+60000).toISOString()}),verifyIndependentReadback:async()=>{throw Error('must not call')},...pins});
+ for(const op of ['status','cancelQueued','receipt']){
+  assert.equal((await f.controls[op](request,null)).status,'unavailable');
+  assert.equal((await f.controls[op]({...request,goal_key:f.binding.leaseId},'verified-fixture')).status,'unavailable');
+  assert.equal((await foreign[op](request,{})).status,'unavailable');
+ }
+ assert.equal((await f.controls.status(request,'verified-fixture')).goal_state,'pending');
+});
