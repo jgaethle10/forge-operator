@@ -60,7 +60,8 @@ export function createCensusResidentDispatch({gate,verifyAdmission,reserveOwnedC
       specialist_slug:CENSUS.dispatcher,route_mode:'registered_internal',request_fingerprint:binding.fingerprint,
       meter:{subject_ref:actor,product:CENSUS.product,metric:CENSUS.metric,quantity:1,unit:'request'},hold_seconds:120,permit_ttl_seconds:120});
      prepared=p.state==='prepared'&&!p.duplicate&&isCensusLease(p.lease,{actor,leaseId:binding.leaseId,fingerprint:binding.fingerprint});
-     if(!prepared||p.lease.authorization_grant_id!==grantId||!await admitted()||!active())throw Error('prepare_held');
+     if(!prepared||p.lease.authorization_grant_id!==grantId||!await admitted()||!active()||
+        !(Date.parse(allocation.expires_at)>=Date.now()+CENSUS.budget.wall_seconds*1000))throw Error('prepare_held');
      startAttempted=true;
      const start=gate.startExecution({lease_id:binding.leaseId,idempotency_key:binding.leaseId+':start',
        start_evidence_ref:requestFingerprint({request:{...identity,allocation:allocation.allocation_receipt_ref}})});
