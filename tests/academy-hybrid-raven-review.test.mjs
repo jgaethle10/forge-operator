@@ -132,3 +132,65 @@ test("unstructured Academy initial roles retain parallel scheduling",async()=>{
  assert.equal(peak,5);
  assert.equal(result.inference_schedule,undefined);
 });
+
+test("large hybrid notes use traceable bounded extracts, retain raw notes and bind actual prompt evidence",async()=>{
+ const calls=[];
+ const raw="IMPORTANT START "+"x".repeat(4200)+" IMPORTANT END";
+ const execute=createRavenTeamReviewExecutor({inferenceAdapter:{local_only_constraint_supported:true,async infer(x){
+  calls.push(x);return {text:x.role==="synthesis"?"Synthetic synthesis":raw,provider:"ollama"};
+ }}});
+ const result=await execute({...request(),experimental_plan:plan()});
+ assert.equal(result.status,"completed");
+ assert.equal(calls.length,7);
+ assert.ok(calls.every(x=>Buffer.byteLength(x.prompt,"utf8")<=6500));
+ assert.ok(result.results.every(r=>r.text===raw&&r.response_sha256===hash(raw)));
+ for(const call of calls.slice(5)){
+  assert.match(call.prompt,/IMPORTANT START/);
+  assert.match(call.prompt,/IMPORTANT END/);
+  assert.match(call.prompt,/omitted_bytes/);
+  assert.ok(!call.prompt.includes(raw));
+  assert.match(call.prompt,/GEOMETRY_COUPLING/);
+ }
+ assert.equal(result.context_policy,"bounded_excerpts_v1");
+ assert.equal(result.context_evidence.length,7);
+ assert.deepEqual(result.context_evidence.map(e=>e.prompt_sha256),calls.map(c=>hash(c.prompt)));
+ assert.deepEqual(result.context_evidence.map(e=>e.prompt_bytes),calls.map(c=>Buffer.byteLength(c.prompt,"utf8")));
+ assert.ok(result.context_evidence.slice(0,5).every(e=>e.omitted_note_bytes===0&&e.admitted));
+ assert.ok(result.context_evidence.slice(5).every(e=>e.omitted_note_bytes>0&&e.admitted));
+ assert.equal(result.raven_receipt.context_evidence_sha256,hash(JSON.stringify(result.context_evidence)));
+ const {receipt_hash,...core}=result.raven_receipt;
+ assert.equal(receipt_hash,hash(JSON.stringify(core)));
+});
+test("UTF-8 excerpts preserve code points and disclose omitted bytes",async()=>{
+ const calls=[];const raw="🧬".repeat(900);
+ const execute=createRavenTeamReviewExecutor({inferenceAdapter:{local_only_constraint_supported:true,async infer(x){calls.push(x);return {text:raw,provider:"ollama"}}}});
+ const r=await execute({...request(),experimental_plan:plan()});
+ assert.equal(r.status,"completed");
+ assert.equal(r.context_evidence[5].omitted_note_bytes,5*(3600-440));
+ assert.equal(r.context_evidence[6].omitted_note_bytes,6*(3600-440));
+ assert.ok(calls.every(c=>!c.prompt.includes("\\ud83e")&&!c.prompt.includes("\\uddec")));
+});
+test("oversized plan context blocks before inference with evidence and no silent clipping",async()=>{
+ const {calls,execute}=setup();
+ const result=await execute({...request(),objective:"x".repeat(9000),experimental_plan:plan()});
+ assert.equal(result.status,"blocked");
+ assert.equal(calls.length,0);
+ assert.equal(result.results[0].error,"hybrid_prompt_byte_budget_exceeded");
+ assert.equal(result.context_evidence.length,1);
+ assert.equal(result.context_evidence[0].admitted,false);
+ assert.ok(result.context_evidence[0].prompt_bytes>6500);
+ assert.equal(result.constraint_review.status,"inconsistent");
+ assert.equal(result.raven_receipt,undefined);
+});
+test("short notes are forwarded intact and nonhybrid remains unchanged",async()=>{
+ const {calls,execute}=setup();const r=await execute({...request(),experimental_plan:plan()});
+ assert.equal(r.status,"completed");
+ assert.match(calls[5].prompt,/Synthetic response from evidence/);
+ assert.ok(r.context_evidence.every(e=>e.omitted_note_bytes===0));
+ calls.length=0;
+ const plain=await execute(request());
+ assert.equal(plain.context_policy,undefined);
+ assert.equal(plain.context_evidence,undefined);
+ assert.equal(plain.raven_receipt.context_evidence_sha256,undefined);
+ assert.ok(!calls[5].prompt.includes("omitted_bytes"));
+});
