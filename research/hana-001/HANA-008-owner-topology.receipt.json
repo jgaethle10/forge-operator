@@ -1,0 +1,51 @@
+{
+  "schema": "evercraft.hana.owner-reported-topology.v1",
+  "date": "2026-12-07",
+  "authority": "owner-provided terminal log; aggregate computed from 32 reported rows; not independently attested",
+  "source_commit": "762699b1e677973eeb7fd0a7251dbeb8d954862d",
+  "archive_sha256": "9e88aaf7a87722019f8f947ccfc3fdf84d259715936d00ddd2ba2f713c436ee3",
+  "synthetic_self_test": 6,
+  "mesh_count": 32,
+  "original_index": {
+    "vertex_records": 67688,
+    "face_records": 121814,
+    "components": 2207,
+    "boundary_edges": 9140
+  },
+  "exact_coordinate_equivalence": {
+    "vertex_records": 62408,
+    "face_records": 121814,
+    "components": 33,
+    "boundary_edges": 2928
+  },
+  "both_representations": {
+    "unused_vertices": 0,
+    "degenerate_index_faces": 0,
+    "zero_area_distinct_index_faces": 0,
+    "duplicate_face_records": 0,
+    "nonmanifold_edges": 0
+  },
+  "observations": {
+    "bone_meshes_zero_boundary_edges": 11,
+    "ligament_meshes_with_boundary_edges": 21,
+    "ligament_meshes_connected_after_exact_coordinate_equivalence": 21,
+    "metacarpal_components": 2,
+    "affected_ligaments": [
+      "AB",
+      "CBD",
+      "CBP",
+      "DOAC",
+      "DOB",
+      "POC"
+    ]
+  },
+  "limitations": [
+    "Vertex adjacency is not physiological connectivity.",
+    "Exact-coordinate equivalence is not physical proof or repair.",
+    "No orientation, self-intersection or physical units validated."
+  ],
+  "registration_authorized": false,
+  "anatomical_scoring_authorized": false,
+  "clinical_claims_authorized": false,
+  "next_gate": "Acquire Open3DModel July 2025 upper limb package from official download page, verify license and provenance and inventory same-frame nerve/vessel/skin coverage before registration."
+}
