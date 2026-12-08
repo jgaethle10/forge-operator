@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import {validateExperimentalPlan} from "../university/experimental-constraints.mjs";
+import {proposeGeometryCorrections} from "../university/geometry-correction-review.mjs";
 
 export const TEAM_REVIEW_WORK_TYPES = Object.freeze(["analyze", "research", "qa"]);
 
@@ -298,11 +298,24 @@ export function createRavenTeamReviewExecutor({
     const academy=profile===ACADEMY_RESEARCH_PROFILE;
     const hasPlan=Object.hasOwn(request,"experimental_plan");
     if(hasPlan&&!academy)throw Error("experimental_plan_requires_local_academy_profile");
-    const constraintReview=hasPlan?validateExperimentalPlan(request.experimental_plan):null;
+    // Deterministic alternatives are a separate authority, not edits to the
+    // original plan or a certification of the language model's draft.
+    const correctionReview=hasPlan?proposeGeometryCorrections(request.experimental_plan):null;
+    const constraintReview=correctionReview?.original_review??null;
+    const protocolDisposition=constraintReview?{
+      status:"hold_for_human_review",
+      reason:constraintReview.status==="inconsistent"?"declared_plan_inconsistent":constraintReview.status==="review_required"?"declared_plan_has_unresolved_findings":"scientific_validation_not_performed",
+      model_summary_scope:"unverified_research_draft",
+      correction_selection:null,
+      execution_authorized:false,
+      scientific_validation:"not_performed"
+    }:null;
     const reviewers=academy?ACADEMY_RESEARCH_ROLES:defaultReviewers;
     const startedAt = now().toISOString();
     const constraintProjection = constraintReview ? {
       constraint_review: constraintReview,
+      geometry_correction_review: correctionReview,
+      protocol_disposition: protocolDisposition,
       experimental_plan_scope: "caller_declared_plan_only",
       synthesis_independently_validated: false,
       inference_schedule: "serial_per_hybrid_request_v1",
@@ -416,7 +429,7 @@ export function createRavenTeamReviewExecutor({
     const receiptCore = {
       schema: "evercraft.raven.team-review-receipt.v1",
       ...(academy?{review_profile:ACADEMY_RESEARCH_PROFILE,review_method:constraintReview?"hybrid_declared_constraints_v1":"cross_role_challenger_v1",scientific_validation:"not_performed"}:{}),
-      ...(constraintReview?{constraint_review_status:constraintReview.status,constraint_review_sha256:constraintReview.receipt_hash,inference_schedule:"serial_per_hybrid_request_v1",context_policy:HYBRID_CONTEXT_POLICY,context_evidence_sha256:sha256(JSON.stringify(promptEvidence))}:{}),
+      ...(constraintReview?{constraint_review_status:constraintReview.status,constraint_review_sha256:constraintReview.receipt_hash,inference_schedule:"serial_per_hybrid_request_v1",context_policy:HYBRID_CONTEXT_POLICY,context_evidence_sha256:sha256(JSON.stringify(promptEvidence)),geometry_correction_receipt_sha256:correctionReview.receipt.receipt_hash,protocol_disposition_sha256:sha256(JSON.stringify(protocolDisposition))}:{}),
       request_id: clean(request.request_id, 200),
       mission_key: clean(request.mission_key, 260),
       work_key: clean(request.work_key, 260),
