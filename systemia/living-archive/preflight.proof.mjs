@@ -25,4 +25,5 @@ await test('unknown raw field rejected',async()=>assert.rejects(()=>preflightRev
 await test('resolver outage held',async()=>assert.equal((await status(row,{resolveEvidence:async()=>{throw Error('synthetic outage')}})).reason,'resolver_unavailable'));
 await test('stable action identity across repeated preview',async()=>{const a=await status();const b=await status({...row,next_action:'Rephrased synthetic capability'});assert.equal(a.proposal.idempotency_material,b.proposal.idempotency_material)});
 await test('no admission count',async()=>assert.equal((await preflightReviewDrafts(batch(row),deps)).admitted_count,0));
+await test('different source records same action suppressed',async()=>{const other={...row,record_id:'synthetic-2',source_sequence:2};const r=await preflightReviewDrafts(batch(row,other),{...deps,resolveEvidence:async({record_id})=>record_id===row.record_id?evidence:{...evidence,record_id:other.record_id,source_sequence:other.source_sequence}});assert.equal(r.results[0].status,'propose_link_existing');assert.equal(r.results[1].reason,'duplicate_action_in_batch')});
 console.log(checks+' checks passed; synthetic only; no runtime admission');
