@@ -6,22 +6,22 @@ import {createGoalState,admitGoalPlan} from '../organism/goal-runtime.mjs';
 import {createGoalStateFile,readGoalState} from '../organism/goal-store.mjs';
 import {censusGoalBinding} from './research-census-resident.mjs';
 const held=()=>({status:'held',execution_authorized:false});
-function privateRoot(p){
+export function censusPrivateGoalRoot(p){
  if(typeof p!=='string'||!path.isAbsolute(p)||fs.realpathSync(p)!==p)throw Error('private_goal_root');
  const s=fs.lstatSync(p);
  if(!s.isDirectory()||s.uid!==process.getuid()||(s.mode&0o077))throw Error('private_goal_root');
  return p;
 }
-function checkFile(p){
+export function assertCensusPrivateGoalFile(p){
  const s=fs.lstatSync(p);
  if(!s.isFile()||s.uid!==process.getuid()||s.nlink!==1||(s.mode&0o077)||s.size>65536||fs.realpathSync(p)!==p)throw Error('unsafe_goal');
 }
 export function createCensusGoalCheckpoint({privateGoalDir,intakeApi,sourceSha,rootManifestHash}={}){
- const root=privateRoot(privateGoalDir);
+ const root=censusPrivateGoalRoot(privateGoalDir);
  if(typeof intakeApi?.acceptedPlan!=='function'||!/^[a-f0-9]{40}$/.test(sourceSha||'')||!/^sha256:[a-f0-9]{64}$/.test(rootManifestHash||''))throw Error('trusted_goal_configuration_required');
  return async function stage({request,actor,grantId}={}){
   try{
-   privateRoot(root);
+   censusPrivateGoalRoot(root);
    const b=censusGoalBinding({request,actor,grantId,sourceSha,rootManifestHash});
    const a=await intakeApi.acceptedPlan({request,actor,grantId});
    if(!a||a.mission_key!==b.leaseId||a.goal_key!==b.leaseId||a.execution_authorized!==false||
@@ -36,7 +36,7 @@ export function createCensusGoalCheckpoint({privateGoalDir,intakeApi,sourceSha,r
    let created=false;
    try{await createGoalStateFile(file,desired);created=true;}
    catch{if(!fs.existsSync(file))return held();}
-   checkFile(file);
+   assertCensusPrivateGoalFile(file);
    const prior=await readGoalState(file),t=prior.tasks?.[0];
    if(prior.goal_key!==b.leaseId||prior.mission_key!==b.leaseId||prior.tasks?.length!==1||
       !refs.every(r=>prior.context_refs?.includes(r))||
