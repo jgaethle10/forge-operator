@@ -1,0 +1,1800 @@
+{
+  "schema": "evercraft.geo.localization.v1",
+  "evidence": "synthetic matched forward-model dictionary experiment",
+  "grid": 11,
+  "electrodeNodes": [
+    0,
+    5,
+    10,
+    65,
+    120,
+    115,
+    110,
+    55
+  ],
+  "referenceElectrode": 7,
+  "channels": 28,
+  "templateCount": 25,
+  "noiseSigma": 0.001,
+  "holdRules": {
+    "relativeResidual": 0.35,
+    "margin": 0.05,
+    "noiseFloorMultiplier": 4
+  },
+  "tests": [
+    [
+      "baseline reciprocity",
+      true
+    ],
+    [
+      "baseline current balance",
+      true
+    ],
+    [
+      "uniform conductivity scaling",
+      true
+    ],
+    [
+      "28 unique reciprocal channels",
+      true
+    ],
+    [
+      "all dictionary replay locations resolved",
+      true
+    ],
+    [
+      "no-damage control",
+      true
+    ],
+    [
+      "noise-only control",
+      true
+    ],
+    [
+      "uniform drift not localized as single defect",
+      true
+    ],
+    [
+      "noise repeat",
+      true
+    ]
+  ],
+  "exact": 25,
+  "noisy": 25,
+  "cases": [
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          1,
+          1,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 1,
+        "y": 1,
+        "error": 0
+      },
+      "second": {
+        "x": 1,
+        "y": 3,
+        "error": 0.8326808064021624
+      },
+      "margin": 0.8326808064021624,
+      "signal": 0.15086782344300717,
+      "floor": 1e-10,
+      "forwardBalance": 3.1086244689504383e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          3,
+          1,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 3,
+        "y": 1,
+        "error": 0
+      },
+      "second": {
+        "x": 3,
+        "y": 3,
+        "error": 0.6098313168999567
+      },
+      "margin": 0.6098313168999567,
+      "signal": 0.0735093395254752,
+      "floor": 1e-10,
+      "forwardBalance": 5.329070518200751e-15,
+      "reciprocity": 5.551115123125783e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          5,
+          1,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 5,
+        "y": 1,
+        "error": 0
+      },
+      "second": {
+        "x": 3,
+        "y": 1,
+        "error": 0.7585758376434122
+      },
+      "margin": 0.7585758376434122,
+      "signal": 0.18180626492204724,
+      "floor": 1e-10,
+      "forwardBalance": 5.773159728050814e-15,
+      "reciprocity": 4.440892098500626e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          7,
+          1,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 7,
+        "y": 1,
+        "error": 0
+      },
+      "second": {
+        "x": 7,
+        "y": 3,
+        "error": 0.5596966865853157
+      },
+      "margin": 0.5596966865853157,
+      "signal": 0.06755588380439011,
+      "floor": 1e-10,
+      "forwardBalance": 7.105427357601002e-15,
+      "reciprocity": 5.551115123125783e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          9,
+          1,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 9,
+        "y": 1,
+        "error": 0
+      },
+      "second": {
+        "x": 7,
+        "y": 1,
+        "error": 0.6441234206356862
+      },
+      "margin": 0.6441234206356862,
+      "signal": 0.150995543786441,
+      "floor": 1e-10,
+      "forwardBalance": 1.6653345369377348e-14,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          1,
+          3,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 1,
+        "y": 3,
+        "error": 0
+      },
+      "second": {
+        "x": 3,
+        "y": 5,
+        "error": 0.6094479661159791
+      },
+      "margin": 0.6094479661159791,
+      "signal": 0.16348559000616883,
+      "floor": 1e-10,
+      "forwardBalance": 3.1086244689504383e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          3,
+          3,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 3,
+        "y": 3,
+        "error": 0
+      },
+      "second": {
+        "x": 5,
+        "y": 3,
+        "error": 0.42298903085100575
+      },
+      "margin": 0.42298903085100575,
+      "signal": 0.07631194861762643,
+      "floor": 1e-10,
+      "forwardBalance": 1.2212453270876722e-14,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          5,
+          3,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 5,
+        "y": 3,
+        "error": 0
+      },
+      "second": {
+        "x": 5,
+        "y": 5,
+        "error": 0.42451877766497303
+      },
+      "margin": 0.42451877766497303,
+      "signal": 0.05527055788283998,
+      "floor": 1e-10,
+      "forwardBalance": 7.549516567451064e-15,
+      "reciprocity": 4.440892098500626e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          7,
+          3,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 7,
+        "y": 3,
+        "error": 0
+      },
+      "second": {
+        "x": 7,
+        "y": 5,
+        "error": 0.550039749076954
+      },
+      "margin": 0.550039749076954,
+      "signal": 0.04524537073108696,
+      "floor": 1e-10,
+      "forwardBalance": 2.6645352591003757e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          9,
+          3,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 9,
+        "y": 3,
+        "error": 0
+      },
+      "second": {
+        "x": 7,
+        "y": 3,
+        "error": 0.5915866139624465
+      },
+      "margin": 0.5915866139624465,
+      "signal": 0.05794193198363884,
+      "floor": 1e-10,
+      "forwardBalance": 2.7755575615628914e-15,
+      "reciprocity": 4.440892098500626e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          1,
+          5,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 1,
+        "y": 5,
+        "error": 0
+      },
+      "second": {
+        "x": 1,
+        "y": 7,
+        "error": 0.8463160147251294
+      },
+      "margin": 0.8463160147251294,
+      "signal": 0.8861753823458833,
+      "floor": 1e-10,
+      "forwardBalance": 1.2434497875801753e-14,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          3,
+          5,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 3,
+        "y": 5,
+        "error": 0
+      },
+      "second": {
+        "x": 3,
+        "y": 3,
+        "error": 0.4415879128338359
+      },
+      "margin": 0.4415879128338359,
+      "signal": 0.11015604911938306,
+      "floor": 1e-10,
+      "forwardBalance": 5.329070518200751e-15,
+      "reciprocity": 5.551115123125783e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          5,
+          5,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 5,
+        "y": 5,
+        "error": 0
+      },
+      "second": {
+        "x": 7,
+        "y": 5,
+        "error": 0.42602967476283155
+      },
+      "margin": 0.42602967476283155,
+      "signal": 0.05449002024796224,
+      "floor": 1e-10,
+      "forwardBalance": 1.3322676295501878e-14,
+      "reciprocity": 5.551115123125783e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          7,
+          5,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 7,
+        "y": 5,
+        "error": 0
+      },
+      "second": {
+        "x": 5,
+        "y": 5,
+        "error": 0.48899484944728994
+      },
+      "margin": 0.48899484944728994,
+      "signal": 0.04747364032627055,
+      "floor": 1e-10,
+      "forwardBalance": 9.325873406851315e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          9,
+          5,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 9,
+        "y": 5,
+        "error": 0
+      },
+      "second": {
+        "x": 7,
+        "y": 5,
+        "error": 0.8167195476655531
+      },
+      "margin": 0.8167195476655531,
+      "signal": 0.1816167207109725,
+      "floor": 1e-10,
+      "forwardBalance": 4.6629367034256575e-15,
+      "reciprocity": 8.881784197001252e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          1,
+          7,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 1,
+        "y": 7,
+        "error": 0
+      },
+      "second": {
+        "x": 3,
+        "y": 5,
+        "error": 0.6094479661158976
+      },
+      "margin": 0.6094479661158976,
+      "signal": 0.16348559000618693,
+      "floor": 1e-10,
+      "forwardBalance": 2.6645352591003757e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          3,
+          7,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 3,
+        "y": 7,
+        "error": 0
+      },
+      "second": {
+        "x": 5,
+        "y": 7,
+        "error": 0.42298903085071016
+      },
+      "margin": 0.42298903085071016,
+      "signal": 0.07631194861759286,
+      "floor": 1e-10,
+      "forwardBalance": 3.1086244689504383e-15,
+      "reciprocity": 8.881784197001252e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          5,
+          7,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 5,
+        "y": 7,
+        "error": 0
+      },
+      "second": {
+        "x": 5,
+        "y": 5,
+        "error": 0.42451877766495777
+      },
+      "margin": 0.42451877766495777,
+      "signal": 0.055270557882845905,
+      "floor": 1e-10,
+      "forwardBalance": 8.881784197001252e-15,
+      "reciprocity": 8.881784197001252e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          7,
+          7,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 7,
+        "y": 7,
+        "error": 0
+      },
+      "second": {
+        "x": 7,
+        "y": 5,
+        "error": 0.5500397490765868
+      },
+      "margin": 0.5500397490765868,
+      "signal": 0.045245370731111505,
+      "floor": 1e-10,
+      "forwardBalance": 4.884981308350689e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          9,
+          7,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 9,
+        "y": 7,
+        "error": 0
+      },
+      "second": {
+        "x": 7,
+        "y": 7,
+        "error": 0.5915866139623555
+      },
+      "margin": 0.5915866139623555,
+      "signal": 0.057941931983650004,
+      "floor": 1e-10,
+      "forwardBalance": 5.773159728050814e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          1,
+          9,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 1,
+        "y": 9,
+        "error": 0
+      },
+      "second": {
+        "x": 1,
+        "y": 7,
+        "error": 0.8326808064021348
+      },
+      "margin": 0.8326808064021348,
+      "signal": 0.15086782344301414,
+      "floor": 1e-10,
+      "forwardBalance": 3.9968028886505635e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          3,
+          9,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 3,
+        "y": 9,
+        "error": 0
+      },
+      "second": {
+        "x": 3,
+        "y": 7,
+        "error": 0.6098313168987863
+      },
+      "margin": 0.6098313168987863,
+      "signal": 0.07350933952551517,
+      "floor": 1e-10,
+      "forwardBalance": 1.2212453270876722e-14,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          5,
+          9,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 5,
+        "y": 9,
+        "error": 0
+      },
+      "second": {
+        "x": 3,
+        "y": 9,
+        "error": 0.7585758376433108
+      },
+      "margin": 0.7585758376433108,
+      "signal": 0.18180626492207383,
+      "floor": 1e-10,
+      "forwardBalance": 8.881784197001252e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          7,
+          9,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 7,
+        "y": 9,
+        "error": 0
+      },
+      "second": {
+        "x": 7,
+        "y": 7,
+        "error": 0.5596966865852554
+      },
+      "margin": 0.5596966865852554,
+      "signal": 0.06755588380440464,
+      "floor": 1e-10,
+      "forwardBalance": 7.549516567451064e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid",
+      "defects": [
+        [
+          9,
+          9,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "candidate",
+      "best": {
+        "x": 9,
+        "y": 9,
+        "error": 0
+      },
+      "second": {
+        "x": 7,
+        "y": 9,
+        "error": 0.6441234206356262
+      },
+      "margin": 0.6441234206356262,
+      "signal": 0.15099554378643484,
+      "floor": 1e-10,
+      "forwardBalance": 4.218847493575595e-15,
+      "reciprocity": 8.881784197001252e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          1,
+          1,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 54,
+      "status": "candidate",
+      "best": {
+        "x": 1,
+        "y": 1,
+        "error": 0.03585132952802156
+      },
+      "second": {
+        "x": 1,
+        "y": 3,
+        "error": 0.8333020661844396
+      },
+      "margin": 0.7974507366564181,
+      "signal": 0.15007589366733215,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 3.1086244689504383e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          3,
+          1,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 56,
+      "status": "candidate",
+      "best": {
+        "x": 3,
+        "y": 1,
+        "error": 0.07294569779060503
+      },
+      "second": {
+        "x": 3,
+        "y": 3,
+        "error": 0.6265896585410964
+      },
+      "margin": 0.5536439607504914,
+      "signal": 0.07415979252921544,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 5.329070518200751e-15,
+      "reciprocity": 5.551115123125783e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          5,
+          1,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 58,
+      "status": "candidate",
+      "best": {
+        "x": 5,
+        "y": 1,
+        "error": 0.030187650954452576
+      },
+      "second": {
+        "x": 3,
+        "y": 1,
+        "error": 0.7629161043559635
+      },
+      "margin": 0.7327284534015109,
+      "signal": 0.18224880017770814,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 5.773159728050814e-15,
+      "reciprocity": 4.440892098500626e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          7,
+          1,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 60,
+      "status": "candidate",
+      "best": {
+        "x": 7,
+        "y": 1,
+        "error": 0.08340531837658252
+      },
+      "second": {
+        "x": 7,
+        "y": 3,
+        "error": 0.5762888017548736
+      },
+      "margin": 0.49288348337829113,
+      "signal": 0.07014450939607839,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 7.105427357601002e-15,
+      "reciprocity": 5.551115123125783e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          9,
+          1,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 62,
+      "status": "candidate",
+      "best": {
+        "x": 9,
+        "y": 1,
+        "error": 0.03820201133405793
+      },
+      "second": {
+        "x": 7,
+        "y": 1,
+        "error": 0.6474636082710261
+      },
+      "margin": 0.6092615969369681,
+      "signal": 0.15248442961562395,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 1.6653345369377348e-14,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          1,
+          3,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 76,
+      "status": "candidate",
+      "best": {
+        "x": 1,
+        "y": 3,
+        "error": 0.03554726901204333
+      },
+      "second": {
+        "x": 3,
+        "y": 5,
+        "error": 0.6077043716188257
+      },
+      "margin": 0.5721571026067824,
+      "signal": 0.16213403682049182,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 3.1086244689504383e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          3,
+          3,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 78,
+      "status": "candidate",
+      "best": {
+        "x": 3,
+        "y": 3,
+        "error": 0.06902002668856617
+      },
+      "second": {
+        "x": 5,
+        "y": 3,
+        "error": 0.412781287001503
+      },
+      "margin": 0.34376126031293686,
+      "signal": 0.0752438138287804,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 1.2212453270876722e-14,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          5,
+          3,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 80,
+      "status": "candidate",
+      "best": {
+        "x": 5,
+        "y": 3,
+        "error": 0.09919186728156344
+      },
+      "second": {
+        "x": 5,
+        "y": 5,
+        "error": 0.4389482171918418
+      },
+      "margin": 0.33975634991027837,
+      "signal": 0.05502109399067073,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 7.549516567451064e-15,
+      "reciprocity": 4.440892098500626e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          7,
+          3,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 82,
+      "status": "candidate",
+      "best": {
+        "x": 7,
+        "y": 3,
+        "error": 0.11390671275836452
+      },
+      "second": {
+        "x": 7,
+        "y": 5,
+        "error": 0.5621700058264176
+      },
+      "margin": 0.4482632930680531,
+      "signal": 0.04706010222139097,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 2.6645352591003757e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          9,
+          3,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 84,
+      "status": "candidate",
+      "best": {
+        "x": 9,
+        "y": 3,
+        "error": 0.07605538877817485
+      },
+      "second": {
+        "x": 7,
+        "y": 3,
+        "error": 0.603041144257174
+      },
+      "margin": 0.5269857554789992,
+      "signal": 0.058667998844222094,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 2.7755575615628914e-15,
+      "reciprocity": 4.440892098500626e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          1,
+          5,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 98,
+      "status": "candidate",
+      "best": {
+        "x": 1,
+        "y": 5,
+        "error": 0.005155077219303479
+      },
+      "second": {
+        "x": 1,
+        "y": 7,
+        "error": 0.8460869171837199
+      },
+      "margin": 0.8409318399644163,
+      "signal": 0.8858367253950732,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 1.2434497875801753e-14,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          3,
+          5,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 100,
+      "status": "candidate",
+      "best": {
+        "x": 3,
+        "y": 5,
+        "error": 0.04514815265580328
+      },
+      "second": {
+        "x": 3,
+        "y": 7,
+        "error": 0.435590852362454
+      },
+      "margin": 0.3904426997066507,
+      "signal": 0.10821077599085449,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 5.329070518200751e-15,
+      "reciprocity": 5.551115123125783e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          5,
+          5,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 102,
+      "status": "candidate",
+      "best": {
+        "x": 5,
+        "y": 5,
+        "error": 0.10431927494393065
+      },
+      "second": {
+        "x": 7,
+        "y": 5,
+        "error": 0.3976711615754363
+      },
+      "margin": 0.2933518866315057,
+      "signal": 0.05421873666151626,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 1.3322676295501878e-14,
+      "reciprocity": 5.551115123125783e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          7,
+          5,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 104,
+      "status": "candidate",
+      "best": {
+        "x": 7,
+        "y": 5,
+        "error": 0.11476277479036728
+      },
+      "second": {
+        "x": 5,
+        "y": 5,
+        "error": 0.45742711641839134
+      },
+      "margin": 0.34266434162802406,
+      "signal": 0.04815262938362366,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 9.325873406851315e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          9,
+          5,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 106,
+      "status": "candidate",
+      "best": {
+        "x": 9,
+        "y": 5,
+        "error": 0.03211534167517894
+      },
+      "second": {
+        "x": 7,
+        "y": 5,
+        "error": 0.8141924388750326
+      },
+      "margin": 0.7820770971998536,
+      "signal": 0.18004597959170102,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 4.6629367034256575e-15,
+      "reciprocity": 8.881784197001252e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          1,
+          7,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 120,
+      "status": "candidate",
+      "best": {
+        "x": 1,
+        "y": 7,
+        "error": 0.034918989593301
+      },
+      "second": {
+        "x": 3,
+        "y": 5,
+        "error": 0.6144783491225428
+      },
+      "margin": 0.5795593595292419,
+      "signal": 0.16279416802633026,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 2.6645352591003757e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          3,
+          7,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 122,
+      "status": "candidate",
+      "best": {
+        "x": 3,
+        "y": 7,
+        "error": 0.07178757606854727
+      },
+      "second": {
+        "x": 5,
+        "y": 7,
+        "error": 0.4178818201734192
+      },
+      "margin": 0.3460942441048719,
+      "signal": 0.07585349229356242,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 3.1086244689504383e-15,
+      "reciprocity": 8.881784197001252e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          5,
+          7,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 124,
+      "status": "candidate",
+      "best": {
+        "x": 5,
+        "y": 7,
+        "error": 0.0864347598534129
+      },
+      "second": {
+        "x": 5,
+        "y": 5,
+        "error": 0.41449152328376393
+      },
+      "margin": 0.32805676343035106,
+      "signal": 0.05394730576070128,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 8.881784197001252e-15,
+      "reciprocity": 8.881784197001252e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          7,
+          7,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 126,
+      "status": "candidate",
+      "best": {
+        "x": 7,
+        "y": 7,
+        "error": 0.11960409041242599
+      },
+      "second": {
+        "x": 7,
+        "y": 5,
+        "error": 0.5800093712925475
+      },
+      "margin": 0.4604052808801215,
+      "signal": 0.04628112792847825,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 4.884981308350689e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          9,
+          7,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 128,
+      "status": "candidate",
+      "best": {
+        "x": 9,
+        "y": 7,
+        "error": 0.08621082592075931
+      },
+      "second": {
+        "x": 7,
+        "y": 7,
+        "error": 0.5993501112597802
+      },
+      "margin": 0.5131392853390209,
+      "signal": 0.0575604019734881,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 5.773159728050814e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          1,
+          9,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 142,
+      "status": "candidate",
+      "best": {
+        "x": 1,
+        "y": 9,
+        "error": 0.03405048894146642
+      },
+      "second": {
+        "x": 1,
+        "y": 7,
+        "error": 0.8365506445118756
+      },
+      "margin": 0.8025001555704091,
+      "signal": 0.15095379269599143,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 3.9968028886505635e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          3,
+          9,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 144,
+      "status": "candidate",
+      "best": {
+        "x": 3,
+        "y": 9,
+        "error": 0.06965512105834318
+      },
+      "second": {
+        "x": 3,
+        "y": 7,
+        "error": 0.596836891217667
+      },
+      "margin": 0.5271817701593239,
+      "signal": 0.07412364873757266,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 1.2212453270876722e-14,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          5,
+          9,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 146,
+      "status": "candidate",
+      "best": {
+        "x": 5,
+        "y": 9,
+        "error": 0.028086079537717922
+      },
+      "second": {
+        "x": 3,
+        "y": 9,
+        "error": 0.7589257231294295
+      },
+      "margin": 0.7308396435917116,
+      "signal": 0.18275577375472854,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 8.881784197001252e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          7,
+          9,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 148,
+      "status": "candidate",
+      "best": {
+        "x": 7,
+        "y": 9,
+        "error": 0.07848043778277049
+      },
+      "second": {
+        "x": 7,
+        "y": 7,
+        "error": 0.5525418997137364
+      },
+      "margin": 0.4740614619309659,
+      "signal": 0.06856147667915928,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 7.549516567451064e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "on-grid-noise",
+      "defects": [
+        [
+          9,
+          9,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 150,
+      "status": "candidate",
+      "best": {
+        "x": 9,
+        "y": 9,
+        "error": 0.03563076424500444
+      },
+      "second": {
+        "x": 7,
+        "y": 9,
+        "error": 0.6463322555391066
+      },
+      "margin": 0.6107014912941021,
+      "signal": 0.15252231154649332,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 4.218847493575595e-15,
+      "reciprocity": 8.881784197001252e-16
+    },
+    {
+      "name": "no-damage",
+      "defects": [],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "no_resolved_change",
+      "signal": 0,
+      "floor": 1e-10,
+      "forwardBalance": 3.9968028886505635e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "no-damage-noise",
+      "defects": [],
+      "background": 1,
+      "sigma": 0.001,
+      "seed": 42,
+      "status": "no_resolved_change",
+      "signal": 0.0058947969930400355,
+      "floor": 0.021166010488516726,
+      "forwardBalance": 3.9968028886505635e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "off-grid",
+      "defects": [
+        [
+          2,
+          2,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "hold_model_mismatch",
+      "best": {
+        "x": 3,
+        "y": 3,
+        "error": 0.43912935559564487
+      },
+      "second": {
+        "x": 3,
+        "y": 1,
+        "error": 0.5495991894307448
+      },
+      "margin": 0.11046983383509995,
+      "signal": 0.07716952557648844,
+      "floor": 1e-10,
+      "forwardBalance": 2.220446049250313e-15,
+      "reciprocity": 8.881784197001252e-16
+    },
+    {
+      "name": "off-grid",
+      "defects": [
+        [
+          4,
+          4,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "hold_ambiguous",
+      "best": {
+        "x": 3,
+        "y": 3,
+        "error": 0.30012796935389247
+      },
+      "second": {
+        "x": 5,
+        "y": 5,
+        "error": 0.3032027743716802
+      },
+      "margin": 0.0030748050177877295,
+      "signal": 0.06751262010103981,
+      "floor": 1e-10,
+      "forwardBalance": 1.9984014443252818e-15,
+      "reciprocity": 1.2212453270876722e-15
+    },
+    {
+      "name": "off-grid",
+      "defects": [
+        [
+          6,
+          6,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "hold_ambiguous",
+      "best": {
+        "x": 7,
+        "y": 5,
+        "error": 0.3450187891365458
+      },
+      "second": {
+        "x": 7,
+        "y": 7,
+        "error": 0.34660344531772264
+      },
+      "margin": 0.0015846561811768134,
+      "signal": 0.04668881430937524,
+      "floor": 1e-10,
+      "forwardBalance": 4.218847493575595e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "off-grid",
+      "defects": [
+        [
+          8,
+          8,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "hold_model_mismatch",
+      "best": {
+        "x": 7,
+        "y": 9,
+        "error": 0.40348394514250135
+      },
+      "second": {
+        "x": 7,
+        "y": 7,
+        "error": 0.46713620996765665
+      },
+      "margin": 0.06365226482515529,
+      "signal": 0.060533642649886296,
+      "floor": 1e-10,
+      "forwardBalance": 6.217248937900877e-15,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "off-grid",
+      "defects": [
+        [
+          2,
+          8,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "hold_model_mismatch",
+      "best": {
+        "x": 3,
+        "y": 7,
+        "error": 0.43912935559511473
+      },
+      "second": {
+        "x": 3,
+        "y": 9,
+        "error": 0.5495991894303632
+      },
+      "margin": 0.1104698338352485,
+      "signal": 0.07716952557651612,
+      "floor": 1e-10,
+      "forwardBalance": 7.771561172376096e-15,
+      "reciprocity": 6.661338147750939e-16
+    },
+    {
+      "name": "off-grid",
+      "defects": [
+        [
+          8,
+          2,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "hold_model_mismatch",
+      "best": {
+        "x": 7,
+        "y": 1,
+        "error": 0.40348394514278024
+      },
+      "second": {
+        "x": 7,
+        "y": 3,
+        "error": 0.46713620996810173
+      },
+      "margin": 0.06365226482532149,
+      "signal": 0.060533642649856584,
+      "floor": 1e-10,
+      "forwardBalance": 1.354472090042691e-14,
+      "reciprocity": 3.3306690738754696e-16
+    },
+    {
+      "name": "two-defect",
+      "defects": [
+        [
+          3,
+          3,
+          0.2
+        ],
+        [
+          7,
+          7,
+          0.2
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "hold_model_mismatch",
+      "best": {
+        "x": 3,
+        "y": 5,
+        "error": 0.37052840639433227
+      },
+      "second": {
+        "x": 3,
+        "y": 3,
+        "error": 0.4186748219048944
+      },
+      "margin": 0.048146415510562146,
+      "signal": 0.10905314671434937,
+      "floor": 1e-10,
+      "forwardBalance": 1.2656542480726785e-14,
+      "reciprocity": 7.771561172376096e-16
+    },
+    {
+      "name": "different-severity",
+      "defects": [
+        [
+          5,
+          5,
+          0.6
+        ]
+      ],
+      "background": 1,
+      "sigma": 0,
+      "seed": 42,
+      "status": "hold_model_mismatch",
+      "best": {
+        "x": 7,
+        "y": 3,
+        "error": 1.9360768538715138
+      },
+      "second": {
+        "x": 7,
+        "y": 7,
+        "error": 1.9360768538724484
+      },
+      "margin": 9.345857421294568e-13,
+      "signal": 0.01694319628868585,
+      "floor": 1e-10,
+      "forwardBalance": 6.217248937900877e-15,
+      "reciprocity": 4.440892098500626e-16
+    },
+    {
+      "name": "uniform-drift",
+      "defects": [],
+      "background": 0.9,
+      "sigma": 0,
+      "seed": 42,
+      "status": "hold_model_mismatch",
+      "best": {
+        "x": 1,
+        "y": 5,
+        "error": 0.5263634262093649
+      },
+      "second": {
+        "x": 1,
+        "y": 7,
+        "error": 0.8270647356221724
+      },
+      "margin": 0.3007013094128075,
+      "signal": 0.7311260144443533,
+      "floor": 1e-10,
+      "forwardBalance": 3.552713678800501e-15,
+      "reciprocity": 6.661338147750939e-16
+    }
+  ]
+}
