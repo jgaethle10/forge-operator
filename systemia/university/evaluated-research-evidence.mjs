@@ -51,6 +51,8 @@ export function classifyResearchEvidence(request,result){
   requireThat(result.provider==="ollama"&&typeof result.summary==="string"&&result.summary.trim()&&receipt.synthesis_sha256===hashText(result.summary),"receipt_synthesis_binding");
  }else{
   requireThat(receipt===undefined&&result.summary===undefined,"blocked_result_claims_completion");
+  requireThat(rows.every((r,i)=>r.status==="completed"||i===rows.length-1),"blocked_role_order");
+  requireThat(same(result.not_attempted_reviewers,ROLES.slice(rows.length)),"blocked_role_coverage");
  }
  const core={
   schema:"evercraft.research.evaluated-evidence.v1",
@@ -58,6 +60,7 @@ export function classifyResearchEvidence(request,result){
   source_request_sha256:hash(request),source_result_sha256:hash(result),
   source_receipt_sha256:completed?receipt.receipt_hash:null,
   provenance:"caller_supplied_not_authenticated",
+  request_objective_receipt_bound:false,
   integrity:completed?"receipt_and_deterministic_readback_consistent":"partial_evidence_no_completion_receipt",
   execution_status:result.status,
   constraint_review_sha256:corrections.original_review.receipt_hash,
