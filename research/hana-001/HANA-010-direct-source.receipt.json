@@ -1,0 +1,30 @@
+{
+  "schema": "evercraft.hana.upper-limb-acquisition-route.v1",
+  "date": "2026-12-08",
+  "source": {
+    "publisher": "Open3DModel / AnatomyTOOL",
+    "archive_url": "https://caskanatomy.info/open3dmodelfiles/upper-limb/upper-limb-glb.zip",
+    "expected_bytes": 6160131,
+    "expected_sha256": "5af0190a6d7bf47393447ac30021e4f3ba619721c7f3a620c39a895947078432",
+    "fingerprint_authority": "third-party historical observations, not publisher-signed checksum",
+    "references": [
+      "https://www.passlat.com/models/anatomytool/provenance.json",
+      "https://github.com/benben000000/anatomy-game/blob/main/docs/open3dmodel-license-and-attribution.md"
+    ],
+    "license_candidate": "CC BY-SA 4.0 geometry; textures may carry noncommercial terms; asset-specific review pending",
+    "attribution": "Open3DModel contributors / AnatomyTOOL; retain full source credits before reuse"
+  },
+  "owner_reported_engine_self_test": {
+    "source_commit": "6eba5b6636e2096a69ec878ec608d421982837e6",
+    "checks": 8,
+    "status": "passed",
+    "python_isolated_mode": true,
+    "local_module_collision": "resolved by renaming inspect.py"
+  },
+  "acquisition_status": "not_acquired",
+  "geometry_decoded": false,
+  "registration_authorized": false,
+  "anatomical_scoring_authorized": false,
+  "clinical_claims_authorized": false,
+  "systemia_admission_verified": false
+}
