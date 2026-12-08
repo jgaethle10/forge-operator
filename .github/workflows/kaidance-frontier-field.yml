@@ -23,6 +23,7 @@ on:
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
+      - 'systemia/compute/local-organism-release-admission*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
       - 'docs/operations/medical-discovery-nextgen-v10.md'
       - 'systemia/events/event-opportunity-*.mjs'
@@ -125,6 +126,7 @@ on:
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
+      - 'systemia/compute/local-organism-release-admission*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
       - 'docs/operations/medical-discovery-nextgen-v10.md'
       - 'systemia/events/event-opportunity-*.mjs'
@@ -259,6 +261,9 @@ jobs:
 
       - name: Prove inert NextGen handoff custody contracts
         run: node --test systemia/organism/kaidance-nextgen-handoff.test.mjs
+
+      - name: Prove read-only NextGen release identity and receipt freshness
+        run: node --test systemia/compute/local-organism-release-admission.test.mjs
 
       - name: Prove frontier + science/hazard contracts
         run: node systemia/organism/kaidance-frontier-proof.mjs
