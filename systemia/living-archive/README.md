@@ -23,3 +23,14 @@ Open `site/index.html` directly in a browser on an authorized owned device. No b
 
 ## Observed prototype checks
 JavaScript parsed; initial validator passed 10 synthetic checks (ordered batch, duplicate, out-of-order, unknown raw field, privacy marker, unsupported completion, noncanonical issue URL, invalid date, reference-backed assertion shape, cross-batch duplicate). Subsequent update parsed and uses tuple identity, groups repeated failure signals by system/capability, and leaves raw history visible until authoritative review. No browser or live archive tests performed yet.
+
+## Review-to-action bridge
+`preflight.mjs` is a read-only adapter boundary. It accepts the browser's review draft export (at most 250 proposals per batch), requires local authorized-review, verified-evidence and complete work-coverage resolvers, compares the exact original record identity and hash, reconciles existing missions/issues, and suppresses duplicate action identities within a batch. Unknown, unavailable or conflicting work is held. The bridge emits proposals only, with stable canonical action identity material; the existing Systemia admission layer must perform a fresh atomic recheck and durable cross-batch deduplication.
+
+Reuse the existing One-Body contract (`systemia/organism/ONE_BODY.md`), ambient memory fabric and source-vault custody where applicable. The source vault covers committed Git objects, not recovered database history; do not confuse its proof with archive record verification. No new database, writer, scheduler, provider or automatic dispatch was added.
+
+Run the synthetic proof on the owned host:
+```sh
+node systemia/living-archive/preflight.proof.mjs
+```
+All 17 assertions passed when the committed JavaScript was evaluated with equivalent assertions in a sandbox. Native Node execution, real resolvers, durable admission and actual private archive evidence are unverified. The next gate is to bind existing authenticated local resolvers without introducing another store or heartbeat, then run a bounded real record through preflight.
