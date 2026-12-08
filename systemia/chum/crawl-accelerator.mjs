@@ -304,6 +304,8 @@ function writeFreshnessFeed({ publicRoot, state, changedEntries, origin }) {
 // Its inquiry remains human reviewed, not a pay-now checkout.
 const CANONICAL_STUDIO_LOC = 'https://jgaethle10.github.io/forge-operator/commercial-studio/';
 const CANONICAL_STUDIO_PATH = new URL(CANONICAL_STUDIO_LOC).pathname;
+const CANONICAL_STATUS_LOC = 'https://jgaethle10.github.io/forge-operator/site-status/roman/';
+const canonicalExternalLocs = new Map([[CANONICAL_STUDIO_PATH, CANONICAL_STUDIO_LOC], [new URL(CANONICAL_STATUS_LOC).pathname, CANONICAL_STATUS_LOC]]);
 
 function rewriteSitemap({ sitemapPath, paths, entries }) {
   const lines = [
@@ -311,7 +313,7 @@ function rewriteSitemap({ sitemapPath, paths, entries }) {
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...paths.map((urlPath) => {
       const entry = entries[urlPath];
-      const canonicalLoc = urlPath === CANONICAL_STUDIO_PATH ? CANONICAL_STUDIO_LOC : urlPath;
+      const canonicalLoc = canonicalExternalLocs.get(urlPath) || urlPath;
       return entry?.last_changed
         ? `  <url><loc>${escapeXml(canonicalLoc)}</loc><lastmod>${escapeXml(entry.last_changed)}</lastmod></url>`
         : `  <url><loc>${escapeXml(canonicalLoc)}</loc></url>`;
