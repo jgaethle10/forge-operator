@@ -183,3 +183,46 @@ test('private Census intake denies unauthenticated callers, injected content and
  assert.equal((await n.api.submit(request,'verified-fixture')).status,'held');
  assert.equal(n.intake.getCandidate(n.candidateId,{actor_ref:n.admissionReader}),null);
 });
+
+const {createCensusGoalCheckpoint}=await import('./research-census-goal-checkpoint.mjs');
+test('accepted Intake packet stages one canonical goal and repeated staging never resets state',async t=>{
+ const f=intakeFixture(t),privateGoalDir=path.join(f.root,'goals');fs.mkdirSync(privateGoalDir,{mode:0o700});
+ const stage=createCensusGoalCheckpoint({privateGoalDir,intakeApi:f.api,...pins});
+ const args={request,actor,grantId:'grant_census'};
+ await f.api.submit(request,'verified-fixture');
+ assert.equal((await stage(args)).status,'held');assert.deepEqual(fs.readdirSync(privateGoalDir),[]);
+ f.accept();
+ assert.equal((await stage(args)).status,'goal_staged');
+ const filePath=path.join(privateGoalDir,f.binding.leaseId+'.goal.json');
+ const original=fs.readFileSync(filePath,'utf8');
+ assert.equal((await stage(args)).status,'goal_already_exists');
+ assert.equal(fs.readFileSync(filePath,'utf8'),original);
+ assert.equal(f.gate.getLease(f.binding.leaseId),null);assert.equal(f.meter.getEntitlementState('ent_census').reserved,0);
+});
+test('accepted Intake goal passes real resident admission check before fixture execution',async t=>{
+ const f=intakeFixture(t),privateGoalDir=path.join(f.root,'goals');fs.mkdirSync(privateGoalDir,{mode:0o700});
+ const stage=createCensusGoalCheckpoint({privateGoalDir,intakeApi:f.api,...pins});
+ const args={request,actor,grantId:'grant_census'};
+ await f.api.submit(request,'verified-fixture');f.accept();await stage(args);
+ const filePath=path.join(privateGoalDir,f.binding.leaseId+'.goal.json');
+ const h=c=>'sha256:'+c.repeat(64);let runs=0;
+ const dispatch=createCensusResidentDispatch({gate:f.gate,...pins,verifyAdmission:f.api.verifyAdmission,
+ reserveOwnedCapacity:async identity=>({...identity,approved:true,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async()=>{}}),
+ runOwnedScanner:async identity=>{runs++;return {...identity,receipt_ref:h('2'),output_sha256:h('3'),input_manifest_sha256:h('4')};},
+ verifyIndependentReadback:async identity=>({...identity,verified:true,output_sha256:h('3'),input_manifest_sha256:h('4'),verification_receipt_ref:h('5')})});
+ assert.equal((await dispatch({...args,filePath})).status,'verified_candidate_inventory');assert.equal(runs,1);
+ const finished=fs.readFileSync(filePath,'utf8');
+ assert.equal((await stage(args)).goal_state,'complete');assert.equal(fs.readFileSync(filePath,'utf8'),finished);
+ assert.equal((await dispatch({...args,filePath})).status,'held');assert.equal(runs,1);
+});
+test('goal checkpoint rejects unsafe storage and existing unrelated goal',async t=>{
+ const f=intakeFixture(t),privateGoalDir=path.join(f.root,'goals');fs.mkdirSync(privateGoalDir,{mode:0o700});
+ const stage=createCensusGoalCheckpoint({privateGoalDir,intakeApi:f.api,...pins});
+ const args={request,actor,grantId:'grant_census'};
+ await f.api.submit(request,'verified-fixture');f.accept();
+ const file=path.join(privateGoalDir,f.binding.leaseId+'.goal.json');
+ fs.writeFileSync(file,'{"goal_key":"unrelated"}',{mode:0o600});
+ assert.equal((await stage(args)).status,'held');assert.equal(fs.readFileSync(file,'utf8'),'{"goal_key":"unrelated"}');
+ fs.chmodSync(privateGoalDir,0o755);
+ assert.equal((await stage(args)).status,'held');
+});
