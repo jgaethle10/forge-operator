@@ -55,7 +55,7 @@ async function researchJson(response){
  }
  return JSON.parse(Buffer.concat(chunks).toString('utf8'));
 }
-async function downloadResearchBlob({response,encrypted,bytes,signal}){
+async function downloadResearchBlob({response,encrypted,bytes,expectedSha,signal}){
  // Never promote a partial download, and never overwrite preexisting custody.
  const stage=encrypted+'.pending-'+crypto.randomBytes(8).toString('hex');
  let count=0,created=false;
@@ -66,6 +66,7 @@ async function downloadResearchBlob({response,encrypted,bytes,signal}){
   const fd=fs.openSync(stage,'wx',0o600);created=true;
   await pipeline(Readable.fromWeb(response.body),cap,fs.createWriteStream(stage,{fd,autoClose:true}),{signal});
   if(count!==bytes)fail('research_blob_size');
+  if(hashFileSync(stage)!==expectedSha)fail('research_blob_digest');
   fs.linkSync(stage,encrypted);
  }finally{if(created)fs.rmSync(stage,{force:true});}
 }
@@ -138,7 +139,7 @@ function recoverLocalCustody({root,item,wing,maxBytes=Infinity}){
  if(!fs.existsSync(dir))return null;
  const ds=fs.lstatSync(dir);if(!ds.isDirectory()||ds.isSymbolicLink()||(ds.mode&0o077))fail('existing_custody_not_private');
  const receiptFile=path.join(dir,'receipt.json'),st=fs.lstatSync(receiptFile);
- if(!st.isFile()||st.isSymbolicLink()||(st.mode&0o077)||st.size>Math.min(maxBytes,Infinity))fail('existing_receipt_not_private');
+ if(!st.isFile()||st.isSymbolicLink()||(st.mode&0o077)||st.size>maxBytes)fail('existing_receipt_not_private');
  const receipt=JSON.parse(fs.readFileSync(receiptFile,'utf8'));
  if(receipt?.schema!=='evercraft.systemia.wing-receive-receipt.v1'||
  receipt?.state!=='AUTHENTICATED_BYTES_RECEIVED'||receipt.id!==item.id||
@@ -184,7 +185,7 @@ export async function pollWingInbox({baseUrl,tokenFile,wing,destinationDir,recei
    if(!fs.existsSync(path.join(root,id))){
     if(!fs.existsSync(encrypted)){
      const obj=await request(base,token,'GET','/v1/envelopes/'+id+'/blob',{signal});
-     if(research)await downloadResearchBlob({response:obj,encrypted,bytes:item.bytes,signal});
+     if(research)await downloadResearchBlob({response:obj,encrypted,bytes:item.bytes,expectedSha:item.ciphertextSha256,signal});
      else {const outfile=fs.createWriteStream(encrypted,{mode:0o600,flags:'wx'});
       await pipeline(Readable.fromWeb(obj.body),outfile);}
     }
