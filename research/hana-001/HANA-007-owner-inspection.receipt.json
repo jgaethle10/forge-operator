@@ -1,0 +1,60 @@
+{
+  "schema": "evercraft.hana.owner-reported-geometry-inspection.v1",
+  "date": "2026-12-07",
+  "authority": "owner terminal log; calculations over reported inventory, not direct mesh access",
+  "archive_sha256": "9e88aaf7a87722019f8f947ccfc3fdf84d259715936d00ddd2ba2f713c436ee3",
+  "inventory": {
+    "obj_meshes": 32,
+    "vertex_records": 67688,
+    "sum_per_mesh_unique_coordinates": 62408,
+    "repeated_coordinate_records": 5280,
+    "triangular_face_records": 121814,
+    "meshes_with_repeated_coordinates": [
+      "AB",
+      "CBD",
+      "CBP",
+      "DOAC",
+      "DOB",
+      "POC"
+    ],
+    "landmark_csvs": 22,
+    "landmark_labels": 44,
+    "distinct_landmark_coordinate_triples": 40,
+    "coincident_label_groups": [
+      [
+        "DRCL_R1",
+        "DRCL_R2"
+      ],
+      [
+        "DRUL1_R",
+        "DRUL2_R"
+      ],
+      [
+        "DRULd_U",
+        "PUCL_U2"
+      ],
+      [
+        "PRUL1_R",
+        "PRUL2_R"
+      ]
+    ],
+    "paired_landmark_euclidean_distance_raw_units": {
+      "minimum": 5.391467347578033,
+      "maximum": 41.15529170361936,
+      "mean": 18.53072770668025
+    }
+  },
+  "source_context": {
+    "dataset_doi": "10.5281/zenodo.3728255",
+    "related_methods_pmid": 34057108,
+    "limitation": "Related paper describes statistical prediction of ligament insertion sites and generated meshes; do not assume all geometry is directly segmented or independently measured. Publisher dataset record does not specify raw coordinate units or axes."
+  },
+  "holds": {
+    "geometry_units": "unverified",
+    "coordinate_frame": "unverified",
+    "registration_authorized": false,
+    "anatomical_scoring_authorized": false,
+    "clinical_claims_authorized": false
+  },
+  "next_gate": "Audit index topology versus exact-coordinate equivalence; preserve original meshes, labels and raw coordinate units. No automatic geometric repair."
+}
