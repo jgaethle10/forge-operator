@@ -84,7 +84,7 @@ export function validateLearningCommunityManifest(manifest,catalog){
   }
  }
  for(const required of ['infinite-classroom','evercraft-circles','aiden-lab-deep-learning',
-   'systemia-university','nepal-offline-academy','legacy-learning-census'])
+   'systemia-university','nepal-offline-academy','legacy-learning-census','engineer-with-evercraft'])
   if(!seen.has(required))fail('learning_required_family_missing');
  return {workstreams:seen.size,bound_products:bound.size};
 }
