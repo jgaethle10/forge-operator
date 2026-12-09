@@ -1,0 +1,92 @@
+{
+  "schema": "evercraft.engineer.project-handoff-catalog.v1",
+  "mission": "evercraft-agent-continuity-fabric-20261016",
+  "systemia_intake": "https://github.com/jgaethle10/forge-operator/pull/2260",
+  "security_tracking": "https://github.com/jgaethle10/forge-operator/issues/2865",
+  "dino_tracking": "https://github.com/jgaethle10/forge-operator/issues/2866",
+  "visibility": "public_source_review_candidate",
+  "projects": [
+    {
+      "authority": "independent_synthetic_practice_only",
+      "status": "candidate_packaging_acceptance_pending",
+      "source_commit": "e028c171d725c2398e833524e6d25ae4d036142a",
+      "handoff_source": "https://github.com/jgaethle10/forge-operator/blob/be5972cd51a66e55259b088a84d9be02d13ecd86/docs/operations/handoffs/black-box-spider-society-kit.py",
+      "handoff_download": "https://raw.githubusercontent.com/jgaethle10/forge-operator/be5972cd51a66e55259b088a84d9be02d13ecd86/docs/operations/handoffs/black-box-spider-society-kit.py",
+      "required_tools": [
+        "Python 3.9+",
+        "Go 1.22+",
+        "Node 20+"
+      ],
+      "return_evidence": "results/receipt.json (reviewed by participant)",
+      "production_access": false,
+      "submission_automatic": false,
+      "dispatch_authorized": false,
+      "key": "black-box",
+      "name": "Black Box",
+      "objective": "Evaluate evidence integrity, ambiguous side effects and contradictory reports using fictional incident fixtures.",
+      "acceptance": [
+        "unknown stays unknown",
+        "unverified provider claims remain unverified",
+        "contradictory and malformed evidence handled conservatively"
+      ],
+      "next": "Run the pinned source kit; review and return synthetic receipts."
+    },
+    {
+      "authority": "independent_synthetic_practice_only",
+      "status": "candidate_packaging_acceptance_pending",
+      "source_commit": "e028c171d725c2398e833524e6d25ae4d036142a",
+      "handoff_source": "https://github.com/jgaethle10/forge-operator/blob/be5972cd51a66e55259b088a84d9be02d13ecd86/docs/operations/handoffs/black-box-spider-society-kit.py",
+      "handoff_download": "https://raw.githubusercontent.com/jgaethle10/forge-operator/be5972cd51a66e55259b088a84d9be02d13ecd86/docs/operations/handoffs/black-box-spider-society-kit.py",
+      "required_tools": [
+        "Python 3.9+",
+        "Go 1.22+",
+        "Node 20+"
+      ],
+      "return_evidence": "results/receipt.json (reviewed by participant)",
+      "production_access": false,
+      "submission_automatic": false,
+      "dispatch_authorized": false,
+      "key": "spider-society",
+      "name": "Spider Society",
+      "objective": "Evaluate persistence evidence, scope checks and proposed defensive responses against fictional incident fixtures.",
+      "acceptance": [
+        "possible retry remains possible",
+        "cross-incident evidence rejected",
+        "declared approval cannot authorize disruptive response"
+      ],
+      "next": "Run the same kit; inspect the offline observatory and report evidence-state disagreements."
+    },
+    {
+      "key": "containment-os-identity",
+      "name": "Evercraft Containment / OS identity",
+      "authority": "read_only_owned_lab_only",
+      "status": "source_review_only",
+      "source": "https://github.com/jgaethle10/forge-operator/pull/2862",
+      "pending": "https://github.com/jgaethle10/forge-operator/pull/2864",
+      "next": "Complete the gated workspace experiment and build a separate disposable-host handoff; no live inspection or remediation."
+    },
+    {
+      "key": "dino-cross-model",
+      "name": "Cross-model research / DINO",
+      "authority": "voluntarily_shared_or_synthetic_data_only",
+      "status": "research_protocol_pending",
+      "source": "https://github.com/jgaethle10/forge-operator/issues/2866",
+      "next": "Define repeatable controls and provenance for voluntarily shared or synthetic runs. No claim of actual neuralese detection."
+    }
+  ],
+  "integration": {
+    "existing_destination": "Engineer with Evercraft / Projects",
+    "owner_review": [
+      "#2777",
+      "#2790"
+    ],
+    "requires_explicit_navigation": true,
+    "local_only": true,
+    "no_new_runtime": true,
+    "no_new_scheduler": true,
+    "render_only_known_fields": true,
+    "never_auto_execute": true,
+    "receipt_review": "Separate human scope and acceptance before productive work",
+    "release_gate": "Exact package generation and regression evidence; project screen browser proof; approval before live promotion."
+  }
+}
