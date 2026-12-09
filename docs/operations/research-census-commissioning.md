@@ -31,3 +31,17 @@ The known scanner was previously invoked for approved research roots using `--ro
 GitHub can retrieve source, commit, and read CI; it has not demonstrated private host execution. No available private execution tool was identified in the connected Evercraft plugin. No credential values, private config, scanner data, or raw host paths belong in GitHub or chat. Prepare a single owner-local enrollment through the existing release/identity process only after the complete reviewed binding is ready. Keep default-off configuration and retain rollback to the previously verified release.
 
 Do not claim C2-C9 as complete on a source test or a synthetic broker fixture. The completion criterion is a ChatGPT-originated, owner-authorized request that executes on NextGen and returns a verifiable, redacted result here without routine terminal/file relay.
+
+## Consolidated owner-local observation
+
+Use the new `systemia/execution-gate/research-census-commissioning-preflight.mjs` from a reviewed checkout. It wraps the existing release observer and Courier receiver canary, and on NextGen computes the digest of the fixed owner-home scanner copy. It never executes the scanner, modifies configuration, transfers files, starts a service or prints keys, token values, raw paths or research data.
+
+```sh
+node systemia/execution-gate/research-census-commissioning-preflight.mjs \
+  --wing nextgen-research --expected-release REVIEWED_INSTALLED_SHA \
+  --not-before VERIFIED_STARTUP_UTC
+```
+
+The same command with `--wing systemia-research` observes the peer configuration (no scanner digest). A separately authorized `--authorize-owned-network-check` adds the existing read-only receiver canary, anonymous denial before token use. The installed SHA and startup threshold must come from the actual owner-controlled release procedure, not a draft or guessed timestamp. Missing config is an explicit hold, never permission to create it. A digest is not source review; a receiver canary pass is not two-way custody, resource admission, or verified host execution. The helper returns observation-only results even when an individual check passes. No additional scheduler.
+
+Reconciled release candidate CI: Courier `6dcf9d45801e17f5243df150cc5db577d6c81e07` 14/14 workflows, 143/143 targeted tests (run 48235446284); Census `98b60c9e91d60892118f4f8c0589cb29abf125a0` 8/8 workflows, 52/52 targeted tests (run 48235457952), zero failures/skips. The later preflight changes require fresh CI. Actual host observations remain pending.
