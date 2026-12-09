@@ -12,6 +12,7 @@ import { createNodeAttestation } from './device-identity.mjs';
 import { COMPLETION_WORKLOAD, validCompletionNonce, signContentHashCompletion } from './signed-content-hash-completion.mjs';
 import { SystemiaCoreResidentSupervisor } from '../core/resident-supervisor.mjs';
 import {planOwnedCompanyHeartbeat} from './kaidance-company-resident-admission.mjs';
+import {planOwnedBecomingWorlds} from './becoming-worlds-resident-admission.mjs';
 import { resolveLeilandCoreBindings } from '../leiland/core-admission.mjs';
 import { runRegisteredAssignment } from '../saban/registered-worker.mjs';
 import { startChumPublicOrigin } from '../chum/public-origin-runtime.mjs';
@@ -2845,6 +2846,19 @@ export async function startEvercraftComputeNode({
             enabled: body.input?.company_heartbeat_enabled === true,
             workspaceRoot,
           });
+          // The old mainline Worlds/Saban resident is opt-in, not auto-activated
+          // by registry presence or an interactive shell environment.
+          let becomingWorlds;
+          try{
+            becomingWorlds=planOwnedBecomingWorlds({
+              admission:body.input?.becoming_worlds||null,
+              workspaceRoot
+            });
+          }catch(error){
+            const reason=String(error?.message||'becoming_invalid_admission');
+            return send(res,422,{error:/^becoming_[a-z_]{3,90}$/.test(reason)
+              ? reason:'becoming_invalid_admission'});
+          }
           const legacyOut = path.join(workspaceRoot, 'legacy-rescue-watch');
           const portfolioSentinelOut = path.join(workspaceRoot, 'portfolio-sentinel');
           const node001Field = path.join(workspaceRoot, 'node001-field', 'evernode-one');
@@ -2865,6 +2879,13 @@ export async function startEvercraftComputeNode({
           const publisherLedger = path.join(workspaceRoot, 'mission-publisher', 'ledger.json');
           const missionSourcesConfig = path.join(workspaceRoot, 'mission-sources.json');
           fs.mkdirSync(workspaceRoot, { recursive: true, mode: 0o750 });
+          if (becomingWorlds.enabled) {
+            const outputDir=becomingWorlds.service_env.SYSTEMIA_KAIDANCE_SABAN_WORLD_REVIEW_OUT_DIR;
+            fs.mkdirSync(outputDir,{recursive:true,mode:0o700});
+            const info=fs.lstatSync(outputDir);
+            if(!info.isDirectory()||info.isSymbolicLink()||(info.mode&0o077))
+              return send(res,422,{error:'becoming_private_worlds_output_required'});
+          }
           if (companyHeartbeat.enabled) {
             // Owned source-receipt directory, never a public mission vault.
             const outputDir=companyHeartbeat.out_dir;
@@ -2925,6 +2946,7 @@ export async function startEvercraftComputeNode({
                 stale_after_seconds: 900,
               },
               ...companyHeartbeat.mission_sources,
+              ...becomingWorlds.mission_sources,
             ],
           });
 
@@ -3010,6 +3032,7 @@ export async function startEvercraftComputeNode({
             KAIDANCE_DEPLOYMENT_ID: kaidanceDeploymentId,
             SYSTEMIA_WORKSPACE_ROOT: workspaceRoot,
             ...companyHeartbeat.service_env,
+            ...becomingWorlds.service_env,
             SYSTEMIA_LEGACY_RESCUE_SIGNALS_FILE: path.join(
               workspaceRoot,
               'legacy-rescue-watch',

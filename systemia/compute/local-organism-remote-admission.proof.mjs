@@ -60,7 +60,23 @@ async function logDegradedCore(organism, stage, localHealth) {
 // Never weaken Systemia Core's production health gates to pass this proof.
 async function assertCoreSupervisorContinuity(organism) {
   const route = await organism.yard.verifyRoute('systemia-core-local-resident');
-  assert.ok(['healthy','degraded'].includes(route.state));
+  if (!['healthy','degraded'].includes(route.state)) {
+    // A live route may be absent or unreachable independently of the
+    // Portfolio Sentinel's deliberate nonzero findings cycle. Fail closed,
+    // but retain a bounded classification for diagnosis in CI. No private
+    // endpoint, error text, identity, receipt or health object is logged.
+    const state = ['missing','unreachable','not_verified','healthy','degraded']
+      .includes(route.state) ? route.state : 'unknown';
+    console.error('LOCAL_ORGANISM_CORE_ROUTE_CLASSIFICATION', JSON.stringify({
+      stage: 'post_start_supervisor_continuity',
+      state,
+      record_present: route.state !== 'missing',
+      health_present: Boolean(route.health),
+      core: coreStatus(route.health),
+    }));
+  }
+  assert.ok(['healthy','degraded'].includes(route.state),
+    'Core route must remain reachable; genuine Portfolio Sentinel findings may remain degraded');
   const core = route.health;
   assert.equal(core?.schema, 'evercraft.systemia.resident-supervisor-health.v1');
   assert.equal(core.running, true, 'Core supervisor must still be running');
