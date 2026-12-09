@@ -61,6 +61,19 @@ export function reconcileResearchExport(value,now=new Date(),readGoal=null){
       catch{goalReadback='goal_read_failed'}
     }
     const row=result.missions[0], needsReadback=!['paused','terminal'].includes(row.disposition);
+    // A reversible pause must remain owned and have a bounded reconsideration.
+    // Reaching the review date is an exception, never permission to resume.
+    if(row.disposition==='paused'){
+      const recheck=Date.parse(m.next_action?.due_at);
+      if(!str(m.owner))row.problems.push('paused_owner_missing');
+      if(!str(m.next_action?.description))row.problems.push('paused_review_action_missing');
+      if(!Number.isFinite(recheck))row.problems.push('paused_review_due_missing_or_invalid');
+      else if(recheck<=clock)row.problems.push('paused_review_due');
+      if(row.problems.length){
+        row.problems=[...new Set(row.problems)].sort();
+        row.status='needs_attention';
+      }
+    }
     if(needsReadback&&goalReadback!=='completed_work_checkpoint_matched'){
       row.problems=[...row.problems,'goal_receipt_readback_unverified'].sort();
       row.status='needs_attention';
