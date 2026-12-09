@@ -121,3 +121,32 @@ test('temporary pause requires an owned review action and a future reconsiderati
    assert.doesNotMatch(JSON.stringify(r),/PRIVATE_FIXTURE|SECRET_/);
  }
 });
+
+
+test('unadmitted candidates remain visible without goal access or admission',()=>{
+ const candidates=['discovered','proposed','rejected'].map(state=>({
+   mission_id:'SECRET_CANDIDATE_'+state,admission_state:state,
+   visibility:'public',goal_binding:{goal_key:'SECRET_UNADMITTED_GOAL'}
+ }));
+ let reads=0;
+ const read=()=>{reads++;return goal};
+ const r=reconcileResearchExport({...v,missions:[bound,...candidates]},now,read);
+ assert.equal(r.status,'review_required');
+ assert.equal(r.counts.reported_rows,4);
+ assert.equal(r.counts.reported_admitted,1);
+ assert.equal(r.counts.reported_not_admitted,3);
+ assert.equal(r.counts.attention,0);
+ assert.deepEqual(r.intake_review.map(x=>x.admission_state).sort(),['discovered','proposed','rejected']);
+ assert.ok(r.intake_review.every(x=>x.status==='intake_review_required'&&x.mission_ref.startsWith('private:sha256:')));
+ assert.equal(reads,1);
+ assert.equal(r.execution_authorized,false);
+ assert.equal(r.coverage_verified,false);
+ assert.doesNotMatch(JSON.stringify(r),/SECRET_|PRIVATE_FIXTURE/);
+ const all=reconcileResearchExport({...v,missions:candidates,priority_mission_ids:[candidates[0].mission_id]},now,read);
+ assert.equal(all.status,'no_admitted_rows_unverified');
+ assert.equal(all.missions,null);
+ assert.equal(all.intake_review.length,3);
+ assert.equal(all.intake_review[0].priority,true);
+ assert.equal(reads,1);
+ assert.equal(reconcileResearchExport({...v,missions:[bound,...candidates,candidates[0]]},now).status,'invalid_or_duplicate_mission');
+});
