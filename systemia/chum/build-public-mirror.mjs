@@ -663,6 +663,8 @@ const sitemapUrls = Array.from(new Set([
   // First-party scope-reviewed Studio inquiry is an independently verified public page.
   // Do not classify it as a paid machine SKU or an autonomous checkout.
   'https://jgaethle10.github.io/forge-operator/commercial-studio/',
+  // Existing independently hosted technical status directory; not the noindex campaign mirror.
+  'https://jgaethle10.github.io/forge-operator/site-status/roman/',
   ...(forensiscopeEditorialIndex.articles || []).flatMap((article) => [article.url, `${article.url}llms.txt`]),
   ...(machineCatalog.offers || [])
     .filter((offer) => offer?.public_id)
