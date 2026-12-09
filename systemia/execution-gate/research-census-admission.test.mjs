@@ -280,3 +280,29 @@ test('private goal controls reject anonymous, injected and cross-actor requests'
  }
  assert.equal((await f.controls.status(request,'verified-fixture')).goal_state,'pending');
 });
+
+const {observeCensusCommissioning}=await import('./research-census-commissioning-preflight.mjs');
+test('commissioning preflight observes fixed local source digest and no execution authority',async t=>{
+ const home=fs.mkdtempSync(path.join(os.tmpdir(),'census-preflight-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+ const configDir=path.join(home,'.config/evercraft');fs.mkdirSync(configDir,{recursive:true,mode:0o700});
+ const scanner=path.join(home,'evercraft-research-census.py');fs.writeFileSync(scanner,'# fixture: not executed\n',{mode:0o600});
+ const config=path.join(configDir,'research-courier.json');
+ fs.writeFileSync(config,JSON.stringify({wing:'nextgen-research',baseUrl:'https://fabric.systemiacommandcenters.com/api/internal/wing-courier',receiveTokenFile:'/private/token',receiverPrivateKeyFile:'/private/key',receiverSigningKeyFile:'/private/sign',destinationDir:path.join(home,'.local/share/evercraft/research-courier/custody'),senderVerifyPublicKeys:{'systemia-research':'/private/peer'}}),{mode:0o600});
+ let observed=0;
+ const r=await observeCensusCommissioning({home,wing:'nextgen-research',expectedRelease:pins.sourceSha,notBefore:Date.now()-1000,
+ releaseObserver:()=>({status:'release_binding_observed'}),
+ receiverObserver:async x=>{observed++;assert.equal(x.authorizeNetworkCheck,false);return {authenticatedRouteReady:false};}});
+ assert.equal(r.status,'observation_only_not_commissioned');assert.match(r.scanner_sha256,/^sha256:[a-f0-9]{64}$/);
+ assert.equal(r.scanner_reviewed,false);assert.equal(r.execution_authorized,false);assert.equal(r.host_changed,false);
+ assert.equal(r.receiver_status,'network_check_not_requested');assert.equal(observed,1);
+ assert.equal(JSON.stringify(r).includes('/private/'),false);assert.equal(JSON.stringify(r).includes(home),false);
+ fs.unlinkSync(scanner);fs.symlinkSync(config,scanner);
+ const z=await observeCensusCommissioning({home,wing:'nextgen-research',expectedRelease:pins.sourceSha,notBefore:Date.now()-1000,releaseObserver:()=>({status:'held'}),receiverObserver:async()=>({})});
+ assert.equal(z.scanner_status,'held_missing_or_unsafe');assert.equal(z.scanner_sha256,null);
+});
+test('commissioning preflight refuses other wings and missing config without network call',async t=>{
+ const home=fs.mkdtempSync(path.join(os.tmpdir(),'census-preflight-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+ let calls=0;const args={home,expectedRelease:pins.sourceSha,notBefore:Date.now()-1000,authorizeNetworkCheck:true,releaseObserver:()=>({status:'held'}),receiverObserver:async()=>{calls++;}};
+ assert.equal((await observeCensusCommissioning({...args,wing:'fallen'})).status,'invalid_preflight');
+ const r=await observeCensusCommissioning({...args,wing:'nextgen-research'});assert.equal(r.research_config_status,'held_missing_or_unsafe');assert.equal(calls,0);
+});
