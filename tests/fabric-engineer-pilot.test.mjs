@@ -27,3 +27,38 @@ test('Engineer pilot serves only the exact local-only public page',async()=>{
   assert.match(expected,/sandbox=""/);
  }finally{await server.close()}
 });
+
+
+// Keep source package acceptance in the existing Engineer release proof.
+// Other runtime test suites need not install the handoff's language toolchains.
+test('offline Black Box / Spider Society handoff generates and runs the pinned source kit',{
+ skip:process.env.GITHUB_WORKFLOW!=='Engineer with Evercraft browser release proof'&&process.env.EVERCRAFT_HANDOFF_VALIDATE!=='1',
+ timeout:420000,
+},async()=>{
+ const {mkdtemp,rm,mkdir,readFile}=await import('node:fs/promises');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {fileURLToPath}=await import('node:url');
+ const {execFile}=await import('node:child_process');
+ const {promisify}=await import('node:util');
+ const run=promisify(execFile);
+ const work=await mkdtemp(join(tmpdir(),'evercraft-handoff-'));
+ const zip=join(work,'kit.zip'), extracted=join(work,'kit');
+ try{
+  const source=fileURLToPath(new URL('../docs/operations/handoffs/black-box-spider-society-kit.py',import.meta.url));
+  await run('python3',[source,zip],{timeout:30000,maxBuffer:1024*1024});
+  await mkdir(extracted);
+  await run('python3',['-m','zipfile','-e',zip,extracted],{timeout:30000});
+  const manifest=JSON.parse(await readFile(join(extracted,'MANIFEST.json'),'utf8'));
+  assert.equal(manifest.source_commit,'e028c171d725c2398e833524e6d25ae4d036142a');
+  assert.equal(manifest.synthetic,true);
+  assert.equal(manifest.files.filter(x=>x.git_blob).length,23);
+  await run('python3',['run_validation.py'],{cwd:extracted,timeout:360000,maxBuffer:1024*1024});
+  const result=JSON.parse(await readFile(join(extracted,'results','receipt.json'),'utf8'));
+  assert.equal(result.status,'SYNTHETIC_TESTS_PASSED');
+  assert.equal(result.live_containment_verified,false);
+  assert.equal(result.results.length,8);
+  assert.ok(result.results.every(x=>x.exit_code===0));
+  assert.match(await readFile(join(extracted,'results','observatory.html'),'utf8'),/SYNTHETIC REPLAY/);
+ }finally{await rm(work,{recursive:true,force:true})}
+});
