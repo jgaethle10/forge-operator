@@ -81,3 +81,20 @@ test('owner private crosswalk matches only explicitly bound goal checkpoint file
  assert.equal(report().counts.goal_checkpoints_matched,0);
  assert.equal(report().status,'review_required');
 });
+
+
+test('terminal disposition cannot silently bypass founder retirement review',()=>{
+ for(const fields of [
+   {disposition_reason:'obsolete'},
+   {disposition_reason:'milestone completed'},
+   {disposition_reason:'caller says founder approved',founder_approval:{approved:true,mission_id:m.mission_id,receipt_ref:'UNVERIFIED'}}
+ ]){
+   const terminal={...m,disposition:'terminal',...fields};
+   const r=reconcileResearchExport({...v,missions:[terminal]},now);
+   assert.equal(r.status,'review_required');
+   assert.equal(r.counts.attention,1);
+   assert.ok(r.missions[0].problems.includes('terminal_retirement_authority_unverified'));
+   assert.equal(r.execution_authorized,false);
+   assert.doesNotMatch(JSON.stringify(r),/PRIVATE_FIXTURE|UNVERIFIED/);
+ }
+});
