@@ -1,7 +1,7 @@
 // Owner-private, read-only continuity reconciliation. No new mission authority.
 import fs from 'node:fs';
 import path from 'node:path';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
 import {inspectMissionContinuity} from './mission-continuity-readonly.mjs';
 
 const base={execution_authorized:false,publication_authorized:false,
@@ -41,14 +41,24 @@ export function reconcileResearchExport(value,now=new Date(),readGoal=null){
     !Array.isArray(value.priority_mission_ids)||!value.priority_mission_ids.length||
     value.priority_mission_ids.length>200||!value.priority_mission_ids.every(str))
     return hold('invalid_or_partial_export');
-  const ids=new Set(), priority=new Set(value.priority_mission_ids), rows=[];
+  const ids=new Set(), priority=new Set(value.priority_mission_ids), rows=[], intake=[];
   if(priority.size!==value.priority_mission_ids.length)return hold('duplicate_priority');
   for(const m of value.missions){
     if(!m||!str(m.mission_id)||ids.has(m.mission_id)||
        !['admitted','proposed','discovered','rejected'].includes(m.admission_state))
       return hold('invalid_or_duplicate_mission');
     ids.add(m.mission_id);
-    if(m.admission_state!=='admitted')continue;
+    if(m.admission_state!=='admitted'){
+      // Non-admission is not retirement. Keep reported candidates visible for
+      // private canonical reconciliation; never read their goals or admit them.
+      intake.push({
+        mission_ref:'private:sha256:'+createHash('sha256').update(m.mission_id).digest('hex').slice(0,20),
+        admission_state:m.admission_state,
+        priority:priority.has(m.mission_id),
+        status:'intake_review_required'
+      });
+      continue;
+    }
     if(!['active','paused','terminal','blocked_needs_human'].includes(m.disposition)||
        !Number.isFinite(m.receipt_sla_seconds)||m.receipt_sla_seconds<300||
        m.receipt_sla_seconds>90*86400)
@@ -80,17 +90,20 @@ export function reconcileResearchExport(value,now=new Date(),readGoal=null){
     }
     rows.push({...row,goal_readback:goalReadback,priority:priority.has(m.mission_id)});
   }
-  if(!rows.length)return hold('no_admitted_rows_unverified');
+  intake.sort((a,b)=>Number(b.priority)-Number(a.priority)||a.mission_ref.localeCompare(b.mission_ref));
+  if(!rows.length)return {...hold('no_admitted_rows_unverified'),
+    counts:{reported_rows:value.missions.length,reported_admitted:0,reported_not_admitted:intake.length},
+    intake_review:intake};
   const priorityMissing=[...priority].filter(id=>!value.missions.some(m=>m.mission_id===id&&m.admission_state==='admitted')).length;
   rows.sort((a,b)=>Number(b.priority)-Number(a.priority)||a.mission_ref.localeCompare(b.mission_ref));
   const attention=rows.filter(r=>r.problems.length).length;
-  return {...base,status:attention||priorityMissing?'review_required':'reported_receipts_reconciled',
+  return {...base,status:attention||priorityMissing||intake.length?'review_required':'reported_receipts_reconciled',
     coverage_verified:false,source_authority:'owner_export_reported_not_independently_verified',
     observed_at:new Date(now).toISOString(),exported_at:value.exported_at,
     counts:{reported_rows:value.missions.length,reported_admitted:rows.length,
-      attention,priority_missing:priorityMissing,
+      attention,priority_missing:priorityMissing,reported_not_admitted:intake.length,
       goal_checkpoints_matched:rows.filter(r=>r.goal_readback==='completed_work_checkpoint_matched').length},
-    missions:rows};
+    missions:rows,intake_review:intake};
 }
 function privateStat(p,isDir){
   const s=fs.lstatSync(p);
