@@ -98,3 +98,26 @@ test('terminal disposition cannot silently bypass founder retirement review',()=
    assert.doesNotMatch(JSON.stringify(r),/PRIVATE_FIXTURE|UNVERIFIED/);
  }
 });
+
+
+test('temporary pause requires an owned review action and a future reconsideration',()=>{
+ const pause={...m,disposition:'paused',disposition_reason:'safety hold'};
+ const good=reconcileResearchExport({...v,missions:[pause]},now);
+ assert.equal(good.counts.attention,0);
+ const cases=[
+   [{owner:''},'paused_owner_missing'],
+   [{next_action:undefined},'paused_review_action_missing'],
+   [{next_action:{description:'review safety',due_at:'invalid'}},'paused_review_due_missing_or_invalid'],
+   [{next_action:{description:'review safety',due_at:now.toISOString()}},'paused_review_due'],
+   [{next_action:{description:'review safety',due_at:'2026-11-25T11:00:00Z'}},'paused_review_due']
+ ];
+ for(const [fields,problem] of cases){
+   const r=reconcileResearchExport({...v,missions:[{...pause,...fields}]},now);
+   assert.equal(r.status,'review_required');
+   assert.equal(r.missions[0].disposition,'paused');
+   assert.ok(r.missions[0].problems.includes(problem));
+   assert.equal(r.execution_authorized,false);
+   assert.equal(r.worker_launches,0);
+   assert.doesNotMatch(JSON.stringify(r),/PRIVATE_FIXTURE|SECRET_/);
+ }
+});
