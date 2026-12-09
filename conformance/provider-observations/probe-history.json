@@ -1,26 +1,8 @@
 {
   "schema": "evercraft.chum.provider-probe-history.v1",
-  "updated_at": "2026-12-08T08:38:40.060Z",
+  "updated_at": "2026-12-09T05:26:28.790Z",
   "max_records": 500,
   "records": [
-    {
-      "receipt_key_sha256": "063976171a4208c54c4046e5b094ca12acafb5c8e5bd948f4c855dc9e6336cda",
-      "observed_at": "2026-11-15T20:32:36.005Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "348a5d6103c0b90692ef044e6283d8976ebe97de72726b10b8271008f69c4cfd",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
     {
       "receipt_key_sha256": "ace7cb8d4e25931587bf97b3fe39e0ddd7fb3c9273a163b45f226b2756ce22f6",
       "observed_at": "2026-11-15T20:32:39.242Z",
@@ -8996,6 +8978,24 @@
       "pickup_observed": false,
       "provider_receipt_sha256": "bd5bf3d5bd2bc16e51177adfba65bfdeb8b3db02b65b4c63316547a75de3f654",
       "response_sha256": "fb987913d05c539d699a1281e14cd630799a836a90f2e70a256dff821471bb3c",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "b3c2ca0e0a60732095bcfa1d70fe929a1cfd9a24da2daf9fb6dc76aeb0b3c177",
+      "observed_at": "2026-12-09T05:04:02.047Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-overflow-001",
+      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "b6bb7cb4a24f310c15b2d27fb9fcbbda7c9fb5009ccaa23620f66f8cffbb1989",
+      "response_sha256": "28accf440c4a83b1f8125f98e93eb8d1a64397e75c5b780dcbec70d1e0a8b3df",
       "source": "authorized_provider_probe",
       "privacy": {
         "full_provider_response_persisted": false,
