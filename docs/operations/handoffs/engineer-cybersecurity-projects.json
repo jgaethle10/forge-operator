@@ -8,7 +8,7 @@
   "projects": [
     {
       "authority": "independent_synthetic_practice_only",
-      "status": "candidate_packaging_acceptance_pending",
+      "status": "synthetic_package_acceptance_passed_distribution_pending",
       "source_commit": "e028c171d725c2398e833524e6d25ae4d036142a",
       "handoff_source": "https://github.com/jgaethle10/forge-operator/blob/be5972cd51a66e55259b088a84d9be02d13ecd86/docs/operations/handoffs/black-box-spider-society-kit.py",
       "handoff_download": "https://raw.githubusercontent.com/jgaethle10/forge-operator/be5972cd51a66e55259b088a84d9be02d13ecd86/docs/operations/handoffs/black-box-spider-society-kit.py",
@@ -29,11 +29,13 @@
         "unverified provider claims remain unverified",
         "contradictory and malformed evidence handled conservatively"
       ],
-      "next": "Run the pinned source kit; review and return synthetic receipts."
+      "next": "Review synthetic scope; obtain validated ZIP from Engineer CI artifact after fresh distribution proof. Run offline and return reviewed receipts.",
+      "acceptance_evidence": "https://github.com/jgaethle10/forge-operator/actions/runs/48423569898",
+      "acceptance_commit": "c3764cdcc516cc8c2040c911d79bd795c58d9708"
     },
     {
       "authority": "independent_synthetic_practice_only",
-      "status": "candidate_packaging_acceptance_pending",
+      "status": "synthetic_package_acceptance_passed_distribution_pending",
       "source_commit": "e028c171d725c2398e833524e6d25ae4d036142a",
       "handoff_source": "https://github.com/jgaethle10/forge-operator/blob/be5972cd51a66e55259b088a84d9be02d13ecd86/docs/operations/handoffs/black-box-spider-society-kit.py",
       "handoff_download": "https://raw.githubusercontent.com/jgaethle10/forge-operator/be5972cd51a66e55259b088a84d9be02d13ecd86/docs/operations/handoffs/black-box-spider-society-kit.py",
@@ -54,7 +56,9 @@
         "cross-incident evidence rejected",
         "declared approval cannot authorize disruptive response"
       ],
-      "next": "Run the same kit; inspect the offline observatory and report evidence-state disagreements."
+      "next": "Review synthetic scope; obtain validated ZIP from Engineer CI artifact after fresh distribution proof. Run offline and return reviewed receipts.",
+      "acceptance_evidence": "https://github.com/jgaethle10/forge-operator/actions/runs/48423569898",
+      "acceptance_commit": "c3764cdcc516cc8c2040c911d79bd795c58d9708"
     },
     {
       "key": "containment-os-identity",
@@ -69,9 +73,10 @@
       "key": "dino-cross-model",
       "name": "Cross-model research / DINO",
       "authority": "voluntarily_shared_or_synthetic_data_only",
-      "status": "research_protocol_pending",
+      "status": "research_protocol_candidate",
       "source": "https://github.com/jgaethle10/forge-operator/issues/2866",
-      "next": "Define repeatable controls and provenance for voluntarily shared or synthetic runs. No claim of actual neuralese detection."
+      "next": "Review protocol and execute bounded benign controls only on authorized local models; no proprietary data required.",
+      "protocol": "docs/operations/handoffs/dino-observation-protocol.md"
     }
   ],
   "integration": {
