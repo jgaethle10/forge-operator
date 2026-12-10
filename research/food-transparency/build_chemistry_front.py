@@ -36,6 +36,18 @@ def coverage(rows):
        "analytes":sorted({x[9].strip() for x in v}),"fiscal_years":sorted({x[1] for x in v})}
        for k,v in sorted(foods.items(),key=lambda kv:(kv[0][1].casefold(),kv[0][0]))]
 
+def verify_original_html(html, evidence):
+    # Evidence JSON uses sorted keys; the original HTML uses insertion order.
+    # Recover that original order from the hash-pinned HTML, then verify both
+    # semantic payload equality and exact replay of the entire HTML template.
+    start=b'<script id="payload" type="application/json">'
+    end=b'</script>'
+    require(html.count(start)==1,"missing or ambiguous HTML evidence payload")
+    payload=html.split(start,1)[1].split(end,1)[0]
+    embedded=json.loads(payload)
+    require(encoded(embedded)==encoded(evidence),"HTML payload differs from evidence JSON")
+    require(render_tds(embedded)==html,"original HTML template replay mismatch")
+
 def verify(root):
     base=root/"tds-elements"
     html=checked(base/TDS/"index.html",TDS)
@@ -46,7 +58,7 @@ def verify(root):
     require(key.startswith(b"%PDF-") and d["columns"]==COLS,"data dictionary mismatch")
     rows=parse(raw)
     require(rows==d["rows"] and summary(rows)==d["summary"],"source replay mismatch")
-    require(render_tds(d)==html,"original HTML replay mismatch")
+    verify_original_html(html,d)
     counts=Counter(x[9].strip() for x in rows)
     species=sum(counts[k] for k in SPECIATION)
     keys=len({tuple(x[1:9]) for x in rows})
@@ -74,6 +86,21 @@ def self_test():
     c=coverage([r,[2,*r[1:9],"Calcium ","ppm","1200","1"]])
     require(len(c)==1 and c[0]["analytical_records"]==2 and c[0]["sample_key_count"]==1 and c[0]["analytes"]==["Calcium","Lead"],"coverage fixture mismatch")
     require(b'id="chemistry"' in build({"chemistry":{}}),"missing chemistry view")
+    original={"z":{"second":2,"first":1},"a":[{"y":3,"x":4}]}
+    sorted_evidence=json.loads(encoded(original))
+    original_html=render_tds(original)
+    require(render_tds(sorted_evidence)!=original_html,"fixture must reproduce ordering mismatch")
+    verify_original_html(original_html,sorted_evidence)
+    for bad_html,bad_evidence in (
+        (original_html,{"z":{"second":9,"first":1},"a":[{"y":3,"x":4}]}),
+        (original_html.replace(b"<title>",b"<title>changed",1),sorted_evidence),
+        (original_html.replace(b'<script id="payload"',b'<script id="missing"',1),sorted_evidence)):
+        try:
+            verify_original_html(bad_html,bad_evidence)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("altered HTML or evidence accepted")
     print("FOOD_CHEMISTRY_INTEGRATION_SELF_TEST PASS")
 
 def main():
