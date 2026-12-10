@@ -73,6 +73,50 @@ It retains the production release and paid-to-delivery **HOLD**. Current
 Stripe readback is useful dated owner evidence, not a GitHub-hosted
 secret or authorization to mutate the merchant account.
 
+## December 9 provider custody and actual buyer-session readback (read-only)
+
+New provider-specific inspection across **all five connected Stripe merchant
+accounts** identified a materially important distinction:
+
+| Evidence | Result | Admission |
+|---|---|---|
+| Systemia Forge FindMyPart Quick Hunt | Active product `prod_VR1DLo1KVNHbHB`, exact `findmypart.quick_hunt_19.v1`, active USD $19 one-time price `price_1UQ9AxGwYKEDY4zSb8Ugr8Us` | Product/price identity only |
+| Systemia Forge FindMyPart Deep Hunt | Active product `prod_VRGfw8rSbSbWQA`, exact `findmypart.deep_hunt_49.v1`, active USD $49 one-time price `price_1UQO8KGwYKEDY4zSjV93yNqM` | Product/price identity only |
+| Systemia Forge FindMyPart Rescue Hunt | Active product `prod_VRGf47hyiVUG1V`, exact `findmypart.rescue_hunt_99.v1`, active USD $99 one-time price `price_1UQO8PGwYKEDY4zSDChTBgXl` | Product/price identity only |
+| Systemia Forge payment links | All 13 links inspected via authenticated live line-item GET; **no link references any of those three exact products/prices** | **No exact link admitted** |
+| Merchant permission | Existing `registry/kaidance-payment-offer-bindings.v1.json` declares `systemia-forge.offer_promotion_allowed=false`, `role=read_only_inventory_and_separate_project_isolation` | **Cross-merchant promotion prohibited** |
+| Evercraft LLC historical $19 links | Live links found with generic product description `test`, not the approved FindMyPart SKU | **Never reuse on amount alone** |
+| Website Audit payment link | Evercraft LLC exact active hosted $49 price and link independently read | Hosted payment *entry* verified, NOT payment/fulfillment |
+| Founding Commercial payment link | Evercraft LLC exact active hosted $50 price and link independently read | Hosted payment *entry* verified, NOT payment/fulfillment |
+| Website Audit hosted link sessions | Provider read for exact link: 6 historical Checkout Sessions, all **expired/unpaid**, no further page | No settled checkout shown **for that specific link** |
+| Founding Commercial hosted link sessions | Provider read for exact link: 8 historical Checkout Sessions, all **expired/unpaid**, no further page | No settled checkout shown **for that specific link** |
+
+**Important boundaries:** These session counts are scoped to two exact Stripe
+Payment Links and are not a statement about Evercraft's total payments,
+invoice settlements, manually negotiated orders, or other merchant accounts.
+Session existence is not a customer or sale; an expired session is not
+settlement. Some customer sessions may be synthetic tests, not real buyers.
+The larger Evercraft Media merchant includes many uncategorized historical
+products (only one 100-product page reviewed); do not imply a complete
+all-account product census. Product and link inventories are separate
+resource families.
+
+The approved current **FindMyPart seller account remains an unresolved owner
+decision**. Never silently use the discovery-only Systemia Forge product
+prices for checkout, create a Stripe link under another merchant account,
+migrate sales tax settings, or revive the historical generic $19 links.
+The next merchant release gate is an explicit signed seller/SKU/scope/tax
+decision, verification of delivery capacity, and only then a separately
+authorized provider payment-link ensure and human-consented no-charge test
+flow. Payment to delivery and revenue attribution still require independent
+customer/order receipts. There is **no authorization in this readback** to
+create or charge anything.
+
+External public GET on December 9 continued to report
+`deployment_receipt_bound=false` and a held native checkout, while the
+Website Audit public page continued to advertise its **separate** hosted
+Stripe link. No live release admission or music deployment is implied.
+
 ## Existing source contract
 
 `systemia/mcp/owned-payment-transport.mjs` requires both:
