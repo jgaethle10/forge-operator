@@ -134,3 +134,44 @@ test('No Clip proof/Stripe credentials keeps a receipt but never invents a check
   assert.equal(fs.statSync(path.join(dir,'latest.json')).mode&0o777,0o600);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+
+test('FindMyPart exact products in discovery-only Systemia Forge cannot become a live payment link by price match',()=>{
+ const discovery=bindings.merchant_accounts['systemia-forge'];
+ assert.equal(discovery.offer_promotion_allowed,false);
+ assert.equal(discovery.role,'read_only_inventory_and_separate_project_isolation');
+ const approved=listHeartbeatOffers(bindings,legacy);
+ assert.equal(approved.some(o=>o.offer_key==='findmypart.quick_hunt_19.v1'),false);
+ assert.equal(approved.some(o=>o.offer_key==='findmypart.deep_hunt_49.v1'),false);
+ assert.equal(approved.some(o=>o.offer_key==='findmypart.rescue_hunt_99.v1'),false);
+ const requested={
+  schema:'evercraft.clip.verified-offer-beat.v1',
+  observed_at:when.toISOString(),
+  offers:[{
+   campaign_id:'findmypart-p0',
+   placement_key:'facebook-evercraft',
+   offer_key:'findmypart.quick_hunt_19.v1',
+   merchant:'systemia-forge',
+   offer_amount_cents:1900,
+   currency:'usd',
+   promotion_state:'ready_for_publisher_verification'
+  }]
+ };
+ const verdict=reconcileKaidanceOfferLinks({
+  bindings,legacy,promotions:requested,provider:null,now:when
+ });
+ assert.equal(verdict.placements.length,0);
+ assert.equal(verdict.holds[0].reason,'offer_not_in_exact_price_registry');
+ assert.equal(verdict.stripe_mutations_executed,0);
+ const forged=structuredClone(bindings);
+ forged.offers.push({
+   offer_key:'findmypart.quick_hunt_19.v1', slug:'findmypart-quick',
+   name:'FindMyPart Quick Hunt',merchant:'systemia-forge',
+   amount_cents:1900,currency:'usd',
+   product_id:'prod_VR1DLo1KVNHbHB',
+   price_id:'price_1UQ9AxGwYKEDY4zSb8Ugr8Us',
+   payment_link_id:'plink_SYNTHETIC_DO_NOT_USE',
+   checkout_url:'https://buy.stripe.com/SYNTHETIC_DO_NOT_USE'
+ });
+ assert.throws(()=>listHeartbeatOffers(forged,legacy),/exact_offer_binding_invalid/);
+});
