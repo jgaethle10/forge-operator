@@ -9,6 +9,10 @@ import os
 from pathlib import Path
 import shutil
 import sys
+import urllib.request
+import urllib.error
+from urllib.parse import urlencode
+from build_orchard_atlas import NoRedirect, MAX
 from collect_fda import encoded, sha, write_once
 from build_orchard_atlas import LAYER, FIELDS, capture, rings
 from build_visual_lab import load as load_lab, render as render_lab
@@ -17,7 +21,7 @@ from collect_regional_census import ROOT
 WHERE="UPPER(County) = 'YAKIMA'"
 COUNTY="https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/State_County/MapServer/5/query"
 PLACES="https://tigerweb.geo.census.gov/arcgis/rest/services/TIGERweb/Places_CouSub_ConCity_SubMCD/MapServer/4/query"
-MAX_ROWS=25000
+MAX_ROWS=30000
 BATCH=250
 MAX_RAW=200*1024*1024
 
@@ -69,17 +73,34 @@ def context(root,grab):
         places.append({"name":a["BASENAME"],"geoid":a["GEOID"],"lon":x,"lat":y})
     return {"county":{"name":f["properties"]["NAME"],"geoid":"53077","polygons":boundary},"places":places}
 
+def page_request(root,name,url,params):
+    # ArcGIS query supports form POST. Keep query parameters out of the URL.
+    body=urlencode(params).encode("ascii")
+    request=urllib.request.Request(url,data=body,method="POST",headers={
+        "Content-Type":"application/x-www-form-urlencoded",
+        "Accept":"application/json","User-Agent":"EvercraftFoodTransparency/0.18.2"})
+    with urllib.request.build_opener(NoRedirect()).open(request,timeout=60) as response:
+        raw=response.read(MAX+1)
+    require(len(raw)<=MAX,"page response exceeds byte bound")
+    digest=sha(raw)
+    write_once(root/"raw"/(digest+".json"),raw)
+    doc=json.loads(raw)
+    require(isinstance(doc,dict) and "error" not in doc,"POST query refused; response preserved")
+    return doc,{"kind":name,"method":"POST","url":url,"params":params,"sha256":digest}
+
 def acquire(root, crop=None):
     root.mkdir(parents=True,exist_ok=True,mode=0o700)
     require(shutil.disk_usage(root).free>500*1024*1024,"insufficient disk for bounded capture")
     refs=[]
     total_bytes=0
-    def grab(name,url,params):
+    def account(ref):
         nonlocal total_bytes
-        doc,ref=capture(root,name,url,params)
         total_bytes+=(root/"raw"/(ref["sha256"]+".json")).stat().st_size
         require(total_bytes<=MAX_RAW,"aggregate capture limit exceeded")
         refs.append(ref)
+    def grab(name,url,params):
+        doc,ref=(page_request(root,name,url,params) if "objectIds" in params else capture(root,name,url,params))
+        account(ref)
         return doc
     m=grab("layer_metadata",LAYER,{"f":"json"})
     require(m.get("geometryType")=="esriGeometryPolygon" and m.get("objectIdField")=="OBJECTID" and set(FIELDS.split(",")).issubset({f["name"] for f in m["fields"]}),"layer schema changed")
@@ -117,10 +138,26 @@ def acquire(root, crop=None):
     params={"f":"json","where":where,"returnIdsOnly":"true"}
     expected=ids(grab("county_ids",q,params),c)
     features=[]
+    def get_page(batch,name):
+        params={"f":"geojson","where":where,"objectIds":",".join(map(str,batch)),"outFields":FIELDS,"returnGeometry":"true","outSR":4326}
+        try:
+            doc=grab(name,q,params)
+        except urllib.error.HTTPError as e:
+            if e.code not in (400,404,405,413,414,415):
+                raise
+            # Only use short GET requests if the server rejects POST.
+            if len(urlencode(params))>1300:
+                require(len(batch)>1,"single-ID query too long")
+                mid=len(batch)//2
+                return get_page(batch[:mid],name+"_a")+get_page(batch[mid:],name+"_b")
+            print("POST_HTTP_"+str(e.code)+" SHORT_GET_FALLBACK "+name,file=sys.stderr,flush=True)
+            doc,ref=capture(root,name+"_get",q,params)
+            account(ref)
+        return normalize(doc,batch)
     for i in range(0,c,BATCH):
         batch=expected[i:i+BATCH]
-        doc=grab("page_"+str(i//BATCH),q,{"f":"geojson","where":where,"objectIds":",".join(map(str,batch)),"outFields":FIELDS,"returnGeometry":"true","outSR":4326})
-        features.extend(normalize(doc,batch))
+        features.extend(get_page(batch,"page_"+str(i//BATCH)))
+        print("GEOMETRY_PROGRESS="+str(len(features))+"/"+str(c),file=sys.stderr,flush=True)
     require([f["object_id"] for f in features]==expected,"full ID coverage mismatch")
     c2=grab("scoped_count_recheck",q,{"f":"json","where":where,"returnCountOnly":"true"})["count"]
     require(ids(grab("county_ids_recheck",q,params),c2)==expected,"source IDs changed during capture")
@@ -210,6 +247,20 @@ def self_test():
             pass
         else:
             raise AssertionError("page mismatch accepted")
+    from unittest.mock import patch, MagicMock
+    import tempfile
+    with tempfile.TemporaryDirectory() as directory:
+        raw=encoded(doc)
+        response=MagicMock()
+        response.__enter__.return_value.read.return_value=raw
+        opener=MagicMock()
+        opener.open.return_value=response
+        with patch("urllib.request.build_opener",return_value=opener):
+            result,ref=page_request(Path(directory),"fixture","https://example.invalid/query",{"objectIds":"8,9","f":"geojson"})
+        request=opener.open.call_args.args[0]
+        require(request.get_method()=="POST" and request.full_url=="https://example.invalid/query","query transport regression")
+        require(request.data==b"objectIds=8%2C9&f=geojson" and ref["params"]["objectIds"]=="8,9","POST lineage regression")
+        require(result==doc and (Path(directory)/"raw"/(ref["sha256"]+".json")).read_bytes()==raw,"POST preservation regression")
     print("FOOD_COUNTY_ATLAS_SELF_TEST PASS")
 
 def main():
