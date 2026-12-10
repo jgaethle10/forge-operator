@@ -179,3 +179,31 @@ test('partial inventories retain bounded diagnostics but never clear coverage ho
  assert.equal(report.intake_review.length,1);
  assert.equal(fs.statSync(path.join(dir,'latest.json')).mode&0o777,0o600);
 });
+
+
+test('explicit private authority root works beside a shared workspace without changing permissions',t=>{
+ const temp=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'rd-authority-')));
+ t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+ const root=path.join(temp,'repo'),shared=path.join(temp,'shared'),outDir=path.join(shared,'company');
+ const authorityRoot=path.join(temp,'authority'),dir=path.join(authorityRoot,'kaidance-rd-continuity'),goals=path.join(authorityRoot,'goals');
+ fs.mkdirSync(root);fs.mkdirSync(shared,{mode:0o750});fs.chmodSync(shared,0o750);
+ fs.mkdirSync(authorityRoot,{mode:0o700});fs.mkdirSync(dir,{mode:0o700});fs.mkdirSync(goals,{mode:0o700});
+ fs.writeFileSync(path.join(dir,'mission-export.json'),JSON.stringify({...v,missions:[bound]}),{mode:0o600});
+ fs.writeFileSync(path.join(goals,'goal-a.json'),JSON.stringify(goal),{mode:0o600});
+ const opts={root,outDir,now,enabled:true};
+ assert.deepEqual(runPrivateResearchContinuity(opts),{status:'held'});
+ assert.deepEqual(runPrivateResearchContinuity({...opts,authorityRoot}),{status:'private_reconciled'});
+ const report=JSON.parse(fs.readFileSync(path.join(dir,'latest.json'),'utf8'));
+ assert.equal(report.counts.goal_checkpoints_matched,1);
+ assert.equal(report.coverage_verified,false);
+ assert.equal(report.execution_authorized,false);
+ assert.equal(fs.statSync(shared).mode&0o777,0o750);
+ assert.equal(fs.existsSync(path.join(shared,'kaidance-rd-continuity')),false);
+ const link=path.join(temp,'alias');fs.symlinkSync(authorityRoot,link);
+ for(const invalid of [link,path.join(link,'goals'),shared,root,temp,'relative',authorityRoot+'/../authority',path.join(temp,'absent')]){
+   assert.deepEqual(runPrivateResearchContinuity({...opts,authorityRoot:invalid}),{status:'held'});
+ }
+ fs.chmodSync(authorityRoot,0o750);
+ assert.deepEqual(runPrivateResearchContinuity({...opts,authorityRoot}),{status:'held'});
+ assert.deepEqual(runPrivateResearchContinuity({...opts,authorityRoot,enabled:false}),{status:'not_configured'});
+});
