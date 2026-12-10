@@ -21,6 +21,8 @@ on:
       - 'tests/fabric-owned-edge-installer.test.mjs'
       - 'scripts/install-fabric-owned-edge.sh'
       - 'systemia/mcp/FABRIC_OWNED_PUBLIC_EDGE.md'
+      - 'systemia/mcp/public-website-preview.mjs'
+      - 'systemia/mcp/public-website-preview.test.mjs'
       - 'systemia/mcp/openai-account-entitlement.mjs'
       - 'tests/openai-account-entitlement.test.mjs'
       - 'tests/evercraft-openai-plugin-package.test.mjs'
@@ -47,6 +49,8 @@ on:
       - 'tests/fabric-owned-edge-installer.test.mjs'
       - 'scripts/install-fabric-owned-edge.sh'
       - 'systemia/mcp/FABRIC_OWNED_PUBLIC_EDGE.md'
+      - 'systemia/mcp/public-website-preview.mjs'
+      - 'systemia/mcp/public-website-preview.test.mjs'
       - 'systemia/mcp/openai-account-entitlement.mjs'
       - 'tests/openai-account-entitlement.test.mjs'
       - 'tests/evercraft-openai-plugin-package.test.mjs'
@@ -72,7 +76,7 @@ jobs:
           node-version: '22'
       - name: Prove OpenAI package and Fabric contract
         run: |
-          node --test tests/openai-account-entitlement.test.mjs tests/openai-public-version-reconciliation.test.mjs tests/evercraft-openai-plugin-package.test.mjs tests/evercraft-fabric-runtime.test.mjs tests/openai-owned-fabric-promotion.test.mjs tests/fabric-local-runtime.test.mjs tests/evercraft-plugin-canonical-routing.test.mjs
+          node --test systemia/mcp/public-website-preview.test.mjs tests/openai-account-entitlement.test.mjs tests/openai-public-version-reconciliation.test.mjs tests/evercraft-openai-plugin-package.test.mjs tests/evercraft-fabric-runtime.test.mjs tests/openai-owned-fabric-promotion.test.mjs tests/fabric-local-runtime.test.mjs tests/evercraft-plugin-canonical-routing.test.mjs
           node scripts/validate-openai-plugin-submission.mjs
 
       - name: Build OpenAI upload ZIP
