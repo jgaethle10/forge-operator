@@ -30,6 +30,51 @@ export function readHostedOfferRegistry(file='public/mesh/checkout-ready/verifie
     stripe_price_id:x.stripe_price_id,stripe_product_id:x.stripe_product_id,amount_cents:x.amount_cents}));
 }
 
+
+/**
+ * Exact Evercraft LLC hosted-link registry, separate from the seven Systemia
+ * legacy hosted links and the discovery-only Systemia Forge FindMyPart SKUs.
+ * The registry authorizes a narrow, read-only provider match, not marketing,
+ * checkout creation, fulfillment, deployment, or a customer charge.
+ */
+export function readEvercraftHostedOfferRegistry(file='registry/kaidance-payment-offer-bindings.v1.json'){
+  const doc=JSON.parse(fs.readFileSync(file,'utf8'));
+  const merchant=doc?.merchant_accounts?.['evercraft-llc'];
+  if(doc?.schema!=='evercraft.payments.heartbeat-offer-bindings.v1'||
+    !Array.isArray(doc.offers)||doc.offers.length!==2||
+    merchant?.stripe_account_id!=='acct_1U0wDm5rgRECaZMD'||
+    merchant?.livemode!==true||merchant?.offer_promotion_allowed!==true)
+    throw Error('evercraft_hosted_merchant_registry_invalid');
+
+  const expected=new Map([
+    ['systemia.website_audit_quick_win_49.v1',4900],
+    ['evercraft.commercial.founding-30s.50.v1',5000]
+  ]);
+  const seenKeys=new Set(),seenLinks=new Set(),seenPrices=new Set();
+  const approvedOffers=[];
+  for(const row of doc.offers){
+    if(!row||!expected.has(row.offer_key)||seenKeys.has(row.offer_key)||
+      row.merchant!=='evercraft-llc'||row.mode!=='payment'||
+      row.scope_confirmation_required!==true||
+      row.amount_cents!==expected.get(row.offer_key)||row.currency!=='usd'||
+      !id(row.payment_link_id,'plink_')||!id(row.price_id,'price_')||
+      !id(row.product_id,'prod_')||!/^https:\/\/buy\.stripe\.com\/[A-Za-z0-9]+$/.test(String(row.checkout_url||''))||
+      seenLinks.has(row.payment_link_id)||seenPrices.has(row.price_id))
+      throw Error('evercraft_hosted_offer_registry_invalid');
+    seenKeys.add(row.offer_key);seenLinks.add(row.payment_link_id);seenPrices.add(row.price_id);
+    approvedOffers.push(Object.freeze({
+      key:row.offer_key,payment_link_id:row.payment_link_id,
+      stripe_price_id:row.price_id,stripe_product_id:row.product_id,
+      amount_cents:row.amount_cents
+    }));
+  }
+  if(seenKeys.size!==2)throw Error('evercraft_hosted_offers_incomplete');
+  return Object.freeze({
+    approvedAccountId:merchant.stripe_account_id,
+    offers:Object.freeze(approvedOffers)
+  });
+}
+
 export function evaluateHostedSettlement({accountId,approvedAccountId,offer,session,lineItems,intent,charge}={}){
   if(!id(accountId,'acct_')||accountId!==approvedAccountId)return held('merchant_account_not_approved');
   if(!offer||!id(offer.payment_link_id,'plink_'))return held('offer_not_in_exact_catalog');
@@ -135,9 +180,9 @@ export function openHostedSettlementJournal(file){
  * Requires operator-approved Stripe account ID, not merchant display name.
  * Defaults to dry-run and returns no buyer PII.
  */
-export async function reconcileHostedLinks({
+async function reconcileHostedLinksCore({
   provider,approvedAccountId,offers,journal=null,commit=false,maxPagesPerLink=10
-}={}){
+}={},expectedOfferCount=7){
   if(!provider||typeof provider.getAccount!=='function'||
     typeof provider.listCheckoutSessions!=='function'||
     typeof provider.retrieveCheckoutSession!=='function'||
@@ -146,7 +191,9 @@ export async function reconcileHostedLinks({
     typeof provider.retrieveCharge!=='function')throw Error('authenticated_raven_read_adapter_required');
   if(!id(approvedAccountId,'acct_'))throw Error('exact_approved_stripe_account_required');
   if(commit && !journal)throw Error('private_journal_required_for_commit');
-  if(!Array.isArray(offers)||offers.length!==7)throw Error('seven_exact_hosted_offers_required');
+  if(!Array.isArray(offers)||offers.length!==expectedOfferCount||
+    ![2,7].includes(expectedOfferCount))
+    throw Error('approved_exact_hosted_offers_required');
   if(!Number.isInteger(maxPagesPerLink)||maxPagesPerLink<1||maxPagesPerLink>100)
     throw Error('max_pages_out_of_bounds');
   const account=await provider.getAccount();
@@ -210,4 +257,25 @@ export async function reconcileHostedLinks({
   report.payout_verified=false;
   report.known_limits='Session list is scoped by exact Stripe payment_link ID. No customer data, shipping jobs, or provider mutations emitted.';
   return report;
+}
+
+
+/** Preserve the original seven-link Systemia API and its exact count guard. */
+export async function reconcileHostedLinks(args={}){
+  return reconcileHostedLinksCore(args,7);
+}
+
+/**
+ * Independent, exact-two-offer Evercraft LLC reconciliation. The caller
+ * cannot supply an alternate merchant or SKU list: read canonical pins.
+ * Commit defaults to FALSE, as with the original Systemia reconciliation.
+ */
+export async function reconcileEvercraftHostedLinks({
+  provider,journal=null,commit=false,maxPagesPerLink=10
+}={}){
+  const pins=readEvercraftHostedOfferRegistry();
+  return reconcileHostedLinksCore({
+    provider,approvedAccountId:pins.approvedAccountId,
+    offers:pins.offers,journal,commit,maxPagesPerLink
+  },2);
 }
