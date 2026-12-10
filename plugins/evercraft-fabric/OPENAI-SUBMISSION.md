@@ -9,7 +9,7 @@
 - Source package: `plugins/evercraft-fabric/`
 - Submission type: **With MCP**
 - MCP: `https://fabric.systemiacommandcenters.com/mcp`
-- Package version: **1.0.7 candidate** (not submitted)
+- Package version: **1.0.7** (candidate, not submitted)
 
 Evercraft is the umbrella front door. Specialist plugins remain useful direct routes, but users should not need to know the portfolio before asking for help.
 
