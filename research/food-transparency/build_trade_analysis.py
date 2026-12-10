@@ -69,6 +69,12 @@ def qualify(records):
       "Shares use the source WORLD denominator; differences are shown, never redistributed. A 0.5 million USD absolute reconciliation guard is an engineering criterion for this pinned file, not an official tolerance. Zero denominators have no share.",
       "45 nonannual summary records and annual price/summary tables retained in raw explorer, excluded from detailed comparisons."]}
 
+def verify_csv_replay(trade,replay):
+    # JSON object keys are strings on disk, whereas parse() returns integer
+    # width histogram keys. Compare canonical JSON without discarding any field.
+    mismatches=[k for k,v in replay.items() if k not in trade or encoded(trade[k])!=encoded(v)]
+    require(not mismatches,"CSV replay mismatch in fields: "+", ".join(mismatches))
+
 def load(root):
     old=root/"consumer"/HOME
     html=checked(old/"index.html",HOME)
@@ -78,7 +84,7 @@ def load(root):
     trade=json.loads(checked(root/"trade-imports"/"receipts"/(RECEIPT+".json"),RECEIPT))
     require(trade==doc["trade_source"] and doc["trade_receipt_sha256"]==RECEIPT and trade["source"]["sha256"]==RAW,"trade receipt mismatch")
     replay=parse(checked(root/"trade-imports"/"raw"/(RAW+".csv"),RAW))
-    require(all(trade[k]==v for k,v in replay.items()),"CSV replay mismatch")
+    verify_csv_replay(trade,replay)
     q=qualify(replay["records"])
     require(q["source_data_rows"]==20601 and q["annual_rows"]==20556 and q["nonannual_rows"]==45 and q["commodity_series"]==72 and q["named_source_labels"]==62 and len(q["groups"])==1944 and q["nonzero_reconciliation_differences"]==30 and Decimal(q["max_absolute_difference_million_usd"])==Decimal("0.5"),"pinned source coverage mismatch")
     doc["trade_analysis"]=q
@@ -89,7 +95,7 @@ JS=r"""<script>(()=>{"use strict";const A=JSON.parse(document.getElementById("da
 for(const [v,k] of [[A.source_data_rows,"Source data rows"],[A.commodity_series,"Detailed commodity series"],[A.named_source_labels,"Named source labels"],[A.groups.length,"Commodity-year comparisons"]]){const c=n("div","");c.className="card";const b=n("div",fmt(v));b.className="big";c.append(b,n("p",k));el("ta-stats").append(c)}
 function current(){return series.get(el("ta-series").value).find(r=>r.year===Number(el("ta-year").value))}
 function years(){const y=el("ta-year");y.replaceChildren();for(const g of series.get(el("ta-series").value).slice().sort((a,b)=>b.year-a.year)){const o=n("option",String(g.year));o.value=g.year;y.append(o)}draw()}
-function draw(){const g=current(),total=Number(g.world[2]);el("ta-total").textContent=g.commodity+" · "+g.year+" · $"+fmt(total)+" million worldwide";el("ta-quantity").textContent=g.world_quantity.length?"Reported world quantity: "+g.world_quantity.map(r=>fmt(r[2])+" "+r[1]+" (CSV record "+r[0]+")").join("; "):"World quantity not reported in this scope.";el("ta-gap").textContent="WORLD minus listed supplier values: "+g.difference_million_usd+" million USD. "+(g.share_available?"Shares calculated from WORLD.":"Shares withheld: denominator or reconciliation guard.");const out=el("ta-suppliers");out.replaceChildren();for(const [i,c,v] of g.suppliers){const line=n("p",c+": $"+fmt(v)+" million"+(g.share_available?" · "+fmt(100*Number(v)/total)+"%":"")+" · record "+i);out.append(line);if(total>0){const track=n("div",""),bar=n("div","");track.style.cssText="height:9px;background:#2e3c48;border-radius:5px";bar.style.cssText="height:9px;background:#a7e3b3;border-radius:5px;width:"+Math.min(100,100*Number(v)/total)+"%";track.append(bar);out.append(track)}}const svg=el("ta-chart"),ns="http://www.w3.org/2000/svg";svg.replaceChildren();function s(t,attrs,txt){const x=document.createElementNS(ns,t);for(const [k,v]of Object.entries(attrs))x.setAttribute(k,v);if(txt!==undefined)x.textContent=txt;svg.append(x);return x}const hist=series.get(el("ta-series").value).slice().sort((a,b)=>a.year-b.year),max=Math.max(1,...hist.map(r=>Number(r.world[2]))),x=r=>55+(r.year-1999)*27,y=r=>200-170*Number(r.world[2])/max;s("path",{d:"M55 30 V200 H757",stroke:"#71818b",fill:"none"});s("text",{x:5,y:25,fill:"#b4c5ce","font-size":12},fmt(max));s("text",{x:25,y:200,fill:"#b4c5ce","font-size":12},"0");for(const yr of [1999,2005,2010,2015,2020,2025])s("text",{x:55+(yr-1999)*27,y:224,fill:"#b4c5ce","font-size":12,"text-anchor":"middle"},yr);s("polyline",{points:hist.map(r=>x(r)+","+y(r)).join(" "),fill:"none",stroke:"#a7e3b3","stroke-width":3});for(const r of hist){const c=s("circle",{cx:x(r),cy:y(r),r:r.year===g.year?6:3,fill:r.year===g.year?"#e7c284":"#a7e3b3"});const title=document.createElementNS(ns,"title");title.textContent=r.year+": "+r.world[2]+" million USD · CSV record "+r.world[0];c.append(title)}}
+function draw(){const g=current(),total=Number(g.world[2]);el("ta-total").textContent=g.commodity+" · "+g.year+" · $"+fmt(total)+" million worldwide";el("ta-quantity").textContent=g.world_quantity.length?"Reported world quantity: "+g.world_quantity.map(r=>fmt(r[2])+" "+r[1]+" (CSV record "+r[0]+")").join("; "):"World quantity not reported in this scope.";el("ta-gap").textContent="WORLD minus listed supplier values: "+g.difference_million_usd+" million USD. "+(g.share_available?"Shares calculated from WORLD.":"Shares withheld: denominator or reconciliation guard.");const out=el("ta-suppliers");out.replaceChildren();for(const [i,c,v] of g.suppliers){const line=n("p",c+": $"+fmt(v)+" million"+(g.share_available?" · "+fmt(100*Number(v)/total)+"%":"")+" · record "+i);out.append(line);if(g.share_available){const track=n("div",""),bar=n("div","");track.style.cssText="height:9px;background:#2e3c48;border-radius:5px";bar.style.cssText="height:9px;background:#a7e3b3;border-radius:5px;width:"+Math.min(100,100*Number(v)/total)+"%";track.append(bar);out.append(track)}}const svg=el("ta-chart"),ns="http://www.w3.org/2000/svg";svg.replaceChildren();function s(t,attrs,txt){const x=document.createElementNS(ns,t);for(const [k,v]of Object.entries(attrs))x.setAttribute(k,v);if(txt!==undefined)x.textContent=txt;svg.append(x);return x}const hist=series.get(el("ta-series").value).slice().sort((a,b)=>a.year-b.year),max=Math.max(1,...hist.map(r=>Number(r.world[2]))),x=r=>55+(r.year-1999)*27,y=r=>200-170*Number(r.world[2])/max;s("path",{d:"M55 30 V200 H757",stroke:"#71818b",fill:"none"});s("text",{x:5,y:25,fill:"#b4c5ce","font-size":12},fmt(max));s("text",{x:25,y:200,fill:"#b4c5ce","font-size":12},"0");for(const yr of [1999,2005,2010,2015,2020,2025])s("text",{x:55+(yr-1999)*27,y:224,fill:"#b4c5ce","font-size":12,"text-anchor":"middle"},yr);s("polyline",{points:hist.map(r=>x(r)+","+y(r)).join(" "),fill:"none",stroke:"#a7e3b3","stroke-width":3});for(const r of hist){const c=s("circle",{cx:x(r),cy:y(r),r:r.year===g.year?6:3,fill:r.year===g.year?"#e7c284":"#a7e3b3"});const title=document.createElementNS(ns,"title");title.textContent=r.year+": "+r.world[2]+" million USD · CSV record "+r.world[0];c.append(title)}}
 el("ta-series").onchange=years;el("ta-year").onchange=draw;el("ta-method").textContent=JSON.stringify({source:A.source_raw_sha256,limits:A.limits,max_gap:A.max_absolute_difference_million_usd},null,2);el("ta-export").onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({selected:current(),history:series.get(el("ta-series").value),source_sha256:A.source_raw_sha256,limits:A.limits},null,2)],{type:"application/json"})),a=n("a","");a.href=u;a.download="evercraft-food-import-series.json";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),1000)};years()})();</script>"""
 
 def render(doc):
@@ -106,6 +112,24 @@ def self_test():
         except ValueError:pass
         else:raise AssertionError("invalid scope accepted")
     require(b'id="trade-analysis"' in render({"trade_analysis":{}}),"integration missing")
+    replay=parse(b"A,B\n1,2\nNotes\n")
+    persisted=json.loads(encoded(replay))
+    require(persisted["width_counts"]!=replay["width_counts"],"fixture must reproduce JSON key-type mismatch")
+    verify_csv_replay(persisted,replay)
+    for field in ("width_counts","records","first_records","record_count"):
+        bad=json.loads(encoded(replay))
+        del bad[field]
+        try:verify_csv_replay(bad,replay)
+        except ValueError as e:require(field in str(e),"missing mismatch diagnostic")
+        else:raise AssertionError("missing source field accepted")
+    bad=json.loads(encoded(replay));bad["records"][1][1][1]="changed"
+    try:verify_csv_replay(bad,replay)
+    except ValueError:pass
+    else:raise AssertionError("altered CSV row accepted")
+    bad=json.loads(encoded(replay));bad["width_counts"]["2"]+=1
+    try:verify_csv_replay(bad,replay)
+    except ValueError:pass
+    else:raise AssertionError("altered histogram accepted")
     print("FOOD_TRADE_ANALYSIS_SELF_TEST PASS")
 
 def main():
