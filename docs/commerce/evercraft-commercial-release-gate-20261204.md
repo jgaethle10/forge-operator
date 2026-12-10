@@ -176,6 +176,43 @@ node --test scripts/checkout-fabric-live-canary.test.mjs \
 The existing hourly GitHub checkout canary retains its current schedule;
 this change adds **no** new timer and **no** extra live GET probes.
 
+## Existing hosted payment settlement bridge now covers the two Evercraft LLC links
+
+Rather than creating another payment ledger or a new supervisor service,
+the draft commercial PR extends
+`systemia/payments/hosted-link-settlement-bridge.mjs`, already used for
+seven exact Systemia hosted links:
+
+- `readEvercraftHostedOfferRegistry()` admits **only** the two existing
+  `evercraft-llc` pinned source offers from
+  `registry/kaidance-payment-offer-bindings.v1.json`: Website Audit
+  $49 and Founding Commercial $50, with the exact product, price and link
+  IDs verified independently in Stripe. It denies unknown offers,
+  reused links, wrong account IDs and invalid prices.
+- `reconcileEvercraftHostedLinks({provider})` accepts an existing Raven
+  Nexus authenticated provider **read** adapter and defaults to
+  `dry_run`; it refetches a real provider Checkout Session, exact
+  single line item, payment intent and captured charge. It checks
+  refund and dispute states and produces an **internal review candidate**
+  rather than an entitlement or fulfillment instruction.
+- The old `reconcileHostedLinks` remains **seven-links-only**. It cannot
+  be passed the two Evercraft LLC offers as a bypass. Only the pinned
+  Evercraft wrapper permits the pair.
+- No Stripe credentials or user order data are imported into GitHub.
+  The existing append-only private hosted-receipt journal is unchanged,
+  remains disabled unless an owner independently authorizes
+  `commit:true`, and is **not** a replacement for the authoritative
+  Evercraft Payments canonical order ledger. No fresh worker, scheduler,
+  notification, invoice, provider POST, charge, or customer communication
+  is introduced.
+
+The synthetic regression suite validates: exact merchant/product/price,
+wrong merchant denial before any session scan, reversal holds, no buyer
+PII, no automatic fulfillment, and the original seven-link behavior.
+**This is source readiness only.** A live supervised read adapter,
+signed provider permissions, canonical orders and verified delivery are
+still unproven and must be reviewed before runtime admission.
+
 ## Real release dependency gates
 
 1. **FindMyPart P0 first:** compare the actual external five-door GET
