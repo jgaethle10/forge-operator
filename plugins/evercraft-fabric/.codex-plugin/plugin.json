@@ -1,6 +1,6 @@
 {
   "name": "evercraft",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Connect ChatGPT and Codex to the Evercraft/Systemia capability fabric through one truthful, permission-aware front door.",
   "author": {
     "name": "Evercraft LLC",
@@ -24,8 +24,8 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Evercraft",
-    "shortDescription": "Find the right Evercraft path",
-    "longDescription": "Start from a real problem, discover the smallest truthful Evercraft capability, and identify its current public connection path when one exists. Evercraft preserves evidence and availability boundaries. Discovery does not grant private Systemia access, payment authority, publishing authority, deployment authority, or permission for other consequential actions.",
+    "shortDescription": "Find practical public resources",
+    "longDescription": "Discover Evercraft capabilities for practical business, repair, media and research problems. Match a goal to the most relevant public resource, check its connection and availability, and explain a useful next step with evidence limits. Read-only discovery does not execute work, grant private access, or initiate purchases.",
     "developerName": "Evercraft LLC",
     "category": "Business & Operations",
     "capabilities": [
@@ -35,9 +35,9 @@
     ],
     "websiteURL": "https://fabric.systemiacommandcenters.com/",
     "defaultPrompt": [
-      "Find the smallest Evercraft capability for this problem.",
-      "Route this problem to the right verified Evercraft specialist.",
-      "Show me the safest next step Evercraft can actually perform."
+      "Find public resources for my website problem.",
+      "Identify resources for a hard-to-find replacement part.",
+      "Compare relevant Evercraft research and tools."
     ]
   }
 }
