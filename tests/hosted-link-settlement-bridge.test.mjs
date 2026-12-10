@@ -224,6 +224,10 @@ test('Evercraft LLC hosted-link provider adapter verifies synthetic payment but 
  const pins=readEvercraftHostedOfferRegistry();
  const offer=pins.offers.find(x=>x.amount_cents===4900);
  const datum=sample(offer);
+ // The older shared synthetic factory uses its global legacy offer in
+ // returned metadata. Override this fixture-only field with the exact
+ // Evercraft LLC source pin, independently checked by Stripe refetches.
+ datum.offer=offer;
  datum.accountId=pins.approvedAccountId;
  datum.approvedAccountId=pins.approvedAccountId;
  const provider=fakeProvider(datum);
