@@ -9,7 +9,7 @@
 - Source package: `plugins/evercraft-fabric/`
 - Submission type: **With MCP**
 - MCP: `https://fabric.systemiacommandcenters.com/mcp`
-- Package version: **1.0.6**
+- Package version: **1.0.7 candidate** (not submitted)
 
 Evercraft is the umbrella front door. Specialist plugins remain useful direct routes, but users should not need to know the portfolio before asking for help.
 
@@ -33,7 +33,11 @@ The OpenAI package now uses the Evercraft-owned Fabric MCP at `fabric.systemiaco
 
 Do not change the submitted MCP origin casually. OpenAI treats MCP configuration as submission metadata, and a server-origin change can require a new submission/update path.
 
-## Existing public listing upgrade gates
+## Current candidate gate (2026-12-10)
+
+Public v1.0.6 is publisher-reported, not independently verified. v1.0.7 is a source candidate only. The live catalog still returns paid digital offer metadata; the current OpenAI plugin guidelines prohibit direct and indirect digital sales. Reconcile live output and the commerce declaration, run fresh CI and scan, verify the walkthrough, capture package SHA256 and portal version, and submit only to the existing listing with founder authorization. No deployment or publication is authorized by this document.
+
+## Historical v1.0.6 upgrade gates
 
 The founder's OpenAI Platform screenshot dated 2026-11-10 shows **Evercraft LLC / Evercraft** already **Listed publicly** at version **1.0.2**, with its owned Fabric MCP configured, domain verified and no findings in the latest scan. Do not create a replacement public listing, or infer that the private 1.0.6 package has been published. The exact provider listing identifier and independent outside-account discovery receipt were not confirmed by this screenshot.
 
