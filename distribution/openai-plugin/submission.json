@@ -3,7 +3,7 @@
   "prepared_at": "2026-10-01",
   "submission_type": "With MCP",
   "plugin_name": "Evercraft",
-  "short_description": "Find practical public resources",
+  "short_description": "Find useful public resources",
   "long_description": "Discover Evercraft capabilities for practical business, repair, media and research problems. Match a goal to the most relevant public resource, check its connection and availability, and explain a useful next step with evidence limits. Read-only discovery does not execute work, grant private access, or initiate purchases.",
   "source_package": "plugins/evercraft-fabric",
   "mcp": {
