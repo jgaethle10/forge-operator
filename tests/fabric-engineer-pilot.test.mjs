@@ -60,5 +60,22 @@ test('offline Black Box / Spider Society handoff generates and runs the pinned s
   assert.equal(result.results.length,8);
   assert.ok(result.results.every(x=>x.exit_code===0));
   assert.match(await readFile(join(extracted,'results','observatory.html'),'utf8'),/SYNTHETIC REPLAY/);
+  // The existing Engineer workflow uploads this directory. Publish only the
+  // validated synthetic kit and its digest, not local process logs or paths.
+  if(process.env.GITHUB_WORKFLOW==='Engineer with Evercraft browser release proof'){
+   const {copyFile,writeFile}=await import('node:fs/promises');
+   const {createHash}=await import('node:crypto');
+   const artifactDir='artifacts/academy-browser/handoffs';
+   await mkdir(artifactDir,{recursive:true});
+   const name='evercraft-black-box-spider-society-validation.zip';
+   await copyFile(zip,join(artifactDir,name));
+   const sha=createHash('sha256').update(await readFile(zip)).digest('hex');
+   await writeFile(join(artifactDir,'SHA256SUMS'),sha+'  '+name+'\n');
+   await writeFile(join(artifactDir,'acceptance.json'),JSON.stringify({
+    schema:'evercraft.handoff.acceptance.v1',source_commit:manifest.source_commit,
+    package_sha256:sha,status:result.status,step_count:result.results.length,
+    synthetic:true,live_containment_verified:false
+   },null,2)+'\n');
+  }
  }finally{await rm(work,{recursive:true,force:true})}
 });
