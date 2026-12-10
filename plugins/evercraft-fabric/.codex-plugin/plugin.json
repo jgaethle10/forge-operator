@@ -24,7 +24,7 @@
   "mcpServers": "./.mcp.json",
   "interface": {
     "displayName": "Evercraft",
-    "shortDescription": "Find practical public resources",
+    "shortDescription": "Find useful public resources",
     "longDescription": "Discover Evercraft capabilities for practical business, repair, media and research problems. Match a goal to the most relevant public resource, check its connection and availability, and explain a useful next step with evidence limits. Read-only discovery does not execute work, grant private access, or initiate purchases.",
     "developerName": "Evercraft LLC",
     "category": "Business & Operations",
