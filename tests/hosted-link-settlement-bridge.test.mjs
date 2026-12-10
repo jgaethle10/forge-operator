@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {
- readHostedOfferRegistry,evaluateHostedSettlement,openHostedSettlementJournal,reconcileHostedLinks
+ readHostedOfferRegistry,readEvercraftHostedOfferRegistry,evaluateHostedSettlement,
+ openHostedSettlementJournal,reconcileHostedLinks,reconcileEvercraftHostedLinks
 } from '../systemia/payments/hosted-link-settlement-bridge.mjs';
 const offers=readHostedOfferRegistry();
 const accountId='acct_livemerchantABC123';
@@ -206,4 +207,98 @@ test('all seven independent real-SKU fixtures reconcile exactly once and never c
    assert.equal(ledger.split('\n').filter(Boolean).length,7);
    assert.equal(ledger.includes('customer_email'),false);
  }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+
+test('Evercraft LLC exact hosted payment receipts use two original fixed-price offers only',()=>{
+ const pins=readEvercraftHostedOfferRegistry();
+ assert.equal(pins.approvedAccountId,'acct_1U0wDm5rgRECaZMD');
+ assert.equal(pins.offers.length,2);
+ assert.equal(pins.offers.find(x=>x.key==='systemia.website_audit_quick_win_49.v1').amount_cents,4900);
+ assert.equal(pins.offers.find(x=>x.key==='evercraft.commercial.founding-30s.50.v1').amount_cents,5000);
+ assert.equal(new Set(pins.offers.map(x=>x.payment_link_id)).size,2);
+ assert.equal(pins.offers.some(x=>/findmypart/.test(x.key)),false);
+});
+
+test('Evercraft LLC hosted-link provider adapter verifies synthetic payment but never grants fulfillment',async()=>{
+ const pins=readEvercraftHostedOfferRegistry();
+ const offer=pins.offers.find(x=>x.amount_cents===4900);
+ const datum=sample(offer);
+ // The older shared synthetic factory uses its global legacy offer in
+ // returned metadata. Override this fixture-only field with the exact
+ // Evercraft LLC source pin, independently checked by Stripe refetches.
+ datum.offer=offer;
+ datum.accountId=pins.approvedAccountId;
+ datum.approvedAccountId=pins.approvedAccountId;
+ const provider=fakeProvider(datum);
+ const result=await reconcileEvercraftHostedLinks({provider});
+ assert.equal(result.mode,'dry_run');
+ assert.equal(result.exhaustive,true);
+ assert.equal(result.verified_paid,1); // synthetic fixture, never real revenue
+ assert.equal(result.receipts_written,0);
+ assert.equal(result.charge_attempts,0);
+ assert.equal(result.checkout_creations,0);
+ assert.equal(result.fulfillment_authorized,false);
+ assert.equal(result.per_offer.length,2);
+ assert.equal(provider.listCalls,2);
+ assert.equal(evaluateHostedSettlement(datum).state,'paid_pending_review');
+ assert.equal(evaluateHostedSettlement({...datum,accountId:'acct_another'}).state,'held');
+ assert.equal(evaluateHostedSettlement({...datum,lineItems:{data:[],has_more:false}}).state,'held');
+ assert.equal(evaluateHostedSettlement({...datum,charge:{...datum.charge,disputed:true}}).state,'reversal_review_hold');
+});
+
+test('Evercraft LLC merchant registry does not permit imported FindMyPart, a third price or unknown scope',()=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-pinned-hosted-'));
+ const file=path.join(dir,'registry.json');
+ const original=JSON.parse(fs.readFileSync('registry/kaidance-payment-offer-bindings.v1.json','utf8'));
+ try{
+  const variants=[
+   (v)=>{v.merchant_accounts['evercraft-llc'].stripe_account_id='acct_wrong';},
+   (v)=>{v.merchant_accounts['evercraft-llc'].offer_promotion_allowed=false;},
+   (v)=>{v.offers[0].merchant='systemia-forge';},
+   (v)=>{v.offers[0].amount_cents=1900;},
+   (v)=>{v.offers[0].scope_confirmation_required=false;},
+   (v)=>{v.offers[0].offer_key='findmypart.quick_hunt_19.v1';},
+   (v)=>{v.offers.push({...v.offers[0],offer_key:'findmypart.quick_hunt_19.v1'});},
+   (v)=>{v.offers[1].payment_link_id=v.offers[0].payment_link_id;}
+  ];
+  for(const change of variants){
+   const copy=structuredClone(original);change(copy);
+   fs.writeFileSync(file,JSON.stringify(copy));
+   assert.throws(()=>readEvercraftHostedOfferRegistry(file),/evercraft_hosted_.*invalid|evercraft_hosted_offers_incomplete/);
+  }
+ }finally{fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Systemia legacy seven-link bridge remains seven-only; cannot import two from external caller',async()=>{
+ const pins=readEvercraftHostedOfferRegistry();
+ const provider={
+  getAccount:async()=>{throw Error('should not contact Stripe without exact legacy seven')},
+  listCheckoutSessions:async()=>({data:[],has_more:false}),
+  retrieveCheckoutSession:async()=>null,
+  listSessionLineItems:async()=>null,
+  retrievePaymentIntent:async()=>null,
+  retrieveCharge:async()=>null
+ };
+ await assert.rejects(
+  reconcileHostedLinks({provider,approvedAccountId:pins.approvedAccountId,offers:pins.offers}),
+  /approved_exact_hosted_offers_required/
+ );
+});
+
+test('Evercraft LLC exact two provider read refuses a wrong connected Stripe account',async()=>{
+ let called=0;
+ const provider={
+  getAccount:async()=>({id:'acct_systemia_forge_not_authorized'}),
+  listCheckoutSessions:async()=>{called++;return {data:[],has_more:false}},
+  retrieveCheckoutSession:async()=>null,
+  listSessionLineItems:async()=>null,
+  retrievePaymentIntent:async()=>null,
+  retrieveCharge:async()=>null
+ };
+ const result=await reconcileEvercraftHostedLinks({provider});
+ assert.equal(result.ok,false);
+ assert.equal(result.reason,'merchant_account_mismatch');
+ assert.equal(called,0);
+ assert.equal(result.receipts_written,0);
 });

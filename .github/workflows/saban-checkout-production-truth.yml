@@ -4,6 +4,13 @@ on:
     paths:
       - "scripts/checkout-fabric-live-canary.mjs"
       - "scripts/checkout-fabric-live-canary.test.mjs"
+      - "scripts/checkout-fabric-release-triage.mjs"
+      - "scripts/checkout-fabric-release-triage.test.mjs"
+      - "tests/kaidance-offer-checkout.test.mjs"
+      - "systemia/payments/hosted-link-settlement-bridge.mjs"
+      - "tests/hosted-link-settlement-bridge.test.mjs"
+      - "systemia/payments/evercraft-hosted-stripe-readback.mjs"
+      - "tests/evercraft-hosted-stripe-readback.test.mjs"
       - ".github/workflows/saban-checkout-production-truth.yml"
       - "systemia/mcp/fabric-public-site.mjs"
       - "systemia/mcp/fabric-local-runtime.mjs"
@@ -16,6 +23,13 @@ on:
     paths:
       - "scripts/checkout-fabric-live-canary.mjs"
       - "scripts/checkout-fabric-live-canary.test.mjs"
+      - "scripts/checkout-fabric-release-triage.mjs"
+      - "scripts/checkout-fabric-release-triage.test.mjs"
+      - "tests/kaidance-offer-checkout.test.mjs"
+      - "systemia/payments/hosted-link-settlement-bridge.mjs"
+      - "tests/hosted-link-settlement-bridge.test.mjs"
+      - "systemia/payments/evercraft-hosted-stripe-readback.mjs"
+      - "tests/evercraft-hosted-stripe-readback.test.mjs"
       - ".github/workflows/saban-checkout-production-truth.yml"
       - "systemia/mcp/fabric-public-site.mjs"
       - "systemia/mcp/fabric-local-runtime.mjs"
@@ -34,7 +48,13 @@ jobs:
         with:
           node-version: 22
       - name: Test regression guard with positive and negative fixtures
-        run: node --test scripts/checkout-fabric-live-canary.test.mjs
+        run: node --test scripts/checkout-fabric-live-canary.test.mjs scripts/checkout-fabric-release-triage.test.mjs
+      - name: Verify owner-host Stripe GET-only readback with synthetic provider and key file
+        run: node --test tests/evercraft-hosted-stripe-readback.test.mjs
+      - name: Verify exact Evercraft hosted-link settlement and reversal gates (synthetic only)
+        run: node --test tests/hosted-link-settlement-bridge.test.mjs
+      - name: Prove Systemia Forge discovery-only merchant cannot promote FindMyPart prices
+        run: node --test tests/kaidance-offer-checkout.test.mjs
       - name: Test held payment fallback on actual local runtime
         run: node --test tests/fabric-precheckout-hold.test.mjs tests/fabric-offer-pages.test.mjs
       - name: Check real production release and customer offer forms
