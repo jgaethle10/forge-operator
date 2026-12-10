@@ -213,6 +213,54 @@ PII, no automatic fulfillment, and the original seven-link behavior.
 signed provider permissions, canonical orders and verified delivery are
 still unproven and must be reviewed before runtime admission.
 
+## Owner-host direct provider readback (manually invoked, no deployment)
+
+A new **manual, GET-only** wrapper
+`systemia/payments/evercraft-hosted-stripe-readback.mjs`
+reuses the existing `kaidance-stripe-readonly.mjs` private-file
+credential check and Stripe GET transport, then supplies the exact
+Evercraft LLC account and two pinned hosted offers to the existing
+settlement-verification bridge. **It creates no new service, scheduler,
+checkout, payment, canonical order or receipt journal.**
+
+When an **already owner-approved** Evercraft LLC restricted live
+**read-only** Stripe key file exists on NextGen, outside every Git checkout
+with mode 0600, the operator may run from a verified source checkout:
+
+```bash
+node systemia/payments/evercraft-hosted-stripe-readback.mjs \
+  --key-file /ABS/PRIVATE/ALREADY_APPROVED/STRIPE_READ_ONLY_KEY_FILE
+```
+
+The key file path above is a placeholder, not an instruction to invent a
+credential or paste it into chat. The tool prints **only aggregate counts**
+for the two specific links. It verifies merchant identity, exhaustive
+bounded provider pagination, complete paid status, exact SKU/price/quantity,
+captured payment intent and charge, refunded or disputed status. If the
+wrong account, key, link, pagination or API scope is supplied, **HOLD**
+rather than using another merchant or treating missing data as zero sales.
+
+If the existing private key/permission is not provisioned, do not borrow
+the ChatGPT Stripe connector token for the owned node and do not attempt
+a generic account grant. The connected Stripe provider was read separately
+by the operator during this session; this source-only wrapper has **not**
+been executed on NextGen with live credentials.
+
+`paid_pending_review_count` is a *verified provider payment*
+candidate only; the result still has
+`fulfillment_authorized:false`, no delivery receipt,
+and no canonical Evercraft Payments revenue attribution. A passing
+synthetic CI result is not a real payment. Even provider-paid
+receipts require case-specific scope, capacity and human-controlled
+fulfillment, plus canonical order reconciliation.
+
+The source tests run without contacting Stripe:
+
+```bash
+node --test tests/hosted-link-settlement-bridge.test.mjs \
+  tests/evercraft-hosted-stripe-readback.test.mjs
+```
+
 ## Real release dependency gates
 
 1. **FindMyPart P0 first:** compare the actual external five-door GET
