@@ -56,3 +56,5 @@ jobs:
         run: node --test systemia/organism/goal-skipped-dependencies.test.mjs
       - name: Preserve heartbeat monotonicity when durable adapters finish
         run: node --test systemia/organism/goal-durable-clock.test.mjs
+      - name: Reconcile private continuation inventory without granting execution
+        run: node --test systemia/organism/goal-continuation-inventory.test.mjs
