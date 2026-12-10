@@ -65,8 +65,8 @@ test('owner-host GET adapter maps exactly two Evercraft hosted links, not arbitr
  const {keyFile}=privateSyntheticKey(t);
  const mock=sampleProvider();
  const provider=createEvercraftHostedStripeReadAdapter({keyFile,fetchFn:mock.fetchFn});
- await assert.rejects(
-   provider.listCheckoutSessions({paymentLinkId:'plink_UNAPPROVED_FAKE',limit:100}),
+ assert.throws(
+   ()=>provider.listCheckoutSessions({paymentLinkId:'plink_UNAPPROVED_FAKE',limit:100}),
    /payment_link_not_approved_evercraft_hosted_registry/
  );
  assert.deepEqual(mock.calls,[]);
@@ -139,7 +139,7 @@ test('private live key required, invalid page budget and symlink are refused bef
  const link=path.join(dir,'symlink.key');fs.symlinkSync(keyFile,link);
  assert.throws(()=>createEvercraftHostedStripeReadAdapter({keyFile:link,fetchFn:mock.fetchFn}),
    /private_stripe_key_symlinked_path/);
- fs.writeFileSync(keyFile,'sk_live_SYNTHETIC_PRIVILEGED_KEY\n',{mode:0o600});
+ fs.writeFileSync(keyFile,'sk_live_SYNTHETICPRIVILEGEDKEY\n',{mode:0o600});
  assert.throws(()=>createEvercraftHostedStripeReadAdapter({keyFile,fetchFn:mock.fetchFn}),
    /private_restricted_live_stripe_read_key_required/);
  assert.deepEqual(mock.calls,[]);
