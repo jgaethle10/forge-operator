@@ -36,11 +36,12 @@ export function reconcileResearchExport(value,now=new Date(),readGoal=null){
   if(!Number.isFinite(clock)||!Number.isFinite(age)||age<0||age>900000)
     return hold('stale_or_missing_export');
   if(value.schema!=='evercraft.systemia.rd-continuity-export.v1'||
-    value.scope!=='all_rd' || value.coverage_complete!==true ||
+    value.scope!=='all_rd' || typeof value.coverage_complete!=='boolean' ||
     !Array.isArray(value.missions)||value.missions.length>2000||
     !Array.isArray(value.priority_mission_ids)||!value.priority_mission_ids.length||
     value.priority_mission_ids.length>200||!value.priority_mission_ids.every(str))
     return hold('invalid_or_partial_export');
+  const partial=value.coverage_complete===false;
   const ids=new Set(), priority=new Set(value.priority_mission_ids), rows=[], intake=[];
   if(priority.size!==value.priority_mission_ids.length)return hold('duplicate_priority');
   for(const m of value.missions){
@@ -91,13 +92,15 @@ export function reconcileResearchExport(value,now=new Date(),readGoal=null){
     rows.push({...row,goal_readback:goalReadback,priority:priority.has(m.mission_id)});
   }
   intake.sort((a,b)=>Number(b.priority)-Number(a.priority)||a.mission_ref.localeCompare(b.mission_ref));
-  if(!rows.length)return {...hold('no_admitted_rows_unverified'),
+  if(!rows.length)return {...hold(partial?'partial_coverage_review_required':'no_admitted_rows_unverified'),
+    reported_coverage_complete:!partial,
     counts:{reported_rows:value.missions.length,reported_admitted:0,reported_not_admitted:intake.length},
     intake_review:intake};
   const priorityMissing=[...priority].filter(id=>!value.missions.some(m=>m.mission_id===id&&m.admission_state==='admitted')).length;
   rows.sort((a,b)=>Number(b.priority)-Number(a.priority)||a.mission_ref.localeCompare(b.mission_ref));
   const attention=rows.filter(r=>r.problems.length).length;
-  return {...base,status:attention||priorityMissing||intake.length?'review_required':'reported_receipts_reconciled',
+  return {...base,status:partial?'partial_coverage_review_required':attention||priorityMissing||intake.length?'review_required':'reported_receipts_reconciled',
+    reported_coverage_complete:!partial,
     coverage_verified:false,source_authority:'owner_export_reported_not_independently_verified',
     observed_at:new Date(now).toISOString(),exported_at:value.exported_at,
     counts:{reported_rows:value.missions.length,reported_admitted:rows.length,
@@ -159,6 +162,6 @@ export function runPrivateResearchContinuity({enabled=false,root,outDir,now=new 
       fs.renameSync(temp,file);}
     finally{if(fs.existsSync(temp))fs.unlinkSync(temp);}
     // No counts, identifiers, receipt refs, reasons or file paths escape private state.
-    return {status:result.missions?'private_reconciled':'held'};
+    return {status:result.missions&&result.reported_coverage_complete===true?'private_reconciled':'held'};
   }catch{return {status:'held'}}
 }
