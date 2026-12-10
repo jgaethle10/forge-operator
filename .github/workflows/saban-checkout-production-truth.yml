@@ -7,6 +7,8 @@ on:
       - "scripts/checkout-fabric-release-triage.mjs"
       - "scripts/checkout-fabric-release-triage.test.mjs"
       - "tests/kaidance-offer-checkout.test.mjs"
+      - "systemia/payments/hosted-link-settlement-bridge.mjs"
+      - "tests/hosted-link-settlement-bridge.test.mjs"
       - ".github/workflows/saban-checkout-production-truth.yml"
       - "systemia/mcp/fabric-public-site.mjs"
       - "systemia/mcp/fabric-local-runtime.mjs"
@@ -22,6 +24,8 @@ on:
       - "scripts/checkout-fabric-release-triage.mjs"
       - "scripts/checkout-fabric-release-triage.test.mjs"
       - "tests/kaidance-offer-checkout.test.mjs"
+      - "systemia/payments/hosted-link-settlement-bridge.mjs"
+      - "tests/hosted-link-settlement-bridge.test.mjs"
       - ".github/workflows/saban-checkout-production-truth.yml"
       - "systemia/mcp/fabric-public-site.mjs"
       - "systemia/mcp/fabric-local-runtime.mjs"
@@ -41,6 +45,8 @@ jobs:
           node-version: 22
       - name: Test regression guard with positive and negative fixtures
         run: node --test scripts/checkout-fabric-live-canary.test.mjs scripts/checkout-fabric-release-triage.test.mjs
+      - name: Verify exact Evercraft hosted-link settlement and reversal gates (synthetic only)
+        run: node --test tests/hosted-link-settlement-bridge.test.mjs
       - name: Prove Systemia Forge discovery-only merchant cannot promote FindMyPart prices
         run: node --test tests/kaidance-offer-checkout.test.mjs
       - name: Test held payment fallback on actual local runtime
