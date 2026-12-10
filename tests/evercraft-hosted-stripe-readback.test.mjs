@@ -128,7 +128,7 @@ test('provider merchant mismatch blocks further provider traffic and never fabri
 test('private live key required, invalid page budget and symlink are refused before network',async(t)=>{
  const {dir,keyFile}=privateSyntheticKey(t);
  const mock=sampleProvider();
- assert.rejects(
+ await assert.rejects(
    runEvercraftHostedProviderReadback({keyFile,maxPagesPerLink:0,fetchFn:mock.fetchFn}),
    /private_readback_page_budget_invalid/
  );
