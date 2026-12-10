@@ -8,6 +8,7 @@
  * publication, cron, new supervisor child or customer-data stdout.
  * A paid fixture or Stripe return URL alone never unlocks delivery.
  */
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {privateKeyFile,stripeGet} from './kaidance-stripe-readonly.mjs';
@@ -29,7 +30,19 @@ export function createEvercraftHostedStripeReadAdapter({
   const links=new Set(pinned.offers.map(x=>x.payment_link_id));
   // Reuse the existing private key-file preflight: no credentials in source,
   // 0600 local file outside Git checkout, live restricted/read key.
+  if(typeof keyFile!=='string'||!path.isAbsolute(keyFile))
+    throw Error('private_stripe_key_absolute_path_required');
+  // Reject symlinks anywhere in the credential path rather than trusting only
+  // the leaf: a shared directory alias must not become a secret-data route.
+  let cursor=path.parse(keyFile).root;
+  for(const part of path.resolve(keyFile).slice(cursor.length).split(path.sep).filter(Boolean)){
+    cursor=path.join(cursor,part);
+    if(fs.lstatSync(cursor).isSymbolicLink())
+      throw Error('private_stripe_key_symlinked_path');
+  }
   const key=privateKeyFile(keyFile,repoRoot);
+  if(!key.startsWith('rk_live_'))
+    throw Error('private_restricted_live_stripe_read_key_required');
   const get=(endpoint)=>stripeGet(endpoint,key,fetchFn);
   return Object.freeze({
     getAccount:()=>get('/v1/account'),
