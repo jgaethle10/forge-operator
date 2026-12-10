@@ -138,6 +138,9 @@ test('private live key required, invalid page budget and symlink are refused bef
  fs.chmodSync(keyFile,0o600);
  const link=path.join(dir,'symlink.key');fs.symlinkSync(keyFile,link);
  assert.throws(()=>createEvercraftHostedStripeReadAdapter({keyFile:link,fetchFn:mock.fetchFn}),
-   /stripe_key_file_not_private/);
+   /private_stripe_key_symlinked_path/);
+ fs.writeFileSync(keyFile,'sk_live_SYNTHETIC_PRIVILEGED_KEY\n',{mode:0o600});
+ assert.throws(()=>createEvercraftHostedStripeReadAdapter({keyFile,fetchFn:mock.fetchFn}),
+   /private_restricted_live_stripe_read_key_required/);
  assert.deepEqual(mock.calls,[]);
 });
