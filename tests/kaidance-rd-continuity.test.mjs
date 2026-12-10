@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {residentChildEnv} from '../systemia/core/resident-supervisor.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -206,4 +207,19 @@ test('explicit private authority root works beside a shared workspace without ch
  fs.chmodSync(authorityRoot,0o750);
  assert.deepEqual(runPrivateResearchContinuity({...opts,authorityRoot}),{status:'held'});
  assert.deepEqual(runPrivateResearchContinuity({...opts,authorityRoot,enabled:false}),{status:'not_configured'});
+});
+
+test('only the admitted company child receives explicit local private research binding',()=>{
+ const flag='SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED',rootKey='SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT';
+ const inherited={[flag]:'true',[rootKey]:'/untrusted/inherited',KEEP:'yes'};
+ const owned={enabled:true,authorityRoot:'/owner/private-state'};
+ const company='kaidance-company-heartbeat';
+ const clean={KEEP:'yes'};
+ assert.deepEqual(residentChildEnv(inherited,company,owned),{...clean,[flag]:'true',[rootKey]:owned.authorityRoot});
+ for(const key of ['portfolio-sentinel','mission-publisher','unknown'])
+   assert.deepEqual(residentChildEnv(inherited,key,owned),clean);
+ for(const config of [null,{...owned,enabled:false},{...owned,enabled:'true'},{...owned,authorityRoot:''},{...owned,authorityRoot:'relative'},{...owned,authorityRoot:'/'},{...owned,authorityRoot:'/owner/../other'}])
+   assert.deepEqual(residentChildEnv(inherited,company,config),clean);
+ assert.deepEqual(residentChildEnv({...inherited,GITHUB_ACTIONS:'true'},company,owned),{...clean,GITHUB_ACTIONS:'true'});
+ assert.equal(inherited[rootKey],'/untrusted/inherited');
 });
