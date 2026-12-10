@@ -19,7 +19,8 @@ test('reported data is not independently verified and raw mission data stays out
 });
 test('missing, partial, stale and duplicate inputs never appear healthy',()=>{
  assert.equal(reconcileResearchExport(null,now).missions,null);
- assert.equal(reconcileResearchExport({...v,coverage_complete:false},now).missions,null);
+ assert.equal(reconcileResearchExport({...v,coverage_complete:false},now).status,'partial_coverage_review_required');
+ assert.equal(reconcileResearchExport({...v,coverage_complete:'false'},now).missions,null);
  assert.equal(reconcileResearchExport({...v,exported_at:'2026-11-24T12:00:00Z'},now).missions,null);
  assert.equal(reconcileResearchExport({...v,missions:[m,m]},now).missions,null);
  assert.equal(reconcileResearchExport({...v,missions:[]},now).missions,null);
@@ -149,4 +150,32 @@ test('unadmitted candidates remain visible without goal access or admission',()=
  assert.equal(all.intake_review[0].priority,true);
  assert.equal(reads,1);
  assert.equal(reconcileResearchExport({...v,missions:[bound,...candidates,candidates[0]]},now).status,'invalid_or_duplicate_mission');
+});
+
+test('partial inventories retain bounded diagnostics but never clear coverage hold',t=>{
+ const partial={...v,coverage_complete:false,missions:[bound,{mission_id:'SECRET_PARTIAL_CANDIDATE',admission_state:'discovered'}]};
+ const r=reconcileResearchExport(partial,now,()=>goal);
+ assert.equal(r.status,'partial_coverage_review_required');
+ assert.equal(r.reported_coverage_complete,false);
+ assert.equal(r.coverage_verified,false);
+ assert.equal(r.counts.reported_admitted,1);
+ assert.equal(r.counts.reported_not_admitted,1);
+ assert.equal(r.counts.goal_checkpoints_matched,1);
+ assert.equal(r.execution_authorized,false);
+ assert.equal(r.verified_research_artifacts,0);
+ assert.doesNotMatch(JSON.stringify(r),/SECRET_|PRIVATE_FIXTURE/);
+ assert.equal(reconcileResearchExport({...partial,missions:[]},now).status,'partial_coverage_review_required');
+ assert.equal(reconcileResearchExport({...partial,missions:[bound,bound]},now).status,'invalid_or_duplicate_mission');
+ assert.equal(reconcileResearchExport({...partial,exported_at:'2026-11-24T12:00:00Z'},now).missions,null);
+ const temp=fs.mkdtempSync(path.join(os.tmpdir(),'rd-partial-fixture-'));
+ t.after(()=>fs.rmSync(temp,{recursive:true,force:true}));
+ const root=path.join(temp,'repo'),state=path.join(temp,'state'),outDir=path.join(state,'company'),dir=path.join(state,'kaidance-rd-continuity');
+ fs.mkdirSync(root);fs.mkdirSync(state,{mode:0o700});fs.mkdirSync(dir,{mode:0o700});
+ fs.writeFileSync(path.join(dir,'mission-export.json'),JSON.stringify(partial),{mode:0o600});
+ assert.deepEqual(runPrivateResearchContinuity({enabled:true,root,outDir,now}),{status:'held'});
+ const report=JSON.parse(fs.readFileSync(path.join(dir,'latest.json'),'utf8'));
+ assert.equal(report.status,'partial_coverage_review_required');
+ assert.equal(report.missions.length,1);
+ assert.equal(report.intake_review.length,1);
+ assert.equal(fs.statSync(path.join(dir,'latest.json')).mode&0o777,0o600);
 });
