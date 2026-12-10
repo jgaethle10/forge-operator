@@ -127,10 +127,29 @@ function readBounded(p){
     return JSON.parse(b.subarray(0,n).toString('utf8'));
   }finally{fs.closeSync(fd);}
 }
-export function runPrivateResearchContinuity({enabled=false,root,outDir,now=new Date()}={}){
+const within=(child,parent)=>child===parent||child.startsWith(parent+path.sep);
+export function runPrivateResearchContinuity({enabled=false,root,outDir,authorityRoot='',now=new Date()}={}){
   if(!enabled)return {status:'not_configured'};
   try{
-    const repo=fs.realpathSync(root), parent=fs.realpathSync(path.dirname(path.resolve(outDir)));
+    const repo=fs.realpathSync(root);
+    let parent;
+    if(authorityRoot!==''){
+      // The owner configures an existing private authority root, never an
+      // export-controlled path. No automatic directory creation or chmod.
+      if(typeof authorityRoot!=='string'||!path.isAbsolute(authorityRoot)||
+         path.resolve(authorityRoot)!==authorityRoot||authorityRoot===path.parse(authorityRoot).root)
+        return {status:'held'};
+      privateStat(authorityRoot,true);
+      if(fs.realpathSync(authorityRoot)!==authorityRoot)return {status:'held'};
+      const shared=fs.realpathSync(path.dirname(path.resolve(outDir)));
+      if(within(authorityRoot,repo)||within(repo,authorityRoot)||
+         within(authorityRoot,shared)||within(shared,authorityRoot))
+        return {status:'held'};
+      parent=authorityRoot;
+    }else{
+      // Legacy owner-private sibling layout remains supported.
+      parent=fs.realpathSync(path.dirname(path.resolve(outDir)));
+    }
     const dir=path.join(parent,'kaidance-rd-continuity');
     if(dir===path.resolve(outDir)||dir===repo||dir.startsWith(repo+path.sep))
       return {status:'held'};
