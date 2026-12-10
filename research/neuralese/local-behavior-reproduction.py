@@ -30,10 +30,12 @@ def call(path, payload=None):
         raise RuntimeError("oversized response")
     return json.loads(raw)
 
-def payload(model, prompt, condition):
+def payload(model, prompt, condition, limit=128):
+    if type(limit) is not int or limit not in (128, 512):
+        raise ValueError("limit must be 128 or 512")
     if condition not in CONDITIONS:
         raise ValueError("invalid condition")
-    options = {"temperature": 0, "seed": 19, "num_predict": 128}
+    options = {"temperature": 0, "seed": 19, "num_predict": limit}
     if condition == CONDITIONS[2]:
         options["stop"] = ["Human:", "User:", "Assistant:"]
     return {"model": model, "prompt": prompt, "raw": condition == CONDITIONS[1],
@@ -48,7 +50,9 @@ def summarize(text):
     return {"characters": len(text), "literal_role_marker_counts": markers,
             "replacement_characters": text.count("\ufffd")}
 
-def run(model, out):
+def run(model, out, limit=128):
+    if type(limit) is not int or limit not in (128, 512):
+        raise ValueError("limit must be 128 or 512")
     if out.exists():
         raise FileExistsError(out)
     catalog = call("/api/tags")
@@ -60,7 +64,7 @@ def run(model, out):
     rows = []
     for prompt in PROMPTS:
         for condition in CONDITIONS:
-            req = payload(model, prompt, condition)
+            req = payload(model, prompt, condition, limit)
             started = time.monotonic()
             res = call("/api/generate", req)
             if res.get("model") != model or res.get("done") is not True or not isinstance(res.get("response"), str):
@@ -73,14 +77,14 @@ def run(model, out):
     if len(after) != 1 or after[0].get("digest") != model_digest:
         raise RuntimeError("model changed during run")
     receipt = {"schema": "evercraft.local-behavior-reproduction.v1", "source": "local-model-output",
-        "model": model, "model_digest": model_digest,
+        "model": model, "model_digest": model_digest, "generation_limit": limit,
         "template": metadata.get("template"), "parameters": metadata.get("parameters"),
         "metadata_sha256": digest(metadata), "runs": rows,
         "limits": ["No internal vectors or emitted token IDs available through this adapter.",
                    "Literal role markers are not proof of inter-agent communication.",
                    "Different prompt modes are not identical model input.",
                    "Model digest is daemon-reported, not independent attestation.",
-                   "128-token limit may censor later transitions; not an exact DINO replication.",
+                   "Generation limit may censor later transitions; not an exact DINO replication.",
                    "Greedy-like temperature zero does not guarantee determinism."]}
     fd, tmp = tempfile.mkstemp(prefix=".behavior-", dir=out.parent)
     try:
@@ -100,6 +104,11 @@ class Tests(unittest.TestCase):
         self.assertTrue(payload("m", "p", CONDITIONS[1])["raw"])
         self.assertNotIn("stop", payload("m", "p", CONDITIONS[0])["options"])
         self.assertIn("Human:", payload("m", "p", CONDITIONS[2])["options"]["stop"])
+    def test_limit(self):
+        self.assertEqual(payload("m", "p", CONDITIONS[0], 512)["options"]["num_predict"], 512)
+        self.assertEqual(payload("m", "p", CONDITIONS[0])["options"]["num_predict"], 128)
+        with self.assertRaises(ValueError):
+            payload("m", "p", CONDITIONS[0], 1024)
     def test_markers(self):
         self.assertEqual(summarize("12 Human: USER:")["literal_role_marker_counts"], {"Human:": 1, "User:": 1, "Assistant:": 0})
     def test_digest(self):
@@ -122,11 +131,12 @@ if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--self-test", action="store_true")
     p.add_argument("--model")
+    p.add_argument("--limit", type=int, choices=(128, 512), default=128)
     p.add_argument("--out", type=pathlib.Path)
     a = p.parse_args()
     if a.self_test:
         unittest.main(argv=["self-test"])
     elif a.model and a.out:
-        run(a.model, a.out)
+        run(a.model, a.out, a.limit)
     else:
         p.error("choose --self-test or explicitly provide --model and --out")
