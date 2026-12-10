@@ -8,6 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+const EVERCRAFT_HOSTED_SOURCE_PINS=fileURLToPath(new URL('../../registry/kaidance-payment-offer-bindings.v1.json',import.meta.url));
 
 const id=(v,prefix)=>typeof v==='string'&&v.startsWith(prefix)&&/^[A-Za-z0-9_]+$/.test(v);
 const ref=(v)=>typeof v==='string'?v:(v&&typeof v==='object'?v.id:null);
@@ -37,7 +39,7 @@ export function readHostedOfferRegistry(file='public/mesh/checkout-ready/verifie
  * The registry authorizes a narrow, read-only provider match, not marketing,
  * checkout creation, fulfillment, deployment, or a customer charge.
  */
-export function readEvercraftHostedOfferRegistry(file='registry/kaidance-payment-offer-bindings.v1.json'){
+export function readEvercraftHostedOfferRegistry(file=EVERCRAFT_HOSTED_SOURCE_PINS){
   const doc=JSON.parse(fs.readFileSync(file,'utf8'));
   const merchant=doc?.merchant_accounts?.['evercraft-llc'];
   if(doc?.schema!=='evercraft.payments.heartbeat-offer-bindings.v1'||
