@@ -8,6 +8,7 @@ import math
 import os
 from pathlib import Path
 import shutil
+import sys
 from collect_fda import encoded, sha, write_once
 from build_orchard_atlas import LAYER, FIELDS, capture, rings
 from build_visual_lab import load as load_lab, render as render_lab
@@ -68,7 +69,7 @@ def context(root,grab):
         places.append({"name":a["BASENAME"],"geoid":a["GEOID"],"lon":x,"lat":y})
     return {"county":{"name":f["properties"]["NAME"],"geoid":"53077","polygons":boundary},"places":places}
 
-def acquire(root):
+def acquire(root, crop=None):
     root.mkdir(parents=True,exist_ok=True,mode=0o700)
     require(shutil.disk_usage(root).free>500*1024*1024,"insufficient disk for bounded capture")
     refs=[]
@@ -84,23 +85,62 @@ def acquire(root):
     require(m.get("geometryType")=="esriGeometryPolygon" and m.get("objectIdField")=="OBJECTID" and set(FIELDS.split(",")).issubset({f["name"] for f in m["fields"]}),"layer schema changed")
     require("Washington State Dept of Agriculture" in m.get("copyrightText",""),"source attribution changed")
     q=LAYER+"/query"
-    c=grab("county_count",q,{"f":"json","where":WHERE,"returnCountOnly":"true"})["count"]
-    require(type(c) is int and 0<c<=MAX_ROWS,"county count outside capture bound")
-    params={"f":"json","where":WHERE,"returnIdsOnly":"true"}
+    county_count=grab("county_count",q,{"f":"json","where":WHERE,"returnCountOnly":"true"}).get("count")
+    print("COUNTY_SOURCE_COUNT="+repr(county_count),file=sys.stderr,flush=True)
+    require(type(county_count) is int and county_count>0,"county count invalid or zero; raw response preserved")
+    inventory=None
+    inventory_status="not_verified"
+    try:
+        inv=grab("county_crop_inventory",q,{"f":"json","where":WHERE,"returnGeometry":"false",
+            "groupByFieldsForStatistics":"CropType","outStatistics":json.dumps([{"statisticType":"count","onStatisticField":"OBJECTID","outStatisticFieldName":"record_count"}])})
+        candidate=[{"crop":f["attributes"]["CropType"],"records":f["attributes"]["record_count"]} for f in inv["features"]]
+        require(not inv.get("exceededTransferLimit") and all(type(v["records"]) is int and v["records"]>0 for v in candidate),"inventory not complete")
+        require(len({v["crop"] for v in candidate})==len(candidate) and sum(v["records"] for v in candidate)==county_count,"inventory count mismatch")
+        inventory=candidate
+        inventory_status="source_grouped_counts_reconciled"
+    except Exception as e:
+        inventory_status="held_"+type(e).__name__
+        print("CROP_INVENTORY="+inventory_status,file=sys.stderr,flush=True)
+    if crop is None and county_count>MAX_ROWS:
+        crop="Apple"
+    if crop is not None:
+        require(isinstance(crop,str) and 0<len(crop)<=100 and all(ord(x)>=32 for x in crop),"invalid crop filter")
+        where=WHERE+" AND UPPER(CropType) = '"+crop.upper().replace("'","''")+"'"
+        if crop.casefold()=="apple":
+            where=WHERE+" AND UPPER(CropType) IN ('APPLE','APPLES')"
+        c=grab("scoped_count",q,{"f":"json","where":where,"returnCountOnly":"true"}).get("count")
+    else:
+        where=WHERE
+        c=county_count
+    print("GEOMETRY_SCOPE="+str(crop or "all")+" SOURCE_COUNT="+repr(c),file=sys.stderr,flush=True)
+    require(type(c) is int and 0<c<=MAX_ROWS,"selected geometry scope outside capture bound; choose a narrower --crop")
+    params={"f":"json","where":where,"returnIdsOnly":"true"}
     expected=ids(grab("county_ids",q,params),c)
     features=[]
     for i in range(0,c,BATCH):
         batch=expected[i:i+BATCH]
-        doc=grab("page_"+str(i//BATCH),q,{"f":"geojson","where":WHERE,"objectIds":",".join(map(str,batch)),"outFields":FIELDS,"returnGeometry":"true","outSR":4326})
+        doc=grab("page_"+str(i//BATCH),q,{"f":"geojson","where":where,"objectIds":",".join(map(str,batch)),"outFields":FIELDS,"returnGeometry":"true","outSR":4326})
         features.extend(normalize(doc,batch))
     require([f["object_id"] for f in features]==expected,"full ID coverage mismatch")
-    c2=grab("county_count_recheck",q,{"f":"json","where":WHERE,"returnCountOnly":"true"})["count"]
+    c2=grab("scoped_count_recheck",q,{"f":"json","where":where,"returnCountOnly":"true"})["count"]
     require(ids(grab("county_ids_recheck",q,params),c2)==expected,"source IDs changed during capture")
-    ctx=context(root,grab)
+    if crop is not None:
+        require(all(str(f["crop"]).casefold() in (("apple","apples") if crop.casefold()=="apple" else (crop.casefold(),)) for f in features),"crop scope mismatch")
+    county_again=grab("county_total_recheck",q,{"f":"json","where":WHERE,"returnCountOnly":"true"}).get("count")
+    require(county_again==county_count,"county total changed during capture")
+    try:
+        ctx=context(root,grab)
+        context_status="captured"
+    except Exception as e:
+        ctx={"county":{"name":"Yakima County","geoid":"53077","polygons":[]},"places":[]}
+        context_status="held_"+type(e).__name__
+        print("CENSUS_CONTEXT="+context_status,file=sys.stderr,flush=True)
     return {"schema":"evercraft.food-transparency.county-atlas.v1","mission":"FOOD-TRANSPARENCY-001",
         "source_attribution":m["copyrightText"],"layer":LAYER,"layer_name":m["name"],"retrieved_at_utc":dt.datetime.now(dt.timezone.utc).isoformat(),
-        "matching_features":c,"captured_features":len(features),"features":features,"context":ctx,"sources":refs,
-        "coverage":"All IDs returned by this scoped source query; ID/count checked before and after; not a frozen source version or true inventory of all land.",
+        "matching_features":c,"captured_features":len(features),"county_source_count":county_count,"geometry_crop_scope":crop,
+        "county_crop_inventory":inventory,"inventory_status":inventory_status,"context_status":context_status,
+        "features":features,"context":ctx,"sources":refs,
+        "coverage":"All IDs returned by the selected geometry scope; county total separately counted. Grouped crop counts, when available, are inventory counts only. ID/count checked before and after; not a frozen source version or true inventory of all land.",
         "limitations":["Mixed observation years; not annual statistical census.","Hosted copy custody not independently established.",
           "Display polygons rounded to six decimal degrees; original response retained.",
           "Census geographic context has a separate vintage; no road, river or satellite layer yet.",
@@ -108,7 +148,7 @@ def acquire(root):
         "publication":"held","runtime_dispatched":False}
 
 ATLAS=r"""<section><h2>Agricultural Atlas · Yakima County</h2>
-<p id="atlas-status"></p><p>Land-use classifications, not a list of farms. Mixed survey dates. Census county outline and nearby incorporated places provide geographic context. No satellite, road or river layer yet.</p>
+<p id="atlas-status"></p><p id="atlas-scope" class="note"></p><details><summary>County-wide source crop inventory (counts, not mapped coverage)</summary><pre id="county-inventory"></pre></details><p>Land-use classifications, not a list of farms. Mixed survey dates. Census geographic context is displayed only if successfully captured. No satellite, road or river layer yet.</p>
 <div class="controls"><label>Crop / land use<select id="crop"></select></label><label>Irrigation<select id="irr"></select></label><label>Survey year<select id="survey"></select></label><button id="atlas-fit">Fit visible</button><button id="atlas-home">County overview</button><button id="atlas-plus">+</button><button id="atlas-minus">−</button><button id="atlas-export">Export filtered evidence</button></div>
 <div class="grid" id="atlas-stats"></div>
 <svg id="atlas-map" viewBox="0 0 1000 620" style="width:100%;height:auto;background:#0c1823;border-radius:10px;touch-action:none;cursor:grab" aria-label="Census county outline, nearby places and source-reported agricultural polygons"><g id="atlas-context"></g><g id="atlas-fields"></g><g id="atlas-labels"></g></svg>
@@ -125,11 +165,13 @@ const rows=A.features,colors=["#80d4a4","#d6b66e","#76b8df","#cfa5df","#e5a58a",
 function opt(id,vals,all){const s=el(id),o=document.createElement("option");o.value="";o.textContent=all;s.append(o);for(const v of vals){const o=document.createElement("option");o.value=v;o.textContent=v;s.append(o)}}
 opt("crop",cropNames,"All land-use types");opt("irr",[...new Set(rows.map(f=>label(f.irrigation)))].sort(),"All irrigation");opt("survey",[...new Set(rows.map(yr))].sort(),"All years");
 if(cropNames.includes("Apple"))el("crop").value="Apple";
+el("atlas-scope").textContent="County source total: "+fmt(A.county_source_count)+" · Geometry scope: "+(A.geometry_crop_scope||"all land-use types")+" · Census context: "+A.context_status;
+el("county-inventory").textContent=A.county_crop_inventory?A.county_crop_inventory.slice().sort((a,b)=>b.records-a.records).map(v=>label(v.crop)+": "+fmt(v.records)).join("\n"):"Grouped inventory unavailable: "+A.inventory_status;
 const bounds=fs=>{let a=Infinity,b=Infinity,c=-Infinity,d=-Infinity;for(const f of fs)for(const p of f.polygons)for(const r of p)for(const [x,y] of r){a=Math.min(a,x);b=Math.min(b,y);c=Math.max(c,x);d=Math.max(d,y)}return [a,b,c,d]};
 const [a,b,c,d]=bounds([A.context.county,...rows]),cos=Math.cos((b+d)*Math.PI/360),s=Math.min(900/Math.max((c-a)*cos,1e-8),520/Math.max(d-b,1e-8)),X=x=>500+(x-(a+c)/2)*cos*s,Y=y=>310-(y-(b+d)/2)*s;
 function n(tag,attrs){const e=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);return e}
 function path(f){return f.polygons.map(p=>p.map(r=>r.map(([x,y],i)=>(i?"L":"M")+X(x).toFixed(3)+" "+Y(y).toFixed(3)).join(" ")+" Z").join(" ")).join(" ")}
-el("atlas-context").append(n("path",{d:path(A.context.county),fill:"#1a2d38",stroke:"#a1bcc5","stroke-width":"1.2","vector-effect":"non-scaling-stroke","fill-rule":"evenodd"}));
+if(A.context.county.polygons.length)el("atlas-context").append(n("path",{d:path(A.context.county),fill:"#1a2d38",stroke:"#a1bcc5","stroke-width":"1.2","vector-effect":"non-scaling-stroke","fill-rule":"evenodd"}));
 for(const p of A.context.places){const x=X(p.lon),y=Y(p.lat),dot=n("circle",{cx:x,cy:y,r:2.3,fill:"#f1c780"}),t=n("text",{x:x+5,y:y-5,fill:"#e8d6a9","font-size":"10","pointer-events":"none"});t.textContent=p.name;el("atlas-labels").append(dot,t)}
 let box=[0,0,1000,620];const set=v=>{box=v;svg.setAttribute("viewBox",v.join(" "))};
 function filtered(){return rows.filter(f=>(!el("crop").value||label(f.crop)===el("crop").value)&&(!el("irr").value||label(f.irrigation)===el("irr").value)&&(!el("survey").value||yr(f)===el("survey").value))}
@@ -151,7 +193,7 @@ el("atlas-export").onclick=()=>{const f=filtered(),blob=new Blob([JSON.stringify
 </script>"""
 
 def render(lab,atlas):
-    lab={**lab,"atlas":atlas,"gaps":[g for g in lab["gaps"] if not g.startswith("Geospatial")]+["County land-use source captured; additional water, road, terrain, facility and independent source custody evidence pending."]}
+    lab={**lab,"atlas":atlas,"gaps":[g for g in lab["gaps"] if not g.startswith("Geospatial")]+["Scoped land-use geometry captured; see map coverage and county inventory. Additional water, road, terrain, facility and independent source custody evidence pending."]}
     html=render_lab(lab).decode()
     require(html.count("<footer>")==1 and html.count("</body></html>")==1,"base template changed")
     return html.replace("<footer>",ATLAS+"<footer>").replace("</body></html>",JS+"</body></html>").encode(),lab
@@ -175,12 +217,13 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--self-test",action="store_true")
     p.add_argument("--root",type=Path,default=ROOT)
+    p.add_argument("--crop",help="Explicit source crop label; defaults to all if within bound, otherwise Apple")
     a=p.parse_args()
     if a.self_test:
         self_test()
         return
     lab=load_lab(a.root)
-    atlas=acquire(a.root/"regional"/"county-atlas")
+    atlas=acquire(a.root/"regional"/"county-atlas",a.crop)
     page,combined=render(lab,atlas)
     h=sha(page);b=encoded(combined);eh=sha(b)
     require(len(page)<100*1024*1024 and len(b)<250*1024*1024,"output exceeds bound")
@@ -188,6 +231,8 @@ def main():
     write_once(out,page);write_once(out.parent/"evidence.json",b)
     print(json.dumps({"status":"local_county_atlas_lab_built","path":str(out),"html_sha256":h,"evidence_sha256":eh,
         "captured_features":atlas["captured_features"],"matching_features":atlas["matching_features"],
+        "county_source_count":atlas["county_source_count"],"geometry_crop_scope":atlas["geometry_crop_scope"],"inventory_status":atlas["inventory_status"],
+        "context_status":atlas["context_status"],"county_crop_inventory":atlas["county_crop_inventory"],
         "crop_label_counts":dict(Counter(str(f["crop"]) for f in atlas["features"])),
         "context_places":len(atlas["context"]["places"]),"source_receipts":len(atlas["sources"]),
         "publication":"held","runtime_dispatched":False},indent=2))
