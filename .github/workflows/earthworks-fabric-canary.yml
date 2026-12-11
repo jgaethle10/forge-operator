@@ -103,13 +103,13 @@ jobs:
           cta_ready=false
           for attempt in $(seq 1 16); do
             page="$(curl --fail --silent --show-error --retry 2 --retry-all-errors --retry-delay 2 --max-time 25 "$FABRIC_ORIGIN/capabilities/earthworks-site-autonomy-study-v1")"
-            printf '%s' "$page" | grep -Fq 'EarthWorks Site Autonomy Study'
-            printf '%s' "$page" | grep -Fq '$5,000'
-            if printf '%s' "$page" | grep -Fq 'Continue to checkout'; then
+            grep -F -- 'EarthWorks Site Autonomy Study' <<< "$page" >/dev/null
+            grep -F -- '$5,000' <<< "$page" >/dev/null
+            if grep -F -- 'Continue to checkout' <<< "$page" >/dev/null; then
               echo "EarthWorks page exposed checkout before site/scope qualification." >&2
               exit 1
             fi
-            if printf '%s' "$page" | grep -Fq 'Discuss one material loop'; then
+            if grep -F -- 'Discuss one material loop' <<< "$page" >/dev/null; then
               cta_ready=true
               echo "EarthWorks scoped inquiry CTA verified on attempt $attempt."
               break
@@ -137,19 +137,19 @@ jobs:
             printf '%s\n' "$static_yard" > /tmp/earthworks-static-yard-candidate.html
 
             canonical_markers=false
-            if printf '%s' "$static_yard" | grep -Fq 'Live Yard 001' \
-              && printf '%s' "$static_yard" | grep -Fq 'data-mode="manual"' \
-              && printf '%s' "$static_yard" | grep -Fq 'data-mode="shadow"' \
-              && printf '%s' "$static_yard" | grep -Fq 'data-mode="autonomy"' \
-              && printf '%s' "$static_yard" | grep -Fq 'Truck Queue' \
-              && printf '%s' "$static_yard" | grep -Fq 'Loader Starvation' \
-              && printf '%s' "$static_yard" | grep -Fq 'Blocked Route' \
-              && printf '%s' "$static_yard" | grep -Fq 'Production Surge' \
-              && printf '%s' "$static_yard" | grep -Fq 'STOP ALL' \
-              && printf '%s' "$static_yard" | grep -Fq 'EARTHWORKS_CANONICAL_CONTROLLER_BEGIN' \
-              && printf '%s' "$static_yard" | grep -Fq 'createFleetController' \
-              && printf '%s' "$static_yard" | grep -Fq 'controller.stopAll' \
-              && ! printf '%s' "$static_yard" | grep -Fiq 'base44.app'; then
+            if grep -F -- 'Live Yard 001' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'data-mode="manual"' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'data-mode="shadow"' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'data-mode="autonomy"' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'Truck Queue' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'Loader Starvation' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'Blocked Route' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'Production Surge' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'STOP ALL' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'EARTHWORKS_CANONICAL_CONTROLLER_BEGIN' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'createFleetController' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'controller.stopAll' <<< "$static_yard" >/dev/null \
+              && ! grep -Fi -- 'base44.app' <<< "$static_yard" >/dev/null; then
               canonical_markers=true
             fi
 
@@ -174,12 +174,12 @@ jobs:
               break
             fi
 
-            if printf '%s' "$static_yard" | grep -Fq 'EarthWorks Autonomy Playground' \
-              && printf '%s' "$static_yard" | grep -Fq 'data-mode="manual"' \
-              && printf '%s' "$static_yard" | grep -Fq 'data-mode="shadow"' \
-              && printf '%s' "$static_yard" | grep -Fq 'data-mode="auto"' \
-              && printf '%s' "$static_yard" | grep -Fq 'STOP ALL' \
-              && ! printf '%s' "$static_yard" | grep -Fiq 'base44.app'; then
+            if grep -F -- 'EarthWorks Autonomy Playground' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'data-mode="manual"' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'data-mode="shadow"' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'data-mode="auto"' <<< "$static_yard" >/dev/null \
+              && grep -F -- 'STOP ALL' <<< "$static_yard" >/dev/null \
+              && ! grep -Fi -- 'base44.app' <<< "$static_yard" >/dev/null; then
               legacy_static_ready=true
               if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
                 static_ready=true
@@ -212,12 +212,12 @@ jobs:
             native_app="$(curl --fail --silent --show-error --max-time 25 "$FABRIC_ORIGIN/earthworks/app.mjs" 2>/dev/null || true)"
             native_controller="$(curl --fail --silent --show-error --max-time 25 "$FABRIC_ORIGIN/earthworks/controller.mjs" 2>/dev/null || true)"
             native_controller_sha="$(printf '%s' "$native_controller" | sha256sum | awk '{print $1}')"
-            if printf '%s' "$live_yard" | grep -Fq 'Live Yard 001' \
-              && printf '%s' "$live_yard" | grep -Fq 'Dispatch truck' \
-              && printf '%s' "$live_yard" | grep -Fq 'Shadow' \
-              && printf '%s' "$live_yard" | grep -Fq 'Autonomy' \
-              && printf '%s' "$live_yard" | grep -Fq 'STOP ALL' \
-              && printf '%s' "$native_app" | grep -Fq 'createFleetController' \
+            if grep -F -- 'Live Yard 001' <<< "$live_yard" >/dev/null \
+              && grep -F -- 'Dispatch truck' <<< "$live_yard" >/dev/null \
+              && grep -F -- 'Shadow' <<< "$live_yard" >/dev/null \
+              && grep -F -- 'Autonomy' <<< "$live_yard" >/dev/null \
+              && grep -F -- 'STOP ALL' <<< "$live_yard" >/dev/null \
+              && grep -F -- 'createFleetController' <<< "$native_app" >/dev/null \
               && [ "$native_controller_sha" = "$expected_controller_sha" ]; then
               native_ready=true
               canonical_native_ready=true

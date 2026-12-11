@@ -1,0 +1,215 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,writeFile,chmod,symlink,readFile,mkdir} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
+import {admitMission} from '../control-plane/control-plane.mjs';
+import {createCapabilityRegistry} from './capability-runtime.mjs';
+import {startGoalWork,recordGoalOutcome} from './goal-runtime.mjs';
+import {reconcileContinuationInventory,runPrivateCompanyInventory,prepareCompanyInventoryBindings,stageCompanyInventoryBindings,prepareScopedContinuationWork} from './goal-continuation-inventory.mjs';
+const now=new Date('2026-12-10T20:00:00Z');
+const sha=b=>createHash('sha256').update(b).digest('hex');
+async function fixture(fn){
+ const dir=await mkdtemp(join(tmpdir(),'continuation-census-'));await chmod(dir,0o700);
+ let calls=0;
+ const registry=createCapabilityRegistry([{capability_key:'probe',work_types:['research','payment'],authority:'read-only',execute:async()=>{calls++;throw Error('must not execute');}}]);
+ const plan=admitMission({request:{mission_key:'alpha',objective:'Census test',tasks:[
+  {work_key:'one',title:'Read source',work_type:'research'},
+  {work_key:'two',title:'Review result',work_type:'research',dependency_keys:['one']},
+  {work_key:'pay',title:'Payment',work_type:'payment'}]},now});
+ const raw=JSON.stringify(plan);
+ await writeFile(join(dir,'admission.json'),raw,{mode:0o600});
+ await writeFile(join(dir,'goal.json'),JSON.stringify(plan.goal),{mode:0o600});
+ const row={mission_key:'alpha',admission_relpath:'admission.json',goal_relpath:'goal.json',admission_sha256:sha(raw)};
+ const opts={authorityRoot:dir,expectedMissionKeys:['alpha','missing'],records:[row,{mission_key:'discovered'}],registry,now};
+ try{await fn({dir,opts,row,plan,calls:()=>calls});}finally{await rm(dir,{recursive:true,force:true});}
+}
+test('reconciles actual Systemia plan and checkpoint without counting discovered or missing as admitted',async()=>{
+ await fixture(async({dir,opts,calls})=>{
+  const original=await readFile(join(dir,'goal.json'),'utf8');
+  const out=await reconcileContinuationInventory(opts);
+  const a=out.rows.find(r=>r.mission_key==='alpha');
+  assert.equal(a.status,'candidate_review_required');
+  assert.deepEqual(a.candidate_work,[{work_key:'one',capability_key:'probe'}]);
+  assert.equal(out.rows.find(r=>r.mission_key==='missing').status,'missing_inventory_binding');
+  assert.equal(out.rows.find(r=>r.mission_key==='discovered').status,'discovered_admission_unverified');
+  assert.equal(out.expected_set_fully_reconciled,false);
+  assert.equal(out.coverage_verified,false);assert.equal(out.execution_authorized,false);assert.equal(calls(),0);
+  assert.equal(await readFile(join(dir,'goal.json'),'utf8'),original);
+ });
+});
+test('completed dependency evidence selects successor, never payment or execution',async()=>{
+ await fixture(async({dir,opts,plan,calls})=>{
+  const active=startGoalWork({state:plan.goal,workKey:'one',now});
+  const done=recordGoalOutcome({state:active,workKey:'one',expectedAttempt:1,result:'complete',receiptRef:'fixture:one',now});
+  await writeFile(join(dir,'goal.json'),JSON.stringify(done));
+  const out=await reconcileContinuationInventory(opts);
+  assert.deepEqual(out.rows.find(r=>r.mission_key==='alpha').candidate_work,[{work_key:'two',capability_key:'probe'}]);
+  assert.equal(calls(),0);
+ });
+});
+test('holds changed admission bytes, plan drift, nonprivate paths and duplicate bindings',async()=>{
+ await fixture(async({dir,opts,row,plan,calls})=>{
+  const check=async o=>assert.equal((await reconcileContinuationInventory(o)).rows.find(r=>r.mission_key==='alpha').status,'source_or_admission_held');
+  await check({...opts,records:[{...row,admission_sha256:'0'.repeat(64)}]});
+  const altered=structuredClone(plan.goal);altered.tasks[0].work_type='payment';
+  await writeFile(join(dir,'goal.json'),JSON.stringify(altered));await check(opts);
+  await writeFile(join(dir,'goal.json'),JSON.stringify(plan.goal));
+  await chmod(join(dir,'goal.json'),0o644);await check(opts);
+  await chmod(join(dir,'goal.json'),0o600);
+  await symlink(join(dir,'goal.json'),join(dir,'alias.json'));
+  await check({...opts,records:[{...row,goal_relpath:'alias.json'}]});
+  await assert.rejects(()=>reconcileContinuationInventory({...opts,records:[row,{...row,mission_key:'other'}]}),/duplicate/);
+  assert.equal(calls(),0);
+ });
+});
+
+async function exportFixture(fn){
+ await fixture(async({dir,opts,row,calls})=>{
+  const shared=await mkdtemp(join(tmpdir(),'company-shared-'));
+  const privateDir=join(dir,'kaidance-rd-continuity');
+  const latest=join(privateDir,'company-inventory-latest.json');
+  await mkdir(privateDir,{mode:0o700});
+  const expected=JSON.stringify({schema:'evercraft.systemia.expected-mission-set.v1',
+   source_ref:'fixture:separate-roster',observed_at:now.toISOString(),mission_keys:opts.expectedMissionKeys});
+  await writeFile(join(privateDir,'company-expected-missions.json'),expected,{mode:0o600});
+  const binding={schema:'evercraft.systemia.company-inventory-bindings.v1',
+   scope:'all_estate_observation',enabled:true,expected_sha256:sha(expected),records:opts.records};
+  const bindingPath=join(privateDir,'company-inventory-bindings.json');
+  await writeFile(bindingPath,JSON.stringify(binding),{mode:0o600});
+  const config={enabled:true,tick:Math.floor(+now/300000),now,root:process.cwd(),
+   outDir:join(shared,'company'),authorityRoot:dir};
+  try{await fn({config,latest,binding,bindingPath,calls,dir});}
+  finally{await rm(shared,{recursive:true,force:true});}
+ });
+}
+test('private company observer exports actual admission readback with separate roster, no registry or execution',async()=>{
+ await exportFixture(async({config,latest,calls})=>{
+  assert.deepEqual(await runPrivateCompanyInventory(config),{status:'private_observation_written'});
+  const out=JSON.parse(await readFile(latest,'utf8'));
+  assert.equal(out.company_tick,config.tick);
+  assert.equal(out.rows.find(x=>x.mission_key==='alpha').status,'admission_checkpoint_reconciled_registry_unbound');
+  assert.equal(out.rows.find(x=>x.mission_key==='missing').status,'missing_inventory_binding');
+  assert.equal(out.registry_bound,false);assert.equal(out.coverage_verified,false);
+  assert.equal(out.live_capacity_verified,false);assert.equal(out.dispatches,0);assert.equal(calls(),0);
+ });
+});
+test('CI, duplicate ticks, missing opt-in and mismatched roster cannot export a fresh observation',async()=>{
+ await exportFixture(async({config,latest,binding,bindingPath})=>{
+  assert.deepEqual(await runPrivateCompanyInventory({...config,githubActions:true}),{status:'not_configured'});
+  assert.deepEqual(await runPrivateCompanyInventory({...config,duplicate:true}),{status:'duplicate_tick'});
+  await writeFile(bindingPath,JSON.stringify({...binding,enabled:false}));
+  assert.deepEqual(await runPrivateCompanyInventory(config),{status:'held'});
+  await writeFile(bindingPath,JSON.stringify({...binding,expected_sha256:'0'.repeat(64)}));
+  assert.deepEqual(await runPrivateCompanyInventory(config),{status:'held'});
+  await assert.rejects(()=>readFile(latest),{code:'ENOENT'});
+ });
+});
+test('private output does not follow symlinks or accept repository/shared overlap',async()=>{
+ await exportFixture(async({config,latest,dir})=>{
+  const target=join(dir,'goal.json'),original=await readFile(target,'utf8');
+  await symlink(target,latest);
+  assert.deepEqual(await runPrivateCompanyInventory(config),{status:'held'});
+  assert.equal(await readFile(target,'utf8'),original);
+  assert.deepEqual(await runPrivateCompanyInventory({...config,root:dir}),{status:'held'});
+ });
+});
+
+import {preserveOriginalAdmission} from '../control-plane/admission-custody.mjs';
+async function prepareFixture(fn){
+ await exportFixture(async({dir,config,bindingPath,calls})=>{
+  await mkdir(join(dir,'originals'),{mode:0o700});
+  const raw=await readFile(join(dir,'admission.json'));
+  const a=await preserveOriginalAdmission({authorityRoot:dir,relativeDirectory:'originals',
+   repositoryRoot:process.cwd(),originalBytes:raw});
+  const locators={schema:'evercraft.systemia.owner-goal-locators.v1',source_ref:'fixture:owner-locators',
+   records:[{mission_key:'alpha',source_ref:'fixture:goal',goal_relpath:'goal.json',admission_sha256:a.admission_sha256},
+    {mission_key:'discovered',source_ref:'fixture:history'}]};
+  const loc=join(dir,'locators.json');
+  await writeFile(loc,JSON.stringify(locators),{mode:0o600});
+  const options={authorityRoot:dir,repositoryRoot:process.cwd(),originalDirectory:'originals',
+   locatorRelativePath:'locators.json',now};
+  try{await fn({dir,config,bindingPath,loc,locators,options,calls,a});}finally{}
+ });
+}
+test('custody-to-canonical-goal preparation preserves gaps and stages disabled candidate only',async()=>{
+ await prepareFixture(async({dir,bindingPath,options,calls,a})=>{
+  const live=await readFile(bindingPath,'utf8');
+  const out=await prepareCompanyInventoryBindings(options);
+  assert.equal(out.enabled,false);
+  assert.deepEqual(out.records[0],{mission_key:'alpha',goal_relpath:'goal.json',
+   admission_relpath:a.admission_relpath,admission_sha256:a.admission_sha256});
+  assert.equal(out.preparation.rows.find(x=>x.mission_key==='missing').status,'owner_locator_missing');
+  assert.equal(out.preparation.rows.find(x=>x.mission_key==='discovered').status,'original_or_goal_locator_missing');
+  assert.equal(out.preparation.coverage_verified,false);
+  assert.deepEqual(await stageCompanyInventoryBindings(options),{status:'disabled_candidate_staged',
+   expected_count:2,matched_count:1,coverage_verified:false,execution_authorized:false});
+  const file=join(dir,'kaidance-rd-continuity','company-inventory-bindings.candidate.json');
+  const bytes=await readFile(file,'utf8');
+  assert.equal(JSON.parse(bytes).enabled,false);
+  await assert.rejects(()=>stageCompanyInventoryBindings(options),{code:'EEXIST'});
+  assert.equal(await readFile(file,'utf8'),bytes);assert.equal(await readFile(bindingPath,'utf8'),live);
+  assert.equal(calls(),0);
+ });
+});
+test('never invents missing original, selects alternate admission, or promotes incompatible goal',async()=>{
+ await prepareFixture(async({dir,loc,locators,options})=>{
+  const altered=structuredClone(locators);
+  altered.records[0].admission_sha256='0'.repeat(64);
+  await writeFile(loc,JSON.stringify(altered));
+  let out=await prepareCompanyInventoryBindings(options);
+  assert.deepEqual(out.records[0],{mission_key:'alpha'});
+  assert.equal(out.preparation.rows[0].status,'original_or_checkpoint_missing');
+  await writeFile(loc,JSON.stringify(locators));
+  const state=JSON.parse(await readFile(join(dir,'goal.json'),'utf8'));state.tasks[0].work_type='payment';
+  await writeFile(join(dir,'goal.json'),JSON.stringify(state));
+  out=await prepareCompanyInventoryBindings(options);
+  assert.equal(out.preparation.rows[0].status,'source_or_admission_held');
+  assert.deepEqual(out.records[0],{mission_key:'alpha'});
+ });
+});
+test('stale roster, duplicate goal locators and invalid custody scope fail closed',async()=>{
+ await prepareFixture(async({loc,locators,options})=>{
+  await assert.rejects(()=>prepareCompanyInventoryBindings({...options,now:new Date(+now+86400001)}),/stale/);
+  await writeFile(loc,JSON.stringify({...locators,records:[locators.records[0],
+   {...locators.records[0],mission_key:'duplicate'}]}));
+  await assert.rejects(()=>prepareCompanyInventoryBindings(options),/duplicate/);
+  await assert.rejects(()=>prepareCompanyInventoryBindings({...options,originalDirectory:'../escape'}),/invalid/);
+ });
+});
+
+import {runAdmittedGoalContinuation} from './goal-continuation-cycle.mjs';
+import {executePersistedGoalWork} from './goal-durable-dispatch.mjs';
+test('review binds only explicit owner permit and matching real registry entry, never grants a lease',async()=>{
+ await fixture(async({opts,row,plan,calls})=>{
+  const permit={mission_key:'alpha',goal_key:plan.goal.goal_key,admission_sha256:row.admission_sha256,
+   work:[{work_key:'one',capability_key:'probe'},{work_key:'pay',capability_key:'probe'}]};
+  const out=await prepareScopedContinuationWork({...opts,permits:[permit]});
+  assert.equal(out.bindings.length,1);
+  assert.deepEqual(out.bindings[0].work,[{work_key:'one',capability_key:'probe'}]);
+  assert.equal(out.bindings[0].expected_goal_revision,plan.goal.revision);
+  assert.equal(out.capacity_lease_verified,false);assert.equal(out.execution_authorized,false);
+  assert.equal((await prepareScopedContinuationWork({...opts,permits:[{...permit,admission_sha256:'0'.repeat(64)}]})).bindings.length,0);
+  assert.equal((await prepareScopedContinuationWork({...opts,permits:[{...permit,work:[{work_key:'one',capability_key:'wrong'}]}]})).bindings.length,0);
+  assert.equal((await prepareScopedContinuationWork({...opts,expectedMissionKeys:['missing'],permits:[permit]})).bindings.length,0);
+  assert.equal(calls(),0);
+ });
+});
+test('same-revision checkpoint drift is refused by continuation and durable CAS before callback',async()=>{
+ await fixture(async({dir,opts,row,plan,calls})=>{
+  const permit={mission_key:'alpha',goal_key:plan.goal.goal_key,admission_sha256:row.admission_sha256,
+   work:[{work_key:'one',capability_key:'probe'}]};
+  const review=await prepareScopedContinuationWork({...opts,permits:[permit]});
+  const b=review.bindings[0],altered=structuredClone(plan.goal);
+  altered.tasks[0].title='changed objective';
+  await writeFile(join(dir,'goal.json'),JSON.stringify(altered));
+  const result=await runAdmittedGoalContinuation({authorityRoot:dir,bindings:[b],registry:opts.registry,maxDispatches:1,now});
+  assert.equal(result.attempted,0);assert.equal(result.rows[0].status,'reviewed_checkpoint_changed');
+  await assert.rejects(()=>executePersistedGoalWork({filePath:b.filePath,workKey:'one',registry:opts.registry,now,
+   expectedContinuation:{revision:b.expected_goal_revision,state_sha256:b.expected_state_sha256,
+    mission_key:b.mission_key,goal_key:b.goal_key,dedupe_key:plan.goal.tasks[0].dedupe_key,capability_key:'probe'}}),/checkpoint changed/);
+  assert.equal((await prepareScopedContinuationWork({...opts,permits:[permit]})).bindings.length,0);
+  assert.equal(calls(),0);
+ });
+});

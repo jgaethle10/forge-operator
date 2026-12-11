@@ -8,6 +8,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {generateWingKeys,createWingBundle,hashFileSync} from './envelope.mjs';
 import {startWingCourierBroker} from './broker.mjs';
+import {EvercraftPassport} from '../passport/passport.mjs';
+import {offerVerifiedWingReceiptToSystemia} from './intake-bridge.mjs';
 import {pushEncryptedWingBundle,pollWingInbox,readWingDeliveryStatus} from './client.mjs';
 
 test('isolated research work packet and inert result return through existing Courier',async t=>{
@@ -79,6 +81,33 @@ test('isolated research work packet and inert result return through existing Cou
   assert.equal((await readWingDeliveryStatus(args(n,result))).stage,'VERIFIED_RECEIVER_ACK_RECORDED');
   assert.equal((await pushEncryptedWingBundle(args(n,result))).receiverAcknowledged,true);
   assert.equal((await receive(n,s)).received,0);
+  // Only the genuine, locally received synthetic result is offered to Intake.
+  // The independent source digest and signed broker ACK were checked above.
+  const passportStateDir=dir(root,'passport'),intakeStateDir=dir(root,'intake');
+  const returnedReceipt=JSON.parse(fs.readFileSync(path.join(s.inbox,result.meta.id,'receipt.json'),'utf8'));
+  assert.equal(returnedReceipt.privateCustodyVerified,true);
+  const offer={receipt:returnedReceipt,passportStateDir,intakeStateDir};
+  assert.throws(()=>offerVerifiedWingReceiptToSystemia(offer),/intake_adapter_not_authorized/);
+  const passport=new EvercraftPassport({stateDir:passportStateDir});
+  passport.issueGrant({
+   grant_id:'fixture_courier_adapter',idempotency_key:'fixture:adapter',
+   subject_ref:'adapter:wing-courier',issuer_ref:'evercraft:identity-authority',
+   product:'evercraft-intake',scopes:['intake.write.agent'],
+   starts_at:'2020-01-01T00:00:00Z',ends_at:'2099-01-01T00:00:00Z',
+   authority_state:'verified_identity_authority',authority_receipt_ref:'fixture:identity'
+  });
+  const first=offerVerifiedWingReceiptToSystemia(offer);
+  assert.equal(first.intakeState,'candidate_only');
+  assert.equal(first.admissionGranted,false);
+  assert.equal(first.executionGranted,false);
+  // Each offer reconstructs the Intake instance from persisted state.
+  const retry=offerVerifiedWingReceiptToSystemia(offer);
+  assert.equal(retry.intakeState,'duplicate');
+  assert.equal(retry.candidateId,first.candidateId);
+  assert.throws(()=>offerVerifiedWingReceiptToSystemia({...offer,receipt:{
+   ...returnedReceipt,ciphertextSha256:'0'.repeat(64)
+  }}),/intake_replay_conflict/);
+  assert.equal(fs.readFileSync(path.join(intakeStateDir,'candidates.jsonl'),'utf8').trim().split('\n').length,1);
   for(const a of [actors.harbor,actors.fallen])assert.deepEqual(fs.readdirSync(a.inbox),[]);
  }finally{await broker.close()}
 });
