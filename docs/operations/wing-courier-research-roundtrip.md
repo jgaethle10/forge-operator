@@ -10,3 +10,12 @@ Reuse the existing Wing Courier broker, client, envelope and receipt contracts u
 5. Verify an actual authorized read-only consumer of the result on the ChatGPT/Systemia side. A receipt in the broker alone cannot make ChatGPT read it. Keep GitHub for public-safe code/evidence only, never private payloads.
 
 No runtime changes or credential enrollment are made by this test addition. CI does not certify owned network availability or live delivery.
+
+
+## Existing company heartbeat custody integration (review candidate)
+
+The existing company heartbeat invokes `runResearchCourierTick` once after its committed tick. It is inert in CI, on duplicate ticks, and unless the owner has created a private `~/.config/evercraft/research-courier.json`. No new systemd unit, timer, execution worker or queue is installed. The only permitted roles are systemia-research and nextgen-research; use the existing receiver configuration fields, distinct locally generated keys and independently authenticated peer public key. The private destination must be the dedicated `~/.local/share/evercraft/research-courier/custody` directory, separate from the Drive handoff and other wings. Do not put execution or Intake authority in this config.
+
+The existing heartbeat output directory records only sanitized status and counts. An exclusive claim is persisted and directory-synced before a poll; same or older ticks do not repeat a completed observation. If a crash leaves the claim, preserve it and reconcile actual custody and broker ACK before owner-controlled recovery; never blindly clear it. Transport errors produce a sanitized hold and may retry custody on a later tick; this is not execution replay. Poll limits: one envelope, 256 KiB ciphertext, 64 KiB JSON and 20-second network deadline; dedicated custody budget 32 MiB with reserved headroom and bounded entry count. No automatic evidence eviction. Unknown or oversize packages may hold the first inbox item until reviewed.
+
+The source-only change performs receive-side custody only. It does not configure broker credentials, send a result, admit a Census workload, attest Node002 identity, or authorize ChatGPT's private tools. Existing signed request/result sender and receiver identities must be commissioned through the owner-approved procedure and verified independently before enabling the config. Do not copy private key material into GitHub or ChatGPT. Existing source release and rollback gates still apply.

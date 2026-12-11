@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {startWingCourierBroker} from './broker.mjs';
 import {
  BROKER_PREFLIGHT_SCHEMA,BROKER_LOCAL_PROBE_SCHEMA,
@@ -170,6 +172,16 @@ test('research enrollment delta verifies four distinct identities without changi
   assert.equal(report.commercialRowsPreserved,true);
   assert.equal(report.separateTokens,8);
   assert.equal(report.liveEnrollmentVerified,false);
+  const executable=fileURLToPath(new URL('./install-broker.mjs',import.meta.url));
+  const cliArgs=[executable,'--review-research-delta','--current-config',args.currentConfigPath,
+    '--candidate-config',args.candidateConfigPath,'--systemia-fingerprint',args.expectedSystemiaFingerprint,
+    '--nextgen-fingerprint',args.expectedNextgenFingerprint];
+  const ok=spawnSync(process.execPath,cliArgs,{encoding:'utf8',timeout:5000});
+  assert.equal(ok.status,0);assert.deepEqual(JSON.parse(ok.stdout),report);
+  assert.ok(!ok.stdout.includes(f.dir));
+  const bad=spawnSync(process.execPath,[...cliArgs,'--activate'],{encoding:'utf8',timeout:5000});
+  assert.equal(bad.status,2);assert.equal(bad.stdout,'');
+  assert.equal(bad.stderr.trim(),'HOLD: research_enrollment_delta_preflight_failed');
   assert.throws(()=>evaluateWingBrokerConfig({configPath:candidate}),/exact_two_wings_required/);
   assert.throws(()=>evaluateResearchEnrollmentDelta({...args,expectedSystemiaFingerprint:'0'.repeat(64)}),/research_signer_pin_mismatch/);
   research[0].allowedDestinations=['fallen'];write();

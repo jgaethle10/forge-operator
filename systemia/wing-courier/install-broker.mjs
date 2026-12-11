@@ -217,11 +217,32 @@ export async function installWingBroker({
   return {...pre,...local,mode:'ACTIVATED_LOCAL_USER_SERVICE',
     unitInstalled:true,externalTlsObserved:false,publicRouteActivatedByThisTool:false};
 }
+// Explicit offline review mode, deliberately disjoint from install/activate.
+function readResearchDeltaArgs(argv){
+  const names={'--current-config':'currentConfigPath','--candidate-config':'candidateConfigPath',
+    '--systemia-fingerprint':'expectedSystemiaFingerprint','--nextgen-fingerprint':'expectedNextgenFingerprint'};
+  const parsed={};
+  for(let i=0;i<argv.length;i+=2){
+    const key=names[argv[i]],value=argv[i+1];
+    if(!Object.hasOwn(names,argv[i])||Object.hasOwn(parsed,key)||!value||value.startsWith('--'))
+      deny('invalid_research_delta_option');
+    parsed[key]=value;
+  }
+  if(Object.keys(parsed).length!==4)deny('missing_research_delta_option');
+  return parsed;
+}
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
+ if(process.argv.includes('--review-research-delta')){
+  try{
+   if(process.argv[2]!=='--review-research-delta')deny('invalid_research_delta_option');
+   console.log(JSON.stringify(evaluateResearchEnrollmentDelta(readResearchDeltaArgs(process.argv.slice(3)))));
+  }catch{console.error('HOLD: research_enrollment_delta_preflight_failed');process.exitCode=2;}
+ }else{
   const index=process.argv.indexOf('--config');
   const configPath=index>=0?process.argv[index+1]:null;
   installWingBroker({configPath,activate:process.argv.includes('--activate'),
     confirmOwnedHost:process.argv.includes('--confirm-owned-host')})
     .then(r=>console.log(JSON.stringify(r)))
     .catch(e=>{console.error('HOLD:',e?.message||'broker_bootstrap_failed');process.exitCode=2;});
+ }
 }
