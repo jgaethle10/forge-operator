@@ -1,0 +1,8 @@
+{
+  "schema": "evercraft.systemia.chat-mission-request.v1",
+  "mission_id": "worlds-radio-source-20261130-001",
+  "objective": "Read-only Systemia verification of World Radio source and public-release probe files. Preserve hashes; do not deploy, charge, stream audio or claim physical iPhone testing.",
+  "route": "worlds-radio-source-evidence",
+  "mode": "observe",
+  "requested_at": "2026-11-30T19:57:00.000Z"
+}
