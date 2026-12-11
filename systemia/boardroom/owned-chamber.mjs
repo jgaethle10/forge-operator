@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,existsSync,mkdirSync,statSync,lstatSync,openS
 import {join,isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {assessDecisionReadiness} from './decision-lab-readiness.mjs';
+import {planUniversityRevalidation} from './university-revalidation-plan.mjs';
 import {indexUniversityEvidence} from './university-evidence-index.mjs';
 import {indexAgentRecovery} from './agent-recovery-index.mjs';
 import {buildHistoricalIndex} from './historical-index.mjs';
@@ -42,9 +43,9 @@ if(mode==='index-agents'){
 if(mode==='index-university'){
  if(!args.length)throw Error('Provide the complete local University data archives.');
  const archives=args.map(p=>{const st=lstatSync(p);if(!st.isFile()||(st.mode&0o077)||st.size>10000000)throw Error('University archives must be private regular files under 10 MB');return readFileSync(p,'utf8')});
- const index=indexUniversityEvidence(archives),previous=state.universityEvidenceIndex;
+ const index=indexUniversityEvidence(archives),plan=planUniversityRevalidation(archives),previous=state.universityEvidenceIndex;
  if(previous&&(index.records<previous.records||previous.agents.some(p=>!index.agents.some(a=>a.id===p.id&&a.missions>=p.missions&&a.evaluations>=p.evaluations&&a.transcripts>=p.transcripts))))throw Error('Incomplete University archive corpus');
- if(JSON.stringify(previous)!==JSON.stringify(index))save({...state,universityEvidenceIndex:index});
+ if(JSON.stringify(previous)!==JSON.stringify(index)||JSON.stringify(state.universityRevalidationPlan)!==JSON.stringify(plan))save({...state,universityEvidenceIndex:index,universityRevalidationPlan:plan});
  console.log(JSON.stringify({agents:index.agents.length,records:index.records,unlinked:index.unlinked,authority:index.authority}));process.exit(0);
 }
 if(mode!=='serve')throw Error('Use import, index-agents, index-university or serve.');
