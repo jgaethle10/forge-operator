@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,existsSync,mkdirSync,statSync,lstatSync,openS
 import {join,isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {assessDecisionReadiness} from './decision-lab-readiness.mjs';
+import {indexAgentRecovery} from './agent-recovery-index.mjs';
 import {buildHistoricalIndex} from './historical-index.mjs';
 import {emptyBoard,parseArchive,importHistory,applyCommand} from './owned-state.mjs';
 
@@ -28,7 +29,16 @@ if(mode==='import'){
  let next=state,added=0;for(const path of args){const r=importHistory(next,parseArchive(readFileSync(path,'utf8')));next=r.state;added+=r.added}save(next);
  console.log(JSON.stringify({imported:added,total:Object.keys(state.history).length,liveInference:false}));process.exit(0);
 }
-if(mode!=='serve')throw Error('Use import <archive.txt> or serve.');
+if(mode==='index-agents'){
+ if(!args.length)throw Error('Provide the full set of local agent archive text exports.');
+ const archives=args.map(p=>{const st=lstatSync(p);if(!st.isFile()||(st.mode&0o077)||st.size>10000000)throw Error('Agent archives must be private regular files under 10 MB');return readFileSync(p,'utf8')});
+ const index=indexAgentRecovery(archives);
+ const previous=state.agentRecoveryIndex;
+ if(previous&&(index.distinctRecords<previous.distinctRecords||previous.agents.some(p=>!index.agents.some(a=>a.id===p.id&&a.identityFiles>=p.identityFiles&&a.workArtifacts>=p.workArtifacts&&a.memoryRecords>=p.memoryRecords))))throw Error('Incomplete archive corpus; refusing smaller recovery index');
+ if(JSON.stringify(previous)!==JSON.stringify(index))save({...state,agentRecoveryIndex:index});
+ console.log(JSON.stringify({agents:index.agents.length,distinctRecords:index.distinctRecords,authority:index.authority}));process.exit(0);
+}
+if(mode!=='serve')throw Error('Use import <archive.txt>, index-agents <archive.txt>... or serve.');
 const token=process.env.BOARDROOM_OWNED_ACCESS_TOKEN||'';
 if(token.length<32)throw Error('Set a private access token of at least 32 characters.');
 const port=Number(process.env.BOARDROOM_OWNED_PORT||8767);
