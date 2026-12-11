@@ -40,3 +40,13 @@ Open http://127.0.0.1:8767 in a local browser and enter the token privately. No 
 ## Next acceptance gates
 
 Run the committed integration tests on owned hardware. Verify private archive import, restart durability and browser walkthrough. Recover missing settings and sensitive records separately, map historical session relationships, and port remaining executive dashboard functionality. Bind the existing Systemia mission authority before adding non-interactive commands; no second scheduler. Integrate the existing provider engine only behind budget and approval controls, record actual provider identity and receipts separately, enforce three independent valid perspectives for the founder-directed canary and preserve dissent. No public activation or payment changes from this candidate.
+
+## Recovered agent dossiers
+
+With the chamber stopped, export the complete set of Superagent identity, working-artifact and memory archives as private text files outside Git. Use `chmod 600` on these files, then run:
+
+```sh
+node systemia/boardroom/owned-chamber.mjs index-agents /absolute/private/agent-archives/*.txt
+```
+
+Supply the full corpus each time, not an incremental subset. The importer deduplicates exact records within the supplied corpus, rejects conflicts within that corpus and refuses reductions in previously indexed coverage. It stores only identity and count metadata, not raw archive contents. This is a coverage snapshot, not a proof of unchanged source across separate imports. Historical agent definitions do not authorize live dispatch, model selection, credentials, or tools. Check the private chamber's recovered agent dossiers after restart.
