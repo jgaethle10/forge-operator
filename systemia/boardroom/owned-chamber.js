@@ -1,0 +1,24 @@
+const $=id=>document.getElementById(id);let token='',state,selected='';
+function el(tag,text){const x=document.createElement(tag);x.textContent=text??'';return x}
+function options(node,items,value){node.replaceChildren(...items.map(([id,label])=>{const o=el('option',label);o.value=id;return o}));if(items.some(([id])=>id===value))node.value=value}
+async function request(path,cmd){const r=await fetch(path,{method:cmd?'POST':'GET',headers:{authorization:'Bearer '+token,...(cmd?{'content-type':'application/json'}:{})},...(cmd?{body:JSON.stringify(cmd)}:{})});if(!r.ok)throw Error('Request failed ('+r.status+')');return r.json()}
+function command(action,extra){return request('/api/command',{id:crypto.randomUUID(),sessionId:selected,action,...extra})}
+async function refresh(){state=await request('/api/state');render()}
+function historical(type){return Object.values(state.history).filter(x=>x.entity===type).map(x=>x.record)}
+function render(){
+ const seats=historical('BoardSeat');$('seats').replaceChildren(...seats.map(s=>{const card=el('div');card.className='seat';card.append(el('strong',s.name),el('p',s.role_description||s.role_key),el('small','Historical model: '+(s.model||'unspecified')));return card}));
+ $('counts').textContent=Object.keys(state.history).length+' archived records · '+Object.keys(state.sessions).length+' new sessions';
+ if(!$('newseats').value)$('newseats').value=seats.map(s=>s.name+' | '+(s.role_key||'Advisor')).join('\n')||'Chief of Staff | Strategy\nContrarian | Risk';
+ const ss=Object.values(state.sessions);if(!ss.some(s=>s.id===selected))selected=ss[0]?.id||'';
+ options($('sessions'),ss.map(s=>[s.id,s.title]),selected);renderSession();
+ const types=[...new Set(Object.values(state.history).map(x=>x.entity))].sort();options($('types'),types.map(t=>[t,t+' ('+historical(t).length+')']),$('types').value);renderHistory();
+}
+function renderSession(){const s=state.sessions[selected];$('session').replaceChildren();$('record').hidden=!s||s.status!=='open';$('tasks').hidden=!s||s.status!=='pending_approval';if(!s)return;$('session').append(el('h3',s.title),el('p',s.question),el('p',s.status));options($('seat'),s.seats.map(x=>[x.id,x.name]),$('seat').value);for(const m of s.messages){const d=el('details');d.append(el('summary',(s.seats.find(x=>x.id===m.seatId)?.name||m.seatId)+' · '+m.phase+' · manual/unverified'),el('pre',m.text));$('session').append(d)}if(s.decision)$('session').append(el('h3','Pending approval'),el('pre',JSON.stringify(s.decision,null,2)));for(const t of s.tasks)$('session').append(el('p',t.title+' · proposed, not executed'))}
+function renderHistory(){$('history').replaceChildren(...historical($('types').value).map(r=>{const d=el('details');d.append(el('summary',r.title||r.name||r.subject||r.id),el('pre',JSON.stringify(r,null,2)));return d}))}
+function bind(id,fn){$(id).addEventListener('click',async()=>{ $('error').textContent='';try{await fn()}catch(e){$('error').textContent=e.message}})}
+bind('unlock',async()=>{token=$('token').value;await refresh();$('token').value='';$('login').hidden=true;$('workspace').hidden=false});
+bind('create',async()=>{selected=crypto.randomUUID();const seats=$('newseats').value.split('\n').filter(s=>s.trim()).map(s=>{const [name,...r]=s.split('|');return{id:crypto.randomUUID(),name:name.trim(),role:r.join('|').trim()||'Advisor'}});await command('create',{title:$('title').value,question:$('question').value,seats});await refresh()});
+bind('add',async()=>{await command('record',{seatId:$('seat').value,phase:$('phase').value,reportedModel:$('model').value,text:$('message').value});$('message').value='';await refresh()});
+bind('decide',async()=>{await command('decision',{recommendation:$('recommendation').value,dissent:$('dissent').value,nextTest:$('nexttest').value});await refresh()});
+bind('addtask',async()=>{await command('task',{title:$('task').value});$('task').value='';await refresh()});
+$('sessions').onchange=()=>{selected=$('sessions').value;renderSession()};$('types').onchange=renderHistory;
