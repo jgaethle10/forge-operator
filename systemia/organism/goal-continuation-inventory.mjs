@@ -1,6 +1,6 @@
 // Owner-private census crosswalk for the existing Systemia continuation bridge.
 // Explicit local records only. This is an observer, not a mission store or grant.
-import {open,lstat,realpath,rename,unlink} from 'node:fs/promises';
+import {open,lstat,realpath,rename,unlink,link} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import path from 'node:path';
@@ -203,4 +203,94 @@ export async function runPrivateCompanyInventory({
   // unless its tick matches the current successful observation.
   return {status:'private_observation_written'};
  }catch{return {status:'held'};}
+}
+
+// Build a disabled review candidate from the existing distinct owner roster and
+// explicit canonical goal locators. Never discover authority from goal names,
+// choose the newest admission, rerun admission, or replace active bindings.
+export async function prepareCompanyInventoryBindings({
+ authorityRoot,repositoryRoot,originalDirectory,locatorRelativePath,now=new Date()
+}={}){
+ const clock=+new Date(now);
+ const relDir=x=>typeof x==='string'&&x.length<=120&&
+   x.split('/').every(p=>/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,100}$/.test(p))&&
+   x.split('/')[0]!==DIRECTORY;
+ if(typeof process.getuid!=='function'||!Number.isFinite(clock)||
+    typeof authorityRoot!=='string'||!path.isAbsolute(authorityRoot)||
+    path.resolve(authorityRoot)!==authorityRoot||authorityRoot===path.parse(authorityRoot).root||
+    typeof repositoryRoot!=='string'||!path.isAbsolute(repositoryRoot)||
+    !relDir(originalDirectory)||typeof locatorRelativePath!=='string'||
+    locatorRelativePath.startsWith(DIRECTORY+'/')||locatorRelativePath.startsWith(originalDirectory+'/'))
+  throw Error('invalid owner binding preparation inputs');
+ const repo=await realpath(repositoryRoot);
+ if(overlaps(authorityRoot,repo))throw Error('authority root overlaps checkout');
+ await ownedDir(authorityRoot);await ownedDir(path.join(authorityRoot,DIRECTORY));
+ let dir=authorityRoot;
+ for(const part of originalDirectory.split('/')){dir=path.join(dir,part);await ownedDir(dir);}
+ const [expected,locators]=await Promise.all([readPrivate(authorityRoot,EXPECTED),
+  readPrivate(authorityRoot,locatorRelativePath)]);
+ const e=expected.value,l=locators.value,age=clock-Date.parse(e?.observed_at);
+ if(e?.schema!=='evercraft.systemia.expected-mission-set.v1'||!id(e.source_ref)||
+    !Number.isFinite(age)||age<0||age>86400000||!unique(e.mission_keys)||
+    !e.mission_keys.length||e.mission_keys.length>2000||!e.mission_keys.every(id)||
+    l?.schema!=='evercraft.systemia.owner-goal-locators.v1'||!id(l.source_ref)||
+    !Array.isArray(l.records)||l.records.length>2000||
+    !l.records.every(x=>x&&id(x.mission_key)&&id(x.source_ref))||
+    !unique(l.records.map(x=>x.mission_key)))throw Error('invalid or stale owner sources');
+ const paths=l.records.flatMap(x=>x.goal_relpath===undefined?[]:[x.goal_relpath]);
+ const digests=l.records.flatMap(x=>x.admission_sha256===undefined?[]:[x.admission_sha256]);
+ if(!unique(paths)||!unique(digests)||paths.some(x=>!id(x)||x===locatorRelativePath||
+    x.startsWith(DIRECTORY+'/')||x.startsWith(originalDirectory+'/'))||digests.some(x=>!hash(x)))
+  throw Error('duplicate or invalid owner locator');
+ const roster=new Set(e.mission_keys),records=[],review=[];
+ for(const row of l.records){
+  const mission=row.mission_key,info={mission_key:mission,expected:roster.has(mission),locator_source_ref:row.source_ref};
+  let status='original_or_goal_locator_missing';
+  if(row.goal_relpath&&row.admission_sha256){
+   const record={mission_key:mission,goal_relpath:row.goal_relpath,
+    admission_relpath:originalDirectory+'/'+row.admission_sha256+'.json',admission_sha256:row.admission_sha256};
+   try{
+    const [a,g]=await Promise.all([readPrivate(authorityRoot,record.admission_relpath),
+      readPrivate(authorityRoot,record.goal_relpath)]);
+    if(a.sha256!==row.admission_sha256)throw Error('original digest mismatch');
+    checkPlan(a.value,g.value,mission,clock);
+    records.push(record);
+    review.push({...info,status:'original_and_checkpoint_matched',goal_revision:g.value.revision,
+     original_sha256:a.sha256,checkpoint_sha256:g.sha256});continue;
+   }catch(error){status=error?.code==='ENOENT'?'original_or_checkpoint_missing':'source_or_admission_held';}
+  }
+  records.push({mission_key:mission});
+  review.push({...info,status});
+ }
+ for(const mission of e.mission_keys)if(!l.records.some(x=>x.mission_key===mission))
+  review.push({mission_key:mission,expected:true,status:'owner_locator_missing'});
+ // Both source digests must be independently reviewed; none of these rows
+ // is an assertion of complete estate coverage or authentic historic custody.
+ return {schema:'evercraft.systemia.company-inventory-bindings.v1',
+  scope:'all_estate_observation',enabled:false,expected_sha256:expected.sha256,records,
+  preparation:{schema:'evercraft.systemia.company-binding-review.v1',prepared_at:new Date(clock).toISOString(),
+   expected_source_ref:e.source_ref,locator_source_ref:l.source_ref,locator_source_sha256:locators.sha256,
+   expected_count:e.mission_keys.length,matched_count:review.filter(x=>x.status==='original_and_checkpoint_matched').length,
+   rows:review,coverage_verified:false,execution_authorized:false,registry_bound:false}};
+}
+// Stage only in the existing private observer directory. Exclusive publication
+// keeps an existing review candidate and the active binding file untouched.
+export async function stageCompanyInventoryBindings(options){
+ const candidate=await prepareCompanyInventoryBindings(options);
+ const root=options.authorityRoot,dir=path.join(root,DIRECTORY);
+ const target=path.join(dir,'company-inventory-bindings.candidate.json');
+ const bytes=Buffer.from(JSON.stringify(candidate,null,2)+'\n');
+ if(bytes.length>2_000_000)throw Error('candidate exceeds bound');
+ const tmp=path.join(dir,'.binding-candidate-'+randomBytes(16).toString('hex'));
+ const fd=await open(tmp,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
+ try{
+  try{await fd.writeFile(bytes);await fd.sync();}finally{await fd.close();}
+  await link(tmp,target);
+ }finally{await unlink(tmp);}
+ const parent=await open(dir,constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW);
+ try{await parent.sync();}finally{await parent.close();}
+ const saved=await readPrivate(root,DIRECTORY+'/company-inventory-bindings.candidate.json');
+ if(saved.sha256!==digest(bytes)||saved.value.enabled!==false)throw Error('candidate readback failed');
+ return {status:'disabled_candidate_staged',expected_count:candidate.preparation.expected_count,
+  matched_count:candidate.preparation.matched_count,coverage_verified:false,execution_authorized:false};
 }
