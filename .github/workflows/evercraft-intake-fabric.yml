@@ -27,4 +27,4 @@ jobs:
       - name: Prove untrusted content cannot self-authorize
         run: |
           node --test systemia/passport/passport.test.mjs
-          node --test systemia/intake-fabric/intake.test.mjs
+          node --test systemia/intake-fabric/intake.test.mjs systemia/intake-fabric/economic-review-candidate.test.mjs
