@@ -111,6 +111,8 @@ async function main(dir,refPath,owned,out){
  const report={schema:"evercraft.superteam.university-evidence-preflight-replay.v1",run_id:RUN,source_sha256:hashes,original_groups:groups,original_pairs:pairs,counterfactual_routing:routing,unique_cases:12,native_replay:true,model_accuracy_unchanged:true,system_hold_not_model_credit:true,new_inference_calls:0,actual_inference_calls_avoided:0,receipt_hash_consistency_not_authenticity:true,commissioning_evidence_eligible:false,execution_authorized:false,details,remediation_candidates:remediation};
  writeFileSync(out,JSON.stringify(report,null,2)+"\n",{flag:"wx",mode:0o600});const {source_sha256,details:privateDetails,remediation_candidates,...summary}=report;console.log(JSON.stringify(summary,null,2));
 }
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
 if(process.argv[2]==="--self-test")selfTest();
 else if(process.argv.length===6)main(...process.argv.slice(2).map(x=>resolve(x))).catch(e=>{console.error("UNIVERSITY_EVIDENCE_PREFLIGHT_HELD",e.message);process.exitCode=1;});
 else{console.error("Use --self-test or TRANSFER_DIR REFERENCE OWNED_ROOT NEW_REPORT");process.exitCode=1;}
+}
