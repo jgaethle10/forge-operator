@@ -60,3 +60,34 @@ test('ambiguous names stay review-only',()=>{
  {profiles:[{agent_id:'a',name:'Alpha'},{agent_id:'b',name:'ALPHA'}]});
  assert.equal(out.records[0].state,'ambiguous_modern_name');assert.equal(out.matched_candidate_count,0);
 });
+
+import {reviewHistoricalWork} from './superteam-archive-crosswalk.mjs';
+const trace=(id='trace-one',status='active')=>({id,trace_id:'event:'+id,agent_name:'Alpha',dispatch_order_id:'order',phase:'loading_context',status,detail:'private fixture prose'});
+function workBatch(entity,records){
+ const snapshotBytes=Buffer.from(entity==='AgentWorkTrace'?records.map(x=>JSON.stringify(x)).join('\n'):
+ JSON.stringify({source_app:'Raven Nexus',entity,records}));
+ return {entity,snapshotBytes,expectedSha256:createHash('sha256').update(snapshotBytes).digest('hex')};
+}
+test('overlapping batches deduplicate exact records and preserve conflicting versions',()=>{
+ const a=workBatch('AgentWorkTrace',[trace(),trace('two')]);
+ const b=workBatch('AgentWorkTrace',[trace(),trace('two','completed')]);
+ const out=reviewHistoricalWork({batches:[a,b],definitions});
+ assert.equal(out.input_record_count,4);assert.equal(out.distinct_entity_record_count,2);
+ assert.equal(out.identical_repeat_count,1);assert.equal(out.conflicting_record_count,1);
+ assert.equal(out.rows[1].versions.length,2);assert.equal(out.rows[1].execution_verified,false);
+ assert.equal(JSON.stringify(out).includes('private fixture prose'),false);
+});
+test('historic memory pass and writeback never certify a current worker',()=>{
+ const b=workBatch('AgentMemoryExecutionReceipt',[{id:'m',receipt_id:'r',agent_name:'Alpha',dispatch_order_id:'order',
+ preflight_status:'completed',writeback_status:'completed',canary_pass:true,lessons:['private lesson']}]);
+ const out=reviewHistoricalWork({batches:[b],definitions});
+ assert.equal(out.rows[0].versions[0].historical_canary_pass,true);
+ assert.equal(out.rows[0].memory_writeback_verified,false);
+ assert.equal(out.commissioning_evidence_eligible,false);assert.equal(JSON.stringify(out).includes('private lesson'),false);
+});
+test('work review rejects duplicate records inside one batch, repeat snapshot and digest mismatch',()=>{
+ const b=workBatch('AgentWorkTrace',[trace()]);
+ assert.throws(()=>reviewHistoricalWork({batches:[b,b],definitions}),/duplicate snapshot/);
+ assert.throws(()=>reviewHistoricalWork({batches:[workBatch('AgentWorkTrace',[trace(),trace()])],definitions}),/duplicate record/);
+ assert.throws(()=>reviewHistoricalWork({batches:[{...b,expectedSha256:'0'.repeat(64)}],definitions}),/digest/);
+});

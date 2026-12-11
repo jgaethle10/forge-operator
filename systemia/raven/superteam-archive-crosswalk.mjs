@@ -105,3 +105,63 @@ export function reviewHistoricalLearning({snapshotBytes,expectedSha256,kind,defi
   independent_source_origin_verified:false,database_original_bytes_verified:false,rights_privacy_verified:false,
   commissioning_evidence_eligible:false,execution_authorized:false};
 }
+
+// Review bounded historical trace/receipt batches; retain no payload prose,
+// creator metadata, or instruction text in the resulting index.
+export function reviewHistoricalWork({batches,definitions=load('./superteam-modern-profiles.json')}={}){
+ const profiles=definitions?.profiles;
+ if(!Array.isArray(profiles)||profiles.length>2000||
+    !profiles.every(p=>p&&bounded(p.agent_id)&&bounded(p.name))||!unique(profiles.map(p=>p.agent_id))||
+    !Array.isArray(batches)||!batches.length||batches.length>32)throw Error('invalid work review inputs');
+ const entitySet=['AgentWorkTrace','AgentMemoryExecutionReceipt'];
+ const index=new Map(),snapshots=[],seenSources=new Set();
+ const scalar=x=>bounded(x)?x:null;
+ for(const b of batches){
+  if(!b||!entitySet.includes(b.entity)||!Buffer.isBuffer(b.snapshotBytes)||
+     b.snapshotBytes.length<1||b.snapshotBytes.length>2_000_000||
+     typeof b.expectedSha256!=='string'||! /^[a-f0-9]{64}$/.test(b.expectedSha256)||
+     sha(b.snapshotBytes)!==b.expectedSha256)throw Error('invalid work snapshot digest or size');
+  const batchKey=b.entity+':'+b.expectedSha256;
+  if(seenSources.has(batchKey))throw Error('duplicate snapshot');
+  seenSources.add(batchKey);
+  const raw=new TextDecoder('utf-8',{fatal:true}).decode(b.snapshotBytes);
+  let records;
+  if(b.entity==='AgentMemoryExecutionReceipt'){
+   const v=JSON.parse(raw);
+   if(v?.source_app!=='Raven Nexus'||v.entity!==b.entity||!Array.isArray(v.records))throw Error('invalid memory receipt envelope');
+   records=v.records;
+  }else{
+   records=raw.trim().split(/\r?\n/).map(line=>JSON.parse(line));
+  }
+  if(!records.length||records.length>2000)throw Error('invalid record count');
+  const local=new Set();
+  for(const x of records){
+   const key=b.entity+':'+x?.id;
+   const sourceKey=b.entity==='AgentWorkTrace'?x?.trace_id:x?.receipt_id;
+   if(!x||!bounded(x.id)||!bounded(sourceKey)||!bounded(x.agent_name)||!bounded(x.dispatch_order_id)||local.has(key))
+    throw Error('invalid or duplicate record within snapshot');
+   local.add(key);
+   const digest=sha(JSON.stringify(x)),matches=profiles.filter(p=>norm(p.name)===norm(x.agent_name));
+   const entry=index.get(key)??{source_entity:b.entity,record_id:x.id,versions:[]};
+   const existing=entry.versions.find(v=>v.record_sha256===digest);
+   if(existing){existing.snapshot_sha256_refs.push(b.expectedSha256);continue;}
+   entry.versions.push({record_sha256:digest,snapshot_sha256_refs:[b.expectedSha256],
+    source_event_id:sourceKey,dispatch_order_id:x.dispatch_order_id,historical_agent_name:x.agent_name,
+    candidate_agent_ids:matches.map(p=>p.agent_id),
+    identity_state:matches.length===1?'name_match_review_required':matches.length?'ambiguous_modern_name':'unmatched_historical_name',
+    historical_phase:scalar(x.phase),historical_status:scalar(x.status),
+    historical_preflight_status:scalar(x.preflight_status),historical_writeback_status:scalar(x.writeback_status),
+    historical_canary_pass:x.canary_pass===true,source_is_sample:x.is_sample===true,
+    evidence_ref_count:Array.isArray(x.evidence_refs)?x.evidence_refs.length:0});
+   index.set(key,entry);
+  }
+  snapshots.push({entity:b.entity,snapshot_sha256:b.expectedSha256,record_count:records.length});
+ }
+ const rows=[...index.values()].map(x=>({...x,state:x.versions.length>1?'conflicting_record_versions_review_required':'historical_record_review_required',
+  immutable_identity_verified:false,execution_verified:false,memory_writeback_verified:false,execution_authorized:false}));
+ return {schema:'evercraft.superteam.historical-work-review.v1',snapshots,rows,
+  input_record_count:snapshots.reduce((s,x)=>s+x.record_count,0),distinct_entity_record_count:rows.length,
+  conflicting_record_count:rows.filter(x=>x.versions.length>1).length,
+  identical_repeat_count:rows.reduce((s,x)=>s+x.versions.reduce((n,v)=>n+v.snapshot_sha256_refs.length-1,0),0),
+  source_origin_independently_verified:false,coverage_verified:false,commissioning_evidence_eligible:false,execution_authorized:false};
+}
