@@ -294,6 +294,37 @@ export class EvercraftContextFabric {
             duplicate.authority_grant_id !== authorization.grant_id) {
           throw new Error('context_replay_not_authorized');
         }
+        // Bind a retry to the normalized original record, not merely its operation ID.
+        const visibility = visibilityValue(input?.visibility || 'internal');
+        const text = requiredString(input?.text, 'text');
+        const expected = {
+          record_id: input?.record_id ? requiredString(input.record_id, 'record_id') : duplicate.record_id,
+          namespace,
+          kind: optionalString(input?.kind) || 'context',
+          title: requiredString(input?.title, 'title'),
+          text,
+          tags: normalizedList(input?.tags || []),
+          entity_ref: optionalString(input?.entity_ref),
+          predicate: optionalString(input?.predicate),
+          claim_value: Object.prototype.hasOwnProperty.call(input || {}, 'claim_value') ? canonical(input.claim_value) : null,
+          evidence_state: evidenceState(input?.evidence_state),
+          content_trust_state: contentTrustState(input?.content_trust_state || 'unknown'),
+          visibility,
+          required_scope: visibility === 'public' ? null : optionalString(input?.required_scope) || 'context.read.' + namespace,
+          source_ref: requiredString(input?.source_ref, 'source_ref'),
+          source_sha256: optionalString(input?.source_sha256),
+          source_receipt_schema: optionalString(input?.source_receipt_schema),
+          source_receipt_hash: optionalString(input?.source_receipt_hash),
+          content_sha256: sha256(text),
+          observed_at: input?.observed_at ? observedAt : duplicate.observed_at,
+          valid_from: input?.valid_from ? iso(input.valid_from, 'valid_from') : null,
+          valid_to: input?.valid_to ? iso(input.valid_to, 'valid_to') : null,
+          supersedes_record_id: optionalString(input?.supersedes_record_id),
+        };
+        if (Object.entries(expected).some(([key, value]) =>
+          JSON.stringify(value) !== JSON.stringify(duplicate[key]))) {
+          throw new Error('context_replay_conflict');
+        }
         return {
           state: 'duplicate',
           record: duplicate,
@@ -315,6 +346,8 @@ export class EvercraftContextFabric {
       const recordId = input?.record_id
         ? requiredString(input.record_id, 'record_id')
         : 'ctx_' + randomUUID();
+
+      if (this.records.has(recordId)) throw new Error('context_record_id_conflict');
 
       const supersedesRecordId = optionalString(input?.supersedes_record_id);
       if (supersedesRecordId) {
@@ -414,6 +447,11 @@ export class EvercraftContextFabric {
             duplicate.actor_ref !== actorRef ||
             duplicate.authority_grant_id !== authorization.grant_id) {
           throw new Error('context_replay_not_authorized');
+        }
+        if (duplicate.reason !== requiredString(input?.reason, 'reason') ||
+            duplicate.evidence_ref !== requiredString(input?.evidence_ref, 'evidence_ref') ||
+            (input?.retracted_at && duplicate.retracted_at !== retractedAt)) {
+          throw new Error('context_replay_conflict');
         }
         return {
           state: 'duplicate',
