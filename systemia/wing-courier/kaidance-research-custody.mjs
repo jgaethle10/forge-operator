@@ -6,6 +6,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {evaluateWingResidentConfig} from './install-resident.mjs';
 import {pollWingInbox} from './client.mjs';
+import {runSyntheticResearchReturn} from './research-synthetic-return.mjs';
 const roles=new Set(['systemia-research','nextgen-research']);
 const schema='evercraft.kaidance.research-courier-custody.v1';
 const status=(s,extra={})=>({schema,status:s,received:0,...extra,execution_authorized:false,publication_authorized:false});
@@ -83,6 +84,10 @@ export async function runResearchCourierTick({githubActions=false,companyDuplica
       pulled.received!==pulled.results.filter(r=>r.state==='RECEIVED_VERIFIED_AND_ACK_REPORTED').length)throw Error('invalid_poll_result');
    result=status(pulled.received===1?'custody_ack_reported':pulled.results.length?'held_package':'idle',{received:pulled.received});
   }catch{result=status('held_transport');}
+  if(['idle','custody_ack_reported'].includes(result.status)){
+   const returned=await runSyntheticResearchReturn({home,cfg});
+   if(returned.status!=='not_admitted')result={...result,synthetic_return:returned};
+  }
   atomicStatus(latest,{...result,tick});terminal=true;
   return result;
  }catch{return status('held_cycle_state');}

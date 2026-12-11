@@ -77,7 +77,7 @@ function readConfig(file){
 function emitJsonPrivate(file,body){
  fs.writeFileSync(file,JSON.stringify(body,null,2)+'\n',{flag:'wx',mode:0o600});
 }
-export async function readWingDeliveryStatus({baseUrl,tokenFile,metaFile}={}){
+export async function readWingDeliveryStatus({baseUrl,tokenFile,metaFile,signal}={}){
  const st=fs.lstatSync(metaFile);
  if(!st.isFile()||st.isSymbolicLink()||(st.mode&0o077)!==0)
   fail('status_metadata_not_private');
@@ -89,8 +89,8 @@ export async function readWingDeliveryStatus({baseUrl,tokenFile,metaFile}={}){
    !/^[a-z][a-z0-9-]{1,47}$/.test(meta.toWing||''))
   fail('status_expected_metadata_invalid');
  const base=resolveWingCourierBase(baseUrl),token=keyText(tokenFile);
- const response=await request(base,token,'GET','/v1/envelopes/'+meta.id+'/status');
- const status=await response.json();
+ const response=await request(base,token,'GET','/v1/envelopes/'+meta.id+'/status',{signal});
+ const status=await (signal?researchJson(response):response.json());
  if(status?.schema!=='evercraft.wing-courier.sender-delivery-status.v1'||
    status.id!==meta.id||status.fromWing!==meta.fromWing||
    status.toWing!==meta.toWing||
@@ -111,7 +111,7 @@ export async function readWingDeliveryStatus({baseUrl,tokenFile,metaFile}={}){
   systemiaAdmitted:false,studioProduced:false,customerDeliveryAuthorized:false
  };
 }
-export async function pushEncryptedWingBundle({baseUrl,tokenFile,metaFile,bundleFile}){
+export async function pushEncryptedWingBundle({baseUrl,tokenFile,metaFile,bundleFile,signal}){
  const cfg=JSON.parse(fs.readFileSync(metaFile,'utf8'));
  if(cfg?.schema!=='evercraft.wing-courier.encrypted-outbox.v1'||!HEX.test(cfg.ciphertextSha256||'')||
  !Number.isSafeInteger(cfg.bytes)||!(/^[a-f0-9]{32}$/).test(cfg.id||''))fail('outbox_meta_invalid');
@@ -120,12 +120,12 @@ export async function pushEncryptedWingBundle({baseUrl,tokenFile,metaFile,bundle
  const base=resolveWingCourierBase(baseUrl),token=keyText(tokenFile);
  const req={id:cfg.id,fromWing:cfg.fromWing,toWing:cfg.toWing,
   ciphertextSha256:cfg.ciphertextSha256,bytes:cfg.bytes};
- const begin=await request(base,token,'POST','/v1/envelopes',{json:req});
- const admitted=await begin.json();
+ const begin=await request(base,token,'POST','/v1/envelopes',{json:req,signal});
+ const admitted=await (signal?researchJson(begin):begin.json());
  if(admitted.state!=='READY'&&admitted.state!=='ACK_REPORTED_BY_RECEIVER'){
   const upload=await request(base,token,'PUT','/v1/envelopes/'+cfg.id+'/blob',{
-   stream:fs.createReadStream(bundleFile),headers:{'content-type':'application/octet-stream'}});
-  const ready=await upload.json();if(ready.state!=='READY')fail('remote_upload_not_ready');
+   stream:fs.createReadStream(bundleFile),headers:{'content-type':'application/octet-stream'},signal});
+  const ready=await (signal?researchJson(upload):upload.json());if(ready.state!=='READY')fail('remote_upload_not_ready');
  }
  return {schema:'evercraft.wing-courier.push.v1',id:cfg.id,state:'BROKER_CIPHERTEXT_STORED',
   plaintextExposedToBroker:false,receiverAcknowledged:admitted.state==='ACK_REPORTED_BY_RECEIVER',
