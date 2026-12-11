@@ -2,11 +2,13 @@
 // Only a trusted local owner may supply bindings and a registered capability map.
 // Private return value: never project identifiers into a public heartbeat.
 import {lstat,realpath} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import {readGoalState} from './goal-store.mjs';
 import {refreshGoal,FORCED_HUMAN_GATE_WORK_TYPES,FORCED_HUMAN_GATE_IMPACTS} from './goal-runtime.mjs';
 import {selectCapabilityAdapter} from './capability-runtime.mjs';
 import {executePersistedGoalWork} from './goal-durable-dispatch.mjs';
+const stateHash=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const str=x=>typeof x==='string'&&x.length>0&&x.length<=240;
 const blockedTypes=new Set(FORCED_HUMAN_GATE_WORK_TYPES);
 const blockedImpacts=new Set(FORCED_HUMAN_GATE_IMPACTS);
@@ -46,6 +48,9 @@ export async function runAdmittedGoalContinuation({
  for(const b of bindings){
   if(!b||!str(b.mission_key)||!str(b.goal_key)||!str(b.filePath)||
      missions.has(b.mission_key)||files.has(b.filePath)||
+     ((b.expected_goal_revision!==undefined||b.expected_state_sha256!==undefined)&&
+      (!Number.isSafeInteger(b.expected_goal_revision)||b.expected_goal_revision<2||
+       typeof b.expected_state_sha256!=='string'||!/^[0-9a-f]{64}$/.test(b.expected_state_sha256)))||
      !Array.isArray(b.work)||b.work.length>2000||
      !b.work.every(w=>w&&str(w.work_key)&&str(w.capability_key))||
      new Set(b.work.map(w=>w.work_key)).size!==b.work.length)
@@ -67,6 +72,9 @@ export async function runAdmittedGoalContinuation({
         Array.isArray(t.dependency_keys)&&t.dependency_keys.every(str)&&
         ['pending','complete','skipped','executing','blocked'].includes(t.status)&&
         Number.isSafeInteger(t.attempt)&&t.attempt>=0))throw Error('invalid goal');
+   if(b.expected_goal_revision!==undefined&&(state.revision!==b.expected_goal_revision||stateHash(state)!==b.expected_state_sha256)){
+    rows.push({mission_key:b.mission_key,status:'reviewed_checkpoint_changed'});continue;
+   }
    if(state.tasks.some(t=>t.status==='executing'||t.recovery_hold)){
     rows.push({mission_key:b.mission_key,status:'inflight_or_recovery_hold'});continue;
    }
@@ -81,7 +89,7 @@ export async function runAdmittedGoalContinuation({
        !task.dependency_keys.every(dep=>state.tasks.some(t=>t.work_key===dep&&receipt(t))))continue;
     const adapter=selectCapabilityAdapter(registry,task);
     if(!adapter||adapter.capability_key!==permit.capability_key||
-       adapter.authority!=='read-only'||adapter.human_gate_required||
+       adapter.authority!=='read-only'||adapter.human_gate_required||!adapter.work_types.includes(task.work_type)||
        (task.provider_key&&adapter.provider_key!==task.provider_key))continue;
     selected={b,task,adapter,revision:state.revision,last:last.length?Math.max(...last):-Infinity};break;
    }
@@ -102,7 +110,8 @@ export async function runAdmittedGoalContinuation({
    const out=await executePersistedGoalWork({filePath:c.b.filePath,workKey:c.task.work_key,
     registry,now:new Date(clock),expectedContinuation:{revision:c.revision,
       mission_key:c.b.mission_key,goal_key:c.b.goal_key,dedupe_key:c.task.dedupe_key,
-      capability_key:c.adapter.capability_key}});
+      capability_key:c.adapter.capability_key,
+      ...(c.b.expected_state_sha256?{state_sha256:c.b.expected_state_sha256}:{})}});
    if(out.ok&&out.executed)completed++;
    rows.push({mission_key:c.b.mission_key,status:out.ok&&out.executed?'local_readonly_completed':
      out.executed?'recovery_hold':'dispatch_held'});

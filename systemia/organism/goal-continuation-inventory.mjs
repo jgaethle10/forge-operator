@@ -5,7 +5,7 @@ import {constants} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import path from 'node:path';
 import {selectCapabilityAdapter} from './capability-runtime.mjs';
-import {refreshGoal} from './goal-runtime.mjs';
+import {refreshGoal,FORCED_HUMAN_GATE_WORK_TYPES,FORCED_HUMAN_GATE_IMPACTS} from './goal-runtime.mjs';
 const id=x=>typeof x==='string'&&x.length>0&&x.length<=240;
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const hash=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
@@ -45,6 +45,7 @@ function checkPlan(plan,state,mission,clock){
     original?.schema!=='evercraft.goal.state.v1'||state?.schema!=='evercraft.goal.state.v1'||
     original.mission_key!==mission||state.mission_key!==mission||
     !id(original.goal_key)||state.goal_key!==original.goal_key||
+    ['objective','success_condition','created_at'].some(k=>original[k]!==state[k])||
     !Number.isSafeInteger(original.revision)||!Number.isSafeInteger(state.revision)||original.revision<2||state.revision<original.revision||
     !Array.isArray(original.tasks)||!Array.isArray(state.tasks)||!Array.isArray(plan.dispatch)||
     original.tasks.length<1||original.tasks.length>2000||
@@ -64,7 +65,8 @@ function checkPlan(plan,state,mission,clock){
      !a.dependency_keys.every(d=>original.tasks.some(t=>t.work_key===d))||
      !['pending','complete','skipped','executing','blocked'].includes(b.status)||
      !Number.isSafeInteger(b.attempt)||b.attempt<0||
-     ['work_type','impact','provider_key','dedupe_key','human_gate_required'].some(k=>a[k]!==b[k]))
+     !exactKeys(a.assigned_agents,b.assigned_agents)||
+     ['title','work_type','impact','provider_key','dedupe_key','human_gate_required','capability_key'].some(k=>a[k]!==b[k]))
    throw Error('admitted plan drift');
  }
 }
@@ -108,6 +110,7 @@ export async function reconcileContinuationInventory({authorityRoot,expectedMiss
     const t=s.tasks.find(x=>x.work_key===key),route=a.value.dispatch.find(x=>x.work_key===key);
     if(t.status!=='pending'||t.attempt!==0||t.recovery_hold||t.human_gate_required!==false||
        t.human_gate_unresolved!==false||s.tasks.some(x=>x.status==='executing'||x.recovery_hold)||
+       FORCED_HUMAN_GATE_WORK_TYPES.includes(t.work_type)||FORCED_HUMAN_GATE_IMPACTS.includes(t.impact)||
        route.schema!=='evercraft.systemia.dispatch-decision.v2'||route.mission_authority!=='systemia-organism'||
        route.hold!==null||route.human_gate_required!==false||route.execution_gate_required!==false||
        route.relationship_preflight_required!==false||route.metered!==false||
@@ -115,14 +118,15 @@ export async function reconcileContinuationInventory({authorityRoot,expectedMiss
        !t.dependency_keys.every(d=>s.tasks.some(x=>x.work_key===d&&x.status==='complete'&&
          x.last_result==='complete'&&x.attempt>0&&[x.receipt_refs,x.evidence_refs].some(v=>Array.isArray(v)&&v.some(id)))))continue;
     const adapter=selectCapabilityAdapter(registry,t);
-    if(adapter?.authority!=='read-only'||adapter.human_gate_required||
+    if(adapter?.authority!=='read-only'||adapter.human_gate_required||!adapter.work_types.includes(t.work_type)||
        (t.provider_key&&t.provider_key!==adapter.provider_key))continue;
     info.candidate_work.push({work_key:key,capability_key:adapter.capability_key});
    }
    rows.push({...info,status:info.candidate_work.length?'candidate_review_required':
     s.tasks.every(t=>t.status==='complete')?'completed_goal_successor_review_required':
     registry===null?'admission_checkpoint_reconciled_registry_unbound':'no_eligible_readonly_candidate',
-    goal_key:s.goal_key,goal_revision:s.revision,admission_sha256:a.sha256,goal_sha256:g.sha256});
+    goal_key:s.goal_key,goal_revision:s.revision,admission_sha256:a.sha256,goal_sha256:g.sha256,
+    goal_state_sha256:digest(JSON.stringify(s))});
   }catch{rows.push({...info,status:'source_or_admission_held'});}
  }
  return {schema:'evercraft.systemia.continuation-inventory-observation.v1',observed_at:new Date(clock).toISOString(),
@@ -293,4 +297,36 @@ export async function stageCompanyInventoryBindings(options){
  if(saved.sha256!==digest(bytes)||saved.value.enabled!==false)throw Error('candidate readback failed');
  return {status:'disabled_candidate_staged',expected_count:candidate.preparation.expected_count,
   matched_count:candidate.preparation.matched_count,coverage_verified:false,execution_authorized:false};
+}
+
+// Trusted local host only: intersect exact owner permits with independently
+// re-read original admission, current checkpoint and actual registered adapter.
+// This returns review-bound input for the existing continuation engine, not a
+// lease or permission to call it. No capacity default is supplied.
+export async function prepareScopedContinuationWork({
+ authorityRoot,expectedMissionKeys,records,permits,registry,now=new Date()
+}={}){
+ if(registry?.schema!=='evercraft.capability-runtime.registry.v1'||!(registry.adapters instanceof Map)||
+    !Array.isArray(permits)||permits.length>2000||
+    !permits.every(p=>p&&id(p.mission_key)&&id(p.goal_key)&&hash(p.admission_sha256)&&
+      Array.isArray(p.work)&&p.work.length>0&&p.work.length<=2000&&
+      p.work.every(w=>w&&id(w.work_key)&&id(w.capability_key))&&unique(p.work.map(w=>w.work_key)))||
+    !unique(permits.map(p=>p.mission_key)))throw Error('invalid scoped registry permits');
+ const observation=await reconcileContinuationInventory({authorityRoot,expectedMissionKeys,records,registry,now});
+ const bindings=[],review=[];
+ for(const permit of permits){
+  const row=observation.rows.find(r=>r.mission_key===permit.mission_key);
+  const record=records.find(r=>r.mission_key===permit.mission_key);
+  if(!row?.expected||row.goal_key!==permit.goal_key||row.admission_sha256!==permit.admission_sha256||
+     row.status!=='candidate_review_required'||!record){
+   review.push({mission_key:permit.mission_key,status:'scope_or_source_held'});continue;
+  }
+  const work=row.candidate_work.filter(w=>permit.work.some(p=>p.work_key===w.work_key&&p.capability_key===w.capability_key));
+  if(!work.length){review.push({mission_key:permit.mission_key,status:'no_permitted_candidate'});continue;}
+  bindings.push({mission_key:row.mission_key,goal_key:row.goal_key,filePath:path.join(authorityRoot,record.goal_relpath),
+   expected_goal_revision:row.goal_revision,expected_state_sha256:row.goal_state_sha256,work});
+  review.push({mission_key:permit.mission_key,status:'checkpoint_scoped_review_only'});
+ }
+ return {schema:'evercraft.systemia.scoped-continuation-review.v1',bindings,review,
+  capacity_lease_verified:false,execution_authorized:false,coverage_verified:false};
 }

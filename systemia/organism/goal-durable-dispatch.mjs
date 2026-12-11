@@ -3,6 +3,7 @@
  * capability callback. It is an explicit operator library, not a resident
  * scheduler or grant of external execution authority.
  */
+import {createHash} from 'node:crypto';
 import {readGoalState,mutateGoalState} from './goal-store.mjs';
 import {startGoalWork,recordGoalOutcome,refreshGoal,goalSnapshot} from './goal-runtime.mjs';
 import {selectCapabilityAdapter} from './capability-runtime.mjs';
@@ -81,13 +82,14 @@ export async function executePersistedGoalWork({
   // Recheck inside the CAS boundary, not merely during batch selection.
   if(expectedContinuation!==null){
    const e=expectedContinuation;
-   if(state.revision!==e.revision||state.mission_key!==e.mission_key||
+   if(state.revision!==e.revision||(e.state_sha256!==undefined&&
+      createHash('sha256').update(JSON.stringify(state)).digest('hex')!==e.state_sha256)||state.mission_key!==e.mission_key||
       state.goal_key!==e.goal_key||current.dedupe_key!==e.dedupe_key||
       current.mission_key!==state.mission_key||current.goal_key!==state.goal_key||
       current.status!=='pending'||current.attempt!==0||current.recovery_hold||
       current.human_gate_required||current.human_gate_unresolved||
       adapter.authority!=='read-only'||adapter.human_gate_required||
-      adapter.capability_key!==e.capability_key||
+      adapter.capability_key!==e.capability_key||!adapter.work_types.includes(current.work_type)||
       state.tasks.some(t=>t.status==='executing'||t.recovery_hold)||
       !current.dependency_keys.every(key=>state.tasks.some(t=>
        t.work_key===key&&t.status==='complete'&&t.last_result==='complete'&&
