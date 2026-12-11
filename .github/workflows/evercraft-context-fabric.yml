@@ -34,4 +34,4 @@ jobs:
         run: |
           node --test systemia/passport/passport.test.mjs
           node --test systemia/context-fabric/fabric.test.mjs
-          node --test systemia/context-fabric/receipt-bridge.test.mjs
+          node --test systemia/context-fabric/receipt-bridge.test.mjs systemia/context-fabric/economic-review-context.test.mjs

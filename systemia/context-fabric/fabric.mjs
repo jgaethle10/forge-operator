@@ -178,10 +178,12 @@ function claimValueKey(value) {
 }
 
 export class EvercraftContextFabric {
-  constructor({ stateDir, passportStateDir } = {}) {
+  constructor({ stateDir, passportStateDir, authorizationClock = null } = {}) {
     if (!stateDir) throw new Error('context_fabric_state_dir_required');
     if (!passportStateDir) throw new Error('passport_state_dir_required');
 
+    if (authorizationClock !== null && typeof authorizationClock !== 'function') throw new Error('context_authorization_clock_invalid');
+    this.authorizationClock = authorizationClock;
     this.stateDir = path.resolve(stateDir);
     this.recordsFile = path.join(this.stateDir, 'records.jsonl');
     this.retractionsFile = path.join(this.stateDir, 'retractions.jsonl');
@@ -254,12 +256,18 @@ export class EvercraftContextFabric {
     }
   }
 
+  // Explicit trusted local clock for live callers. Historical fixture callers
+  // remain compatible until their entry points are migrated and verified.
+  #authorizationAt(at) {
+    return this.authorizationClock === null ? at : iso(this.authorizationClock(), 'authorization_clock');
+  }
+
   #authorizeWrite({ actorRef, namespace, at }) {
     return this.passport.authorize({
       subject_ref: actorRef,
       product: 'evercraft-context',
       scope: 'context.write.' + namespace,
-      at,
+      at: this.#authorizationAt(at),
     });
   }
 
@@ -270,7 +278,7 @@ export class EvercraftContextFabric {
       subject_ref: actorRef,
       product: 'evercraft-context',
       scope: record.required_scope,
-      at,
+      at: this.#authorizationAt(at),
     });
     return decision.decision === 'allow';
   }
@@ -278,8 +286,53 @@ export class EvercraftContextFabric {
   ingestRecord(input) {
     return this.#mutate(() => {
       const idempotencyKey = requiredString(input?.idempotency_key, 'idempotency_key');
+      const namespace = namespaceValue(input?.namespace);
+      const actorRef = requiredString(input?.actor_ref, 'actor_ref');
+      const observedAt = iso(input?.observed_at || new Date().toISOString(), 'observed_at');
+      const authorization = this.#authorizeWrite({
+        actorRef,
+        namespace,
+        at: observedAt,
+      });
+      if (authorization.decision !== 'allow') throw new Error('context_write_not_authorized');
       const duplicate = this.ingestIdempotency.get(idempotencyKey);
       if (duplicate) {
+        // A replay is not a permission to read a prior private record.
+        if (duplicate.namespace !== namespace ||
+            duplicate.authority_grant_id !== authorization.grant_id) {
+          throw new Error('context_replay_not_authorized');
+        }
+        // Bind a retry to the normalized original record, not merely its operation ID.
+        const visibility = visibilityValue(input?.visibility || 'internal');
+        const text = requiredString(input?.text, 'text');
+        const expected = {
+          record_id: input?.record_id ? requiredString(input.record_id, 'record_id') : duplicate.record_id,
+          namespace,
+          kind: optionalString(input?.kind) || 'context',
+          title: requiredString(input?.title, 'title'),
+          text,
+          tags: normalizedList(input?.tags || []),
+          entity_ref: optionalString(input?.entity_ref),
+          predicate: optionalString(input?.predicate),
+          claim_value: Object.prototype.hasOwnProperty.call(input || {}, 'claim_value') ? canonical(input.claim_value) : null,
+          evidence_state: evidenceState(input?.evidence_state),
+          content_trust_state: contentTrustState(input?.content_trust_state || 'unknown'),
+          visibility,
+          required_scope: visibility === 'public' ? null : optionalString(input?.required_scope) || 'context.read.' + namespace,
+          source_ref: requiredString(input?.source_ref, 'source_ref'),
+          source_sha256: optionalString(input?.source_sha256),
+          source_receipt_schema: optionalString(input?.source_receipt_schema),
+          source_receipt_hash: optionalString(input?.source_receipt_hash),
+          content_sha256: sha256(text),
+          observed_at: input?.observed_at ? observedAt : duplicate.observed_at,
+          valid_from: input?.valid_from ? iso(input.valid_from, 'valid_from') : null,
+          valid_to: input?.valid_to ? iso(input.valid_to, 'valid_to') : null,
+          supersedes_record_id: optionalString(input?.supersedes_record_id),
+        };
+        if (Object.entries(expected).some(([key, value]) =>
+          JSON.stringify(value) !== JSON.stringify(duplicate[key]))) {
+          throw new Error('context_replay_conflict');
+        }
         return {
           state: 'duplicate',
           record: duplicate,
@@ -292,15 +345,7 @@ export class EvercraftContextFabric {
         };
       }
 
-      const namespace = namespaceValue(input?.namespace);
-      const actorRef = requiredString(input?.actor_ref, 'actor_ref');
-      const observedAt = iso(input?.observed_at || new Date().toISOString(), 'observed_at');
-      const authorization = this.#authorizeWrite({
-        actorRef,
-        namespace,
-        at: observedAt,
-      });
-      if (authorization.decision !== 'allow') throw new Error('context_write_not_authorized');
+
 
       const visibility = visibilityValue(input?.visibility || 'internal');
       const text = requiredString(input?.text, 'text');
@@ -309,6 +354,8 @@ export class EvercraftContextFabric {
       const recordId = input?.record_id
         ? requiredString(input.record_id, 'record_id')
         : 'ctx_' + randomUUID();
+
+      if (this.records.has(recordId)) throw new Error('context_record_id_conflict');
 
       const supersedesRecordId = optionalString(input?.supersedes_record_id);
       if (supersedesRecordId) {
@@ -391,8 +438,29 @@ export class EvercraftContextFabric {
   retractRecord(input) {
     return this.#mutate(() => {
       const idempotencyKey = requiredString(input?.idempotency_key, 'idempotency_key');
+      const recordId = requiredString(input?.record_id, 'record_id');
+      const record = this.records.get(recordId);
+      if (!record) throw new Error('record_not_found');
+      const actorRef = requiredString(input?.actor_ref, 'actor_ref');
+      const retractedAt = iso(input?.retracted_at || new Date().toISOString(), 'retracted_at');
+      const authorization = this.#authorizeWrite({
+        actorRef,
+        namespace: record.namespace,
+        at: retractedAt,
+      });
+      if (authorization.decision !== 'allow') throw new Error('context_write_not_authorized');
       const duplicate = this.retractIdempotency.get(idempotencyKey);
       if (duplicate) {
+        if (duplicate.record_id !== recordId ||
+            duplicate.actor_ref !== actorRef ||
+            duplicate.authority_grant_id !== authorization.grant_id) {
+          throw new Error('context_replay_not_authorized');
+        }
+        if (duplicate.reason !== requiredString(input?.reason, 'reason') ||
+            duplicate.evidence_ref !== requiredString(input?.evidence_ref, 'evidence_ref') ||
+            (input?.retracted_at && duplicate.retracted_at !== retractedAt)) {
+          throw new Error('context_replay_conflict');
+        }
         return {
           state: 'duplicate',
           retraction: duplicate,
@@ -404,20 +472,7 @@ export class EvercraftContextFabric {
           }),
         };
       }
-
-      const recordId = requiredString(input?.record_id, 'record_id');
-      const record = this.records.get(recordId);
-      if (!record) throw new Error('record_not_found');
       if (this.retractions.has(recordId)) throw new Error('record_already_retracted');
-
-      const actorRef = requiredString(input?.actor_ref, 'actor_ref');
-      const retractedAt = iso(input?.retracted_at || new Date().toISOString(), 'retracted_at');
-      const authorization = this.#authorizeWrite({
-        actorRef,
-        namespace: record.namespace,
-        at: retractedAt,
-      });
-      if (authorization.decision !== 'allow') throw new Error('context_write_not_authorized');
 
       const retraction = stableReceipt({
         schema: 'evercraft.context.retraction.v1',
