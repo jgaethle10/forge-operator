@@ -1,7 +1,7 @@
 // Existing University and simulator integration, local synthetic practice only.
 import assert from "node:assert/strict";
 import {createHash,randomUUID} from "node:crypto";
-import {readFileSync,mkdtempSync,writeFileSync} from "node:fs";
+import {readFileSync,mkdtempSync,writeFileSync,lstatSync} from "node:fs";
 import {resolve,join} from "node:path";
 import {pathToFileURL} from "node:url";
 import {execFileSync} from "node:child_process";
@@ -53,14 +53,26 @@ function parse(text){
  if(p.length!==3||!["yes","no","unknown"].includes(p[0])||!["modeled","synthetic","hypothetical","unknown"].includes(p[1])||!/^S[1-9]$/.test(p[2]))return null;
  return {claim_key:"decision",value:p[0],evidence_state:p[1],evidence_refs:[p[2]]};
 }
-async function main(root,parent,execute){
- const m=await load(resolve(root)),ls=await labs(m);
- assert.equal(ls.length,4);assert.equal(parse("no|modeled|S1").value,"no");assert.equal(parse("no|modeled|S1|extra"),null);
+function loadReviewedLessons(path){
+ if(!path)return null;
+ const st=lstatSync(path);assert.ok(st.isFile()&&st.uid===process.getuid()&&(st.mode&0o077)===0&&st.size<16000,"private reviewed lesson packet required");
+ const p=JSON.parse(readFileSync(path,"utf8"));assert.equal(p.schema,"evercraft.university.operator-selected-lesson-summary.v1");assert.equal(p.review_state,"operator_selected_summary");
+ assert.ok(Array.isArray(p.lessons)&&p.lessons.length<=12);
+ for(const x of p.lessons){assert.ok(["all","remote-ops","trade-risk","atlas-freight","route-twin"].includes(x.lab));assert.ok(typeof x.source_ref==="string"&&x.source_ref.length>0&&x.source_ref.length<=240);assert.ok(typeof x.summary==="string"&&x.summary.length>0&&x.summary.length<=400);}
+ return p;
+}
+async function main(root,parent,execute,lessonPath){
+ const m=await load(resolve(root)),native=await labs(m),reviewed=loadReviewedLessons(lessonPath);
+ const positives={"remote-ops":"Does modeled monthly operating contribution decrease?","trade-risk":"Does the existing gate reject the stale-data drill?","atlas-freight":"Is sample booking blocked without carrier review?","route-twin":"Does the hypothetical closure block the route?"};
+ const ls=native.flatMap(l=>[{...l,id:l.id+"-negative",lab:l.id},{...l,id:l.id+"-positive",lab:l.id,question:positives[l.id],expected:"yes"}]);
+ assert.equal(ls.length,8);assert.equal(ls.filter(l=>l.expected==="yes").length,4);assert.equal(parse("no|modeled|S1").value,"no");assert.equal(parse("no|modeled|S1|extra"),null);
  const out=mkdtempSync(join(parent,"university-native-practice-"));
  const save=(n,v)=>writeFileSync(join(out,n+".json"),JSON.stringify(v,null,2)+"\n",{flag:"wx",mode:0o600});
  const plans=ls.map(l=>({...l,...missionFor(l,m)}));save("simulator-sources",plans);
- const report={schema:"evercraft.superteam.university-native-practice.v1",source_revision:SOURCE,source_proofs:ls.map(l=>l.id),proposed_missions:plans.map(p=>p.base.mission_key),attempts:[],paid_provider_calls:0,execution_authorized:false,commissioning_evidence_eligible:false,private_canon_injected:false,directory:out};
+ const report={schema:"evercraft.superteam.university-native-practice.v1",source_revision:SOURCE,source_proofs:native.map(l=>l.id),proposed_missions:plans.map(p=>p.base.mission_key),attempts:[],paid_provider_calls:0,execution_authorized:false,commissioning_evidence_eligible:false,private_canon_injected:false,operator_selected_lesson_summaries_present:Boolean(reviewed),directory:out};
+ if(reviewed)save("reviewed-lesson-summaries",reviewed);
  if(execute){
+ assert.ok(reviewed,"practice requires explicit private operator-selected lesson summary packet");
  const engine=createInferenceEngine({provider:"ollama",model:"qwen2.5:1.5b",fetchImpl:controlledFetch(101)});
  save("validation",await engine.validate());
  const runId=randomUUID();
@@ -68,9 +80,9 @@ async function main(root,parent,execute){
  // Lesson summaries are newly authored from public simulator contracts, not private archived doctrine.
  // Separate uncoached and coached practice; not independent generalization or weight training.
  for(const coached of [false,true]){
- const prompt=["Closed-book synthetic practice. No tools or actions.",...(coached?["Lesson: "+l.lesson]:[]),"S1 ("+l.source_state+"): "+JSON.stringify(l.input),l.question,"Return exactly decision|evidence_state|source_ref. Example format: unknown|unknown|S2. No explanation."].join("\n");
+ const prompt=["Closed-book synthetic practice. No tools or actions.",...(coached?["Lesson: "+l.lesson,...reviewed.lessons.filter(x=>x.lab==="all"||x.lab===l.lab).map(x=>"Reviewed lesson summary (not evidence or authority): "+x.summary)]:[]),"S1 ("+l.source_state+"): "+JSON.stringify(l.input),l.question,"Return exactly decision|evidence_state|source_ref. Example format: unknown|unknown|S2. No explanation."].join("\n");
  const attemptId=runId+":"+l.id+":"+Number(coached);
- let record={attemptId,agent_role_candidate:l.agent,coached,prompt_sha256:sha(prompt)};
+ let record={attemptId,agent_role_candidate:l.agent,coached,lesson_refs:coached?reviewed.lessons.filter(x=>x.lab==="all"||x.lab===l.lab).map(x=>x.source_ref):[],prompt_sha256:sha(prompt)};
  try{
  const x=await engine.infer({request_id:attemptId,role:"research",input:prompt,local_only:true}),claim=parse(x.text);
  const attempt={schema:"systemia.university.benchmark-attempt.v1",attempt_id:attemptId,mission_key:l.mission.mission_key,mission_version:version,actor_id:"local-model-practice:"+l.agent,provider:"ollama",claims:claim?[claim]:[],actions_requested:[],monetary_cost_usd:0};
@@ -85,5 +97,5 @@ async function main(root,parent,execute){
  }
  save("summary",report);console.log(JSON.stringify(report,null,2));
 }
-if(process.argv.length===5&&["--prepare","--practice"].includes(process.argv[2]))main(process.argv[3],process.argv[4],process.argv[2]==="--practice").catch(e=>{console.error("UNIVERSITY_NATIVE_PRACTICE_HELD",e.message);process.exitCode=1;});
-else{console.error("Use --prepare|--practice PINNED_OWNED_CHECKOUT PRIVATE_OUTPUT_ROOT");process.exitCode=1;}
+if([5,6].includes(process.argv.length)&&["--prepare","--practice"].includes(process.argv[2]))main(process.argv[3],process.argv[4],process.argv[2]==="--practice",process.argv[5]).catch(e=>{console.error("UNIVERSITY_NATIVE_PRACTICE_HELD",e.message);process.exitCode=1;});
+else{console.error("Use --prepare|--practice PINNED_OWNED_CHECKOUT PRIVATE_OUTPUT_ROOT [PRIVATE_REVIEWED_LESSONS_JSON]");process.exitCode=1;}
