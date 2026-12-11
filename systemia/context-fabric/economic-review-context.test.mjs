@@ -25,7 +25,7 @@ test('isolated economic hold stays quarantined and modeled evidence remains priv
   assert.equal(candidate.state,'quarantined_candidate');
   assert.equal(candidate.candidate.execution_authority_granted,false);
   assert.equal(candidate.candidate.external_side_effects_authorized,false);
-  const fabric=new EvercraftContextFabric({stateDir,passportStateDir});
+  const fabric=new EvercraftContextFabric({stateDir,passportStateDir,authorizationClock:()=>at});
   // Test fixture only: this is not a production adapter or a mission admission.
   const input={idempotency_key:'synthetic-economic:'+receipt.decision_hash,
     actor_ref:'agent:economic-test-writer',namespace:'economic-test',
@@ -39,7 +39,7 @@ test('isolated economic hold stays quarantined and modeled evidence remains priv
   assert.equal(saved.state,'recorded');
   assert.equal(fabric.ingestRecord(input).state,'duplicate');
   assert.throws(()=>fabric.ingestRecord({...input,actor_ref:'agent:unauthorized'}),/context_write_not_authorized/);
-  const restarted=new EvercraftContextFabric({stateDir,passportStateDir});
+  const restarted=new EvercraftContextFabric({stateDir,passportStateDir,authorizationClock:()=>at});
   const q={query:'synthetic economic review',at};
   assert.equal(restarted.query(q).result_count,0);
   const result=restarted.query({...q,actor_ref:'agent:economic-test-reader'});
