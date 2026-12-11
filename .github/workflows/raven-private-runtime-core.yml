@@ -83,3 +83,6 @@ jobs:
 
       - name: Verify original historical profile crosswalk without identity promotion
         run: node --test systemia/raven/superteam-archive-crosswalk.test.mjs
+
+      - name: Verify predeclared paired local reliability experiment
+        run: node --test systemia/raven/superteam-benchmark-reliability.test.mjs
