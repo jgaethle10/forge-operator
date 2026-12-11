@@ -29,3 +29,5 @@ bind('add',async()=>{await command('record',{seatId:$('seat').value,phase:$('pha
 bind('decide',async()=>{await command('decision',{recommendation:$('recommendation').value,dissent:$('dissent').value,nextTest:$('nexttest').value});await refresh()});
 bind('addtask',async()=>{await command('task',{title:$('task').value});$('task').value='';await refresh()});
 $('sessions').onchange=()=>{selected=$('sessions').value;renderSession()};$('types').onchange=renderHistory;
+
+bind('review',async()=>{const report=JSON.parse($('reviewjson').value);const r=await request('/api/readiness',{report});$('reviewresult').textContent=JSON.stringify(r,null,2)});
