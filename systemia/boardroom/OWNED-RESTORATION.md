@@ -50,3 +50,7 @@ node systemia/boardroom/owned-chamber.mjs index-agents /absolute/private/agent-a
 ```
 
 Supply the full corpus each time, not an incremental subset. The importer deduplicates exact records within the supplied corpus, rejects conflicts within that corpus and refuses reductions in previously indexed coverage. It stores only identity and count metadata, not raw archive contents. This is a coverage snapshot, not a proof of unchanged source across separate imports. Historical agent definitions do not authorize live dispatch, model selection, credentials, or tools. Check the private chamber's recovered agent dossiers after restart.
+
+## University development review
+
+With the chamber stopped, export the full University data-capture corpus into private local text files (mode 0600, outside Git). Run `node systemia/boardroom/owned-chamber.mjs index-university /absolute/private/university-archives/*.txt`. This regenerates aggregate evidence and proposed training focus by matching archived application and principal identities, not display names. Unresolved records remain separate. Historical retest requests may already have been acted on; counts do not imply a current queue. Plans are proposals only and require fresh comparable missions, independently reviewed evidence and authenticated current runtime identity. The existing benchmark engine is reused; strict synthetic review is not current competency certification or permission to dispatch. No model invocation or new scheduler occurs.
