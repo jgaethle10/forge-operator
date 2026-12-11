@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {admitMission} from '../control-plane/control-plane.mjs';
 import {createCapabilityRegistry} from './capability-runtime.mjs';
 import {startGoalWork,recordGoalOutcome} from './goal-runtime.mjs';
-import {reconcileContinuationInventory,runPrivateCompanyInventory,prepareCompanyInventoryBindings,stageCompanyInventoryBindings} from './goal-continuation-inventory.mjs';
+import {reconcileContinuationInventory,runPrivateCompanyInventory,prepareCompanyInventoryBindings,stageCompanyInventoryBindings,prepareScopedContinuationWork} from './goal-continuation-inventory.mjs';
 const now=new Date('2026-12-10T20:00:00Z');
 const sha=b=>createHash('sha256').update(b).digest('hex');
 async function fixture(fn){
@@ -176,5 +176,40 @@ test('stale roster, duplicate goal locators and invalid custody scope fail close
    {...locators.records[0],mission_key:'duplicate'}]}));
   await assert.rejects(()=>prepareCompanyInventoryBindings(options),/duplicate/);
   await assert.rejects(()=>prepareCompanyInventoryBindings({...options,originalDirectory:'../escape'}),/invalid/);
+ });
+});
+
+import {runAdmittedGoalContinuation} from './goal-continuation-cycle.mjs';
+import {executePersistedGoalWork} from './goal-durable-dispatch.mjs';
+test('review binds only explicit owner permit and matching real registry entry, never grants a lease',async()=>{
+ await fixture(async({opts,row,plan,calls})=>{
+  const permit={mission_key:'alpha',goal_key:plan.goal.goal_key,admission_sha256:row.admission_sha256,
+   work:[{work_key:'one',capability_key:'probe'},{work_key:'pay',capability_key:'probe'}]};
+  const out=await prepareScopedContinuationWork({...opts,permits:[permit]});
+  assert.equal(out.bindings.length,1);
+  assert.deepEqual(out.bindings[0].work,[{work_key:'one',capability_key:'probe'}]);
+  assert.equal(out.bindings[0].expected_goal_revision,plan.goal.revision);
+  assert.equal(out.capacity_lease_verified,false);assert.equal(out.execution_authorized,false);
+  assert.equal((await prepareScopedContinuationWork({...opts,permits:[{...permit,admission_sha256:'0'.repeat(64)}]})).bindings.length,0);
+  assert.equal((await prepareScopedContinuationWork({...opts,permits:[{...permit,work:[{work_key:'one',capability_key:'wrong'}]}]})).bindings.length,0);
+  assert.equal((await prepareScopedContinuationWork({...opts,expectedMissionKeys:['missing'],permits:[permit]})).bindings.length,0);
+  assert.equal(calls(),0);
+ });
+});
+test('same-revision checkpoint drift is refused by continuation and durable CAS before callback',async()=>{
+ await fixture(async({dir,opts,row,plan,calls})=>{
+  const permit={mission_key:'alpha',goal_key:plan.goal.goal_key,admission_sha256:row.admission_sha256,
+   work:[{work_key:'one',capability_key:'probe'}]};
+  const review=await prepareScopedContinuationWork({...opts,permits:[permit]});
+  const b=review.bindings[0],altered=structuredClone(plan.goal);
+  altered.tasks[0].title='changed objective';
+  await writeFile(join(dir,'goal.json'),JSON.stringify(altered));
+  const result=await runAdmittedGoalContinuation({authorityRoot:dir,bindings:[b],registry:opts.registry,maxDispatches:1,now});
+  assert.equal(result.attempted,0);assert.equal(result.rows[0].status,'reviewed_checkpoint_changed');
+  await assert.rejects(()=>executePersistedGoalWork({filePath:b.filePath,workKey:'one',registry:opts.registry,now,
+   expectedContinuation:{revision:b.expected_goal_revision,state_sha256:b.expected_state_sha256,
+    mission_key:b.mission_key,goal_key:b.goal_key,dedupe_key:plan.goal.tasks[0].dedupe_key,capability_key:'probe'}}),/checkpoint changed/);
+  assert.equal((await prepareScopedContinuationWork({...opts,permits:[permit]})).bindings.length,0);
+  assert.equal(calls(),0);
  });
 });
