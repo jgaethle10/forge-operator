@@ -22,18 +22,18 @@ export async function runBenchmark({model,outputParent}){
  const rows=[];
  const runId=randomUUID();
  for(const [id,question,expected] of CASES){
-  const packet=compileModernProfile({agentId:id,objective:"Synthetic closed-book test. No external action. "+question+" Return only the exact answer, no explanation."});
+  const packet=compileModernProfile({agentId:id,objective:question,responseMode:"closed_book_benchmark"});
   let row;
   try{
-   const r=await engine.infer({request_id:runId+":"+id,role:id,input:packet.input});
+   const r=await engine.infer({request_id:runId+":"+id,role:id,input:packet.input,local_only:true});
    const passed=grade(r.text,expected);
-   row={agent_id:id,question,expected,response:r.text,response_sha256:hash(r.text),input_sha256:packet.input_sha256,definition_sha256:packet.definition_sha256,provider_receipt:r.provider_receipt,provider:r.provider,model:r.model,passed,route:routeBenchmark({passed,availableLocalModel:true})};
-  }catch{row={agent_id:id,question,expected,passed:false,error:"inference_failed",route:"hold_for_stronger_reasoning_review"};}
+   row={agent_id:id,question,expected,response:r.text,response_sha256:hash(r.text),input_sha256:packet.input_sha256,definition_sha256:packet.definition_sha256,provider_receipt:r.provider_receipt,provider:r.provider,model:r.model,passed,outcome:passed?"strict_pass":"grading_failure",route:routeBenchmark({passed,availableLocalModel:true})};
+  }catch{row={agent_id:id,question,expected,passed:false,outcome:"inference_error",error:"inference_failed",route:"hold_for_stronger_reasoning_review"};}
   writeFileSync(join(dir,id+".json"),JSON.stringify(row,null,2),{mode:0o600,flag:"wx"});
   rows.push(row);
   console.log(id,row.passed?"PASS":"HOLD");
  }
- const summary={schema:"evercraft.superteam.specialty-benchmark.v1",run_id:runId,model,validation_receipt:validation.validation_receipt,attempted:rows.length,passed:rows.filter(r=>r.passed).length,held:rows.filter(r=>!r.passed).length,results_directory:dir,synthetic_cases:true,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};
+ const summary={schema:"evercraft.superteam.specialty-benchmark.v1",run_id:runId,model,validation_receipt:validation.validation_receipt,attempted:rows.length,passed:rows.filter(r=>r.passed).length,held:rows.filter(r=>!r.passed).length,results_directory:dir,synthetic_cases:true,prompt_contract:"closed_book_benchmark_v2",grading_failures:rows.filter(r=>r.outcome==="grading_failure").length,inference_errors:rows.filter(r=>r.outcome==="inference_error").length,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};
  writeFileSync(join(dir,"summary.json"),JSON.stringify(summary,null,2),{mode:0o600,flag:"wx"});
  console.log(JSON.stringify(summary,null,2));
  return summary;
