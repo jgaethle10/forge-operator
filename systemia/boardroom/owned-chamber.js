@@ -11,9 +11,15 @@ function render(){
  if(!$('newseats').value)$('newseats').value=seats.map(s=>s.name+' | '+(s.role_key||'Advisor')).join('\n')||'Chief of Staff | Strategy\nContrarian | Risk';
  const ss=Object.values(state.sessions);if(!ss.some(s=>s.id===selected))selected=ss[0]?.id||'';
  options($('sessions'),ss.map(s=>[s.id,s.title]),selected);renderSession();
- const types=[...new Set(Object.values(state.history).map(x=>x.entity))].sort();options($('types'),types.map(t=>[t,t+' ('+historical(t).length+')']),$('types').value);renderHistory();renderDossiers();
+ const types=[...new Set(Object.values(state.history).map(x=>x.entity))].sort();options($('types'),types.map(t=>[t,t+' ('+historical(t).length+')']),$('types').value);renderHistory();renderDossiers();renderAgentDossiers();
 }
 function renderSession(){const s=state.sessions[selected];$('session').replaceChildren();$('record').hidden=!s||s.status!=='open';$('tasks').hidden=!s||s.status!=='pending_approval';if(!s)return;$('session').append(el('h3',s.title),el('p',s.question),el('p',s.status));options($('seat'),s.seats.map(x=>[x.id,x.name]),$('seat').value);for(const m of s.messages){const d=el('details');d.append(el('summary',(s.seats.find(x=>x.id===m.seatId)?.name||m.seatId)+' · '+m.phase+' · manual/unverified'),el('pre',m.text));$('session').append(d)}if(s.decision)$('session').append(el('h3','Pending approval'),el('pre',JSON.stringify(s.decision,null,2)));for(const t of s.tasks)$('session').append(el('p',t.title+' · proposed, not executed'))}
+function renderAgentDossiers(){
+ const box=$('agent-dossiers');const idx=state.agentRecoveryIndex;
+ box.replaceChildren();
+ if(!idx){box.append(el('p','No local agent archive index imported.'));return}
+ for(const a of idx.agents){const card=el('div');card.className='seat';card.append(el('strong',a.name),el('p',a.identityFiles+' identity/configuration files · '+a.workArtifacts+' working artifacts · '+a.memoryRecords+' memory records'),el('small','Historical evidence only · live identity not verified'));box.append(card)}
+}
 function renderDossiers(){
  const idx=state.historicalIndex;if(!idx)return;
  const box=$('dossiers');box.replaceChildren(el('p',idx.sessions.length+' historical sessions · '+idx.discussions.length+' discussions · '+idx.unlinked.length+' unresolved required references · '+idx.missingOptional.length+' absent optional references'));
