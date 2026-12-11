@@ -8,6 +8,7 @@ on:
       - 'tests/boardroom-provider-canary.test.mjs'
       - 'tests/boardroom-owned-state.test.mjs'
       - 'tests/boardroom-council-admission.test.mjs'
+      - 'tests/boardroom-decision-lab-readiness.test.mjs'
       - '.github/workflows/boardroom-runtime.yml'
   pull_request:
     paths:
@@ -16,6 +17,7 @@ on:
       - 'tests/boardroom-provider-canary.test.mjs'
       - 'tests/boardroom-owned-state.test.mjs'
       - 'tests/boardroom-council-admission.test.mjs'
+      - 'tests/boardroom-decision-lab-readiness.test.mjs'
       - '.github/workflows/boardroom-runtime.yml'
   workflow_dispatch:
 permissions:
@@ -36,7 +38,7 @@ jobs:
           node --check systemia/boardroom/server.mjs
           node --check systemia/boardroom/provider-canary.mjs
       - name: Run independent council tests without provider credentials
-        run: node --test tests/boardroom-runtime.test.mjs tests/boardroom-provider-canary.test.mjs tests/boardroom-owned-state.test.mjs tests/boardroom-council-admission.test.mjs
+        run: node --test tests/boardroom-runtime.test.mjs tests/boardroom-provider-canary.test.mjs tests/boardroom-owned-state.test.mjs tests/boardroom-council-admission.test.mjs tests/boardroom-decision-lab-readiness.test.mjs
       - name: Assert private runtime boundary
         run: |
           node --input-type=module <<'NODE'
