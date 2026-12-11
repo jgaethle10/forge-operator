@@ -1,0 +1,46 @@
+{
+  "schema": "evercraft.hana.owner-reported-acquisition.v1",
+  "date": "2026-12-07",
+  "authority": "owner-provided terminal log, not independent host attestation",
+  "source_commit": "1edef62063e6b9f045b1b67692e9bbaee83e8c40",
+  "doi": "10.5281/zenodo.3728255",
+  "license": "CC-BY-4.0",
+  "publisher_md5": "2ed767686667e5faeb8c04726776c786",
+  "archive_sha256": "9e88aaf7a87722019f8f947ccfc3fdf84d259715936d00ddd2ba2f713c436ee3",
+  "reported_successful_acquisitions": 2,
+  "unique_archives": 1,
+  "reported_archive_readbacks": 2,
+  "manifest_status": "manifest_consistent_with_supplied_readback",
+  "inventory": {
+    "members": 59,
+    "obj": 32,
+    "csv": 22,
+    "ply": 3,
+    "stl": 1,
+    "scn": 1,
+    "bone_obj": 11,
+    "ligament_obj": 21,
+    "obj_vertex_records": 67688,
+    "obj_face_records": 121814,
+    "total_uncompressed_member_bytes": 5312751,
+    "obj_bounds_raw_units": [
+      [
+        -38.1528015,
+        83.987999,
+        -399.211395
+      ],
+      [
+        16.7301998,
+        163.244507,
+        -113.892998
+      ]
+    ]
+  },
+  "geometry_units": "unverified",
+  "coordinate_frame": "unverified",
+  "registration_authorized": false,
+  "anatomical_scoring_authorized": false,
+  "clinical_claims_authorized": false,
+  "systemia_runtime_admission_verified": false,
+  "next_gate": "Audit original OBJ mesh topology and coordinate metadata without rescaling; acquire same-frame upper limb nerves and vessels separately."
+}

@@ -1,0 +1,89 @@
+{
+  "schema": "evercraft.hana.source-discovery.v1",
+  "date": "2026-12-04",
+  "state": "catalog_verified_raw_assets_pending",
+  "pilot": "forearm",
+  "sources": [
+    {
+      "id": "BP3D-IS-A",
+      "url": "https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/isa_parts_list_e.txt",
+      "archive_index": "https://dbarchive.biosciencedbc.jp/en/bodyparts3d/download.html",
+      "license_notice": "https://dbarchive.biosciencedbc.jp/update_histories/180",
+      "license": "CC-BY-4.0 per archive notice dated 2026-11-26, older OBJ headers may differ",
+      "candidate_archive": "isa_BP3D_4.0_obj_99.zip",
+      "catalog_lines_reported": 2906,
+      "catalog_version": "LATEST (not pinned)",
+      "candidate_ids": [
+        [
+          "FMA22733",
+          "BP6335",
+          "right radial artery"
+        ],
+        [
+          "FMA22734",
+          "BP6336",
+          "left radial artery"
+        ],
+        [
+          "FMA22797",
+          "BP6315",
+          "right ulnar artery"
+        ],
+        [
+          "FMA22798",
+          "BP6316",
+          "left ulnar artery"
+        ],
+        [
+          "FMA22948",
+          "BP5927",
+          "right radial vein"
+        ],
+        [
+          "FMA22949",
+          "BP5928",
+          "left radial vein"
+        ],
+        [
+          "FMA22951",
+          "BP5920",
+          "right ulnar vein"
+        ],
+        [
+          "FMA22952",
+          "BP5921",
+          "left ulnar vein"
+        ]
+      ],
+      "holds": [
+        "No raw byte/hash readback",
+        "99% polygon reduction unsuitable for fine geometry until quantified",
+        "Catalog name matches do not establish mesh presence or coverage",
+        "Median nerve, lymphatic vessel and antebrachial fascia exact search returned no matches in this tool; check full catalog and alternative sources before inference"
+      ]
+    },
+    {
+      "id": "HRA-VCCF",
+      "url": "https://humanatlas.io/vccf",
+      "paper": "https://www.nature.com/articles/s41597-023-02018-0",
+      "doi": "10.5281/zenodo.7542316",
+      "release_candidate": "vascular geometry v1.2",
+      "holds": [
+        "DOI asset endpoint inaccessible through web lookup",
+        "Branching topology and lengths are not equivalent to registered 3D centerlines"
+      ]
+    },
+    {
+      "id": "WHO-LOCATIONS",
+      "url": "https://library.wpro.who.int/bib/11227",
+      "edition": 2008,
+      "holds": [
+        "Asset bytes and rights pending",
+        "Independent landmark annotation not complete"
+      ]
+    }
+  ],
+  "next_gate": "Obtain version-pinned authorized raw assets with SHA256, review resolution and frame, record tissue coverage and independently localize all eligible points. No real point scoring before frozen protocol and matching validation.",
+  "scientific_claims_authorized": false,
+  "execution_authorized": false
+}

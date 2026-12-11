@@ -1,0 +1,75 @@
+{
+  "passed": 12,
+  "example": {
+    "schema": "evercraft.hana.explicit-topology.v1",
+    "components": [
+      [
+        "c",
+        "a",
+        "b",
+        "d"
+      ],
+      [
+        "isolated"
+      ]
+    ],
+    "rows": [
+      {
+        "id": "c",
+        "degree": 3,
+        "betweenness_unweighted_unnormalized": 3,
+        "branch_angles_deg": [
+          90,
+          90,
+          180
+        ]
+      },
+      {
+        "id": "a",
+        "degree": 1,
+        "betweenness_unweighted_unnormalized": 0,
+        "branch_angles_deg": []
+      },
+      {
+        "id": "b",
+        "degree": 1,
+        "betweenness_unweighted_unnormalized": 0,
+        "branch_angles_deg": []
+      },
+      {
+        "id": "d",
+        "degree": 1,
+        "betweenness_unweighted_unnormalized": 0,
+        "branch_angles_deg": []
+      },
+      {
+        "id": "isolated",
+        "degree": 0,
+        "betweenness_unweighted_unnormalized": 0,
+        "branch_angles_deg": []
+      }
+    ],
+    "edges": [
+      {
+        "a": "c",
+        "b": "a",
+        "straight_length_mm": 1
+      },
+      {
+        "a": "c",
+        "b": "b",
+        "straight_length_mm": 1
+      },
+      {
+        "a": "c",
+        "b": "d",
+        "straight_length_mm": 1
+      }
+    ],
+    "sourceKind": "synthetic_fixture",
+    "clinical_claims_authorized": false,
+    "warning": "Explicit synthetic topology only. Straight edge lengths are not anatomical path lengths; betweenness is not physiological flow."
+  },
+  "source_commit": "f1fdd41f881eda4704dc5ed4d69b1655ca7b4859",
+  "execution": "Same authored JS functions run in ChatGPT tool; no CI/NextGen or human data"
+}

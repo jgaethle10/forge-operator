@@ -1,0 +1,22 @@
+// Manual replay; no network, services or mission activation.
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {registrationChecks} from './landmark-registration.mjs';
+import {meshChecks} from './mesh-atlas.mjs';
+import {topologyChecks} from './explicit-topology.mjs';
+import {manifestChecks} from './acquisition-manifest.mjs';
+const dir=path.dirname(fileURLToPath(import.meta.url));
+const run=(file)=>JSON.parse(execFileSync(process.execPath,[path.join(dir,file)],{encoding:'utf8',timeout:120000,maxBuffer:1048576}));
+const smoke=run('spatial-smoke.mjs'), calibration=run('paired-calibration.mjs');
+assert.equal(smoke.status,'synthetic_smoke_passed');
+assert.equal(smoke.checks,5);
+assert.equal(calibration.checks,9);
+assert.equal(calibration.anatomical_data_used,false);
+assert.equal(Object.values(calibration.scenarios).reduce((sum,x)=>sum+x.trials,0),1600);
+const counts={spatial:smoke.checks,calibration:calibration.checks,registration:registrationChecks().passed,mesh:meshChecks().passed,topology:topologyChecks().passed,manifest:manifestChecks().passed};
+assert.deepEqual(counts,{spatial:5,calibration:9,registration:10,mesh:18,topology:12,manifest:12});
+const acquisition=execFileSync('python3',[path.join(dir,'acquire-forearm.py'),'--self-test'],{encoding:'utf8',timeout:30000});
+assert.match(acquisition,/synthetic archive checks passed/);
+console.log(JSON.stringify({status:'manual_fixture_replay_passed',counts,js_total:Object.values(counts).reduce((a,b)=>a+b,0),python_self_test:'passed',synthetic_trials:1600,actual_anatomy_used:false,clinical_claims_authorized:false},null,2));

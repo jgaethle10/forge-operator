@@ -1,0 +1,18 @@
+{
+  "passed": 12,
+  "synthetic": true,
+  "actual_archive_used": false,
+  "example": {
+    "status": "manifest_consistent_with_supplied_readback",
+    "members": 1,
+    "obj_candidates": 1,
+    "geometry_units": "unverified",
+    "coordinate_frame": "unverified",
+    "registration_authorized": false,
+    "anatomical_scoring_authorized": false,
+    "clinical_claims_authorized": false,
+    "warning": "This function compares supplied metadata only. Independent byte-level rehash and geometry review remain required."
+  },
+  "source_commit": "c0a737bc1660bb14e111a66d60ff48c3d42561e5",
+  "execution": "Authored JavaScript functions executed in ChatGPT tool; not owner host or CI"
+}
