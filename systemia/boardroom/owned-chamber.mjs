@@ -3,6 +3,7 @@ import {randomUUID,timingSafeEqual} from 'node:crypto';
 import {readFileSync,writeFileSync,existsSync,mkdirSync,statSync,lstatSync,openSync,closeSync,renameSync,unlinkSync} from 'node:fs';
 import {join,isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
+import {assessDecisionReadiness} from './decision-lab-readiness.mjs';
 import {buildHistoricalIndex} from './historical-index.mjs';
 import {emptyBoard,parseArchive,importHistory,applyCommand} from './owned-state.mjs';
 
@@ -47,6 +48,10 @@ const server=createServer(async(req,res)=>{
  if(req.method==='GET'&&req.url==='/chamber.js')return answer(res,200,script,'text/javascript; charset=utf-8');
  if(!auth(req))return answer(res,401,{error:'Authentication required'});
  if(req.method==='GET'&&req.url==='/api/state')return answer(res,200,{...state,historicalIndex:buildHistoricalIndex(state.history)});
+ if(req.method==='POST'&&req.url==='/api/readiness'){
+  if(req.headers.origin!==origin||!String(req.headers['content-type']).startsWith('application/json'))return answer(res,403,{error:'Same-origin JSON required'});
+  try{const input=await body(req);return answer(res,200,assessDecisionReadiness(input.report));}catch{return answer(res,400,{error:'Invalid report'});}
+ }
  if(req.method==='POST'&&req.url==='/api/command'){
   if(req.headers.origin!==origin||!String(req.headers['content-type']).startsWith('application/json'))return answer(res,403,{error:'Same-origin JSON required'});
   try{const cmd=await body(req);const next=applyCommand(state,cmd);if(next!==state)save(next);return answer(res,200,{receipt:state.receipts[cmd.id],session:state.sessions[cmd.sessionId]})}
