@@ -349,3 +349,35 @@ test('candidate reads and admission packets fail closed without intake.read auth
 
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+test('operation and event replay are authorized and content-bound after restart', () => {
+  const { root, intake } = setup();
+  try {
+    const first = ingestEmail(intake);
+    const restarted = new EvercraftIntakeFabric({
+      stateDir: path.join(root, 'intake'),
+      passportStateDir: path.join(root, 'passport'),
+    });
+    assert.throws(() => ingestEmail(restarted, {
+      adapter_actor_ref: 'adapter:fake',
+    }), /intake_adapter_not_authorized/);
+    assert.throws(() => ingestEmail(restarted, {
+      content_fingerprint: 'sha256:' + 'b'.repeat(64),
+    }), /intake_replay_conflict/);
+    assert.throws(() => ingestEmail(restarted, {
+      idempotency_key: 'ingest:changed-event-content',
+      content_fingerprint: 'sha256:' + 'b'.repeat(64),
+    }), /intake_replay_conflict/);
+    assert.throws(() => ingestEmail(restarted, {
+      external_event_id: 'gmail:message:different',
+    }), /intake_replay_conflict/);
+    assert.equal(ingestEmail(restarted).state, 'duplicate');
+    assert.equal(ingestEmail(restarted, {
+      idempotency_key: 'ingest:legitimate-retry',
+    }).state, 'deduplicated');
+    assert.equal(restarted.getCandidate(first.candidate.candidate_id, {
+      actor_ref: 'systemia:admission', at: '2026-09-27T18:01:00Z',
+    }).content_fingerprint, first.candidate.content_fingerprint);
+    assert.equal(fs.readFileSync(path.join(root, 'intake', 'candidates.jsonl'), 'utf8').trim().split('\n').length, 1);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});

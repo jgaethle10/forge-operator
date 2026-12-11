@@ -3107,6 +3107,11 @@ export async function startEvercraftComputeNode({
             configPath: path.join(CODE_ROOT, 'systemia', 'core', 'resident-services.json'),
             stateDir: path.join(stateRoot, 'supervisor'),
             env: serviceEnv,
+            // Only local owner configuration, never remote request input.
+            privateResearch: companyHeartbeat.enabled ? {
+              enabled: process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED === 'true',
+              authorityRoot: process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT || '',
+            } : null,
           });
           const health = supervisor.start({ immediateCycles: true });
           const serviceId = `svc_${randomBytes(8).toString('hex')}`;

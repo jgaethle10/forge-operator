@@ -36,6 +36,16 @@ function processIdentity(pid) {
       ['Z','X','x'].includes(fields[0])) throw Error('process_unavailable');
   return fields[19]; // Linux proc stat field 22, process start ticks.
 }
+const validUid = value => Number.isSafeInteger(value) && value > 0 && value < 4294967295;
+function processUidMatches(proc, expectedUid) {
+  const raw = boundedRead(proc+'/status',65536).toString('utf8');
+  const lines = raw.split('\n').filter(line=>line.startsWith('Uid:'));
+  if (lines.length!==1) throw Error('process_uid_unavailable');
+  const match = /^Uid:\s+(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*$/.exec(lines[0]);
+  if (!match) throw Error('process_uid_unavailable');
+  // Linux reports real, effective, saved-set and filesystem UIDs.
+  return match.slice(1).every(value=>Number(value)===expectedUid);
+}
 const sameFile = (a,b) => a.dev===b.dev && a.ino===b.ino &&
   a.size===b.size && a.mtimeNs===b.mtimeNs && a.ctimeNs===b.ctimeNs;
 const fingerprint = file => fs.statSync(file,{bigint:true});
@@ -59,7 +69,7 @@ export function pinnedDispatcherExpectation(repo, commit) {
   if (bytes.length>MAX) throw Error('blob_too_large');
   return sha(bytes);
 }
-export function observeDispatcherProcess({pid,repo,expectedSha256}={}) {
+export function observeDispatcherProcess({pid,repo,expectedSha256,expectedUid}={}) {
   const receipt = {
     schema:'evercraft.saban.dispatch-entrypoint-witness.v1',
     status:'hold',reason:null,pid:null,process_identity_stable:false,
@@ -68,14 +78,20 @@ export function observeDispatcherProcess({pid,repo,expectedSha256}={}) {
     complete_release_verified:false,physical_hardware_verified:false,
     work_completed_verified:false,service_changes:false,
     scheduler_created:false,private_arguments_returned:false,
+    os_uid_expectation_supplied:expectedUid!==undefined,
+    os_uid_matched:false,filesystem_confinement_verified:false,
+    filesystem_write_attribution_verified:false,
   };
   if (!Number.isSafeInteger(pid)||pid<1||!HASH.test(expectedSha256||''))
     return hold(receipt,'invalid_expectation_or_pid');
+  if (expectedUid!==undefined&&!validUid(expectedUid)) return hold(receipt,'invalid_nonroot_uid_expectation');
   receipt.pid=pid;
   try {
     const entry=absoluteEntrypoint(repo);
     const start=processIdentity(pid);
     const proc='/proc/'+pid;
+    if (expectedUid!==undefined&&!processUidMatches(proc,expectedUid))
+      return hold(receipt,'process_uid_mismatch');
     const executable=fs.readlinkSync(proc+'/exe');
     if (!['node','nodejs'].includes(path.basename(executable)))
       return hold(receipt,'unexpected_process_executable');
@@ -96,7 +112,10 @@ export function observeDispatcherProcess({pid,repo,expectedSha256}={}) {
     const argsAfter=boundedRead(proc+'/cmdline',65536).toString('utf8').split('\0');
     if (start!==end||argsAfter[1]!==entry||fs.readlinkSync(proc+'/exe')!==executable)
       return hold(receipt,'process_identity_changed');
+    if (expectedUid!==undefined&&!processUidMatches(proc,expectedUid))
+      return hold(receipt,'process_uid_mismatch');
     receipt.process_identity_stable=true;
+    receipt.os_uid_matched=expectedUid!==undefined;
     if (sha(bytes)!==expectedSha256)
       return hold(receipt,'entrypoint_digest_mismatch');
     receipt.current_entrypoint_bytes_matched=true;
@@ -116,11 +135,14 @@ function currentUnit() {
 if (process.argv[1] && import.meta.url===pathToFileURL(path.resolve(process.argv[1])).href) {
   let receipt;
   try {
-    const [repo,commit]=process.argv.slice(2);
-    if (process.argv.length!==4) throw Error('invalid_args');
+    const [repo,commit,uidArg]=process.argv.slice(2);
+    if (![4,5].includes(process.argv.length)) throw Error('invalid_args');
+    if (uidArg!==undefined&&!/^[1-9][0-9]{0,9}$/.test(uidArg)) throw Error('invalid_uid');
+    const expectedUid=uidArg===undefined?undefined:Number(uidArg);
+    if(expectedUid!==undefined&&!validUid(expectedUid)) throw Error('invalid_uid');
     const expectedSha256=pinnedDispatcherExpectation(repo,commit);
     const pid=currentUnit();
-    receipt=observeDispatcherProcess({pid,repo,expectedSha256});
+    receipt=observeDispatcherProcess({pid,repo,expectedSha256,expectedUid});
     if(currentUnit()!==pid) throw Error('unit_pid_changed');
     receipt={...receipt,unit:UNIT,pinned_git_commit:commit,
       unit_pid_stable:true,expected_sha256:expectedSha256};
@@ -128,7 +150,8 @@ if (process.argv[1] && import.meta.url===pathToFileURL(path.resolve(process.argv
     receipt={schema:'evercraft.saban.dispatch-entrypoint-witness.v1',
       status:'hold',reason:'unit_or_pin_unavailable',loaded_code_verified:false,
       work_completed_verified:false,service_changes:false,scheduler_created:false,
-      private_arguments_returned:false};
+      private_arguments_returned:false,os_uid_matched:false,
+      filesystem_confinement_verified:false,filesystem_write_attribution_verified:false};
   }
   process.stdout.write(JSON.stringify(receipt,null,2)+'\n');
   if(receipt.status!=='observed_entrypoint_matched') process.exitCode=3;

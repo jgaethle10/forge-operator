@@ -251,20 +251,6 @@ export class EvercraftIntakeFabric {
   ingest(input) {
     return this.#mutate(() => {
       const idempotencyKey = requiredString(input?.idempotency_key, 'idempotency_key');
-      const duplicateByOperation = this.ingestIdempotency.get(idempotencyKey);
-      if (duplicateByOperation) {
-        return {
-          state: 'duplicate',
-          candidate: duplicateByOperation,
-          receipt: stableReceipt({
-            schema: 'evercraft.intake.ingest-receipt.v1',
-            state: 'duplicate',
-            candidate_id: duplicateByOperation.candidate_id,
-            idempotency_key: idempotencyKey,
-          }),
-        };
-      }
-
       const type = sourceType(input?.source_type);
       const adapterActorRef = requiredString(input?.adapter_actor_ref, 'adapter_actor_ref');
       const receivedAt = iso(input?.received_at || new Date().toISOString(), 'received_at');
@@ -290,9 +276,37 @@ export class EvercraftIntakeFabric {
         externalEventId,
         contentFingerprint,
       });
+      // Replays are not a substitute for adapter authorization or exact event binding.
+      // Keep the original candidate immutable; mismatches fail closed for private review.
+      const assertReplayBinding = (candidate) => {
+        if (candidate.adapter_actor_ref !== adapterActorRef ||
+            candidate.source_type !== type ||
+            candidate.source_ref !== sourceRef ||
+            candidate.external_event_id !== externalEventId ||
+            candidate.content_ref !== contentRef ||
+            candidate.content_fingerprint !== contentFingerprint) {
+          throw new Error('intake_replay_conflict');
+        }
+      };
+      const duplicateByOperation = this.ingestIdempotency.get(idempotencyKey);
+      if (duplicateByOperation) {
+        assertReplayBinding(duplicateByOperation);
+        return {
+          state: 'duplicate',
+          candidate: duplicateByOperation,
+          receipt: stableReceipt({
+            schema: 'evercraft.intake.ingest-receipt.v1',
+            state: 'duplicate',
+            candidate_id: duplicateByOperation.candidate_id,
+            idempotency_key: idempotencyKey,
+          }),
+        };
+      }
+
       const duplicateCandidateId = this.dedupe.get(candidateDedupeKey);
       if (duplicateCandidateId) {
         const candidate = this.candidates.get(duplicateCandidateId);
+        assertReplayBinding(candidate);
         return {
           state: 'deduplicated',
           candidate,
