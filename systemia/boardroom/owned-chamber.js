@@ -11,9 +11,16 @@ function render(){
  if(!$('newseats').value)$('newseats').value=seats.map(s=>s.name+' | '+(s.role_key||'Advisor')).join('\n')||'Chief of Staff | Strategy\nContrarian | Risk';
  const ss=Object.values(state.sessions);if(!ss.some(s=>s.id===selected))selected=ss[0]?.id||'';
  options($('sessions'),ss.map(s=>[s.id,s.title]),selected);renderSession();
- const types=[...new Set(Object.values(state.history).map(x=>x.entity))].sort();options($('types'),types.map(t=>[t,t+' ('+historical(t).length+')']),$('types').value);renderHistory();
+ const types=[...new Set(Object.values(state.history).map(x=>x.entity))].sort();options($('types'),types.map(t=>[t,t+' ('+historical(t).length+')']),$('types').value);renderHistory();renderDossiers();
 }
 function renderSession(){const s=state.sessions[selected];$('session').replaceChildren();$('record').hidden=!s||s.status!=='open';$('tasks').hidden=!s||s.status!=='pending_approval';if(!s)return;$('session').append(el('h3',s.title),el('p',s.question),el('p',s.status));options($('seat'),s.seats.map(x=>[x.id,x.name]),$('seat').value);for(const m of s.messages){const d=el('details');d.append(el('summary',(s.seats.find(x=>x.id===m.seatId)?.name||m.seatId)+' · '+m.phase+' · manual/unverified'),el('pre',m.text));$('session').append(d)}if(s.decision)$('session').append(el('h3','Pending approval'),el('pre',JSON.stringify(s.decision,null,2)));for(const t of s.tasks)$('session').append(el('p',t.title+' · proposed, not executed'))}
+function renderDossiers(){
+ const idx=state.historicalIndex;if(!idx)return;
+ const box=$('dossiers');box.replaceChildren(el('p',idx.sessions.length+' historical sessions · '+idx.discussions.length+' discussions · '+idx.unlinked.length+' unresolved required references · '+idx.missingOptional.length+' absent optional references'));
+ function dossier(type,entry,relations){const record=state.history[type+':'+entry.id]?.record;const d=el('details');d.append(el('summary',record?.title||entry.id),el('pre',JSON.stringify(record,null,2)));for(const [field,childType] of relations){const ids=entry[field]||[];if(!ids.length)continue;d.append(el('h3',field+' ('+ids.length+')'));for(const id of ids){const child=state.history[childType+':'+id]?.record;const sub=el('details');sub.append(el('summary',child?.title||child?.seat_name||child?.status||id),el('pre',JSON.stringify(child,null,2)));d.append(sub)}}return d}
+ for(const s of idx.sessions)box.append(dossier('BoardSession',s,[['messages','BoardMessage'],['decisions','BoardDecision'],['tasks','BoardTask'],['runs','BoardRunRequest'],['briefings','DailyBriefing']]));
+ for(const d of idx.discussions)box.append(dossier('Discussion',d,[['responses','ModelResponse']]));
+}
 function renderHistory(){$('history').replaceChildren(...historical($('types').value).map(r=>{const d=el('details');d.append(el('summary',r.title||r.name||r.subject||r.id),el('pre',JSON.stringify(r,null,2)));return d}))}
 function bind(id,fn){$(id).addEventListener('click',async()=>{ $('error').textContent='';try{await fn()}catch(e){$('error').textContent=e.message}})}
 bind('unlock',async()=>{token=$('token').value;await refresh();$('token').value='';$('login').hidden=true;$('workspace').hidden=false});
