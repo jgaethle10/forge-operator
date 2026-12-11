@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,rm,writeFile,chmod,symlink,readFile} from 'node:fs/promises';
+import {mkdtemp,rm,writeFile,chmod,symlink,readFile,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
 import {admitMission} from '../control-plane/control-plane.mjs';
 import {createCapabilityRegistry} from './capability-runtime.mjs';
 import {startGoalWork,recordGoalOutcome} from './goal-runtime.mjs';
-import {reconcileContinuationInventory} from './goal-continuation-inventory.mjs';
+import {reconcileContinuationInventory,runPrivateCompanyInventory} from './goal-continuation-inventory.mjs';
 const now=new Date('2026-12-10T20:00:00Z');
 const sha=b=>createHash('sha256').update(b).digest('hex');
 async function fixture(fn){
@@ -62,5 +62,56 @@ test('holds changed admission bytes, plan drift, nonprivate paths and duplicate 
   await check({...opts,records:[{...row,goal_relpath:'alias.json'}]});
   await assert.rejects(()=>reconcileContinuationInventory({...opts,records:[row,{...row,mission_key:'other'}]}),/duplicate/);
   assert.equal(calls(),0);
+ });
+});
+
+async function exportFixture(fn){
+ await fixture(async({dir,opts,row,calls})=>{
+  const shared=await mkdtemp(join(tmpdir(),'company-shared-'));
+  const privateDir=join(dir,'kaidance-rd-continuity');
+  const latest=join(privateDir,'company-inventory-latest.json');
+  await mkdir(privateDir,{mode:0o700});
+  const expected=JSON.stringify({schema:'evercraft.systemia.expected-mission-set.v1',
+   source_ref:'fixture:separate-roster',observed_at:now.toISOString(),mission_keys:opts.expectedMissionKeys});
+  await writeFile(join(privateDir,'company-expected-missions.json'),expected,{mode:0o600});
+  const binding={schema:'evercraft.systemia.company-inventory-bindings.v1',
+   scope:'all_estate_observation',enabled:true,expected_sha256:sha(expected),records:opts.records};
+  const bindingPath=join(privateDir,'company-inventory-bindings.json');
+  await writeFile(bindingPath,JSON.stringify(binding),{mode:0o600});
+  const config={enabled:true,tick:Math.floor(+now/300000),now,root:process.cwd(),
+   outDir:join(shared,'company'),authorityRoot:dir};
+  try{await fn({config,latest,binding,bindingPath,calls,dir});}
+  finally{await rm(shared,{recursive:true,force:true});}
+ });
+}
+test('private company observer exports actual admission readback with separate roster, no registry or execution',async()=>{
+ await exportFixture(async({config,latest,calls})=>{
+  assert.deepEqual(await runPrivateCompanyInventory(config),{status:'private_observation_written'});
+  const out=JSON.parse(await readFile(latest,'utf8'));
+  assert.equal(out.company_tick,config.tick);
+  assert.equal(out.rows.find(x=>x.mission_key==='alpha').status,'admission_checkpoint_reconciled_registry_unbound');
+  assert.equal(out.rows.find(x=>x.mission_key==='missing').status,'missing_inventory_binding');
+  assert.equal(out.registry_bound,false);assert.equal(out.coverage_verified,false);
+  assert.equal(out.live_capacity_verified,false);assert.equal(out.dispatches,0);assert.equal(calls(),0);
+ });
+});
+test('CI, duplicate ticks, missing opt-in and mismatched roster cannot export a fresh observation',async()=>{
+ await exportFixture(async({config,latest,binding,bindingPath})=>{
+  assert.deepEqual(await runPrivateCompanyInventory({...config,githubActions:true}),{status:'not_configured'});
+  assert.deepEqual(await runPrivateCompanyInventory({...config,duplicate:true}),{status:'duplicate_tick'});
+  await writeFile(bindingPath,JSON.stringify({...binding,enabled:false}));
+  assert.deepEqual(await runPrivateCompanyInventory(config),{status:'held'});
+  await writeFile(bindingPath,JSON.stringify({...binding,expected_sha256:'0'.repeat(64)}));
+  assert.deepEqual(await runPrivateCompanyInventory(config),{status:'held'});
+  await assert.rejects(()=>readFile(latest),{code:'ENOENT'});
+ });
+});
+test('private output does not follow symlinks or accept repository/shared overlap',async()=>{
+ await exportFixture(async({config,latest,dir})=>{
+  const target=join(dir,'goal.json'),original=await readFile(target,'utf8');
+  await symlink(target,latest);
+  assert.deepEqual(await runPrivateCompanyInventory(config),{status:'held'});
+  assert.equal(await readFile(target,'utf8'),original);
+  assert.deepEqual(await runPrivateCompanyInventory({...config,root:dir}),{status:'held'});
  });
 });

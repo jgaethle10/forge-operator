@@ -17,6 +17,7 @@ import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mj
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
 import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
 import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
+import {runPrivateCompanyInventory} from './goal-continuation-inventory.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
 import {runNextgenHandoff} from './kaidance-nextgen-handoff.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
@@ -659,6 +660,13 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     rdAuthorityRoot:process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT||'',
     revenuePulseEnabled:process.env.SYSTEMIA_KAIDANCE_REVENUE_PULSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
     buyerDiscoveryDirectory:process.env.SYSTEMIA_KAIDANCE_BUYER_DISCOVERY_DIR||''});
+  // Private estate observation on the existing committed tick, after the
+  // company/revenue cycle. A separate owner binding file is mandatory.
+  const companyInventory=await runPrivateCompanyInventory({
+   enabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
+   githubActions:process.env.GITHUB_ACTIONS==='true',duplicate:result.duplicate,tick:result.tick,
+   root:sourceRoot,outDir,authorityRoot:process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT||'',now:new Date()
+  });
   const handoff=runNextgenHandoff({
    githubActions:process.env.GITHUB_ACTIONS==='true',
    companyDuplicate:result.duplicate,tick:result.tick,
@@ -721,6 +729,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    gems_scientific_validation_verified:false,gems_capture_retried:false,
    aircore_verified_cadr_cfm:null,aircore_prototype_built:false,
    next_action_execution_authorized:false,
+   company_inventory_observation:companyInventory.status,
    creative_development:creative,
    nextgen_handoff:handoff,
    medical_discovery:{status:medical.status,source_queries:medical.source_queries,
