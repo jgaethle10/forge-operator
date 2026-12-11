@@ -54,3 +54,54 @@ export function reconcileHistoricalProfiles({originalBytes,expectedSha256,regist
   historic_roster_complete_verified:false,archive_origin_independently_verified:false,
   rights_privacy_verified:false,profile_replacement_authorized:false,execution_authorized:false};
 }
+
+// Exact recovered snapshot review, not reconstruction of original database bytes.
+// Explicit kind keeps institutional doctrine separate from agent qualifications.
+export function reviewHistoricalLearning({snapshotBytes,expectedSha256,kind,definitions=load('./superteam-modern-profiles.json')}={}){
+ if(!Buffer.isBuffer(snapshotBytes)||snapshotBytes.length<1||snapshotBytes.length>2_000_000||
+    typeof expectedSha256!=='string'||!/^[a-f0-9]{64}$/.test(expectedSha256)||sha(snapshotBytes)!==expectedSha256)
+  throw Error('learning snapshot digest or size invalid');
+ if(!['education','leadership'].includes(kind))throw Error('unknown snapshot kind');
+ const text=new TextDecoder('utf-8',{fatal:true}).decode(snapshotBytes);
+ const lines=text.split(/\r?\n/),begin=lines.indexOf('BEGIN_RECORDS_JSONL'),end=lines.indexOf('END_RECORDS_JSONL');
+ if(begin<1||end<=begin+1||lines.lastIndexOf('BEGIN_RECORDS_JSONL')!==begin||
+    lines.lastIndexOf('END_RECORDS_JSONL')!==end||lines.slice(end+1).some(x=>x.trim())||end-begin>3001||
+    (kind==='education'?!lines[0].startsWith('EVERCRAFT PRIVATE AGENT EDUCATION RECOVERY | '):
+     !lines[0].startsWith('EVERCRAFT CANON | SOURCE RECOVERY | ')))throw Error('invalid snapshot framing');
+ const profiles=definitions?.profiles;
+ if(!Array.isArray(profiles)||profiles.length>2000||!profiles.every(p=>p&&bounded(p.agent_id)&&bounded(p.name))||
+    !unique(profiles.map(p=>p.agent_id)))throw Error('invalid modern profiles');
+ const seen=new Set(),records=[];
+ for(const line of lines.slice(begin+1,end)){
+  const envelope=JSON.parse(line);
+  const entity=kind==='leadership'?'LeadershipCanon':envelope?.source_entity;
+  const r=kind==='leadership'?envelope:envelope?.record;
+  if(!r||!bounded(r.id)||!['AgentEducationRecord','CompetencyRecord','LeadershipCanon'].includes(entity)||
+     (kind==='education'&&entity==='LeadershipCanon')||
+     (kind==='leadership'&&Object.hasOwn(r,'record')))throw Error('invalid learning record');
+  const key=entity+':'+r.id;
+  if(seen.has(key))throw Error('duplicate learning record');
+  seen.add(key);
+  const name=entity==='AgentEducationRecord'?r.agent_name:entity==='CompetencyRecord'?r.learner_name:null;
+  if(entity!=='LeadershipCanon'&&!bounded(name))throw Error('missing historical learner name');
+  if(entity==='CompetencyRecord'&&r.learner_type!=='evercraft_agent'&&r.learner_type!=='agent')
+   throw Error('non-agent competency held');
+  const matches=name===null?[]:profiles.filter(p=>norm(p.name)===norm(name));
+  const state=entity==='LeadershipCanon'?'institutional_doctrine_review_required':
+    matches.length===1?'name_match_review_required':matches.length>1?'ambiguous_modern_name':'unmatched_historical_name';
+  const optional=v=>v===null||v===undefined?null:bounded(v,240)?v:null;
+  records.push({source_entity:entity,record_id:r.id,record_sha256:sha(JSON.stringify(r)),source_line_sha256:sha(line),
+    historical_learner_name:name,source_learner_id:optional(r.learner_id),source_mission_id:optional(r.mission_id??r.source_mission_id),
+    candidate_agent_ids:matches.map(p=>p.agent_id),state,
+    historical_status:optional(r.review_status??r.status),historical_backfill:r.historical_backfill===true,
+    historical_competency_level:entity==='CompetencyRecord'?optional(r.level):null,
+    historical_retest_by:entity==='CompetencyRecord'?optional(r.expires_or_retest_by):null,
+    competency_limitations_present:entity==='CompetencyRecord'&&Array.isArray(r.limitations)&&r.limitations.length>0,
+    identity_verified:false,competency_currently_verified:false,execution_authorized:false});
+ }
+ const counts={};for(const r of records)counts[r.source_entity]=(counts[r.source_entity]??0)+1;
+ return {schema:'evercraft.superteam.historical-learning-review.v1',snapshot_kind:kind,snapshot_sha256:expectedSha256,
+  record_counts:counts,records,matched_candidate_count:new Set(records.filter(r=>r.state==='name_match_review_required').flatMap(r=>r.candidate_agent_ids)).size,
+  independent_source_origin_verified:false,database_original_bytes_verified:false,rights_privacy_verified:false,
+  commissioning_evidence_eligible:false,execution_authorized:false};
+}

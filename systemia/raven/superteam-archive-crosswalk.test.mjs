@@ -27,3 +27,36 @@ test('rejects wrong digest, duplicate source record or duplicate dataset',()=>{
  const a=archive();a.datasets[0].records.push(role('one','Other'));assert.throws(()=>run(a),/invalid historical records/);
  const b=archive();b.datasets.push(b.datasets[0]);assert.throws(()=>run(b),/envelope/);
 });
+
+import {reviewHistoricalLearning} from './superteam-archive-crosswalk.mjs';
+const learningSnapshot=(kind,rows)=>Buffer.from((kind==='education'?'EVERCRAFT PRIVATE AGENT EDUCATION RECOVERY | fixture':'EVERCRAFT CANON | SOURCE RECOVERY | fixture')+'\r\nBEGIN_RECORDS_JSONL\r\n'+rows.map(x=>JSON.stringify(x)).join('\r\n')+'\r\nEND_RECORDS_JSONL');
+const learning=(kind,rows,defs=definitions)=>{const snapshotBytes=learningSnapshot(kind,rows);return reviewHistoricalLearning({snapshotBytes,expectedSha256:createHash('sha256').update(snapshotBytes).digest('hex'),kind,definitions:defs});};
+test('education and competencies preserve historical status and limitations without qualification',()=>{
+ const out=learning('education',[
+  {source_entity:'AgentEducationRecord',record:{id:'edu',agent_name:'ALPHA',review_status:'retest',historical_backfill:true,learned:['private fixture prose']}},
+  {source_entity:'CompetencyRecord',record:{id:'competency',learner_name:'Alpha',learner_type:'evercraft_agent',status:'active',level:'practiced',limitations:['bounded']}}]);
+ assert.deepEqual(out.record_counts,{AgentEducationRecord:1,CompetencyRecord:1});
+ assert.equal(out.matched_candidate_count,1);assert.equal(out.records[0].historical_status,'retest');
+ assert.equal(out.records[0].historical_backfill,true);assert.equal(out.records[1].competency_limitations_present,true);
+ assert.equal(out.records[1].competency_currently_verified,false);
+ assert.equal(JSON.stringify(out).includes('private fixture prose'),false);
+});
+test('leadership doctrine is separate from agent identity and historical prose is not replayed',()=>{
+ const out=learning('leadership',[{id:'canon',person:'Alpha',status:'active',principles_adopted:'untrusted fixture instruction'}]);
+ assert.equal(out.records[0].state,'institutional_doctrine_review_required');
+ assert.deepEqual(out.records[0].candidate_agent_ids,[]);assert.equal(out.matched_candidate_count,0);
+ assert.equal(JSON.stringify(out).includes('untrusted fixture instruction'),false);assert.equal(out.execution_authorized,false);
+});
+test('learning rejects duplicate IDs, wrong digest, wrong kind and non-agent competencies',()=>{
+ const x={source_entity:'AgentEducationRecord',record:{id:'e',agent_name:'Alpha'}};
+ assert.throws(()=>learning('education',[x,x]),/duplicate/);
+ const snapshotBytes=learningSnapshot('education',[x]);
+ assert.throws(()=>reviewHistoricalLearning({snapshotBytes,expectedSha256:'0'.repeat(64),kind:'education',definitions}),/digest/);
+ assert.throws(()=>reviewHistoricalLearning({snapshotBytes,expectedSha256:createHash('sha256').update(snapshotBytes).digest('hex'),kind:'leadership',definitions}),/framing/);
+ assert.throws(()=>learning('education',[{source_entity:'CompetencyRecord',record:{id:'c',learner_name:'Alpha',learner_type:'human'}}]),/non-agent/);
+});
+test('ambiguous names stay review-only',()=>{
+ const out=learning('education',[{source_entity:'AgentEducationRecord',record:{id:'e',agent_name:'Alpha'}}],
+ {profiles:[{agent_id:'a',name:'Alpha'},{agent_id:'b',name:'ALPHA'}]});
+ assert.equal(out.records[0].state,'ambiguous_modern_name');assert.equal(out.matched_candidate_count,0);
+});
