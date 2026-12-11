@@ -1,0 +1,40 @@
+{
+  "schema": "evercraft.hana.upper-limb-quarantine.v1",
+  "date": "2026-12-10",
+  "authority": "owner-pasted NextGen terminal output; not independently attested",
+  "source_url": "https://caskanatomy.info/open3dmodelfiles/upper-limb/upper-limb-glb.zip",
+  "historical": {
+    "bytes": 6160131,
+    "sha256": "5af0190a6d7bf47393447ac30021e4f3ba619721c7f3a620c39a895947078432",
+    "glb_bytes": 6911588,
+    "authority": "third-party historical report"
+  },
+  "observed": {
+    "bytes": 6157485,
+    "sha256": "6e42dce574f044fc7f2c4a608be213f6349d538d31d190db343f314ec7ca5368",
+    "valid_zip": true,
+    "members": [
+      {
+        "name": "upper-limb.glb",
+        "bytes": 6799076,
+        "crc32": "9057a48a",
+        "sha256": "9a8b824935a399aef750c7b78bacdccfb54ae7104c3065147de0f37f69d82dfe",
+        "glb_magic_valid": true
+      }
+    ]
+  },
+  "difference": {
+    "archive_bytes": -2646,
+    "glb_bytes": -112512
+  },
+  "state": "quarantined_distinct_candidate",
+  "historical_checksum_match": false,
+  "provenance_verified": false,
+  "license_review": "pending_asset_specific",
+  "metadata_inventory_authorized": true,
+  "geometry_decoding_authorized": false,
+  "registration_authorized": false,
+  "anatomical_scoring_authorized": false,
+  "clinical_claims_authorized": false,
+  "next_gate": "Repeat download over HTTPS into separate path; compare complete bytes, retain response metadata; run existing isolated metadata inventory on observed hash only. Matching repeat download establishes reproducibility, not publisher authenticity or rights."
+}
