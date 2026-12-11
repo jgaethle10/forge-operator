@@ -1,8 +1,8 @@
 // Owner-private census crosswalk for the existing Systemia continuation bridge.
 // Explicit local records only. This is an observer, not a mission store or grant.
-import {open,lstat,realpath} from 'node:fs/promises';
+import {open,lstat,realpath,rename,unlink} from 'node:fs/promises';
 import {constants} from 'node:fs';
-import {createHash} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import path from 'node:path';
 import {selectCapabilityAdapter} from './capability-runtime.mjs';
 import {refreshGoal} from './goal-runtime.mjs';
@@ -68,7 +68,7 @@ function checkPlan(plan,state,mission,clock){
    throw Error('admitted plan drift');
  }
 }
-export async function reconcileContinuationInventory({authorityRoot,expectedMissionKeys,records,registry,now=new Date()}={}){
+export async function reconcileContinuationInventory({authorityRoot,expectedMissionKeys,records,registry=null,now=new Date()}={}){
  const clock=+new Date(now);
  if(typeof process.getuid!=='function'||!Number.isFinite(clock)||typeof authorityRoot!=='string'||
     !path.isAbsolute(authorityRoot)||path.resolve(authorityRoot)!==authorityRoot||authorityRoot===path.parse(authorityRoot).root||
@@ -104,7 +104,7 @@ export async function reconcileContinuationInventory({authorityRoot,expectedMiss
    const ready=refreshGoal(s,new Date(clock)).next_work_keys;
    // Report only candidate next actions. Even a digest-matched plan grants
    // no execution authority, and this function cannot call adapter.execute.
-   for(const key of ready){
+   for(const key of registry===null?[]:ready){
     const t=s.tasks.find(x=>x.work_key===key),route=a.value.dispatch.find(x=>x.work_key===key);
     if(t.status!=='pending'||t.attempt!==0||t.recovery_hold||t.human_gate_required!==false||
        t.human_gate_unresolved!==false||s.tasks.some(x=>x.status==='executing'||x.recovery_hold)||
@@ -120,12 +120,87 @@ export async function reconcileContinuationInventory({authorityRoot,expectedMiss
     info.candidate_work.push({work_key:key,capability_key:adapter.capability_key});
    }
    rows.push({...info,status:info.candidate_work.length?'candidate_review_required':
-    s.tasks.every(t=>t.status==='complete')?'completed_goal_successor_review_required':'no_eligible_readonly_candidate',
+    s.tasks.every(t=>t.status==='complete')?'completed_goal_successor_review_required':
+    registry===null?'admission_checkpoint_reconciled_registry_unbound':'no_eligible_readonly_candidate',
     goal_key:s.goal_key,goal_revision:s.revision,admission_sha256:a.sha256,goal_sha256:g.sha256});
   }catch{rows.push({...info,status:'source_or_admission_held'});}
  }
  return {schema:'evercraft.systemia.continuation-inventory-observation.v1',observed_at:new Date(clock).toISOString(),
   expected_count:expected.size,observed_count:rows.length,rows,
   expected_set_fully_reconciled:expected.size>0&&rows.filter(r=>r.expected).every(r=>r.goal_revision!==undefined),
-  coverage_verified:false,admission_authority:false,execution_authorized:false,dispatches:0};
+  registry_bound:registry!==null,coverage_verified:false,admission_authority:false,execution_authorized:false,dispatches:0};
+}
+
+const DIRECTORY='kaidance-rd-continuity';
+const EXPECTED=DIRECTORY+'/company-expected-missions.json';
+const BINDINGS=DIRECTORY+'/company-inventory-bindings.json';
+const LATEST=DIRECTORY+'/company-inventory-latest.json';
+const within=(a,b)=>a===b||a.startsWith(b+path.sep);
+const overlaps=(a,b)=>within(a,b)||within(b,a);
+async function ownedDir(dir){
+ const st=await lstat(dir);
+ if(!st.isDirectory()||st.isSymbolicLink()||st.uid!==process.getuid()||
+    (st.mode&0o077)||await realpath(dir)!==dir)throw Error('private directory required');
+}
+async function atomicPrivateObservation(root,value){
+ const target=path.join(root,LATEST);
+ try{const st=await lstat(target);
+  if(!st.isFile()||st.isSymbolicLink()||st.uid!==process.getuid()||
+     (st.mode&0o077)||st.nlink!==1)throw Error('unsafe output');
+ }catch(e){if(e.code!=='ENOENT')throw e;}
+ const bytes=Buffer.from(JSON.stringify(value,null,2)+'\n');
+ if(bytes.length>2_000_000)throw Error('observation exceeds bound');
+ const tmp=path.join(path.dirname(target),'.company-inventory-'+randomBytes(12).toString('hex'));
+ const fd=await open(tmp,constants.O_WRONLY|constants.O_CREAT|constants.O_EXCL|constants.O_NOFOLLOW,0o600);
+ try{
+  try{await fd.writeFile(bytes);await fd.sync();}finally{await fd.close();}
+  await rename(tmp,target);
+ }finally{await unlink(tmp).catch(e=>{if(e.code!=='ENOENT')throw e;});}
+}
+// Called only from the already-committed company cycle or a staged local test.
+// Explicit private scope opt-in comes from an owner-controlled binding file;
+// the R&D environment flag alone never authorizes an estate-wide scan.
+// No registry is constructed here: actual worker binding is a separate gate.
+export async function runPrivateCompanyInventory({
+ enabled=false,githubActions=false,duplicate=false,tick,root,outDir,authorityRoot='',now=new Date()
+}={}){
+ if(!enabled||githubActions||!authorityRoot)return {status:'not_configured'};
+ if(duplicate)return {status:'duplicate_tick'};
+ const clock=+new Date(now);
+ if(typeof process.getuid!=='function'||!Number.isSafeInteger(tick)||
+    !Number.isFinite(clock)||tick!==Math.floor(clock/300000)||
+    typeof authorityRoot!=='string'||!path.isAbsolute(authorityRoot)||
+    path.resolve(authorityRoot)!==authorityRoot||authorityRoot===path.parse(authorityRoot).root)
+  return {status:'held'};
+ try{
+  const repo=await realpath(root),shared=await realpath(path.dirname(path.resolve(outDir)));
+  if(overlaps(authorityRoot,repo)||overlaps(authorityRoot,shared))return {status:'held'};
+  await ownedDir(authorityRoot);await ownedDir(path.join(authorityRoot,DIRECTORY));
+  let bindings;
+  try{bindings=await readPrivate(authorityRoot,BINDINGS);}
+  catch(e){if(e.code==='ENOENT')return {status:'not_configured'};throw e;}
+  const b=bindings.value;
+  if(b?.schema!=='evercraft.systemia.company-inventory-bindings.v1'||
+     b.scope!=='all_estate_observation'||b.enabled!==true||
+     !hash(b.expected_sha256)||!Array.isArray(b.records)||b.records.length>2000||
+     b.records.some(x=>!x||[x.admission_relpath,x.goal_relpath].some(p=>
+       typeof p==='string'&&p.startsWith(DIRECTORY+'/'))))return {status:'held'};
+  // Roster is a distinct owner-supplied source, never derived from bindings.
+  const expected=await readPrivate(authorityRoot,EXPECTED);
+  const e=expected.value,age=clock-Date.parse(e?.observed_at);
+  if(expected.sha256!==b.expected_sha256||e?.schema!=='evercraft.systemia.expected-mission-set.v1'||
+     !id(e.source_ref)||!Number.isFinite(age)||age<0||age>86400000||
+     !Array.isArray(e.mission_keys)||!e.mission_keys.length)return {status:'held'};
+  const observation=await reconcileContinuationInventory({authorityRoot,
+   expectedMissionKeys:e.mission_keys,records:b.records,registry:null,now});
+  await atomicPrivateObservation(authorityRoot,{
+   ...observation,company_tick:tick,expected_source_ref:e.source_ref,
+   expected_source_sha256:expected.sha256,binding_source_sha256:bindings.sha256,
+   denominator_authority:'owner_supplied_not_independently_verified',
+   live_registry_verified:false,live_capacity_verified:false
+  });
+  // Only coarse status leaves the private root. A prior report is stale
+  // unless its tick matches the current successful observation.
+  return {status:'private_observation_written'};
+ }catch{return {status:'held'};}
 }
