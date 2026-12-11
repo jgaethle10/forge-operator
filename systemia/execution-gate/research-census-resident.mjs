@@ -3,6 +3,7 @@
 // The existing Systemia admission layer must supply its admitted goal file.
 // Physical allocation, scanner invocation and independent readback are
 // privileged runtime bindings, NOT client-supplied callbacks.
+import {createHash} from 'node:crypto';
 import {EvercraftExecutionGate,requestFingerprint} from './gate.mjs';
 import {CENSUS,censusLeaseId,censusRequestFingerprint,isCensusLease,normalizeCensusRequest} from './research-census-admission.mjs';
 import {readGoalState} from '../organism/goal-store.mjs';
@@ -86,7 +87,14 @@ export function createCensusResidentDispatch({gate,verifyAdmission,reserveOwnedC
      return {result:'blocked'};
     }
    }}]);
-   const result=await executePersistedGoalWork({filePath,workKey,registry});
+   // Fence the exact admission-reviewed goal inside the existing durable CAS.
+   // If a concurrent writer changes the plan while admission is awaited,
+   // no capacity reservation or scanner callback may occur.
+   const expectedContinuation={revision:state.revision,
+    state_sha256:createHash('sha256').update(JSON.stringify(state)).digest('hex'),
+    mission_key:state.mission_key,goal_key:state.goal_key,dedupe_key:binding.leaseId,
+    capability_key:CENSUS.capability};
+   const result=await executePersistedGoalWork({filePath,workKey,registry,expectedContinuation});
    return {status:result.ok?'verified_candidate_inventory':'held',execution_verified:result.ok===true};
   }catch{return hold('resident_dispatch_held')}
  };

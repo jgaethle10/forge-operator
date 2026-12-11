@@ -12,7 +12,7 @@ import {createCensusIntake} from './research-census-intake.mjs';
 import {createResearchCensusControl} from './research-census-control.mjs';
 import {createCensusResidentDispatch,censusGoalBinding} from './research-census-resident.mjs';
 import {createGoalState,admitGoalPlan} from '../organism/goal-runtime.mjs';
-import {createGoalStateFile,readGoalState} from '../organism/goal-store.mjs';
+import {createGoalStateFile,readGoalState,mutateGoalState} from '../organism/goal-store.mjs';
 const actor='user:census-fixture';
 const request={schema:'evercraft.research-census.request.v1',request_id:'a'.repeat(32)};
 const pins={sourceSha:'b'.repeat(40),rootManifestHash:'sha256:'+'c'.repeat(64)};
@@ -102,17 +102,24 @@ test('started leases cannot be cancelled and completion claims do not expose unv
  assert.deepEqual(observed,{status:'recorded',lease_state:'completed',execution_verified:false,receipt_available:false});
 });
 
-async function residentFixture(t,{admitted=true,capacity=true,readback=true}={}){
+async function residentFixture(t,{admitted=true,capacity=true,readback=true,changeDuringAdmission=false}={}){
  const f=fixture(t),root=fs.mkdtempSync(path.join(os.tmpdir(),'census-goal-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const filePath=path.join(root,'goal.json'),grantId='grant_census';
  const binding=censusGoalBinding({request,actor,grantId,...pins});
  await createGoalStateFile(filePath,admitGoalPlan({state:createGoalState({goalKey:'fixture-goal',missionKey:'fixture-mission',objective:'candidate inventory',contextRefs:binding.contextRefs}),plan:[binding.plan]}));
- const counts={scanner:0,readback:0,finalize:[]};
+ const counts={scanner:0,readback:0,capacity:0,finalize:[]};
+ let changed=false;
  const h=c=>'sha256:'+c.repeat(64);
  const dispatch=createCensusResidentDispatch({gate:f.gate,...pins,
-  verifyAdmission:async()=>admitted,
-  reserveOwnedCapacity:async identity=>({...identity,approved:capacity,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>counts.finalize.push(outcome.state)}),
+  verifyAdmission:async()=>{
+   if(changeDuringAdmission&&!changed){
+    changed=true;
+    await mutateGoalState(filePath,state=>({...state,revision:state.revision+1,context_refs:[]}));
+   }
+   return admitted;
+  },
+  reserveOwnedCapacity:async identity=>{counts.capacity++;return {...identity,approved:capacity,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>counts.finalize.push(outcome.state)};},
   runOwnedScanner:async identity=>{
    counts.scanner++;const state=await readGoalState(filePath);
    assert.equal(state.tasks[0].status,'executing');assert.equal(state.tasks[0].attempt_key,identity.attempt_key);
@@ -147,6 +154,17 @@ test('resident concurrent attempts cannot launch scanner twice',async t=>{
  const f=await residentFixture(t);await Promise.all([f.run(),f.run()]);assert.equal(f.counts.scanner,1);
 });
 
+test('resident holds a goal changed during asynchronous admission before durable claim or capacity reservation',async t=>{
+ const f=await residentFixture(t,{changeDuringAdmission:true});
+ assert.equal((await f.run()).status,'held');
+ const state=await readGoalState(f.filePath);
+ assert.equal(state.tasks[0].attempt,0);
+ assert.equal(state.tasks[0].status,'pending');
+ assert.equal(f.counts.capacity,0);assert.equal(f.counts.scanner,0);
+ assert.equal(f.gate.getLease(f.binding.leaseId),null);
+ assert.equal(f.meter.getEntitlementState('ent_census').reserved,0);
+});
+ 
 function intakeFixture(t,{write=true}={}){
  const f=fixture(t),adapterActor='adapter:census-fixture',admissionReader='systemia:admission-fixture';
  const starts_at=new Date(Date.now()-60000).toISOString(),ends_at=new Date(Date.now()+3600000).toISOString();
