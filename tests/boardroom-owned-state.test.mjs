@@ -51,6 +51,9 @@ test('local process import, HTTP auth, same-origin writes and persistence',{time
   const indexedAgain=spawnSync(process.execPath,[script,'index-agents',agentPath],{env,encoding:'utf8'});assert.equal(indexedAgain.status,0,indexedAgain.stderr);
   const emptyPath=join(dir,'empty.txt');writeFileSync(emptyPath,JSON.stringify({schema:'evercraft.superagent-live-source-capture.v1'}),{mode:0o600});
   assert.notEqual(spawnSync(process.execPath,[script,'index-agents',emptyPath],{env,encoding:'utf8'}).status,0);
+  const universityPath=join(dir,'university.txt');
+  writeFileSync(universityPath,[{schema:'evercraft.university-data-capture.v1'},{entity:'UniversityLearnerProfile',record:{id:'p',agent_app_id:'fixture-agent',agent_principal_id:'private-principal'}},{entity:'UniversityMissionRun',record:{id:'m',agent_app_id:'fixture-agent',agent_principal_id:'private-principal'}}].map(x=>JSON.stringify(x)).join('\n'),{mode:0o600});
+  const uni=spawnSync(process.execPath,[script,'index-university',universityPath],{env,encoding:'utf8'});assert.equal(uni.status,0,uni.stderr);assert.equal(JSON.parse(uni.stdout).records,2);
   child=spawn(process.execPath,[script,'serve'],{env,stdio:['ignore','pipe','pipe']});
   await Promise.race([once(child.stdout,'data'),once(child,'exit').then(()=>{throw Error('Server exited')})]);
   const url='http://127.0.0.1:'+port,headers={authorization:'Bearer '+token};
@@ -58,7 +61,7 @@ test('local process import, HTTP auth, same-origin writes and persistence',{time
   assert.equal((await fetch(url+'/api/state',{headers:{...headers,origin:'https://example.invalid'}})).status,403);
   assert.match(await (await fetch(url)).text(),/AI Boardroom/);
   assert.equal((await (await fetch(url+'/api/state',{headers})).json()).history['BoardSeat:old-seat'].record.name,'Historical CFO');
-  const dossierState=await (await fetch(url+'/api/state',{headers})).json();assert.equal(dossierState.agentRecoveryIndex.agents[0].name,'Fixture');assert.equal(dossierState.agentRecoveryIndex.executionAuthority,false);assert.doesNotMatch(JSON.stringify(dossierState),/PRIVATE_FIXTURE_DO_NOT_EXPOSE/);
+  const dossierState=await (await fetch(url+'/api/state',{headers})).json();assert.equal(dossierState.agentRecoveryIndex.agents[0].name,'Fixture');assert.equal(dossierState.agentRecoveryIndex.executionAuthority,false);assert.doesNotMatch(JSON.stringify(dossierState),/PRIVATE_FIXTURE_DO_NOT_EXPOSE|private-principal/);assert.equal(dossierState.universityEvidenceIndex.agents[0].missions,1);assert.equal(dossierState.universityEvidenceIndex.currentCompetencyVerified,false);
   const post=await fetch(url+'/api/command',{method:'POST',headers:{...headers,origin:url,'content-type':'application/json'},body:JSON.stringify(create)});
   assert.equal(post.status,200);assert.equal((await post.json()).session.id,'session1');
   const review=await fetch(url+'/api/readiness',{method:'POST',headers:{...headers,origin:url,'content-type':'application/json'},body:JSON.stringify({report:{}})});assert.equal(review.status,200);const verdict=await review.json();assert.equal(verdict.status,'needs_review');assert.equal(verdict.approvalAuthority,false);
