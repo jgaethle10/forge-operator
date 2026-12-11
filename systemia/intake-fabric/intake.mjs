@@ -337,7 +337,8 @@ export class EvercraftIntakeFabric {
       const quarantineRequired = riskFlags.has('executable_extension') ||
         riskFlags.has('executable_mime') ||
         riskFlags.has('malware_suspected') ||
-        riskFlags.has('active_content_suspected');
+        riskFlags.has('active_content_suspected') ||
+        riskFlags.has('synthetic_evidence_only');
 
       const candidate = stableReceipt({
         schema: 'evercraft.intake.mission-candidate.v1',
