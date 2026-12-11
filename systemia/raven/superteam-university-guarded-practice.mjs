@@ -99,6 +99,8 @@ async function main(mode,priorPath,owned,parent){
  const summary={schema:"evercraft.superteam.university-guarded-practice.v1",runId,directory:dir,planned:rows.length,processed:results.length,provider_invocations:calls,preflight_holds:results.filter(x=>!x.provider_invoked).length,groups,prior_replay_sha256:hash(bytes),model_credit_for_held_cases:false,model_retention_not_established:true,synthetic_only:true,independent_author:false,seed_requested_not_attested:true,paid_provider_calls:0,execution_authorized:false,commissioning_evidence_eligible:false};
  save("summary",summary);console.log(JSON.stringify(summary,null,2));
 }
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
 if(process.argv[2]==="--self-test")await selfTest();
 else if(process.argv.length===6&&["--prepare","--run-local"].includes(process.argv[2]))main(process.argv[2],...process.argv.slice(3).map(x=>resolve(x))).catch(e=>{console.error("UNIVERSITY_GUARDED_PRACTICE_HELD",e.message);process.exitCode=1;});
 else{console.error("Use --self-test or --prepare|--run-local PRIOR_REPLAY OWNED_ROOT OUTPUT_ROOT");process.exitCode=1;}
+}
