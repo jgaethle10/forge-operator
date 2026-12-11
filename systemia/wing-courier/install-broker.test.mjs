@@ -5,10 +5,12 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {startWingCourierBroker} from './broker.mjs';
 import {
  BROKER_PREFLIGHT_SCHEMA,BROKER_LOCAL_PROBE_SCHEMA,
- evaluateWingBrokerConfig,renderWingBrokerUnit,installWingBroker,observeLocalWingBroker,
+ evaluateWingBrokerConfig,evaluateResearchEnrollmentDelta,renderWingBrokerUnit,installWingBroker,observeLocalWingBroker,
 } from './install-broker.mjs';
 
 function fixture(t){
@@ -148,4 +150,47 @@ test('an impostor local HTTP service cannot pass the auth-denial canary',async t
   const port=server.address().port;
   await assert.rejects(()=>observeLocalWingBroker({port}),
     /unauthenticated_send_not_denied/);
+});
+
+test('research enrollment delta verifies four distinct identities without changing commercial config or enabling broker',t=>{
+  const f=fixture(t), candidate=path.join(f.dir,'candidate.json');
+  const pins={};
+  const research=['systemia-research','nextgen-research'].map((wing,i)=>{
+    const {publicKey}=crypto.generateKeyPairSync('ed25519');
+    const ackVerifyPublicKeyFile=path.join(f.keyDir,wing+'.pub');
+    fs.writeFileSync(ackVerifyPublicKeyFile,publicKey.export({format:'pem',type:'spki'}),{mode:0o600});
+    pins[wing]=crypto.createHash('sha256').update(publicKey.export({format:'der',type:'spki'})).digest('hex');
+    const token=role=>{const p=path.join(f.keyDir,wing+'.'+role);fs.writeFileSync(p,crypto.randomBytes(48).toString('base64url'),{mode:0o600});return p};
+    return {wing,allowedDestinations:[i?'systemia-research':'nextgen-research'],ackVerifyPublicKeyFile,sendTokenFile:token('send'),receiveTokenFile:token('receive')};
+  });
+  const before=fs.readFileSync(f.configPath,'utf8');
+  const cfg=JSON.parse(before);cfg.wings.push(...research);
+  const write=()=>fs.writeFileSync(candidate,JSON.stringify(cfg),{mode:0o600});write();
+  const args={currentConfigPath:f.configPath,candidateConfigPath:candidate,
+    expectedSystemiaFingerprint:pins['systemia-research'],expectedNextgenFingerprint:pins['nextgen-research']};
+  const report=evaluateResearchEnrollmentDelta(args);
+  assert.equal(report.commercialRowsPreserved,true);
+  assert.equal(report.separateTokens,8);
+  assert.equal(report.liveEnrollmentVerified,false);
+  const executable=fileURLToPath(new URL('./install-broker.mjs',import.meta.url));
+  const cliArgs=[executable,'--review-research-delta','--current-config',args.currentConfigPath,
+    '--candidate-config',args.candidateConfigPath,'--systemia-fingerprint',args.expectedSystemiaFingerprint,
+    '--nextgen-fingerprint',args.expectedNextgenFingerprint];
+  const ok=spawnSync(process.execPath,cliArgs,{encoding:'utf8',timeout:5000});
+  assert.equal(ok.status,0);assert.deepEqual(JSON.parse(ok.stdout),report);
+  assert.ok(!ok.stdout.includes(f.dir));
+  const bad=spawnSync(process.execPath,[...cliArgs,'--activate'],{encoding:'utf8',timeout:5000});
+  assert.equal(bad.status,2);assert.equal(bad.stdout,'');
+  assert.equal(bad.stderr.trim(),'HOLD: research_enrollment_delta_preflight_failed');
+  assert.throws(()=>evaluateWingBrokerConfig({configPath:candidate}),/exact_two_wings_required/);
+  assert.throws(()=>evaluateResearchEnrollmentDelta({...args,expectedSystemiaFingerprint:'0'.repeat(64)}),/research_signer_pin_mismatch/);
+  research[0].allowedDestinations=['fallen'];write();
+  assert.throws(()=>evaluateResearchEnrollmentDelta(args),/wing_scope_invalid/);
+  research[0].allowedDestinations=['nextgen-research'];
+  const saved=research[0].sendTokenFile;research[0].sendTokenFile=cfg.wings[0].sendTokenFile;write();
+  assert.throws(()=>evaluateResearchEnrollmentDelta(args),/reused_bearer_token/);
+  research[0].sendTokenFile=saved;
+  const old=cfg.wings[0].sendTokenFile;cfg.wings[0].sendTokenFile=cfg.wings[0].receiveTokenFile;cfg.wings[0].receiveTokenFile=old;write();
+  assert.throws(()=>evaluateResearchEnrollmentDelta(args),/commercial_scope_changed/);
+  assert.equal(fs.readFileSync(f.configPath,'utf8'),before);
 });
