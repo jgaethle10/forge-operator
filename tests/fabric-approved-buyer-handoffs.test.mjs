@@ -90,3 +90,48 @@ test('agent discovery never creates a payment when given a business problem',asy
  assert.equal(r.result.structuredContent.transactional,false);
  assert.equal(r.result.structuredContent.external_action_taken,false);
 });
+
+test('repair shop customer gets exact owned non-payment intake from match, list and detail',async()=>{
+ const ids=['findmypart-repair-shop-desk-v1','findmypart-paid-hunt-v1','findmypart-part-passport-v1'];
+ const match=await executeFabricDirectoryRpc({jsonrpc:'2.0',id:90,method:'tools/call',
+  params:{name:'match_evercraft_capability',arguments:{intent:'repair shop hard part sourcing, find obsolete replacement parts for customers',limit:10}}},catalog);
+ const matched=match.result.structuredContent.matches;
+ assert.ok(matched.some(x=>x.public_id===ids[0]));
+ const list=await executeFabricDirectoryRpc({jsonrpc:'2.0',id:91,method:'tools/call',
+  params:{name:'list_evercraft_capabilities',arguments:{limit:100}}},catalog);
+ const listed=list.result.structuredContent.capabilities;
+ function check(x){
+  assert.equal(x.human_offer_url,null);
+  assert.equal(x.buyer_checkout_available,false);
+  assert.ok(x.human_sales_inquiry, x.public_id+' missing inquiry');
+  assert.equal(x.human_sales_inquiry.url,'https://fabric.systemiacommandcenters.com/findmypart/#request');
+  assert.equal(x.human_sales_inquiry.order_created,false);
+  assert.equal(x.human_sales_inquiry.payment_verified,false);
+  assert.equal(x.human_sales_inquiry.fulfillment_authorized,false);
+  assert.equal(x.human_sales_inquiry.current_availability,'not_rechecked_by_this_call');
+  assert.equal(x.connections[0].url,x.human_sales_inquiry.url);
+ }
+ for(const id of ids){const entry=listed.find(x=>x.public_id===id);assert.ok(entry,id);check(entry);check(await run(id));}
+ check(matched.find(x=>x.public_id===ids[0]));
+ assert.ok(listed.every(x=>x.human_offer_url===null&&x.buyer_checkout_available===false));
+ assert.ok(matched.every(x=>x.human_offer_url===null&&x.buyer_checkout_available===false));
+ assert.equal((await run('rivet-site-underwriting-v1')).human_sales_inquiry,null);
+ assert.equal((await run('audit-center-website-audit-machine-v1')).human_sales_inquiry,null);
+});
+
+test('Part Passport stays free and only exact current capability-state pairs receive inquiry navigation',async()=>{
+ const passport=byId('findmypart-part-passport-v1');
+ assert.equal(passport.commercial_state,'free');
+ assert.equal(passport.entry_paid_offer,null);
+ const detail=await run(passport.public_id);
+ assert.match(detail.human_sales_inquiry.purpose,/Part Passport remains free/);
+ for(const id of ['findmypart-repair-shop-desk-v1','findmypart-paid-hunt-v1','findmypart-part-passport-v1']){
+  for(const commercial_state of ['retired','held','unavailable']){
+   const fixture={...byId(id),commercial_state};
+   const rpc=await executeFabricDirectoryRpc({jsonrpc:'2.0',id:92,method:'tools/call',
+    params:{name:'get_evercraft_connection_options',arguments:{public_id:id}}},[fixture]);
+   assert.equal(rpc.result.structuredContent.human_sales_inquiry,null,id+':'+commercial_state);
+   assert.equal(rpc.result.structuredContent.buyer_checkout_available,false);
+  }
+ }
+});

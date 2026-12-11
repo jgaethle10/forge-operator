@@ -652,6 +652,37 @@ const historicalCheckoutEvidence=Object.freeze({
   plugin_usable_independently:true,
 });
 
+// Public MCP navigation is not a purchase path. Use the previously observed
+// owned FindMyPart intake, not a legacy checkout or invented shop subscription.
+// Exact capability/state pairs preserve the free Part Passport workflow;
+// its optional inquiry is a separate sourcing review, never a paid upgrade.
+const FINDMYPART_INQUIRY_STATES=new Map([
+ ['findmypart-repair-shop-desk-v1','verification_required'],
+ ['findmypart-paid-hunt-v1','sell_now'],
+ ['findmypart-part-passport-v1','free']
+]);
+function publicBuyerProjection(capability){
+ const eligible=FINDMYPART_INQUIRY_STATES.has(capability.public_id)&&
+  FINDMYPART_INQUIRY_STATES.get(capability.public_id)===capability.commercial_state;
+ const inquiry=eligible?{
+  url:'https://fabric.systemiacommandcenters.com/findmypart/#request',
+  purpose:capability.public_id==='findmypart-part-passport-v1'
+   ?'Optional separate sourcing inquiry; Part Passport remains free.'
+   :'Request a part sourcing review; no payment required to inquire.',
+  evidence:'owned_intake_readiness_observed_2026-11-26_pacific',
+  current_availability:'not_rechecked_by_this_call',
+  customer_submission_required:true,order_created:false,payment_verified:false,
+  fulfillment_authorized:false
+ }:null;
+ return {...capability,human_offer_url:null,buyer_checkout_available:false,
+  ...(capability.human_offer_url?{start_url_state:'held_provider_http_402_requires_new_payment_receipt',
+   checkout_suppression_reason:'evercraft_public_commercial_mcp_http402_20261017'}:{}),
+  human_sales_inquiry:inquiry,
+  connections:inquiry?[{type:'website',label:'FindMyPart: request a sourcing review (no charge)',
+   url:inquiry.url,state:'previously_observed_intake_current_availability_unverified'},
+   ...capability.connections.filter(x=>x.url!==inquiry.url)]:capability.connections};
+}
+
 function toolResult(payload){
   return {
     content:[{type:'text',text:JSON.stringify(payload,null,2)}],
@@ -693,7 +724,7 @@ export async function executeFabricDirectoryRpc(rpc,catalog=[]){
         directory:'Evercraft Fabric',
         plugin_operation:pluginResponseStatus('match_evercraft_capability'),
         intent,
-        matches,
+        matches:matches.map(publicBuyerProjection),
         match_count:matches.length,
         transactional:false,
         external_action_taken:false,
@@ -712,7 +743,7 @@ export async function executeFabricDirectoryRpc(rpc,catalog=[]){
         ok:true,
         directory:'Evercraft Fabric',
         plugin_operation:pluginResponseStatus('list_evercraft_capabilities'),
-        capabilities,
+        capabilities:capabilities.map(publicBuyerProjection),
         returned:capabilities.length,
         total:normalized.length,
         offset,
@@ -734,7 +765,8 @@ export async function executeFabricDirectoryRpc(rpc,catalog=[]){
         public_id:capability.public_id,
         name:capability.name,
         state:capability.state,
-        connections:capability.connections,
+        connections:publicBuyerProjection(capability).connections,
+        human_sales_inquiry:publicBuyerProjection(capability).human_sales_inquiry,
         // The checkout hold is a separate commercial gate. Its last
         // observed provider 402 was October 17, not a fresh provider
         // probe from this successful plugin call. Keep customer payment
