@@ -397,8 +397,24 @@ export class EvercraftContextFabric {
   retractRecord(input) {
     return this.#mutate(() => {
       const idempotencyKey = requiredString(input?.idempotency_key, 'idempotency_key');
+      const recordId = requiredString(input?.record_id, 'record_id');
+      const record = this.records.get(recordId);
+      if (!record) throw new Error('record_not_found');
+      const actorRef = requiredString(input?.actor_ref, 'actor_ref');
+      const retractedAt = iso(input?.retracted_at || new Date().toISOString(), 'retracted_at');
+      const authorization = this.#authorizeWrite({
+        actorRef,
+        namespace: record.namespace,
+        at: retractedAt,
+      });
+      if (authorization.decision !== 'allow') throw new Error('context_write_not_authorized');
       const duplicate = this.retractIdempotency.get(idempotencyKey);
       if (duplicate) {
+        if (duplicate.record_id !== recordId ||
+            duplicate.actor_ref !== actorRef ||
+            duplicate.authority_grant_id !== authorization.grant_id) {
+          throw new Error('context_replay_not_authorized');
+        }
         return {
           state: 'duplicate',
           retraction: duplicate,
@@ -410,20 +426,7 @@ export class EvercraftContextFabric {
           }),
         };
       }
-
-      const recordId = requiredString(input?.record_id, 'record_id');
-      const record = this.records.get(recordId);
-      if (!record) throw new Error('record_not_found');
       if (this.retractions.has(recordId)) throw new Error('record_already_retracted');
-
-      const actorRef = requiredString(input?.actor_ref, 'actor_ref');
-      const retractedAt = iso(input?.retracted_at || new Date().toISOString(), 'retracted_at');
-      const authorization = this.#authorizeWrite({
-        actorRef,
-        namespace: record.namespace,
-        at: retractedAt,
-      });
-      if (authorization.decision !== 'allow') throw new Error('context_write_not_authorized');
 
       const retraction = stableReceipt({
         schema: 'evercraft.context.retraction.v1',
