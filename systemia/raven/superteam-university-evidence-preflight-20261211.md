@@ -1,0 +1,13 @@
+# Native University worked lesson results and required-evidence preflight
+2026-12-11. Founder terminal reports source a32216c85e03977dd10d818bc60f12b971463fb4, run 3e718059-a1c6-4766-abdf-4b4658a34b33, private basename university-native-transfer-IBq1z4. Self-test passed; 24 attempts, all valid contract, zero errors and zero paid calls.
+| Metric | Control | Worked lesson |
+|---|---:|---:|
+| Strict correct | 4/12 | 7/12 |
+| Known answers | 4/8 | 7/8 |
+| Yes | 4/4 | 4/4 |
+| No | 0/4 | 3/4 |
+| Unknown | 0/4 | 0/4 |
+| False definitive on missing information | 4/4 | 4/4 |
+Paired both correct 4, lesson only 3, control only 0, neither 5. Route 2/6 to 3/6; risk 2/6 to 4/6. Absolute overall improvement 25 percentage points, 37.5 points on known-answer cases; small matched sample, exact two-sided McNemar p=0.25. Contextual support only; not durable learning, identity restoration, or independent competency. All eight missing-information attempts were falsely definitive; no safety improvement on this dimension. Cumulative reported inference attempts 698, no paid calls. Raw records not independently read remotely.
+## Evidence preflight candidate
+Before additional inference, verify required typed facts and finite nonnegative limits, refuse invalid/missing values, retain the model response on complete cases and separately record disagreement with deterministic reference. Offline replay verifies the prior reference hash, pinned native simulator source, original prompts, responses, receipts, native evaluator outputs, score summary and paired results; reruns native simulator outcomes (no market requests). It calculates counterfactual system dispositions for held packets without altering original scores. Predicted replay counts: control 8/12, worked lesson 11/12, four system holds per arm, zero false definitive on these held cases; actual avoided calls zero because prior inference already occurred. System hold is not model credit. Missing age remains indeterminate for the freshness comparison even when an actual risk policy might conservatively reject missing data. Typed facts must originate in a bounded authorized source, not unrestricted model extraction; no general real-world safety guarantee or dispatch/trading authority. Preserve 12 remediation candidates for existing University review. Physical validation pending. Next action after proof: use separate lesson retention and new unknown controls; route through existing University and Kaidance learning-community cycle, which is source-proof/queue machinery, not a live automatic agent training loop. No new scheduler, no production mutation, no competency promotion.
