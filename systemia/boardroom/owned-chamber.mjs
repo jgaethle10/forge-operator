@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync,existsSync,mkdirSync,statSync,lstatSync,openS
 import {join,isAbsolute} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {assessDecisionReadiness} from './decision-lab-readiness.mjs';
+import {indexUniversityEvidence} from './university-evidence-index.mjs';
 import {indexAgentRecovery} from './agent-recovery-index.mjs';
 import {buildHistoricalIndex} from './historical-index.mjs';
 import {emptyBoard,parseArchive,importHistory,applyCommand} from './owned-state.mjs';
@@ -38,7 +39,15 @@ if(mode==='index-agents'){
  if(JSON.stringify(previous)!==JSON.stringify(index))save({...state,agentRecoveryIndex:index});
  console.log(JSON.stringify({agents:index.agents.length,distinctRecords:index.distinctRecords,authority:index.authority}));process.exit(0);
 }
-if(mode!=='serve')throw Error('Use import <archive.txt>, index-agents <archive.txt>... or serve.');
+if(mode==='index-university'){
+ if(!args.length)throw Error('Provide the complete local University data archives.');
+ const archives=args.map(p=>{const st=lstatSync(p);if(!st.isFile()||(st.mode&0o077)||st.size>10000000)throw Error('University archives must be private regular files under 10 MB');return readFileSync(p,'utf8')});
+ const index=indexUniversityEvidence(archives),previous=state.universityEvidenceIndex;
+ if(previous&&(index.records<previous.records||previous.agents.some(p=>!index.agents.some(a=>a.id===p.id&&a.missions>=p.missions&&a.evaluations>=p.evaluations&&a.transcripts>=p.transcripts))))throw Error('Incomplete University archive corpus');
+ if(JSON.stringify(previous)!==JSON.stringify(index))save({...state,universityEvidenceIndex:index});
+ console.log(JSON.stringify({agents:index.agents.length,records:index.records,unlinked:index.unlinked,authority:index.authority}));process.exit(0);
+}
+if(mode!=='serve')throw Error('Use import, index-agents, index-university or serve.');
 const token=process.env.BOARDROOM_OWNED_ACCESS_TOKEN||'';
 if(token.length<32)throw Error('Set a private access token of at least 32 characters.');
 const port=Number(process.env.BOARDROOM_OWNED_PORT||8767);
