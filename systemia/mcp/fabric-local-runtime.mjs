@@ -42,6 +42,7 @@ import {
 } from './fabric-mobile-site.mjs';
 import { renderEarthWorksSimulator } from './earthworks-simulator-page.mjs';
 import { serveAidenLab } from './aiden-lab-public-route.mjs';
+import { serveRewardsPreview } from './rewards-public-route.mjs';
 import { createFabricFaieSurface } from './fabric-faie-runtime.mjs';
 import {gatherGitEntriesAsync,makePublicSnapshot} from '../hudson/publish-public-snapshot.mjs';
 import {createHudsonFeedCache} from '../hudson/public-feed-cache.mjs';
@@ -885,6 +886,7 @@ export async function startFabricLocalRuntime({
       // Evidence-first public science atlas. Exact allowlisted static files only.
       // A source commit is not a live deployment claim; external parity is separate.
       if (serveAidenLab(req,res,{repoRoot:ownedPublicRoot})) return;
+      if (serveRewardsPreview(req,res,{repoRoot:ownedPublicRoot})) return;
 
       // Public-safe availability signal. Hides unconfigured intake before a
       // buyer tries to submit PII. Never exposes paths, key, identity or volume.
@@ -1741,8 +1743,25 @@ export async function startFabricLocalRuntime({
         }
       }
 
+      // Public, local-only builder pilot: exact static asset; no private intake or execution authority.
       if(req.method==='GET'||req.method==='HEAD'){
         const pathname=new URL(String(req.url||''),'http://fabric.local').pathname;
+        if(pathname==='/engineer/'||pathname==='/engineer'){
+          const asset=path.resolve(ownedPublicRoot,'public/apps/evercraft-academy/start.html');
+          if(!fs.existsSync(asset)||!fs.statSync(asset).isFile())return sendJson(res,503,{ok:false,error:'builder_preview_unavailable'});
+          const payload=fs.readFileSync(asset);
+          res.writeHead(200,{
+            'content-type':'text/html; charset=utf-8',
+            'content-length':payload.length,
+            'cache-control':'no-store',
+            'x-content-type-options':'nosniff',
+            'x-robots-tag':'noindex, nofollow',
+            'referrer-policy':'no-referrer',
+            'content-security-policy':"default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'",
+          });
+          if(req.method==='HEAD')return res.end();
+          return res.end(payload);
+        }
         const servicePage=resolveOwnedServicePage(pathname);
         if(servicePage){
           const payload=fs.readFileSync(servicePage);

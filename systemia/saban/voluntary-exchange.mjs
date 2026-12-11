@@ -101,9 +101,19 @@ export async function startVoluntaryComputeExchange({
     if(!row||!safeEqual(bearer(req),row.token)) return null;
     return row;
   };
-  const activeProviders=()=>[...providers.values()].filter((row)=>
-    Date.parse(row.availability_expires_at)>Date.now()
-  );
+  const providerActive=row=>!!row&&!row.withdrawn_at&&Date.parse(row.availability_expires_at)>Date.now();
+  const activeProviders=()=>[...providers.values()].filter(providerActive);
+  const cancelOutstanding=agreement=>{
+    for(const job of jobs.values()){
+      if(job.agreement_id!==agreement.agreement_id||!['queued','leased'].includes(job.state))continue;
+      job.state='cancelled';
+      job.cancellation_reason='agreement_no_longer_authorized';
+      job.delivery_id=null;
+      job.delivery_expires_at=null;
+    }
+  };
+  const jobAuthorized=job=>providerActive(providers.get(job.provider_id))&&
+    agreementUsable(agreements.get(job.agreement_id),{provider_id:job.provider_id,workload_class:job.workload_class}).ok;
 
   const server=http.createServer(async(req,res)=>{
     try{
@@ -130,6 +140,7 @@ export async function startVoluntaryComputeExchange({
         }
         const body=await readJson(req);
         const providerId=cleanId(body.provider_id||id('provider'));
+        if(providers.has(providerId))return send(res,409,{error:'provider_id_already_registered'});
         const workloadClasses=[...new Set(
           (body.workload_classes||[]).map(String).map((x)=>x.trim()).filter(Boolean)
         )];
@@ -191,9 +202,27 @@ export async function startVoluntaryComputeExchange({
         const providerId=cleanId(decodeURIComponent(url.pathname.split('/')[3]));
         const row=providerForRequest(req,providerId);
         if(!row) return send(res,401,{error:'provider_auth_required'});
+        if(row.withdrawn_at)return send(res,409,{error:'provider_withdrawn'});
         row.observed_at=new Date().toISOString();
         row.availability_expires_at=new Date(Date.now()+providerOfferTtlMs).toISOString();
         return send(res,200,{ok:true,availability_expires_at:row.availability_expires_at});
+      }
+
+      const withdrawal=url.pathname.match(/^\/v1\/providers\/([^/]+)\/withdraw$/);
+      if(req.method==='POST'&&withdrawal){
+        const providerId=cleanId(decodeURIComponent(withdrawal[1]));
+        const provider=providerForRequest(req,providerId);
+        if(!provider)return send(res,401,{error:'provider_auth_required'});
+        if(!provider.withdrawn_at){
+          provider.withdrawn_at=new Date().toISOString();
+          provider.availability_expires_at=provider.withdrawn_at;
+          for(const p of proposals.values())if(p.provider_id===providerId&&['pending','accepted'].includes(p.state))p.state='withdrawn';
+          for(const a of agreements.values())if(a.provider_id===providerId&&a.state==='active'){
+            a.state='released';a.released_at=provider.withdrawn_at;cancelOutstanding(a);
+          }
+        }
+        const receipt={schema:'evercraft.saban.voluntary-withdrawal.v1',provider_id:providerId,withdrawn_at:provider.withdrawn_at,new_dispatch_blocked:true,remote_process_stop_verified:false};
+        return send(res,200,{...receipt,receipt_hash:sha(receipt)});
       }
 
       if(req.method==='GET'&&url.pathname==='/v1/offers'){
@@ -209,7 +238,7 @@ export async function startVoluntaryComputeExchange({
         const body=await readJson(req);
         const providerId=cleanId(body.provider_id);
         const provider=providers.get(providerId);
-        if(!provider||Date.parse(provider.availability_expires_at)<=Date.now()){
+        if(!providerActive(provider)){
           return send(res,404,{error:'provider_unavailable'});
         }
         const terms=normalizeNegotiationTerms(body.terms||{});
@@ -252,6 +281,7 @@ export async function startVoluntaryComputeExchange({
         if(!proposal||proposal.provider_id!==providerId) return send(res,404,{error:'proposal_not_found'});
         if(proposal.state!=='pending') return send(res,409,{error:'proposal_not_pending'});
         const body=await readJson(req);
+        if(!providerActive(providerForRequest(req,providerId))||proposal.state!=='pending')return send(res,409,{error:'provider_or_proposal_inactive'});
         const decision=String(body.decision||'').toLowerCase();
         if(decision==='accept'){
           proposal.state='accepted';
@@ -298,6 +328,7 @@ export async function startVoluntaryComputeExchange({
         if(!controlOk(req)) return send(res,401,{error:'control_auth_required'});
         const proposal=proposals.get(cleanId(decodeURIComponent(acceptCounter[1])));
         if(!proposal) return send(res,404,{error:'proposal_not_found'});
+        if(!providerActive(providers.get(proposal.provider_id)))return send(res,409,{error:'provider_unavailable'});
         if(proposal.origin!=='provider'||proposal.state!=='pending'){
           return send(res,409,{error:'provider_counter_not_pending'});
         }
@@ -311,6 +342,7 @@ export async function startVoluntaryComputeExchange({
         const body=await readJson(req);
         const proposal=proposals.get(cleanId(body.proposal_id));
         if(!proposal||proposal.state!=='accepted') return send(res,409,{error:'accepted_proposal_required'});
+        if(!providerActive(providers.get(proposal.provider_id)))return send(res,409,{error:'provider_unavailable'});
         const agreement=createComputeAgreement({
           proposal,
           lease_seconds:Math.min(maxLeaseSeconds,Number(body.lease_seconds||proposal.terms.duration_seconds)),
@@ -335,6 +367,7 @@ export async function startVoluntaryComputeExchange({
         const body=await readJson(req);
         const gate=agreementUsable(agreement,{workload_class:body.workload_class});
         if(!gate.ok) return send(res,409,{error:gate.reason});
+        if(!providerActive(providers.get(agreement.provider_id)))return send(res,409,{error:'provider_unavailable'});
         const idempotencyKey=String(body.idempotency_key||id('idem'));
         const requestIdentity=sha({
           agreement_id:agreement.agreement_id,
@@ -380,8 +413,12 @@ export async function startVoluntaryComputeExchange({
       if(req.method==='GET'&&nextJob){
         const providerId=cleanId(decodeURIComponent(nextJob[1]));
         if(!providerForRequest(req,providerId)) return send(res,401,{error:'provider_auth_required'});
+        if(!providerActive(providers.get(providerId)))return send(res,200,{job:null});
         const nowMs=Date.now();
         for(const candidate of jobs.values()){
+          if(candidate.provider_id===providerId&&['queued','leased'].includes(candidate.state)&&!jobAuthorized(candidate)){
+            candidate.state='cancelled';candidate.cancellation_reason='agreement_no_longer_authorized';candidate.delivery_id=null;candidate.delivery_expires_at=null;continue;
+          }
           if(
             candidate.provider_id===providerId &&
             candidate.state==='leased' &&
@@ -414,6 +451,7 @@ export async function startVoluntaryComputeExchange({
         if(!job||job.provider_id!==providerId) return send(res,404,{error:'job_not_found'});
         if(job.state!=='leased') return send(res,409,{error:'job_not_leased'});
         const body=await readJson(req);
+        if(!providerForRequest(req,providerId)||!jobAuthorized(job)||job.state!=='leased')return send(res,409,{error:'job_authority_revoked'});
         if(
           !body.delivery_id ||
           body.delivery_id!==job.delivery_id ||
@@ -455,7 +493,8 @@ export async function startVoluntaryComputeExchange({
         const agreement=agreements.get(cleanId(decodeURIComponent(release[1])));
         if(!agreement) return send(res,404,{error:'agreement_not_found'});
         agreement.state='released';
-        agreement.released_at=new Date().toISOString();
+        agreement.released_at=agreement.released_at||new Date().toISOString();
+        cancelOutstanding(agreement);
         const body={
           schema:'evercraft.saban.voluntary-release.v1',
           agreement_id:agreement.agreement_id,

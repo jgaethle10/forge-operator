@@ -1,6 +1,6 @@
 {
   "schema": "evercraft.chum.crawler-radar.v1",
-  "generated_at": "2026-12-06T03:31:21.741Z",
+  "generated_at": "2026-12-11T03:54:19.932Z",
   "coordinator": "CHUM",
   "runtime_feedback": {
     "requested": false,
@@ -8,9 +8,9 @@
     "evidence_state": "none"
   },
   "observation_count": 0,
-  "negative_provider_pickup_receipts": 179,
-  "surface_count": 3020,
-  "strike_now_count": 607,
+  "negative_provider_pickup_receipts": 180,
+  "surface_count": 3023,
+  "strike_now_count": 611,
   "doctrine": {
     "crawler_fetch_is_not_indexing": true,
     "indexing_is_not_ranking": true,

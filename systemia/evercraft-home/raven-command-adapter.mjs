@@ -72,6 +72,8 @@ export async function executeRavenCommand({
   bridgeUrl = "",
   bridgeToken = "",
   receiptDir = "",
+  localOnly = false,
+  reviewProfile,
   fetchImpl = globalThis.fetch,
   now = () => new Date(),
 } = {}, repoRoot) {
@@ -82,6 +84,8 @@ export async function executeRavenCommand({
     bridgeUrl,
     bridgeToken,
     receiptDir,
+    localOnly,
+    reviewProfile,
     fetchImpl,
     now,
   });
@@ -101,7 +105,13 @@ export async function executeRavenCommand({
     execution_scope: "internal_read_only_inference",
     external_side_effects_authorized: false,
     base44_required: false,
-    blocker: execution.blocker || null,
+    execution_reason: execution.reason || null,
+    blocker: execution.ok ? null : (
+      clean(execution.blocker) ||
+      clean(execution.state?.tasks?.find(task => task.work_key === "raven-command")?.blockers?.[0]) ||
+      clean(execution.reason) ||
+      "raven_execution_blocked_without_detail"
+    ),
     receipt: execution.receipt || null,
     output: execution.output || null,
     goal_state: execution.state || planned.plan.goal,

@@ -143,3 +143,12 @@ test("operator mandatory configuration cannot be weakened by request or array mu
   const input=request();input.requiredReviewerIds=[];
   assert.equal((await execute(input)).status,"blocked");
 });
+
+test("request Academy profile cannot replace operator mandatory specialist lanes",async()=>{
+  let calls=0;
+  const execute=createRavenTeamReviewExecutor({requiredReviewerIds:["risk"],
+    inferenceAdapter:{local_only_constraint_supported:true,async infer(){calls++;return {text:"HOLD",provider:"ollama"};}}});
+  const input=request();input.work_type="research";input.review_profile="academy_research_v1";input.constraints.local_only=true;
+  await assert.rejects(()=>execute(input),/academy_profile_conflicts_with_required_reviewers/);
+  assert.equal(calls,0);
+});
