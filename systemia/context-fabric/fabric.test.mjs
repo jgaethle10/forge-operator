@@ -464,3 +464,32 @@ test('private retraction replay requires scoped write authority and original act
   ingest(fabric,{idempotency_key:'ctx:other',record_id:'ctx_other'});
   assert.throws(()=>fabric.retractRecord({...input,record_id:'ctx_other'}),/context_replay_not_authorized/);
 });
+
+test('replay binds normalized content and explicit record identity', t=>{
+  const {root,fabric}=setup();t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  ingest(fabric);
+  assert.equal(ingest(fabric,{tags:['report','yakima','rivet','rivet']}).state,'duplicate');
+  for(const changed of [{text:'changed'},{title:'changed'},{source_ref:'changed'},{evidence_state:'modeled'},{visibility:'public'},{required_scope:'context.read.other'},{claim_value:'different'},{record_id:'other'},{observed_at:'2026-09-28T00:00:00Z'}]){
+    assert.throws(()=>ingest(fabric,changed),/context_replay_conflict/);
+  }
+  assert.throws(()=>ingest(fabric,{idempotency_key:'ctx:alternate'}),/context_record_id_conflict/);
+  const retraction={idempotency_key:'retract:bound',record_id:'ctx_rivet_001',actor_ref:'agent:systemia-indexer',reason:'correction',evidence_ref:'qa:original',retracted_at:'2026-09-27T20:00:00Z'};
+  fabric.retractRecord(retraction);
+  assert.throws(()=>fabric.retractRecord({...retraction,reason:'different'}),/context_replay_conflict/);
+  assert.throws(()=>fabric.retractRecord({...retraction,evidence_ref:'qa:other'}),/context_replay_conflict/);
+});
+test('explicit runtime clock separates authorization from historical observation and query times', t=>{
+  const {root}=setup();t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  let now='2026-09-28T00:00:00Z';
+  const fabric=new EvercraftContextFabric({stateDir:path.join(root,'context'),passportStateDir:path.join(root,'passport'),authorizationClock:()=>now});
+  const record=ingest(fabric).record;
+  assert.equal(record.observed_at,'2026-09-27T18:00:00.000Z');
+  const q={query:'RIVET report',actor_ref:'agent:rivet-assistant',at:'2026-09-27T18:00:00Z'};
+  assert.equal(fabric.query(q).result_count,1);
+  now='2026-11-01T00:00:00Z';
+  assert.throws(()=>ingest(fabric),/context_write_not_authorized/);
+  assert.throws(()=>ingest(fabric,{idempotency_key:'ctx:new',record_id:'ctx_new'}),/context_write_not_authorized/);
+  assert.throws(()=>fabric.retractRecord({idempotency_key:'retract:expired',record_id:record.record_id,actor_ref:'agent:systemia-indexer',reason:'correction',evidence_ref:'qa:test',retracted_at:q.at}),/context_write_not_authorized/);
+  assert.equal(fabric.query(q).result_count,0);
+  assert.equal(fabric.getRecord(record.record_id,{actor_ref:q.actor_ref,at:q.at}),null);
+});
