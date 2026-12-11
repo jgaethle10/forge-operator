@@ -80,3 +80,6 @@ jobs:
 
       - name: Verify specialist benchmark and fail-closed routing
         run: node --test systemia/raven/superteam-specialty-benchmark.test.mjs
+
+      - name: Verify original historical profile crosswalk without identity promotion
+        run: node --test systemia/raven/superteam-archive-crosswalk.test.mjs
