@@ -56,3 +56,33 @@ jobs:
             systemia/raven/run-tieton-recovery-review.test.mjs
       - name: Prove Raven resident runtime wiring
         run: node --test systemia/raven/resident-runner.test.mjs
+
+      - name: Prove superteam commissioning evidence boundary
+        run: node --test systemia/raven/superteam-commissioning.test.mjs
+
+      - name: Prove signed commissioning evidence boundary
+        run: node --test systemia/raven/superteam-signed-evidence.test.mjs
+
+      - name: Rehearse named superteam failure boundaries
+        run: node --test systemia/raven/superteam-rehearsal.test.mjs
+
+      - name: Rehearse all 24 superteam identities and failure boundaries
+        run: node --test systemia/raven/superteam-full-rehearsal.test.mjs
+
+      - name: Verify all modern superteam definitions
+        run: node --test systemia/raven/superteam-modern-profiles.test.mjs
+
+      - name: Verify modern specialist inference drafts
+        run: node --test systemia/raven/superteam-profile-compiler.test.mjs
+
+      - name: Verify Juniper scoped profile retrieval
+        run: node --test systemia/raven/superteam-juniper-reader.test.mjs
+
+      - name: Verify specialist benchmark and fail-closed routing
+        run: node --test systemia/raven/superteam-specialty-benchmark.test.mjs
+
+      - name: Verify original historical profile crosswalk without identity promotion
+        run: node --test systemia/raven/superteam-archive-crosswalk.test.mjs
+
+      - name: Verify predeclared paired local reliability experiment
+        run: node --test systemia/raven/superteam-benchmark-reliability.test.mjs

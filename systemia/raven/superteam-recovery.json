@@ -1,0 +1,714 @@
+{
+  "schema": "evercraft.super-agent-recovery.v1",
+  "mission": "SUPERTEAM-000",
+  "source_revision": "b30f943d5647a61acd83fcf5750ec32b7daec35d",
+  "reported_historical_files": 768,
+  "reported_agent_source_files": 15,
+  "complete_historical_roster_verified": false,
+  "fully_recovered_agents_verified": 0,
+  "authority": "systemia-organism",
+  "continuity": "existing_kaidance_heartbeat",
+  "execution": "existing_saban_and_execution_gate",
+  "review": "raven",
+  "historical_archive_reuse": "held_pending_rights_and_privacy_review",
+  "agents": [
+    {
+      "id": "raven",
+      "name": "Raven",
+      "reported_role": "team review",
+      "evidence_state": "partial source; two original configuration fields reported archived",
+      "related_owned_path": "systemia/raven/team-review-runtime.mjs",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "description_and_instructions_reported_archived_pending_rights_review",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "synthesis",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "talon",
+      "name": "Talon",
+      "reported_role": "adversarial review",
+      "evidence_state": "partial source; two original configuration fields reported archived",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "description_and_instructions_reported_archived_pending_rights_review",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "adversarial review",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "haley",
+      "name": "Haley",
+      "reported_role": "medical research review",
+      "evidence_state": "dispatch only",
+      "related_owned_path": "systemia/organism/medical-review-packet.mjs",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "health mechanisms",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "maple",
+      "name": "MAPLE",
+      "reported_role": "environmental systems",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "ecology mechanisms",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "meridian",
+      "name": "Meridian",
+      "reported_role": "economic forecasting",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "bounded scenarios",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "systemia",
+      "name": "Systemia",
+      "reported_role": "mission authority",
+      "evidence_state": "partial source",
+      "related_owned_path": "systemia/control-plane/control-plane.mjs",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "orchestration and reconciliation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "kaidance",
+      "name": "Kaidance",
+      "reported_role": "continuity",
+      "evidence_state": "partial source",
+      "related_owned_path": "systemia/organism/kaidance-company-heartbeat-runner.mjs",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "hudson",
+      "name": "Hudson",
+      "reported_role": "sales operations",
+      "evidence_state": "partial source",
+      "related_owned_path": "systemia/hudson/README.md",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "forge",
+      "name": "Forge",
+      "reported_role": "build and execution",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "artifact engineering",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "atlas",
+      "name": "Atlas",
+      "reported_role": "prospecting",
+      "evidence_state": "identity mapping unverified",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "economic exposure",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "aster",
+      "name": "Aster",
+      "reported_role": "growth strategy",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "operations and monitoring",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "solstice",
+      "name": "Solstice",
+      "reported_role": "human systems",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "cross-lane integration",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "oracle",
+      "name": "Oracle",
+      "reported_role": "foresight",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "quantitative reconciliation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "archimedes",
+      "name": "Archimedes",
+      "reported_role": "engineering",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "engineering resilience",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "sage",
+      "name": "Sage",
+      "reported_role": "governance",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "legal architecture",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "prometheus",
+      "name": "Prometheus",
+      "reported_role": "research and development",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "source verification",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "vesper",
+      "name": "Vesper",
+      "reported_role": "creative strategy",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "evidence presentation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "mnemosyne",
+      "name": "Mnemosyne",
+      "reported_role": "memory",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "provenance lineage",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "scribe",
+      "name": "Scribe",
+      "reported_role": "communication",
+      "evidence_state": "identity only",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "editorial QA",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "fallen",
+      "name": "Fallen",
+      "reported_role": "media production",
+      "evidence_state": "historical definition unverified",
+      "related_owned_path": "systemia/media-studio/saban-adapter.mjs",
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "sable",
+      "name": "Sable",
+      "reported_role": "forensic intelligence",
+      "evidence_state": "historical contribution documented",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "forensic claim auditing",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "melody",
+      "name": "Melody",
+      "reported_role": "creative production executive (reported commissioning)",
+      "evidence_state": "historical contribution documented",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "structural observation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "tempo",
+      "name": "Tempo",
+      "reported_role": "formal role pending",
+      "evidence_state": "historical contribution documented",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "temporal observation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    },
+    {
+      "id": "lattice",
+      "name": "Lattice",
+      "reported_role": "formal role pending",
+      "evidence_state": "historical contribution documented",
+      "related_owned_path": null,
+      "identity_binding_verified": false,
+      "live_execution_verified": false,
+      "execution_authorized": false,
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "dna_runtime_verified": false,
+      "original_prompt_status": "pending_verbatim_recovery",
+      "historical_contribution": {
+        "run": "TOWI-077",
+        "date": "2026-08-30",
+        "lane": "dependency observation",
+        "evidence": "historical founder review documents receipt; underlying live receipt not independently revalidated"
+      },
+      "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+      "modern_definition_status": "draft_reconstructed"
+    }
+  ],
+  "reported_agent_configuration_fields": 4,
+  "recovery_checkpoint": {
+    "date": "2026-12-06",
+    "workforce_increment": 21,
+    "archive_state": "reported_verified_quarantined",
+    "prior_checkpoint": 747
+  },
+  "inherited_dna": {
+    "sentinel": {
+      "required": true,
+      "purpose": "defense, risk and authority safeguards"
+    },
+    "juniper": {
+      "required": true,
+      "purpose": "durable provenance-aware institutional memory and learning"
+    },
+    "evidence": "Founder directive and historical Chat Archive System canonical doctrine dated 2026-08-28",
+    "runtime_inheritance_verified": false
+  },
+  "source_catalog": [
+    {
+      "title": "TOWI Full 21-Agent Founder Review",
+      "date": "2026-08-30",
+      "type": "historical contribution manifest",
+      "reviewed": true
+    },
+    {
+      "title": "Chat Archive System — Canonical Index & Doctrine",
+      "date": "2026-08-28",
+      "type": "institutional learning and embedded DNA doctrine",
+      "reviewed": true
+    },
+    {
+      "title": "Evercraft Sovereign AI — Canonical Build Record",
+      "type": "historical architecture",
+      "reviewed": "partial"
+    },
+    {
+      "title": "Original commissioning conversations",
+      "type": "verbatim identity recovery",
+      "reviewed": false
+    }
+  ],
+  "reconstruction_policy": {
+    "original_prompt_recovery": "parallel_optional_for_modern_definition",
+    "modern_definition_authorized": true,
+    "verification_required": true,
+    "live_execution_authorized": false,
+    "reporting_brand": "neutral_internal_descriptor_pending_public_name_clearance"
+  },
+  "infrastructure_capabilities": [
+    {
+      "id": "saban",
+      "name": "Saban",
+      "classification": "software_capability_not_historical_agent",
+      "related_owned_path": "systemia/saban/multiplication-registry.json",
+      "classification_source": "founder correction 2026-12-06",
+      "historical_registry_entry": {
+        "id": "saban",
+        "name": "Saban",
+        "reported_role": "elastic execution",
+        "evidence_state": "historical definition unverified",
+        "related_owned_path": "systemia/saban/multiplication-registry.json",
+        "identity_binding_verified": false,
+        "live_execution_verified": false,
+        "execution_authorized": false,
+        "required_dna": [
+          "sentinel",
+          "juniper"
+        ],
+        "dna_runtime_verified": false,
+        "original_prompt_status": "pending_verbatim_recovery",
+        "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+        "modern_definition_status": "draft_reconstructed"
+      },
+      "agent_execution_authorized": false
+    },
+    {
+      "id": "rivet",
+      "name": "Rivet",
+      "classification": "software_capability_not_historical_agent",
+      "related_owned_path": "systemia/evercraft-os/dispatchers/rivet-report.mjs",
+      "classification_source": "founder correction 2026-12-06",
+      "historical_registry_entry": {
+        "id": "rivet",
+        "name": "Rivet",
+        "reported_role": "engineering/reporting",
+        "evidence_state": "related source only",
+        "related_owned_path": "systemia/evercraft-os/dispatchers/rivet-report.mjs",
+        "identity_binding_verified": false,
+        "live_execution_verified": false,
+        "execution_authorized": false,
+        "required_dna": [
+          "sentinel",
+          "juniper"
+        ],
+        "dna_runtime_verified": false,
+        "original_prompt_status": "pending_verbatim_recovery",
+        "modern_definition_path": "systemia/raven/superteam-modern-profiles.json",
+        "modern_definition_status": "draft_reconstructed"
+      },
+      "agent_execution_authorized": false,
+      "status": "retired_historical_only",
+      "candidate_binding_allowed": false,
+      "public_release_authorized": false
+    },
+    {
+      "id": "evidence-reporting",
+      "name": "Evercraft Evidence Reporting",
+      "classification": "proposed_owned_capability_not_historical_agent",
+      "status": "design_only_pending_independent_implementation_and_rights_review",
+      "legacy_brand_reuse": false,
+      "public_release_authorized": false,
+      "agent_execution_authorized": false,
+      "related_owned_path": null
+    }
+  ],
+  "proposed_new_agents": [
+    {
+      "id": "saban-coordinator",
+      "purpose": "Read-only capacity, partitioning and reconciliation analysis for existing Saban execution engine",
+      "status": "proposal_not_commissioned",
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "execution_authorized": false
+    },
+    {
+      "id": "evidence-analyst",
+      "purpose": "Evidence and technical report QA using authorized independently implemented or rights-cleared Evercraft reporting capabilities",
+      "status": "proposal_not_commissioned",
+      "required_dna": [
+        "sentinel",
+        "juniper"
+      ],
+      "execution_authorized": false,
+      "legacy_brand_reuse": false
+    }
+  ]
+}
