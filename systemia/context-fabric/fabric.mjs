@@ -178,10 +178,12 @@ function claimValueKey(value) {
 }
 
 export class EvercraftContextFabric {
-  constructor({ stateDir, passportStateDir } = {}) {
+  constructor({ stateDir, passportStateDir, authorizationClock = null } = {}) {
     if (!stateDir) throw new Error('context_fabric_state_dir_required');
     if (!passportStateDir) throw new Error('passport_state_dir_required');
 
+    if (authorizationClock !== null && typeof authorizationClock !== 'function') throw new Error('context_authorization_clock_invalid');
+    this.authorizationClock = authorizationClock;
     this.stateDir = path.resolve(stateDir);
     this.recordsFile = path.join(this.stateDir, 'records.jsonl');
     this.retractionsFile = path.join(this.stateDir, 'retractions.jsonl');
@@ -254,12 +256,18 @@ export class EvercraftContextFabric {
     }
   }
 
+  // Explicit trusted local clock for live callers. Historical fixture callers
+  // remain compatible until their entry points are migrated and verified.
+  #authorizationAt(at) {
+    return this.authorizationClock === null ? at : iso(this.authorizationClock(), 'authorization_clock');
+  }
+
   #authorizeWrite({ actorRef, namespace, at }) {
     return this.passport.authorize({
       subject_ref: actorRef,
       product: 'evercraft-context',
       scope: 'context.write.' + namespace,
-      at,
+      at: this.#authorizationAt(at),
     });
   }
 
@@ -270,7 +278,7 @@ export class EvercraftContextFabric {
       subject_ref: actorRef,
       product: 'evercraft-context',
       scope: record.required_scope,
-      at,
+      at: this.#authorizationAt(at),
     });
     return decision.decision === 'allow';
   }
