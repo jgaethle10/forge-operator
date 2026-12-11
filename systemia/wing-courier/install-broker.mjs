@@ -67,7 +67,7 @@ function keyHash(file){
   return crypto.createHash('sha256').update(
     key.export({format:'der',type:'spki'})).digest('hex');
 }
-export function evaluateWingBrokerConfig({configPath}={}){
+function inspectBrokerConfig({configPath,includeResearch=false}={}){
   if(Number(process.versions.node.split('.')[0])<22)deny('node22_required');
   if(typeof process.getuid==='function'&&process.getuid()===0)deny('root_forbidden');
   safeArg(configPath);inspectParents(configPath);
@@ -77,17 +77,19 @@ export function evaluateWingBrokerConfig({configPath}={}){
   catch{deny('config_invalid');}
   if(!config||typeof config!=='object'||Array.isArray(config)||
      (config.port!==undefined&&config.port!==8851))deny('config_or_port_invalid');
-  if(!Array.isArray(config.wings)||config.wings.length!==2||
-     config.wings.filter(w=>w?.wing==='harbor').length!==1||
-     config.wings.filter(w=>w?.wing==='fallen').length!==1)
-    deny('exact_two_wings_required');
+  const peers={harbor:'fallen',fallen:'harbor',...(includeResearch?{
+    'systemia-research':'nextgen-research','nextgen-research':'systemia-research'}:{})};
+  const count=Object.keys(peers).length;
+  if(!Array.isArray(config.wings)||config.wings.length!==count||
+     Object.keys(peers).some(name=>config.wings.filter(w=>w?.wing===name).length!==1))
+    deny(includeResearch?'exact_four_wings_required':'exact_two_wings_required');
   safeArg(config.stateDir);inspectParents(path.join(config.stateDir,'reserved'));
   inspectDir(config.stateDir);
   if(fs.existsSync(path.join(config.stateDir,'packages')))
     inspectDir(path.join(config.stateDir,'packages'));
   const allTokens=[],ackKeys=[];
   for(const wing of config.wings){
-    const allowed=wing.wing==='harbor'?'fallen':'harbor';
+    const allowed=peers[wing.wing];
     if(!Array.isArray(wing.allowedDestinations)||
        wing.allowedDestinations.length!==1||
        wing.allowedDestinations[0]!==allowed)
@@ -95,15 +97,43 @@ export function evaluateWingBrokerConfig({configPath}={}){
     allTokens.push(tokenHash(wing.sendTokenFile),tokenHash(wing.receiveTokenFile));
     ackKeys.push(keyHash(wing.ackVerifyPublicKeyFile));
   }
-  if(new Set(allTokens).size!==4)deny('reused_bearer_token');
-  if(new Set(ackKeys).size!==2)deny('reused_ack_identity');
-  return {schema:BROKER_PREFLIGHT_SCHEMA,mode:'DRY_RUN',
+  if(new Set(allTokens).size!==count*2)deny('reused_bearer_token');
+  if(new Set(ackKeys).size!==count)deny('reused_ack_identity');
+  const report={schema:BROKER_PREFLIGHT_SCHEMA,mode:'DRY_RUN',
     readyForOwnedLocalActivation:true,host:'127.0.0.1',port:8851,
-    scope:'harbor<->fallen only',wingCount:2,separateTokens:4,
+    scope:includeResearch?'two isolated peer pairs':'harbor<->fallen only',wingCount:count,separateTokens:count*2,
     distinctEd25519ReceiverAckKeys:true,privateStorageChecked:true,
     unitInstalled:false,publicRouteActivatedByThisTool:false,externalTlsObserved:false,
     sourceIdentityAttested:false,customerAssetsTransferred:false,
     passportAdmissionGranted:false,customerPreviewAuthorized:false};
+  return {config,report};
+}
+export function evaluateWingBrokerConfig({configPath}={}){
+  return inspectBrokerConfig({configPath}).report;
+}
+// Read-only comparison of a staged candidate against the current owner-selected
+// commercial configuration. Never install/restart, provision or return secrets.
+export function evaluateResearchEnrollmentDelta({currentConfigPath,candidateConfigPath,expectedSystemiaFingerprint,expectedNextgenFingerprint}={}){
+  if(currentConfigPath===candidateConfigPath)deny('separate_candidate_required');
+  const before=inspectBrokerConfig({configPath:currentConfigPath}).config;
+  const after=inspectBrokerConfig({configPath:candidateConfigPath,includeResearch:true}).config;
+  const withoutWings=({wings,...rest})=>rest;
+  // Compare entire parsed commercial rows and top-level config without weakening
+  // existing broker settings. Nested values use exact JSON equality.
+  const exact=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+  if(!exact(withoutWings(before),withoutWings(after)))deny('broker_settings_changed');
+  for(const row of before.wings){
+    if(!exact(row,after.wings.find(w=>w.wing===row.wing)))deny('commercial_scope_changed');
+  }
+  for(const [wing,pin] of [['systemia-research',expectedSystemiaFingerprint],['nextgen-research',expectedNextgenFingerprint]]){
+    if(typeof pin!=='string'||!/^[a-f0-9]{64}$/.test(pin)||
+       keyHash(after.wings.find(w=>w.wing===wing).ackVerifyPublicKeyFile)!==pin)
+      deny('research_signer_pin_mismatch');
+  }
+  return {schema:'evercraft.wing-courier.research-enrollment-delta.v1',mode:'DRY_RUN',
+    commercialRowsPreserved:true,brokerSettingsPreserved:true,isolatedPeerPairs:2,
+    separateTokens:8,researchSignerPinsMatched:true,configurationWritten:false,
+    serviceRestarted:false,liveEnrollmentVerified:false,executionAuthorized:false};
 }
 export function renderWingBrokerUnit({nodeBin,sourceRoot,configPath}={}){
   for(const v of [nodeBin,sourceRoot,configPath])safeArg(v);
