@@ -1,0 +1,86 @@
+{
+  "schema": "evercraft.earth-pulse.temporal-null-calibration.v1",
+  "classification": "synthetic_only",
+  "first_run": {
+    "seed": 20261211,
+    "pairs": 600,
+    "days": 360,
+    "lag_range": [
+      -15,
+      15
+    ],
+    "minimum_attainable_p": 0.08611111111111111,
+    "counts_by_scenario": [
+      [
+        104,
+        186,
+        0,
+        0
+      ],
+      [
+        199,
+        200,
+        0,
+        0
+      ],
+      [
+        166,
+        200,
+        0,
+        0
+      ]
+    ],
+    "status": "invalid_for_power_calibration"
+  },
+  "corrected_run": {
+    "seed": 20261212,
+    "pairs": 600,
+    "days": 720,
+    "lag_range": [
+      -7,
+      7
+    ],
+    "period_days": 60,
+    "rho": 0.9,
+    "alpha": 0.05,
+    "minimum_attainable_p": 0.020833333333333332,
+    "replicates_per_scenario": 200,
+    "columns": [
+      "iid_zero",
+      "iid_scan",
+      "shift_raw",
+      "shift_residualized"
+    ],
+    "counts": {
+      "independent_circular_ar1": [
+        104,
+        157,
+        9,
+        5
+      ],
+      "shared_periodic_driver": [
+        200,
+        200,
+        11,
+        9
+      ],
+      "planted_lag_4": [
+        200,
+        200,
+        199,
+        199
+      ]
+    },
+    "source_commit": "bd608a9614bc12160d4772153605746b22b0626a",
+    "source_blob": "78883b0a3cc96aba8a7274a45ee611bba81aea73"
+  },
+  "execution": "chat JavaScript sandbox function run; exact repository module CI pending",
+  "limitations": [
+    "rotation-exchangeable circular synthetic AR(1)",
+    "known seasonal frequency",
+    "shared driver induces association but not direct coupling",
+    "fixed lag family only",
+    "no observed terrestrial outcomes",
+    "post-failure design correction, independent seed not independent scientific replication"
+  ]
+}
