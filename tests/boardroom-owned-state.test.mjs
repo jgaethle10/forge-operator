@@ -58,3 +58,13 @@ test('local process import, HTTP auth, same-origin writes and persistence',{time
   assert.equal(JSON.parse(readFileSync(join(dir,'boardroom.json'),'utf8')).sessions.session1.title,'Fixture');
  }finally{if(child&&child.exitCode===null){child.kill('SIGTERM');await once(child,'exit')}rmSync(dir,{recursive:true,force:true})}
 });
+
+test('historical dossier links original records without inventing absent references',async()=>{
+ const {buildHistoricalIndex}=await import('../systemia/boardroom/historical-index.mjs');
+ const rows=[['BoardSession',{id:'s'}],['BoardMessage',{id:'m',session_id:'s'}],['BoardTask',{id:'t',session_id:'missing'}],['DailyBriefing',{id:'b',session_id:null}],['Discussion',{id:'d'}],['ModelResponse',{id:'r',discussion_id:'d'}]];
+ const history=Object.fromEntries(rows.map(([entity,record])=>[entity+':'+record.id,{entity,record}]));
+ const idx=buildHistoricalIndex(history);
+ assert.deepEqual(idx.sessions[0].messages,['m']);assert.deepEqual(idx.discussions[0].responses,['r']);
+ assert.equal(idx.unlinked[0].reason,'target_not_recovered');assert.equal(idx.missingOptional[0].reason,'reference_absent');
+ assert.equal(idx.authority,'historical_read_only');
+});
