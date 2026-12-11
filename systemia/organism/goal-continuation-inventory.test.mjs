@@ -7,7 +7,7 @@ import {createHash} from 'node:crypto';
 import {admitMission} from '../control-plane/control-plane.mjs';
 import {createCapabilityRegistry} from './capability-runtime.mjs';
 import {startGoalWork,recordGoalOutcome} from './goal-runtime.mjs';
-import {reconcileContinuationInventory,runPrivateCompanyInventory} from './goal-continuation-inventory.mjs';
+import {reconcileContinuationInventory,runPrivateCompanyInventory,prepareCompanyInventoryBindings,stageCompanyInventoryBindings} from './goal-continuation-inventory.mjs';
 const now=new Date('2026-12-10T20:00:00Z');
 const sha=b=>createHash('sha256').update(b).digest('hex');
 async function fixture(fn){
@@ -113,5 +113,68 @@ test('private output does not follow symlinks or accept repository/shared overla
   assert.deepEqual(await runPrivateCompanyInventory(config),{status:'held'});
   assert.equal(await readFile(target,'utf8'),original);
   assert.deepEqual(await runPrivateCompanyInventory({...config,root:dir}),{status:'held'});
+ });
+});
+
+import {preserveOriginalAdmission} from '../control-plane/admission-custody.mjs';
+async function prepareFixture(fn){
+ await exportFixture(async({dir,config,bindingPath,calls})=>{
+  await mkdir(join(dir,'originals'),{mode:0o700});
+  const raw=await readFile(join(dir,'admission.json'));
+  const a=await preserveOriginalAdmission({authorityRoot:dir,relativeDirectory:'originals',
+   repositoryRoot:process.cwd(),originalBytes:raw});
+  const locators={schema:'evercraft.systemia.owner-goal-locators.v1',source_ref:'fixture:owner-locators',
+   records:[{mission_key:'alpha',source_ref:'fixture:goal',goal_relpath:'goal.json',admission_sha256:a.admission_sha256},
+    {mission_key:'discovered',source_ref:'fixture:history'}]};
+  const loc=join(dir,'locators.json');
+  await writeFile(loc,JSON.stringify(locators),{mode:0o600});
+  const options={authorityRoot:dir,repositoryRoot:process.cwd(),originalDirectory:'originals',
+   locatorRelativePath:'locators.json',now};
+  try{await fn({dir,config,bindingPath,loc,locators,options,calls,a});}finally{}
+ });
+}
+test('custody-to-canonical-goal preparation preserves gaps and stages disabled candidate only',async()=>{
+ await prepareFixture(async({dir,bindingPath,options,calls,a})=>{
+  const live=await readFile(bindingPath,'utf8');
+  const out=await prepareCompanyInventoryBindings(options);
+  assert.equal(out.enabled,false);
+  assert.deepEqual(out.records[0],{mission_key:'alpha',goal_relpath:'goal.json',
+   admission_relpath:a.admission_relpath,admission_sha256:a.admission_sha256});
+  assert.equal(out.preparation.rows.find(x=>x.mission_key==='missing').status,'owner_locator_missing');
+  assert.equal(out.preparation.rows.find(x=>x.mission_key==='discovered').status,'original_or_goal_locator_missing');
+  assert.equal(out.preparation.coverage_verified,false);
+  assert.deepEqual(await stageCompanyInventoryBindings(options),{status:'disabled_candidate_staged',
+   expected_count:2,matched_count:1,coverage_verified:false,execution_authorized:false});
+  const file=join(dir,'kaidance-rd-continuity','company-inventory-bindings.candidate.json');
+  const bytes=await readFile(file,'utf8');
+  assert.equal(JSON.parse(bytes).enabled,false);
+  await assert.rejects(()=>stageCompanyInventoryBindings(options),{code:'EEXIST'});
+  assert.equal(await readFile(file,'utf8'),bytes);assert.equal(await readFile(bindingPath,'utf8'),live);
+  assert.equal(calls(),0);
+ });
+});
+test('never invents missing original, selects alternate admission, or promotes incompatible goal',async()=>{
+ await prepareFixture(async({dir,loc,locators,options})=>{
+  const altered=structuredClone(locators);
+  altered.records[0].admission_sha256='0'.repeat(64);
+  await writeFile(loc,JSON.stringify(altered));
+  let out=await prepareCompanyInventoryBindings(options);
+  assert.deepEqual(out.records[0],{mission_key:'alpha'});
+  assert.equal(out.preparation.rows[0].status,'original_or_checkpoint_missing');
+  await writeFile(loc,JSON.stringify(locators));
+  const state=JSON.parse(await readFile(join(dir,'goal.json'),'utf8'));state.tasks[0].work_type='payment';
+  await writeFile(join(dir,'goal.json'),JSON.stringify(state));
+  out=await prepareCompanyInventoryBindings(options);
+  assert.equal(out.preparation.rows[0].status,'source_or_admission_held');
+  assert.deepEqual(out.records[0],{mission_key:'alpha'});
+ });
+});
+test('stale roster, duplicate goal locators and invalid custody scope fail closed',async()=>{
+ await prepareFixture(async({loc,locators,options})=>{
+  await assert.rejects(()=>prepareCompanyInventoryBindings({...options,now:new Date(+now+86400001)}),/stale/);
+  await writeFile(loc,JSON.stringify({...locators,records:[locators.records[0],
+   {...locators.records[0],mission_key:'duplicate'}]}));
+  await assert.rejects(()=>prepareCompanyInventoryBindings(options),/duplicate/);
+  await assert.rejects(()=>prepareCompanyInventoryBindings({...options,originalDirectory:'../escape'}),/invalid/);
  });
 });
