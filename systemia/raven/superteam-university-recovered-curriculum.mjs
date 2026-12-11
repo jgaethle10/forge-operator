@@ -55,11 +55,12 @@ async function main(mode,reviewPath,lessonPath,owned,parent){
  const route=await imp("public/apps/route-twin/route-core.mjs"),trade=await imp("systemia/daytrade-lens/practice-camp.mjs"),u=await imp("systemia/university/proving-lane.mjs"),g=await imp("systemia/university/benchmark-engine.mjs");
  const cases=buildCases(route,trade);assert.equal(cases.length,12);
  // Rotate answer keys independently of expected outcome within each domain.
- const rows=cases.flatMap((c,i)=>{const mapping=mappings(Math.floor((i%6)/2)+i%2+(i>=6?1:0));return (i%2?[...arms].reverse():arms).map(arm=>{
+ const rows=cases.flatMap((c,i)=>{const mapping=mappings(i%2+(i>=6?1:0));return (i%2?[...arms].reverse():arms).map(arm=>{
  const selected=arm==="recovered_curriculum"?lessons.filter(l=>l.agent==="all"||l.agent===c.agent):[];
  const input=[...(selected.length?selected.map(l=>"Reviewed historical lesson summary, not evidence of current facts: "+l.summary):["Read this synthetic University exercise."]),"QUESTION: "+c.question,"Answer labels: "+Object.entries(mapping).map(([k,v])=>k+" = "+v).join(", ")+". Return only the label."].join(" ");
  return {c,arm,mapping,input,refs:selected.map(l=>l.source_ref)};
  });});
+ for(const arm of arms)for(const label of ["A","B","C"])assert.equal(rows.filter(r=>r.arm===arm&&r.mapping[label]===r.c.expected).length,4);
  const out=mkdtempSync(join(parent,"university-recovered-curriculum-")),runId=randomUUID();
  const save=(n,v)=>writeFileSync(join(out,n+".json"),JSON.stringify(v,null,2)+"\n",{flag:"wx",mode:0o600});
  save("curriculum-crosswalk",Object.entries(byAgent).map(([agent,candidates])=>({agent_role_candidate:agent,candidates,selected_lesson_refs:lessons.filter(l=>l.agent==="all"||l.agent===agent).map(l=>l.source_ref),historical_identity_verified:false,admission_state:"proposed",execution_authorized:false})));
