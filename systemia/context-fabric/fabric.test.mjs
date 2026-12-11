@@ -435,3 +435,32 @@ test('superseded and retracted claims do not count as active contradictions',()=
     assert.ok(packet.results.every(row=>row.active_conflict_present===false));
   }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('private record replay checks authorization and original grant and namespace before returning bytes', t => {
+  const {root, fabric, passport}=setup();
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const first=ingest(fabric);
+  assert.equal(ingest(fabric).record.record_id,first.record.record_id);
+  assert.throws(()=>ingest(fabric,{actor_ref:'agent:unauthorized'}),/context_write_not_authorized/);
+  assert.throws(()=>ingest(fabric,{observed_at:'2026-11-01T00:00:00Z'}),/context_write_not_authorized/);
+  assert.throws(()=>ingest(fabric,{namespace:'systemia'}),/context_replay_not_authorized/);
+  passport.issueGrant({grant_id:'grant_other_writer',idempotency_key:'grant:other-writer',
+    subject_ref:'agent:other-writer',issuer_ref:'evercraft:identity-authority',
+    product:'evercraft-context',scopes:['context.write.rivet'],
+    starts_at:'2026-09-01T00:00:00Z',ends_at:'2026-10-31T00:00:00Z',
+    authority_state:'verified_identity_authority',authority_receipt_ref:'identity:other-writer'});
+  assert.throws(()=>ingest(fabric,{actor_ref:'agent:other-writer'}),/context_replay_not_authorized/);
+});
+test('private retraction replay requires scoped write authority and original actor binding', t=>{
+  const {root,fabric}=setup();
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  ingest(fabric);
+  const input={idempotency_key:'retract:replay',record_id:'ctx_rivet_001',actor_ref:'agent:systemia-indexer',
+    reason:'synthetic correction',evidence_ref:'synthetic:evidence',retracted_at:'2026-09-27T20:00:00Z'};
+  const first=fabric.retractRecord(input);
+  assert.equal(fabric.retractRecord(input).retraction.retraction_id,first.retraction.retraction_id);
+  assert.throws(()=>fabric.retractRecord({...input,actor_ref:'agent:unauthorized'}),/context_write_not_authorized/);
+  assert.throws(()=>fabric.retractRecord({...input,retracted_at:'2026-11-01T00:00:00Z'}),/context_write_not_authorized/);
+  ingest(fabric,{idempotency_key:'ctx:other',record_id:'ctx_other'});
+  assert.throws(()=>fabric.retractRecord({...input,record_id:'ctx_other'}),/context_replay_not_authorized/);
+});
