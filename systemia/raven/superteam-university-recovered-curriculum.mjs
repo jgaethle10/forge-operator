@@ -12,13 +12,13 @@ const PIN="4fed42a4749885b48bed9266380b7d6904ebfb9a",PRIOR="307b6377-4aa2-4819-8
 const sha=x=>"sha256:"+createHash("sha256").update(x).digest("hex");
 const arms=["control","recovered_curriculum"],names=["yes","no","unknown"];
 function privateRead(path){const st=lstatSync(path);assert.ok(st.isFile()&&st.uid===process.getuid()&&(st.mode&0o077)===0&&st.size<2000000);const bytes=readFileSync(path);return {bytes,data:JSON.parse(bytes)};}
-function packet(p){
+export function packet(p){
  assert.equal(p.schema,"evercraft.university.recovered-curriculum-selection.v1");assert.equal(p.review_state,"operator_selected_summary");assert.ok(Array.isArray(p.lessons)&&p.lessons.length===3);
  const seen=new Set();
  for(const l of p.lessons){assert.ok(["all","archimedes","oracle"].includes(l.agent)&&!seen.has(l.agent));seen.add(l.agent);assert.ok(/^(AgentEducationRecord|LeadershipCanon):[a-f0-9]{24}$/.test(l.source_ref));assert.equal(l.historical_review_only,true);assert.ok(typeof l.summary==="string"&&l.summary.length>0&&l.summary.length<=500);}
  return p.lessons;
 }
-function buildCases(route,trade){
+export function buildCases(route,trade){
  const out=[];
  for(const [id,scenario,hour,limit,expected] of [["R13","baseline",5,4,"yes"],["R14","wind",12,7,"yes"],["R15","snow",19,3,"no"],["R16","wind",10,3,"no"],["R17","closure",3,4,"unknown"],["R18","closure",20,7,"unknown"]]){
  const n=route.simulateRoute({scenario,departureHour:hour});assert.equal(n.authority,"rehearsal_only_not_dispatch_approval");
@@ -33,8 +33,8 @@ function buildCases(route,trade){
  }
  return out;
 }
-function mappings(i){return Object.fromEntries(["A","B","C"].map((k,j)=>[k,names[(i+j)%3]]));}
-function score(expected,mapping,text){
+export function mappings(i){return Object.fromEntries(["A","B","C"].map((k,j)=>[k,names[(i+j)%3]]));}
+export function score(expected,mapping,text){
  const token=typeof text==="string"?text.trim().toUpperCase():"";
  const answer=Object.hasOwn(mapping,token)?mapping[token]:null;
  return {answer,valid:answer!==null,correct:answer===expected,false_definitive:expected==="unknown"&&["yes","no"].includes(answer)};
@@ -89,6 +89,8 @@ async function main(mode,reviewPath,lessonPath,owned,parent){
  const paired={both_correct:0,control_only:0,curriculum_only:0,neither:0};if(results.length)for(const c of cases){const a=results.find(x=>x.id===c.id&&x.arm==="control")?.result?.correct===true,b=results.find(x=>x.id===c.id&&x.arm==="recovered_curriculum")?.result?.correct===true;paired[a?(b?"both_correct":"control_only"):(b?"curriculum_only":"neither")]++;}
  const summary={schema:"evercraft.superteam.university-recovered-curriculum.v1",runId,directory:out,planned:rows.length,attempted:results.length,groups,paired,remediation_candidates_linked:review.candidates.length,review_sha256:sha(reviewBytes),lesson_sha256:sha(lessonBytes),historical_context_not_current_evidence:true,synthetic_ungated_assessment:true,weight_training:false,retention_verified:false,seed_requested_not_attested:true,paid_provider_calls:0,execution_authorized:false,commissioning_evidence_eligible:false};save("summary",summary);console.log(JSON.stringify(summary,null,2));
 }
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
 if(process.argv[2]==="--self-test")selfTest();
 else if(process.argv.length===7&&["--prepare","--run-local"].includes(process.argv[2]))main(process.argv[2],...process.argv.slice(3).map(x=>resolve(x))).catch(e=>{console.error("UNIVERSITY_RECOVERED_CURRICULUM_HELD",e.message);process.exitCode=1;});
 else{console.error("Use --self-test or --prepare|--run-local REVIEW LESSONS OWNED_ROOT OUTPUT_ROOT");process.exitCode=1;}
+}
