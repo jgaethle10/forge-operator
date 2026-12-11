@@ -8,7 +8,7 @@ const safeInt=x=>Number.isSafeInteger(x)&&x>=0;
 const sha=x=>createHash('sha256').update(x,'utf8').digest('hex');
 function exact(x,keys){
   if(!x||typeof x!=='object'||Array.isArray(x)||Object.getPrototypeOf(x)!==Object.prototype||
-     Object.keys(x).sort().join('|')!==keys.split(' ').sort().join('|')) throw Error('economic_receipt_shape');
+     Object.keys(x).length!==keys.split(' ').length||keys.split(' ').some(k=>!Object.hasOwn(x,k))) throw Error('economic_receipt_shape');
 }
 function canonical(x){
   if(x===null||typeof x==='boolean'||safeInt(x))return JSON.stringify(x);
