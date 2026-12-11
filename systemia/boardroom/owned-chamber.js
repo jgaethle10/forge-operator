@@ -17,8 +17,10 @@ function renderSession(){const s=state.sessions[selected];$('session').replaceCh
 function renderAgentDossiers(){
  const box=$('agent-dossiers');const idx=state.agentRecoveryIndex;
  box.replaceChildren();
- if(!idx){box.append(el('p','No local agent archive index imported.'));return}
- for(const a of idx.agents){const card=el('div');card.className='seat';card.append(el('strong',a.name),el('p',a.identityFiles+' identity/configuration files · '+a.workArtifacts+' working artifacts · '+a.memoryRecords+' memory records'),el('small','Historical evidence only · live identity not verified'));box.append(card)}
+ const university=state.universityEvidenceIndex;
+ const ids=new Set([...(idx?.agents??[]).map(a=>a.id),...(university?.agents??[]).map(a=>a.id)]);
+ if(!ids.size){box.append(el('p','No local agent or University archive index imported.'));return}
+ for(const id of ids){const a=idx?.agents.find(x=>x.id===id)??{id,name:'University-only historical identity',identityFiles:0,workArtifacts:0,memoryRecords:0};const card=el('div');card.className='seat';card.append(el('strong',a.name),el('p',a.identityFiles+' identity/configuration files · '+a.workArtifacts+' working artifacts · '+a.memoryRecords+' memory records'),el('small','Historical evidence only · live identity not verified'));const u=university?.agents.find(x=>x.id===a.id);if(u){card.append(el('p',u.missions+' missions · '+u.evaluations+' evaluations · '+u.transcripts+' transcript events'),el('p','Historical competency evidence: '+u.competencies.revoked+' revoked · '+u.competencies.provisional+' provisional · '+u.competencies.other+' other'),el('small','No current competency or execution authority established'))}else card.append(el('small','No linked University evidence imported'));box.append(card)}
 }
 function renderDossiers(){
  const idx=state.historicalIndex;if(!idx)return;
