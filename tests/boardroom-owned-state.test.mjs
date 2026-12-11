@@ -54,6 +54,8 @@ test('local process import, HTTP auth, same-origin writes and persistence',{time
   assert.equal((await (await fetch(url+'/api/state',{headers})).json()).history['BoardSeat:old-seat'].record.name,'Historical CFO');
   const post=await fetch(url+'/api/command',{method:'POST',headers:{...headers,origin:url,'content-type':'application/json'},body:JSON.stringify(create)});
   assert.equal(post.status,200);assert.equal((await post.json()).session.id,'session1');
+  const review=await fetch(url+'/api/readiness',{method:'POST',headers:{...headers,origin:url,'content-type':'application/json'},body:JSON.stringify({report:{}})});assert.equal(review.status,200);const verdict=await review.json();assert.equal(verdict.status,'needs_review');assert.equal(verdict.approvalAuthority,false);
+  assert.equal((await fetch(url+'/api/readiness',{method:'POST',headers:{origin:url,'content-type':'application/json'},body:'{}'})).status,401);
   const denied=await fetch(url+'/api/command',{method:'POST',headers:{...headers,'content-type':'application/json'},body:JSON.stringify(create)});assert.equal(denied.status,403);
   assert.equal(JSON.parse(readFileSync(join(dir,'boardroom.json'),'utf8')).sessions.session1.title,'Fixture');
  }finally{if(child&&child.exitCode===null){child.kill('SIGTERM');await once(child,'exit')}rmSync(dir,{recursive:true,force:true})}
