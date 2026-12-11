@@ -278,8 +278,22 @@ export class EvercraftContextFabric {
   ingestRecord(input) {
     return this.#mutate(() => {
       const idempotencyKey = requiredString(input?.idempotency_key, 'idempotency_key');
+      const namespace = namespaceValue(input?.namespace);
+      const actorRef = requiredString(input?.actor_ref, 'actor_ref');
+      const observedAt = iso(input?.observed_at || new Date().toISOString(), 'observed_at');
+      const authorization = this.#authorizeWrite({
+        actorRef,
+        namespace,
+        at: observedAt,
+      });
+      if (authorization.decision !== 'allow') throw new Error('context_write_not_authorized');
       const duplicate = this.ingestIdempotency.get(idempotencyKey);
       if (duplicate) {
+        // A replay is not a permission to read a prior private record.
+        if (duplicate.namespace !== namespace ||
+            duplicate.authority_grant_id !== authorization.grant_id) {
+          throw new Error('context_replay_not_authorized');
+        }
         return {
           state: 'duplicate',
           record: duplicate,
@@ -292,15 +306,7 @@ export class EvercraftContextFabric {
         };
       }
 
-      const namespace = namespaceValue(input?.namespace);
-      const actorRef = requiredString(input?.actor_ref, 'actor_ref');
-      const observedAt = iso(input?.observed_at || new Date().toISOString(), 'observed_at');
-      const authorization = this.#authorizeWrite({
-        actorRef,
-        namespace,
-        at: observedAt,
-      });
-      if (authorization.decision !== 'allow') throw new Error('context_write_not_authorized');
+
 
       const visibility = visibilityValue(input?.visibility || 'internal');
       const text = requiredString(input?.text, 'text');
