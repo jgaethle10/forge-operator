@@ -5,14 +5,26 @@
 <section><h2>Solar and biological oxygen budget</h2><div class="grid"><div id="controls"></div><div><svg id="chart" viewBox="0 0 340 200" role="img" aria-label="Simulated oxygen at start, end of daylight and end of night"></svg><p id="oxygen" aria-live="polite"></p></div></div></section>
 <section><h2>Hydraulic energy comparison</h2><div id="pumpControls" class="grid"></div><table><thead><tr><th>Scenario</th><th>DO mg/L</th><th>Wh</th><th>g O₂/kWh</th></tr></thead><tbody id="results"></tbody></table><p>Both scenarios use a 100 L mixed tank, 20 L/min, 60% pump efficiency, 2 hours and 2 mg/L initial oxygen. Rates and pressure losses are assumed, not determined by vortex geometry. Auxiliary energy excluded.</p></section>
 <section><h2>Evidence and export</h2><p>Freshwater saturation at 1 atm; constant production and respiration within each interval. Depletion below zero triggers a model-limit warning. Water safety requires independent hazard assessment and validated treatment.</p><p><a href="https://www.usgs.gov/publications/dissolved-oxygen-chapter-6">USGS oxygen processes</a> · <a href="https://www.epa.gov/sdwa/overview-drinking-water-treatment-technologies">EPA treatment technologies</a></p><button id="export">Export scenario JSON</button></section>
-</main><script type="module">
+<section><h2>Geometry and chemistry screening</h2><p>Separate analytical pipe, rotating vessel and hypothetical air-contact stages. Gas transfer rates are independent assumptions, not calculated from the rotation. CO₂ relaxation is a sensitivity surrogate, not a carbon balance.</p><div id="coupledControls" class="grid"></div><svg id="vessel" viewBox="0 0 340 180" role="img" aria-label="Rotating water cross-section"></svg><p id="coupledResults" aria-live="polite"></p><p>Pipe friction only; excludes equipment, air contact and rotation energy. No physical treatment or drinking-water claims.</p></section></main><script type="module">
 import {saturation,day,hydraulic} from './hydra-004-oxygen-energy.mjs';
-const state={temperature:20,initial:7,k:0.15,lightHours:12,production:0.4,demand:0.3,pressure:15,transfer:2};let receipt;
+import {scenario} from './hydra-006-coupled-screen.mjs';
+const state={diameterCm:2,omega:10,kCO2:0.5,contactHours:2,temperature:20,initial:7,k:0.15,lightHours:12,production:0.4,demand:0.3,pressure:15,transfer:2};let receipt;
 function control(parent,key,label,min,max,step){
  const row=document.createElement('label'),value=document.createElement('output'),slider=document.createElement('input');row.append(document.createTextNode(label+' '),value,slider);slider.type='range';slider.min=min;slider.max=max;slider.step=step;slider.value=state[key];slider.setAttribute('aria-label',label);value.value=state[key];slider.addEventListener('input',()=>{state[key]=Number(slider.value);value.value=slider.value;render()});document.getElementById(parent).append(row);
 }
 for(const args of [['temperature','Temperature °C',0,40,1],['initial','Initial DO mg/L',0,15,0.1],['k','Exchange rate /h',0,1,0.05],['lightHours','Daylight hours',0,24,1],['production','Light production mg/L/h',0,1,0.05],['demand','Oxygen demand mg/L/h',0,1,0.05]])control('controls',...args);
 control('pumpControls','pressure','Candidate pressure loss kPa',5,60,1);control('pumpControls','transfer','Candidate transfer rate /h',0,3,0.1);
+for(const args of [['diameterCm','Pipe diameter cm',1,5,0.1],['omega','Angular velocity rad/s',-20,20,1],['kCO2','Effective CO₂ relaxation /h',0,3,0.1],['contactHours','Contact hours',0,4,0.1]])control('coupledControls',...args);
+function renderCoupled(){
+ const r=scenario({diameterM:state.diameterCm/100,lengthM:2,flowM3s:0.00002,omega:state.omega,oxygenIn:2,kO2:state.transfer,kCO2:state.kCO2,alkalinityEqL:0.002,freeCalciumMolL:0.001,pCO2In:0.01,pCO2Air:0.00042,contactHours:state.contactHours,pumpEfficiency:0.6});
+ const t=document.getElementById('coupledResults'),svg=document.getElementById('vessel');svg.replaceChildren();
+ if(r.status!=='synthetic_screen'){t.textContent='Held: '+r.status+' (Re '+r.pipe.Re.toFixed(0)+')';return r}
+ const v=r.rotation,pts=Array.from({length:41},(_,i)=>{const x=-1+i/20;return (170+x*120)+','+(155-(v.center+v.surfaceRiseM*x*x)*450)});
+ const ns='http://www.w3.org/2000/svg';function shape(tag,attrs){const n=document.createElementNS(ns,tag);for(const [k,val] of Object.entries(attrs))n.setAttribute(k,val);svg.append(n)}
+ shape('path',{d:'M50 20 V155 H290 V20',fill:'none',stroke:'#a5c0cc','stroke-width':2});shape('polygon',{points:pts.join(' ')+' 290,155 50,155',fill:'#28677c',opacity:0.8});shape('polyline',{points:pts.join(' '),fill:'none',stroke:'#93ebef','stroke-width':2});
+ t.textContent='Re '+r.pipe.Re.toFixed(0)+' · friction '+r.pipe.pressurePa.toFixed(3)+' Pa · vorticity '+v.vorticityZ.toFixed(1)+' /s · surface rise '+(v.surfaceRiseM*100).toFixed(2)+' cm · DO '+r.oxygenOutMgL.toFixed(2)+' mg/L · pH '+r.after.pH.toFixed(2)+' · calcite SI '+r.after.calciteSI.toFixed(3);
+ return r;
+}
 function render(){
  const d=day(state),common={flowLMin:20,efficiency:0.6,hours:2,volumeL:100,initial:2,sat:saturation(state.temperature)};
  const baseline=hydraulic({...common,pressureKPa:15,k:0.5}),candidate=hydraulic({...common,pressureKPa:state.pressure,k:state.transfer});
@@ -22,7 +34,7 @@ function render(){
  function el(tag,attrs,txt){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(txt)n.textContent=txt;chart.append(n)}
  const coords=[];points.forEach((v,i)=>{if(!Number.isFinite(v))return;const x=30+i*140,y=160-v/scale*135;coords.push(x+','+y);el('circle',{cx:x,cy:y,r:5,fill:'#93ebef'});el('text',{x,y:y-10,fill:'#e3eef4','text-anchor':'middle','font-size':11},fmt(v));el('text',{x,y:180,fill:'#a5c0cc','text-anchor':'middle','font-size':11},['Start','Day end','Night end'][i])});el('polyline',{points:coords.join(' '),fill:'none',stroke:'#78d9de','stroke-width':2});
  const rows=document.getElementById('results');rows.replaceChildren();for(const [label,r] of [['Reference',baseline],['Candidate',candidate]]){const tr=document.createElement('tr');for(const v of [label,fmt(r.end),fmt(r.energyKWh*1000),fmt(r.kgPerKWh===null?null:r.kgPerKWh*1000)]){const td=document.createElement('td');td.textContent=v;tr.append(td)}rows.append(tr)}
- receipt={schema:'evercraft.hydra.scenario.v1',classification:'synthetic',physicalValidation:false,potabilityAuthority:false,inputs:{...state},oxygen:d,baseline,candidate};
+ receipt={schema:'evercraft.hydra.scenario.v1',classification:'synthetic',physicalValidation:false,potabilityAuthority:false,inputs:{...state},oxygen:d,baseline,candidate,coupled:renderCoupled()};
 }
 document.getElementById('export').addEventListener('click',()=>{const u=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=u;a.download='hydra-scenario.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)});render();
 </script></body></html>
