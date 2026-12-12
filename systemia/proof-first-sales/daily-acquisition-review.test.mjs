@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DAILY_LANE_TARGETS,reviewDailyAcquisition} from './daily-acquisition-review.mjs';
+const day='2026-12-12';
+const row=(over={})=>({opportunity_key:'synthetic:1',lane:'buyer_request',screened_at:'2026-12-12T16:00:00Z',source_url:'https://example.com/request/1',screened:true,offer_fit:true,route_verified:true,identity_verified:true,channel_rules_reviewed:true,...over});
+const review=records=>reviewDailyAcquisition({day,records});
+test('400 synthetic unique screenings reach the four daily targets without granting authority',()=>{
+ const records=Object.entries(DAILY_LANE_TARGETS).flatMap(([lane,n])=>Array.from({length:n},(_,i)=>row({lane,opportunity_key:lane+':'+i})));
+ const r=review(records);
+ assert.equal(r.totals.screened,400);assert.equal(r.totals.review_ready,400);
+ for(const c of Object.values(r.lanes))assert.equal(c.screened,c.target);
+ assert.equal(r.outreach_authorized,false);assert.equal(r.payment_verified,false);assert.equal(r.coverage_complete,false);
+});
+test('duplicate observations do not inflate throughput',()=>{const r=review([row(),row()]);assert.equal(r.totals.screened,1);assert.equal(r.duplicate_rows,1)});
+test('conflicting lanes hold the identity',()=>{const r=review([row(),row({lane:'agency_overflow'})]);assert.equal(r.totals.screened,0);assert.equal(r.holds.lane_conflict_or_invalid_lane,1)});
+test('opt out or bounce wins over positive duplicate',()=>{for(const flag of ['opted_out','bounced','suppressed']){const r=review([row(),row({[flag]:true})]);assert.equal(r.totals.suppressed,1);assert.equal(r.totals.review_ready,0)}});
+test('every duplicate requires qualification evidence',()=>{const r=review([row(),row({route_verified:false})]);assert.equal(r.totals.screened,1);assert.equal(r.totals.review_ready,0)});
+test('missing or unsafe evidence holds record',()=>{for(const source_url of ['', 'http://example.com','https://a:b@example.com'])assert.equal(review([row({source_url})]).totals.screened,0)});
+test('Pacific day boundary is enforced, not UTC day',()=>{const r=review([row({screened_at:'2026-12-13T07:59:59Z'}),row({opportunity_key:'synthetic:2',screened_at:'2026-12-13T08:00:00Z'}),row({opportunity_key:'synthetic:3',screened_at:'2026-12-12T07:59:59Z'})]);assert.equal(r.totals.screened,1);assert.equal(r.holds.outside_review_day_or_invalid_time,2)});
+test('invalid identity or missing timestamp never counts',()=>{const r=review([row({opportunity_key:'INVALID'}),row({screened_at:'2026-12-12T12:00:00'})]);assert.equal(r.totals.screened,0)});
+test('malformed day and timezone fail closed',()=>{assert.throws(()=>reviewDailyAcquisition({day:'2026-02-30'}));assert.throws(()=>reviewDailyAcquisition({day,timeZone:'Invalid/Zone'}))});
+test('empty inputs never claim discovery or paid outcomes',()=>{const r=review([]);assert.equal(r.totals.screened,0);assert.equal(r.totals.review_ready,0);assert.equal(r.outreach_authorized,false)});
+test('raw source URLs and identities are not projected in aggregate result',()=>{const s=JSON.stringify(review([row()]));assert.ok(!s.includes('example.com'));assert.ok(!s.includes('synthetic:1'))});
