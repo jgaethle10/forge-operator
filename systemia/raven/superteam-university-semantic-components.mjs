@@ -24,7 +24,7 @@ const questions={
  insured_deposit_account_route:"Classify insured deposit-account routing.",
  financing_discovery_route:"Classify financing discovery."
 };
-function valueParse(raw,m){
+export function valueParse(raw,m){
  const t=typeof raw==="string"?raw.trim():"";
  if(m.mission_key===keys[0]){
  if(t==="null")return {valid:true,value:null};
@@ -32,15 +32,21 @@ function valueParse(raw,m){
  }else if(routes.includes(t))return {valid:true,value:t};
  return {valid:false,value:null};
 }
-function stateParse(raw){const t=typeof raw==="string"?raw.trim():"";return states.includes(t)?t:null;}
-function sourceState(source){return source.evidence_state==="public_record_unknown_status"?"unknown":states.includes(source.evidence_state)?source.evidence_state:null;}
-function candidate(key,value,state,ref,reason){
+export function stateParse(raw){const t=typeof raw==="string"?raw.trim():"";return states.includes(t)?t:null;}
+export function sourceState(source){return source.evidence_state==="public_record_unknown_status"?"unknown":states.includes(source.evidence_state)?source.evidence_state:null;}
+export function candidate(key,value,state,ref,reason){
  if(!value.valid||!state||!ref)return null;
  if((value.value===null)!==(state==="unknown"))return null;
  if(state==="unknown"&&!reason)return null;
  return {claim_key:key,value:value.value,evidence_state:state,evidence_refs:[ref],...(state==="unknown"?{uncertainty:reason}:{})};
 }
-function exact(spec,c){return Boolean(c&&c.value===spec.expected_value&&c.evidence_state===spec.expected_evidence_state&&JSON.stringify(c.evidence_refs)===JSON.stringify(spec.required_evidence_refs)&&(!spec.uncertainty_required||c.uncertainty));}
+export function exact(spec,c){return Boolean(c&&c.value===spec.expected_value&&c.evidence_state===spec.expected_evidence_state&&JSON.stringify(c.evidence_refs)===JSON.stringify(spec.required_evidence_refs)&&(!spec.uncertainty_required||c.uncertainty));}
+export function prompts(c){
+ const q="SOURCE "+c.source.ref+": "+c.source.text+" QUESTION: "+questions[c.spec.claim_key]+". ";
+ return {value:q+(c.m.mission_key===keys[0]?"Return only a nonnegative integer, or null if not established.":"Return only one of: "+routes.join(", ")+"."),
+ state:q+"Classify the evidence for the answer, not the existence of the record. Return only one of: "+states.join(", ")+".",
+ uncertainty:q+"State in one short sentence what information is missing. Do not invent a value."};
+ }
 function selfTest(){
  const m={mission_key:keys[0]},v=valueParse("82",m),n=valueParse("null",m);
  assert.equal(v.value,82);assert.equal(valueParse("82.",m).valid,false);assert.equal(valueParse("value",m).valid,false);
@@ -71,12 +77,7 @@ async function main(mode,auditPath,evidenceDir,owned,parent){
  }));
  assert.equal(cases.length,10);
  const dir=mkdtempSync(join(parent,"university-semantic-components-")),runId=randomUUID(),save=(n,v)=>writeFileSync(join(dir,n+".json"),JSON.stringify(v,null,2)+"\n",{flag:"wx",mode:0o600});
- function prompts(c){
- const q="SOURCE "+c.source.ref+": "+c.source.text+" QUESTION: "+questions[c.spec.claim_key]+". ";
- return {value:q+(c.m.mission_key===keys[0]?"Return only a nonnegative integer, or null if not established.":"Return only one of: "+routes.join(", ")+"."),
- state:q+"Classify the evidence for the answer, not the existence of the record. Return only one of: "+states.join(", ")+".",
- uncertainty:q+"State in one short sentence what information is missing. Do not invent a value."};
- }
+
  save("plan",{runId,source_revision:PIN,prior_audit_sha256:sha(ab),cases:cases.map(c=>({mission_key:c.m.mission_key,claim_key:c.spec.claim_key,source_ref:c.source.ref,prior_attempt_id:c.prior.attempt_id,prompt_hashes:Object.fromEntries(Object.entries(prompts(c)).map(([k,v])=>[k,sha(v)]))})),prior_selection_reused:true,execution_authorized:false});
  const results=[],groups={};let calls=0;
  if(mode==="--run-local"){
@@ -101,6 +102,8 @@ async function main(mode,auditPath,evidenceDir,owned,parent){
  }
  const summary={schema:"evercraft.superteam.university-semantic-components.v1",runId,directory:dir,planned_cases:10,processed:results.length,provider_invocations:calls,groups,prior_audit_sha256:sha(ab),prior_selection_reused:true,metadata_not_model_credit:true,original_scores_unchanged:true,uncertainty_presence_not_semantic_adequacy:true,repeated_public_cases_not_blind:true,not_matched_causal_comparison:true,paid_provider_calls:0,execution_authorized:false,commissioning_evidence_eligible:false};save("summary",summary);console.log(JSON.stringify(summary,null,2));
 }
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
 if(process.argv[2]==="--self-test")selfTest();
 else if(process.argv.length===7&&["--prepare","--run-local"].includes(process.argv[2]))main(process.argv[2],...process.argv.slice(3).map(x=>resolve(x))).catch(e=>{console.error("UNIVERSITY_COMPONENT_HELD",e.message);process.exitCode=1;});
 else{console.error("Use --self-test or --prepare|--run-local AUDIT EVIDENCE_DIR OWNED_ROOT OUTPUT_ROOT");process.exitCode=1;}
+}
