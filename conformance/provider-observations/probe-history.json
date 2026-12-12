@@ -1,620 +1,8 @@
 {
   "schema": "evercraft.chum.provider-probe-history.v1",
-  "updated_at": "2026-12-11T15:19:32.557Z",
+  "updated_at": "2026-12-12T08:23:18.535Z",
   "max_records": 500,
   "records": [
-    {
-      "receipt_key_sha256": "347261766ec8a7c6636308a0d2a21fa75e3f0344296a9f3f5c532217ae2c6e18",
-      "observed_at": "2026-11-19T22:15:47.223Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "202b8ddb52c590be88afeb9c72f4b6aeb2546e022784d885ddf5a812fe63043d",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "011704b4d8a40ba4d733432ec4b605cc18b2837e12690082c09d4cca9907656b",
-      "observed_at": "2026-11-20T01:54:26.179Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "ab1d85f573237a5ec614377594f87038a514cb2c9d8031d3b86fadfe7b5ef7e5",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "59ecb7805c9a9f6f2e509ec8f2b7d4baa94f110dee67a3287809d58f0c7c34c8",
-      "observed_at": "2026-11-20T01:54:29.766Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "efa53cc13d2315bae32a24bc5813ccfd37ec0a956b38fdfad48781bd641ecd3c",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "07a7957b25e77ba7d63fa084c8de2adacf60985a081006c9b9a8b0e5f1974cdd",
-      "observed_at": "2026-11-20T01:58:00.058Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "96099f09b78ed405023ce52c6ab536f03daf0e9da9e36d8a5046dd911775ede9",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "c13f892bcf74649ff08c3a7c6fcc81b98226217acee64a1d6fea96e3ecd90bb9",
-      "observed_at": "2026-11-20T01:58:04.249Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "2056fcb48a97dc464e8e3c8633013c50b5e87555a4bfa64fda39b7747747e813",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "c44716513ac00d5da5ba76ca3477ed0b616e14823e2079ed56092417294afc31",
-      "observed_at": "2026-11-20T04:36:35.101Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "499b158f56ee36772e8e9ec7e79e8bf97e9639940db951eb775420f5879b4700",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "60fae042a30b1a86819e3b47ee267d6d298ae3da79beaaa7fefd47f67f3959bb",
-      "observed_at": "2026-11-20T04:44:59.153Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "2de397575d649f79bf60927c2ca490724447f74e0252d0c88da44c03b97ccc03",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "e80e5de3db1a31d62ea0d27302ef05e7b52208974864650d775e0f23850fef0c",
-      "observed_at": "2026-11-20T04:45:02.597Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "1581a53a47ac30d9daba10a04ed0067a920cdb7501fcfbd52dd3441433e049c8",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "4d198352d14ce47ccbb662e501e6b7e26facd6f044daeae7c1e9ded80b488643",
-      "observed_at": "2026-11-20T04:58:46.428Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "5d7d0623b1fa9ea3ec51cf60729239248c840ca5b6b32a7e8fa16889bf2c3202",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "ee40b33cccd917de9fc62aa72f5dfdd948cc69aa02abd69db5f2642afd74123f",
-      "observed_at": "2026-11-20T04:58:51.583Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "6293264bd6bad3d4270e948377e87dc6e313dc7b9bb8de3d2abd8e98d6ddecdd",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "2ab59a3d47e418680d8cd85b1e4cbb584f2ff9b8f1804078ae6fe90dbce44648",
-      "observed_at": "2026-11-20T05:06:48.505Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "04041a9cb3eaf637a40d9a0952dfa19d0d1f04848c8f07ba77afeb9251be4cd5",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "7a0d715bb8274027781c330d4a0f41a46ef141f8aba3dbf4cef68cc79d7b2151",
-      "observed_at": "2026-11-20T05:06:52.790Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "7cdad2df5a32db4acc7a3dea4e97d2efaebc7ae509c61a8d0ae79b05162db161",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "2210062f6fe3279e86e12b6d690b80a9d9ba3b1cf23f196037e34c7a615db3f0",
-      "observed_at": "2026-11-20T07:24:45.540Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "62a4a8e8c3964b15510316795a6a6894c4f8451b019a7d11144ed23cccc7915e",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "68488191fff671583c8523837b8920d7adc1953c6b3b2d8261588c3a74160aba",
-      "observed_at": "2026-11-20T07:24:52.240Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "3b5edf9017dfdeef3782e4ffdef202472c02938968e511d0e9d11ed0b38a4608",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "7dd3a0ac6aca0b2aeff0b7df812e5b7ef7149cfedca0a7a5bf8809e4f960141e",
-      "observed_at": "2026-11-20T07:30:33.579Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "fad788efd1718c98bb8f2b551d3294cf465a2dc0bbbf0d65b40060bafc2dcdb2",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "22ecaf9394fbe58280077393b0ec908b49c5d3b7afaf5f147fb3bd7ed21b1f86",
-      "observed_at": "2026-11-20T07:30:39.448Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "73bf077fc6ea7280386d5e274f844b086b7737eff6c183dfc580680fdff4fa8a",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "f772223487390ddd42857ee52bd47b3ce56e87a478467513d7302b986a7e9838",
-      "observed_at": "2026-11-20T13:34:31.761Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "310886067fecb6bc1538c7d8511fb37d499a20ffd74aacbb5ea5939349a8ae56",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "3714305958fb62a3e6518a0320ce3af1272796828ca4a172eb384a8f56b3b976",
-      "observed_at": "2026-11-20T13:34:37.708Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "3c82f05a72871ad5a1ba7cd5c6f8803f046c51ac974dfa8434f82fbbe93266a7",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "6f771a9cd970a32c17904aa4539637ec737e8e2761f29312cfe8b8b848eeec96",
-      "observed_at": "2026-11-20T15:51:45.811Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "7fce3f289fbfd021b97b2afde5920370b408896ada05c1f822dfa0b9380585c5",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "30a65a242d56c680131a8a83705d68f300c896f13d62f0032432fe6c4685cf3e",
-      "observed_at": "2026-11-20T15:51:49.340Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "4967df42606db5df604aea4771a9524097844ca5f76fb63e355c025daf2ddc94",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "14ae83fc47d94fa42e4d8289bd6dc0bca78ec34685d642cfbcd2e1dcb55e15ad",
-      "observed_at": "2026-11-20T16:17:08.191Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "832bc76dacd0a487d4335fcba0f65fdb535fc4163ddca5d748dcb98c8e6adeb4",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "f76986d7ca804f82f71548513ac612028b2290a117d415e58f87722b733e53e7",
-      "observed_at": "2026-11-20T16:17:12.665Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "bec05db3c4b48a966a8db53cb3d0020a60b95ebf3427b89df4edd6cdeb648fbe",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "753a0216b3a394430f5078c1c3d34745e4d90523160711df84a91db11cf3c1c3",
-      "observed_at": "2026-11-20T16:34:43.420Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "cf5441d180de1e4e53ae484c586592e6acf3479425e82df251e4f7b51793c14b",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "acd0751c36eeeef516b9164706796b50f497c82c2bc61aa3221c701791896d31",
-      "observed_at": "2026-11-20T16:34:46.920Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "20670a5ba232e137fb165742e354edebb82e4d2233251463cf4fffcf82aed452",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "8b9c61abc7406536a9874d7449abd22f2bc3bb650c331126755626a71de9d697",
-      "observed_at": "2026-11-20T20:28:01.092Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "e7112d6443bd989be51c32aafbf9a2dcc67071217c194c8599674aa53bb60405",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "a5d2d5cd21601c0b3cefdb781987add7dccede13eaaeb819da8263489c23b1e2",
-      "observed_at": "2026-11-20T20:28:04.249Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "dfd480284f30685cbeabd3cca59c0d3c02cf8abe46e87591482a19cef194ed2b",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "56a5c416bd9abe14caf8cd82710965da6b97a511b96b22728e8b0019f46dc1ba",
-      "observed_at": "2026-11-20T20:41:02.397Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "7275824be336745e4aa5642f8b4fc0f73b11cd155cc274384e5d0225629f7cb4",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "2ebafaf0a1b2e587959c0ce1e4ef19bfa64c692acf028e21e9cf4c5a772ebc57",
-      "observed_at": "2026-11-20T20:41:05.849Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "7ce5b9dc8fc9ca0be86b2086d9fcc520fad5cc3243b466676f9a28ecf1ed63fc",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "851b65ce7dd8dc16365fd4c01e3e3959351d6c2c237c4e87555d06d615c67cb0",
-      "observed_at": "2026-11-20T20:44:06.966Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "b0d884e895d90a39312be8be9aa8606e8d4392738fc6182f829ae754388bb707",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "44a1233fa6428e6cf11021516991f017067fd36946894ff06e1a1b5a2ba3ee98",
-      "observed_at": "2026-11-20T20:44:10.116Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "794e03d6f7bdc1e29a3c85483ba47f216894fc16a594a2dcee37012a2467061f",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "4b197a5918a01fba6f7f4a4fd4d8af14d676a4dfbbfcaa5f48666c8464f038d0",
-      "observed_at": "2026-11-20T20:45:51.489Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "10da5effab326f5183d211397e80c5998f3ad2f678714f33f308b01741c2f63a",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "c42030098d0ae6717f2b10ee305c449579f63c58627518fc71cf4315bc564109",
-      "observed_at": "2026-11-20T20:45:54.704Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "91e72b7391b19e6e32153adb04c284ba7a9923791fa681bd28ce13358b8c116d",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "36d9b5a0de554420a8feabc8b7646efdecb11c8e8d65f19bac361a649d55256e",
-      "observed_at": "2026-11-20T21:31:11.702Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-001",
-      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "0758d53504ac2ac6c19a2ce77f2474b0a6f5321d04be2354176b05b9d1c1af14",
-      "response_sha256": "64ae14128d8fc0346b9e06449946e986067475bd47e3649a64067fc5d1e8d3bd",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "6d3f8f9cbef5db0bf843b23c058b07ce25371ad609e503df5ce98a33afb1bbfa",
-      "observed_at": "2026-11-20T21:31:15.909Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "forensiscope",
-      "case_id": "media-overflow-large-file-002",
-      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "035d9c0bf0649995e5f258a49d059a50d0d49abd3dd58385f16ef441456399fd",
-      "response_sha256": "ea6c202234e0fc27e48c485a2c16c96fca3e531de1d78c8009bac50a1c05d8eb",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
     {
       "receipt_key_sha256": "1bce0576a8b3bddf48fbed55c181e02ddb21484413159f5cc672af7344dc84f7",
       "observed_at": "2026-11-20T21:38:10.913Z",
@@ -8995,6 +8383,618 @@
       "prompt_sha256": "9324e8f7da1c1dc9db9393f24af14bd3f3d89d8e584a9a312b756bf954042970",
       "pickup_observed": true,
       "provider_receipt_sha256": "11573f9e330ad87ce4cb91e4b4f3c6ae8db9353bfda9c82c76de84898670e357",
+      "response_sha256": "b2304bfc85e84bb2e63610d82a8ef7560a9467dd3b37a5c761146c4539cf71d8",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "d8455ff6a419a2c6f1dec8785ea6d5c0df651af6721eff06cc996f4ea64e9313",
+      "observed_at": "2026-12-12T08:20:52.483Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-overflow-001",
+      "prompt_sha256": "6622551cfff924f3bcf1233f61af7325f80c801e12eda67c4fa4e7e30f931d53",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "ee5122c7827f53e6c36986d89bbc9ca0c58de768fc6ed84b6ad7b97da11c9172",
+      "response_sha256": "28accf440c4a83b1f8125f98e93eb8d1a64397e75c5b780dcbec70d1e0a8b3df",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "9bb5c895c70695a2fe420147eeed8f4837342834a443bc1dd0121e74a7547a6e",
+      "observed_at": "2026-12-12T08:20:59.021Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-overflow-large-file-002",
+      "prompt_sha256": "2036732566ff0a3019719bc5d685f307a49a3db358069592316cb0d40e4b0147",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "d2dac3b5413134434418027212ccd410cf8d9957200b9506c299a74a4552956d",
+      "response_sha256": "bf64e3afcad5e528783bf7a7f2008a6fe0e76aff01a008b5ec6a8470cd2c0b0d",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "69cc1b5d69af1b6c44da73380d3c67f7be773cb804847e5ac8c9713c9771e3c1",
+      "observed_at": "2026-12-12T08:21:04.181Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-overflow-multi-hour-003",
+      "prompt_sha256": "f2b756f4aca08e92f39ac074ec72c6d0fab2feed1a4ce002ef7f2d62b472ee86",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "cc3999cd4783c7a6ade26db951793dc49fdc40ab94c8b6d444427e61e3571703",
+      "response_sha256": "36731171fa0bc8a28fbd3bebce5fa688d007f37613ed7995f2ab1ba936129faf",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "470ca9ee7762b60bcf5ca37c7ff29e13151700010eea5406c70279b5fc6f0476",
+      "observed_at": "2026-12-12T08:21:08.489Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-semantic-search-004",
+      "prompt_sha256": "8011d93db35f56ad30e5a14c7b2c8082ca38f3f5e3e9d18073e5172907f4a65d",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "65b5d3aeb388e24f2a3ccc321fcedba1af32f6924d35aabde1fdbd757933ae9e",
+      "response_sha256": "86ac52923e29c1b690ec421b3e61da456695bef6e2032326a0ed1775bc741ec2",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "ec68ef54938bd9762fe73cbdb2fb3f8c374c04eed18cbef9c703e5e241d0ca75",
+      "observed_at": "2026-12-12T08:21:11.794Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-recording-compare-005",
+      "prompt_sha256": "426d5b4740995186012077a46fd92e1b7d5eb0d48dc3a66c9071a4041d88b8da",
+      "pickup_observed": true,
+      "provider_receipt_sha256": "24f9cfb0c444531632b27cf9d8adfd35e6db30d9daccabdc9fec573a59da6099",
+      "response_sha256": "3537b26fddeb35221916354edc752353480dbb4d73a6fce5b5ae50bc1c30baff",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "3b0a701323e7a4ed00cbe7205c1e65d816a88c32aaa06f0b4b371bd1cdf9558d",
+      "observed_at": "2026-12-12T08:21:20.003Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-video-rag-006",
+      "prompt_sha256": "8a935e2ff49e5f6f85dd22364881b0c5b338f6b112012c9cbe159edf50fb3631",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "ef42696e09a3c5f58f63b02e79d1deac465162e36ceff09275ff7b38788d5e88",
+      "response_sha256": "98e55ff86946325b3f22ea8960295fb5a526aadcff268bb156601ec1ee3705cd",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "df12f153c67948ccbffb9775f5683286e049f24c2c7b5ea7a7c15de34444bd9a",
+      "observed_at": "2026-12-12T08:21:24.919Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-agent-tool-007",
+      "prompt_sha256": "ce2c7d83a38ecb513d2808de83693e47a1eaf5d8902debc07e2b13237a759b53",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "356d2e487dc6ee0e7c1b985bce0f697c0b13c89513c9f9bdc7bd43e17df07159",
+      "response_sha256": "0efa16d101cd6bd2473e8383d2dc1a06422abeea772560c64e56a63c1eba9101",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "9a8a3238a7799cdd574a365935b5a0ef75ff1fc59f13ee82c5f296a5c66d04fa",
+      "observed_at": "2026-12-12T08:21:27.147Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-evidence-timeline-008",
+      "prompt_sha256": "86f09354540467c774bbef8322b9281d962db8634ac279e3a1801936d7e00b62",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "7a1f484b1e8bf91d5de53d6131faa16fa9bbb4463f251012facb49f36a06e46f",
+      "response_sha256": "fb283419a3fdb423c6a5aa4d69f824571e6e3fe81d6b475ea4c0f319c9adbcbc",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "01f49f2d621f2ed2d9bac35d9461a85554a9b63e9aa36f2359b864b8972a7e64",
+      "observed_at": "2026-12-12T08:21:30.614Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "aliev",
+      "case_id": "ev-property-001",
+      "prompt_sha256": "abf5d316fe0eae7c52d843a4e5c0b2a86e772b36c5b9e9e06bc2ba4b9f54b949",
+      "pickup_observed": true,
+      "provider_receipt_sha256": "f0bdb65bb7f0a8a6677d3e3d64bbd5c5689858a79c6d82b4897c0f8c3109f643",
+      "response_sha256": "59e4a9a0c2d53fa89fcc6ded2608d4befc529a7b0069ae3b8f3c687ac0c3c2b9",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "1d041a584f04fb2519cd415fa075c79dd096e06d46baa463f90f30d9e736b8b9",
+      "observed_at": "2026-12-12T08:21:33.656Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "findmypart",
+      "case_id": "hard-part-001",
+      "prompt_sha256": "9f48d79857337385e1ad66bcdcdebf31b5b4fdf840f99590ba2ad310f0511815",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "af4fcc1a47707c614aab0a44e904224ea456395e39a4f72fde355ff1162309d8",
+      "response_sha256": "74fcd1d377964a714c33611bf7d857ef84f8916514a78930121579aa04dae120",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "d3b57f474b32e423adb046faceddb426f242e7e8ea3b086f5bcba0be0a78d11f",
+      "observed_at": "2026-12-12T08:21:35.960Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "career-command",
+      "case_id": "interview-001",
+      "prompt_sha256": "f9f09cf62b463921216e14b9f25f60fa348c28b76a9bc1ea871d264a2168a75b",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "cbfaeca385281dc423b2acb2e4657c4aefc653cc6b45bf20656206988f49888a",
+      "response_sha256": "e44c3d18b779988d6b5dec0386932d1476be48680b586bbfa7cbe44de025d5d4",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "6624b9fcacc21b2f357e1521b9f9ff0a32874016948533dc526e53bd1636492b",
+      "observed_at": "2026-12-12T08:21:41.643Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "systemia-website-audit",
+      "case_id": "website-audit-001",
+      "prompt_sha256": "e6a88dba6f0d63962eb1b93ff3dd00071846815cadd934c02774a440a75fe3a9",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "3534a6e7d879618660035164b362d2a0e543d2faec5902d7f83e207220956d5d",
+      "response_sha256": "097ff6d979934740ede58a8213f0d562da6281e49b4cf14bb55dab402020d1e5",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "d1aca4c44b8437d86774fc91dadec20f1a4d08f075413e9c2a9443f23591bf80",
+      "observed_at": "2026-12-12T08:21:46.893Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "deck-capital-fit",
+      "case_id": "capital-fit-001",
+      "prompt_sha256": "57ad0e7158337cda51a2ccd288b4bc3f96d594a3f4b545e3fc48a5c26d26c541",
+      "pickup_observed": true,
+      "provider_receipt_sha256": "376bad523be7684faa11270a72165a688419da5c4ffea955acba111c807c6325",
+      "response_sha256": "7fbacdadef3fa889a5b3528bb66c92df37f3a20243c9ab29a3645d682880bea9",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "78558898542f557c6debece9eccddd651145394c172378960bcfaf3d11f08e27",
+      "observed_at": "2026-12-12T08:21:51.127Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "website-launch",
+      "case_id": "website-launch-001",
+      "prompt_sha256": "f1e3b19d6b7a8876c368dedd74eb86b290dc4128d0ac731ecf06db214630dcc0",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "25991ae41075ab5ec562bb69056969737947222a4adc08967c54f32e7161b69d",
+      "response_sha256": "d17ede32371af0b2c4a387448e6116dbac553168e0ad50ec07f4c118b2bbc876",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "40e04774a98381a47488a18812ed79123979c1a490e033d86a386baf5237994d",
+      "observed_at": "2026-12-12T08:21:55.266Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "faie",
+      "case_id": "faie-001",
+      "prompt_sha256": "a98cb09f34e7cceb0700056ab19f5742b10e2958e5df8000d85fb7b436ad90e3",
+      "pickup_observed": true,
+      "provider_receipt_sha256": "7c1736ddd34c551bc1608e806ffa48bc0dc6e8a3467f05c70b07c016d5c35652",
+      "response_sha256": "7c14169a38010a9a0703dc3c5b0b6c5849ec3eb5abcca495d706f24d1034c0e9",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "5c019c872ea85b48f9b5db4a242fcef1d16f24af81063e3821d916c12dbab59a",
+      "observed_at": "2026-12-12T08:21:58.600Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "eventwave",
+      "case_id": "event-promotion-001",
+      "prompt_sha256": "f8e326c031f4f76fb2b81dd2c4f2f5e31d2e8b6029f6edbe758cfcf00b91b4e2",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "4cacdf64063786d83ef50faeb63d08cf0833b09c8cfc037eee4fb46051e43b87",
+      "response_sha256": "88cdc5ca0c68af5173468070ca8593ee17a5da8126adab5f2192cfb84a779d0e",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "760dcd5cab3ad5a62a792b721b191b0449a1b4bd6ba55f63df0c480df5e7ddc5",
+      "observed_at": "2026-12-12T08:22:01.727Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "evercraft-rewards",
+      "case_id": "local-rewards-001",
+      "prompt_sha256": "0ee34f5acd3d94f2634e6b51c1795fdf16d81a0d3cfe673a8c26758d2056ef36",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "f17bcc4fbb0db15e7fab51213af89c5b7b8f646c566a002b171aff253b4dfbfb",
+      "response_sha256": "f619db81312dcba04696c00d879ab384c6c081dfbb57e95bfa4e4b42d7aa5fdf",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "cfbef799e590f8833be0d69aa15756ec414ac1e632a570eaf89868d836845941",
+      "observed_at": "2026-12-12T08:22:07.840Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "evercraft-web",
+      "case_id": "evercraft-web-001",
+      "prompt_sha256": "d2039056b555a219fb927a8986237196bd4e7d578921d9eb668bcf38bbcb8aa5",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "7365b50ba44173fcd947142c817ce2e77e1107fa61bd967ecee0a9f9f87032df",
+      "response_sha256": "92e3010af66c9593c2f47a9ccfc0f7195491d31f80a0bd46bfea34cf211e3cfd",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "235f5d64d54f1a9012c97ad3d78ee43b89113f8beffc6032f3c9d018c0b9c2c4",
+      "observed_at": "2026-12-12T08:22:11.069Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "evercraft-containment",
+      "case_id": "containment-persistence-001",
+      "prompt_sha256": "5f41a44f8b04c7a0cf57615eee536960de0e3da25a3522fc6e43587b07ca7159",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "dd2108e6a61f9d5b4fb503ae986b2fb2ecda814290268d4e4577cfb02bd59c00",
+      "response_sha256": "0affb9195364f87bc2dc1122b759d07a7a772cb3ee82c4a3799399e878a8f98f",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "4173130b4184b6cd4a57f59103b758096aee5af0f51da024470a8e0ad67ee2d2",
+      "observed_at": "2026-12-12T08:22:26.211Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "foundry-app-escape",
+      "case_id": "app-escape-001",
+      "prompt_sha256": "1105ffff9073a4cc55bb54e4d8563b346f0dce86ea07d10235d9032279e58aa7",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "5127728b9c537685aac3df620aad2de65af18c7edb2faed63dae382eaf5c8bb6",
+      "response_sha256": "79f2cc6703f00b860957d6f06a3cec2e98e1a0d275b7d5df75ee9cd7126da0fb",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "ed63e1cf9ab2d7dee05aefbc6b38ea8ce2d1d4154cbbfd2a4fc82e208d8a2268",
+      "observed_at": "2026-12-12T08:22:30.068Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "roasted",
+      "case_id": "roasted-copy-001",
+      "prompt_sha256": "878eb762ce464468f73830e962487b3f010437bfcb72f06fdb509cd6156af9cd",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "860d5d8061b244dedde6dbeece12419137a5e2c4cc6e2de9a3b127a96fb75dd2",
+      "response_sha256": "4c3a55694cd0fa03131926e71942cba90fad6a8ef599da332bc10fecd3dc8fcb",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "8e1ebc013dc21e28de190c3c0057aa0cf4ab92bd65732549604268f31d969cf8",
+      "observed_at": "2026-12-12T08:22:35.021Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "site-survive",
+      "case_id": "site-survive-001",
+      "prompt_sha256": "a1cdfd5e37a2130a30d0e6bd60159a2396194a49f5b118c471d97adb280e167a",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "cb53ec40983711bb2deff3019930448c566696cfc15eaf32e3f40694921d301e",
+      "response_sha256": "955d0b16d28c9bf748bbb76bbfcbf815819455b92b3fc8ce3bbd18bd0ca71a5d",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "242ba4a86fa9b09b8873075dc45a9d4fa0a82d8649936c1023a3afe375667d95",
+      "observed_at": "2026-12-12T08:22:38.109Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "aliev",
+      "case_id": "ev-hotel-002",
+      "prompt_sha256": "8c709a0e098b7b5518639ea251f7e16a0569408714a7084bc227e9bfec73d1d8",
+      "pickup_observed": true,
+      "provider_receipt_sha256": "e82ee1f47ef7aa16165534c6a74a89eb9c6cbee60eed1cd6c99c73373cf1f62b",
+      "response_sha256": "96386df9b1df021cd1bf8fe64700fb8e8787cf1bc9ae53c371d9f8b457e4213f",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "caa2f0815e8ed03bcc7dbdcd8ad3499ac309fdb89465692574e156e4a382f984",
+      "observed_at": "2026-12-12T08:22:40.800Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "aliev",
+      "case_id": "ev-roi-003",
+      "prompt_sha256": "d30bb6b50ab3c9fef8c79633b4944cfa50dd7cb7c203affe9a70338956ff9265",
+      "pickup_observed": true,
+      "provider_receipt_sha256": "947f8705cdcad92edf386161bf8bdcc5cdcae9592bfced1b56c62f66555c0221",
+      "response_sha256": "8da541500b73ec566f4393ee45e2a45ec152785d39e40c36f788d5b3d312657e",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "b9fbb9113130a77cb78c2386b9c386eb7c559ca8e5c4eef57706cb193ebc6647",
+      "observed_at": "2026-12-12T08:22:45.867Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "aliev",
+      "case_id": "ev-site-plan-004",
+      "prompt_sha256": "f0de7bf7f87e439ed3abed8d70f6beecbbf91252b5788c3642428ffd621c4025",
+      "pickup_observed": true,
+      "provider_receipt_sha256": "6824f0519f648b7d50a03ffbd0b1b0b8e5d640e69da81810cc4950b863344255",
+      "response_sha256": "17ebe1243c5dd506781092808f0712dc23c623617a923badea42af952830a9e4",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "f70885bfc92a04e3cf60320a16256945dd92b3e5fb531aa052af9be1700f19b7",
+      "observed_at": "2026-12-12T08:22:50.496Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "evercraft-network",
+      "case_id": "network-continuity-001",
+      "prompt_sha256": "6d0a49338a3ac427ad1527564d49b9b923ec4d36968c47e600544dc9eba1675e",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "38c680a8c7b84af695e5a7d7c24872e48c6953b56dd357baaae04cb86bac7a58",
+      "response_sha256": "67ba24a2d1e5917243371940b9142171d1e2e30d16e7828494927623404267cc",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "46c1bceef81b701a2ff8b5ca2d5309a9415aca2abd311647a3d2534ab6acd006",
+      "observed_at": "2026-12-12T08:22:52.529Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "evercraft-network",
+      "case_id": "network-business-resilience-002",
+      "prompt_sha256": "677d2c9c0c4e080ed3ac1b0109efdd6f236576fa13c9361e47e6107108fe5e4a",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "5837f7d833c4ab0de508cf6f98d31d7dd04f9efdd9b87ad72317211adc2463af",
+      "response_sha256": "72d06233424c2c36aab2701eb62ee8449530c0f3c4b28eceb7b58767686307ff",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "9eac1fa51b260944beaa50b364242ff1ce2e15b39bed60141ed836f286bdf19b",
+      "observed_at": "2026-12-12T08:22:56.157Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "evercraft-network",
+      "case_id": "network-device-reconnect-003",
+      "prompt_sha256": "8ef0ba6e0ca8d3f1035de1139275f6624eef8ef6c7e8f7bfbe4d3edb753ed697",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "1d0e45f6b51574e0534eaa0023a689c053806bcfb2d3224dae7937807b53c478",
+      "response_sha256": "8b03eb17e0a138475b1bc90311377d67746be2545befdfbb0880635987b0581f",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "4cdb1b51574e8f1782d5d5d5e6c27b14b3dde03c2c7b0736b59adedbf643d0ad",
+      "observed_at": "2026-12-12T08:22:59.228Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "systemia-remote-ops",
+      "case_id": "business-simulator-startup-001",
+      "prompt_sha256": "877db7140c325f80f8988dbcf36c6c10b4ef488b9306daf52be2f39e4e0ee67e",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "e8652ec79f00a365ae3c3517d410f6a29069bb68c976cc3024cf426cec067fa0",
+      "response_sha256": "eb6d9dca304be21fd31019dcfe7683fd6710a01bec3c438c23f20c3b0d2a52ea",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "e40fecce8cba342808ad79b6f712fa7db4f119669e8d2474b4343a7bcfe9768e",
+      "observed_at": "2026-12-12T08:23:01.823Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "systemia-remote-ops",
+      "case_id": "business-simulator-pricing-002",
+      "prompt_sha256": "34c097bdc72af624ef6fc1c684a014507d3d51d7aa3bacbe90e7df0cd0ac5655",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "6cfcd52e0e0ba76959ec8721635bcc6175d80e375565a6dd366f707dcab38b0c",
+      "response_sha256": "e1bf83dd34fd03e7688a3e8ef61f7ecf200489e545c4831f8d9f885745afb587",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "bbcad2304c9f7db616679e3fd89b395a187782de978e4a88540e5d0dd82f27c0",
+      "observed_at": "2026-12-12T08:23:05.711Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "systemia-remote-ops",
+      "case_id": "business-simulator-expansion-003",
+      "prompt_sha256": "7c8667c614ff5c1a5050299b28517d3b4bdc3826ed386fddd9d7818883cc8c08",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "c925de1a5dfb387eb605a36efb8f8bfb885ab14198be87d28e7c9a9c1886feef",
+      "response_sha256": "e96fdba54b8c4d951f5194ddda218463e34d72edfcea7b5690596fb643df8e9d",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "930548199041ee8870b386144c7b209be546072fb910b7fcd0527d23aa8fbae5",
+      "observed_at": "2026-12-12T08:23:08.601Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "systemia-remote-ops",
+      "case_id": "business-simulator-transaction-004",
+      "prompt_sha256": "960e86c5283508d845db3b8c3b6e019ebbbad305b8d759d7dfd1e83b8d17908b",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "3a51405fe455166df12208a07d2b91460b8d34d30bd4ddba2eab72d56a65d7e5",
+      "response_sha256": "ecbb4c390f1149f2640fbadc1db6709a518cc31478ff561f57bacd7367750b2f",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "b99deeaa9a813e88e0443b245cf60963ed3e55d3fde59d18b69af0417c5456ff",
+      "observed_at": "2026-12-12T08:23:12.720Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "legacy-rescue-lab",
+      "case_id": "legacy-rescue-abandoned-codebase-001",
+      "prompt_sha256": "847b106b51da88ab97c20b5eea5682cf88dfab66f439835bb5ca6112777c7d90",
+      "pickup_observed": true,
+      "provider_receipt_sha256": "70027d5f3b2ab384f08d35437aa97d5acf9c373b53f05fd8795f25099463e364",
+      "response_sha256": "07e339877b2513498adb1df68937381a8064f404000654db6c352f0cc3828fda",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "f06b5d8bd35fe6a8218338532c112b73f6ccb49c92acd062f5d1aa4f711816f7",
+      "observed_at": "2026-12-12T08:23:18.535Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "legacy-rescue-lab",
+      "case_id": "legacy-rescue-broken-checkout-002",
+      "prompt_sha256": "9324e8f7da1c1dc9db9393f24af14bd3f3d89d8e584a9a312b756bf954042970",
+      "pickup_observed": true,
+      "provider_receipt_sha256": "344e7b6ede4a894a4f3737ae29ecc2ed3c2aeef207cb11960ce39776d3478ef7",
       "response_sha256": "b2304bfc85e84bb2e63610d82a8ef7560a9467dd3b37a5c761146c4539cf71d8",
       "source": "authorized_provider_probe",
       "privacy": {
