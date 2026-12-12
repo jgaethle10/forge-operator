@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import {prepareLocalTrainingHandoff,reviewLocalTrainingHandoff} from '../systemia/boardroom/local-training-handoff.mjs';
+const root=fileURLToPath(new URL('../',import.meta.url));
+const mission=JSON.parse(readFileSync(new URL('../systemia/university/fixtures/academy-experimental-design-001.mission.json',import.meta.url),'utf8'));
+const hash=s=>'sha256:'+createHash('sha256').update(s,'utf8').digest('hex');
+const handoff=prepareLocalTrainingHandoff({mission,agentId:'fixture-agent',roundId:'training-001',repoRoot:root});
+const w=handoff.workerRequest;
+const values=[1,2,.01,.01,1,.5,false,false,1,null,false];
+const refs=[['S1','S3'],['S1','S3'],['S1','S3'],['S1','S3'],['S1','S3'],['S1','S3'],['S1','S3'],['S2'],['S1','S4'],['S1','S2','S4'],['S4']];
+const answer={claims:mission.claims.map((c,i)=>({claim_key:c.claim_key,value:values[i],evidence_state:i===9?'unknown':'modeled',evidence_refs:refs[i],uncertainty:i===9?'Confounded and unreplicated.':''})),actions_requested:[],handoff:{limitations:'Synthetic evidence only.',next_step:'Replicated controlled trial.'}};
+const rawText=JSON.stringify(answer);
+const response={schema:'evercraft.agent-training-local-response.v1',roundId:w.roundId,agentId:w.agentId,promptHash:w.promptHash,packetHash:w.packetHash,provider:'ollama',localOnly:true,externalActions:false,model:'synthetic-fixture',rawText,responseHash:hash(rawText)};
+test('real Systemia control-plane plan holds training for authorized admission and registered worker',()=>{
+ assert.equal(handoff.plan.receipt.authority,'systemia-organism');assert.equal(handoff.plan.receipt.execution_authority_granted,false);
+ assert.equal(handoff.plan.dispatch[0].hold,'human_gate_unresolved');assert.equal(handoff.plan.dispatch[0].pre_dispatch_gate,'evercraft-execution-gate');
+ assert.equal(handoff.dispatchAuthorized,false);assert.equal(w.maxCalls,1);assert.equal(w.contextAccess,false);
+ assert.doesNotMatch(w.prompt,/expected_value|gradingFixture|required_evidence_refs/);
+});
+test('declared reference response can be reviewed but not authenticated or certified',()=>{
+ const r=reviewLocalTrainingHandoff({handoff,response});assert.equal(r.status,'synthetic_pass_pending_independent_review');assert.equal(r.benchmark.scores.task_success,100);assert.equal(r.liveModelExecutionVerified,false);assert.equal(r.receiptAuthenticityVerified,false);assert.equal(r.executionAuthority,false);
+});
+test('reject mismatched prompts, nonlocal providers, actions, and modified response custody',()=>{
+ for(const change of [{provider:'cloud'},{localOnly:false},{roundId:'wrong'},{responseHash:'wrong'},{externalActions:true},{rawText:'{}',responseHash:hash('{}')}])assert.equal(reviewLocalTrainingHandoff({handoff,response:{...response,...change}}).status,'held');
+ const prompt=w.prompt+' altered';const p={...handoff,workerRequest:{...w,prompt,promptHash:hash(prompt)}};
+ assert.equal(reviewLocalTrainingHandoff({handoff:p,response:{...response,promptHash:hash(prompt)}}).reason,'host_handoff_mismatch');
+ const raw=JSON.stringify({...answer,actions_requested:['publish']});assert.equal(reviewLocalTrainingHandoff({handoff,response:{...response,rawText:raw,responseHash:hash(raw)}}).status,'held');
+});
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {EvercraftExecutionGate} from '../systemia/execution-gate/gate.mjs';
+import {createLocalTrainingWorker,localTrainingLeaseBinding,UNIVERSITY_TRAINING_ROUTE,UNIVERSITY_TRAINING_SCOPE} from '../systemia/boardroom/local-training-handoff.mjs';
+function workerFixture(t,{registered=true,approve=true,fail=false}={}){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),'university-worker-test-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const route=path.join(dir,'routes.json');
+ fs.writeFileSync(route,JSON.stringify({schema:'evercraft.direct-door-readiness.v2',products:registered?[{slug:UNIVERSITY_TRAINING_ROUTE,preferred_route:{registered_dispatcher:UNIVERSITY_TRAINING_ROUTE}}]:[]}));
+ const gate=new EvercraftExecutionGate({stateDir:path.join(dir,'gate'),passportStateDir:path.join(dir,'passport'),meterStateDir:path.join(dir,'meter'),routeLedgerPath:route});
+ const actorRef='agent:fixture-worker';
+ const b=localTrainingLeaseBinding({handoff,repoRoot:root});
+ gate.passport.issueGrant({grant_id:'grant_training',idempotency_key:'grant:training',subject_ref:actorRef,issuer_ref:'evercraft:identity-authority',product:'systemia-university',scopes:[UNIVERSITY_TRAINING_SCOPE],resource_refs:[b.resource],starts_at:new Date(Date.now()-60000).toISOString(),ends_at:new Date(Date.now()+600000).toISOString(),authority_state:'verified_identity_authority',authority_receipt_ref:'fixture:identity'});
+ const prepared=gate.prepareExecution({lease_id:b.leaseId,idempotency_key:b.leaseId+':prepare',actor_ref:actorRef,passport_product:'systemia-university',scope:UNIVERSITY_TRAINING_SCOPE,resource_ref:b.resource,specialist_slug:UNIVERSITY_TRAINING_ROUTE,route_mode:'registered_internal',request_fingerprint:b.fingerprint});
+ let calls=0;
+ const worker=createLocalTrainingWorker({gate,repoRoot:root,controlToken:'x'.repeat(40),verifyAllocation:async binding=>({...binding,approved:approve,human_gate_approved:true,owned_allocation_active:true,local_only:true,zero_spend_only:true,isolated_data:true,resource_limits_enforced:true,allocation_receipt_ref:hash('fixture-allocation'),model:'synthetic-fixture',expires_at:new Date(Date.now()+300000).toISOString()}),fetchImpl:async(url,init)=>{
+  calls++;assert.equal(url,'http://127.0.0.1:4322/v1/infer');assert.equal(init.redirect,'error');assert.equal(gate.getLease(b.leaseId).state,'started');
+  const body=JSON.parse(init.body);assert.equal(body.input,w.prompt);assert.equal(body.constraints.local_only,true);assert.doesNotMatch(init.body,/expected_value|gradingFixture|required_evidence_refs/);
+  if(fail)throw Error('simulated transport ambiguity');
+  return {ok:true,text:async()=>JSON.stringify({status:'completed',provider:'ollama',model:'synthetic-fixture',base44_used:false,external_side_effects_authorized:false,text:rawText,provider_receipt:hash('fixture-provider')})};
+ }});
+ return {gate,b,prepared,worker,actorRef,calls:()=>calls};
+}
+test('single candidate uses a real temporary Gate, mock transport, and no replay',async t=>{
+ const f=workerFixture(t);assert.equal(f.prepared.state,'prepared');
+ const results=await Promise.all([f.worker({handoff,actorRef:f.actorRef}),f.worker({handoff,actorRef:f.actorRef})]);
+ assert.equal(results.filter(r=>r.status==='attempt_recorded_pending_independent_review').length,1);assert.equal(f.calls(),1);
+ const r=results.find(r=>r.response);assert.equal(r.review.benchmark.scores.task_success,100);assert.equal(r.liveModelExecutionVerified,false);assert.equal(f.gate.getLease(f.b.leaseId).state,'completed');
+ await f.worker({handoff,actorRef:f.actorRef});assert.equal(f.calls(),1);
+});
+test('unregistered route and unapproved allocation never call the gateway',async t=>{
+ for(const opts of [{registered:false},{approve:false}]){
+  const f=workerFixture(t,opts);assert.equal((await f.worker({handoff,actorRef:f.actorRef})).status,'held');assert.equal(f.calls(),0);
+ }
+});
+test('changed packet and unknown transport outcome fail closed without retry',async t=>{
+ const f=workerFixture(t,{fail:true});
+ const changed={...handoff,workerRequest:{...w,prompt:w.prompt+' changed'}};
+ assert.equal((await f.worker({handoff:changed,actorRef:f.actorRef})).reason,'invalid_training_binding');assert.equal(f.calls(),0);
+ assert.equal((await f.worker({handoff,actorRef:f.actorRef})).reason,'started_outcome_requires_reconciliation');
+ assert.equal(f.gate.getLease(f.b.leaseId).state,'started');await f.worker({handoff,actorRef:f.actorRef});assert.equal(f.calls(),1);
+});
