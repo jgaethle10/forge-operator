@@ -16,7 +16,7 @@ const arms=["control","historical","targeted"];
 const perms=[["yes","no","unknown"],["yes","unknown","no"],["unknown","yes","no"],["unknown","no","yes"],["no","yes","unknown"],["no","unknown","yes"]];
 function privateRead(p){const s=lstatSync(p);assert.ok(s.isFile()&&s.uid===process.getuid()&&(s.mode&0o077)===0&&s.size<2000000);const b=readFileSync(p);return {b,data:JSON.parse(b)};}
 function answer(value,limit){if(value===null||limit===null)return "unknown";assert.ok(Number.isFinite(value)&&Number.isFinite(limit));return value>=limit?"yes":"no";}
-function makeCases(route,atlas){
+export function makeCases(route,atlas){
  const out=[];
  for(const [id,scenario,hour,minimum,expected] of [["R19","wind",8,3,"yes"],["R20","snow",16,4,"yes"],["R21","baseline",12,5,"no"],["R22","wind",15,7,"no"],["R23","closure",8,3,"unknown"],["R24","baseline",14,null,"unknown"]]){
  const native=route.simulateRoute({scenario,departureHour:hour});assert.equal(native.authority,"rehearsal_only_not_dispatch_approval");
@@ -31,7 +31,7 @@ function makeCases(route,atlas){
  }
  return out;
 }
-function plan(cases,lessons){
+export function plan(cases,lessons){
  return cases.flatMap((c,i)=>{
  const mapping=Object.fromEntries(["A","B","C"].map((k,j)=>[k,perms[i%6][j]]));
  const order=arms.map((_,j)=>arms[(i+j)%3]);
@@ -84,6 +84,8 @@ async function main(mode,priorPath,lessonPath,owned,parent){
  const pairs={};if(results.length)for(const arm of arms.slice(1)){const p=pairs[arm]={both_correct:0,control_only:0,intervention_only:0,neither:0};for(const c of cases){const a=results.find(r=>r.id===c.id&&r.arm==="control")?.result?.correct===true,b=results.find(r=>r.id===c.id&&r.arm===arm)?.result?.correct===true;p[a?(b?"both_correct":"control_only"):(b?"intervention_only":"neither")]++;}}
  const summary={schema:"evercraft.superteam.university-selective-transfer.v1",runId,directory:out,planned:rows.length,attempted:results.length,groups,pairs,prior_review_sha256:sha(pb),lesson_sha256:sha(lb),new_domain:"atlas_modeled_margin",synthetic_ungated_assessment:true,independent_author:false,context_not_weight_training:true,retention_verified:false,seed_requested_not_attested:true,paid_provider_calls:0,execution_authorized:false,commissioning_evidence_eligible:false};save("summary",summary);console.log(JSON.stringify(summary,null,2));
 }
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
 if(process.argv[2]==="--self-test")selfTest();
 else if(process.argv.length===7&&["--prepare","--run-local"].includes(process.argv[2]))main(process.argv[2],...process.argv.slice(3).map(x=>resolve(x))).catch(e=>{console.error("UNIVERSITY_SELECTIVE_TRANSFER_HELD",e.message);process.exitCode=1;});
 else{console.error("Use --self-test or --prepare|--run-local PRIOR_REVIEW LESSONS OWNED_ROOT OUTPUT_ROOT");process.exitCode=1;}
+}
