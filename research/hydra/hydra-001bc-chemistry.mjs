@@ -105,4 +105,4 @@ function proof(){
 }
 
 export {sources,oxygenSat,exchange,carbonate,proof};
-if(process.argv[1]?.endsWith('hydra-001bc-chemistry.mjs'))console.log(JSON.stringify(proof(),null,2));
+if(typeof process!=='undefined'&&process.argv[1]?.endsWith('hydra-001bc-chemistry.mjs'))console.log(JSON.stringify(proof(),null,2));
