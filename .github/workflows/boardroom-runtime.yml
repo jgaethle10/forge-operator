@@ -15,6 +15,7 @@ on:
       - 'tests/boardroom-university-revalidation-plan.test.mjs'
       - 'tests/boardroom-grand-rounds-packet.test.mjs'
       - 'tests/boardroom-agent-training-round.test.mjs'
+      - 'tests/boardroom-local-training-handoff.test.mjs'
       - 'systemia/university/fixtures/academy-experimental-design-001.mission.json'
       - 'systemia/university/benchmark-engine.mjs'
       - '.github/workflows/boardroom-runtime.yml'
@@ -32,6 +33,7 @@ on:
       - 'tests/boardroom-university-revalidation-plan.test.mjs'
       - 'tests/boardroom-grand-rounds-packet.test.mjs'
       - 'tests/boardroom-agent-training-round.test.mjs'
+      - 'tests/boardroom-local-training-handoff.test.mjs'
       - 'systemia/university/fixtures/academy-experimental-design-001.mission.json'
       - 'systemia/university/benchmark-engine.mjs'
       - '.github/workflows/boardroom-runtime.yml'
@@ -54,7 +56,7 @@ jobs:
           node --check systemia/boardroom/server.mjs
           node --check systemia/boardroom/provider-canary.mjs
       - name: Run independent council tests without provider credentials
-        run: node --test tests/boardroom-runtime.test.mjs tests/boardroom-provider-canary.test.mjs tests/boardroom-owned-state.test.mjs tests/boardroom-council-admission.test.mjs tests/boardroom-decision-lab-readiness.test.mjs tests/boardroom-agent-recovery-index.test.mjs tests/boardroom-university-evidence-index.test.mjs tests/boardroom-agent-revalidation-review.test.mjs tests/boardroom-university-revalidation-plan.test.mjs tests/boardroom-grand-rounds-packet.test.mjs tests/boardroom-agent-training-round.test.mjs
+        run: node --test tests/boardroom-runtime.test.mjs tests/boardroom-provider-canary.test.mjs tests/boardroom-owned-state.test.mjs tests/boardroom-council-admission.test.mjs tests/boardroom-decision-lab-readiness.test.mjs tests/boardroom-agent-recovery-index.test.mjs tests/boardroom-university-evidence-index.test.mjs tests/boardroom-agent-revalidation-review.test.mjs tests/boardroom-university-revalidation-plan.test.mjs tests/boardroom-grand-rounds-packet.test.mjs tests/boardroom-agent-training-round.test.mjs tests/boardroom-local-training-handoff.test.mjs
       - name: Assert private runtime boundary
         run: |
           node --input-type=module <<'NODE'
