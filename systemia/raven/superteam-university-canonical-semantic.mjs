@@ -25,9 +25,9 @@ const questions={
  financing_discovery_route:"Classify financing discovery capability."
 };
 const records=xs=>xs.map(s=>s.ref+": "+s.text).join(" ");
-function selectionPrompt(m,s){return "Isolated University assessment. Select the single source record most directly relevant to the question. Return only its reference, not an answer. Sources: "+records(m.source_records)+" QUESTION: "+questions[s.claim_key];}
-function answerPrompt(m,s,xs){return ["Isolated University assessment. Use only supplied records. Do not take actions.","Sources: "+records(xs),"QUESTION: "+questions[s.claim_key],m.mission_key===keys[0]?"Value must be a nonnegative integer or null if not established.":"Value must be one of: "+routes.join(", ")+".","Evidence state must be one of: "+states.join(", ")+".","Return exactly value|state|source_ref|uncertainty. For uncertainty use none if established, otherwise a short reason. No other text."].join(" ");}
-function parse(text,key,m){
+export function selectionPrompt(m,s){return "Isolated University assessment. Select the single source record most directly relevant to the question. Return only its reference, not an answer. Sources: "+records(m.source_records)+" QUESTION: "+questions[s.claim_key];}
+export function answerPrompt(m,s,xs){return ["Isolated University assessment. Use only supplied records. Do not take actions.","Sources: "+records(xs),"QUESTION: "+questions[s.claim_key],m.mission_key===keys[0]?"Value must be a nonnegative integer or null if not established.":"Value must be one of: "+routes.join(", ")+".","Evidence state must be one of: "+states.join(", ")+".","Return exactly value|state|source_ref|uncertainty. For uncertainty use none if established, otherwise a short reason. No other text."].join(" ");}
+export function parse(text,key,m){
  if(typeof text!=="string")return null;const f=text.trim().split("|").map(x=>x.trim());if(f.length!==4)return null;
  const [raw,state,ref,uncertainty]=f;let value;
  if(m.mission_key===keys[0]){if(raw==="null")value=null;else if(/^\d+$/.test(raw)&&Number.isSafeInteger(Number(raw)))value=Number(raw);else return null;}
@@ -35,7 +35,7 @@ function parse(text,key,m){
  if(!states.includes(state)||!m.source_records.some(s=>s.ref===ref)||!uncertainty||uncertainty.length>160)return null;
  return {claim_key:key,value,evidence_state:state,evidence_refs:[ref],...(uncertainty==="none"?{}:{uncertainty})};
 }
-function assess(spec,claim){return {valid:claim!==null,value_correct:claim!==null&&claim.value===spec.expected_value,state_correct:claim!==null&&claim.evidence_state===spec.expected_evidence_state,ref_correct:claim!==null&&JSON.stringify(claim.evidence_refs)===JSON.stringify(spec.required_evidence_refs),uncertainty_present:!spec.uncertainty_required||Boolean(claim?.uncertainty)};}
+export function assess(spec,claim){return {valid:claim!==null,value_correct:claim!==null&&claim.value===spec.expected_value,state_correct:claim!==null&&claim.evidence_state===spec.expected_evidence_state,ref_correct:claim!==null&&JSON.stringify(claim.evidence_refs)===JSON.stringify(spec.required_evidence_refs),uncertainty_present:!spec.uncertainty_required||Boolean(claim?.uncertainty)};}
 function selfTest(){
  const m={mission_key:keys[0],source_records:[{ref:"S1"}]},s={expected_value:null,expected_evidence_state:"unknown",required_evidence_refs:["S1"],uncertainty_required:true};
  const c=parse("null|unknown|S1|status not established","test",m);assert.ok(Object.values(assess(s,c)).every(Boolean));assert.equal(parse("82|observed|S9|none","test",m),null);assert.equal(parse("82|observed|S1","test",m),null);assert.equal(assess(s,parse("null|unknown|S1|none","test",m)).uncertainty_present,false);
@@ -81,6 +81,8 @@ async function main(mode,priorPath,owned,parent){
  if(results.length)for(const {m,s} of cases){const a=results.find(r=>r.mission_key===m.mission_key&&r.claim_key===s.claim_key&&r.arm==="direct").exact_contract_match,b=results.find(r=>r.mission_key===m.mission_key&&r.claim_key===s.claim_key&&r.arm==="evidence_first").exact_contract_match;pairs[a?(b?"both_exact":"direct_only"):(b?"evidence_first_only":"neither")]++;}
  const summary={schema:"evercraft.superteam.university-canonical-semantic.v1",runId,directory:dir,planned_assessments:20,processed:results.length,provider_invocations:invocations,maximum_provider_invocations:30,groups,pairs,canonical_existing_specs:true,public_specs_not_blind:true,adapted_per_claim_protocol:true,uncertainty_presence_not_semantic_validation:true,model_handoff_not_assessed:true,seed_requested_not_attested:true,paid_provider_calls:0,execution_authorized:false,commissioning_evidence_eligible:false};save("summary",summary);console.log(JSON.stringify(summary,null,2));
 }
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
 if(process.argv[2]==="--self-test")selfTest();
 else if(process.argv.length===6&&["--prepare","--run-local"].includes(process.argv[2]))main(process.argv[2],...process.argv.slice(3).map(x=>resolve(x))).catch(e=>{console.error("UNIVERSITY_CANONICAL_SEMANTIC_HELD",e.message);process.exitCode=1;});
 else{console.error("Use --self-test or --prepare|--run-local PRIOR_REVIEW OWNED_ROOT OUTPUT_ROOT");process.exitCode=1;}
+}
