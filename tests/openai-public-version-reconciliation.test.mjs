@@ -21,8 +21,10 @@ test('existing Evercraft public listing is recorded as provider-portal evidence,
   assert.equal(evidence.evidence_type,'founder_provided_openai_platform_dashboard_screenshot');
   assert.notEqual(evidence.release_tracking.public_version,evidence.release_tracking.current_source_version);
 });
-test('prepared v1.0.6 is an in-place upgrade, not a second public listing or completed update',()=>{
-  assert.equal(manifest.version,'1.0.6');
+test('prepared candidate is an in-place upgrade, not a second public listing or completed update',()=>{
+  assert.equal(manifest.version,'1.0.7');
+  assert.equal(submission.existing_public_listing.target_version,manifest.version);
+  assert.equal(pluginSubmission.existing_public_listing.next_candidate_version,manifest.version);
   assert.equal(submission.package_version,manifest.version);
   assert.equal(pluginSubmission.package_version,manifest.version);
   assert.equal(submission.existing_public_listing.portal_observed_version,'1.0.2');

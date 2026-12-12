@@ -21,6 +21,10 @@ on:
       - 'tests/fabric-owned-edge-installer.test.mjs'
       - 'scripts/install-fabric-owned-edge.sh'
       - 'systemia/mcp/FABRIC_OWNED_PUBLIC_EDGE.md'
+      - 'systemia/mcp/public-website-preview.mjs'
+      - 'systemia/mcp/public-website-preview.test.mjs'
+      - 'systemia/mcp/openai-account-entitlement.mjs'
+      - 'tests/openai-account-entitlement.test.mjs'
       - 'tests/evercraft-openai-plugin-package.test.mjs'
       - 'tests/openai-owned-fabric-promotion.test.mjs'
       - '.github/workflows/openai-plugin-readiness.yml'
@@ -45,6 +49,10 @@ on:
       - 'tests/fabric-owned-edge-installer.test.mjs'
       - 'scripts/install-fabric-owned-edge.sh'
       - 'systemia/mcp/FABRIC_OWNED_PUBLIC_EDGE.md'
+      - 'systemia/mcp/public-website-preview.mjs'
+      - 'systemia/mcp/public-website-preview.test.mjs'
+      - 'systemia/mcp/openai-account-entitlement.mjs'
+      - 'tests/openai-account-entitlement.test.mjs'
       - 'tests/evercraft-openai-plugin-package.test.mjs'
       - 'tests/openai-owned-fabric-promotion.test.mjs'
       - '.github/workflows/openai-plugin-readiness.yml'
@@ -68,7 +76,7 @@ jobs:
           node-version: '22'
       - name: Prove OpenAI package and Fabric contract
         run: |
-          node --test tests/openai-public-version-reconciliation.test.mjs tests/evercraft-openai-plugin-package.test.mjs tests/evercraft-fabric-runtime.test.mjs tests/openai-owned-fabric-promotion.test.mjs tests/fabric-local-runtime.test.mjs tests/evercraft-plugin-canonical-routing.test.mjs
+          node --test systemia/mcp/public-website-preview.test.mjs tests/openai-account-entitlement.test.mjs tests/openai-public-version-reconciliation.test.mjs tests/evercraft-openai-plugin-package.test.mjs tests/evercraft-fabric-runtime.test.mjs tests/openai-owned-fabric-promotion.test.mjs tests/fabric-local-runtime.test.mjs tests/evercraft-plugin-canonical-routing.test.mjs
           node scripts/validate-openai-plugin-submission.mjs
 
       - name: Build OpenAI upload ZIP
@@ -76,11 +84,14 @@ jobs:
           set -euo pipefail
           bash scripts/build-evercraft-openai-plugin.sh
           test -s artifacts/evercraft-openai-plugin.zip
+          sha256sum artifacts/evercraft-openai-plugin.zip | tee artifacts/evercraft-openai-plugin.sha256
 
       - name: Upload OpenAI submission artifact
         uses: actions/upload-artifact@v4
         with:
           name: evercraft-openai-plugin
-          path: artifacts/evercraft-openai-plugin.zip
+          path: |
+            artifacts/evercraft-openai-plugin.zip
+            artifacts/evercraft-openai-plugin.sha256
           if-no-files-found: error
           retention-days: 30
