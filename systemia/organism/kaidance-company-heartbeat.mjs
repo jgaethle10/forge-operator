@@ -96,3 +96,19 @@ export function planCompanyHeartbeat({manifest,products,supervisor,previous=null
   evidence_refs:unique(evidence).slice(0,30)};
  return {duplicate:false,report,state,snapshot};
 }
+
+// V1 mission ingress counts review dispositions inside its change envelope.
+// The raw producer delta is separate: carrying a hold is not new engineering.
+export function projectCompanyMissionReviewCounts(raw){
+ const {scanned,changed,admitted,held}=raw;
+ if([scanned,changed,admitted,held].some(n=>!Number.isSafeInteger(n)||n<0)||
+    admitted!==0)throw Error('invalid_company_review_counts');
+ const reviewChanged=Math.max(changed,held);
+ const reviewScanned=Math.max(scanned,reviewChanged);
+ return {
+  counts:{scanned:reviewScanned,changed:reviewChanged,admitted:0,held},
+  count_accounting:{schema:'evercraft.kaidance.company-review-accounting.v1',
+   source_scanned:scanned,source_changed:changed,outstanding_held:held,
+   review_envelope_only:true,engineering_progress_implied:false}
+ };
+}
