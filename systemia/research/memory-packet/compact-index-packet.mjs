@@ -58,7 +58,7 @@ export function reconstructCompact(raw,trustedPublicKey,expectedPin){
   if(!a.packets.length||a.packets.length>LIMITS.records||a.packets.length!==a.manifest.entries.length)fail('record_budget');
   if(!a.chunks.length||a.chunks.length>LIMITS.records*LIMITS.refs)fail('dictionary_budget');
   const bytes=manifestBytes(a.manifest);
-  if(sha(bytes)!==expectedPin)fail('manifest_pin');
+  if(sha(bytes)!==expectedPin||a.manifestPin!==expectedPin)fail('manifest_pin');
   if(typeof a.signature!=='string'||!/^[a-f0-9]{128}$/.test(a.signature)||!verify(null,bytes,keyCheck(trustedPublicKey),Buffer.from(a.signature,'hex')))fail('manifest_signature');
   const seenDigests=new Set(),chunks=a.chunks.map(c=>{
     if(!exactKeys(c,['sha256','payload'])||!validDigest(c.sha256))fail('chunk_format');
