@@ -36,6 +36,9 @@ R0 supports literal IPv4 loopback only; IPv6 is deferred until canonical gateway
 
 ```bash
 node systemia/sovereign-ai/real-model-probe.mjs --confirm-disposable-offline-lab MODEL EXACT_SHA256_DIGEST
-````
+```
 
 Do not run this on a production or shared active model host. No download, installer, existing systemd service, or credential vault is invoked. The probe starts an ephemeral canonical Raven gateway, checks digest before and after, rejects unauthorized metadata access, limits the provider to two loopback routes and at most one generation attempt, and emits a sanitized receipt with elapsed time and output hash. It does not prove the backend's identity or independently establish network isolation, hardware capacity, throughput, or model correctness. The confirmation is an operator attestation, not proof. CI checks syntax and refusal without confirmation; it does not run live model inference.
+
+## Host readiness and local model inventory
+Run `bash systemia/sovereign-ai/lab-host-readiness.sh` to collect CPU, memory, temporary storage, tool presence, a local Ollama `/api/tags` metadata inventory (names and digests only; no prompt/inference), and the exact stderr/exit result from a transient unprivileged network-namespace probe. It also reports relevant user-namespace sysctls when readable. No install, download, privilege escalation, persistent write or service mutation is performed. If namespace creation is denied, do not infer why from the result alone; retain the exact diagnostic and select a separately reviewed isolation method before any real-model run. A WSL kernel signature is only an environment hint, not a diagnosis.
