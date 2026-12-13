@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
+import {randomBytes} from 'node:crypto';
+import {createResidentFabricCredentialProvider} from './fabric-resident-credentials.mjs';
 import { startLocalOrganism, resolveFabricLoopbackPort } from './local-organism.mjs';
 
 assert.equal(resolveFabricLoopbackPort(),0);
@@ -168,6 +170,24 @@ try {
   );
 
   const firstFabricOrigin = first.fabric.result.local_url;
+  const challenge = randomBytes(24).toString('hex');
+  const visual = randomBytes(32).toString('hex');
+  const credentialFile = path.join(root,'.secrets','fabric-edge-credentials.json');
+  const profile = JSON.stringify({openai_challenge_token:challenge,visual_ingest_token:visual});
+  assert.equal((await fetch(firstFabricOrigin+'/.well-known/openai-apps-challenge')).status,404);
+  assert.equal((await fetch(firstFabricOrigin+'/health').then(r=>r.json())).visual_desk_ingest_ready,false);
+  fs.writeFileSync(credentialFile,profile,{mode:0o600});
+  const requestedPort = Number(new URL(firstFabricOrigin).port);
+  assert.equal(createResidentFabricCredentialProvider({root,port:requestedPort}),null);
+  assert.throws(()=>createResidentFabricCredentialProvider({root,port:0,enabled:true}),/stable loopback port/);
+  fs.chmodSync(credentialFile,0o644);
+  assert.throws(()=>createResidentFabricCredentialProvider({root,port:requestedPort,enabled:true}),/profile unavailable or invalid/);
+  fs.chmodSync(credentialFile,0o600);
+  const oneShot = createResidentFabricCredentialProvider({root,port:requestedPort,enabled:true});
+  assert.equal(oneShot({port:0}),null);
+  assert.equal(oneShot({port:requestedPort,fabric_catalog:[]}),null);
+  assert.equal(Boolean(oneShot({port:requestedPort})?.visualIngestToken),true);
+  assert.equal(oneShot({port:requestedPort}),null);
   const firstFabricInstance = first.fabric.result.instance_id;
   const firstFabricReceipt = first.fabric.receipt.receipt_hash;
   const fabricPort = Number(new URL(firstFabricOrigin).port);
@@ -177,6 +197,7 @@ try {
   second = await startLocalOrganism({
     root,
     fabricLoopbackPort: fabricPort,
+    fabricEdgeCredentialsEnabled: true,
     nodeId: 'chromebook-proof-node',
     releaseRef,
     heartbeatTargetSeconds: 300,
@@ -201,6 +222,19 @@ try {
   assert.equal(second.fabric.result.local_url, firstFabricOrigin);
   assert.notEqual(second.fabric.result.instance_id, firstFabricInstance);
   assert.notEqual(second.fabric.receipt.receipt_hash, firstFabricReceipt);
+  const verification = await fetch(firstFabricOrigin+'/.well-known/openai-apps-challenge');
+  assert.equal(verification.status,200);
+  assert.ok((await verification.text())===challenge,'verification body mismatch');
+  assert.equal((await fetch(firstFabricOrigin+'/health').then(r=>r.json())).visual_desk_ingest_ready,true);
+  // No successful ingestion is attempted: an unauthorized request must fail before materialization.
+  const denied = await fetch(firstFabricOrigin+'/api/visuals/ingest',{
+    method:'POST',headers:{'content-type':'application/json'},body:'{}'
+  });
+  assert.equal(denied.status,401);
+  const yardRecord=fs.readFileSync(path.join(root,'compute','control','yard','evercraft-fabric-local-resident.json'),'utf8');
+  for(const observed of [yardRecord,JSON.stringify(second.receipt),JSON.stringify(second.fabric)]){
+    assert.ok(!observed.includes(challenge)&&!observed.includes(visual),'credential value exposed in record');
+  }
   verifyCoreProofRoute(await readAdmittedCoreRoute(second),root);
 
   const allocatorSecret = fs.readFileSync(
@@ -242,6 +276,9 @@ try {
     kaidance_state_survives_restart: true,
     core_redeploys_through_yard: true,
     fabric_stable_loopback_opt_in_verified: true,
+    fabric_private_credential_binding_verified: true,
+    fabric_unauthorized_visual_ingest_rejected: true,
+    fabric_credential_values_absent_from_inspected_receipts: true,
     raven_private_runtime_redeploys_through_core: true,
     raven_inference_gateway_redeploys_through_core: true,
     raven_activation_intent_crosses_local_organism_boundary: true,
