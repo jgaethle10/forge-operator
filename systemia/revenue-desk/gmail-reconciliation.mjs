@@ -58,6 +58,39 @@ function organizationIndex(registry){
 }
 
 function fingerprint(v){return 'sha256:'+createHash('sha256').update(v).digest('hex');}
+// A trusted coverage reviewer must independently verify these evidence refs.
+// Projection preserves opaque references, not customer data. No send authority.
+const RECOGNITION_VERSION='2026-12-13';
+const SHA256=/^sha256:[0-9a-f]{64}$/;
+const HMAC256=/^hmac256:[0-9a-f]{64}$/;
+const REVIEW_REFS=['business_evidence_ref','scope_review_ref','inline_delivery_ref','mobile_review_ref','comprehension_review_ref'];
+function projectRecognitionReview(review,key){
+ if(!review||review.standard_version!==RECOGNITION_VERSION||
+    !['solution','specialist_assessment'].includes(review.offer_kind)||
+    !['message_sha256','mime_sha256','visual_sha256'].every(k=>typeof review[k]==='string'&&SHA256.test(review[k]))||
+    !REVIEW_REFS.every(k=>typeof review[k]==='string'&&review[k].trim())||
+    (review.offer_kind==='specialist_assessment'&&
+      (typeof review.assessment_justification_ref!=='string'||!review.assessment_justification_ref.trim())))return null;
+ return {standard_version:RECOGNITION_VERSION,offer_kind:review.offer_kind,
+  message_sha256:review.message_sha256,mime_sha256:review.mime_sha256,visual_sha256:review.visual_sha256,
+  ...Object.fromEntries(REVIEW_REFS.map(k=>[k,digest(key,review[k])])),
+  assessment_justification_ref:review.offer_kind==='specialist_assessment'?digest(key,review.assessment_justification_ref):null};
+}
+function recognitionReasons(review,message,opportunity){
+ if(!review||review.standard_version!==RECOGNITION_VERSION||
+    !['solution','specialist_assessment'].includes(review.offer_kind)||
+    !REVIEW_REFS.every(k=>typeof review[k]==='string'&&HMAC256.test(review[k]))||
+    (review.offer_kind==='specialist_assessment'&&!HMAC256.test(review.assessment_justification_ref??'')))
+   return ['recognition_review_missing_or_invalid'];
+ const reasons=[];
+ if(typeof message!=='string'||review.message_sha256!==fingerprint(message))reasons.push('recognition_review_message_mismatch');
+ for(const k of ['mime_sha256','visual_sha256']){
+  if(typeof review[k]!=='string'||!SHA256.test(review[k])||opportunity[k]!==review[k])
+   reasons.push('recognition_review_'+k+'_mismatch');
+ }
+ if(opportunity.offer_kind!==review.offer_kind)reasons.push('recognition_review_offer_kind_mismatch');
+ return reasons;
+}
 function assertArray(v,n){if(!Array.isArray(v))throw Error(n+'_array_required');}
 function safeCount(x){return Number.isSafeInteger(x)&&x>=0?x:null;}
 
@@ -200,6 +233,7 @@ export function reconcileGmailOutreach({
     organization_ref:org?digest(hmacKey,'organization:'+org.key):null,
     organization_contact_state:org?.state||'unresolved',
     ledger_subject_fingerprint:org?.subject?fingerprint(org.subject):null,
+    recognition_review:projectRecognitionReview(p.recognition_review,hmacKey),
     stage:latestBuyerReply?'replied':priorContact?'sent':stage,
     last_contact_ref:latest?'gmail:'+latest.id:null,
     last_contact_at:latest?new Date(latest.time).toISOString():null,
@@ -245,6 +279,9 @@ export function checkOutboundCandidate({
  if(!clean(message)||message.length<80)reasons.push('individual_message_required');
  if(!clean(opportunity.buyer_specific_opening))reasons.push('buyer_specific_opening_required');
  if(!clean(opportunity.fixed_scope_deliverables)||!clean(opportunity.verified_offer_ref))reasons.push('scope_and_proof_missing');
+ // At reservation, row comes from the signed report. A pass here is still
+ // not transport authorization; eventual transport must verify actual MIME bytes.
+ reasons.push(...recognitionReasons(row?.recognition_review,message,opportunity));
  if(sender.spf_dkim_dmarc_verified!==true)reasons.push('sender_authentication_unverified');
  if(sender.postal_address_verified!==true||!clean(sender.postal_address))
    reasons.push('valid_postal_address_missing');
