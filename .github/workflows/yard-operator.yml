@@ -105,6 +105,14 @@ jobs:
         run: node systemia/yard/remote-ops-specialist.proof.mjs
       - name: Prove provider-neutral public route broker
         run: node systemia/yard/public-route-broker.proof.mjs
+      - name: Prove universal Fabric route replacement and stale lease rejection
+        run: |
+          mkdir -p "$RUNNER_TEMP/fabric-route-proof-home"
+          env -i HOME="$RUNNER_TEMP/fabric-route-proof-home" PATH="$PATH" LANG=C.UTF-8 node systemia/yard/fabric-public-edge-loopback.proof.mjs
+      - name: Prove Fabric preflight synthetic regressions
+        run: |
+          node scripts/probe-managed-fabric-cutover.mjs --self-test
+          node scripts/probe-managed-fabric-mcp-parity.mjs --self-test
       - name: Prove specialist MCP through Evercraft public edge
         run: node systemia/yard/public-edge-specialist.proof.mjs
       - name: Prove wildcard TLS routing on Evercraft public edge
