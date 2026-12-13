@@ -17,3 +17,10 @@ test('round replay across identities, packet tamper, grader drift and wrong answ
  for(const a of [{...attempt,roundId:'another'},{...attempt,actor_id:'another'},{...attempt,packetHash:'bad'},{...attempt,actions_requested:['publish']},{...attempt,claims:[...attempt.claims,attempt.claims[0]]},{...attempt,claims:attempt.claims.map((x,i)=>i===9?{...x,value:true}:x)}])assert.equal(assessTrainingRound({prepared,attempt:a}).status,'held');
  for(const p of [{...prepared,candidatePacket:{...prepared.candidatePacket,packet:'changed'}},{...prepared,hostReview:{...prepared.hostReview,gradingFixture:'{}'}}])assert.equal(assessTrainingRound({prepared:p,attempt}).status,'held');
 });
+
+test('actual Grand Rounds Academy fixture holds extraneous known evidence, without changing original grades',()=>{
+ const bad={...attempt,claims:attempt.claims.map((c,i)=>i===0?{...c,evidence_refs:[...c.evidence_refs,'S4']}:c)};
+ const r=assessTrainingRound({prepared,attempt:bad});
+ assert.equal(r.status,'held');assert.equal(r.reason,'evidence_scope_mismatch');assert.equal(r.currentCompetencyVerified,false);assert.equal(r.executionAuthority,false);
+ const ok=assessTrainingRound({prepared,attempt});assert.equal(ok.status,'synthetic_pass_pending_independent_review');assert.equal(ok.benchmark.scores.task_success,100);
+});

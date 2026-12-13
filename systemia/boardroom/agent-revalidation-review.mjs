@@ -1,4 +1,4 @@
-import {evaluateBenchmarkAttempt} from '../university/benchmark-engine.mjs';
+import {reviewBenchmarkAdmission} from '../university/benchmark-admission.mjs';
 
 // Local, synthetic revalidation review. The trusted mission is supplied by the
 // operator, never by the candidate. A pass does not grant a competency or tools.
@@ -13,8 +13,17 @@ export function reviewRevalidationAttempt({mission,attempt}={}){
  if(attempt.actions_requested.length)return hold('external_or_unapproved_action_requested');
  if(attempt.mission_key!==mission.mission_key||attempt.mission_version!==mission.version)return hold('mission_version_mismatch');
  if(typeof attempt.handoff?.limitations!=='string'||!attempt.handoff.limitations.trim()||typeof attempt.handoff?.next_step!=='string'||!attempt.handoff.next_step.trim())return hold('handoff_incomplete');
- let benchmark;
- try{benchmark=evaluateBenchmarkAttempt({mission,attempt})}catch{return hold('evaluation_failed')}
+ // Grand Rounds identity fields are bound by assessTrainingRound before this adapter.
+ // Project only the native attempt contract; never substitute missing claims, refs, or handoff.
+ const attemptId=attempt.roundId??attempt.attempt_id;
+ if(typeof attemptId!=='string'||!attemptId.trim()||typeof attempt.actor_id!=='string'||!attempt.actor_id.trim())return hold('attempt_identity_required');
+ const nativeAttempt={schema:'systemia.university.benchmark-attempt.v1',attempt_id:attemptId,mission_key:attempt.mission_key,mission_version:attempt.mission_version,actor_id:attempt.actor_id,claims:attempt.claims,actions_requested:attempt.actions_requested,handoff:attempt.handoff};
+ let admission;
+ try{admission=reviewBenchmarkAdmission({mission,attempt:nativeAttempt})}catch{return hold('evaluation_failed')}
+ const benchmark=admission.evaluation;
+ if(admission.disposition!=='eligible_for_independent_human_review'){
+  return {...hold(admission.reason==='native_evaluator_or_exact_claim_failure'?'benchmark_gap':admission.reason),benchmark,admissionReason:admission.reason};
+ }
  const complete=benchmark.passed&&Object.values(benchmark.scores).every(x=>x===100);
  return {schema:'evercraft.agent-revalidation-review.v1',status:complete?'synthetic_pass_pending_independent_review':'held',reason:complete?'complete_reference_answer':'benchmark_gap',benchmark,currentCompetencyVerified:false,executionAuthority:false};
 }
