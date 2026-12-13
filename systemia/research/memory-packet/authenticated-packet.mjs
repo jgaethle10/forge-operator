@@ -8,6 +8,7 @@ const fail = code => { throw new Error(code); };
 const digest = value => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
 const validId = id => typeof id === 'string' && /^[a-zA-Z0-9_-]{1,128}$/.test(id);
+const exactKeys = (value, keys) => object(value) && Object.keys(value).length === keys.length && keys.every(key => Object.hasOwn(value, key));
 const manifestBytes = manifest => Buffer.from(JSON.stringify(manifest), 'utf8');
 function bounds(payload) {
   if (typeof payload !== 'string' || payload.length > LIMITS.units || Buffer.byteLength(payload) > LIMITS.bytes) fail('payload_budget');
@@ -21,7 +22,9 @@ export function encode(records, privateKey) {
   if (!Array.isArray(records) || !records.length || records.length > LIMITS.records) fail('record_budget');
   if (privateKey?.type !== 'private' || privateKey.asymmetricKeyType !== 'ed25519') fail('key_type');
   const dict = Object.create(null), packets = [], entries = [], seen = new Set();
-  for (const { id, payload } of records) {
+  for (const record of records) {
+    if (!exactKeys(record, ['id', 'payload'])) fail('record_format');
+    const { id, payload } = record;
     if (!validId(id) || seen.has(id)) fail('record_identity');
     seen.add(id); bounds(payload);
     const chunks = payload.split(/(?=Root mission:\s*[a-f0-9]{24})/g);
@@ -40,23 +43,27 @@ export function encode(records, privateKey) {
 export function reconstruct(raw, trustedPublicKey, expectedPin) {
   if (!Buffer.isBuffer(raw) || raw.length > LIMITS.artifactBytes) fail('artifact_budget');
   if (!digest(expectedPin)) fail('external_pin_required');
-  const { dict, packets, manifest, signature } = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(raw));
-  if (!object(dict) || !object(manifest) || manifest.schema !== schema || !Array.isArray(manifest.entries) || !Array.isArray(packets)) fail('format');
+  const source = new TextDecoder('utf-8', { fatal: true }).decode(raw);
+  const artifact = JSON.parse(source);
+  if (JSON.stringify(artifact) !== source) fail('noncanonical_json');
+  if (!exactKeys(artifact, ['dict', 'packets', 'manifest', 'signature', 'manifestPin'])) fail('format');
+  const { dict, packets, manifest, signature, manifestPin } = artifact;
+  if (!object(dict) || !exactKeys(manifest, ['schema', 'entries']) || manifest.schema !== schema || !Array.isArray(manifest.entries) || !Array.isArray(packets)) fail('format');
   if (!packets.length || packets.length > LIMITS.records || packets.length !== manifest.entries.length) fail('record_budget');
   const bytes = manifestBytes(manifest);
-  if (sha(bytes) !== expectedPin) fail('manifest_pin');
+  if (sha(bytes) !== expectedPin || manifestPin !== expectedPin) fail('manifest_pin');
   if (typeof signature !== 'string' || !/^[a-f0-9]{128}$/.test(signature) || !verify(null, bytes, checkKey(trustedPublicKey), Buffer.from(signature, 'hex'))) fail('manifest_signature');
   if (Object.keys(dict).length > LIMITS.records * LIMITS.refs) fail('dictionary_budget');
-  const seen = new Set(), output = [];
+  const seen = new Set(), used = new Set(), output = [];
   for (let i = 0; i < packets.length; i++) {
     const p = packets[i], entry = manifest.entries[i];
-    if (!object(p) || !object(entry) || !validId(p.id) || seen.has(p.id) || p.id !== entry.id || !digest(entry.record)) fail('record_identity');
+    if (!exactKeys(p, ['id', 'refs']) || !exactKeys(entry, ['id', 'record']) || !validId(p.id) || seen.has(p.id) || p.id !== entry.id || !digest(entry.record)) fail('record_identity');
     seen.add(p.id);
     if (!Array.isArray(p.refs) || !p.refs.length || p.refs.length > LIMITS.refs) fail('reference_budget');
     let units = 0, bytesUsed = 0; const chunks = [];
     for (const ref of p.refs) {
       if (!digest(ref) || !Object.hasOwn(dict, ref)) fail('missing_reference');
-      const chunk = dict[ref]; bounds(chunk);
+      const chunk = dict[ref]; bounds(chunk); used.add(ref);
       units += chunk.length; bytesUsed += Buffer.byteLength(chunk);
       if (units > LIMITS.units || bytesUsed > LIMITS.bytes) fail('reconstruction_budget');
       if (hash(chunk) !== ref) fail('chunk_digest');
@@ -66,5 +73,6 @@ export function reconstruct(raw, trustedPublicKey, expectedPin) {
     if (hash({ id: p.id, payload }) !== entry.record) fail('record_digest');
     output.push({ id: p.id, payload });
   }
+  if (used.size !== Object.keys(dict).length) fail('unused_chunk');
   return output;
 }
