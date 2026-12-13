@@ -58,5 +58,8 @@ if [ "${1:-}" = "--clip" ]; then ARGS+=(--clip); fi
 echo "=== PRIVATE OUTPUTS ==="
 find "$OUT" -maxdepth 1 -type f -printf '%f %s bytes\n' | sort
 echo "OUTPUT=$OUT"
+if command -v explorer.exe >/dev/null 2>&1 && command -v wslpath >/dev/null 2>&1; then
+  explorer.exe "$(wslpath -w "$OUT")" || true
+fi
 echo "PUBLICATION_AUTHORIZED=false"
 echo "CUSTOMER_DELIVERY_AUTHORIZED=false"
