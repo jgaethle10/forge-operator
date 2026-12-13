@@ -40,7 +40,7 @@ export function createCensusResidentDispatch({gate,verifyAdmission,reserveOwnedC
    const active=()=>{const a=gate.passport.authorize({subject_ref:actor,product:CENSUS.product,scope:CENSUS.scope,resource_ref:CENSUS.resource});return a.decision==='allow'&&a.grant_id===grantId;};
    if(!await admitted()||!active())return hold('admission_or_scope_denied');
    const registry=createCapabilityRegistry([{capability_key:CENSUS.capability,work_types:[workType],provider_key:CENSUS.node,authority:'read-only',execute:async({work,goal})=>{
-    let allocation,started=false,startAttempted=false,prepared=false,finished=false;
+    let allocation,started=false,startAttempted=false,prepared=false,finalizationAttempted=false;
     const identity={lease_id:binding.leaseId,request_fingerprint:binding.fingerprint,mission_key:goal.mission_key,
       goal_key:goal.goal_key,work_key:work.work_key,attempt_key:work.attempt_key,attempt:work.attempt,
       node:CENSUS.node,source_sha:sourceSha,root_manifest_sha256:rootManifestHash};
@@ -76,14 +76,22 @@ export function createCensusResidentDispatch({gate,verifyAdmission,reserveOwnedC
      if(!matches(observed)||observed?.verified!==true||observed.receipt_ref!==output.receipt_ref||
         observed.output_sha256!==output.output_sha256||observed.input_manifest_sha256!==output.input_manifest_sha256||
         !hash(observed.verification_receipt_ref))throw Error('readback_unverified');
+     // Completion cannot precede verified allocation teardown. A failed or
+     // ambiguous release is an unknown outcome, never an automatic retry.
+     finalizationAttempted=true;
+     const cleanup=await allocation.finalize({state:'completed',receipt_ref:observed.verification_receipt_ref});
+     if(!matches(cleanup)||cleanup.allocation_receipt_ref!==allocation.allocation_receipt_ref||
+        cleanup.verification_receipt_ref!==observed.verification_receipt_ref||
+        cleanup.descendant_cleanup_verified!==true||cleanup.capacity_released!==true||
+        !hash(cleanup.cleanup_receipt_ref)||cleanup.cleanup_receipt_ref===output.receipt_ref||
+        cleanup.cleanup_receipt_ref===observed.verification_receipt_ref)throw Error('allocation_cleanup_unverified');
      const done=gate.completeExecution({lease_id:binding.leaseId,idempotency_key:binding.leaseId+':complete',
       outcome_state:'verified_candidate_inventory',outcome_evidence_ref:observed.verification_receipt_ref});
      if(done.state!=='completed'||done.duplicate||done.lease.outcome_evidence_ref!==observed.verification_receipt_ref)throw Error('completion_held');
-     await allocation.finalize({state:'completed',receipt_ref:observed.verification_receipt_ref});finished=true;
-     return {result:'complete',receipt_ref:observed.verification_receipt_ref,evidence_refs:[output.receipt_ref]};
+     return {result:'complete',receipt_ref:observed.verification_receipt_ref,evidence_refs:[output.receipt_ref,cleanup.cleanup_receipt_ref]};
     }catch{
      if(prepared&&!startAttempted)try{gate.cancelExecution({lease_id:binding.leaseId,idempotency_key:binding.leaseId+':cancel',reason:'resident_prestart_hold'})}catch{}
-     if(!finished&&typeof allocation?.finalize==='function')try{await allocation.finalize({state:started||startAttempted?'unknown':'not_dispatched'})}catch{}
+     if(!finalizationAttempted&&typeof allocation?.finalize==='function')try{await allocation.finalize({state:started||startAttempted?'unknown':'not_dispatched'})}catch{}
      return {result:'blocked'};
     }
    }}]);

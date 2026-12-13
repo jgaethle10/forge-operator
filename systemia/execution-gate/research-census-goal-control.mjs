@@ -63,7 +63,7 @@ export function createCensusGoalControl({gate,privateGoalDir,resolvePrincipal,ve
     if(!isCensusLease(lease,{actor:r.actor,leaseId:r.id,fingerprint:r.fingerprint})||
      lease.state!=='completed'||lease.outcome_state!=='verified_candidate_inventory'||!hash(lease.outcome_evidence_ref)||
      r.task.receipt_refs?.length!==1||r.task.receipt_refs[0]!==lease.outcome_evidence_ref||
-     r.task.evidence_refs?.length!==1||!hash(r.task.evidence_refs[0])||r.task.attempt_key!==r.id+':attempt:1')return unavailable();
+     r.task.evidence_refs?.length!==2||!r.task.evidence_refs.every(hash)||new Set(r.task.evidence_refs).size!==2||r.task.attempt_key!==r.id+':attempt:1')return unavailable();
     const identity={lease_id:r.id,request_fingerprint:r.fingerprint,mission_key:r.id,goal_key:r.id,work_key:r.task.work_key,
      attempt_key:r.task.attempt_key,attempt:1,node:CENSUS.node,source_sha:sourceSha,root_manifest_sha256:rootManifestHash,
      receipt_ref:r.task.evidence_refs[0]};

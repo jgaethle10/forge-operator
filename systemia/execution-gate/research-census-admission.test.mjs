@@ -102,7 +102,7 @@ test('started leases cannot be cancelled and completion claims do not expose unv
  assert.deepEqual(observed,{status:'recorded',lease_state:'completed',execution_verified:false,receipt_available:false});
 });
 
-async function residentFixture(t,{admitted=true,capacity=true,readback=true,changeDuringAdmission=false,allocationBudgetOverride}={}){
+async function residentFixture(t,{admitted=true,capacity=true,readback=true,changeDuringAdmission=false,allocationBudgetOverride,cleanupMode='valid'}={}){
  const f=fixture(t),root=fs.mkdtempSync(path.join(os.tmpdir(),'census-goal-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const filePath=path.join(root,'goal.json'),grantId='grant_census';
@@ -119,7 +119,14 @@ async function residentFixture(t,{admitted=true,capacity=true,readback=true,chan
    }
    return admitted;
   },
-  reserveOwnedCapacity:async identity=>{counts.capacity++;return {...identity,budget:allocationBudgetOverride??identity.budget,approved:capacity,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>counts.finalize.push(outcome.state)};},
+  reserveOwnedCapacity:async identity=>{counts.capacity++;return {...identity,budget:allocationBudgetOverride??identity.budget,approved:capacity,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>{counts.finalize.push(outcome.state);
+   if(outcome.state!=='completed')return;
+   assert.equal(f.gate.getLease(binding.leaseId).state,'started');
+   if(cleanupMode==='throw')throw Error('fixture release uncertain');
+   return {...identity,allocation_receipt_ref:h('1'),verification_receipt_ref:outcome.receipt_ref,
+    descendant_cleanup_verified:cleanupMode!=='descendants',capacity_released:cleanupMode!=='release',
+    cleanup_receipt_ref:h('6'),...(cleanupMode==='identity'?{attempt_key:'wrong'}:{})};
+  }};},
   runOwnedScanner:async identity=>{
    counts.scanner++;const state=await readGoalState(filePath);
    assert.equal(state.tasks[0].status,'executing');assert.equal(state.tasks[0].attempt_key,identity.attempt_key);
@@ -225,7 +232,7 @@ test('accepted Intake goal passes real resident admission check before fixture e
  const filePath=path.join(privateGoalDir,f.binding.leaseId+'.goal.json');
  const h=c=>'sha256:'+c.repeat(64);let runs=0;
  const dispatch=createCensusResidentDispatch({gate:f.gate,...pins,verifyAdmission:f.api.verifyAdmission,
- reserveOwnedCapacity:async identity=>({...identity,approved:true,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async()=>{}}),
+ reserveOwnedCapacity:async identity=>({...identity,approved:true,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>({...identity,allocation_receipt_ref:h('1'),verification_receipt_ref:outcome.receipt_ref,descendant_cleanup_verified:true,capacity_released:true,cleanup_receipt_ref:h('6')})}),
  runOwnedScanner:async identity=>{runs++;return {...identity,receipt_ref:h('2'),output_sha256:h('3'),input_manifest_sha256:h('4')};},
  verifyIndependentReadback:async identity=>({...identity,verified:true,output_sha256:h('3'),input_manifest_sha256:h('4'),verification_receipt_ref:h('5')})});
  assert.equal((await dispatch({...args,filePath})).status,'verified_candidate_inventory');assert.equal(runs,1);
@@ -255,7 +262,7 @@ async function lifecycleFixture(t,{verified=true}={}){
  const h=c=>'sha256:'+c.repeat(64);let runs=0,reads=0,allowReadback=true;
  const verify=async identity=>{reads++;return {...identity,verified:verified&&allowReadback,output_sha256:h('3'),input_manifest_sha256:h('4'),verification_receipt_ref:h('5'),private_path:'/private/evidence'}};
  const dispatch=createCensusResidentDispatch({gate:f.gate,...pins,verifyAdmission:f.api.verifyAdmission,
- reserveOwnedCapacity:async identity=>({...identity,approved:true,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async()=>{}}),
+ reserveOwnedCapacity:async identity=>({...identity,approved:true,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>({...identity,allocation_receipt_ref:h('1'),verification_receipt_ref:outcome.receipt_ref,descendant_cleanup_verified:true,capacity_released:true,cleanup_receipt_ref:h('6')})}),
  runOwnedScanner:async identity=>{runs++;return {...identity,receipt_ref:h('2'),output_sha256:h('3'),input_manifest_sha256:h('4')};},
  verifyIndependentReadback:verify});
  const controls=createCensusGoalControl({gate:f.gate,privateGoalDir,resolvePrincipal:f.resolvePrincipal,verifyIndependentReadback:verify,...pins});
@@ -341,5 +348,18 @@ test('resident holds absent or expanded physical ceilings before prepare or scan
   assert.equal((await f.run()).status,'held');assert.equal(f.counts.capacity,1);assert.equal(f.counts.scanner,0);
   assert.equal(f.gate.getLease(f.binding.leaseId),null);assert.equal(f.meter.getEntitlementState('ent_census').reserved,0);
   assert.deepEqual(f.counts.finalize,['not_dispatched']);
+ }
+});
+
+
+test('resident holds uncertain release, surviving descendants or mismatched cleanup without replay',async t=>{
+ for(const cleanupMode of ['throw','descendants','release','identity']){
+  const f=await residentFixture(t,{cleanupMode});
+  assert.equal((await f.run()).status,'held',cleanupMode);
+  assert.equal(f.gate.getLease(f.binding.leaseId).state,'started');
+  assert.equal((await readGoalState(f.filePath)).tasks[0].recovery_hold.auto_replay_allowed,false);
+  assert.deepEqual(f.counts.finalize,['completed']);
+  assert.equal((await f.run()).status,'held');
+  assert.equal(f.counts.scanner,1);
  }
 });
