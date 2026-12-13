@@ -348,3 +348,63 @@ test('expired or duplicate reservations cannot be treated as executable queue en
   assert.throws(review,/duplicate_reservation_identity/);
  }finally{dispose(c);}
 });
+
+function alternateFixture(c){
+ const file=c.ledger.organizationRegistryFile;
+ const registry=JSON.parse(fs.readFileSync(file,'utf8')).organizations;
+ registry[0].contact_emails.push('second@firm.example');
+ registry[0].contact_subject_refs.push('contact:fixture-second');
+ registry[0].contact_bindings.push({email:'second@firm.example',subject_ref:'contact:fixture-second'});
+ fs.writeFileSync(file,JSON.stringify({organizations:registry}),{mode:0o600});
+ const candidate=(email,project)=>reconcileGmailOutreach({messages:[],prospects:[{prospect_key:project,business_email:email,source_ref:'public:buyer-request',pain_evidence_ref:'public:website-qa',official_contact_verified:true,provider_status_verified:true,legal_requirements_verified:true,delivery_scope_verified:true,passport_exact_message_permit_verified:true}],organizationRegistry:registry,now:c.kwargs.now,hmacKey,historyComplete:true,providerDailyCap:500});
+ const args=(report,subjectRef)=>({...c.kwargs,report,reportProof:c.sign(report),prospect:report.prospects[0],opportunityRef:report.prospects[0].prospect_ref,subjectRef});
+ return [args(candidate('buyer@firm.example','buyer-001'),'contact:fixture-buyer'),args(candidate('second@firm.example','buyer-002'),'contact:fixture-second')];
+}
+test('separate signed snapshots cannot reserve different aliases and projects at the same organization',()=>{
+ const c=setup();
+ try{
+  const [first,second]=alternateFixture(c);
+  assert.notEqual(first.prospect.contact_ref,second.prospect.contact_ref);
+  assert.notEqual(first.opportunityRef,second.opportunityRef);
+  assert.equal(first.prospect.organization_ref,second.prospect.organization_ref);
+  assert.equal(reserveColdOutreach(first).state,'reserved_not_sent');
+  const r=reserveColdOutreach(second);
+  assert.equal(r.state,'held');
+  assert.deepEqual(r.reasons,['organization_already_reserved']);
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,1);
+ }finally{dispose(c);}
+});
+test('legacy reservations remain auditable and block unrelated reservation until organization mapping is reconciled',()=>{
+ const c=setup();
+ try{
+  const [first,second]=alternateFixture(c);
+  assert.equal(reserveColdOutreach(first).state,'reserved_not_sent');
+  const file=path.join(c.stateDir,'reservation-events.jsonl');
+  const row=JSON.parse(fs.readFileSync(file,'utf8'));delete row.organization_ref;
+  const legacy=JSON.stringify(row)+'\n';fs.writeFileSync(file,legacy,{mode:0o600});
+  assert.equal(inspectReservations({stateDir:c.stateDir}).legacy_organization_unresolved,1);
+  assert.deepEqual(reserveColdOutreach(second).reasons,['legacy_reservation_organization_unresolved']);
+  assert.equal(fs.readFileSync(file,'utf8'),legacy);
+  assert.ok(reviewSuspendedReservations({stateDir:c.stateDir,ledger:c.ledger}).rows[0].reasons.includes('legacy_reservation_organization_unresolved'));
+ }finally{dispose(c);}
+});
+test('signed old snapshot or explicit organization history cannot grant a reservation',()=>{
+ const c=setup();
+ try{
+  for(const value of [undefined,true]){
+   const report={...c.report,prospects:[{...c.report.prospects[0],prior_organization_contact:value}]};
+   assert.deepEqual(reserveColdOutreach({...c.kwargs,report,reportProof:c.sign(report)}).reasons,['signed_contact_preference_or_readiness_hold']);
+  }
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
+ }finally{dispose(c);}
+});
+test('invalid organization reference in persisted reservation is corruption, not free capacity',()=>{
+ const c=setup();
+ try{
+  assert.equal(reserveColdOutreach(c.kwargs).state,'reserved_not_sent');
+  const file=path.join(c.stateDir,'reservation-events.jsonl');
+  const row=JSON.parse(fs.readFileSync(file,'utf8'));
+  fs.writeFileSync(file,JSON.stringify({...row,organization_ref:'invalid'})+'\n',{mode:0o600});
+  assert.throws(()=>inspectReservations({stateDir:c.stateDir}),/corrupt_outreach_reservation_record/);
+ }finally{dispose(c);}
+});
