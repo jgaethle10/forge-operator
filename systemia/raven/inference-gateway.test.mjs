@@ -403,3 +403,12 @@ test("University profile never accepts explicitly incomplete provider output",as
  const engine=createInferenceEngine({provider:"ollama",model:"proof",fetchImpl:async()=>({ok:true,status:200,json:async()=>({model:"proof",response:"{}",done:true,done_reason:"length"})})});
  await assert.rejects(engine.infer({request_id:"cut-training",role:"university-training-candidate",input:"exercise",local_only:true}),/raven_inference_provider_output_incomplete/);
 });
+
+test("explicit bounded University timeout is advertised without changing default",async()=>{
+ const token="training-deadline-fixture-012345678901234567890";
+ for(const value of [undefined,210000]){
+  const runtime=await startRavenInferenceGateway({port:0,controlToken:token,provider:"ollama",model:"proof",...(value===undefined?{}:{universityTrainingTimeoutMs:value})});
+  try{const h=await (await fetch(runtime.url+"/health")).json();assert.equal(h.university_training_timeout_ms,value??120000)}finally{await runtime.close()}
+ }
+ await assert.rejects(startRavenInferenceGateway({port:0,controlToken:token,provider:"ollama",model:"proof",universityTrainingTimeoutMs:210001}),/university_training_timeout_invalid/);
+});

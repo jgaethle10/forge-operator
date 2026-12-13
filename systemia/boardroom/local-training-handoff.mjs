@@ -68,8 +68,10 @@ function persistTrainingAttempt(root,leaseId,record,suffix=''){
  if(fs.readFileSync(filename,'utf8')!==body)throw Error('training_receipt_readback_mismatch');
  return hash(body);
 }
-export function createLocalTrainingWorker({gate,repoRoot,receiptDir,verifyAllocation,controlToken,fetchImpl=globalThis.fetch}={}){
+export function createLocalTrainingWorker({gate,repoRoot,receiptDir,verifyAllocation,controlToken,fetchImpl=globalThis.fetch,trainingTimeoutMs=120000}={}){
  if(!(gate instanceof EvercraftExecutionGate)||typeof verifyAllocation!=='function'||typeof fetchImpl!=='function'||typeof controlToken!=='string'||Buffer.byteLength(controlToken)<32)throw Error('owned_training_supervisor_required');
+ if(!Number.isInteger(trainingTimeoutMs)||trainingTimeoutMs<120000||trainingTimeoutMs>225000)throw Error('training_timeout_invalid');
+ const minimumRemainingMs=trainingTimeoutMs+5000;
  const receiptRoot=trainingReceiptRoot(receiptDir,repoRoot);
  return async function execute({handoff,actorRef}={}){
   const held=reason=>({status:'held',reason,liveModelExecutionVerified:false,currentCompetencyVerified:false,executionAuthority:false});
@@ -80,14 +82,14 @@ export function createLocalTrainingWorker({gate,repoRoot,receiptDir,verifyAlloca
   const binding=Object.freeze({lease_id:b.leaseId,actor_ref:actorRef,request_fingerprint:b.fingerprint,round_id:w.roundId,agent_id:w.agentId,provider:'ollama'});
   let allocation;
   try{allocation=await verifyAllocation(binding)}catch{return held('allocation_unverified')}
-  if(!allocation||!Object.keys(binding).every(k=>allocation[k]===binding[k])||allocation.approved!==true||allocation.human_gate_approved!==true||allocation.owned_allocation_active!==true||allocation.local_only!==true||allocation.zero_spend_only!==true||allocation.isolated_data!==true||allocation.resource_limits_enforced!==true||!/^sha256:[a-f0-9]{64}$/.test(allocation.allocation_receipt_ref||'')||typeof allocation.model!=='string'||!allocation.model.trim()||!(Date.parse(allocation.expires_at)>Date.now()+125000))return held('allocation_unverified');
+  if(!allocation||!Object.keys(binding).every(k=>allocation[k]===binding[k])||allocation.approved!==true||allocation.human_gate_approved!==true||allocation.owned_allocation_active!==true||allocation.local_only!==true||allocation.zero_spend_only!==true||allocation.isolated_data!==true||allocation.resource_limits_enforced!==true||!/^sha256:[a-f0-9]{64}$/.test(allocation.allocation_receipt_ref||'')||typeof allocation.model!=='string'||!allocation.model.trim()||!(Date.parse(allocation.expires_at)>Date.now()+minimumRemainingMs))return held('allocation_unverified');
   // Do not consume a lease against a legacy, unconstrained gateway.
   try{
    const health=await fetchImpl('http://127.0.0.1:4322/health',{method:'GET',redirect:'error',signal:AbortSignal.timeout(3000)});
    const h=await health.json();
-   if(!health.ok||h.ok!==true||h.service!=='raven-inference-gateway'||h.loopback_only!==true||h.local_only_constraint_supported!==true||h.provider!=='ollama'||h.model!==allocation.model||h.university_training_profile!=='university-training-json-v1')return held('structured_training_gateway_unverified');
+   if(!health.ok||h.ok!==true||h.service!=='raven-inference-gateway'||h.loopback_only!==true||h.local_only_constraint_supported!==true||h.provider!=='ollama'||h.model!==allocation.model||h.university_training_profile!=='university-training-json-v1'||(trainingTimeoutMs>120000&&(!Number.isInteger(h.university_training_timeout_ms)||h.university_training_timeout_ms<120000||h.university_training_timeout_ms>trainingTimeoutMs-5000)))return held('structured_training_gateway_unverified');
   }catch{return held('structured_training_gateway_unverified')}
-  if(!(Date.parse(allocation.expires_at)>Date.now()+125000))return held('allocation_unverified');
+  if(!(Date.parse(allocation.expires_at)>Date.now()+minimumRemainingMs))return held('allocation_unverified');
   try{trainingReceiptRoot(receiptRoot,repoRoot);if(['','.transport','.failure'].some(suffix=>fs.existsSync(path.join(receiptRoot,hash(b.leaseId).slice(7)+suffix+'.json'))))return held('existing_training_receipt_requires_reconciliation')}catch{return held('training_receipt_root_unverified')}
   // The deterministic lease and nonduplicate start are the single-dispatch fence.
   // No caller-supplied start/receipt can substitute for the existing gate.
@@ -97,7 +99,7 @@ export function createLocalTrainingWorker({gate,repoRoot,receiptDir,verifyAlloca
   const requestId=b.leaseId;
   let stage='gateway_request',transportReceipt=null;
   try{
-   const r=await fetchImpl('http://127.0.0.1:4322/v1/infer',{method:'POST',redirect:'error',signal:AbortSignal.timeout(120000),headers:{authorization:'Bearer '+controlToken,'content-type':'application/json'},body:JSON.stringify({schema:'evercraft.raven.inference.request.v1',request_id:requestId,role:'university-training-candidate',input:w.prompt,constraints:{internal_analysis_only:true,no_external_actions:true,no_credential_return:true,local_only:true}})});
+   const r=await fetchImpl('http://127.0.0.1:4322/v1/infer',{method:'POST',redirect:'error',signal:AbortSignal.timeout(trainingTimeoutMs),headers:{authorization:'Bearer '+controlToken,'content-type':'application/json'},body:JSON.stringify({schema:'evercraft.raven.inference.request.v1',request_id:requestId,role:'university-training-candidate',input:w.prompt,constraints:{internal_analysis_only:true,no_external_actions:true,no_credential_return:true,local_only:true}})});
    stage='gateway_body_read';
    const raw=await r.text();
    stage='gateway_response_size';

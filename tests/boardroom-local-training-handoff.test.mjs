@@ -35,7 +35,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {EvercraftExecutionGate} from '../systemia/execution-gate/gate.mjs';
 import {createLocalTrainingWorker,localTrainingLeaseBinding,UNIVERSITY_TRAINING_ROUTE,UNIVERSITY_TRAINING_SCOPE} from '../systemia/boardroom/local-training-handoff.mjs';
-function workerFixture(t,{registered=true,approve=true,fail=false,structured=true,receiptFailure=false,blocked=false,malformed=false}={}){
+function workerFixture(t,{registered=true,approve=true,fail=false,structured=true,receiptFailure=false,blocked=false,malformed=false,trainingTimeoutMs=120000,providerTimeoutMs,allocationMs=300000}={}){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'university-worker-test-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const route=path.join(dir,'routes.json');
  fs.writeFileSync(route,JSON.stringify({schema:'evercraft.direct-door-readiness.v2',products:registered?[{slug:UNIVERSITY_TRAINING_ROUTE,preferred_route:{registered_dispatcher:UNIVERSITY_TRAINING_ROUTE}}]:[]}));
@@ -46,8 +46,8 @@ function workerFixture(t,{registered=true,approve=true,fail=false,structured=tru
  const prepared=gate.prepareExecution({lease_id:b.leaseId,idempotency_key:b.leaseId+':prepare',actor_ref:actorRef,passport_product:'systemia-university',scope:UNIVERSITY_TRAINING_SCOPE,resource_ref:b.resource,specialist_slug:UNIVERSITY_TRAINING_ROUTE,route_mode:'registered_internal',request_fingerprint:b.fingerprint});
  const receiptDir=path.join(dir,'receipts');fs.mkdirSync(receiptDir,{mode:0o700});
  let calls=0;
- const worker=createLocalTrainingWorker({gate,repoRoot:root,receiptDir,controlToken:'x'.repeat(40),verifyAllocation:async binding=>({...binding,approved:approve,human_gate_approved:true,owned_allocation_active:true,local_only:true,zero_spend_only:true,isolated_data:true,resource_limits_enforced:true,allocation_receipt_ref:hash('fixture-allocation'),model:'synthetic-fixture',expires_at:new Date(Date.now()+300000).toISOString()}),fetchImpl:async(url,init)=>{
-  if(url==='http://127.0.0.1:4322/health'){assert.equal(init.method,'GET');return {ok:true,json:async()=>({ok:true,service:'raven-inference-gateway',loopback_only:true,local_only_constraint_supported:true,provider:'ollama',model:'synthetic-fixture',...(structured?{university_training_profile:'university-training-json-v1'}:{})})};}
+ const worker=createLocalTrainingWorker({gate,repoRoot:root,receiptDir,trainingTimeoutMs,controlToken:'x'.repeat(40),verifyAllocation:async binding=>({...binding,approved:approve,human_gate_approved:true,owned_allocation_active:true,local_only:true,zero_spend_only:true,isolated_data:true,resource_limits_enforced:true,allocation_receipt_ref:hash('fixture-allocation'),model:'synthetic-fixture',expires_at:new Date(Date.now()+allocationMs).toISOString()}),fetchImpl:async(url,init)=>{
+  if(url==='http://127.0.0.1:4322/health'){assert.equal(init.method,'GET');return {ok:true,json:async()=>({ok:true,service:'raven-inference-gateway',loopback_only:true,local_only_constraint_supported:true,provider:'ollama',model:'synthetic-fixture',...(structured?{university_training_profile:'university-training-json-v1',university_training_timeout_ms:providerTimeoutMs}:{})})};}
   calls++;assert.equal(url,'http://127.0.0.1:4322/v1/infer');assert.equal(init.redirect,'error');assert.equal(gate.getLease(b.leaseId).state,'started');
   const body=JSON.parse(init.body);assert.equal(body.input,w.prompt);assert.equal(body.constraints.local_only,true);assert.doesNotMatch(init.body,/expected_value|gradingFixture|required_evidence_refs/);
   if(fail)throw Error('simulated transport ambiguity');
@@ -132,4 +132,14 @@ test('ambiguous transport failure records stage without inventing provider respo
  const raw=fs.readFileSync(path.join(f.receiptDir,hash(f.b.leaseId).slice(7)+'.failure.json'),'utf8');
  assert.equal(hash(raw),r.diagnosticReceipt);assert.equal(JSON.parse(raw).execution_outcome,'unknown_requires_reconciliation');
  assert.equal(f.gate.getLease(f.b.leaseId).state,'started');
+});
+
+test('longer training window requires both live allocation and compatible provider deadline',async t=>{
+ for(const opts of [{allocationMs:229000,providerTimeoutMs:210000},{providerTimeoutMs:225000},{providerTimeoutMs:undefined}]){
+  const f=workerFixture(t,{trainingTimeoutMs:225000,...opts});
+  const r=await f.worker({handoff,actorRef:f.actorRef});assert.equal(r.status,'held');assert.equal(f.calls(),0);assert.equal(f.gate.getLease(f.b.leaseId).state,'prepared');
+ }
+ const f=workerFixture(t,{trainingTimeoutMs:225000,providerTimeoutMs:210000});
+ assert.equal((await f.worker({handoff,actorRef:f.actorRef})).status,'attempt_recorded_pending_independent_review');
+ assert.equal(f.calls(),1);
 });

@@ -150,12 +150,14 @@ export function createInferenceEngine({
   geminiOrigin = "https://generativelanguage.googleapis.com",
   fetchImpl = globalThis.fetch,
   timeoutMs = 120000,
+  universityTrainingTimeoutMs = timeoutMs,
   now = () => new Date(),
 } = {}) {
   const providerKey = clean(provider, 80).toLowerCase();
   const modelKey = clean(model, 300);
   if (!PROVIDERS.includes(providerKey)) throw new Error("raven_inference_provider_invalid");
   if (!modelKey) throw new Error("raven_inference_model_required");
+  if (!Number.isInteger(universityTrainingTimeoutMs) || universityTrainingTimeoutMs<1 || universityTrainingTimeoutMs>210000) throw new Error('university_training_timeout_invalid');
 
   async function inferOllama(input, training = false) {
     const base = clean(ollamaOrigin, 2000).replace(/\/$/, "");
@@ -173,7 +175,7 @@ export function createInferenceEngine({
         stream: false,
         ...(training ? {format:trainingFormat,options:{temperature:0.2,num_ctx:4096,num_predict:1536},keep_alive:"1m"} : {}),
       }),
-    }, { fetchImpl, timeoutMs });
+    }, { fetchImpl, timeoutMs:training ? universityTrainingTimeoutMs : timeoutMs });
     if (response.ok) assertInferenceFinishState('ollama', body);
     const text = completeInferenceText(body?.response, 'output');
     if (!response.ok || !text) {
@@ -446,6 +448,7 @@ export async function startRavenInferenceGateway({
   openaiOrigin,
   geminiOrigin,
   fetchImpl = globalThis.fetch,
+  universityTrainingTimeoutMs = 120000,
 } = {}) {
   if (!["127.0.0.1", "localhost", "::1"].includes(host)) {
     throw new Error("raven_inference_gateway_must_bind_loopback");
@@ -460,6 +463,7 @@ export async function startRavenInferenceGateway({
     openaiOrigin,
     geminiOrigin,
     fetchImpl,
+    universityTrainingTimeoutMs,
   });
   let closed = false;
 
@@ -472,7 +476,7 @@ export async function startRavenInferenceGateway({
         provider: engine.provider,
         model: engine.model,
         local_only_constraint_supported: true,
-        ...(engine.provider === "ollama" ? {university_training_profile:UNIVERSITY_TRAINING_PROFILE} : {}),
+        ...(engine.provider === "ollama" ? {university_training_profile:UNIVERSITY_TRAINING_PROFILE,university_training_timeout_ms:universityTrainingTimeoutMs} : {}),
         loopback_only: true,
         base44_required: false,
         external_side_effects_authorized: false,
