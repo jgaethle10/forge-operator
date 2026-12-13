@@ -57,3 +57,5 @@ test('valid varied Unicode payloads reconstruct byte-for-byte',()=>{
   }));
   assert.deepEqual(read(encode(varied)),varied);
 });
+
+test('compact decoder rejects private keys in verifier slot',()=>{const x=encode([a]);assert.throws(()=>reconstructCompact(raw(x),trusted.privateKey,x.manifestPin),/key_type/);});
