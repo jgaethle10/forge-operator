@@ -1,4 +1,4 @@
-import { createHash, sign, verify, createPublicKey } from 'node:crypto';
+import { createHash, sign, verify } from 'node:crypto';
 
 export const LIMITS = Object.freeze({ records: 300, refs: 16, units: 32768, bytes: 131072, artifactBytes: 32 * 1024 * 1024 });
 const schema = 'evercraft.research.memory-packet.v1';
@@ -14,9 +14,8 @@ function bounds(payload) {
   if (typeof payload !== 'string' || payload.length > LIMITS.units || Buffer.byteLength(payload) > LIMITS.bytes) fail('payload_budget');
 }
 function checkKey(key) {
-  const publicKey = key?.type === 'public' ? key : createPublicKey(key);
-  if (publicKey.asymmetricKeyType !== 'ed25519') fail('key_type');
-  return publicKey;
+  if (key?.type !== 'public' || key.asymmetricKeyType !== 'ed25519') fail('key_type');
+  return key;
 }
 export function encode(records, privateKey) {
   if (!Array.isArray(records) || !records.length || records.length > LIMITS.records) fail('record_budget');
