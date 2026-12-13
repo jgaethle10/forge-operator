@@ -20,6 +20,7 @@ All three use the same manifest schema, Ed25519 key type, external pin and per-r
     node --test systemia/research/memory-packet/authenticated-packet.test.mjs
     node --test systemia/research/memory-packet/authenticated-full-record.test.mjs
     node --test systemia/research/memory-packet/compact-index-packet.test.mjs
+    node --test systemia/research/memory-packet/lineage-interop.test.mjs
     node systemia/research/memory-packet/benchmark.mjs --synthetic
 
 The private-input runner accepts a local JSON array of { "id": "...", "payload": "..." } objects using --private-input <path>. It emits aggregate measurements only, never record contents, paths or keys. Do not copy private historical corpora into GitHub or public CI.
