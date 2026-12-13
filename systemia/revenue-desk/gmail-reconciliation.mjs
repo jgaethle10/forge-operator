@@ -124,6 +124,15 @@ export function reconcileGmailOutreach({
    if(!prev||prev.time<m.time)addressed.set(key,m);
   }
  }
+ // Only explicit registry bindings establish organization identity.
+ const contactedOrganizations=new Set();
+ for(const m of mail){
+  if(m.direction!=='outbound')continue;
+  for(const email of m.recipients){
+   const org=organizations.map.get(email);
+   if(org)contactedOrganizations.add(org.key);
+  }
+ }
  const byThread=new Map();
  for(const m of mail){
   if(!m.thread_id)continue;
@@ -139,7 +148,7 @@ export function reconcileGmailOutreach({
   if(sent&&(!groupedOpportunityLastSend.get(prospectId)||groupedOpportunityLastSend.get(prospectId).time<sent.time))
     groupedOpportunityLastSend.set(prospectId,sent);
  }
- const keyedProspects=[],usedKeys=new Set(),usedContacts=new Set(),usedOpportunities=new Set();
+ const keyedProspects=[],usedKeys=new Set(),usedContacts=new Set(),usedOpportunities=new Set(),usedOrganizations=new Set();
  for(const p of prospects){
   const prospectKey=clean(p?.prospect_key);
   const email=canonicalEmail(p?.business_email);
@@ -167,6 +176,12 @@ export function reconcileGmailOutreach({
   if(!organizations.valid)reasons.push('organization_registry_missing_or_ambiguous');
   else if(!org)reasons.push('organization_identity_unresolved');
   else if(org.state!=='clear')reasons.push('organization_contact_hold');
+  const organizationPriorContact=!!org&&contactedOrganizations.has(org.key);
+  if(organizationPriorContact)reasons.push('prior_organization_contact_requires_relationship_review');
+  if(org){
+   if(usedOrganizations.has(org.key))reasons.push('duplicate_organization_across_candidates');
+   usedOrganizations.add(org.key);
+  }
   if(suppressed)reasons.push('suppressed_or_customer_hold');
   if(priorContact)reasons.push('prior_contact_reconcile_before_new_outreach');
   if(cooldown)reasons.push('cooldown_active');
@@ -190,7 +205,7 @@ export function reconcileGmailOutreach({
     last_contact_at:latest?new Date(latest.time).toISOString():null,
     latest_inbound_ref:latestBuyerReply?'gmail:'+latestBuyerReply.id:null,
     last_reply_at:latestBuyerReply?new Date(latestBuyerReply.time).toISOString():null,
-    prior_contact:priorContact,contact_state:status,
+    prior_contact:priorContact,prior_organization_contact:organizationPriorContact,contact_state:status,
     actionable_as_new_cold_target:reasons.length===0,
     reasons,send_authorized:false
   });
