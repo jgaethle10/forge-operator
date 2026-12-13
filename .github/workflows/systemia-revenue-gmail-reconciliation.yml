@@ -40,3 +40,6 @@ jobs:
 
       - name: Owned inline readback synthetic proof
         run: node --test systemia/revenue-desk/owned-inline-readback.test.mjs
+
+      - name: Owner-authorized self-only send synthetic proof
+        run: node --test systemia/revenue-desk/owned-inline-self-send.test.mjs
