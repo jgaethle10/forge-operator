@@ -229,6 +229,15 @@
       "products": [],
       "services": [],
       "priority": 2
+    },
+    {
+      "lane_key": "forest-restoration",
+      "description": "FOREST-001 (#2562): observe existing FAIE forest resilience and sustainable timber utilization research, evidence gaps and reviewed commercial feasibility; reconcile existing mission identity before admission. No field operations, outreach, spending, publication or execution authority.",
+      "mode": "observe_existing_workflows",
+      "cadence_seconds": 300,
+      "products": [],
+      "services": [],
+      "priority": 2
     }
   ]
 }

@@ -167,8 +167,13 @@ try{
   assert.deepEqual(finalJob.payload.result,{fresh:true});
   assert.ok(finalJob.payload.result_receipt.startsWith('sha256:'));
 
+  const queued=await json(jobsUrl,{method:'POST',headers,body:{workload_class:'saban.multiplier-assignment.v1',idempotency_key:'cancel-queued',input:{proof:3}}});
+  assert.equal(queued.status,201);
   const release=await market.release({lease:negotiation.lease});
   assert.ok(release.receipt_hash.startsWith('sha256:'));
+  assert.equal(await provider.pollJob(),null);
+  const cancelled=await json(`${exchange.endpoint}/v1/control/jobs/${queued.payload.job_id}`,{headers});
+  assert.equal(cancelled.payload.state,'cancelled');
 
   console.log(JSON.stringify({
     ok:true,
@@ -178,6 +183,7 @@ try{
     idempotency_conflict_rejected:true,
     expired_delivery_requeued:true,
     stale_result_rejected:true,
+    released_agreement_queued_job_cancelled:true,
     fresh_redelivery_result_accepted:true,
     result_receipt:finalJob.payload.result_receipt,
     release_receipt:release.receipt_hash,

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import {createHash} from 'node:crypto';
+import {createHash,randomBytes} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 const MAX=32*1024*1024;
 const REMOTE='evercraftdrive:Evercraft NextGen Handoff';
@@ -26,12 +26,44 @@ function ownerEnabled(home){
   return regular(p,8)&&fs.realpathSync(p)===p&&fs.readFileSync(p,'utf8')==='enabled\n';
  }catch{return false;}
 }
+const STATUS_SCHEMA='evercraft.nextgen.handoff-status.v1';
+const transportReasons=new Set(['rate_limited','transport_timeout','transport_failed','auth_hold']);
+function classifyTransport(r){
+ const message=String(r.stderr||'').toLowerCase();
+ if(/ratelimitexceeded|rate_limit_exceeded|quota exceeded|userratelimitexceeded|too many requests|\b429\b/.test(message))
+  return 'rate_limited';
+ if(r.error?.code==='ETIMEDOUT')return 'transport_timeout';
+ if(/invalid_grant|invalid credentials|unauthorized|authentication failed|\b401\b/.test(message))
+  return 'auth_hold';
+ return 'transport_failed';
+}
+class TransportHold extends Error{
+ constructor(reason,phase){super(reason);this.reason=reason;this.phase=phase;}
+}
+function statusRead(file){
+ let st;
+ try{st=fs.lstatSync(file)}catch(e){if(e.code==='ENOENT')return null;throw e;}
+ if(!regular(file,st.size)||st.size>4096)throw Error('unsafe_status');
+ const x=JSON.parse(fs.readFileSync(file,'utf8'));
+ if(x.schema!==STATUS_SCHEMA||!Number.isSafeInteger(x.tick)||x.tick<0||
+    !Number.isSafeInteger(x.next_tick)||x.next_tick<=x.tick||
+    x.next_tick-x.tick>12||!Number.isInteger(x.failure_streak)||x.failure_streak<0||
+    x.failure_streak>12||typeof x.status!=='string'||x.execution_authorized!==false)
+  throw Error('invalid_status');
+ return x;
+}
+function statusWrite(file,x){
+ const tmp=file+'.'+randomBytes(12).toString('hex')+'.tmp';
+ try{
+  fs.writeFileSync(tmp,JSON.stringify(x)+'\n',{mode:0o600,flag:'wx'});
+  fs.renameSync(tmp,file);
+ }finally{if(fs.existsSync(tmp))fs.unlinkSync(tmp);}
+}
 export function runNextgenHandoff({enabled,githubActions=false,companyDuplicate=false,
  tick,companyOutDir,home=os.userInfo().homedir,spawn=spawnSync}={}){
  if(githubActions||companyDuplicate||!Number.isSafeInteger(tick)||tick<0||
     !(enabled===undefined?ownerEnabled(home):enabled===true))
   return state('not_admitted');
- let stage;
  try{
   if(process.platform!=='linux'||!path.isAbsolute(companyOutDir||'')||
      path.basename(companyOutDir)!=='kaidance-company-heartbeat')return state('unsafe_company_root');
@@ -39,6 +71,28 @@ export function runNextgenHandoff({enabled,githubActions=false,companyDuplicate=
   if(!companyStat.isDirectory()||companyStat.uid!==process.getuid()||
     (companyStat.mode&0o077)!==0||fs.realpathSync(companyOutDir)!==companyOutDir)
    return state('unsafe_company_root');
+  const file=path.join(companyOutDir,'nextgen-handoff-status.json');
+  const prior=statusRead(file);
+  if(prior&&tick<=prior.tick)return state('duplicate_or_clock_rollback');
+  if(prior&&tick<prior.next_tick)return {...state('transport_backoff'),
+    last_status:prior.status,next_tick:prior.next_tick};
+  // Record an attempt before network access. An interrupted attempt waits
+  // at least one subsequent bucket; no in-tick retry or parallel scheduler.
+  statusWrite(file,{schema:STATUS_SCHEMA,tick,next_tick:tick+1,
+    failure_streak:prior?.failure_streak||0,...state('attempt_started')});
+  const result=runCustody({tick,home,spawn});
+  const failed=transportReasons.has(result.status);
+  const streak=failed?Math.min(12,(prior?.failure_streak||0)+1):0;
+  const delay=failed?Math.min(12,(result.status==='rate_limited'?3:2)*2**(streak-1)):1;
+  const record={schema:STATUS_SCHEMA,tick,next_tick:tick+delay,
+    failure_streak:streak,...result};
+  statusWrite(file,record);
+  return result;
+ }catch{return state('held_status_or_root_error');}
+}
+function runCustody({tick,home,spawn}){
+ let stage;
+ try{
   const root=path.join(home,'.local/share/evercraft/handoff/verified');
   privateDir(root);
   // Bounded local custody; no automatic eviction of evidence.
@@ -60,7 +114,7 @@ export function runNextgenHandoff({enabled,githubActions=false,companyDuplicate=
    const r=spawn('/usr/bin/rclone',[...args,'--retries','1','--low-level-retries','1',
     '--contimeout','5s','--timeout','10s'],{encoding:'utf8',timeout,maxBuffer:buffer,
      stdio:['ignore','pipe','pipe'],env:{HOME:home,PATH:'/usr/bin:/bin',LANG:'C'}});
-   if(r.error||r.status!==0)throw Error('transport_hold');
+   if(r.error||r.status!==0)throw new TransportHold(classifyTransport(r),args[0]);
    return r.stdout;
   };
   const entries=JSON.parse(call(['lsjson',REMOTE,'--files-only','--no-modtime','--no-mimetype'],12000));
@@ -116,6 +170,6 @@ export function runNextgenHandoff({enabled,githubActions=false,companyDuplicate=
   fs.linkSync(tmp,dest);
   writeReceipt();
   return state('received_verified');
- }catch{return state('held_custody_error')}
+ }catch(error){return error instanceof TransportHold?{...state(error.reason),phase:error.phase}:state('held_custody_error')}
  finally{if(stage)fs.rmSync(stage,{recursive:true,force:true});}
 }

@@ -110,6 +110,47 @@ assert.deepEqual(cycle.health.safe_holds, [
   { category: 'remote_device_trust', count: 2 },
 ]);
 
+// Persistent company holds are coverage, not a source delta. Legacy
+// inputs and synthesized required-source holds must not be guessed as deltas.
+const companyFile=path.join(sources,'company.json');
+const company={
+  schema:'evercraft.kaidance.mission-snapshot.v1',
+  snapshot_ref:'company-accounting-proof',
+  observed_at:now.toISOString(),
+  counts:{scanned:94,changed:11,admitted:0,held:11},
+  count_accounting:{
+    schema:'evercraft.kaidance.company-review-accounting.v1',
+    source_scanned:94,source_changed:0,outstanding_held:11,
+    review_envelope_only:true,engineering_progress_implied:false
+  },
+  evidence_refs:[]
+};
+const config=JSON.parse(fs.readFileSync(configPath,'utf8'));
+config.sources.push({source_key:'company',path:'sources/company.json',required:true});
+fs.writeFileSync(configPath,JSON.stringify(config));
+fs.writeFileSync(companyFile,JSON.stringify(company));
+const combined=aggregateMissionSnapshotsFromConfig({configPath,allowedRoot:root,now});
+assert.equal(combined.snapshot.counts.changed,15);
+assert.equal(combined.snapshot.counts.held,14);
+assert.deepEqual(combined.report.review_accounting,{
+ schema:'evercraft.kaidance.mission-review-accounting.v1',
+ known_company_source_changed:0,accounted_company_sources:1,
+ unclassified_or_synthetic_sources:3,aggregate_changed_is_review_envelope:true,
+ engineering_progress_implied:false
+});
+clock=new Date(now.getTime()+300000);
+const reviewed=await runtime.runOnce(clock);
+assert.equal(reviewed.ok,true);
+assert.equal(reviewed.health.mission_review_accounting.known_company_source_changed,0);
+assert.equal(reviewed.health.count_semantics,'mission_review_envelope_not_engineering_progress');
+assert.equal(reviewed.cycle.counts.held,14);
+fs.writeFileSync(companyFile,JSON.stringify({...company,count_accounting:{...company.count_accounting,source_changed:12}}));
+const tampered=aggregateMissionSnapshotsFromConfig({configPath,allowedRoot:root,now:clock});
+assert.equal(tampered.report.sources.find(s=>s.source_key==='company').status,'invalid');
+assert.equal(tampered.report.review_accounting.accounted_company_sources,0);
+assert.equal(tampered.report.review_accounting.unclassified_or_synthetic_sources,4);
+assert.equal(tampered.report.degraded_required_sources[0].reason,'mission_snapshot_company_accounting_invalid');
+
 console.log(JSON.stringify({
   ok: true,
   schema: 'evercraft.kaidance.mission-fabric-proof.v1',

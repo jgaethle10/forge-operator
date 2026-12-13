@@ -30,6 +30,29 @@ test('real isolated Linux Node process: current entrypoint matches pin, changed 
   assert.equal(good.loaded_code_verified,false);
   assert.equal(good.work_completed_verified,false);
   assert.equal(JSON.stringify(good).includes('synthetic-private-argument'),false);
+  assert.equal(good.os_uid_expectation_supplied,false);
+  assert.equal(good.os_uid_matched,false);
+  assert.equal(good.filesystem_confinement_verified,false);
+  const uid=process.getuid();
+  // The synthetic child inherits the test user's credentials. No setuid,
+  // credential changes, or privileged test process is required.
+  if(uid>0 && process.geteuid()===uid){
+    const matched=observeDispatcherProcess({pid:child.pid,repo,expectedSha256:pin,expectedUid:uid});
+    assert.equal(matched.status,'observed_entrypoint_matched',JSON.stringify(matched));
+    assert.equal(matched.os_uid_matched,true);
+    assert.equal(matched.filesystem_write_attribution_verified,false);
+    assert.equal(matched.filesystem_confinement_verified,false);
+    assert.equal(Object.hasOwn(matched,'expectedUid'),false);
+  }
+  const wrong=observeDispatcherProcess({pid:child.pid,repo,expectedSha256:pin,expectedUid:uid===1?2:1});
+  assert.equal(wrong.status,'hold');
+  assert.equal(wrong.reason,'process_uid_mismatch');
+  assert.equal(wrong.os_uid_matched,false);
+  for(const expectedUid of [0,-1,1.5,'1000',null,4294967295]){
+    const invalid=observeDispatcherProcess({pid:child.pid,repo,expectedSha256:pin,expectedUid});
+    assert.equal(invalid.status,'hold');
+    assert.equal(invalid.reason,'invalid_nonroot_uid_expectation');
+  }
   fs.appendFileSync(entry,'// changed after launch\n');
   const changed=observeDispatcherProcess({pid:child.pid,repo,expectedSha256:pin});
   assert.equal(changed.status,'hold');

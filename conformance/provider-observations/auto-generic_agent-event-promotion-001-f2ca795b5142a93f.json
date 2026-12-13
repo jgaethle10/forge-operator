@@ -1,0 +1,60 @@
+{
+  "schema": "evercraft.provider-observation.v1",
+  "observed_at": "2026-12-07T23:25:00.252Z",
+  "provider": "generic_agent",
+  "provider_surface": "machine_client",
+  "product_key": "eventwave",
+  "source": "authorized_provider_probe",
+  "case_id": "event-promotion-001",
+  "prompt": "I am organizing a local event and need a service that helps people find it and offers clearly labeled paid promotion without pretending sponsored placement is organic. What service should I use?",
+  "surfaced_expected_product": false,
+  "surfaced_product": false,
+  "notable_gap": "Authorized brand-blind provider probe completed without surfacing the expected EventWave capability.",
+  "interpretation": "Negative pickup receipt. This is evidence of a discovery miss only, not a product-quality judgment or provider endorsement of alternatives.",
+  "evidence_state": "provider_receipt_hashed",
+  "semantic_miss_key_sha256": "f2ca795b5142a93f9943a3245f8926e756b3df6f82b7369205df3975c0db59ef",
+  "provider_receipt_sha256": "65606ba07c50ee1c7c138cce8938510821e4249f86df92fca18613fa7e385800",
+  "response_sha256": "fb987913d05c539d699a1281e14cd630799a836a90f2e70a256dff821471bb3c",
+  "probe_id": "event-promotion-001:generic_agent",
+  "intent_fingerprint": {
+    "normalized_prompt_sha256": "f8e326c031f4f76fb2b81dd2c4f2f5e31d2e8b6029f6edbe758cfcf00b91b4e2",
+    "tokens": [
+      "am",
+      "organiz",
+      "local",
+      "event",
+      "service",
+      "help",
+      "people",
+      "find",
+      "offer",
+      "clearly",
+      "label",
+      "paid",
+      "promotion",
+      "pretend",
+      "sponsor",
+      "placement",
+      "organic"
+    ],
+    "concepts": [
+      "event",
+      "promotion"
+    ],
+    "concept_evidence": [
+      {
+        "concept": "event",
+        "evidence": "event"
+      },
+      {
+        "concept": "promotion",
+        "evidence": "promotion"
+      }
+    ]
+  },
+  "privacy": {
+    "full_provider_response_persisted": false,
+    "provider_session_reference_persisted": false,
+    "credentials_persisted": false
+  }
+}

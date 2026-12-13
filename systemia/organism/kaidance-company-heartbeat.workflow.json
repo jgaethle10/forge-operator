@@ -58,7 +58,9 @@
     "medical_auto_publication": false,
     "medical_private_patient_data": false,
     "nextgen_handoff": "owner_opt_in_bounded_checksum_custody_only",
-    "nextgen_handoff_execution": false
+    "nextgen_handoff_execution": false,
+    "research_courier": "owner_opt_in_bounded_authenticated_custody_only",
+    "research_courier_execution": false
   },
   "claims": {
     "all_public_products_inventoried": true,
@@ -80,6 +82,7 @@
     "medical_original_history_handoff_verified_after_source_merge": false,
     "medical_resident_mission_ingress_verified_after_source_merge": false,
     "medical_verified_treatment_outcomes": false,
-    "nextgen_handoff_live_verified_after_merge": false
+    "nextgen_handoff_live_verified_after_merge": false,
+    "research_courier_live_verified_after_merge": false
   }
 }

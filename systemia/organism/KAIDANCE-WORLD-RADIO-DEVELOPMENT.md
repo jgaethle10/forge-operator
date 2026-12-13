@@ -32,3 +32,35 @@ node systemia/organism/kaidance-world-radio-development.mjs --out artifacts/kaid
 ```
 
 The second command, without a GitHub token, deliberately produces `held_source`. On the feature branch, CI validates only the integration; no scheduled mainline execution has occurred until a reviewed merge and an actual new main heartbeat receipt.
+
+
+## December 2 source-bound engineering review advancement
+
+The existing 300-second Kaidance GitHub cycle now also has a **bounded read-only source reviewer**, not a separate schedule:
+
+- Fixed allowlist: \`public/worlds/world-radio-core.mjs\`, \`public/worlds/world-radio.mjs\`, \`tests/world-radio.test.mjs\`, and \`scripts/probe-worlds-radio-public.mjs\`.
+- Each GET pins the exact current Radio PR head SHA; GitHub Content API path, blob type, base64 length and Git blob SHA-1 are checked before interpreting file text. Source code is never evaluated or executed by this reviewer.
+- The reviewer inspects source-shape evidence for HTTPS-only station URL policy, rejection of local/IP destinations, cookie/referrer-free directory GETs, click-to-play, existing regression tests and the separate owned-asset probe.
+- It explicitly **cannot verify** the final URL following a broadcaster redirect, DNS rebinding or resolved private IP, audio heard from a physical device, broadcaster rights, or live public deployment. All remain held.
+- The private \`source-review.json\` caches the immutable reviewed head and SHA-256 receipt for subsequent cycles. A new head forces one new bounded review; a failed/missing blob produces \`source_read_or_integrity_hold\` and a reconciliation action in Systemia, not a false green.
+- \`review_complete_release_held\` means the bounded source-shape check is finished; **it does not mean stream safety or release acceptance is complete**.
+- The next work remains \`world-radio:stream-redirect-dns-security-review\`; a real Saban code-writing worker, reviewable patch, and release gates still require independent admission and authority. Nothing in this feature submits or modifies a PR, invokes a model to edit code, changes DNS, records broadcast content, sends messages or spends money.
+- The existing five-minute workflow calls the same radio observer with \`--review-source\`; the required four-source review is triggered only for current-head green CI. Cache loss may repeat a harmless read-only review. GitHub scheduled runs are best-effort and owner-resident live activation still needs separately observed receipts.
+
+Unit and company integration proof:
+\`\`\`sh
+node --test tests/kaidance-world-radio-source-review.test.mjs tests/kaidance-world-radio-source-review-integration.test.mjs
+\`\`\`
+
+
+## December 7: bounded code-candidate generator inside the existing heartbeat
+
+Systemia now has a deterministic **candidate authoring** step attached to the already-pinned World Radio source review. When current-head CI is green and the exact GitHub blobs match, `kaidance-world-radio-patch-candidate.mjs` recognizes one source-level weakness: untrusted Radio Browser vote counts can contain non-finite, negative, fractional, or unbounded values, upsetting station ranking.
+
+The module creates a two-file proposed change **in memory only**, to `public/worlds/world-radio-core.mjs` and `tests/world-radio.test.mjs`. It records old and proposed SHA-256 hashes, a stable repair ID, exact-head identity, and the proposed regression, but does not write the candidate into the repository or run draft-branch code inside an unrestricted host process. Every cycle with the same head reuses the private source-review receipt and stable candidate digest.
+
+The existing Kaidance company queue receives `review_radio_vote_patch_candidate_for_sandbox_proof` when a candidate can be proposed. A valid source where the defect has already been fixed returns `no_change_required`; source drift or missing verified blobs produces an explicit hold. The unchanged action for unresolved redirect/DNS safety remains separate and is **not** declared solved by this vote-count improvement.
+
+**Acceptance still pending:** a separately admitted Saban owner-worker with actual OS-enforced network/file isolation, red/green tests on the exact candidate, signed authorization to create a draft branch, post-write provider readback, and human review. The receipt explicitly records `red_green_proof_executed=false`, `worker_dispatched=false`, `code_write_authorized=false`, `pr_created=false`, and `release_authorized=false`. No model inference, paid API requests, new scheduler, broadcast playback, GitHub writes, or deployment is introduced.
+
+This is deterministic, pre-reviewed **patch proposal generation**, not an unrestricted AI programmer or proof of an autonomous code merge.

@@ -4,7 +4,8 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { EvercraftIdentity, IdentityRateLimiter } from "./identity.mjs";
-import { verifyEvercraftSession } from "../evercraft-home/identity.mjs";
+import { EvercraftPassport } from "../passport/passport.mjs";
+import { verifyEvercraftSession, authorizeEvercraftHome } from "../evercraft-home/identity.mjs";
 
 const temp = () => fs.mkdtempSync(path.join(os.tmpdir(), "evercraft-identity-"));
 
@@ -252,4 +253,42 @@ test("individual and subject-wide session revocation fail closed", () => {
   } finally {
     fs.rmSync(stateDir, { recursive: true, force: true });
   }
+});
+
+test("operator enrollment creates independent identity without Passport or compute authority", () => {
+ const root=temp();
+ try {
+  const stateDir=path.join(root,"identity"),identity=new EvercraftIdentity({stateDir});
+  identity.bootstrapOwner({subjectRef:"user:owner",login:"owner",displayName:"Owner",password:"owner test password 2026",authorityReceiptRef:"fixture:owner"});
+  const ownerBefore=identity.getSubject("user:owner");
+  const password="participant test password 2026";
+  const approval="sha256:"+"a".repeat(64),consent="sha256:"+"b".repeat(64);
+  const req={ownerSubjectRef:"user:owner",login:"researcher",displayName:"Synthetic researcher",password,authorityReceiptRef:approval,consentReceiptRef:consent};
+  const verifyEnrollment=x=>({...x,approved:true,adult_eligibility_verified:true,expires_at:new Date(Date.now()+60000).toISOString()});
+  assert.throws(()=>identity.provisionAcademyParticipant(req),/evidence_required/);
+  assert.throws(()=>identity.provisionAcademyParticipant({...req,verifyEnrollment:x=>({...verifyEnrollment(x),adult_eligibility_verified:false})}),/denied/);
+  assert.throws(()=>identity.provisionAcademyParticipant({...req,verifyEnrollment:x=>({...verifyEnrollment(x),login:"other"})}),/denied/);
+  assert.throws(()=>identity.provisionAcademyParticipant({...req,verifyEnrollment:x=>({...verifyEnrollment(x),expires_at:"2000-01-01T00:00:00Z"})}),/denied/);
+  assert.equal(identity.subjectForLogin("researcher"),null);
+  assert.throws(()=>identity.provisionAcademyParticipant({...req,login:"owner",verifyEnrollment}),/login_exists/);
+  const result=identity.provisionAcademyParticipant({...req,verifyEnrollment});
+  assert.equal(result.state,"provisioned");
+  assert.equal(result.passport_grants_issued,false);
+  assert.equal(result.compute_entitlement_issued,false);
+  assert.match(result.subject.subject_ref,/^user:academy:[a-f0-9]{64}$/);
+  assert.deepEqual(identity.getSubject("user:owner"),ownerBefore);
+  assert.equal(JSON.stringify(result).includes(password),false);
+  assert.equal(JSON.stringify(identity.getSubject(result.subject.subject_ref)).includes(password),false);
+  assert.equal(identity.authenticatePassword({login:"researcher",password}).subject_ref,result.subject.subject_ref);
+  assert.throws(()=>identity.authenticatePassword({login:"owner",password}),/credentials_invalid/);
+  assert.throws(()=>identity.provisionAcademyParticipant({...req,login:"another",verifyEnrollment}),/already_used_or_held/);
+  assert.throws(()=>identity.provisionAcademyParticipant({...req,ownerSubjectRef:result.subject.subject_ref,login:"another",verifyEnrollment}),/owner_required/);
+  const passport=new EvercraftPassport({stateDir:path.join(root,"passport")});
+  const auth=identity.authenticatePassword({login:"researcher",password});
+  for(const scope of ["home.read","home.research.pilot","home.contribution.submit"])
+   assert.throws(()=>authorizeEvercraftHome(passport,auth,{scope}),/home_access_denied/);
+  fs.mkdirSync(path.join(stateDir,".account-write-lock"));
+  assert.throws(()=>identity.provisionAcademyParticipant({...req,login:"another",verifyEnrollment}),/account_write_held/);
+  assert.throws(()=>identity.bootstrapOwner({subjectRef:"user:other",login:"other",displayName:"Other",password,authorityReceiptRef:"fixture"}),/account_write_held/);
+ } finally {fs.rmSync(root,{recursive:true,force:true});}
 });
