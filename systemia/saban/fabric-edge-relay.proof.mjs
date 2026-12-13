@@ -11,6 +11,7 @@ import {
 import { startOutboundCapacityBroker } from '../network/outbound-capacity-broker.mjs';
 import { startOutboundNodeAgent } from '../network/outbound-node-agent.mjs';
 import { YardOperator } from '../yard/operator.mjs';
+import { YardPublicRouteBroker } from '../yard/public-route-broker.mjs';
 
 const root = fs.mkdtempSync(path.join(os.tmpdir(), 'fabric-edge-relay-proof-'));
 const remoteRoot = path.join(root, 'chromebook-node');
@@ -221,6 +222,67 @@ try {
     'relay-proof-v1'
   );
 
+  // Existing managed Fabric can be attached to the existing Yard route protocol.
+  // Isolated loopback only; no public hostname or production route is modified.
+  const edge = await remoteYard.deployRelease({
+    deploymentId: 'fabric-route-lifecycle-edge-proof',
+    releaseRef, workloadClass: 'systemia.public-edge.v1',
+    capacityEndpoint: remoteCompute.endpoint, allocatorToken: remoteAllocator,
+    input: { mode: 'proof_loopback', control_host: '127.0.0.1', control_port: 0 },
+    rollbackTarget: 'proof:none', leaseTtlMs: 120_000,
+  });
+  const routes = new YardPublicRouteBroker({
+    yard: remoteYard,
+    providerClient: remoteYard.publicRouteProviderClient(edge.deployment_id),
+    allowLoopbackProof: true,
+  });
+  const attach = id => routes.bindDeployment(id, {
+    requestedHostname: 'fabric-proof', ttlMs: 120_000,
+  });
+  async function checkBinding(binding, deployment) {
+    const h = await fetch(binding.origin + '/health').then(r => r.json());
+    assert.equal(binding.route_scope, 'loopback_proof');
+    assert.equal(binding.route_verified, false);
+    assert.equal(h.instance_id, deployment.result.instance_id);
+    assert.equal(h.deployment_receipt_ref, deployment.receipt.receipt_hash);
+    assert.equal(h.deployment_receipt_bound, true);
+    assert.equal(h.external_action_authority, false);
+    assert.equal(h.transactional, false);
+    const d = await fetch(binding.origin + '/developers.json').then(r => r.json());
+    assert.equal(d.exact_runtime_release.deployment_receipt_bound, true);
+    assert.equal(d.exact_runtime_release.fully_attested_by_this_endpoint, false);
+    assert.equal(d.purchases_created, false);
+    assert.equal(d.external_action_taken, false);
+  }
+  const first = await attach('remote-fabric-proof');
+  await checkBinding(first, fabric);
+  const renewal = await routes.renewBinding(first, { ttlMs: 120_000 });
+  assert.equal(renewal.route_health_reverified, true);
+  assert.equal(renewal.origin_changed, false);
+
+  // A second isolated instance represents a replacement with a different port.
+  // Keep the first alive so the kernel cannot reuse its listening port.
+  const replacement = await remoteYard.deployRelease({
+    deploymentId: 'remote-fabric-replacement-proof',
+    releaseRef, workloadClass: 'systemia.fabric-local-mcp.v1',
+    capacityEndpoint: remoteCompute.endpoint, allocatorToken: remoteAllocator,
+    input: { fabric_catalog: [{ public_id: 'replacement-proof-v1',
+      name: 'Replacement proof', description: 'Isolated lifecycle proof',
+      state: 'available', connections: [] }] },
+    rollbackTarget: 'proof:remote-fabric-proof', leaseTtlMs: 120_000,
+  });
+  assert.notEqual(replacement.result.local_url, fabric.result.local_url);
+  assert.notEqual(replacement.result.instance_id, fabric.result.instance_id);
+  const next = await attach('remote-fabric-replacement-proof');
+  await checkBinding(next, replacement);
+  await checkBinding(first, fabric);
+  assert.equal((await routes.releaseBinding(next, { reason: 'proof_rollback' })).released, true);
+  await checkBinding(first, fabric);
+  assert.equal((await routes.releaseBinding(first, { reason: 'proof_complete' })).released, true);
+  await assert.rejects(routes.renewBinding(first, { ttlMs: 120_000 }));
+  await remoteYard.stopDeployment('remote-fabric-replacement-proof', { reason: 'proof_complete' });
+  await remoteYard.stopDeployment(edge.deployment_id, { reason: 'proof_complete' });
+
   console.log(JSON.stringify({
     ok: true,
     schema: 'evercraft.saban.fabric-edge-relay-proof.v1',
@@ -235,6 +297,13 @@ try {
     allocator_token_exposed_to_gateway: false,
     relay_token_persisted: false,
     mcp_roundtrip_verified: true,
+    existing_yard_route_protocol_verified: true,
+    bound_route_renewal_verified: true,
+    alternate_instance_port_verified: true,
+    rollback_original_route_preserved: true,
+    released_route_renewal_rejected: true,
+    public_https_verified: false,
+    production_route_mutated: false,
     relay_receipt: relay.receipt_hash,
     bridge_receipt: bridge.receipt.receipt_hash,
   }, null, 2));
