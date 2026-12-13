@@ -1,0 +1,265 @@
+#!/usr/bin/env python3
+"""One bounded metadata-only allocation rehearsal, using EO-001's existing
+systemd containment pattern. No grant, lease, training, or shared-service writes."""
+import hashlib
+import json
+import os
+import pathlib
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import uuid
+
+P = pathlib.Path
+PIN = "4bbf117372d9b5109c742bde7656b8ed45ecefba"
+MODEL = "qwen2.5:1.5b"
+MODEL_DIGEST = "65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b"
+MEMORY = 3 * 1024**3
+TASKS = 64
+home = P.home()
+root = home / ".local/share/evercraft/storage/research/superteam"
+unit = "evercraft-university-probe-" + uuid.uuid4().hex + ".service"
+organism = "evercraft-local-organism.service"
+
+def run(*args, timeout=15):
+    return subprocess.check_output(args, text=True, timeout=timeout).strip()
+
+def ctl(*args):
+    return run("/usr/bin/systemctl", "--user", *args)
+
+def show(name):
+    out = ctl("show", name, "-p", "ActiveState", "-p", "MainPID",
+              "-p", "ControlGroup", "-p", "InvocationID", "-p", "NRestarts")
+    return dict(line.split("=", 1) for line in out.splitlines())
+
+def hashfile(p):
+    with p.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+def regular(p):
+    assert p.resolve() == p and stat.S_ISREG(p.lstat().st_mode), "unsafe model path"
+
+assert os.uname().nodename == "NextGen"
+source = P(sys.argv[1]).resolve()
+assert run("git", "-C", str(source), "rev-parse", "HEAD") == PIN
+assert not run("git", "-C", str(source), "status", "--porcelain")
+before = show(organism)
+assert before["ActiveState"] == "active"
+assert P(os.readlink("/proc/" + before["MainPID"] + "/cwd")).name == "24880115b818a61896fe7bcadcffc063ead30129"
+assert root.resolve() == root and root.stat().st_uid == os.getuid()
+available = int(next(x.split()[1] for x in P("/proc/meminfo").read_text().splitlines()
+                     if x.startswith("MemAvailable:"))) * 1024
+assert available >= MEMORY + 1024**3, "insufficient host headroom"
+assert len(os.sched_getaffinity(0)) >= 2
+# Check shared ancestor headroom independently, as in EO-001.
+cgroot = P("/sys/fs/cgroup")
+ancestor = (cgroot / before["ControlGroup"].lstrip("/")).parent
+while ancestor.is_relative_to(cgroot):
+    cap, used = ancestor / "memory.max", ancestor / "memory.current"
+    if cap.is_file() and used.is_file() and cap.read_text().strip() != "max":
+        assert int(cap.read_text()) - int(used.read_text()) >= MEMORY + 512*1024**2
+    if ancestor == cgroot:
+        break
+    ancestor = ancestor.parent
+
+# Select only the exact previously observed model manifest and its hash-bound
+# content-addressed blobs. Never use sudo, download a model, or copy a model vault.
+ollama = P(shutil.which("ollama") or "/nonexistent").resolve()
+node = P(shutil.which("node") or "/nonexistent").resolve()
+assert ollama.is_file() and node.is_file()
+relative = P("manifests/registry.ollama.ai/library/qwen2.5/1.5b")
+stores = [home / ".ollama/models", P("/usr/share/ollama/.ollama/models"),
+          P("/var/lib/ollama/.ollama/models")]
+# Honor only the model-root entry of the existing system service.
+try:
+    import shlex
+    env = run("systemctl", "show", "ollama.service", "-p", "Environment", "--value")
+    for item in shlex.split(env):
+        if item.startswith("OLLAMA_MODELS="):
+            p = P(item.split("=", 1)[1])
+            if p.is_absolute():
+                stores.insert(0, p)
+except (OSError, subprocess.SubprocessError, ValueError):
+    pass
+store = None
+for candidate in stores:
+    try:
+        candidate = candidate.resolve(strict=True)
+        manifest = candidate / relative
+        regular(manifest)
+        assert manifest.stat().st_size < 65536
+        if hashfile(manifest) == MODEL_DIGEST:
+            store = candidate
+            break
+    except (OSError, AssertionError):
+        continue
+assert store is not None, "pinned model manifest not readable; no permission changes attempted"
+manifest = store / relative
+obj = json.loads(manifest.read_bytes())
+layers = [obj["config"], *obj["layers"]]
+assert 1 <= len(layers) <= 32
+assets = {}
+for layer in layers:
+    digest = layer["digest"]
+    assert re.fullmatch(r"sha256:[a-f0-9]{64}", digest)
+    asset = store / "blobs" / digest.replace(":", "-")
+    regular(asset)
+    assert asset.stat().st_size == layer["size"]
+    assets[asset.name] = (asset, digest[7:])
+total = sum(p.stat().st_size for p, _ in assets.values())
+assert 0 < total <= 2*1024**3
+assert shutil.disk_usage(root).free >= total + 512*1024**2
+work = P(tempfile.mkdtemp(prefix="university-isolation.", dir=root))
+models = work / "models"
+ipc = work / "ipc"
+ipc.mkdir(mode=0o700)
+(models / "blobs").mkdir(parents=True, mode=0o700)
+(models / relative.parent).mkdir(parents=True, mode=0o700)
+shutil.copyfile(manifest, models / relative)
+assert hashfile(models / relative) == MODEL_DIGEST
+for name, (asset, expected) in assets.items():
+    target = models / "blobs" / name
+    shutil.copyfile(asset, target)
+    assert hashfile(target) == expected
+    target.chmod(0o400)
+(models / relative).chmod(0o400)
+
+# This process starts ONLY a private metadata endpoint; no generation request.
+worker = work / "probe.mjs"
+worker.write_text(r"""
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import {spawn} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+const [source, binary, ipc, hostNet, models] = process.argv.slice(2);
+assert.notEqual(fs.readlinkSync('/proc/self/ns/net'),hostNet);
+assert.deepEqual(Object.keys(os.networkInterfaces()),['lo']);
+const {startRavenInferenceGateway}=await import(pathToFileURL(source+'/systemia/raven/inference-gateway.mjs').href);
+const child=spawn(binary,['serve'],{stdio:'ignore',env:{PATH:'/usr/bin:/bin',HOME:'/tmp',OLLAMA_MODELS:models,OLLAMA_HOST:'127.0.0.1:11434',OLLAMA_NUM_PARALLEL:'1',OLLAMA_MAX_LOADED_MODELS:'1',OLLAMA_NO_CLOUD:'1'}});
+let gateway;
+try{
+ let tags;
+ for(let i=0;i<50;i++){
+  assert.equal(child.exitCode,null);
+  try{const r=await fetch('http://127.0.0.1:11434/api/tags',{signal:AbortSignal.timeout(500),redirect:'error'});if(r.ok){tags=await r.json();break}}catch{}
+  await new Promise(r=>setTimeout(r,200));
+ }
+ assert.ok(tags);
+ assert.equal(tags.models.length,1);
+ const item=tags.models[0];
+ assert.equal(item.name,'qwen2.5:1.5b');
+ assert.equal(item.digest,'65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b');
+ const token=randomBytes(32).toString('hex');
+ gateway=await startRavenInferenceGateway({host:'127.0.0.1',port:4322,provider:'ollama',model:item.name,controlToken:token});
+ const health=await (await fetch(gateway.url+'/health')).json();
+ assert.equal(health.university_training_profile,'university-training-json-v1');
+ assert.equal(health.external_side_effects_authorized,false);
+ const deny=await fetch(gateway.url+'/v1/validate',{method:'POST'});
+ assert.equal(deny.status,401);
+ const r=await fetch(gateway.url+'/v1/validate',{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json'},body:JSON.stringify({schema:'evercraft.raven.inference-validation.request.v1'})});
+ const v=await r.json();
+ assert.ok(r.ok&&v.ok&&v.inference_performed===false&&v.prompt_sent===false);
+ const rec={schema:'evercraft.university.isolated-provider-probe.v1',model:item.name,model_digest:item.digest,provider_pid:child.pid,worker_pid:process.pid,private_network_observed:true,structured_profile:health.university_training_profile,validation_receipt:v.validation_receipt,unauthorized_request_blocked:true,model_calls:0,execution_authorized:false};
+ fs.writeFileSync(ipc+'/ready.json',JSON.stringify(rec)+'\n',{mode:0o600,flag:'wx'});
+ // The independent host observer checks kernel membership while both are live.
+ await new Promise(resolve=>setTimeout(resolve,20000));
+}finally{
+ if(gateway)await gateway.close();
+ child.kill('SIGTERM');
+}
+""")
+worker.chmod(0o600)
+hostnet = os.readlink("/proc/self/ns/net")
+assert " " not in str(work) and " " not in str(source)
+# The source and model bytes are read-only; only a fresh private receipt dir
+# is writable. No permanent service or scheduler is installed.
+args = [
+    "/usr/bin/systemd-run", "--user", "--unit="+unit, "--collect",
+    "-p", "Type=exec", "-p", "PrivateUsers=yes",
+    "-p", "PrivateNetwork=yes", "-p", "PrivateTmp=yes",
+    "-p", "PrivateDevices=yes", "-p", "ProtectHome=tmpfs",
+    "-p", "ProtectSystem=strict",
+    "-p", "BindReadOnlyPaths="+str(source)+" "+str(work),
+    "-p", "BindPaths="+str(ipc),
+    "-p", "InaccessiblePaths=-/mnt -/media -/run/user",
+    "-p", "NoNewPrivileges=yes", "-p", "UMask=0077",
+    "-p", "MemoryMax="+str(MEMORY), "-p", "MemorySwapMax=0",
+    "-p", "CPUQuota=100%", "-p", "TasksMax="+str(TASKS),
+    "-p", "RuntimeMaxSec=60s", "-p", "TimeoutStopSec=5s",
+    "-p", "KillMode=control-group",
+    "/usr/bin/env", "-i", "PATH=/usr/bin:/bin", "HOME=/tmp",
+    str(node), str(worker), str(source), str(ollama), str(ipc), hostnet, str(models)
+]
+print("PINNED_MODEL_BYTES_VERIFIED", flush=True)
+print("PROBE_WORKSPACE="+str(work), flush=True)
+observed = None
+started = False
+try:
+    started = True
+    subprocess.run(args, check=True, timeout=20)
+    ready = ipc / "ready.json"
+    deadline = time.monotonic()+25
+    while not ready.is_file():
+        assert time.monotonic()<deadline, "metadata readiness timeout"
+        assert show(unit)["ActiveState"] in ("active","activating"), "isolated service unavailable"
+        time.sleep(.25)
+    data = json.loads(ready.read_bytes())
+    a = show(unit)
+    assert a["ActiveState"] == "active" and a["InvocationID"]
+    assert int(a["MainPID"]) == data["worker_pid"]
+    group = a["ControlGroup"]
+    assert group.startswith("/") and P(group).name == unit
+    leaf = (cgroot / group.lstrip("/")).resolve()
+    assert leaf.is_relative_to(cgroot)
+    def read_controls():
+        for pid in (data["worker_pid"], data["provider_pid"]):
+            assert isinstance(pid,int) and pid>1
+            assert P(f"/proc/{pid}/cgroup").read_text().strip()=="0::"+group
+        assert (leaf/"memory.max").read_text().strip()==str(MEMORY)
+        assert (leaf/"memory.swap.max").read_text().strip()=="0"
+        quota,period=map(int,(leaf/"cpu.max").read_text().split())
+        assert quota==period and quota>0
+        assert (leaf/"pids.max").read_text().strip()==str(TASKS)
+        assert "populated 1" in (leaf/"cgroup.events").read_text().splitlines()
+    read_controls()
+    assert show(unit)==a
+    read_controls()
+    assert data["model_calls"]==0 and data["execution_authorized"] is False
+    observed={**data,"kernel_memory_cpu_tasks_verified":True,
+              "memory_max_bytes":MEMORY,"cpu_quota_percent":100,
+              "tasks_max":TASKS,"swap_max_bytes":0,"invocation_id":a["InvocationID"],
+              "network_namespace_observed_by_worker":True,
+              "owned_allocation_verified":False,"passport_grant_verified":False}
+finally:
+    if started:
+        # Stop only our randomly named temporary service, never the resident.
+        subprocess.run(["/usr/bin/systemctl","--user","stop",unit],
+                       timeout=15,check=False,stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+    assert show(organism)==before, "production identity changed during probe"
+    if observed is not None:
+        stopped = subprocess.run(["/usr/bin/systemctl","--user","is-active",unit],
+                                 capture_output=True,text=True,timeout=5)
+        assert stopped.stdout.strip() in ("inactive","failed","unknown")
+        assert not (leaf/"cgroup.procs").exists() or not (leaf/"cgroup.procs").read_text().strip()
+        observed["temporary_service_stopped"]=True
+        observed["production_process_unchanged"]=True
+        observed["persistent_service_created"]=False
+        observed["new_scheduler"]=False
+        observed["status"]="isolated_provider_metadata_and_kernel_limits_observed"
+        report=work/"capacity-proof.json"
+        with report.open("x") as f:
+            os.chmod(report,0o600)
+            json.dump(observed,f,indent=2)
+            f.flush()
+            os.fsync(f.fileno())
+        print(json.dumps(observed,indent=2))
+        print("CAPACITY_PROOF="+str(report))
+    # Remove only our staged duplicate model bytes, retain receipt/workspace.
+    shutil.rmtree(models)
+assert observed is not None
