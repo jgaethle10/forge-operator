@@ -10,7 +10,8 @@ test('EarthWorks material loop compiles into deterministic canonical World Engin
  const recipe=buildWorksiteRecipe(20261213),loop=buildMaterialLoop();
  const assets={
   excavator:{sha256:'a'.repeat(64)},
-  truck:{sha256:'b'.repeat(64)}
+  truck:{sha256:'b'.repeat(64)},
+  terrainMaps:[]
  };
  const world=worldDefinition(recipe,assets),first=buildWorldTimeline(world,recipe,loop),second=buildWorldTimeline(world,recipe,loop);
  assert.equal(first.replay.deterministic,true);
