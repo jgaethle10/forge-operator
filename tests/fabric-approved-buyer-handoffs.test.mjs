@@ -31,11 +31,10 @@ test('four historically approved offers remain catalog-correct but public MCP ch
  let total=0;
  for(const [id,slugs,amounts] of selected){
   const p=await run(id);
-  assert.deepEqual(p.human_buyer_options,[]);
-  assert.deepEqual(p.owned_human_buyer_options,[]);
-  assert.equal(p.human_offer_url,null);
-  assert.equal(p.buyer_checkout_available,false);
-  assert.equal(p.human_buyer_options_state,'held_provider_http_402_requires_new_payment_receipt');
+  for(const key of ['human_buyer_options','owned_human_buyer_options','human_offer_url',
+   'buyer_checkout_available','human_buyer_options_state','pricing','entry_paid_offer','commercial_state']){
+   assert.equal(Object.hasOwn(p,key),false,key);
+  }
   assert.equal(p.transactional,false);
   assert.equal(p.external_action_taken,false);
   const archived=approvedHumanBuyerOptions(id,byId(id));
@@ -51,7 +50,8 @@ test('RIVET and AliEV protected state plus mismatched IBM i and legacy product s
   'rivet-site-underwriting-v1','aliev-site-opportunity-snapshot-v1',
   'ibmi-rescue-v1','legacy-rescue-lab-v1','faie-signal-brief-v1','earthworks-site-autonomy-study-v1']){
   const p=await run(id);
-  assert.deepEqual(p.human_buyer_options,[],id);
+  assert.equal(Object.hasOwn(p,'human_buyer_options'),false,id);
+  assert.equal(Object.hasOwn(p,'human_offer_url'),false,id);
  }
 });
 test('price mismatch or missing primary source entry fails closed',()=>{
@@ -101,8 +101,8 @@ test('repair shop customer gets exact owned non-payment intake from match, list 
   params:{name:'list_evercraft_capabilities',arguments:{limit:100}}},catalog);
  const listed=list.result.structuredContent.capabilities;
  function check(x){
-  assert.equal(x.human_offer_url,null);
-  assert.equal(x.buyer_checkout_available,false);
+  assert.equal(Object.hasOwn(x,'human_offer_url'),false);
+  assert.equal(Object.hasOwn(x,'buyer_checkout_available'),false);
   assert.ok(x.human_sales_inquiry, x.public_id+' missing inquiry');
   assert.equal(x.human_sales_inquiry.url,'https://fabric.systemiacommandcenters.com/findmypart/#request');
   assert.equal(x.human_sales_inquiry.order_created,false);
@@ -113,10 +113,10 @@ test('repair shop customer gets exact owned non-payment intake from match, list 
  }
  for(const id of ids){const entry=listed.find(x=>x.public_id===id);assert.ok(entry,id);check(entry);check(await run(id));}
  check(matched.find(x=>x.public_id===ids[0]));
- assert.ok(listed.every(x=>x.human_offer_url===null&&x.buyer_checkout_available===false));
- assert.ok(matched.every(x=>x.human_offer_url===null&&x.buyer_checkout_available===false));
- assert.equal((await run('rivet-site-underwriting-v1')).human_sales_inquiry,null);
- assert.equal((await run('audit-center-website-audit-machine-v1')).human_sales_inquiry,null);
+ assert.ok(listed.every(x=>!Object.hasOwn(x,'human_offer_url')&&!Object.hasOwn(x,'buyer_checkout_available')));
+ assert.ok(matched.every(x=>!Object.hasOwn(x,'human_offer_url')&&!Object.hasOwn(x,'buyer_checkout_available')));
+ assert.equal(Object.hasOwn(await run('rivet-site-underwriting-v1'),'human_sales_inquiry'),false);
+ assert.equal(Object.hasOwn(await run('audit-center-website-audit-machine-v1'),'human_sales_inquiry'),false);
 });
 
 test('Part Passport stays free and only exact current capability-state pairs receive inquiry navigation',async()=>{
@@ -130,8 +130,8 @@ test('Part Passport stays free and only exact current capability-state pairs rec
    const fixture={...byId(id),commercial_state};
    const rpc=await executeFabricDirectoryRpc({jsonrpc:'2.0',id:92,method:'tools/call',
     params:{name:'get_evercraft_connection_options',arguments:{public_id:id}}},[fixture]);
-   assert.equal(rpc.result.structuredContent.human_sales_inquiry,null,id+':'+commercial_state);
-   assert.equal(rpc.result.structuredContent.buyer_checkout_available,false);
+   assert.equal(Object.hasOwn(rpc.result.structuredContent,'human_sales_inquiry'),false,id+':'+commercial_state);
+   assert.equal(Object.hasOwn(rpc.result.structuredContent,'buyer_checkout_available'),false);
   }
  }
 });
