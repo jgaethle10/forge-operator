@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {runCensusPhysicalCanary} from './research-census-physical-canary.mjs';
+const id='private_census_'+'a'.repeat(32),unit='evercraft-census-attempt-'+'a'.repeat(32)+'.service';
+const h=c=>'sha256:'+c.repeat(64);
+function fixture(){
+ const commands=[];
+ const prior={status:'allocation_cgroup_observed',observation:{compute_lease_id:id,unit},observation_ref:h('1'),resource_limits_observed:true};
+ const cleanup={status:'allocation_cgroup_empty_observed',observation:{compute_lease_id:id,allocation_observation_ref:h('1')},observation_ref:h('2'),cgroup_subtree_empty:true};
+ const options={authorize:true,hostname:'NextGen',platform:'linux',newId:()=>id,
+  invoke:(file,args)=>{commands.push({file,args});return true;},observe:()=>prior,observeCleanup:()=>cleanup};
+ return {commands,options,prior,cleanup};
+}
+test('inert canary denies implicit authorization and non-owner host',()=>{
+ const f=fixture();
+ for(const x of [{authorize:false},{hostname:'elsewhere'},{platform:'win32'},{newId:()=>'/tmp/injected'}])
+  assert.equal(runCensusPhysicalCanary({...f.options,...x}).status,'held');
+ assert.equal(f.commands.length,0);
+});
+test('fixed owned systemd lifecycle requests ceilings and independently checks cleanup',()=>{
+ const f=fixture(),r=runCensusPhysicalCanary(f.options);
+ assert.equal(r.status,'inert_attempt_lifecycle_observed');
+ assert.equal(r.capacity_reserved,false);assert.equal(r.capacity_released,false);assert.equal(r.scanner_executed,false);
+ assert.equal(f.commands.length,2);
+ assert.equal(f.commands[0].file,'/usr/bin/systemd-run');
+ assert.deepEqual(f.commands[0].args.slice(-3),['--','/usr/bin/sleep','120']);
+ for(const x of ['--property=MemoryMax=536870912','--property=CPUQuota=75%','--property=TasksMax=32','--property=RuntimeMaxSec=120s','--property=KillMode=control-group'])
+  assert.ok(f.commands[0].args.includes(x));
+ assert.deepEqual(f.commands[1],{file:'/usr/bin/systemctl',args:['--user','stop',unit]});
+});
+test('unconfirmed start or active observation never issues a stop command',()=>{
+ const f=fixture();let called=0;
+ assert.equal(runCensusPhysicalCanary({...f.options,invoke:()=>{called++;return false;}}).reason,'start_not_confirmed');
+ assert.equal(called,1);
+ assert.equal(runCensusPhysicalCanary({...f.options,observe:()=>({status:'held'})}).reason,'active_observation_unverified');
+ assert.equal(f.commands.length,1);
+});
+test('replaced invocation is held without stopping another unit',()=>{
+ const f=fixture();let n=0;
+ assert.equal(runCensusPhysicalCanary({...f.options,observe:()=>({...f.prior,observation_ref:++n===1?h('1'):h('3')})}).reason,'invocation_changed');
+ assert.equal(f.commands.length,1);
+});
+test('stop or cleanup ambiguity remains held without retries',()=>{
+ const f=fixture();let n=0;
+ assert.equal(runCensusPhysicalCanary({...f.options,invoke:()=>++n===1}).reason,'stop_not_confirmed');
+ assert.equal(n,2);
+ const g=fixture();assert.equal(runCensusPhysicalCanary({...g.options,observeCleanup:()=>({...g.cleanup,cgroup_subtree_empty:false})}).reason,'cleanup_not_confirmed');
+ assert.equal(g.commands.length,2);
+});

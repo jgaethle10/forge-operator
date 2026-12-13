@@ -37,4 +37,4 @@ jobs:
           node --test systemia/passport/passport.test.mjs
           node --test systemia/meter/meter.test.mjs
           node --test systemia/execution-gate/gate.test.mjs systemia/execution-gate/research-census-admission.test.mjs systemia/execution-gate/research-census-owner-manifest.test.mjs systemia/execution-gate/research-census-report-readback.test.mjs systemia/execution-gate/research-census-cgroup-observer.test.mjs
-          node --test systemia/compute/research-census-private-lease.test.mjs
+          node --test systemia/compute/research-census-private-lease.test.mjs systemia/execution-gate/research-census-physical-canary.test.mjs

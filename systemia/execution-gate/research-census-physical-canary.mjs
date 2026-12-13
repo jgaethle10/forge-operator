@@ -1,0 +1,59 @@
+// Explicit owner-local commissioning only: fixed inert service, never the scanner.
+// No production registration, scheduler, capacity grant or paid computation.
+import os from 'node:os';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {randomBytes} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {CENSUS} from './research-census-admission.mjs';
+import {observeCensusAllocationCgroup,observeCensusAllocationCleanup} from './research-census-cgroup-observer.mjs';
+const idPattern=/^private_census_[a-f0-9]{32}$/;
+const hash=x=>typeof x==='string'&&/^sha256:[a-f0-9]{64}$/.test(x);
+const held=(reason,extra={})=>({status:'held',reason,...extra,capacity_reserved:false,execution_authorized:false,scanner_executed:false});
+function command(file,args){
+ const r=spawnSync(file,args,{encoding:'utf8',stdio:['ignore','pipe','pipe'],timeout:15000,maxBuffer:8192});
+ return !r.error&&r.status===0;
+}
+export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),platform=process.platform,
+ newId=()=> 'private_census_'+randomBytes(16).toString('hex'),invoke=command,
+ observe=observeCensusAllocationCgroup,observeCleanup=observeCensusAllocationCleanup}={}){
+ if(authorize!==true||platform!=='linux'||hostname.toLowerCase()!=='nextgen')return held('owner_nextgen_authorization_required');
+ const id=newId();
+ if(!idPattern.test(id||''))return held('invalid_canary_identity');
+ const unit='evercraft-census-attempt-'+id.slice('private_census_'.length)+'.service';
+ const budget=CENSUS.budget;
+ const args=['--user','--unit='+unit,'--property=Type=exec','--property=KillMode=control-group',
+  '--property=Delegate=no','--property=NoNewPrivileges=yes','--property=SendSIGKILL=yes',
+  '--property=TimeoutStopSec=5s','--property=RuntimeMaxSec='+budget.wall_seconds+'s',
+  '--property=MemoryMax='+budget.max_memory_bytes,'--property=TasksMax='+budget.max_tasks,
+  '--property=CPUQuota='+(budget.cpu_quota_millicores/10)+'%','--','/usr/bin/sleep',String(budget.wall_seconds)];
+ let started=false,stopAttempted=false;
+ try{
+  if(invoke('/usr/bin/systemd-run',args)!==true)return held('start_not_confirmed',{automatic_runtime_ceiling_requested:true});
+  started=true;
+  const prior=observe({computeLeaseId:id});
+  const valid=o=>o?.status==='allocation_cgroup_observed'&&o.observation?.compute_lease_id===id&&
+   o.observation.unit===unit&&hash(o.observation_ref)&&o.resource_limits_observed===true;
+  if(!valid(prior))return held('active_observation_unverified',{automatic_runtime_ceiling_requested:true});
+  // Check the same invocation immediately before stopping. Do not stop a
+  // replacement or retry an uncertain start/stop. RuntimeMaxSec is a backstop,
+  // not observed cleanup or evidence of absolute descendant containment.
+  const current=observe({computeLeaseId:id});
+  if(!valid(current)||prior.observation_ref!==current.observation_ref)return held('invocation_changed',{automatic_runtime_ceiling_requested:true});
+  stopAttempted=true;
+  if(invoke('/usr/bin/systemctl',['--user','stop',unit])!==true)return held('stop_not_confirmed',{automatic_runtime_ceiling_requested:true});
+  const cleanup=observeCleanup({prior});
+  if(cleanup?.status!=='allocation_cgroup_empty_observed'||cleanup.cgroup_subtree_empty!==true||
+   cleanup.observation?.compute_lease_id!==id||cleanup.observation.allocation_observation_ref!==prior.observation_ref||
+   !hash(cleanup.observation_ref))return held('cleanup_not_confirmed',{automatic_runtime_ceiling_requested:true});
+  return {status:'inert_attempt_lifecycle_observed',allocation_observation_ref:prior.observation_ref,
+   cleanup_observation_ref:cleanup.observation_ref,resource_limits_observed:true,cgroup_subtree_empty:true,
+   capacity_reserved:false,capacity_released:false,descendant_escape_excluded:false,
+   network_isolation_verified:false,source_read_only_verified:false,execution_authorized:false,scanner_executed:false};
+ }catch{return held('canary_lifecycle_uncertain',{start_confirmed:started,stop_attempted:stopAttempted,automatic_runtime_ceiling_requested:true});}
+}
+if(process.argv[1]&&fileURLToPath(import.meta.url)===path.resolve(process.argv[1])){
+ const result=runCensusPhysicalCanary({authorize:process.argv.length===3&&process.argv[2]==='--commission-owned-canary'});
+ console.log(JSON.stringify(result,null,2));
+ if(result.status!=='inert_attempt_lifecycle_observed')process.exitCode=1;
+}
