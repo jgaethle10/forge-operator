@@ -30,3 +30,12 @@ Run `node systemia/sovereign-ai/preflight.mjs` on the proposed host. This record
 
 ## Commercial boundary
 Follow [recognition-first sales](../proof-first-sales/README.md). A public introduction can describe development intent, not availability, certification or security guarantees. Before institution-specific outreach, establish a verified buyer need, bounded proof, authorized contact and scope. No customer commitment, checkout or spend is granted by this document.
+
+## Isolated real-model acceptance (operator only)
+R0 supports literal IPv4 loopback only; IPv6 is deferred until canonical gateway compatibility is tested. The preflight also follows the canonical bootstrap model-name syntax. On a **disposable** Linux VM with independently enforced external egress denial, an already installed local Ollama model, and its exact inventory name and SHA-256 digest, run:
+
+```bash
+node systemia/sovereign-ai/real-model-probe.mjs --confirm-disposable-offline-lab MODEL EXACT_SHA256_DIGEST
+````
+
+Do not run this on a production or shared active model host. No download, installer, existing systemd service, or credential vault is invoked. The probe starts an ephemeral canonical Raven gateway, checks digest before and after, rejects unauthorized metadata access, limits the provider to two loopback routes and at most one generation attempt, and emits a sanitized receipt with elapsed time and output hash. It does not prove the backend's identity or independently establish network isolation, hardware capacity, throughput, or model correctness. The confirmation is an operator attestation, not proof. CI checks syntax and refusal without confirmation; it does not run live model inference.
