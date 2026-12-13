@@ -110,6 +110,62 @@ else
   printf 'Result: NOT TESTED (unshare or timeout missing)\n'
 fi
 
+
+printf '\n=== LOCAL MODEL STORE CANDIDATE (READ-ONLY) ===\n'
+if [[ -n "$OLLAMA_MODELS" ]]; then
+  model_store_candidate="$OLLAMA_MODELS"
+  model_store_source="OLLAMA_MODELS environment override"
+else
+  model_store_candidate="$HOME/.ollama/models"
+  model_store_source="current-user Ollama default"
+fi
+if [[ -d "$model_store_candidate/manifests" && -d "$model_store_candidate/blobs" ]]; then
+  printf 'Candidate: present (%s)\n' "$model_store_source"
+  printf 'Model store path is intentionally not printed.\n'
+else
+  printf 'Candidate: not found (%s)\n' "$model_store_source"
+  printf 'The active Ollama service may use another account or OLLAMA_MODELS override.\n'
+fi
+
+printf '\n=== BUBBLEWRAP READ-ONLY FILESYSTEM + NETWORK PROBE ===\n'
+if command -v bwrap >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1; then
+  if bwrap_output="$(timeout 8s bwrap \
+    --unshare-user --unshare-net --unshare-pid --unshare-ipc --unshare-uts \
+    --die-with-parent \
+    --ro-bind / / \
+    --tmpfs /home --tmpfs /root --tmpfs /tmp --tmpfs /run --tmpfs /var \
+    --tmpfs /mnt --tmpfs /media --tmpfs /opt --tmpfs /srv \
+    --proc /proc --dev /dev \
+    --setenv HOST_HOME "$HOME" \
+    -- /bin/sh -c '
+      set -eu
+      parent_netns="$1"
+      child_netns="$(readlink /proc/self/ns/net)"
+      ip link set lo up
+      interfaces="$(ip -o link show | awk -F": " "{print \\$2}" | sed "s/@.*//" | sort | paste -sd, -)"
+      defaults="$(ip -4 route show default; ip -6 route show default)"
+      root_opts="$(awk '\\''$5=="/" {print $6; exit}'\\'' /proc/self/mountinfo)"
+      printf "child_netns=%s\n" "$child_netns"
+      printf "interfaces=%s\n" "$interfaces"
+      if [ -n "$defaults" ]; then printf "default_routes=%s\n" "$defaults"; else printf "default_routes=none\n"; fi
+      printf "root_mount_options=%s\n" "$root_opts"
+      if [ ! -e "$HOST_HOME" ]; then printf "host_home_hidden=yes\n"; else printf "host_home_hidden=no\n"; fi
+      test "$child_netns" != "$parent_netns"
+      test "$interfaces" = "lo"
+      test -z "$defaults"
+      case ",$root_opts," in *,ro,*) ;; *) exit 21 ;; esac
+      test ! -e "$HOST_HOME"
+    ' sh "$(readlink /proc/self/ns/net)" 2>&1)"; then
+    printf 'Result: PASS (distinct network namespace; loopback only; no default routes; root read-only; host home hidden)\n%s\n' "$bwrap_output"
+  else
+    bwrap_status=$?
+    printf 'Result: FAIL or unavailable (exit %s)\n' "$bwrap_status"
+    if [[ -n "$bwrap_output" ]]; then printf 'Diagnostic: %s\n' "$bwrap_output"; else printf 'Diagnostic: no output captured\n'; fi
+  fi
+else
+  printf 'Result: NOT TESTED (bwrap or timeout missing)\n'
+fi
+
 for setting in /proc/sys/user/max_user_namespaces /proc/sys/kernel/unprivileged_userns_clone; do
   if [[ -r "$setting" ]]; then
     printf '%s: ' "$setting"
