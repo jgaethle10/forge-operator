@@ -90,9 +90,9 @@ PS_BIN="$(command -v powershell.exe || command -v pwsh.exe || true)"
 if [[ -n "$PS_BIN" ]]; then
   printf 'WINDOWS_GPU_QUERY=attempted_read_only\n'
   if command -v timeout >/dev/null 2>&1; then
-    timeout 12s "$PS_BIN" -NoLogo -NoProfile -NonInteractive -Command 'Get-CimInstance Win32_VideoController | ForEach-Object { "WINDOWS_GPU_NAME=$($_.Name)"; "WINDOWS_GPU_DRIVER=$($_.DriverVersion)"; "WINDOWS_GPU_PROCESSOR=$($_.VideoProcessor)" }' 2>/dev/null | tr -d '\r' || printf 'WINDOWS_GPU_QUERY=unavailable_or_timed_out\n'
+    timeout 12s "$PS_BIN" -NoLogo -NoProfile -NonInteractive -Command '$cs=Get-CimInstance Win32_ComputerSystem; "WINDOWS_PHYSICAL_RAM_GIB=$([math]::Round($cs.TotalPhysicalMemory/1GB,2))"; $os=Get-CimInstance Win32_OperatingSystem; "WINDOWS_FREE_RAM_GIB=$([math]::Round($os.FreePhysicalMemory/1MB,2))"; Get-CimInstance Win32_VideoController | ForEach-Object { "WINDOWS_GPU_NAME=$($_.Name)"; "WINDOWS_GPU_DRIVER=$($_.DriverVersion)"; "WINDOWS_GPU_DRIVER_DATE=$($_.DriverDate)"; "WINDOWS_GPU_PROCESSOR=$($_.VideoProcessor)"; "WINDOWS_GPU_ADAPTER_RAM_BYTES=$($_.AdapterRAM)"; "WINDOWS_GPU_MODE=$($_.VideoModeDescription)" }' 2>/dev/null | tr -d '\r' || printf 'WINDOWS_GPU_QUERY=unavailable_or_timed_out\n'
   else
-    "$PS_BIN" -NoLogo -NoProfile -NonInteractive -Command 'Get-CimInstance Win32_VideoController | ForEach-Object { "WINDOWS_GPU_NAME=$($_.Name)"; "WINDOWS_GPU_DRIVER=$($_.DriverVersion)"; "WINDOWS_GPU_PROCESSOR=$($_.VideoProcessor)" }' 2>/dev/null | tr -d '\r' || printf 'WINDOWS_GPU_QUERY=unavailable\n'
+    "$PS_BIN" -NoLogo -NoProfile -NonInteractive -Command '$cs=Get-CimInstance Win32_ComputerSystem; "WINDOWS_PHYSICAL_RAM_GIB=$([math]::Round($cs.TotalPhysicalMemory/1GB,2))"; $os=Get-CimInstance Win32_OperatingSystem; "WINDOWS_FREE_RAM_GIB=$([math]::Round($os.FreePhysicalMemory/1MB,2))"; Get-CimInstance Win32_VideoController | ForEach-Object { "WINDOWS_GPU_NAME=$($_.Name)"; "WINDOWS_GPU_DRIVER=$($_.DriverVersion)"; "WINDOWS_GPU_DRIVER_DATE=$($_.DriverDate)"; "WINDOWS_GPU_PROCESSOR=$($_.VideoProcessor)"; "WINDOWS_GPU_ADAPTER_RAM_BYTES=$($_.AdapterRAM)"; "WINDOWS_GPU_MODE=$($_.VideoModeDescription)" }' 2>/dev/null | tr -d '\r' || printf 'WINDOWS_GPU_QUERY=unavailable\n'
   fi
 else
   printf 'WINDOWS_GPU_QUERY=POWERSHELL_NOT_FOUND\n'
