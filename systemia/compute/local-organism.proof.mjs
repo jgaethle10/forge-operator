@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
-import {randomBytes} from 'node:crypto';
+import {randomBytes,createHash} from 'node:crypto';
 import {createResidentFabricCredentialProvider} from './fabric-resident-credentials.mjs';
 import { startLocalOrganism, resolveFabricLoopbackPort } from './local-organism.mjs';
 
@@ -293,6 +293,29 @@ try {
     physical_field_certification_claimed: false,
     named_cloud_required: false,
   }, null, 2));
+ } catch (error) {
+  // Report the Sentinel evidence before the isolated root is destroyed.
+  // Do not print private subjects, raw details, paths, URLs, or credential values.
+  const reportFile=path.join(root,'compute','services','systemia-core','workspace','portfolio-sentinel','latest.json');
+  try {
+    const report=JSON.parse(fs.readFileSync(reportFile,'utf8'));
+    const blocking=(Array.isArray(report.findings)?report.findings:[]).filter(row=>['critical','high'].includes(row.severity));
+    const safeCode=code=>/^[a-z0-9_-]{1,80}$/.test(String(code||''))?code:'redacted';
+    console.error('LOCAL_ORGANISM_SENTINEL_EVIDENCE',JSON.stringify({
+      report_present:true,
+      mode:['offline','live'].includes(report.mode)?report.mode:'unknown',
+      blocking_findings:report.summary?.blocking_findings??null,
+      findings:blocking.slice(0,50).map(row=>({
+        severity:row.severity,code:safeCode(row.code),
+        evidence_types:[...new Set((Array.isArray(row.evidence_refs)?row.evidence_refs:[]).map(ref=>String(ref).split(':')[0]).filter(type=>['repo','url','github','github-owner','env','artifact'].includes(type)))],
+        finding_key_hash: String(row.finding_key||'')?createHash('sha256').update(String(row.finding_key)).digest('hex').slice(0,16):null
+      })),
+      truncated:blocking.length>50
+    }));
+  } catch {
+    console.error('LOCAL_ORGANISM_SENTINEL_EVIDENCE',JSON.stringify({report_present:false}));
+  }
+  throw error;
 } finally {
   // Test-only deadline: fail fast if the proof completed but cleanup or a
   // lingering handle keeps the Node process alive. Production close untouched.
