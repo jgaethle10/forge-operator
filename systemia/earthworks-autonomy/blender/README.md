@@ -50,7 +50,7 @@ The launcher never writes to the active release, modifies the existing machinery
 
 ## What the first shot contains
 
-- A seeded, deterministic quarry heightfield with separate excavation and stockpile shape keys.
+- A seeded, deterministic quarry heightfield with separate excavation and stockpile shape keys, using the locally receipt-verified Poly Haven diffuse / normal / roughness maps when present.
 - Compacted haul-road ribbons and tire-wear cues.
 - The locally reviewed excavator and dump truck, placed from canonical World Engine transforms.
 - A service compound, maintenance shed, fuel tank, settling pond, safety cones, perimeter fence, quarry benches, rocks and sparse edge vegetation.
