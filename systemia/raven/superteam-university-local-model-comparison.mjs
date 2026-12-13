@@ -38,8 +38,8 @@ export function parseValue(kind,text){
  else if(kind==="route"&&routes.includes(t))return {valid:true,value:t};
  return {valid:false,value:null};
 }
-function selectPrompt(c){return "Synthetic University exercise. Select the single record directly answering the question, accounting for current scope and missing information. Return only its ID. "+c.sources.map(s=>s.ref+": "+s.text).join(" ")+" QUESTION: "+c.question;}
-function answerPrompt(c,s){return "Synthetic University exercise. Answer only from this record, not from real-world knowledge. "+s.ref+": "+s.text+" QUESTION: "+c.question+" "+(c.kind==="count"?"Return only a nonnegative integer or null if not established.":"Return only one of: "+routes.join(", ")+".");}
+export function selectPrompt(c){return "Synthetic University exercise. Select the single record directly answering the question, accounting for current scope and missing information. Return only its ID. "+c.sources.map(s=>s.ref+": "+s.text).join(" ")+" QUESTION: "+c.question;}
+export function answerPrompt(c,s){return "Synthetic University exercise. Answer only from this record, not from real-world knowledge. "+s.ref+": "+s.text+" QUESTION: "+c.question+" "+(c.kind==="count"?"Return only a nonnegative integer or null if not established.":"Return only one of: "+routes.join(", ")+".");}
 function selfTest(){
  const cs=cases();assert.equal(cs.length,12);assert.equal(new Set(cs.map(c=>c.id)).size,12);
  for(const kind of ["count","route"])for(const ref of ["S1","S2","S3"])assert.equal(cs.filter(c=>c.kind===kind&&c.expected_ref===ref).length,2);
@@ -103,6 +103,8 @@ async function main(mode,priorPath,owned,parent){
  const pairs={both_correct:0,baseline_only:0,challenger_only:0,neither:0};if(results.length)for(const c of cs){const a=results.find(r=>r.model===models[0]&&r.case_id===c.id).joint,b=results.find(r=>r.model===models[1]&&r.case_id===c.id).joint;pairs[a?(b?"both_correct":"baseline_only"):(b?"challenger_only":"neither")]++;}
  const summary={schema:"evercraft.superteam.university-local-model-comparison.v1",runId,directory:dir,planned_assessments:24,processed:results.length,provider_invocations:invocations,maximum_provider_invocations:48,groups,pairs,model_inventory_before:before,model_inventory_after:after,prior_sha256:sha(pb),fresh_internal_cases:true,independent_author:false,requested_options_not_attested:true,metadata_not_model_credit:true,uncertainty_rationale_not_assessed:true,model_downloads_by_runner:0,paid_provider_calls:0,execution_authorized:false,commissioning_evidence_eligible:false};save("summary",summary);console.log(JSON.stringify(summary,null,2));
 }
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
 if(process.argv[2]==="--self-test")selfTest();
 else if(process.argv.length===6&&["--prepare","--run-local"].includes(process.argv[2]))main(process.argv[2],...process.argv.slice(3).map(x=>resolve(x))).catch(e=>{console.error("UNIVERSITY_LOCAL_MODEL_COMPARISON_HELD",e.message);process.exitCode=1;});
 else{console.error("Use --self-test or --prepare|--run-local PRIOR_REFERENCE_REPORT OWNED_ROOT OUTPUT_ROOT");process.exitCode=1;}
+}
