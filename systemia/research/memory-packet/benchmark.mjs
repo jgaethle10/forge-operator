@@ -5,6 +5,7 @@ import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
 import { encode, reconstruct, LIMITS } from './authenticated-packet.mjs';
 import { encodeFullRecords, reconstructFullRecords } from './authenticated-full-record.mjs';
+import { encodeCompact, reconstructCompact } from './compact-index-packet.mjs';
 
 const hash = text => createHash('sha256').update(text).digest('hex');
 function readBounded(path) {
@@ -32,8 +33,21 @@ function synthetic(shared) {
     }).join('')
   }));
 }
-// Both formats carry an Ed25519-signed manifest and independently checked
-// manifest pin. Compare raw JSON and gzip of those equally authenticated artifacts.
+// Approximate the observed 100-record private cohort's structure without
+// copying its historical payloads: 713 refs, 205 unique chunks, 508 repeats.
+function historicalLike() {
+  const segments=[];
+  for(let i=0;i<200;i++) segments.push('Root mission: '+i.toString(16).padStart(24,'0')+' '+'L'.repeat(4280));
+  for(let i=0;i<5;i++) segments.push('Root mission: '+(200+i).toString(16).padStart(24,'0')+' '+'S'.repeat(72));
+  const refs=segments.slice(0,200);
+  for(let i=0;i<508;i++) refs.push(segments[200+(i%5)]);
+  const records=[];let offset=0;
+  for(let i=0;i<100;i++){const n=i<13?8:7;records.push({id:'archive-shape-'+i,payload:refs.slice(offset,offset+n).join('')});offset+=n;}
+  if(offset!==713) throw Error('synthetic_shape_invalid');
+  return records;
+}
+// All three formats use the same signed ordered manifest, external pin,
+// Ed25519 key type and per-record integrity checks.
 function bench(label, input) {
   if (!Array.isArray(input) || !input.length || input.length > LIMITS.records) throw Error('input_record_budget');
   const records = input.map(({id,payload})=>({id,payload}));
@@ -45,32 +59,36 @@ function bench(label, input) {
   const packet=encode(records,privateKey);
   const packetRaw=Buffer.from(JSON.stringify(packet));
   const t2=performance.now();
-  const fullRestored=reconstructFullRecords(fullRaw,publicKey,full.manifestPin);
+  const compact=encodeCompact(records,privateKey);
+  const compactRaw=Buffer.from(JSON.stringify(compact));
   const t3=performance.now();
-  const packetRestored=reconstruct(packetRaw,publicKey,packet.manifestPin);
+  const fullRestored=reconstructFullRecords(fullRaw,publicKey,full.manifestPin);
   const t4=performance.now();
+  const packetRestored=reconstruct(packetRaw,publicKey,packet.manifestPin);
+  const t5=performance.now();
+  const compactRestored=reconstructCompact(compactRaw,publicKey,compact.manifestPin);
+  const t6=performance.now();
   assert.deepEqual(fullRestored,records);
   assert.deepEqual(packetRestored,records);
-  const fullGzip=gzipSync(fullRaw),packetGzip=gzipSync(packetRaw);
+  assert.deepEqual(compactRestored,records);
+  const fullGzip=gzipSync(fullRaw),packetGzip=gzipSync(packetRaw),compactGzip=gzipSync(compactRaw);
   const pct=(a,b)=>Number(((a-b)/a*100).toFixed(3));
-  return {label,records:records.length,both_exact_roundtrip:true,
-    equally_authenticated:true,ephemeral_test_key:true,
-    full_record_bytes:fullRaw.length,deduplicated_packet_bytes:packetRaw.length,
-    raw_size_reduction_pct:pct(fullRaw.length,packetRaw.length),
-    full_record_gzip_bytes:fullGzip.length,deduplicated_packet_gzip_bytes:packetGzip.length,
-    gzip_size_reduction_pct:pct(fullGzip.length,packetGzip.length),
-    unique_chunks:Object.keys(packet.dict).length,
-    references:packet.packets.reduce((n,p)=>n+p.refs.length,0),
-    full_encode_ms:Number((t1-t0).toFixed(3)),
-    deduplicated_encode_ms:Number((t2-t1).toFixed(3)),
-    full_reconstruct_ms:Number((t3-t2).toFixed(3)),
-    deduplicated_reconstruct_ms:Number((t4-t3).toFixed(3)),
+  return {label,records:records.length,all_exact_roundtrip:true,equally_authenticated:true,ephemeral_test_key:true,
+    full_record_bytes:fullRaw.length,string_hash_packet_bytes:packetRaw.length,compact_index_packet_bytes:compactRaw.length,
+    string_hash_raw_savings_pct:pct(fullRaw.length,packetRaw.length),
+    compact_index_raw_savings_pct:pct(fullRaw.length,compactRaw.length),
+    full_record_gzip_bytes:fullGzip.length,string_hash_packet_gzip_bytes:packetGzip.length,compact_index_packet_gzip_bytes:compactGzip.length,
+    string_hash_gzip_savings_pct:pct(fullGzip.length,packetGzip.length),
+    compact_index_gzip_savings_pct:pct(fullGzip.length,compactGzip.length),
+    unique_chunks:compact.chunks.length,references:compact.packets.reduce((n,p)=>n+p.refs.length,0),
+    full_encode_ms:Number((t1-t0).toFixed(3)),string_hash_encode_ms:Number((t2-t1).toFixed(3)),compact_index_encode_ms:Number((t3-t2).toFixed(3)),
+    full_reconstruct_ms:Number((t4-t3).toFixed(3)),string_hash_reconstruct_ms:Number((t5-t4).toFixed(3)),compact_index_reconstruct_ms:Number((t6-t5).toFixed(3)),
     process_lifetime_max_rss_kib:process.resourceUsage().maxRSS};
 }
 try {
   const args=process.argv.slice(2);
   if (args.length===1 && args[0]==='--synthetic') {
-    console.log(JSON.stringify([bench('shared-segment-control',synthetic(true)),bench('unique-segment-control',synthetic(false))],null,2));
+    console.log(JSON.stringify([bench('shared-segment-control',synthetic(true)),bench('unique-segment-control',synthetic(false)),bench('historical-like-structure',historicalLike())],null,2));
   } else if (args.length===2 && args[0]==='--private-input') {
     console.log(JSON.stringify(bench('private-cohort',readBounded(args[1])),null,2));
   } else throw Error('usage');
