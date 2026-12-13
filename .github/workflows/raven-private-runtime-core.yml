@@ -60,6 +60,7 @@ jobs:
         run: node --test systemia/raven/resident-runner.test.mjs
       - name: Prove Sovereign AI lab configuration and isolated gateway
         run: |
+          bash -n systemia/sovereign-ai/lab-host-readiness.sh
           node --check systemia/sovereign-ai/real-model-probe.mjs
           set +e
           node systemia/sovereign-ai/real-model-probe.mjs
