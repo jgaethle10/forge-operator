@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Evercraft Worlds | Crimson Coast scene study</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#fff8f2;background:#211e2b}
+*{box-sizing:border-box}body{margin:0}button{font:inherit}
+.scene{min-height:100svh;position:relative;isolation:isolate;display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;background:linear-gradient(155deg,#d89988,#584852 45%,#49282c 70%,#1c2329)}
+.scene-art{position:absolute;inset:0;width:100%;height:100%;z-index:-2;pointer-events:none}
+.shade{position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(22,15,23,.88) 0%,rgba(25,18,24,.62) 27%,transparent 72%),linear-gradient(0deg,rgba(17,17,25,.9),transparent 30%);pointer-events:none}
+header,main,footer{width:min(1220px,100%);margin-inline:auto;padding:clamp(20px,4vw,60px)}
+header,footer{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.brand{letter-spacing:.16em;font-size:.72rem;font-weight:800}.brand span{color:#f2c5a7}.edition{font-size:.75rem;color:#eee1d7}
+main{max-width:1220px}main>div{max-width:520px}.eyebrow{font-size:.7rem;text-transform:uppercase;letter-spacing:.23em;color:#f7c3aa;font-weight:700}
+h1{font:normal clamp(4rem,9vw,8.2rem)/.86 Georgia,serif;letter-spacing:-.06em;margin:.25em 0}h1 i{color:#f2bd9e;font-weight:normal}
+p{font-size:clamp(1rem,2vw,1.25rem);line-height:1.65;color:#f3e6df;max-width:40ch}
+.controls{display:flex;gap:10px;flex-wrap:wrap}button{border:1px solid #e7c5b8;background:#251f28;color:#fff8f2;padding:12px 16px;border-radius:100px;cursor:pointer;min-height:44px}button:focus-visible{outline:3px solid #f6d4a0;outline-offset:4px}button[aria-pressed=true]{background:#f2c5a7;color:#201720}
+footer{font-size:.75rem;color:#f5e5dc}.note{max-width:45ch;line-height:1.55}
+.motion{animation-play-state:running}.surf{animation:surf 8s ease-in-out infinite alternate}.surf2{animation:surf 12s ease-in-out infinite alternate-reverse}.mist{animation:drift 26s ease-in-out infinite alternate}.rain{animation:rain 1.7s linear infinite}.falls{animation:fall 2s linear infinite}.glint{animation:glint 9s ease-in-out infinite alternate}
+@keyframes surf{from{transform:translate(-12px,-5px)}to{transform:translate(15px,10px)}}@keyframes drift{from{transform:translateX(-35px)}to{transform:translateX(70px)}}@keyframes rain{from{transform:translate(0,-30px)}to{transform:translate(-18px,45px)}}@keyframes fall{to{stroke-dashoffset:-80}}@keyframes glint{from{opacity:.26}to{opacity:.65}}
+[data-paused=true] .motion,[data-visible=false] .motion{animation-play-state:paused!important}
+[data-quality=still] .motion{animation:none!important}
+@media(prefers-reduced-motion:reduce){.motion{animation:none!important}}
+@media(max-width:650px){.shade{background:linear-gradient(90deg,rgba(20,16,23,.82),rgba(20,16,23,.32)),linear-gradient(0deg,rgba(15,15,24,.88),transparent 32%)}h1{font-size:clamp(3.6rem,16vw,6rem)}main{padding-block:40px}.edition{display:none}}
+</style>
+</head>
+<body>
+<section class="scene" id="scene" data-paused="false" data-visible="true" data-quality="motion">
+<svg class="scene-art" aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<linearGradient id="sky" x2="0" y2="1"><stop stop-color="#49475b"/><stop offset=".48" stop-color="#c78b83"/><stop offset=".83" stop-color="#ffd4a2"/><stop offset="1" stop-color="#ca9995"/></linearGradient>
+<linearGradient id="sea" x2=".1" y2="1"><stop stop-color="#5e7580"/><stop offset=".55" stop-color="#ad5d66"/><stop offset="1" stop-color="#662e43"/></linearGradient>
+<linearGradient id="rock" x2=".6" y2="1"><stop stop-color="#dd7056"/><stop offset=".35" stop-color="#ac403d"/><stop offset="1" stop-color="#4d1d2e"/></linearGradient>
+<linearGradient id="face" x2="0" y2="1"><stop stop-color="#bb4841"/><stop offset="1" stop-color="#361e29"/></linearGradient>
+<linearGradient id="waterfall" x2="0" y2="1"><stop stop-color="#ffb0a1"/><stop offset="1" stop-color="#db645f" stop-opacity=".2"/></linearGradient>
+<radialGradient id="sun"><stop stop-color="#ffdfaa" stop-opacity=".85"/><stop offset="1" stop-color="#ffd2a0" stop-opacity="0"/></radialGradient>
+<filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="3" seed="12"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="linear" slope=".16"/></feComponentTransfer><feBlend in="SourceGraphic" mode="multiply"/></filter>
+<filter id="blur"><feGaussianBlur stdDeviation="22"/></filter>
+<clipPath id="landclip"><path d="M0 380 220 337 370 396 480 371 625 454 720 434 793 521 890 572 1010 640 1040 900H0Z"/></clipPath>
+<clipPath id="fallclip"><path d="M655 510 Q686 520 714 510 L724 671 Q706 716 668 706 L650 665Z"/></clipPath>
+<pattern id="rainpattern" width="90" height="90" patternUnits="userSpaceOnUse"><path d="M20 0 2 39 M75 35 59 71" stroke="#f7dfd9" stroke-opacity=".18" stroke-width="1.2"/></pattern>
+</defs>
+<path fill="url(#sky)" d="M0 0H1440V900H0Z"/><ellipse cx="1110" cy="280" rx="360" ry="260" fill="url(#sun)" class="motion glint"/>
+<g class="motion mist" filter="url(#blur)" fill="#6a6272" opacity=".48"><path d="M-100 95Q200 5 410 105T800 120T1510 65V-45H-100Z"/><path d="M420 195Q730 103 990 184T1530 130L1530 205Q1000 290 420 195Z"/></g>
+<path d="M0 350 135 206 207 257 292 133 357 197 415 290 462 247 600 355 686 316 800 399 0 480Z" fill="#52434c"/>
+<path d="M0 370 150 279 248 333 327 213 422 321 488 295 630 385 785 415 0 475Z" fill="#8b5557" opacity=".85"/>
+<path d="M590 412Q920 365 1440 395V900H0V565Z" fill="url(#sea)"/>
+<g stroke-linecap="round" fill="none">
+<g class="motion surf" stroke="#f0c0b3" opacity=".6"><path d="M750 439Q1050 420 1480 447" stroke-width="3"/><path d="M810 482Q1100 453 1490 493" stroke-width="5"/><path d="M850 538Q1120 498 1490 553" stroke-width="7"/><path d="M850 601Q1180 534 1500 620" stroke-width="10"/></g>
+<g class="motion surf2"><path d="M950 670Q1150 576 1490 706" stroke="#e9958e" stroke-width="22" opacity=".6"/><path d="M950 671Q1150 581 1490 704" stroke="#ffdfcb" stroke-width="7" opacity=".85"/><path d="M1040 797Q1230 706 1490 824" stroke="#f5c3b1" stroke-width="10" opacity=".7"/></g>
+</g>
+<path d="M0 380 220 337 370 396 480 371 625 454 720 434 793 521 890 572 1010 640 1040 900H0Z" fill="url(#rock)"/>
+<g clip-path="url(#landclip)" opacity=".65" fill="none" stroke-linecap="round"><path d="M-60 450 250 391 380 444 480 420 660 490 730 477 805 553 960 625" stroke="#f29a72" stroke-width="16"/><path d="M-30 480 250 430 382 476 500 449 640 520 736 507 802 574" stroke="#632733" stroke-width="9"/><path d="M-30 530 260 457 390 515 550 480 680 558 780 551 998 700" stroke="#ed755d" stroke-width="12"/><path d="M0 630Q260 510 430 580T820 650L1000 800" stroke="#7d3034" stroke-width="26"/><path d="M0 770Q300 600 460 675T990 860" stroke="#be4d42" stroke-width="40"/></g>
+<path d="M400 542 500 492 640 512 650 665 670 706 726 688 730 530 790 541 850 630 1015 709 1040 900H365Z" fill="url(#face)"/>
+<path d="M400 542 500 492 640 512 650 665 670 706 726 688 730 530 790 541 850 630 1015 709" fill="none" stroke="#f28468" stroke-width="8" opacity=".85"/>
+<g clip-path="url(#fallclip)"><path d="M640 510H735V721H640Z" fill="url(#waterfall)"/><g class="motion falls" stroke="#ffd0b4" fill="none" stroke-dasharray="40 40" stroke-width="5" opacity=".8"><path d="M663 475Q660 601 685 750"/><path d="M678 490Q681 620 695 752"/><path d="M700 490Q712 620 703 752"/></g></g>
+<path d="M580 514Q648 485 693 515" stroke="#ffd2a8" stroke-width="6" fill="none" opacity=".85"/>
+<g filter="url(#blur)" class="motion mist" fill="#ffc4b2" opacity=".38"><ellipse cx="687" cy="715" rx="105" ry="34"/><ellipse cx="1110" cy="439" rx="240" ry="18"/></g>
+<rect x="-50" y="-100" width="1550" height="1100" fill="url(#rainpattern)" class="motion rain"/>
+</svg>
+<div class="shade" aria-hidden="true"></div>
+<header><div class="brand">✦ EVERCRAFT <span>WORLDS</span></div><span class="edition">ATMOSPHERE STUDY / 001</span></header>
+<main><div><div class="eyebrow">A place to begin</div><h1>Crimson<br><i>Coast.</i></h1><p>Rain finds its way through mineral-colored cliffs. The tide keeps moving. A quiet atmosphere for the work ahead.</p><div class="controls"><button id="motion" type="button" aria-pressed="false">Pause motion</button><button id="quality" type="button" aria-pressed="false">Still scene</button></div></div></main>
+<footer><span class="note">Original illustrated environment · synthetic scene study, not live weather or location footage.</span><span id="status" role="status">Animated atmosphere</span></footer>
+</section>
+<script type="module">
+const scene=document.getElementById('scene'), motion=document.getElementById('motion'), quality=document.getElementById('quality'), status=document.getElementById('status');
+const preference=window.matchMedia('(prefers-reduced-motion: reduce)');
+let paused=false,still=false;
+function render(){
+ scene.dataset.paused=String(paused);scene.dataset.quality=still?'still':'motion';
+ motion.setAttribute('aria-pressed',String(paused));motion.textContent=paused?'Resume motion':'Pause motion';
+ quality.setAttribute('aria-pressed',String(still));quality.textContent=still?'Enable animation':'Still scene';
+ motion.disabled=still||preference.matches;quality.disabled=preference.matches;
+ status.textContent=preference.matches?'Reduced motion preference respected':still?'Still atmosphere':paused?'Motion paused':'Animated atmosphere';
+}
+motion.addEventListener('click',()=>{paused=!paused;render()});
+quality.addEventListener('click',()=>{still=!still;render()});
+preference.addEventListener('change',render);
+function visibility(){scene.dataset.visible=String(!document.hidden)}
+document.addEventListener('visibilitychange',visibility);visibility();render();
+</script>
+</body></html>
