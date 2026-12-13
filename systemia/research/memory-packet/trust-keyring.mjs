@@ -79,6 +79,7 @@ export function resolveSigningKey(raw,rootPublicKey,{expectedRootFingerprint,exp
     if(!der.length||der.toString('base64')!==item.publicKeySpki)fail('key_encoding');
     const publicKey=createPublicKey({key:der,format:'der',type:'spki'});
     if(publicKey.asymmetricKeyType!=='ed25519')fail('signing_key_type');
+    if(!publicKey.export({format:'der',type:'spki'}).equals(der))fail('key_encoding');
     const fingerprint=publicKeyFingerprint(publicKey);
     if(seenPublicKeys.has(fingerprint))fail('duplicate_signing_key');
     seenPublicKeys.add(fingerprint);
