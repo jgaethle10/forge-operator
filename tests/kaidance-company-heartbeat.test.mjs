@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {planCompanyHeartbeat,validateCompanyLanes} from '../systemia/organism/kaidance-company-heartbeat.mjs';
+import {planCompanyHeartbeat,validateCompanyLanes,projectCompanyMissionReviewCounts} from '../systemia/organism/kaidance-company-heartbeat.mjs';
 import {runCompanyHeartbeat,sourceFingerprint,runResidentEventSources} from '../systemia/organism/kaidance-company-heartbeat-runner.mjs';
 import {runRegionalEventReview} from '../systemia/events/event-opportunity-regional-review-runner.mjs';
 const products=JSON.parse(fs.readFileSync('registry/public-products.json','utf8'));
@@ -364,5 +364,38 @@ test('company runner consumes a private commercial checkpoint only when explicit
    now:new Date(at.getTime()+65*60000)});
   assert.equal(stale.report.commercial_demand.state,'checkpoint_or_portfolio_held');
   assert.equal(stale.queue.candidates.some(x=>x.work_key.startsWith('commercial-demand:')),false);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
+
+import {SystemiaMissionPublisher} from '../systemia/organism/mission-publisher.mjs';
+test('company review accounting preserves held backlog and zero source delta through the actual publisher',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'company-review-envelope-'));
+ try{
+  const config=path.join(root,'sources.json'),ledger=path.join(root,'ledger.json');
+  const file=path.join(root,'snapshot.json');
+  fs.writeFileSync(config,JSON.stringify({schema:'evercraft.kaidance.mission-fabric-config.v1',sources:[{source_key:'company',path:'snapshot.json',required:true}]}));
+  const accepted=[];
+  const publisher=new SystemiaMissionPublisher({yard:{async pushMissionSnapshot(id,{snapshot}){accepted.push(snapshot);return {receipt_hash:'sha256:'+'a'.repeat(64)}}},deploymentId:'synthetic',configPath:config,allowedRoot:root,ledgerPath:ledger});
+  for(const raw of [{scanned:94,changed:0,admitted:0,held:11},{scanned:99,changed:0,admitted:0,held:3},{scanned:1,changed:0,admitted:0,held:3},{scanned:9,changed:5,admitted:0,held:3},{scanned:9,changed:0,admitted:0,held:0}]){
+   const snapshot={schema:'evercraft.kaidance.mission-snapshot.v1',snapshot_ref:JSON.stringify(raw),observed_at:now.toISOString(),evidence_refs:[]};
+   fs.writeFileSync(file,JSON.stringify({...snapshot,counts:raw}));
+   if(raw.held>raw.changed){
+    const rejected=await publisher.syncOnce(now);
+    assert.equal(rejected.sources[0].status,'hold_pushed');
+   }
+   const projection=projectCompanyMissionReviewCounts(raw);
+   assert.equal(projection.counts.held,raw.held);
+   assert.equal(projection.counts.admitted,0);
+   assert.equal(projection.count_accounting.source_changed,raw.changed);
+   assert.equal(projection.count_accounting.source_scanned,raw.scanned);
+   assert.equal(projection.count_accounting.engineering_progress_implied,false);
+   fs.writeFileSync(file,JSON.stringify({...snapshot,...projection}));
+   const published=await publisher.syncOnce(now);
+   assert.equal(published.sources[0].status,'pushed');
+   assert.deepEqual(accepted.at(-1).counts,projection.counts);
+   assert.deepEqual(accepted.at(-1).count_accounting,projection.count_accounting);
+   assert.equal(publisher.ledger.published.company.synthetic_hold_reason,undefined);
+  }
+  for(const raw of [{scanned:2,changed:0,admitted:1,held:0},{scanned:2,changed:-1,admitted:0,held:0},{scanned:2,changed:0,admitted:0,held:NaN}])assert.throws(()=>projectCompanyMissionReviewCounts(raw));
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
