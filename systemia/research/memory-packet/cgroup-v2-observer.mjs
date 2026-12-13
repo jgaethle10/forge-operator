@@ -54,12 +54,14 @@ export function readCgroupV2Metrics({
   if(cpuPeriod<=0||(cpuQuota!==null&&cpuQuota<=0))fail('cgroup_cpu_max_invalid');
   const cpuStat=parseKeyValues(read('cpu.stat'),'cgroup_cpu_stat_invalid');
   const memoryEvents=parseKeyValues(read('memory.events'),'cgroup_memory_events_invalid');
+  const pidsEvents=parseKeyValues(read('pids.events'),'cgroup_pids_events_invalid');
   for(const required of ['usage_usec','nr_periods','nr_throttled','throttled_usec']){
     if(!Object.hasOwn(cpuStat,required))fail('cgroup_cpu_stat_missing:'+required);
   }
   for(const required of ['low','high','max','oom','oom_kill']){
     if(!Object.hasOwn(memoryEvents,required))fail('cgroup_memory_events_missing:'+required);
   }
+  if(!Object.hasOwn(pidsEvents,'max'))fail('cgroup_pids_events_missing:max');
   const memoryMax=readLimit(directory,'memory.max');
   const memorySwapMax=readLimit(directory,'memory.swap.max');
   const pidsMax=readLimit(directory,'pids.max');
@@ -84,5 +86,6 @@ export function readCgroupV2Metrics({
     memory_events:memoryEvents,
     pids_max:pidsMax,
     pids_current:pidsCurrent,
+    pids_events:pidsEvents,
   };
 }
