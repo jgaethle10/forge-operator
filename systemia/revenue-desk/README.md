@@ -1,5 +1,7 @@
 # Systemia Revenue Desk: Gmail receipt reconciliation (P0)
 
+**Mandatory commercial handoff:** Before any new or resumed revenue task, read the [Founder recognition-first, solution-first operating standard](../proof-first-sales/README.md#founder-operating-standard-recognition-first-solution-first-2026-12-13) and the current authorized private Revenue Radar. Record the version read, actual outcomes, outstanding blockers and next action. Do not replace the solution-first inline visual standard with assessment-first or text-only outreach; do not treat a daily target as permission to contact anyone. Existing contact and payment gates remain binding. This documentation is not proof of runtime enforcement.
+
 **Status:** committed **read-only owned-source** integration with offline synthetic tests. Not a live Gmail synchronization, not an automatic sender, and not proof of 400 emails/day. This implements the first source-side slice of canonical GitHub issue #2251, with Systemia Interaction Ledger and Passport remaining the contact authority. No independent CRM or third-party runtime.
 
 ## Mission
