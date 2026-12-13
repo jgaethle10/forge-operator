@@ -6,6 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { startNodeSeed } from './node-seed.mjs';
+import { createResidentFabricCredentialProvider } from './fabric-resident-credentials.mjs';
 import { YardOperator } from '../yard/operator.mjs';
 import { RemoteAdmissionKeeper } from './remote-admission-keeper.mjs';
 import { prepareNativeBrowserRuntime } from '../evercraft-web/browser-worker/native-runtime.mjs';
@@ -111,6 +112,7 @@ export async function startLocalOrganism({
   companyHeartbeatEnabled = false,
   zeroSpendCapacity = true,
   fabricLoopbackPort = 0,
+  fabricEdgeCredentialsEnabled = false,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
   placementLabels = ['opportunistic', 'private', 'outbound-only', 'personal-compute', 'persistent-storage'],
@@ -122,6 +124,9 @@ export async function startLocalOrganism({
 
   const fabricPort = resolveFabricLoopbackPort(fabricLoopbackPort);
   const organismRoot = path.resolve(root);
+  const residentFabricCredentialProvider = createResidentFabricCredentialProvider({
+    root: organismRoot, port: fabricPort, enabled: fabricEdgeCredentialsEnabled,
+  });
   const computeRoot = path.join(organismRoot, 'compute');
   const controlRoot = path.join(computeRoot, 'control');
   const yardState = path.join(controlRoot, 'yard');
@@ -217,6 +222,7 @@ export async function startLocalOrganism({
     allocatorToken,
     placementLabels,
     zeroCost: zeroSpendCapacity === true,
+    residentFabricCredentialProvider,
     browserRuntimeFactory:
       nativeBrowser.ready === true &&
       typeof nativeBrowser.browserRuntimeFactory === 'function'
@@ -590,6 +596,7 @@ if (isCli) {
       process.env.EVERCRAFT_LOCAL_ZERO_SPEND ?? 'true'
     ).toLowerCase() !== 'false',
     fabricLoopbackPort: process.env.EVERCRAFT_FABRIC_MANAGED_LOOPBACK_PORT ?? '0',
+    fabricEdgeCredentialsEnabled: process.env.EVERCRAFT_FABRIC_MANAGED_EDGE_CREDENTIALS === 'true',
     nativeBrowserBootstrap: String(
       process.env.EVERCRAFT_NATIVE_BROWSER_BOOTSTRAP ?? 'true'
     ).toLowerCase() !== 'false',
