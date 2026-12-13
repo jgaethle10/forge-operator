@@ -662,8 +662,8 @@ const FINDMYPART_INQUIRY_STATES=new Map([
  ['findmypart-part-passport-v1','free']
 ]);
 function publicBuyerProjection(capability){
- const eligible=FINDMY_PART_INQUIRY_STATES.has(capability.public_id)&&
-  FINDMY_PART_INQUIRY_STATES.get(capability.public_id)===capability.commercial_state;
+ const eligible=FINDMYPART_INQUIRY_STATES.has(capability.public_id)&&
+  FINDMYPART_INQUIRY_STATES.get(capability.public_id)===capability.commercial_state;
  const inquiry=eligible?{
   url:'https://fabric.systemiacommandcenters.com/findmypart/#request',
   purpose:capability.public_id==='findmypart-part-passport-v1'
