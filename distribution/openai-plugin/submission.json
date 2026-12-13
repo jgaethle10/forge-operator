@@ -22,7 +22,7 @@
   "proposed_availability": [
     "US"
   ],
-  "release_notes": "Evercraft v1.0.6 refreshes the ChatGPT/Codex release binding to the verified Evercraft-owned Fabric MCP after stale connector lifecycle drift. Discovery remains read-only and consequential actions retain separate authorization.",
+  "release_notes": "Evercraft v1.0.7 is a policy-aligned in-place update to the existing listing. It retains the three read-only capability discovery tools and the owned Fabric MCP origin while removing digital-service commerce claims and paid offer, pricing, checkout, and payment-ready metadata from plugin-facing responses. No checkout, payment, publishing, deployment, or execution authority is added.",
   "starter_prompts": [
     "I have a problem and do not know which Evercraft capability fits. Find the smallest useful option.",
     "I have a video that's too large for this chat. What can handle it?",
@@ -33,13 +33,14 @@
     "Our developer disappeared and our existing app is breaking. We need an evidence-first diagnosis before rebuilding."
   ],
   "remaining_platform_prerequisites": [
-    "Capture provider public listing URL and confirm published v1.0.6 version in authenticated OpenAI Platform",
-    "Test search for exact Evercraft listing on a clean account without any personal Evercraft plugins",
-    "Install and use a read-only capability-routing example, record success/failure and permission boundaries",
-    "Track real installations, eligible qualified traffic, free usage, referrals and paid conversions separately without invented numbers"
+    "Independently read back the current public Evercraft listing version and listing identity in the authenticated OpenAI Platform account; prior public v1.0.6 is publisher-reported, while the last dated portal screenshot showed v1.0.2.",
+    "After the owned runtime policy projection is deployed through its separately authorized lane, scan the production MCP tools and capture a clean provider portal scan.",
+    "Upload the exact v1.0.7 ZIP as an update to the existing Evercraft listing, never create a second listing.",
+    "Complete any current owner-only attestations and review acknowledgements in the portal; do not share credentials or MFA codes.",
+    "After submission, record provider receipt, scan result, review status, and final publication version; separately test fresh-account install and read-only invocation."
   ],
   "public_directory_claim_allowed": false,
-  "package_version": "1.0.6",
+  "package_version": "1.0.7",
   "tool_annotation_justifications": {
     "match_evercraft_capability": {
       "readOnlyHint": "True because the tool only scores and returns pre-published Evercraft capability metadata; it creates no records, jobs, payments, messages, or external side effects.",
@@ -67,12 +68,14 @@
     "current_account_update_state": "publisher_reports_published_v1_0_6",
     "independent_fresh_account_discovery": "not_verified",
     "public_identifier": "not_confirmed",
-    "target_version": "1.0.6",
+    "target_version": "1.0.7",
     "release_action": "update_existing_listing_not_create_new",
     "publisher_reported_public_version": "1.0.6",
     "publisher_publication_report_date": "2026-11-11",
     "publisher_publication_receipt": "distribution/openai-plugin/public-release-report-2026-11-11.json",
-    "publication_evidence_state": "publisher_reported_not_independently_platform_verified"
+    "publication_evidence_state": "publisher_reported_not_independently_platform_verified",
+    "upgrade_submission_status": "not_submitted",
+    "upgrade_publication_status": "not_submitted"
   },
-  "public_directory_claim_scope": "independent_public_directory_discovery_not_yet_verified; founder portal reports Listed publicly for existing version 1.0.2"
+  "public_directory_claim_scope": "publisher reported public v1.0.6; independent public readback unverified; v1.0.7 is candidate only"
 }
