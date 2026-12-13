@@ -28,7 +28,7 @@ export function worldDefinition(recipe,assets){
   schema:'evercraft.world-engine.world.v1',id:'earthworks-cinematic-quarry-001',version:1,tickRateHz:1,gravity:{x:0,y:-9.81,z:0},
   entities:[
    {id:'SITE-TERRAIN',name:'Procedural quarry terrain',transform:{position:{x:0,y:0,z:0}},renderable:{geometryRef:'generated:earthworks-heightfield-v1',materialId:'soil'},tags:['terrain','cinematic']},
-   {id:'EX-01',name:'Excavator',transform:{position:{x:cut.x,y:cut.groundY,z:cut.z},rotationDeg:{x:0,y:0,z:0}},renderable:{geometryRef:'asset:excavator',materialId:'machinery'},assetRefs:[assets.excavator.sha256],properties:{machineKind:'excavator',state:'waiting-for-truck',assetRights:'review-required'}},
+   {id:'EX-01',name:'Excavator',transform:{position:{x:cut.x,y:cut.groundY,z:cut.z},rotationDeg:{x:0,y:cut.yawRad*180/Math.PI,z:0}},renderable:{geometryRef:'asset:excavator',materialId:'machinery'},assetRefs:[assets.excavator.sha256],properties:{machineKind:'excavator',state:'waiting-for-truck',assetRights:'review-required'}},
    {id:'HT-01',name:'Haul truck',transform:{position:{x:truckStart.x,y:truckY,z:truckStart.z},rotationDeg:{x:0,y:0,z:0}},renderable:{geometryRef:'asset:dump-truck',materialId:'machinery'},assetRefs:[assets.truck.sha256],properties:{machineKind:'haul_truck',state:'queue',payloadTons:0,excavatedTons:0,stockpileTons:0,assetRights:'review-required'}},
    {id:'camera-aerial',name:'Aerial establishing camera',transform:{position:{x:0,y:47,z:60}},camera:{projection:{type:'perspective',fovYDeg:52},near:.1,far:500,exposure:1.05}},
    {id:'camera-follow',name:'Truck follow camera',transform:{position:{x:truckStart.x+17,y:truckY+11,z:truckStart.z+19}},camera:{projection:{type:'perspective',fovYDeg:48},near:.1,far:500,exposure:1.05}},
@@ -87,7 +87,7 @@ async function main(){
  const manifest={
   schema:'evercraft.earthworks.blender-bridge-manifest.v1',createdAt:new Date().toISOString(),seed:opt.seed,
   worldDefinition:world,worldDefinitionDigest:definitionDigest,replayReceipt:replay,recipe,assets,timeline,
-  adapter:{name:'Evercraft Blender cinematic renderer',coordinateMap:'World Engine right-handed Y-up -> Blender Z-up: (x,y,z) -> (x,-z,y)',sourceOfSimulationTruth:'Evercraft World Engine snapshots',terrainRenderer:'deterministic heightfield plus World Engine material ledger',assetImport:'glTF 2.0 with EXT_meshopt_compression and KHR_texture_basisu'},
+  adapter:{name:'Evercraft Blender cinematic renderer',coordinateMap:'World Engine right-handed Y-up -> Blender Z-up: (x,y,z) -> (x,-z,y)',sourceOfSimulationTruth:'EarthWorks Fleet Controller material loop, canonicalized into Evercraft World Engine snapshots and visual frames',terrainRenderer:'deterministic heightfield plus World Engine material ledger',assetImport:'glTF 2.0 with EXT_meshopt_compression and KHR_texture_basisu'},
   authority:{assetRightsApproved:false,physicalSiteSurvey:false,hydraulicRigCalibrated:false,physicalVolumeCalibrated:false,actualFootage:false,customerDeliveryAuthorized:false,publicationAuthorized:false}
  };
  const core=JSON.stringify(manifest);manifest.manifestSha256=sha(Buffer.from(core));
