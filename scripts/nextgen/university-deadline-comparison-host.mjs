@@ -47,7 +47,8 @@ if(ipc==='--prepare'){
  privateDir(round);
  assert.ok(!fs.existsSync(store),'comparison already claimed; do not replay');
  assert.deepEqual(json(path.join(round,'commissioning.json')),expected);
- assert.deepEqual(json(path.join(round,'handoff.private.json')),fresh);
+ assert.deepEqual(json(path.join(round,'handoff.private.json')).workerRequest,fresh.workerRequest);
+ assert.deepEqual(json(path.join(round,'handoff.private.json')).prepared,fresh.prepared);
  console.log(JSON.stringify(expected,null,2));
  process.exit(0);
 }
@@ -59,7 +60,9 @@ const a=JSON.parse(allocationBytes);
 const c=json(path.join(round,'commissioning.json'));
 const handoff=json(path.join(round,'handoff.private.json'));
 assert.deepEqual(c,expected);
-assert.deepEqual(handoff,fresh);
+assert.deepEqual(handoff.workerRequest,fresh.workerRequest);
+assert.deepEqual(handoff.prepared,fresh.prepared);
+assert.equal(handoff.dispatchAuthorized,false);
 const b=localTrainingLeaseBinding({handoff,repoRoot:source});
 const w=b.canonical.workerRequest;
 assert.equal(w.roundId,'commissioning-deadline-comparison-001');
