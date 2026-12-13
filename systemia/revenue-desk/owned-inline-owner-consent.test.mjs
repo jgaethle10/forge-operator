@@ -23,3 +23,8 @@ test('resident grant exact scope accepted',async()=>assert.equal(await resident(
 test('resident scope broadened or omitted blocks canary',async()=>{await assert.rejects(resident({scope:readScope+' https://www.googleapis.com/auth/gmail.send'}),/scope_changed/);await assert.rejects(resident({scope:undefined}),/scope_unreported/)});
 test('resident refresh rotation blocks canary',()=>assert.rejects(resident({refresh_token:'rotated'}),/rotation/));
 test('temporary consent with combined readonly scope rejected',()=>assert.rejects(run({scope:scope+' '+readScope}),/grant_scope/));
+
+// Exercise the same source-integrity gate used by the actual CLI, not only helpers.
+import {verifySource} from './owned-draft-review-runner.mjs';
+import {fileURLToPath} from 'node:url';
+test('actual owner launcher source pin matches reviewed binding',()=>assert.doesNotThrow(()=>verifySource(fileURLToPath(new URL('.',import.meta.url)).replace(/\/$/,''))));
