@@ -76,6 +76,41 @@ def material(name, color, roughness=.9, metallic=0.0, texture=False):
     return m
 
 
+def apply_terrain_textures(mats,manifest,assets_root):
+    records=manifest.get("assets",{}).get("terrainMaps",[])
+    if not records:return 0
+    by_name={r["file"]:r for r in records}
+    def bind(material_name,prefix):
+        mat=mats[material_name];nodes=mat.node_tree.nodes;links=mat.node_tree.links;bsdf=nodes.get("Principled BSDF")
+        for suffix,socket,color_space in (("diff.jpg","Base Color","sRGB"),("rough.jpg","Roughness","Non-Color")):
+            record=by_name.get(prefix+"-"+suffix)
+            if not record:continue
+            path=Path(assets_root)/"terrain-materials"/record["file"]
+            if not path.is_file() or path.stat().st_size!=record["bytes"] or sha256(path)!=record["sha256"]:
+                raise RuntimeError("terrain texture integrity mismatch: "+record["file"])
+            image=bpy.data.images.load(str(path),check_existing=True);image.colorspace_settings.name=color_space;image.pack()
+            tex=nodes.new("ShaderNodeTexImage");tex.name="Verified "+record["file"];tex.image=image;tex.extension="REPEAT"
+            for link in list(links):
+                if link.to_socket==bsdf.inputs[socket]:links.remove(link)
+            links.new(tex.outputs["Color"],bsdf.inputs[socket])
+        record=by_name.get(prefix+"-nor_gl.jpg")
+        if record:
+            path=Path(assets_root)/"terrain-materials"/record["file"]
+            if not path.is_file() or path.stat().st_size!=record["bytes"] or sha256(path)!=record["sha256"]:
+                raise RuntimeError("terrain texture integrity mismatch: "+record["file"])
+            image=bpy.data.images.load(str(path),check_existing=True);image.colorspace_settings.name="Non-Color";image.pack()
+            tex=nodes.new("ShaderNodeTexImage");tex.name="Verified "+record["file"];tex.image=image;tex.extension="REPEAT"
+            normal=nodes.new("ShaderNodeNormalMap");links.new(tex.outputs["Color"],normal.inputs["Color"])
+            for link in list(links):
+                if link.to_socket==bsdf.inputs["Normal"]:links.remove(link)
+            links.new(normal.outputs["Normal"],bsdf.inputs["Normal"])
+    bind("soil","rock_ground")
+    bind("rock","rock_ground")
+    bind("gravel","rock_ground")
+    bind("road","muddy_tracks")
+    return len(records)
+
+
 def terrain_index(recipe, x, z):
     t = recipe["terrain"]
     fx = (x + t["width"]/2) / t["width"] * (t["nx"] - 1)
@@ -115,6 +150,11 @@ def make_terrain(recipe, mats):
             faces.append((a,d,c,b))
     mesh = bpy.data.meshes.new("QuarryTerrainMesh")
     mesh.from_pydata(verts, [], faces)
+    uv=mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            vi=mesh.loops[li].vertex_index;ix=vi%t["nx"];iz=vi//t["nx"]
+            uv.data[li].uv=(ix/(t["nx"]-1)*8,iz/(t["nz"]-1)*8)
     mesh.materials.append(mats["soil"])
     recalc_normals(mesh)
     obj = bpy.data.objects.new("SITE-TERRAIN | procedural heightfield", mesh)
@@ -151,7 +191,13 @@ def make_stockpile(recipe, mat):
             a=inner+s;b=inner+(s+1)%segments;c=outer+(s+1)%segments;d=outer+s
             faces.append((a,d,c,b))
     mesh=bpy.data.meshes.new("StockpileMesh")
-    mesh.from_pydata(verts,[],faces);mesh.materials.append(mat);recalc_normals(mesh)
+    mesh.from_pydata(verts,[],faces)
+    uv=mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            co=mesh.vertices[mesh.loops[li].vertex_index].co
+            uv.data[li].uv=(.5+(co.x-cx)/(2*radius),.5+(-co.y-cz)/(2*radius))
+    mesh.materials.append(mat);recalc_normals(mesh)
     obj=bpy.data.objects.new("STOCKPILE | deposited material",mesh);bpy.context.collection.objects.link(obj)
     obj.shape_key_add(name="Basis")
     deposit=obj.shape_key_add(name="Deposited material | visual only")
@@ -265,7 +311,13 @@ def make_road_strip(name,points,width,recipe,mat):
             verts.append((x,-z,terrain_index(recipe,x,z)+.10))
     for i in range(len(points)-1):
         a=i*2;b=a+1;c=a+3;d=a+2;faces.append((a,b,c,d))
-    mesh=bpy.data.meshes.new(name+" mesh");mesh.from_pydata(verts,[],faces);mesh.materials.append(mat);recalc_normals(mesh)
+    mesh=bpy.data.meshes.new(name+" mesh");mesh.from_pydata(verts,[],faces)
+    uv=mesh.uv_layers.new(name="UVMap")
+    for poly in mesh.polygons:
+        for li in poly.loop_indices:
+            vi=mesh.loops[li].vertex_index;point=vi//2;side=vi%2
+            uv.data[li].uv=(point/max(1,len(points)-1)*8,side)
+    mesh.materials.append(mat);recalc_normals(mesh)
     obj=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(obj);return obj
 
 
@@ -433,6 +485,7 @@ def main():
       "bark":material("Tree bark",(.16,.085,.045),.98,texture=True),
       "foliage":material("Forest foliage",(.075,.18,.075),.92,texture=True)
     }
+    terrain_texture_map_count=apply_terrain_textures(mats,manifest,assets_root)
     terrain,cut_key=make_terrain(recipe,mats)
     stockpile,stock_key=make_stockpile(recipe,mats["gravel"])
     build_terrain_details(recipe,mats);build_site_props(recipe,mats);build_vegetation(recipe,mats)
@@ -479,7 +532,7 @@ def main():
     for name in ("earthworks-private-review.blend","earthworks-hero.png","earthworks-hero-cpu-fallback.png","earthworks-preview.mp4","rig-inspection.json"):
         p=out/name
         if p.is_file():outputs[name]={"bytes":p.stat().st_size,"sha256":sha256(p)}
-    receipt={"schema":"evercraft.earthworks.blender-render-review.v1","blenderVersion":bpy.app.version_string,"renderEngine":render_engine,"renderError":render_error,"renderedStill":rendered_still,"renderedClip":rendered_clip,"frameCount":scene.frame_end,"fps":scene.render.fps,"sourceManifestSha256":hashlib.sha256(manifest_bytes).hexdigest(),"worldDefinitionDigest":manifest["worldDefinitionDigest"],"worldReplayDeterministic":manifest["replayReceipt"]["deterministic"],"assetRightsApproved":False,"hydraulicRigCalibrated":False,"physicalVolumeCalibrated":False,"actualFootage":False,"visualReviewPassed":False,"customerDeliveryAuthorized":False,"publicationAuthorized":False,"outputs":outputs}
+    receipt={"schema":"evercraft.earthworks.blender-render-review.v1","blenderVersion":bpy.app.version_string,"renderEngine":render_engine,"renderError":render_error,"renderedStill":rendered_still,"renderedClip":rendered_clip,"frameCount":scene.frame_end,"fps":scene.render.fps,"sourceManifestSha256":hashlib.sha256(manifest_bytes).hexdigest(),"worldDefinitionDigest":manifest["worldDefinitionDigest"],"worldReplayDeterministic":manifest["replayReceipt"]["deterministic"],"terrainTextureMapCount":terrain_texture_map_count,"assetRightsApproved":False,"hydraulicRigCalibrated":False,"physicalVolumeCalibrated":False,"actualFootage":False,"visualReviewPassed":False,"customerDeliveryAuthorized":False,"publicationAuthorized":False,"outputs":outputs}
     (out/"render-receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
     print(json.dumps(receipt,indent=2))
     if not rendered_still:raise RuntimeError("render did not produce a still; inspect render receipt and .blend")
