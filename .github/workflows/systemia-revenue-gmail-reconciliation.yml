@@ -37,3 +37,6 @@ jobs:
 
       - name: Offline self-only inline MIME canary proof
         run: python3 -m unittest discover -s systemia/revenue-desk -p test_inline_visual_canary.py
+
+      - name: Owned inline readback synthetic proof
+        run: node --test systemia/revenue-desk/owned-inline-readback.test.mjs
