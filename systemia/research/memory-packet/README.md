@@ -46,7 +46,7 @@ The earlier 300-record, 50.34% UTF-16 size-reduction and 1502-check result belon
 
 ## Boundaries
 
-300 records, 16 references per record, 32768 UTF-16 units and 131072 UTF-8 bytes per reconstructed record, 32 MiB raw JSON before parsing. UTF-8 cap is secondary to the UTF-16 cap; no claim of independent byte-limit saturation. These are logical limits, not Linux memory/CPU enforcement or streaming file admission. Tests reject missing/wrong references, altered chunks, altered record identity, signature substitution, wrong expected pin and replay of a different signed manifest. Ephemeral test keys are not a production trust store.
+300 records, 16 references per record, 32768 UTF-16 units and 131072 UTF-8 bytes per reconstructed record, 32 MiB raw JSON before parsing. UTF-8 cap is secondary to the UTF-16 cap; no claim of independent byte-limit saturation. These are logical limits, not Linux memory/CPU enforcement or streaming file admission. Tests reject missing/wrong references, altered chunks, altered record identity, signature substitution, wrong expected pin, mismatched embedded pin, duplicate JSON keys, noncanonical whitespace, unknown fields, unreferenced chunks and replay of a different signed manifest. The compact-index suite also performs deterministic one-byte corruption and truncation sweeps. Ephemeral test keys are not a production trust store.
 
 The existing Saban ambient-memory fabric provides encrypted object transport and storage; Lineage provides immutable objects. These codecs are application-layer research only, not replacements for either.
 
