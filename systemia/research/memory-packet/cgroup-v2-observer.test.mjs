@@ -21,6 +21,7 @@ function fixture(){
     'memory.events':'low 0\nhigh 0\nmax 0\noom 0\noom_kill 0',
     'pids.max':'16',
     'pids.current':'1',
+    'pids.events':'max 0',
   };
   for(const [name,value] of Object.entries(files))fs.writeFileSync(path.join(directory,name),value);
   return {root,relative,directory,cleanup:()=>fs.rmSync(root,{recursive:true,force:true})};
@@ -52,6 +53,7 @@ test('reads bounded CPU, memory, swap and task counters without exposing cgroup 
     assert.equal(metrics.memory_events.oom_kill,0);
     assert.equal(metrics.pids_max,16);
     assert.equal(metrics.pids_current,1);
+    assert.equal(metrics.pids_events.max,0);
     assert.equal(Object.hasOwn(metrics,'cgroup_path'),false);
     assert.match(metrics.cgroup_path_sha256,/^[a-f0-9]{64}$/);
   }finally{f.cleanup();}
