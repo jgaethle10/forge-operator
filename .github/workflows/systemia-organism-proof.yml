@@ -13,6 +13,8 @@ on:
       - "systemia/**"
     paths:
       - "systemia/organism/**"
+      - "systemia/revenue-desk/**"
+      - "tests/us-award-history.test.mjs"
       - ".github/workflows/systemia-organism-proof.yml"
   workflow_dispatch:
 
