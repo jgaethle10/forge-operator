@@ -62,7 +62,7 @@ export function buildWorksiteRecipe(seed=20261213){
  const load=routeToWorld(ROUTES.approach.at(-1)),queue=routeToWorld(ROUTES.return.at(-1)),dump=routeToWorld(ROUTES.haul.at(-1));
  const excavatorYaw=Math.atan2(load.x-cut.x,load.z-cut.z);
  return {
-  schema:'evercraft.earthworks.cinematic-worksite.v1',version:1,seed,site:{id:'yakima-quarry-demo-001',name:'EarthWorks Quarry Demonstrator',width:SITE.width,depth:SITE.depth,units:'visual_meters_unverified',surveyed:false},
+  schema:'evercraft.earthworks.cinematic-worksite.v1',version:1,seed,site:{id:'evercraft-quarry-demo-001',name:'EarthWorks Quarry Demonstrator',width:SITE.width,depth:SITE.depth,units:'visual_meters_unverified',surveyed:false},
   terrain,routes,roadWidth:8,roadShoulderWidth:2,
   workZones:{digFace:{center:cut,radius:13},loadPad:{center:load,radius:8},dumpPad:{center:dump,radius:9},stockpile:{center:stock,radius:8.5},staging:{center:queue,radius:11}},
   placements:{excavator:{x:cut.x,z:cut.z,groundY:terrainAt(cut.x,cut.z,seed),yawRad:excavatorYaw,targetHorizontalSpan:10,forwardAxis:'assumed_glTF_plusZ'},truck:{x:queue.x,z:queue.z,groundY:terrainAt(queue.x,queue.z,seed),yawRad:0,targetHorizontalSpan:12,forwardAxis:'assumed_glTF_plusZ'}},
