@@ -384,3 +384,31 @@ test("Gateway returns blocked status rather than completed text for clipped outp
     assert.equal(JSON.stringify(result).includes(token),false);
   } finally {if(runtime) await runtime.close();}
 });
+
+test("University role requests a fixed local structured format without grading keys; ordinary inference unchanged",async()=>{
+ const calls=[];const engine=createInferenceEngine({provider:"ollama",model:"proof",fetchImpl:async(url,init)=>{
+  calls.push(JSON.parse(init.body));return {ok:true,status:200,json:async()=>({model:"proof",response:"{}",done:true,done_reason:"stop"})};
+ }});
+ await assert.rejects(engine.infer({request_id:"denied",role:"university-training-candidate",input:"exercise"}),/university_training_local_only_required/);
+ assert.equal(calls.length,0);
+ const r=await engine.infer({request_id:"training",role:"university-training-candidate",input:"exercise",local_only:true});
+ assert.equal(r.structured_profile,"university-training-json-v1");assert.equal(r.receipt.structured_profile,r.structured_profile);assert.match(r.receipt.format_sha256,/^sha256:[a-f0-9]{64}$/);
+ assert.equal(calls[0].format.properties.actions_requested.maxItems,0);assert.doesNotMatch(JSON.stringify(calls[0].format),/expected_value|required_evidence_refs|gradingFixture/);
+ await engine.infer({request_id:"ordinary",role:"research",input:"exercise",local_only:true});
+ assert.equal(calls[1].format,undefined);assert.equal(calls[1].options,undefined);
+ const cloud=createInferenceEngine({provider:"openai",model:"proof",fetchImpl:async()=>{throw Error("unexpected network")}});
+ await assert.rejects(cloud.infer({request_id:"cloud",role:"university-training-candidate",input:"exercise"}),/university_training_local_only_required/);
+});
+test("University profile never accepts explicitly incomplete provider output",async()=>{
+ const engine=createInferenceEngine({provider:"ollama",model:"proof",fetchImpl:async()=>({ok:true,status:200,json:async()=>({model:"proof",response:"{}",done:true,done_reason:"length"})})});
+ await assert.rejects(engine.infer({request_id:"cut-training",role:"university-training-candidate",input:"exercise",local_only:true}),/raven_inference_provider_output_incomplete/);
+});
+
+test("explicit bounded University timeout is advertised without changing default",async()=>{
+ const token="training-deadline-fixture-012345678901234567890";
+ for(const value of [undefined,210000]){
+  const runtime=await startRavenInferenceGateway({port:0,controlToken:token,provider:"ollama",model:"proof",...(value===undefined?{}:{universityTrainingTimeoutMs:value})});
+  try{const h=await (await fetch(runtime.url+"/health")).json();assert.equal(h.university_training_timeout_ms,value??120000)}finally{await runtime.close()}
+ }
+ await assert.rejects(startRavenInferenceGateway({port:0,controlToken:token,provider:"ollama",model:"proof",universityTrainingTimeoutMs:210001}),/university_training_timeout_invalid/);
+});
