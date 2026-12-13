@@ -13,6 +13,7 @@ const SOURCE='https://api.usaspending.gov/';
 const REFRESH_MS=6*60*60*1000;
 const STALE_MS=24*60*60*1000;
 const MAX_BYTES=2500000;
+const MAX_STATE_BYTES=32000000;
 const PAGE_LIMIT=100;
 const MAX_AWARD_PAGES=3;
 const MAX_DETAIL_AWARDS=8;
@@ -56,7 +57,7 @@ function ensurePrivateDir(dir){
 function readPrivateJson(file){
  if(!fs.existsSync(file))return null;
  const st=fs.lstatSync(file);
- if(!st.isFile()||st.isSymbolicLink()||(st.mode&0o077)!==0||st.size>MAX_BYTES*4)
+ if(!st.isFile()||st.isSymbolicLink()||(st.mode&0o077)!==0||st.size>MAX_STATE_BYTES)
   fail('us_funding_private_state_invalid');
  return JSON.parse(fs.readFileSync(file,'utf8'));
 }
@@ -85,7 +86,7 @@ export function normalizeUsAwardRecord(raw,{observedAt}={}){
  const internalId=text(raw.generated_internal_id,240);
  const recipient=text(raw['Recipient Name'],220);
  const state=stateCode(raw['Place of Performance State Code']);
- if(!awardId||!recipient)return null;
+ if(!awardId||!recipient||!state)return null;
  return {
   work_key:'us-funding:'+createHash('sha256').update('usaspending-award:'+awardId).digest('hex').slice(0,24),
   source:'usaspending_v2_award_search',
@@ -416,7 +417,7 @@ export async function runUsFundingHistory({
   };
   const history=[...(previous?.record_history||[])];
   for(const row of awards){
-   const recordHash=HASH(row);
+   const recordHash=HASH({...row,observed_at:null});
    if(!history.some(x=>x.record_hash===recordHash))
     history.push({record_type:'award_snapshot',record_key:row.award_id,record_hash:recordHash,observed_at:at.toISOString(),record:row});
   }
