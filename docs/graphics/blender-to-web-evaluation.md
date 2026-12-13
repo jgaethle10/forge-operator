@@ -30,6 +30,34 @@ This should extend the existing graphics program, not create a separate renderer
 - **#2655** already carries geometry-aware cutaway/exploded-assembly work. A Blender model with stable named parts could eventually supply higher-quality geometry for that workflow.
 - The separate public Worlds `owned-glb.mjs` admission path is intentionally narrower: one static, untextured triangle mesh, bounded to 8 MiB, with SHA-256 and rights checks. It is not a general Blender/glTF importer. Do not silently broaden or bypass that contract.
 
+## 2A. Node002 first preflight receipt (2026-12-13)
+
+The founder ran the first read-only probe on the actual NextGen host:
+
+| Signal | Observed result |
+|---|---|
+| Environment | Ubuntu 26.04.1 under WSL2, kernel 6.18.58.1 |
+| Memory | 7.6 GiB total; 6.3 GiB available at probe time |
+| Home filesystem | About 1.0 TiB total; about 903 GiB available |
+| Blender | Not installed / not on PATH |
+| Active Python | 3.14.4 in the EPSCI virtual environment |
+| Pillow | Not available in that active virtual environment |
+| Node | 22.22.1 |
+| FFmpeg | Available |
+| Linux browser executable | Not found in the WSL PATH |
+| OpenGL/Vulkan/PCI/NVIDIA inspection tools | Not installed / unavailable |
+| DRM | `/dev/dri/renderD128` exists |
+| GPU identity / acceleration | **Not established by this first probe** |
+
+Interpretation:
+- The host has ample free disk and reported memory headroom for a controlled first test, but this does not establish a safe scene budget or render speed.
+- `renderD128` confirms a DRM render node is exposed; by itself it does not identify the adapter or prove hardware acceleration.
+- Missing `lspci`, `glxinfo`, `vulkaninfo`, and `nvidia-smi` mean GPU inspection was unavailable, not that the machine has no GPU.
+- Pillow absence applies only to the active EPSCI virtual environment. It says nothing about the system Python or Blender's bundled Python.
+- The first probe did not identify the Windows host GPU or WSLg driver bridge. The preflight script has therefore been extended to inspect WSL graphics libraries, DRM sysfs metadata, and (when interop is available) the Windows display adapter using a read-only PowerShell query.
+
+No software was installed and no service, project, or production state was changed.
+
 ## 3. Proposed Evercraft pipeline
 
 Keep the current World Engine/Fallen/Clip chain and use Blender as an **offline asset-authoring and rendering stage**, not a new production runtime:
@@ -57,7 +85,16 @@ For the first original EarthWorks equipment asset:
 
 ## 5. Immediate next action
 
-Run the read-only preflight on **NextGen/Node002**. Use its actual hardware result to choose the first asset tier and whether local Blender rendering is viable. Until that receipt exists, do not install Blender, download models, rent a GPU, or claim a target frame rate.
+Run the **updated** read-only preflight on **NextGen/Node002** from the existing checkout:
+
+```bash
+git fetch origin feat/graphics-blender-to-web-preflight-20261213
+git show FETCH_HEAD:scripts/graphics/blender-node002-preflight.sh | bash
+```
+
+Use the WSLg bridge, DRM sysfs and Windows host-adapter results to establish whether the exposed render node maps to hardware-accelerated graphics. If that remains unavailable, inspect the Windows GPU and driver directly before choosing the rendering host. Then run a tiny measured viewport/render test and record actual device, render time, memory use and output quality.
+
+Until those receipts exist, do not install Blender, download models, rent a GPU, or claim a target frame rate. Prefer the existing Windows host for Blender authoring if WSL graphics support proves incomplete; keep the existing NextGen/Three.js review path unchanged until an actual browser decode/render passes.
 
 ## Sources
 
