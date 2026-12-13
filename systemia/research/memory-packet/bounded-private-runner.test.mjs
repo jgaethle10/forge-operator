@@ -24,6 +24,7 @@ function metrics(){
     memory_events:{low:0,high:0,max:0,oom:0,oom_kill:0},
     pids_max:16,
     pids_current:1,
+    pids_events:{max:0},
   };
 }
 
@@ -44,6 +45,11 @@ test('detects memory cap and OOM events even if the process returns',()=>{
   const result=resourceOutcome({...metrics(),memory_events:{low:0,high:0,max:1,oom:1,oom_kill:1}},enforcement);
   assert.equal(result.ok,false);
   assert.deepEqual(result.reasons,['memory_max_event','memory_oom_event','memory_oom_kill_event']);
+});
+test('detects PID cap events even when the process exits normally',()=>{
+  const result=resourceOutcome({...metrics(),pids_events:{max:1}},enforcement);
+  assert.equal(result.ok,false);
+  assert.deepEqual(result.reasons,['task_limit_event']);
 });
 test('accepts only an exact-roundtrip benchmark summary',()=>{
   const summary={all_exact_roundtrip:true,equally_authenticated:true,records:100};
