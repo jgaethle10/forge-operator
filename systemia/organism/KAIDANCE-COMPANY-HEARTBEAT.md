@@ -26,6 +26,27 @@ The bridge deliberately reports `code_changes:0`, `autonomous_development_worker
 - Unit tests:
   `node --test tests/kaidance-company-heartbeat.test.mjs`
 
+
+## Government funding evidence sub-lane (source implementation only)
+
+The optional `systemia/revenue-desk/us-award-history.mjs` adapter is invoked from this same company-heartbeat runner only when the owner-private resident environment explicitly sets `SYSTEMIA_KAIDANCE_US_FUNDING_HISTORY_ENABLED=true`. It does not add a scheduler or a second CRM. GitHub Actions/CI remains inert for this source poll.
+
+The adapter uses the public USAspending v2 API for award types A-D and 02-05 with place of performance in WA, OR, ID, MT and AK. It reads bounded award-search pages, then retrieves transaction history and reported subawards for at most eight selected prime awards. Source refresh is six hours; the five-minute heartbeat only revalidates the most recent private receipt between source refreshes.
+
+Amount semantics remain separate:
+- `Award Amount` is stored as the source-reported award amount, not an inferred ceiling or available budget.
+- `Total Outlays` remains source-reported outlays.
+- `cumulative_transaction_obligation_usd` is summed only when the selected award's transaction history is fully returned and every federal-action-obligation value is classified.
+- `reported_subaward_amount_usd` reflects reported subaward records only; it is not available subcontract budget.
+- No source row proves delivered aid, an active buyer need, a named purchasing decision-maker, an available subcontract, or Evercraft revenue.
+
+Private output is written to the sibling `kaidance-us-funding-history` directory with restricted file permissions and append-only content-hash history. A source error clears active review candidates. All resulting Kaidance queue items are review-only with outreach, bids, applications, payments and production mutation disabled.
+
+**Live activation is not established by this source merge.** The resident environment flag, private durable output path, authorized owned-resident run, two independent heartbeat receipts and mission-publisher readback must be verified before calling this source lane active. No service configuration, restart, deployment or resident environment variable was changed by the source PR.
+
+Source proof:
+`node --test tests/us-award-history.test.mjs`
+
 ## Next engineering phase: real continuous development
 A company-wide loop should not indiscriminately execute all projects every 300 seconds. Each cycle should reconcile one canonical goal ledger and dispatch a bounded number of **fresh, dependency-ready** work leases. Implement with existing Systemia durable goal dispatcher and Saban capacity/admission, not a new privileged agent platform.
 

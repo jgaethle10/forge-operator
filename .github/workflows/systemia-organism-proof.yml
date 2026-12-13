@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "systemia/organism/**"
+      - "systemia/revenue-desk/**"
+      - "tests/us-award-history.test.mjs"
       - ".github/workflows/systemia-organism-proof.yml"
   push:
     branches:
@@ -11,6 +13,8 @@ on:
       - "systemia/**"
     paths:
       - "systemia/organism/**"
+      - "systemia/revenue-desk/**"
+      - "tests/us-award-history.test.mjs"
       - ".github/workflows/systemia-organism-proof.yml"
   workflow_dispatch:
 
@@ -60,3 +64,5 @@ jobs:
         run: node --test systemia/organism/goal-continuation-inventory.test.mjs
       - name: Preserve original control-plane admission bytes without execution authority
         run: node --test systemia/control-plane/admission-custody.test.mjs
+      - name: Prove USAspending source admission and private amount classification
+        run: node --test tests/us-award-history.test.mjs

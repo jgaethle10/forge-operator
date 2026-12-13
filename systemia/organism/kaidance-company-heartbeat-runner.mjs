@@ -13,6 +13,7 @@ import {classifyNext} from '../evermaps/cemetery/source-classification.mjs';
 import {writeKaidanceNextAction} from './kaidance-next-action.mjs';
 import {runRevenuePulse} from '../proof-first-sales/kaidance-revenue-pulse.mjs';
 import {runGlobalOpportunityScout} from './kaidance-global-opportunity-scout.mjs';
+import {classifyUsFundingReceipt,runUsFundingHistory} from '../revenue-desk/us-award-history.mjs';
 import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mjs';
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
 import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
@@ -418,7 +419,7 @@ export function runCompanyHeartbeat({
  root=sourceRoot,outDir=path.join(sourceRoot,'artifacts/kaidance-company-heartbeat'),
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
- spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,
+ spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,usFundingReceipt=null,networkDevelopmentReceipt=null,
  worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,rdAuthorityRoot='',
  revenuePulseEnabled=false,buyerDiscoveryDirectory=''
 }={}){
@@ -473,6 +474,7 @@ export function runCompanyHeartbeat({
   worldsFingerprint:fingerprint,proof,workflowManifestCount:countWorkflowManifests(repo)});
  const aiw=classifyAiWReceipt(aiwReceipt,now);
  const global=classifyGlobalOpportunityReceipt(globalOpportunityReceipt,now);
+ const usFunding=classifyUsFundingReceipt(usFundingReceipt,now);
  const network=classifyNetworkDevelopmentReceipt(networkDevelopmentReceipt,now);
  const radio=classifyWorldRadioDevelopmentReceipt(worldRadioDevelopmentReceipt,now);
  const learningSummary=learning?.report?{
@@ -526,7 +528,7 @@ export function runCompanyHeartbeat({
   research_continuity:researchContinuity,gems_research:gemsResearch,
   hackathon_opportunities:{...hackathons,candidates:undefined},
   findmypart_p0:findmypart,earth_pulse:earthPulse,
-  global_opportunities:global,network_development:network,world_radio_development:radio,
+  global_opportunities:global,us_funding:usFunding,network_development:network,world_radio_development:radio,
   learning_community:learningSummary,aircore_development:aircoreSummary};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
   execution_authorized:false,
@@ -574,6 +576,19 @@ export function runCompanyHeartbeat({
     authority:'systemia_operator_review_required',execution_authorized:false,
     outreach_authorized:false,application_authorized:false,payment_verified:false
    })),
+   ...usFunding.review_candidates.slice(0,20).map(row=>({
+    work_key:row.work_key,lane_key:'government-funding',priority:2,
+    action:'verify_award_recipient_prime_current_need_and_purchasing_route',
+    evidence_ref:row.source_url,award_id:row.award_id,recipient_name:row.recipient_name,
+    source_region:row.place_of_performance_state,
+    award_amount_usd:row.award_amount_usd,total_outlays_usd:row.total_outlays_usd,
+    cumulative_transaction_obligation_usd:row.cumulative_transaction_obligation_usd,
+    obligation_coverage:row.obligation_coverage,
+    reported_subaward_amount_usd:row.reported_subaward_amount_usd,
+    available_subcontract_budget_usd:null,
+    authority:'systemia_operator_review_required',execution_authorized:false,
+    outreach_authorized:false,application_authorized:false,payment_verified:false
+   })),
    ...(learning?.queue?.candidates||[]).map(row=>({
     ...row,execution_authorized:false,release_authorized:false,
     authority:'systemia_goal_review_required'
@@ -592,9 +607,9 @@ export function runCompanyHeartbeat({
   no_remote_work_dispatched:true,no_code_changes_made:true};
  const snapshot={...planned.snapshot,
   counts:{...planned.snapshot.counts,
-   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+(network.status==='verified_receipt'?1:0)+(radio.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0)+(hackathons.source_status==='owner_welcome_emails_and_official_rules_only'?1:0),
-   changed:planned.snapshot.counts.changed+(global.newly_seen||0)+(network.newly_seen||0)+(radio.newly_seen||0)+(aircore?.report?.newly_seen||0),
-   held:planned.snapshot.counts.held+aiw.review_candidates.length+global.review_candidates.length+network.review_candidates.length+radio.review_candidates.length+(learning?.report?.counts?.failed||0)+
+   scanned:planned.snapshot.counts.scanned+1+aiw.sources_observed+global.sources_observed+usFunding.sources_observed+(network.status==='verified_receipt'?1:0)+(radio.status==='verified_receipt'?1:0)+(learning?.report?.counts?.tracked||0)+(aircore?.report?1:0)+(gemsResearch.source_registry_verified?1:0)+(hackathons.source_status==='owner_welcome_emails_and_official_rules_only'?1:0),
+   changed:planned.snapshot.counts.changed+(global.newly_seen||0)+(usFunding.newly_seen||0)+(network.newly_seen||0)+(radio.newly_seen||0)+(aircore?.report?.newly_seen||0),
+   held:planned.snapshot.counts.held+aiw.review_candidates.length+global.review_candidates.length+usFunding.review_candidates.length+network.review_candidates.length+radio.review_candidates.length+(learning?.report?.counts?.failed||0)+
     (aircore?.held||['source_proof_failed','missing_source_hold'].includes(aircore?.report?.source_status)?1:0)},
   evidence_refs:[
     ...planned.snapshot.evidence_refs,
@@ -609,6 +624,8 @@ export function runCompanyHeartbeat({
       'source:systemia/infrastructure-watch/source-registry.v1.json',sha(JSON.stringify(aiw))]:[]),
     ...(global.status==='verified_source_receipt'?[
       'source:registry/kaidance-global-opportunity-sources.v1.json',global.receipt_hash]:[]),
+    ...(usFunding.status==='verified_source_receipt'?[
+      'source:usa-spending:awards-transactions-subawards',usFunding.receipt_hash]:[]),
     ...(network.status==='verified_receipt'?[
       'source:registry/kaidance-network-development.v1.json',network.decision_ref]:[]),
     ...(radio.status==='verified_receipt'?[
@@ -642,6 +659,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const networkDevelopmentReceipt=readAiWReceipt(opt('--network-development-receipt')||process.env.SYSTEMIA_NETWORK_DEVELOPMENT_RECEIPT_FILE||'');
   const worldRadioDevelopmentReceipt=readAiWReceipt(opt('--world-radio-development-receipt')||process.env.SYSTEMIA_WORLD_RADIO_DEVELOPMENT_RECEIPT_FILE||'');
   let globalOpportunityReceipt=null;
+  let usFundingReceipt=null;
   try{
    const globalOut=path.join(path.dirname(path.resolve(outDir)),'kaidance-global-opportunities');
    const globalPulse=await runGlobalOpportunityScout({outDir:globalOut});
@@ -651,6 +669,15 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    // opportunity enters the Systemia review queue on failed validation.
    console.error(JSON.stringify({schema:'evercraft.kaidance.global-opportunity-hold.v1',
     status:'held',reason:String(e?.message||e).slice(0,120)}));
+  }
+  if(process.env.SYSTEMIA_KAIDANCE_US_FUNDING_HISTORY_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true'){
+   try{
+    const fundingOut=path.join(path.dirname(path.resolve(outDir)),'kaidance-us-funding-history');
+    const fundingPulse=await runUsFundingHistory({outDir:fundingOut});
+    usFundingReceipt=fundingPulse.report;
+   }catch{
+    console.error(JSON.stringify({schema:'evercraft.kaidance.us-funding-hold.v1',status:'held'}));
+   }
   }
   const eventSourcePulse=await runResidentEventSources({
    outDir,enabled:process.argv.includes('--events-resident'),
@@ -662,7 +689,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const result=runCompanyHeartbeat({outDir,proveWorlds:process.argv.includes('--prove-worlds'),
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
-    aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
+    aiwReceipt,globalOpportunityReceipt,usFundingReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
     rdAuthorityRoot:process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT||'',
     revenuePulseEnabled:process.env.SYSTEMIA_KAIDANCE_REVENUE_PULSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
