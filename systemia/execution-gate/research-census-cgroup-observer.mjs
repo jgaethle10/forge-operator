@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import {spawnSync} from 'node:child_process';
+import {createHash} from 'node:crypto';
 import {CENSUS} from './research-census-admission.mjs';
 const unitPattern=/^evercraft-census-probe-[a-f0-9]{32}\.service$/;
 const hex32=/^[a-f0-9]{32}$/;
@@ -17,7 +18,7 @@ function bounded(read,file,max=128){
  const s=read(file);requireTrue(typeof s==='string'&&Buffer.byteLength(s)<=max);return s.trim();
 }
 function manager(unit){
- const p=spawnSync('/usr/bin/systemctl',['--user','show',unit,'-p','Id','-p','LoadState','-p','ActiveState','-p','MainPID','-p','ControlGroup','-p','InvocationID'],{
+ const p=spawnSync('/usr/bin/systemctl',['--user','show',unit,'-p','Id','-p','LoadState','-p','ActiveState','-p','MainPID','-p','ControlGroup','-p','InvocationID','-p','KillMode','-p','Delegate','-p','NoNewPrivileges'],{
   encoding:'utf8',timeout:5000,maxBuffer:8192,stdio:['ignore','pipe','pipe']});
  requireTrue(!p.error&&p.status===0);
  return Object.fromEntries(p.stdout.trim().split('\n').map(l=>{const i=l.indexOf('=');requireTrue(i>0);return [l.slice(0,i),l.slice(i+1)];}));
@@ -62,4 +63,82 @@ export function observeCensusProbeCgroup({unit,read=p=>fs.readFileSync(p,'utf8')
   return {status:'probe_cgroup_observed',unit,invocation_id:invocation,independent_memory_cpu_tasks_readback:true,
    execution_authorized:false,allocation_reserved:false,network_isolation_verified:false,descendant_cleanup_verified:false};
  }catch{return {status:'held',reason:'probe_cgroup_unverified',execution_authorized:false,allocation_reserved:false}}
+}
+
+// Attempt-specific independent observation; no commands other than systemctl
+// show, no new resource manager. The private supervisor must retain this
+// observation and stop the exact invocation before requesting cleanup proof.
+const digest=x=>'sha256:'+createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const bootPattern=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
+const allocationIdPattern=/^private_census_[a-f0-9]{32}$/;
+const allocationUnit=id=>'evercraft-census-attempt-'+id.slice('private_census_'.length)+'.service';
+const boot=read=>{const id=bounded(read,'/proc/sys/kernel/random/boot_id');requireTrue(bootPattern.test(id));return id;};
+const statIdentity=(stat,p)=>{
+ const s=stat(p);requireTrue(s.isDirectory()&&!s.isSymbolicLink()&&typeof s.dev==='bigint'&&typeof s.ino==='bigint'&&s.ino>0n);
+ return {dev:s.dev.toString(),ino:s.ino.toString()};
+};
+const kernelStat=p=>fs.lstatSync(p,{bigint:true});
+const fileRead=p=>fs.readFileSync(p,'utf8');
+const stable=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const policy=s=>s.KillMode==='control-group'&&s.Delegate==='no'&&s.NoNewPrivileges==='yes';
+function population(read,leaf){
+ const rows=bounded(read,leaf+'/cgroup.events',4096).split('\n').filter(x=>x.startsWith('populated '));
+ requireTrue(rows.length===1&&/^populated [01]$/.test(rows[0]));return rows[0]==='populated 1';
+}
+export function observeCensusAllocationCgroup({computeLeaseId,read=fileRead,show=manager,stat=kernelStat}={}){
+ try{
+  requireTrue(process.platform==='linux'&&allocationIdPattern.test(computeLeaseId||''));
+  const unit=allocationUnit(computeLeaseId);
+  const readActive=()=>{
+   const raw=show(unit),s=state(raw,unit),leaf='/sys/fs/cgroup'+s.group;
+   requireTrue(policy(raw)&&s.pid!==process.pid);
+   const started=processStart(read,s.pid);
+   requireTrue(bounded(read,'/proc/'+s.pid+'/cgroup',4096)==='0::'+s.group);
+   const memory=positive(bounded(read,leaf+'/memory.max')),tasks=positive(bounded(read,leaf+'/pids.max'));
+   const cpu=bounded(read,leaf+'/cpu.max').split(/\s+/);
+   requireTrue(cpu.length===2);
+   const quota=positive(cpu[0]),period=positive(cpu[1]);
+   requireTrue(memory===CENSUS.budget.max_memory_bytes&&tasks===CENSUS.budget.max_tasks&&
+    BigInt(quota)*1000n===BigInt(period)*BigInt(CENSUS.budget.cpu_quota_millicores)&&population(read,leaf));
+   return {unit,compute_lease_id:computeLeaseId,boot_id:boot(read),invocation_id:s.invocation,
+    control_group:s.group,pid:s.pid,process_start:started,cgroup_identity:statIdentity(stat,leaf),
+    limits:{memory,tasks,quota,period}};
+  };
+  const first=readActive();requireTrue(stable(first,readActive()));
+  const observation={schema:'evercraft.compute.census-cgroup-observation.v1',...first};
+  return {status:'allocation_cgroup_observed',observation,observation_ref:digest(observation),
+   resource_limits_observed:true,capacity_reserved:false,execution_authorized:false};
+ }catch{return {status:'held',reason:'allocation_cgroup_unverified',capacity_reserved:false,execution_authorized:false};}
+}
+export function observeCensusAllocationCleanup({prior,read=fileRead,show=manager,stat=kernelStat}={}){
+ try{
+  const o=prior?.observation;
+  requireTrue(process.platform==='linux'&&prior?.status==='allocation_cgroup_observed'&&
+   o?.schema==='evercraft.compute.census-cgroup-observation.v1'&&prior.observation_ref===digest(o)&&
+   allocationIdPattern.test(o.compute_lease_id)&&o.unit===allocationUnit(o.compute_lease_id)&&
+   hex32.test(o.invocation_id)&&bootPattern.test(o.boot_id)&&typeof o.control_group==='string'&&o.control_group.startsWith('/'));
+  const parts=o.control_group.slice(1).split('/');
+  requireTrue(parts.at(-1)===o.unit&&parts.every(v=>segment.test(v)&&v!=='.'&&v!=='..'));
+  const leaf='/sys/fs/cgroup'+o.control_group;
+  const readStopped=()=>{
+   requireTrue(boot(read)===o.boot_id);
+   const s=show(o.unit);
+   requireTrue(s?.Id===o.unit&&['loaded','not-found'].includes(s.LoadState)&&s.ActiveState==='inactive'&&s.MainPID==='0'&&
+    ['',o.invocation_id,'0'.repeat(32)].includes(s.InvocationID)&&['',o.control_group].includes(s.ControlGroup));
+   let identity;
+   try{identity=statIdentity(stat,leaf);}catch(e){if(e?.code!=='ENOENT')throw e;}
+   if(identity){
+    requireTrue(stable(identity,o.cgroup_identity)&&!population(read,leaf));
+   }
+   // Missing files alone are not enough: require stable manager state,
+   // the same boot and the exact originally observed leaf.
+   return {load:s.LoadState,invocation:s.InvocationID,group:s.ControlGroup,leaf_state:identity?'empty':'absent'};
+  };
+  const result=readStopped();requireTrue(stable(result,readStopped()));
+  const observation={schema:'evercraft.compute.census-cgroup-cleanup-observation.v1',
+   compute_lease_id:o.compute_lease_id,allocation_observation_ref:prior.observation_ref,boot_id:o.boot_id,
+   invocation_id:o.invocation_id,leaf_state:result.leaf_state};
+  return {status:'allocation_cgroup_empty_observed',observation,observation_ref:digest(observation),
+   cgroup_subtree_empty:true,descendant_escape_excluded:false,capacity_released:false};
+ }catch{return {status:'held',reason:'allocation_cleanup_unverified',cgroup_subtree_empty:false,capacity_released:false};}
 }
