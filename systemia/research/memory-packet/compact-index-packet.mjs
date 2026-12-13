@@ -1,4 +1,4 @@
-import { createHash, sign, verify, createPublicKey } from 'node:crypto';
+import { createHash, sign, verify } from 'node:crypto';
 import { LIMITS } from './authenticated-packet.mjs';
 const schema='evercraft.research.memory-packet.v1';
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -10,7 +10,7 @@ const validDigest=d=>typeof d==='string'&&/^[a-f0-9]{64}$/.test(d);
 const exactKeys=(value,keys)=>isObject(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
 const manifestBytes=manifest=>Buffer.from(JSON.stringify(manifest),'utf8');
 function bounds(payload){if(typeof payload!=='string'||payload.length>LIMITS.units||Buffer.byteLength(payload)>LIMITS.bytes)fail('payload_budget');}
-function keyCheck(key){const k=key?.type==='public'?key:createPublicKey(key);if(k.asymmetricKeyType!=='ed25519')fail('key_type');return k;}
+function keyCheck(key){if(key?.type!=='public'||key.asymmetricKeyType!=='ed25519')fail('key_type');return key;}
 function split(payload){const chunks=payload.split(/(?=Root mission:\s*[a-f0-9]{24})/g);if(chunks.length>LIMITS.refs)fail('reference_budget');return chunks;}
 export function encodeCompact(records,privateKey){
   if(!Array.isArray(records)||!records.length||records.length>LIMITS.records)fail('record_budget');
