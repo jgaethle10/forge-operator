@@ -87,15 +87,18 @@
         "systemia/university/benchmark-engine.mjs",
         "public/benchmarks/systemia-university/manifest.json",
         "registry/systemia-university/README.md",
-        "systemia/university/guarded-research.mjs"
+        "systemia/university/guarded-research.mjs",
+        "systemia/university/benchmark-admission.mjs",
+        "public/benchmarks/systemia-university/attempt.schema.json"
       ],
       "proof_tests": [
         "tests/systemia-university-kaidance.test.mjs",
-        "tests/systemia-university-guarded-research.test.mjs"
+        "tests/systemia-university-guarded-research.test.mjs",
+        "tests/systemia-university-benchmark-admission.test.mjs"
       ],
       "maturity": "benchmark_source_and_proving_lane",
       "priority": 2,
-      "next_work": "review_guarded_agent_practice_receipts_reconcile_recovered_curriculum_and_require_independent_retests_before_credentials",
+      "next_work": "review_native_benchmark_admission_regressions_and_guarded_agent_practice_before_credential_claims",
       "release_gate": "validated_mission_evidence_review_and_authorized_public_result"
     },
     {
