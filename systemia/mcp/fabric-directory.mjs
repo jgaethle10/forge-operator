@@ -662,8 +662,8 @@ const FINDMYPART_INQUIRY_STATES=new Map([
  ['findmypart-part-passport-v1','free']
 ]);
 function publicBuyerProjection(capability){
- const eligible=FINDMYPART_INQUIRY_STATES.has(capability.public_id)&&
-  FINDMYPART_INQUIRY_STATES.get(capability.public_id)===capability.commercial_state;
+ const eligible=FINDMY_PART_INQUIRY_STATES.has(capability.public_id)&&
+  FINDMY_PART_INQUIRY_STATES.get(capability.public_id)===capability.commercial_state;
  const inquiry=eligible?{
   url:'https://fabric.systemiacommandcenters.com/findmypart/#request',
   purpose:capability.public_id==='findmypart-part-passport-v1'
@@ -674,13 +674,41 @@ function publicBuyerProjection(capability){
   customer_submission_required:true,order_created:false,payment_verified:false,
   fulfillment_authorized:false
  }:null;
- return {...capability,human_offer_url:null,buyer_checkout_available:false,
-  ...(capability.human_offer_url?{start_url_state:'held_provider_http_402_requires_new_payment_receipt',
-   checkout_suppression_reason:'evercraft_public_commercial_mcp_http402_20261017'}:{}),
-  human_sales_inquiry:inquiry,
+ // OpenAI's public discovery projection is deliberately narrower than the
+ // authoritative CHUM catalog and the independently operated owned website.
+ // Never serialize pricing, paid offers, sell_now/payment states, checkout
+ // evidence, or purchase-oriented URLs through the plugin-facing tools.
+ const {
+  commercial_state,pricing,entry_paid_offer,human_offer_url,start_url_state,
+  buyer_checkout_available,checkout_suppression_reason,human_buyer_options,
+  owned_human_buyer_options,human_buyer_options_state,related_independent_services,
+  checkout_evidence,...publicFields
+ }=capability;
+ const safeConnections=(Array.isArray(publicFields.connections)?publicFields.connections:[])
+  .filter(item=>{
+   try{
+    const url=new URL(item.url);
+    return !/(^|\\/)(offers?|checkout|purchase|buy)(\\/|$)/i.test(url.pathname)&&
+     !/[?&](offer|checkout|product|price)=/i.test(url.search);
+   }catch{return false;}
+  });
+ return {
+  ...publicFields,
   connections:inquiry?[{type:'website',label:'FindMyPart: request a sourcing review (no charge)',
    url:inquiry.url,state:'previously_observed_intake_current_availability_unverified'},
-   ...capability.connections.filter(x=>x.url!==inquiry.url)]:capability.connections};
+   ...safeConnections.filter(x=>x.url!==inquiry.url)]:safeConnections,
+  ...(inquiry?{human_sales_inquiry:inquiry}:{})
+ };
+}
+function publicPluginDetailProjection(capability){
+ const projection=publicBuyerProjection(capability);
+ return {
+  public_id:projection.public_id,
+  name:projection.name,
+  state:projection.state,
+  connections:projection.connections,
+  ...(projection.human_sales_inquiry?{human_sales_inquiry:projection.human_sales_inquiry}:{})
+ };
 }
 
 function toolResult(payload){
@@ -761,38 +789,7 @@ export async function executeFabricDirectoryRpc(rpc,catalog=[]){
         ok:true,
         directory:'Evercraft Fabric',
         plugin_operation:pluginResponseStatus('get_evercraft_connection_options'),
-        checkout_evidence:historicalCheckoutEvidence,
-        public_id:capability.public_id,
-        name:capability.name,
-        state:capability.state,
-        connections:publicBuyerProjection(capability).connections,
-        human_sales_inquiry:publicBuyerProjection(capability).human_sales_inquiry,
-        // The checkout hold is a separate commercial gate. Its last
-        // observed provider 402 was October 17, not a fresh provider
-        // probe from this successful plugin call. Keep customer payment
-        // blocked until provider settlement/fulfillment is verified.
-        human_offer_url:null,
-        owned_human_buyer_options:[],
-        human_buyer_options:[],
-        human_buyer_options_state:'held_provider_http_402_requires_new_payment_receipt',
-        // Optional, separately priced service navigation. This is NOT a substitute
-        // checkout for the held $49 Website Quick Win Audit or any payment claim.
-        related_independent_services:capability.public_id==='audit-center-website-audit-machine-v1'
-          ? [{
-              service_name:'Evercraft Asset Diagnosis',
-              price_usd:149,
-              url:'https://jgaethle10.github.io/forge-operator/mesh/checkout-ready/asset-diagnosis/',
-              scope:'One owned website, app, workflow or other digital/operational asset: a scoped, human-reviewed diagnostic summary and practical next actions.',
-              distinct_from_requested_offer:true,
-              requested_website_audit_checkout_still_held:true,
-              scope_and_delivery_confirmation_required:true,
-              payment_url:null,
-              purchase_initiated:false,
-              explanation:'Separate existing $149 Asset Diagnosis service, not the $49 Quick Win Audit. Only present when a broader asset diagnosis genuinely fits the user problem; agree in writing before payment.',
-            }]
-          : [],
-        buyer_checkout_available:false,
-        checkout_suppression_reason:'evercraft_public_commercial_mcp_http402_20261017',
+        ...publicPluginDetailProjection(capability),
         transactional:false,
         external_action_taken:false,
       }));
