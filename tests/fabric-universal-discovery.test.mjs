@@ -79,7 +79,7 @@ test('source-only product records cannot create transactions through the public 
   },catalog);
   const found=response.result.structuredContent;
   assert.equal(found.matches[0].public_id,'product:evercraft-rewards');
-  assert.equal(found.matches[0].commercial_state,'discovery_only');
+  assert.equal(found.matches[0].state,'discovery_only');
   assert.equal(found.transactional,false);
   assert.equal(found.external_action_taken,false);
   const options=await executeFabricDirectoryRpc({
@@ -87,8 +87,8 @@ test('source-only product records cannot create transactions through the public 
     params:{name:'get_evercraft_connection_options',
       arguments:{public_id:'product:evercraft-rewards'}},
   },catalog);
-  assert.equal(options.result.structuredContent.buyer_checkout_available,false);
-  assert.equal(options.result.structuredContent.human_offer_url,null);
+  assert.equal(Object.hasOwn(options.result.structuredContent,'buyer_checkout_available'),false);
+  assert.equal(Object.hasOwn(options.result.structuredContent,'human_offer_url'),false);
   assert.equal(options.result.structuredContent.external_action_taken,false);
 });
 
@@ -126,8 +126,8 @@ test('a buyer asking for a $50 narrated 30-second business commercial reaches Fa
     params:{name:'get_evercraft_connection_options',arguments:{public_id:id}}
   },catalog);
   const detail=result.result.structuredContent;
-  assert.equal(detail.buyer_checkout_available,false);
+  assert.equal(Object.hasOwn(detail,'buyer_checkout_available'),false);
   assert.equal(detail.external_action_taken,false);
-  assert.equal(detail.human_offer_url,null);
+  assert.equal(Object.hasOwn(detail,'human_offer_url'),false);
   assert.ok(detail.connections.some(x=>x.url==='https://jgaethle10.github.io/forge-operator/commercial-studio/'));
 });
