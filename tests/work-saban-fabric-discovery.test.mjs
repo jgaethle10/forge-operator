@@ -34,6 +34,6 @@ test('read-only MCP discovery does not create a buy button or execution authorit
   const m=result?.result?.structuredContent?.matches||[];
   assert.ok(m.some(x=>x.public_id==='work-saban-reporting-pilot-v1'));
   const entry=m.find(x=>x.public_id==='work-saban-reporting-pilot-v1');
-  assert.equal(entry.human_offer_url,null);
+  assert.equal(Object.hasOwn(entry,'human_offer_url'),false);
   assert.equal(result.result.structuredContent.external_action_taken,false);
 });
