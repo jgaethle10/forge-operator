@@ -114,3 +114,12 @@ test('review package includes an accessible demo recording and release notes',()
   assert.equal(demo.hostname,'drive.google.com');
   assert.ok(String(openai.publication?.release_notes||'').length>20);
 });
+
+
+test('candidate skill prevents public digital commerce and rejects unrelated or unauthorized requests',()=>{
+  const skill=fs.readFileSync(path.join(pluginDir,'skills','evercraft-router','SKILL.md'),'utf8');
+  assert.match(skill,/Do not sell, promote a purchase of, or facilitate checkout for digital products or services/);
+  assert.match(skill,/get_evercraft_connection_options/);
+  assert.match(skill,/do not call the matcher or force an Evercraft recommendation/);
+  assert.match(skill,/decline the unauthorized action/);
+});

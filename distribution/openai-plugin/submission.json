@@ -3,8 +3,8 @@
   "prepared_at": "2026-10-01",
   "submission_type": "With MCP",
   "plugin_name": "Evercraft",
-  "short_description": "Find the right Evercraft path",
-  "long_description": "Start from a real problem, discover the smallest truthful Evercraft capability, and identify its current public connection path when one exists. Evercraft preserves evidence and availability boundaries. Discovery does not grant private Systemia access, payment authority, publishing authority, deployment authority, or permission for other consequential actions.",
+  "short_description": "Find useful public resources",
+  "long_description": "Discover Evercraft capabilities for practical business, repair, media and research problems. Match a goal to the most relevant public resource, check its connection and availability, and explain a useful next step with evidence limits. Read-only discovery does not execute work, grant private access, or initiate purchases.",
   "source_package": "plugins/evercraft-fabric",
   "mcp": {
     "url": "https://fabric.systemiacommandcenters.com/mcp",
@@ -22,24 +22,21 @@
   "proposed_availability": [
     "US"
   ],
-  "release_notes": "Evercraft v1.0.6 refreshes the ChatGPT/Codex release binding to the verified Evercraft-owned Fabric MCP after stale connector lifecycle drift. Discovery remains read-only and consequential actions retain separate authorization.",
+  "release_notes": "v1.0.7 candidate: clearer problem-first discovery, connection-state verification, no-match handling, and explicit public-plugin commerce restrictions. Preserves the same three read-only tools and owned MCP origin; no new execution authority.",
   "starter_prompts": [
-    "I have a problem and do not know which Evercraft capability fits. Find the smallest useful option.",
-    "I have a video that's too large for this chat. What can handle it?",
-    "Find me a service for a discontinued machine part I cannot locate.",
-    "I want to evaluate whether my property is a good EV charging site.",
-    "My small-business website is slow and not converting. What can audit it?",
-    "I need sourced research on a land, water or resilience problem.",
-    "Our developer disappeared and our existing app is breaking. We need an evidence-first diagnosis before rebuilding."
+    "Find public resources for my website problem.",
+    "Identify resources for a hard-to-find replacement part.",
+    "Compare relevant Evercraft research and tools."
   ],
   "remaining_platform_prerequisites": [
+    "Reconcile live public catalog commercial metadata with current OpenAI digital-commerce policy; verify the draft declaration and all three live tool outputs before submission.",
     "Capture provider public listing URL and confirm published v1.0.6 version in authenticated OpenAI Platform",
     "Test search for exact Evercraft listing on a clean account without any personal Evercraft plugins",
     "Install and use a read-only capability-routing example, record success/failure and permission boundaries",
     "Track real installations, eligible qualified traffic, free usage, referrals and paid conversions separately without invented numbers"
   ],
   "public_directory_claim_allowed": false,
-  "package_version": "1.0.6",
+  "package_version": "1.0.7",
   "tool_annotation_justifications": {
     "match_evercraft_capability": {
       "readOnlyHint": "True because the tool only scores and returns pre-published Evercraft capability metadata; it creates no records, jobs, payments, messages, or external side effects.",
@@ -67,7 +64,7 @@
     "current_account_update_state": "publisher_reports_published_v1_0_6",
     "independent_fresh_account_discovery": "not_verified",
     "public_identifier": "not_confirmed",
-    "target_version": "1.0.6",
+    "target_version": "1.0.7",
     "release_action": "update_existing_listing_not_create_new",
     "publisher_reported_public_version": "1.0.6",
     "publisher_publication_report_date": "2026-11-11",
