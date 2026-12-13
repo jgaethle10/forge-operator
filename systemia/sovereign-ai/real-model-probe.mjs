@@ -3,24 +3,27 @@ import { performance } from 'node:perf_hooks';
 import { evaluate } from './preflight.mjs';
 import { startRavenInferenceGateway } from '../raven/inference-gateway.mjs';
 import assert from 'node:assert/strict';
+import { pathToFileURL } from 'node:url';
 
 // Operator must independently establish a disposable host and OS-level egress denial.
 // This probe is deliberately not an installer or network-isolation attestation.
-const [confirmation, model, digest, ...extra] = process.argv.slice(2);
-const origin = 'http://127.0.0.1:11434';
+export async function runProbe({confirmation, model, digest, origin='http://127.0.0.1:11434', evidenceClass='synthetic_fixture'}={}) {
 const config = evaluate({platform:process.platform,architecture:process.arch,nodeVersion:process.version,provider:'ollama',model,origin});
-if (confirmation !== '--confirm-disposable-offline-lab' || extra.length ||
+if (confirmation !== '--confirm-disposable-offline-lab' ||
     !config.passed || !/^(?:sha256:)?[0-9a-f]{64}$/.test(digest ?? '') ||
-    /(?:cloud|remote)(?:$|[-:])/i.test(model)) {
-  console.error('Usage: node real-model-probe.mjs --confirm-disposable-offline-lab MODEL EXACT_SHA256_DIGEST');
-  process.exit(2);
+    /(?:cloud|remote)(?:$|[-:])/i.test(model) ||
+    !['synthetic_fixture','operator_attested_local_backend'].includes(evidenceClass)) {
+  throw new Error('lab_admission_required');
 }
+origin=origin.replace(/\/$/,'');
 const expectedDigest = digest.replace(/^sha256:/,'');
 const allowed = new Map([[origin+'/api/tags','GET'],[origin+'/api/generate','POST']]);
 let inferenceCalls=0;
+let inventoryCalls=0;
 async function boundedFetch(url, init={}) {
   const method = init.method ?? 'GET';
   if (allowed.get(url) !== method) throw new Error('lab_provider_route_denied');
+  if (method==='GET') inventoryCalls++;
   if (method==='POST' && ++inferenceCalls !== 1) throw new Error('lab_prompt_budget_exhausted');
   const signals = [AbortSignal.timeout(120000)];
   if(init.signal) signals.push(init.signal);
@@ -60,8 +63,17 @@ try {
   assert.match(result.body.provider_receipt,/^sha256:[0-9a-f]{64}$/);
   assert.equal(inferenceCalls,1);
   await verifyDigest();
-  console.log(JSON.stringify({schema:'evercraft.sovereign-ai.real-model-probe.r0',status:'passed',model,expectedDigest,elapsedMs,outputChars:result.body.text.length,outputSha256:createHash('sha256').update(result.body.text).digest('hex'),providerReceipt:result.body.provider_receipt,modelRequests:inferenceCalls,osEgressDenial:'operator_attestation_only',limitations:['model identity relies on local backend inventory','no physical isolation attestation','single request, not throughput benchmark','no factual correctness claim']},null,2));
-} catch {
-  console.error('Real-model probe blocked or failed; no acceptance claim.');
-  process.exitCode=1;
+  return {schema:'evercraft.sovereign-ai.real-model-probe.r0',status:'passed',evidenceClass,model,expectedDigest,elapsedMs,outputChars:result.body.text.length,outputSha256:createHash('sha256').update(result.body.text).digest('hex'),providerReceipt:result.body.provider_receipt,modelRequests:inferenceCalls,inventoryRequests:inventoryCalls,osEgressDenial:evidenceClass==='synthetic_fixture'?'not_tested':'operator_attestation_only',limitations:['model identity relies on local backend inventory','no physical isolation attestation','single request, not throughput benchmark','no factual correctness claim']};
 } finally { if(gateway) await gateway.close(); }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [confirmation,model,digest,...extra]=process.argv.slice(2);
+  if(extra.length || confirmation!=='--confirm-disposable-offline-lab') {
+    console.error('Usage: node real-model-probe.mjs --confirm-disposable-offline-lab MODEL EXACT_SHA256_DIGEST');
+    process.exitCode=2;
+  } else {
+    try { console.log(JSON.stringify(await runProbe({confirmation,model,digest,evidenceClass:'operator_attested_local_backend'}),null,2)); }
+    catch(error) { console.error('Real-model probe blocked or failed; no acceptance claim.'); process.exitCode=error.message==='lab_admission_required'?2:1; }
+  }
+}
