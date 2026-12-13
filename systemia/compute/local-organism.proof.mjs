@@ -231,6 +231,11 @@ try {
     method:'POST',headers:{'content-type':'application/json'},body:'{}'
   });
   assert.equal(denied.status,401);
+  const authenticatedInvalid = await fetch(firstFabricOrigin+'/api/visuals/ingest',{
+    method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+visual},body:'{}'
+  });
+  assert.equal(authenticatedInvalid.status,400);
+  assert.equal((await authenticatedInvalid.json()).error,'visual_transport_envelope_schema_invalid');
   const yardRecord=fs.readFileSync(path.join(root,'compute','control','yard','evercraft-fabric-local-resident.json'),'utf8');
   for(const observed of [yardRecord,JSON.stringify(second.receipt),JSON.stringify(second.fabric)]){
     assert.ok(!observed.includes(challenge)&&!observed.includes(visual),'credential value exposed in record');
@@ -278,6 +283,7 @@ try {
     fabric_stable_loopback_opt_in_verified: true,
     fabric_private_credential_binding_verified: true,
     fabric_unauthorized_visual_ingest_rejected: true,
+    fabric_valid_visual_credential_accepted_without_materialization: true,
     fabric_credential_values_absent_from_inspected_receipts: true,
     raven_private_runtime_redeploys_through_core: true,
     raven_inference_gateway_redeploys_through_core: true,
