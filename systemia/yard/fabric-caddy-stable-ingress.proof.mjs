@@ -15,7 +15,7 @@ import {YardOperator} from './operator.mjs';
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'fabric-stable-ingress-'));
 const computeRoot=path.join(root,'compute');
 fs.mkdirSync(computeRoot,{mode:0o700});
-let node,caddy,caddyExited=false;
+let node,caddy,upstreamReservation,ingressReservation,caddyExited=false;
 const reserve=async()=>{
  const server=net.createServer();
  server.listen(0,'127.0.0.1');
@@ -25,8 +25,8 @@ const reserve=async()=>{
 const read=async(url,options={})=>fetch(url,{redirect:'error',signal:AbortSignal.timeout(5000),...options});
 try{
  // Keep both reservations until their respective listeners are needed.
- const upstreamReservation=await reserve();
- const ingressReservation=await reserve();
+ upstreamReservation=await reserve();
+ ingressReservation=await reserve();
  const stablePort=upstreamReservation.address().port;
  const ingressPort=ingressReservation.address().port;
  const closeReservation=server=>new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve()));
@@ -79,6 +79,7 @@ try{
  await yard.stopDeployment(id,{reason:'proof_complete'});
  console.log(JSON.stringify({schema:'evercraft.fabric.caddy-stable-ingress-proof.v1',ok:true,stable_upstream_reused:true,new_instance_and_receipt:true,unavailable_gap_observed:true,mcp_restored:true,caddy_process_unchanged:true,proof_scope:'isolated_http_loopback',public_https_verified:false,zero_downtime_verified:false,production_cutover_authorized:false,production_mutations:0},null,2));
 }finally{
+ for(const server of [upstreamReservation,ingressReservation])if(server?.listening)await new Promise(resolve=>server.close(()=>resolve()));
  if(caddy&&!caddyExited){caddy.kill('SIGTERM');await Promise.race([once(caddy,'exit').catch(()=>{}),delay(3000)]);if(!caddyExited)caddy.kill('SIGKILL')}
  if(node)await node.close();
  fs.rmSync(root,{recursive:true,force:true});
