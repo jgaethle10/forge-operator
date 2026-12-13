@@ -149,7 +149,7 @@ test('candidate prompt specifies numeric values and claim-specific evidence with
  assert.match(w.prompt,/never a quoted numeric string/);
  assert.match(w.prompt,/only source IDs that directly support that claim/);
  assert.match(w.prompt,/source record containing the applicable definition or formula/);
- assert.match(w.prompt,/candidate_packet\\.records/);
+ assert.match(w.prompt,/candidate_packet\.records/);
  assert.doesNotMatch(w.prompt,/expected_value|expected_evidence_state|required_evidence_refs|gradingFixture/);
 });
 test('native review holds quoted units and unrelated source citations',()=>{
