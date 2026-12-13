@@ -23,3 +23,9 @@ test('16 refs accepted, 17 rejected', () => {const segment='Root mission: 012345
 test('UTF-16 and UTF-8 reconstruction boundary', () => {const payload='界'.repeat(LIMITS.units);const a=encode([{id:'a',payload}],keys.privateKey); assert.deepEqual(read(a),[{id:'a',payload}]); assert.throws(()=>encode([{id:'a',payload:payload+'x'}],keys.privateKey),/payload_budget/); a.packets[0].refs.push(a.packets[0].refs[0]); assert.throws(()=>read(a),/reconstruction_budget/);});
 test('raw artifact budget enforced before parsing', () => assert.throws(()=>reconstruct(Buffer.alloc(LIMITS.artifactBytes+1),keys.publicKey,'a'.repeat(64)),/artifact_budget/));
 test('invalid UTF-8 rejected', () => assert.throws(()=>reconstruct(Buffer.from([0xff]),keys.publicKey,'a'.repeat(64))));
+
+test('canonical JSON required for string-hash packets',()=>{const a=fresh();assert.throws(()=>reconstruct(Buffer.from(JSON.stringify(a,null,2)),keys.publicKey,a.manifestPin),/noncanonical_json/);});
+test('string-hash manifestPin must match independent pin',()=>{const a=fresh();a.manifestPin='0'.repeat(64);assert.throws(()=>read(a),/manifest_pin/);});
+test('string-hash packet rejects unknown fields',()=>{const a=fresh();a.extra=true;assert.throws(()=>read(a),/format|noncanonical_json/);});
+test('string-hash decoder rejects unreferenced dictionary chunks',()=>{const a=fresh(),extra=encode([{id:'unused',payload:'not referenced'}],keys.privateKey);const [key]=Object.keys(extra.dict);a.dict[key]=extra.dict[key];assert.throws(()=>read(a),/unused_chunk/);});
+test('string-hash encoder rejects unbound record fields',()=>assert.throws(()=>encode([{...records[0],extra:'ignored'}],keys.privateKey),/record_format/));
