@@ -366,3 +366,23 @@ test('company runner consumes a private commercial checkpoint only when explicit
   assert.equal(stale.queue.candidates.some(x=>x.work_key.startsWith('commercial-demand:')),false);
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
+
+test('FOREST-001 remains visible on the existing company clock without a new service or authority',()=>{
+ const forest=lanes.lanes.filter(x=>x.lane_key==='forest-restoration');
+ assert.equal(forest.length,1);
+ assert.equal(forest[0].mode,'observe_existing_workflows');
+ assert.equal(forest[0].cadence_seconds,300);
+ assert.deepEqual(forest[0].services,[]);
+ assert.deepEqual(forest[0].products,[]);
+ assert.equal(lanes.automatic_production_mutations,false);
+ const result=planCompanyHeartbeat({manifest:lanes,products,supervisor,now,worldsFingerprint:fingerprint});
+ const row=result.report.lanes.find(x=>x.lane_key==='forest-restoration');
+ assert.equal(row.worker_verified,false);
+ assert.equal(row.service_count,0);
+ assert.equal(result.snapshot.counts.admitted,0);
+ assert.equal(result.report.advancement.autonomous_development_workers_launched,0);
+ assert.equal(result.report.advancement.production_deployments,0);
+ const fmp=lanes.lanes.filter(x=>(x.products||[]).includes('findmypart'));
+ assert.equal(fmp.length,1);
+ assert.equal(fmp[0].lane_key,'findmypart-p0');
+});
