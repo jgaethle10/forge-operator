@@ -108,4 +108,7 @@ async function main(source,prior,root){
  const report={schema:"evercraft.university.academy-extraction-calculation.v1",runId,directory:dir,provider_invocations:calls,model_inventory_before:before,model_inventory_after:after,groups,results,manual_reference_required:true,not_live_worker:true,not_gateway_receipts:true,requested_options_not_attested:true,original_scores_unchanged:true,paid_provider_calls:0,production_mutations:0,execution_authorized:false,commissioning_evidence_eligible:false};
  save("summary",report);console.log(JSON.stringify(report,null,2));
 }
-if(process.argv.length===5)main(...process.argv.slice(2).map(x=>resolve(x))).catch(e=>{console.error("ACADEMY_EXTRACTION_HELD",e.message);process.exitCode=1;});else{console.error("Use PINNED_BOARDROOM_CHECKOUT CALCULATION_REPORT PRIVATE_OUTPUT_ROOT");process.exitCode=1;}
+export {cases,format,prompt,evaluate,MODELS};
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+ if(process.argv.length===5)main(...process.argv.slice(2).map(x=>resolve(x))).catch(e=>{console.error("ACADEMY_EXTRACTION_HELD",e.message);process.exitCode=1;});else{console.error("Use PINNED_BOARDROOM_CHECKOUT CALCULATION_REPORT PRIVATE_OUTPUT_ROOT");process.exitCode=1;}
+}
