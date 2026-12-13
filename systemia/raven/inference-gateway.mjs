@@ -252,6 +252,7 @@ export function createInferenceEngine({
       throw new Error("ollama_origin_must_be_loopback_http");
     }
     const { response, body } = await fetchJson(base + "/api/tags", {
+      redirect: "error",
       method: "GET",
       headers: { "accept": "application/json" },
     }, { fetchImpl, timeoutMs });
