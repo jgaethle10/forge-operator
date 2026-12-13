@@ -338,7 +338,7 @@ try{
  fs.writeFileSync(ipc+'/ready.json',JSON.stringify(rec)+'\n',{mode:0o600,flag:'wx'});
  // Private Unix bridge, only for the host's native gated worker.
  const net=await import('node:net');
- const socket=ipc+'/gateway.sock';
+ const socket=ipc+'/g.sock';
  const bridge=net.createServer(client=>{
   const upstream=net.createConnection({host:'127.0.0.1',port:4322});
   const close=()=>{client.destroy();upstream.destroy()};
@@ -472,7 +472,10 @@ try:
     assert show(unit)==a
     outcome=json.loads((execution/"outcome.json").read_bytes())
     observed["round_outcome"]=outcome
-    observed["model_calls"]=outcome["gateway_post_attempts"]
+    observed["gateway_post_attempts"]=outcome["gateway_post_attempts"]
+    observed["model_calls"]=None if outcome["gateway_post_attempts"] else 0
+    observed["owned_allocation_verified"]=outcome["allocation_verified"]
+    observed["private_commissioning_passport_grant_verified"]=outcome["private_grant_verified"]
 
 finally:
     if started:
@@ -500,4 +503,4 @@ finally:
         print("ROUND_CLEANUP_RECEIPT="+str(report))
     # Remove only our staged duplicate model bytes, retain receipt/workspace.
     shutil.rmtree(models)
-assert observed is not None
+assert observed is not None and "round_outcome" in observed
