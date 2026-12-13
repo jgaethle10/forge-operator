@@ -36,14 +36,16 @@ function synthetic(shared) {
 // Approximate the observed 100-record private cohort's structure without
 // copying its historical payloads: 713 refs, 205 unique chunks, 508 repeats.
 function historicalLike() {
-  const segments=[];
-  for(let i=0;i<200;i++) segments.push('Root mission: '+i.toString(16).padStart(24,'0')+' '+'L'.repeat(4280));
-  for(let i=0;i<5;i++) segments.push('Root mission: '+(200+i).toString(16).padStart(24,'0')+' '+'S'.repeat(72));
-  const refs=segments.slice(0,200);
-  for(let i=0;i<508;i++) refs.push(segments[200+(i%5)]);
-  const records=[];let offset=0;
-  for(let i=0;i<100;i++){const n=i<13?8:7;records.push({id:'archive-shape-'+i,payload:refs.slice(offset,offset+n).join('')});offset+=n;}
-  if(offset!==713) throw Error('synthetic_shape_invalid');
+  const large=[],small=[];
+  for(let i=0;i<200;i++) large.push('Root mission: '+i.toString(16).padStart(24,'0')+' '+'L'.repeat(4280));
+  for(let i=0;i<5;i++) small.push('Root mission: '+(200+i).toString(16).padStart(24,'0')+' '+'S'.repeat(72));
+  const records=[];
+  for(let i=0;i<100;i++){
+    const n=i<13?8:7,parts=[large[2*i],large[2*i+1]];
+    for(let j=0;j<n-2;j++) parts.push(small[(i+j)%5]);
+    records.push({id:'archive-shape-'+i,payload:parts.join('')});
+  }
+  if(records.reduce((n,r)=>n+r.payload.split(/(?=Root mission:\\s*[a-f0-9]{24})/g).length,0)!==713) throw Error('synthetic_shape_invalid');
   return records;
 }
 // All three formats use the same signed ordered manifest, external pin,
