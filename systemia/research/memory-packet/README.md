@@ -6,11 +6,12 @@ Isolated research candidate, not an execution authority or a new storage service
 
 Use SHA-256 content digests and Ed25519 signatures over an ordered record manifest. Every decoder requires an independently supplied trusted public key and exact expected manifest digest. An artifact's own manifestPin is informational, never a trusted pin. Authorized signers must not sign unreviewed historical claims. Historical text remains untrusted data.
 
-Three storage representations are under comparison:
+Four application/storage paths are under comparison:
 
 - Full-record control: complete payloads plus signed manifest.
 - String-hash packet: local chunk dictionary keyed by 64-character SHA-256 identifiers, with each reference repeating that identifier.
 - Compact-index packet: the same content-addressed chunk table, but packets refer to chunks by bounded integer index. Chunk SHA-256 values remain in the table; reconstructed records are checked against the signed manifest.
+- Lineage large-object interop: store the complete authenticated packet as a Lineage large object, verify chunk and whole-object digests, stream it back, then validate the packet's independent signature and pin.
 
 All three use the same manifest schema, Ed25519 key type, external pin and per-record digest. This makes raw JSON and gzip comparisons materially fairer than comparing an authenticated packet to unsigned raw input.
 
@@ -25,18 +26,18 @@ The private-input runner accepts a local JSON array of { "id": "...", "payload":
 
 ## Historical cohort observation
 
-A read-only analysis of 100 privately archived dispatch records found 918,765 payload characters split into 713 exact chunks, of which 205 were unique and 508 were repeated occurrences. Exact chunk deduplication removed 50,526 payload characters (5.50%), but repeating 64-character hashes in every reference erased that benefit.
+A read-only analysis of the payload-only slice from 100 privately archived dispatch orders found 918,765 characters split into 713 exact chunks, of which 205 were unique and 508 were repeated occurrences. Exact chunk deduplication removed 50,526 payload characters (5.50%), but repeating 64-character hashes in every reference erased that benefit.
 
 A byte-accurate JSON serialization model using the real payloads and identifiers, with fixed-width placeholders for SHA-256 digests (64 hex characters) and Ed25519 signatures (128 hex characters), measured:
 - Full-record signed layout: 971,694 bytes.
 - String-hash packet: 980,753 bytes (0.93% larger than full-record).
 - Compact-index packet: 939,229 bytes (3.34% smaller than full-record and 4.23% smaller than string-hash packet).
 
-The placeholders preserve exact serialized field widths; this is a size-model result, not an actual cryptographic encode, gzip, CPU or RSS benchmark on the private cohort. The original payloads remain in private archives and were not uploaded to GitHub.
+The codec currently accepts only record IDs and payload strings; other DispatchOrder fields are outside this benchmark slice. The placeholders preserve exact serialized field widths; this is a size-model result, not an actual cryptographic encode, gzip, CPU or RSS benchmark on the private cohort. The original payloads remain in private archives and were not uploaded to GitHub.
 
 ## Synthetic benchmark interpretation
 
-CI compares three equally authenticated formats on repeated, unique and archive-shaped synthetic cohorts. The archive-shaped cohort mirrors the observed structure (100 records, 713 references, 205 unique chunks) but uses deterministic high-entropy synthetic payloads, not historical text. Benchmarks include raw JSON bytes, gzip bytes, encode/reconstruct timings and process-lifetime maximum RSS. RSS is not an isolated per-operation peak. Ephemeral test keys only.
+CI compares three equally authenticated formats on repeated, unique and archive-shaped synthetic cohorts. The archive-shaped cohort mirrors the observed structure (100 records, 713 references, 205 unique chunks) but uses deterministic high-entropy synthetic payloads, not historical text. Benchmarks include raw JSON bytes, gzip bytes, encode/reconstruct timings and process-lifetime maximum RSS. RSS is not an isolated per-operation peak. A separate test stores the compact packet in the existing Lineage large-object store, verifies the chunked object, streams exact bytes back and independently verifies the application signature and pin. Ephemeral test keys only.
 
 The earlier 300-record, 50.34% UTF-16 size-reduction and 1502-check result belongs to a separate unsigned in-memory experiment; it is not a result for these implementations. The first CI benchmark compared an authenticated packet with an unauthenticated gzip baseline and is superseded.
 
