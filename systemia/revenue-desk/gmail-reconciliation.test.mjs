@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {reconcileGmailOutreach,checkOutboundCandidate} from './gmail-reconciliation.mjs';
 const key='test-only-hmac-secret-longer-than-32-bytes-20261119';
@@ -97,15 +98,32 @@ test('candidate check holds if compliance or fulfillment is missing, never sends
  assert.equal(first.decision,'hold');
  assert.ok(first.reasons.includes('valid_postal_address_missing'));
  assert.ok(first.reasons.includes('working_opt_out_missing'));
- const good=checkOutboundCandidate({row:r.prospects[0],quota:r.quota,
- message:'Hello Acme. You asked for a checkout-path fix in your recent brief. We offer a bounded source-backed review for your specific issue.',
- opportunity:{buyer_specific_opening:'Owner requested checkout QA',fixed_scope_deliverables:'a bounded QA report',verified_offer_ref:'evercraft:public-offer'},
+ const message='Hello Acme. You asked for a checkout-path fix in your recent brief. We can implement the agreed correction and verify it.';
+ const messageHash='sha256:'+createHash('sha256').update(message).digest('hex');
+ const visualHash='sha256:'+'a'.repeat(64),mimeHash='sha256:'+'b'.repeat(64);
+ const review={standard_version:'2026-12-13',offer_kind:'solution',message_sha256:messageHash,visual_sha256:visualHash,mime_sha256:mimeHash,
+  business_evidence_ref:'fixture:source',scope_review_ref:'fixture:scope',inline_delivery_ref:'fixture:inline',mobile_review_ref:'fixture:mobile',comprehension_review_ref:'fixture:comprehension'};
+ const reviewed=reconcileGmailOutreach(args({prospects:[prospect({recognition_review:review})]}));
+ const opportunity={buyer_specific_opening:'Owner requested checkout fix',fixed_scope_deliverables:'one verified checkout correction',verified_offer_ref:'evercraft:public-offer',offer_kind:'solution',visual_sha256:visualHash,mime_sha256:mimeHash};
+ const good=checkOutboundCandidate({row:reviewed.prospects[0],quota:reviewed.quota,
+  message,opportunity,
  sender:{spf_dkim_dmarc_verified:true,postal_address_verified:true,
  postal_address:'verified fixture-only commercial address',opt_out_functional_verified:true,
  opt_out_instructions:'reply stop',suppression_current:true,bounce_health_verified:true,hourly_owner_signoff:true}});
  assert.equal(good.decision,'candidate_passed_non_authoritative_preflight');
  assert.equal(good.ready_to_send,false);
  assert.equal(good.must_recheck_passport_ledger_and_gmail_before_send,true);
+ const evaluate=(row=reviewed.prospects[0],m=message,o=opportunity)=>checkOutboundCandidate({row,quota:reviewed.quota,message:m,opportunity:o});
+ assert.ok(evaluate(r.prospects[0]).reasons.includes('recognition_review_missing_or_invalid'));
+ assert.ok(evaluate(undefined,message+' changed').reasons.includes('recognition_review_message_mismatch'));
+ assert.ok(evaluate(undefined,message,{...opportunity,visual_sha256:'sha256:'+'c'.repeat(64)}).reasons.includes('recognition_review_visual_sha256_mismatch'));
+ assert.ok(evaluate(undefined,message,{...opportunity,mime_sha256:'sha256:'+'c'.repeat(64)}).reasons.includes('recognition_review_mime_sha256_mismatch'));
+ assert.ok(evaluate(undefined,message,{...opportunity,offer_kind:'specialist_assessment'}).reasons.includes('recognition_review_offer_kind_mismatch'));
+ for(const invalid of [{...review,inline_delivery_ref:''},{...review,standard_version:'2026-12-12'},{...review,offer_kind:'specialist_assessment'}]){
+  const bad=reconcileGmailOutreach(args({prospects:[prospect({recognition_review:invalid})]}));
+  assert.equal(bad.prospects[0].recognition_review,null);
+  assert.ok(evaluate(bad.prospects[0]).reasons.includes('recognition_review_missing_or_invalid'));
+ }
 });
 
 test('two agents cannot treat an unsent shared buyer as two independent cold prospects',()=>{
@@ -151,4 +169,31 @@ test('missing, unmapped or conflicting organization identity fails closed',()=>{
   assert.equal(r.prospects[0].actionable_as_new_cold_target,false);
   assert.ok(r.prospects[0].reasons.some(x=>x.startsWith('organization_')));
  }
+});
+
+test('prior outreach to any verified organization alias holds a different project and employee',()=>{
+ const registry=[{organization_key:'fixture-company',state:'clear',evidence_ref:'fixture:aliases',contact_emails:['old@company.example','new@company.example']}];
+ const r=reconcileGmailOutreach(args({messages:[email('old','old@company.example','2026-10-01T00:00:00Z')],organizationRegistry:registry,prospects:[prospect({prospect_key:'new-project',business_email:'new@company.example'})]}));
+ assert.equal(r.prospects[0].prior_contact,false);
+ assert.equal(r.prospects[0].prior_organization_contact,true);
+ assert.equal(r.prospects[0].actionable_as_new_cold_target,false);
+ assert.ok(r.prospects[0].reasons.includes('prior_organization_contact_requires_relationship_review'));
+});
+test('distinct employee and opportunity at same organization cannot both appear fresh',()=>{
+ const r=reconcileGmailOutreach(args({prospects:[prospect({prospect_key:'one',business_email:'one@company.example'}),prospect({prospect_key:'two',business_email:'two@company.example'})]}));
+ assert.equal(r.prospects.filter(p=>p.actionable_as_new_cold_target).length,1);
+ assert.ok(r.prospects[1].reasons.includes('duplicate_organization_across_candidates'));
+});
+test('shared email domain alone does not establish organization identity',()=>{
+ const registry=[{organization_key:'fixture-a',state:'clear',evidence_ref:'fixture:a',contact_emails:['a@example.com']},{organization_key:'fixture-b',state:'clear',evidence_ref:'fixture:b',contact_emails:['b@example.com']}];
+ const r=reconcileGmailOutreach(args({organizationRegistry:registry,messages:[email('a','a@example.com')],prospects:[prospect({business_email:'b@example.com'})]}));
+ assert.equal(r.prospects[0].prior_organization_contact,false);
+ assert.equal(r.prospects[0].actionable_as_new_cold_target,true);
+});
+test('organization-level history does not falsely attribute a buyer reply to a different employee',()=>{
+ const registry=[{organization_key:'fixture-company',state:'clear',evidence_ref:'fixture:aliases',contact_emails:['old@company.example','new@company.example']}];
+ const r=reconcileGmailOutreach(args({organizationRegistry:registry,messages:[email('old','old@company.example'),{message_id:'reply',thread_id:'thread-old',direction:'inbound',occurred_at:now,from_address:'old@company.example',to_addresses:['outreach@evercraft.example']}],prospects:[prospect({business_email:'new@company.example'})]}));
+ assert.equal(r.prospects[0].latest_inbound_ref,null);
+ assert.equal(r.prospects[0].prior_organization_contact,true);
+ assert.equal(r.prospects[0].actionable_as_new_cold_target,false);
 });

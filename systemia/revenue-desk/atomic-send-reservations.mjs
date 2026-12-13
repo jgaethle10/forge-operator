@@ -41,6 +41,7 @@ function readRecords(dir){
   // the only valid persisted event is an unconfirmed, single-recipient hold.
   if(r.schema!=='evercraft.systemia.outreach-reservation.v1'||
     !OPAQUE.test(r.contact_ref)||!OPAQUE.test(r.opportunity_ref)||
+    (r.organization_ref!==undefined&&!OPAQUE.test(r.organization_ref))||
     typeof r.reservation_id!=='string'||!/^outreach_[0-9a-f-]{36}$/i.test(r.reservation_id)||
     typeof r.reserved_at!=='string'||!Number.isFinite(Date.parse(r.reserved_at))||
     r.units!==1||r.state!=='reserved_not_sent'||
@@ -111,7 +112,7 @@ export function reserveColdOutreach({
     !OPAQUE.test(verifiedProspect.organization_ref||'')||
     verifiedProspect.organization_contact_state!=='clear')
   return {state:'held',reasons:['signed_organization_identity_or_hold'],send_performed:false};
- if(verifiedProspect.actionable_as_new_cold_target!==true||
+ if(verifiedProspect.prior_organization_contact!==false||verifiedProspect.actionable_as_new_cold_target!==true||
     !Array.isArray(verifiedProspect.reasons)||verifiedProspect.reasons.length!==0||
     ['opted_out','bounced','blocked','do_not_contact','customer_hold','declined'].includes(verifiedProspect.contact_state))
   return {state:'held',reasons:['signed_contact_preference_or_readiness_hold'],send_performed:false};
@@ -152,6 +153,12 @@ export function reserveColdOutreach({
   // appeared in a new export or an agent changes its "prospect_key".
   if(entries.some(e=>e.contact_ref===prospect.contact_ref||e.opportunity_ref===opportunityRef))
    return {state:'held',reasons:['contact_or_opportunity_already_reserved'],send_performed:false};
+  // Legacy reservations remain visible to audit but cannot establish
+  // organization coverage. Never infer, delete or silently migrate them.
+  if(entries.some(e=>e.organization_ref===undefined))
+   return {state:'held',reasons:['legacy_reservation_organization_unresolved'],send_performed:false};
+  if(entries.some(e=>e.organization_ref===verifiedProspect.organization_ref))
+   return {state:'held',reasons:['organization_already_reserved'],send_performed:false};
   if(entries.some(e=>Date.parse(e.reserved_at)>at))
    return {state:'held',reasons:['clock_rollback_or_future_record'],send_performed:false};
   // Count all recent unsynced reservations conservatively, in addition to
@@ -175,6 +182,7 @@ export function reserveColdOutreach({
   const row={
    schema:'evercraft.systemia.outreach-reservation.v1',
    reservation_id:id,contact_ref:prospect.contact_ref,opportunity_ref:opportunityRef,
+   organization_ref:verifiedProspect.organization_ref,
    ledger_subject_ref:subjectRef,actor_ref:actorRef,
    message_fingerprint:sha(exactMessage),
    passport_permit_id:prepared.permit.permit_id,
@@ -193,6 +201,7 @@ export function inspectReservations({stateDir}={}){
  return {schema:'evercraft.systemia.reservation-audit.v1',
   count:data.length,pending:data.filter(x=>!x.provider_confirmed).length,
   confirmed:data.filter(x=>x.provider_confirmed).length,
+  legacy_organization_unresolved:data.filter(x=>x.organization_ref===undefined).length,
   send_performed:false,identifiers_exported:false};
 }
 
@@ -224,6 +233,7 @@ export function reviewSuspendedReservations({stateDir,ledger}={}){
    // still review-only because there is no second-stage authenticated dispatch
    // + provider receipt finalization. Never call that an active blanket ban.
    const reasons=['second_stage_provider_dispatch_not_implemented'];
+   if(row.organization_ref===undefined)reasons.push('legacy_reservation_organization_unresolved');
    try{
     const input={subject_ref:row.ledger_subject_ref,actor_ref:row.actor_ref,
      channel:'email',content_fingerprint:row.message_fingerprint};
