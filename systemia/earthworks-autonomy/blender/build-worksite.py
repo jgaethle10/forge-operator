@@ -11,7 +11,7 @@ import traceback
 from pathlib import Path
 
 import bpy
-from mathutils import Vector
+from mathutils import Vector, Euler
 import bmesh
 
 
@@ -332,17 +332,34 @@ def imported_model(asset,assets_root,entity,target_span,ground,expected_nodes):
     return root,{"assetId":asset["id"],"sha256":asset["sha256"],"importedObjectCount":len(imported),"meshObjectCount":sum(o.type=="MESH" for o in imported),"triangleCount":triangles,"boundsMeters":list(size),"visualScaleFactor":scale,"requiredNodeReport":report,"rigKinematicsVerified":False}
 
 
-def add_lighting_and_camera(recipe):
+def add_lighting_and_camera(recipe,visual_frame):
+    lights=visual_frame.get("lights",[])
+    directional=next((x for x in lights if x["component"]["type"]=="directional"),None)
+    ambient=next((x for x in lights if x["component"]["type"]=="ambient"),None)
     world=bpy.data.worlds.new("EarthWorks cinematic sky");world.use_nodes=True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value=(.31,.39,.48,1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value=.42
+    bg=world.node_tree.nodes["Background"]
+    if ambient:
+        c=ambient["component"]["color"];bg.inputs["Color"].default_value=(c["r"],c["g"],c["b"],1)
+        bg.inputs["Strength"].default_value=max(.05,float(ambient["component"]["intensity"]))
+    else:
+        bg.inputs["Color"].default_value=(.31,.39,.48,1);bg.inputs["Strength"].default_value=.42
     bpy.context.scene.world=world
-    sun_data=bpy.data.lights.new("Late afternoon sun","SUN");sun_data.energy=3.0;sun_data.angle=math.radians(1.8)
-    sun=bpy.data.objects.new("Sun key",sun_data);bpy.context.collection.objects.link(sun);sun.location=(-35,-25,55);sun.rotation_euler=(math.radians(28),math.radians(-18),math.radians(-28))
-    fill_data=bpy.data.lights.new("Large sky fill","AREA");fill_data.energy=2600;fill_data.shape="DISK";fill_data.size=32
-    fill=bpy.data.objects.new("Sky fill",fill_data);bpy.context.collection.objects.link(fill);fill.location=(15,-5,34)
+    sun_data=bpy.data.lights.new("World Engine directional key","SUN");sun_data.energy=max(.1,float(directional["component"]["intensity"])*1.35) if directional else 3.0;sun_data.angle=math.radians(1.8)
+    sun=bpy.data.objects.new("World Engine sun key",sun_data);bpy.context.collection.objects.link(sun)
+    if directional:
+        sun.location=world_to_blender(directional["transform"]["position"])
+        r=directional["transform"].get("rotationDeg",{})
+        rot=Euler((math.radians(float(r.get("x",0))),math.radians(float(r.get("y",0))),math.radians(float(r.get("z",0)))),"XYZ")
+        direction_yup=rot.to_matrix()@Vector((0,0,-1))
+        direction_blender=Vector((direction_yup.x,-direction_yup.z,direction_yup.y))
+        sun.rotation_euler=direction_blender.to_track_quat("-Z","Y").to_euler()
+        col=directional["component"]["color"];sun_data.color=(col["r"],col["g"],col["b"])
+    else:
+        sun.location=(-35,-25,55);sun.rotation_euler=(math.radians(28),math.radians(-18),math.radians(-28))
+    fill_data=bpy.data.lights.new("Renderer sky bounce","AREA");fill_data.energy=1900;fill_data.shape="DISK";fill_data.size=32
+    fill=bpy.data.objects.new("Renderer sky bounce",fill_data);bpy.context.collection.objects.link(fill);fill.location=(15,-5,34)
     camera_data=bpy.data.cameras.new("EarthWorks drone camera");camera=bpy.data.objects.new("EarthWorks drone camera",camera_data);bpy.context.collection.objects.link(camera)
-    camera_data.lens=42;camera_data.clip_start=.1;camera_data.clip_end=700
+    camera_data.clip_start=.1;camera_data.clip_end=700
     bpy.context.scene.camera=camera
     return camera
 
@@ -369,6 +386,11 @@ def keyframe_world(manifest,recipe,truck_root,camera,terrain_cut,stockpile_key):
         stockpile_key.keyframe_insert(data_path="value",frame=frame)
         vf=item["visualFrame"];cam=vf["camera"];cp=world_to_blender(cam["transform"]["position"])
         camera.location=cp
+        projection=cam.get('projection',{})
+        if projection.get('type')=='perspective':
+            fov=max(2.0,min(175.0,float(projection['fovYDeg'])))
+            camera.data.lens=camera.data.sensor_height/(2*math.tan(math.radians(fov)/2))
+            camera.data.keyframe_insert(data_path='lens',frame=frame)
         if cam["cameraId"]=="camera-follow":
             target=pos+Vector((0,0,2.5))
         else:
@@ -420,7 +442,7 @@ def main():
     for root,entity in ((excavator,entities["EX-01"]),(truck,entities["HT-01"])):
         pos=world_to_blender(entity["transform"]["position"]);rot=entity["transform"].get("rotationDeg",{})
         root.location.x=pos.x;root.location.y=pos.y;root.rotation_euler.z=math.radians(float(rot.get("y",0)))
-    camera=add_lighting_and_camera(recipe)
+    camera=add_lighting_and_camera(recipe,manifest['timeline'][0]['visualFrame'])
     keyframe_world(manifest,recipe,truck,camera,cut_key,stock_key)
     scene=bpy.context.scene
     scene.render.engine="BLENDER_EEVEE_NEXT"
