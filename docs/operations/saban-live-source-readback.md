@@ -105,3 +105,30 @@ authorized OS audit would be needed for historical write attribution.
 configuration claim. The operating-system identity you independently
 observe is evidence. Neither alone establishes the complete permission
 boundary.
+
+
+### Kernel privilege readback and workspace boundary experiment
+
+The existing dispatcher installer declares `NoNewPrivileges=true`.
+The fixed local witness now separately reads Linux's `NoNewPrivs` field
+before and after its process observation. Two matching enabled samples
+produce `kernel_no_new_privileges_verified:true`; disabled samples or
+unavailable/inconsistent observations do not. This is a point-in-time
+main-process observation, not a launch attestation, thread-wide check,
+capability audit, or filesystem confinement check. Existing source
+witness status semantics are unchanged; an entrypoint match is not a
+privilege-policy pass.
+
+The existing test suite also launches a disposable child under the
+test account and opens/writes synthetic files in two temporary sibling
+directories. The independent parent compares the child's open descriptor
+device/inode and access flags with each exact fixture and reads the
+resulting bytes. No live user directories or installed service are
+touched. This illustrates why correct account identity alone does not
+restrict access to a designated workspace. An open descriptor is not
+a historical syscall audit, and the witness continues to report both
+filesystem confinement and write attribution as unverified.
+
+**Apprentice lesson:** a process can run under the right account and
+still have access to the wrong directory. Identity, privilege escalation
+restrictions and filesystem authorization must be evaluated separately.
