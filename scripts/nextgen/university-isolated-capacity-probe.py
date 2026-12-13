@@ -66,67 +66,169 @@ while ancestor.is_relative_to(cgroot):
         break
     ancestor = ancestor.parent
 
-# Select only the exact previously observed model manifest and its hash-bound
-# content-addressed blobs. Never use sudo, download a model, or copy a model vault.
+# Verify the live provider identity before selecting on-disk assets. This GET
+# never loads a model or submits a prompt. A changed digest is a hold, not a repin.
+import urllib.request
+import pwd
+import io
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+with opener.open("http://127.0.0.1:11434/api/tags", timeout=5) as response:
+    raw = response.read(1024*1024+1)
+assert len(raw)<=1024*1024
+matches = [x for x in json.loads(raw)["models"] if x.get("name")==MODEL]
+assert len(matches)==1, "expected local model absent or ambiguous"
+assert matches[0].get("digest")==MODEL_DIGEST, "resident model digest changed; do not repin silently"
+print("LIVE_MODEL_DIGEST_MATCHED", flush=True)
+
 ollama = P(shutil.which("ollama") or "/nonexistent").resolve()
 node = P(shutil.which("node") or "/nonexistent").resolve()
 assert ollama.is_file() and node.is_file()
 relative = P("manifests/registry.ollama.ai/library/qwen2.5/1.5b")
 stores = [home / ".ollama/models", P("/usr/share/ollama/.ollama/models"),
           P("/var/lib/ollama/.ollama/models")]
-# Honor only the model-root entry of the existing system service.
+service_user = run("systemctl", "show", "ollama.service", "-p", "User", "--value")
+if service_user == "ollama":
+    stores.insert(0, P(pwd.getpwnam("ollama").pw_dir) / ".ollama/models")
 try:
     import shlex
     env = run("systemctl", "show", "ollama.service", "-p", "Environment", "--value")
     for item in shlex.split(env):
         if item.startswith("OLLAMA_MODELS="):
             p = P(item.split("=", 1)[1])
-            if p.is_absolute():
+            if p.is_absolute() and ".." not in p.parts:
                 stores.insert(0, p)
 except (OSError, subprocess.SubprocessError, ValueError):
     pass
-store = None
+stores = list(dict.fromkeys(P(os.path.abspath(p)) for p in stores))
+
+# Default to direct owner-readable assets. Optional one-time read-only
+# delegation to the existing non-root Ollama service account is explicitly
+# approved at the owner's terminal. Never run this launcher as root.
+assert os.geteuid()!=0
+approved = False
+def approve_service_read():
+    global approved
+    if approved:
+        return
+    assert service_user=="ollama" and pwd.getpwnam("ollama").pw_uid!=0, "no supported non-root model service account"
+    assert shutil.which("sudo"), "sudo unavailable; owner-readable model copy required"
+    with open("/dev/tty","w") as tty:
+        tty.write("Read the pinned model assets as the existing Ollama service account? No permission or service changes. Type COPY MODEL to approve: ")
+        tty.flush()
+    with open("/dev/tty","r") as tty:
+        assert tty.readline().strip()=="COPY MODEL", "owner declined model asset read"
+    approved=True
+
+def transfer(asset, output, limit, delegated=False):
+    """Bounded byte copy. Privileged process, if needed, is only cat as ollama."""
+    proc=None
+    digest=hashlib.sha256()
+    count=0
+    try:
+        if delegated:
+            assert approved and service_user=="ollama"
+            proc=subprocess.Popen(["sudo","-u","ollama","--","/usr/bin/cat","--",str(asset)],stdout=subprocess.PIPE)
+            stream=proc.stdout
+        else:
+            regular(asset)
+            stream=asset.open("rb")
+        with stream:
+            while True:
+                chunk=stream.read(min(1024*1024,limit-count+1))
+                if not chunk:
+                    break
+                count+=len(chunk)
+                assert count<=limit, "model asset exceeds bound"
+                digest.update(chunk)
+                output.write(chunk)
+        if proc is not None:
+            assert proc.wait(timeout=15)==0, "service-account read failed"
+        return count,digest.hexdigest()
+    finally:
+        if proc is not None and proc.poll() is None:
+            proc.kill()
+            proc.wait(timeout=5)
+
+def manifest_for(candidate,delegated=False):
+    out=io.BytesIO()
+    n,d=transfer(candidate/relative,out,65536,delegated)
+    assert n>0 and d==MODEL_DIGEST,"manifest digest mismatch"
+    return out.getvalue()
+
+store=None
+manifest_bytes=None
+delegated=False
 for candidate in stores:
     try:
-        candidate = candidate.resolve(strict=True)
-        manifest = candidate / relative
-        regular(manifest)
-        assert manifest.stat().st_size < 65536
-        if hashfile(manifest) == MODEL_DIGEST:
-            store = candidate
-            break
-    except (OSError, AssertionError):
+        manifest_bytes=manifest_for(candidate)
+        store=candidate
+        break
+    except (OSError,AssertionError):
         continue
-assert store is not None, "pinned model manifest not readable; no permission changes attempted"
-manifest = store / relative
-obj = json.loads(manifest.read_bytes())
+if store is None:
+    print("OWNER_READABLE_PINNED_MANIFEST_NOT_FOUND",flush=True)
+    approve_service_read()
+    for candidate in stores:
+        # Do not read the owner's private model vault via a service account.
+        if candidate.is_relative_to(home):
+            continue
+        try:
+            manifest_bytes=manifest_for(candidate,True)
+            store=candidate
+            delegated=True
+            break
+        except (OSError,AssertionError,subprocess.SubprocessError):
+            continue
+assert store is not None, "pinned manifest not readable or digest mismatch; no production permission changes"
+obj = json.loads(manifest_bytes)
 layers = [obj["config"], *obj["layers"]]
 assert 1 <= len(layers) <= 32
-assets = {}
+assets={}
 for layer in layers:
-    digest = layer["digest"]
-    assert re.fullmatch(r"sha256:[a-f0-9]{64}", digest)
-    asset = store / "blobs" / digest.replace(":", "-")
-    regular(asset)
-    assert asset.stat().st_size == layer["size"]
-    assets[asset.name] = (asset, digest[7:])
-total = sum(p.stat().st_size for p, _ in assets.values())
-assert 0 < total <= 2*1024**3
-assert shutil.disk_usage(root).free >= total + 512*1024**2
-work = P(tempfile.mkdtemp(prefix="university-isolation.", dir=root))
-models = work / "models"
-ipc = work / "ipc"
+    digest=layer["digest"]
+    size=layer["size"]
+    assert re.fullmatch(r"sha256:[a-f0-9]{64}",digest)
+    assert type(size) is int and 0<size<=2*1024**3
+    name=digest.replace(":","-")
+    if name in assets:
+        assert assets[name]==(store/"blobs"/name,digest[7:],size)
+    assets[name]=(store/"blobs"/name,digest[7:],size)
+total=sum(size for _,_,size in assets.values())
+assert 0<total<=2*1024**3
+assert shutil.disk_usage(root).free>=total+512*1024**2
+work=P(tempfile.mkdtemp(prefix="university-isolation.",dir=root))
+models=work/"models"
+ipc=work/"ipc"
 ipc.mkdir(mode=0o700)
-(models / "blobs").mkdir(parents=True, mode=0o700)
-(models / relative.parent).mkdir(parents=True, mode=0o700)
-shutil.copyfile(manifest, models / relative)
-assert hashfile(models / relative) == MODEL_DIGEST
-for name, (asset, expected) in assets.items():
-    target = models / "blobs" / name
-    shutil.copyfile(asset, target)
-    assert hashfile(target) == expected
-    target.chmod(0o400)
-(models / relative).chmod(0o400)
+(models/"blobs").mkdir(parents=True,mode=0o700)
+(models/relative.parent).mkdir(parents=True,mode=0o700)
+try:
+    (models/relative).write_bytes(manifest_bytes)
+    assert hashfile(models/relative)==MODEL_DIGEST
+    for name,(asset,expected,size) in assets.items():
+        target=models/"blobs"/name
+        try:
+            with target.open("xb") as output:
+                n,d=transfer(asset,output,size,delegated)
+        except PermissionError:
+            # Manifest may be public while a blob is restricted.
+            target.unlink(missing_ok=True)
+            assert not delegated
+            approve_service_read()
+            with target.open("xb") as output:
+                n,d=transfer(asset,output,size,True)
+        assert n==size and d==expected
+        assert hashfile(target)==expected
+        target.chmod(0o400)
+    (models/relative).chmod(0o400)
+except BaseException:
+    shutil.rmtree(models)
+    raise
+print("MODEL_ASSET_CUSTODY=verified_private_copy",flush=True)
+print("SERVICE_ACCOUNT_READ_USED="+str(approved).lower(),flush=True)
 
 # This process starts ONLY a private metadata endpoint; no generation request.
 worker = work / "probe.mjs"
