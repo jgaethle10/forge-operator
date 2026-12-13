@@ -60,11 +60,12 @@ export function buildWorksiteRecipe(seed=20261213){
  const terrain=buildTerrain(seed),cut=routeToWorld(CUT),stock=routeToWorld(DEPOSIT);
  const routes=Object.fromEntries(Object.entries(ROUTES).map(([name,points])=>[name,points.map(routeToWorld)]));
  const load=routeToWorld(ROUTES.approach.at(-1)),queue=routeToWorld(ROUTES.return.at(-1)),dump=routeToWorld(ROUTES.haul.at(-1));
+ const excavatorYaw=Math.atan2(load.x-cut.x,load.z-cut.z);
  return {
   schema:'evercraft.earthworks.cinematic-worksite.v1',version:1,seed,site:{id:'yakima-quarry-demo-001',name:'EarthWorks Quarry Demonstrator',width:SITE.width,depth:SITE.depth,units:'visual_meters_unverified',surveyed:false},
   terrain,routes,roadWidth:8,roadShoulderWidth:2,
   workZones:{digFace:{center:cut,radius:13},loadPad:{center:load,radius:8},dumpPad:{center:dump,radius:9},stockpile:{center:stock,radius:8.5},staging:{center:queue,radius:11}},
-  placements:{excavator:{x:cut.x,z:cut.z,groundY:terrainAt(cut.x,cut.z,seed),yawRad:0,targetHorizontalSpan:10,forwardAxis:'unverified'},truck:{x:queue.x,z:queue.z,groundY:terrainAt(queue.x,queue.z,seed),yawRad:0,targetHorizontalSpan:12,forwardAxis:'assumed_glTF_plusZ'}},
+  placements:{excavator:{x:cut.x,z:cut.z,groundY:terrainAt(cut.x,cut.z,seed),yawRad:excavatorYaw,targetHorizontalSpan:10,forwardAxis:'assumed_glTF_plusZ'},truck:{x:queue.x,z:queue.z,groundY:terrainAt(queue.x,queue.z,seed),yawRad:0,targetHorizontalSpan:12,forwardAxis:'assumed_glTF_plusZ'}},
   features:[
    {id:'site-office',kind:'container',position:{x:31,z:17},dimensions:{x:7.2,y:2.5,z:2.8}},
    {id:'fuel-tank',kind:'fuel-tank',position:{x:27,z:11},dimensions:{x:4.5,y:1.6,z:1.8}},
