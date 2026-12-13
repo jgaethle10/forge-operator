@@ -28,6 +28,7 @@ export function encodeKeyring({revision,keys,revokedKeyIds=[]},rootPrivateKey){
     seen.add(k.keyId);
     if(k.publicKey?.type!=='public'||k.publicKey.asymmetricKeyType!=='ed25519')fail('signing_key_type');
     const publicFingerprint=publicKeyFingerprint(k.publicKey);
+    if(publicFingerprint===rootFingerprint)fail('root_signing_key_separation');
     if(seenPublicKeys.has(publicFingerprint))fail('duplicate_signing_key');
     seenPublicKeys.add(publicFingerprint);
     if(!isoTime(k.notBefore)||!isoTime(k.notAfter)||Date.parse(k.notBefore)>=Date.parse(k.notAfter))fail('key_validity');
