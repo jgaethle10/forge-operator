@@ -38,7 +38,11 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
    o.observation.unit===unit&&o.observation.source_read_only_path===sourceRoot&&
    o.observation.network_namespace!==undefined&&o.observation.source_checkout_read_only===true&&
    o.observation.restrict_address_families==='AF_UNIX'&&hash(o.observation_ref)&&o.resource_limits_observed===true;
-  if(!valid(prior))return held('active_observation_unverified',{automatic_runtime_ceiling_requested:true});
+  if(!valid(prior))return held('active_observation_unverified',{
+   automatic_runtime_ceiling_requested:true,start_confirmed:true,unit,
+   observer_reason:typeof prior?.reason==='string'?prior.reason:null,
+   observer_failed_check:typeof prior?.failed_check==='string'?prior.failed_check:null
+  });
   // Check the same invocation immediately before stopping. Do not stop a
   // replacement or retry an uncertain start/stop. RuntimeMaxSec is a backstop,
   // not observed cleanup or evidence of absolute descendant containment.

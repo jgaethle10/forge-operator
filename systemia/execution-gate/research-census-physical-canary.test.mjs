@@ -60,3 +60,16 @@ test('canary refuses observations that do not prove isolated network namespace a
  const g=fixture();
  assert.equal(runCensusPhysicalCanary({...g.options,observe:()=>({...g.prior,observation:{...g.prior.observation,source_read_only_path:'/wrong'}})}).reason,'active_observation_unverified');
 });
+
+test('held observer returns bounded diagnostic and unit without attempting a stop',()=>{
+ const f=fixture();
+ const result=runCensusPhysicalCanary({...f.options,observe:()=>({
+  status:'held',reason:'allocation_cgroup_unverified',failed_check:'checkout_read_only_mount'
+ })});
+ assert.equal(result.reason,'active_observation_unverified');
+ assert.equal(result.unit,unit);
+ assert.equal(result.observer_failed_check,'checkout_read_only_mount');
+ assert.equal(result.observer_reason,'allocation_cgroup_unverified');
+ assert.equal(result.start_confirmed,true);
+ assert.equal(f.commands.length,1);
+});

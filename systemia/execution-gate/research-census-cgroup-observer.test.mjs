@@ -100,3 +100,25 @@ test('attempt observer requires separate network and mount namespaces plus read-
   return f.read(p);
  }}).status,'held');
 });
+
+test('read-only checkout follows its most-specific covering mount and rejects writable overrides',()=>{
+ const f=allocationFixture(),nested='/tmp/evercraft-source/nested';
+ const inherited=observeCensusAllocationCgroup({...f,sourceRoot:nested,read:p=>{
+  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / ro - ext4 root ro\\n2 1 0:2 / /tmp/evercraft-source ro - tmpfs tmpfs ro\\n';
+  return f.read(p);
+ }});
+ assert.equal(inherited.status,'allocation_cgroup_observed');
+ const writable=observeCensusAllocationCgroup({...f,sourceRoot:nested,read:p=>{
+  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / ro - ext4 root ro\\n2 1 0:2 / /tmp/evercraft-source rw - tmpfs tmpfs rw\\n';
+  return f.read(p);
+ }});
+ assert.equal(writable.status,'held');
+ assert.equal(writable.failed_check,'checkout_read_only_mount');
+});
+test('observer exposes only a bounded failed-check label when policy is unverified',()=>{
+ const f=allocationFixture();f.s.PrivateNetwork='no';
+ const result=observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source'});
+ assert.equal(result.status,'held');
+ assert.equal(result.failed_check,'systemd_sandbox_policy');
+ assert.equal(Object.hasOwn(result,'error'),false);
+});

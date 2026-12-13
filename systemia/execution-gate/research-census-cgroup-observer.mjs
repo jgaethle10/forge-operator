@@ -86,37 +86,57 @@ const policy=s=>s.KillMode==='control-group'&&s.Delegate==='no'&&s.NoNewPrivileg
 const namespaceStat=p=>fs.statSync(p,{bigint:true});
 function namespaceIdentity(stat,p){const s=stat(p);return {dev:s.dev.toString(),ino:s.ino.toString()};}
 function mountReadOnly(read,pid,target){
+ // A path inherits the options of its most-specific covering mount. Requiring
+ // an exact mountpoint is incorrect when ProtectSystem=strict remounts an
+ // ancestor (for example /tmp) read-only without creating a child mount.
  const rows=bounded(read,'/proc/'+pid+'/mountinfo',262144).split('\n').filter(Boolean)
-  .map(row=>row.split(' ')).filter(fields=>fields.length>6&&fields[4]===target);
- requireTrue(rows.length===1);
- return rows[0][5].split(',').includes('ro');
+  .map(row=>row.split(' ')).filter(fields=>fields.length>6&&fields[4]&&fields[5]);
+ const covering=rows.filter(fields=>{
+  const mountpoint=fields[4];
+  return mountpoint==='/'?target.startsWith('/'):target===mountpoint||target.startsWith(mountpoint+'/');
+ }).sort((a,b)=>b[4].length-a[4].length);
+ requireTrue(covering.length>0);
+ return covering[0][5].split(',').includes('ro');
 }
 function population(read,leaf){
  const rows=bounded(read,leaf+'/cgroup.events',4096).split('\n').filter(x=>x.startsWith('populated '));
  requireTrue(rows.length===1&&/^populated [01]$/.test(rows[0]));return rows[0]==='populated 1';
 }
 export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fileRead,show=manager,stat=kernelStat,nsStat=namespaceStat}={}){
+ let failedCheck='input_validation';
  try{
   requireTrue(process.platform==='linux'&&allocationIdPattern.test(computeLeaseId||'')&&
-   typeof sourceRoot==='string'&&sourceRoot.startsWith('/')&&!/[\s,:]/.test(sourceRoot)&&path.resolve(sourceRoot)===sourceRoot);
+   typeof sourceRoot==='string'&&sourceRoot.startsWith('/')&&!/[\\s,:]/.test(sourceRoot)&&path.resolve(sourceRoot)===sourceRoot);
   const unit=allocationUnit(computeLeaseId);
   const readActive=()=>{
+   failedCheck='systemd_identity';
    const raw=show(unit),s=state(raw,unit),leaf='/sys/fs/cgroup'+s.group;
+   failedCheck='systemd_sandbox_policy';
    requireTrue(policy(raw)&&s.pid!==process.pid);
+   failedCheck='process_identity';
    const started=processStart(read,s.pid);
+   failedCheck='cgroup_membership';
    requireTrue(bounded(read,'/proc/'+s.pid+'/cgroup',4096)==='0::'+s.group);
+   failedCheck='kernel_resource_limits';
    const memory=positive(bounded(read,leaf+'/memory.max')),tasks=positive(bounded(read,leaf+'/pids.max'));
-   const cpu=bounded(read,leaf+'/cpu.max').split(/\s+/);
+   const cpu=bounded(read,leaf+'/cpu.max').split(/\\s+/);
    requireTrue(cpu.length===2);
    const quota=positive(cpu[0]),period=positive(cpu[1]);
    requireTrue(memory===CENSUS.budget.max_memory_bytes&&tasks===CENSUS.budget.max_tasks&&
     BigInt(quota)*1000n===BigInt(period)*BigInt(CENSUS.budget.cpu_quota_millicores)&&population(read,leaf));
+   failedCheck='network_namespace_isolation';
    const net=namespaceIdentity(nsStat,'/proc/'+s.pid+'/ns/net');
    const hostNet=namespaceIdentity(nsStat,'/proc/self/ns/net');
+   requireTrue(!stable(net,hostNet));
+   failedCheck='mount_namespace_isolation';
    const mnt=namespaceIdentity(nsStat,'/proc/'+s.pid+'/ns/mnt');
    const hostMnt=namespaceIdentity(nsStat,'/proc/self/ns/mnt');
-   requireTrue(!stable(net,hostNet)&&!stable(mnt,hostMnt));
-   requireTrue(mountReadOnly(read,s.pid,'/')&&mountReadOnly(read,s.pid,sourceRoot));
+   requireTrue(!stable(mnt,hostMnt));
+   failedCheck='root_read_only_mount';
+   requireTrue(mountReadOnly(read,s.pid,'/'));
+   failedCheck='checkout_read_only_mount';
+   requireTrue(mountReadOnly(read,s.pid,sourceRoot));
+   failedCheck='boot_and_cgroup_identity';
    return {unit,compute_lease_id:computeLeaseId,source_read_only_path:sourceRoot,
     boot_id:boot(read),invocation_id:s.invocation,control_group:s.group,pid:s.pid,
     process_start:started,cgroup_identity:statIdentity(stat,leaf),
@@ -124,11 +144,15 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
     source_checkout_read_only:true,restrict_address_families:'AF_UNIX',
     limits:{memory,tasks,quota,period}};
   };
-  const first=readActive();requireTrue(stable(first,readActive()));
+  failedCheck='active_observation';
+  const first=readActive();
+  failedCheck='stable_second_observation';
+  requireTrue(stable(first,readActive()));
   const observation={schema:'evercraft.compute.census-cgroup-observation.v1',...first};
   return {status:'allocation_cgroup_observed',observation,observation_ref:digest(observation),
    resource_limits_observed:true,capacity_reserved:false,execution_authorized:false};
- }catch{return {status:'held',reason:'allocation_cgroup_unverified',capacity_reserved:false,execution_authorized:false};}
+ }catch{return {status:'held',reason:'allocation_cgroup_unverified',failed_check:failedCheck,
+  capacity_reserved:false,execution_authorized:false};}
 }
 export function observeCensusAllocationCleanup({prior,read=fileRead,show=manager,stat=kernelStat}={}){
  try{
