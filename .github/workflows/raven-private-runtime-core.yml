@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "systemia/raven/**"
+      - "systemia/sovereign-ai/**"
       - "systemia/core/resident-services.json"
       - "systemia/organism/raven-private-runtime.workflow.json"
       - "nexus-work/**"
@@ -12,6 +13,7 @@ on:
     branches: [main]
     paths:
       - "systemia/raven/**"
+      - "systemia/sovereign-ai/**"
       - "systemia/core/resident-services.json"
       - "systemia/organism/raven-private-runtime.workflow.json"
       - "systemia/organism/raven-inference-gateway.workflow.json"
@@ -56,3 +58,7 @@ jobs:
             systemia/raven/run-tieton-recovery-review.test.mjs
       - name: Prove Raven resident runtime wiring
         run: node --test systemia/raven/resident-runner.test.mjs
+      - name: Prove Sovereign AI lab configuration and isolated gateway
+        run: |
+          node systemia/sovereign-ai/preflight.mjs --self-test
+          node --test systemia/sovereign-ai/install-guard.test.mjs systemia/sovereign-ai/raven-lab-acceptance.test.mjs
