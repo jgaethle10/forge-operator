@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
 import {reconcileGmailOutreach,checkOutboundCandidate} from './gmail-reconciliation.mjs';
 const key='test-only-hmac-secret-longer-than-32-bytes-20261119';
@@ -97,15 +98,32 @@ test('candidate check holds if compliance or fulfillment is missing, never sends
  assert.equal(first.decision,'hold');
  assert.ok(first.reasons.includes('valid_postal_address_missing'));
  assert.ok(first.reasons.includes('working_opt_out_missing'));
- const good=checkOutboundCandidate({row:r.prospects[0],quota:r.quota,
- message:'Hello Acme. You asked for a checkout-path fix in your recent brief. We offer a bounded source-backed review for your specific issue.',
- opportunity:{buyer_specific_opening:'Owner requested checkout QA',fixed_scope_deliverables:'a bounded QA report',verified_offer_ref:'evercraft:public-offer'},
+ const message='Hello Acme. You asked for a checkout-path fix in your recent brief. We can implement the agreed correction and verify it.';
+ const messageHash='sha256:'+createHash('sha256').update(message).digest('hex');
+ const visualHash='sha256:'+'a'.repeat(64),mimeHash='sha256:'+'b'.repeat(64);
+ const review={standard_version:'2026-12-13',offer_kind:'solution',message_sha256:messageHash,visual_sha256:visualHash,mime_sha256:mimeHash,
+  business_evidence_ref:'fixture:source',scope_review_ref:'fixture:scope',inline_delivery_ref:'fixture:inline',mobile_review_ref:'fixture:mobile',comprehension_review_ref:'fixture:comprehension'};
+ const reviewed=reconcileGmailOutreach(args({prospects:[prospect({recognition_review:review})]}));
+ const opportunity={buyer_specific_opening:'Owner requested checkout fix',fixed_scope_deliverables:'one verified checkout correction',verified_offer_ref:'evercraft:public-offer',offer_kind:'solution',visual_sha256:visualHash,mime_sha256:mimeHash};
+ const good=checkOutboundCandidate({row:reviewed.prospects[0],quota:reviewed.quota,
+  message,opportunity,
  sender:{spf_dkim_dmarc_verified:true,postal_address_verified:true,
  postal_address:'verified fixture-only commercial address',opt_out_functional_verified:true,
  opt_out_instructions:'reply stop',suppression_current:true,bounce_health_verified:true,hourly_owner_signoff:true}});
  assert.equal(good.decision,'candidate_passed_non_authoritative_preflight');
  assert.equal(good.ready_to_send,false);
  assert.equal(good.must_recheck_passport_ledger_and_gmail_before_send,true);
+ const evaluate=(row=reviewed.prospects[0],m=message,o=opportunity)=>checkOutboundCandidate({row,quota:reviewed.quota,message:m,opportunity:o});
+ assert.ok(evaluate(r.prospects[0]).reasons.includes('recognition_review_missing_or_invalid'));
+ assert.ok(evaluate(undefined,message+' changed').reasons.includes('recognition_review_message_mismatch'));
+ assert.ok(evaluate(undefined,message,{...opportunity,visual_sha256:'sha256:'+'c'.repeat(64)}).reasons.includes('recognition_review_visual_sha256_mismatch'));
+ assert.ok(evaluate(undefined,message,{...opportunity,mime_sha256:'sha256:'+'c'.repeat(64)}).reasons.includes('recognition_review_mime_sha256_mismatch'));
+ assert.ok(evaluate(undefined,message,{...opportunity,offer_kind:'specialist_assessment'}).reasons.includes('recognition_review_offer_kind_mismatch'));
+ for(const invalid of [{...review,inline_delivery_ref:''},{...review,standard_version:'2026-12-12'},{...review,offer_kind:'specialist_assessment'}]){
+  const bad=reconcileGmailOutreach(args({prospects:[prospect({recognition_review:invalid})]}));
+  assert.equal(bad.prospects[0].recognition_review,null);
+  assert.ok(evaluate(bad.prospects[0]).reasons.includes('recognition_review_missing_or_invalid'));
+ }
 });
 
 test('two agents cannot treat an unsent shared buyer as two independent cold prospects',()=>{
