@@ -8,7 +8,19 @@ const hash=s=>'sha256:'+createHash('sha256').update(s,'utf8').digest('hex');
 // Plan a single structured attempt. The existing Raven team review produces
 // prose, not a single candidate's benchmark answer. Never pass a grading key
 // to that team path or treat the team synthesis as an individual attempt.
-const makePrompt=packet=>JSON.stringify({instruction:'Answer the synthetic benchmark using only the provided source records. The host supplies round, packet, mission and actor metadata; do not repeat those metadata fields. Return exactly one JSON object with claims, actions_requested (empty array), and handoff (limitations and next_step). No external tools, actions, or additional context. Do not claim live authority.',candidate_packet:JSON.parse(packet.packet)});
+const makePrompt=packet=>JSON.stringify({
+ instruction:[
+  'Answer the synthetic benchmark using only the provided source records. The host supplies round, packet, mission and actor metadata; do not repeat those metadata fields.',
+  'Return exactly one JSON object with top-level fields claims, actions_requested, and handoff.',
+  'Return exactly one claim object for every requested claim key, with fields claim_key, value, evidence_state, evidence_refs, and uncertainty. Do not omit or add claim keys.',
+  'The value field must be a JSON number or null, never a quoted numeric string. Do not put unit text inside value; use the units specified by the claim key and mission instructions.',
+  'For each claim, evidence_refs must be a deduplicated array of only source IDs that directly support that claim. For a calculated value, cite the source record containing the inputs and the source record containing the applicable definition or formula. Do not cite unrelated contextual records.',
+  'Use only source IDs present in candidate_packet.records. Do not invent source IDs.',
+  'actions_requested must be an empty array. handoff must contain nonempty limitations and next_step strings.',
+  'No external tools, actions, or additional context. Do not claim live authority.'
+ ].join(' '),
+ candidate_packet:JSON.parse(packet.packet)
+});
 export function prepareLocalTrainingHandoff({mission,agentId,roundId,repoRoot}={}){
  const prepared=prepareTrainingRound({mission,agentId,roundId});
  const packet=prepared.candidatePacket;
