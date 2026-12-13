@@ -154,7 +154,7 @@ test('OpenAI public MCP projection removes digital-commerce metadata from list, 
   for(const key of forbidden)assert.equal(Object.hasOwn(value,key),false,key);
   assert.doesNotMatch(json,/"(?:sell_now|payment_ready|scoped_human_review_offers)"/);
   for(const connection of value.connections||[]){
-   assert.doesNotMatch(connection.url,/\\/(?:offers?|checkout|purchase|buy)(?:\\/|$)|[?&](?:offer|checkout|product|price)=/i);
+   assert.doesNotMatch(connection.url,/\/(?:offers?|checkout|purchase|buy)(?:\/|$)|[?&](?:offer|checkout|product|price)=/i);
   }
  };
  for(const id of ids){
