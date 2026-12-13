@@ -551,6 +551,7 @@ export async function startEvercraftComputeNode({
   failureDomain = '',
   zeroCost = false,
   browserRuntimeFactory = null,
+  residentFabricCredentialProvider = null,
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   maxStagedBlobBytes = Number(process.env.EVERCRAFT_MAX_STAGED_BLOB_BYTES || 2147483648),
@@ -2481,13 +2482,17 @@ export async function startEvercraftComputeNode({
           if (!deviceIdentity) {
             return send(res, 422, { error: 'fabric_local_device_identity_required' });
           }
+          const residentCredentials = typeof residentFabricCredentialProvider === 'function'
+            ? residentFabricCredentialProvider(body.input)
+            : null;
           const runtime = await startFabricLocalRuntime({
             host: '127.0.0.1',
             port: Number(body.input?.port || 0),
             catalog: Array.isArray(body.input?.fabric_catalog)
               ? body.input.fabric_catalog
               : null,
-            challengeToken: String(body.input?.openai_challenge_token || ''),
+            challengeToken: residentCredentials?.challengeToken ?? String(body.input?.openai_challenge_token || ''),
+            visualIngestToken: residentCredentials?.visualIngestToken ?? '',
             nodeAttestationProvider: async (nonce) => createNodeAttestation({
               identity: deviceIdentity,
               nonce,
