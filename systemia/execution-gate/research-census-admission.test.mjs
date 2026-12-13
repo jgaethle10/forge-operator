@@ -102,7 +102,7 @@ test('started leases cannot be cancelled and completion claims do not expose unv
  assert.deepEqual(observed,{status:'recorded',lease_state:'completed',execution_verified:false,receipt_available:false});
 });
 
-async function residentFixture(t,{admitted=true,capacity=true,readback=true,changeDuringAdmission=false}={}){
+async function residentFixture(t,{admitted=true,capacity=true,readback=true,changeDuringAdmission=false,allocationBudgetOverride}={}){
  const f=fixture(t),root=fs.mkdtempSync(path.join(os.tmpdir(),'census-goal-'));
  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
  const filePath=path.join(root,'goal.json'),grantId='grant_census';
@@ -119,7 +119,7 @@ async function residentFixture(t,{admitted=true,capacity=true,readback=true,chan
    }
    return admitted;
   },
-  reserveOwnedCapacity:async identity=>{counts.capacity++;return {...identity,approved:capacity,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>counts.finalize.push(outcome.state)};},
+  reserveOwnedCapacity:async identity=>{counts.capacity++;return {...identity,budget:allocationBudgetOverride??identity.budget,approved:capacity,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>counts.finalize.push(outcome.state)};},
   runOwnedScanner:async identity=>{
    counts.scanner++;const state=await readGoalState(filePath);
    assert.equal(state.tasks[0].status,'executing');assert.equal(state.tasks[0].attempt_key,identity.attempt_key);
@@ -323,4 +323,23 @@ test('commissioning preflight refuses other wings and missing config without net
  let calls=0;const args={home,expectedRelease:pins.sourceSha,notBefore:Date.now()-1000,authorizeNetworkCheck:true,releaseObserver:()=>({status:'held'}),receiverObserver:async()=>{calls++;}};
  assert.equal((await observeCensusCommissioning({...args,wing:'fallen'})).status,'invalid_preflight');
  const r=await observeCensusCommissioning({...args,wing:'nextgen-research'});assert.equal(r.research_config_status,'held_missing_or_unsafe');assert.equal(calls,0);
+});
+
+// Exact physical profile participates in the request fingerprint and the
+// resident's allocation equality gate. Fixture checks are not host enforcement.
+test('census pins the physically commissioned memory, CPU and task ceilings',()=>{
+ assert.equal(CENSUS.budget.max_memory_bytes,536870912);
+ assert.equal(CENSUS.budget.cpu_quota_millicores,750);
+ assert.equal(CENSUS.budget.max_tasks,32);
+ assert.equal(CENSUS.budget.wall_seconds,120);
+ assert.equal(CENSUS.budget.cpu_seconds,90);
+});
+test('resident holds absent or expanded physical ceilings before prepare or scanner invocation',async t=>{
+ const {max_memory_bytes,...omitted}=CENSUS.budget;
+ for(const allocationBudgetOverride of [omitted,{...CENSUS.budget,max_memory_bytes:1073741824},{...CENSUS.budget,cpu_quota_millicores:1000},{...CENSUS.budget,max_tasks:64}]){
+  const f=await residentFixture(t,{allocationBudgetOverride});
+  assert.equal((await f.run()).status,'held');assert.equal(f.counts.capacity,1);assert.equal(f.counts.scanner,0);
+  assert.equal(f.gate.getLease(f.binding.leaseId),null);assert.equal(f.meter.getEntitlementState('ent_census').reserved,0);
+  assert.deepEqual(f.counts.finalize,['not_dispatched']);
+ }
 });

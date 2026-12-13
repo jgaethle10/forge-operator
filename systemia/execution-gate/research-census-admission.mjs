@@ -5,7 +5,7 @@ export const CENSUS=Object.freeze({
  capability:'research-census-v1',product:'systemia',scope:'research.census.run',
  resource:'research-census:approved-roots-v1',node:'nextgen',dispatcher:'research-census',
  metric:'research_census_requests',read_scope:'research.census.read',cancel_scope:'research.census.cancel',root_ids:Object.freeze(['gems-evidence','engineering-storage','research-workspace']),
- budget:Object.freeze({wall_seconds:120,cpu_seconds:90,max_files:100000,max_output_bytes:16*1024*1024,network:false,source_write:false,paid_compute:false})
+ budget:Object.freeze({wall_seconds:120,cpu_seconds:90,max_memory_bytes:512*1024*1024,cpu_quota_millicores:750,max_tasks:32,max_files:100000,max_output_bytes:16*1024*1024,network:false,source_write:false,paid_compute:false})
 });
 const hash=x=>typeof x==='string'&&/^sha256:[a-f0-9]{64}$/.test(x);
 const denied=reason=>({status:'held',reason,dispatch_allowed:false,execution_performed:false});
