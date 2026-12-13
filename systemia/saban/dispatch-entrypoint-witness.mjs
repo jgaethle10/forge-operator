@@ -46,6 +46,15 @@ function processUidMatches(proc, expectedUid) {
   // Linux reports real, effective, saved-set and filesystem UIDs.
   return match.slice(1).every(value=>Number(value)===expectedUid);
 }
+function processNoNewPrivileges(proc) {
+  try {
+    const raw = boundedRead(proc+'/status',65536).toString('utf8');
+    const lines = raw.split('\n').filter(line=>line.startsWith('NoNewPrivs:'));
+    if(lines.length!==1) return null;
+    const match = /^NoNewPrivs:\s+([01])\s*$/.exec(lines[0]);
+    return match ? match[1]==='1' : null;
+  } catch { return null; }
+}
 const sameFile = (a,b) => a.dev===b.dev && a.ino===b.ino &&
   a.size===b.size && a.mtimeNs===b.mtimeNs && a.ctimeNs===b.ctimeNs;
 const fingerprint = file => fs.statSync(file,{bigint:true});
@@ -81,6 +90,8 @@ export function observeDispatcherProcess({pid,repo,expectedSha256,expectedUid}={
     os_uid_expectation_supplied:expectedUid!==undefined,
     os_uid_matched:false,filesystem_confinement_verified:false,
     filesystem_write_attribution_verified:false,
+    kernel_no_new_privileges_observation:'unverified',
+    kernel_no_new_privileges_verified:false,
   };
   if (!Number.isSafeInteger(pid)||pid<1||!HASH.test(expectedSha256||''))
     return hold(receipt,'invalid_expectation_or_pid');
@@ -90,6 +101,7 @@ export function observeDispatcherProcess({pid,repo,expectedSha256,expectedUid}={
     const entry=absoluteEntrypoint(repo);
     const start=processIdentity(pid);
     const proc='/proc/'+pid;
+    const nnpBefore=processNoNewPrivileges(proc);
     if (expectedUid!==undefined&&!processUidMatches(proc,expectedUid))
       return hold(receipt,'process_uid_mismatch');
     const executable=fs.readlinkSync(proc+'/exe');
@@ -114,7 +126,12 @@ export function observeDispatcherProcess({pid,repo,expectedSha256,expectedUid}={
       return hold(receipt,'process_identity_changed');
     if (expectedUid!==undefined&&!processUidMatches(proc,expectedUid))
       return hold(receipt,'process_uid_mismatch');
+    const nnpAfter=processNoNewPrivileges(proc);
     receipt.process_identity_stable=true;
+    if(nnpBefore!==null&&nnpBefore===nnpAfter){
+      receipt.kernel_no_new_privileges_observation=nnpAfter?'enabled':'disabled';
+      receipt.kernel_no_new_privileges_verified=nnpAfter;
+    }
     receipt.os_uid_matched=expectedUid!==undefined;
     if (sha(bytes)!==expectedSha256)
       return hold(receipt,'entrypoint_digest_mismatch');
@@ -151,7 +168,8 @@ if (process.argv[1] && import.meta.url===pathToFileURL(path.resolve(process.argv
       status:'hold',reason:'unit_or_pin_unavailable',loaded_code_verified:false,
       work_completed_verified:false,service_changes:false,scheduler_created:false,
       private_arguments_returned:false,os_uid_matched:false,
-      filesystem_confinement_verified:false,filesystem_write_attribution_verified:false};
+      filesystem_confinement_verified:false,filesystem_write_attribution_verified:false,
+      kernel_no_new_privileges_observation:'unverified',kernel_no_new_privileges_verified:false};
   }
   process.stdout.write(JSON.stringify(receipt,null,2)+'\n');
   if(receipt.status!=='observed_entrypoint_matched') process.exitCode=3;
