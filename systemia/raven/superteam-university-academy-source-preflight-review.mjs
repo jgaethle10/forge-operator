@@ -20,12 +20,12 @@ async function main(source,prior,dir,out){
  const p=read("plan"),s=read("summary");assert.equal(p.runId,RUN);assert.equal(s.runId,RUN);assert.equal(p.source_revision,PIN);assert.equal(p.prior_report_sha256,hash(readFileSync(prior)));assert.deepEqual(p.cases,cases);assert.deepEqual(p.format,format);assert.deepEqual(p.options,options);assert.equal(s.provider_invocations,6);assert.equal(s.paid_provider_calls,0);assert.equal(s.production_mutations,0);assert.equal(s.execution_authorized,false);assert.deepEqual(p.model_inventory,s.model_inventory_before);assert.deepEqual(s.model_inventory_before,s.model_inventory_after);assert.deepEqual(p.model_inventory.map(x=>[x.name,x.digest]),MODELS);
  const tasks=cases.flatMap((c,i)=>(i%2?[...MODELS].reverse():MODELS).map(([model,digest])=>({case_id:c.id,model,digest})));
  assert.deepEqual(p.tasks,tasks);
- const sourceControls=cases.map(c=>{const d=decodeSyntheticAcademyRecords(input(c));assert.equal(d.status,"decoded_synthetic_records");assert.deepEqual(d.decoded,c.reference);const r=reviewSyntheticAcademyCandidate(input(c),d.decoded,tools);assert.equal(r.status,c.id==="missing-duration"?"held":"calculated_from_source_matching_candidate");return {case_id:c.id,decoded_matches_reference:true,status:r.status,reason:r.reason,calculation:r.calculation};});
+ const sourceControls=cases.map(c=>{const d=decodeSyntheticAcademyRecords(input(c));assert.equal(d.status,"decoded_synthetic_records",c.id+": "+JSON.stringify({reason:d.reason,record_ref:d.record_ref}));assert.deepEqual(d.decoded,c.reference,c.id+": source/reference mismatch");const r=reviewSyntheticAcademyCandidate(input(c),d.decoded,tools);assert.equal(r.status,c.id==="missing-duration"?"held":"calculated_from_source_matching_candidate");return {case_id:c.id,decoded_matches_reference:true,status:r.status,reason:r.reason,calculation:r.calculation};});
  const fresh={synthetic_only:true,records:[
  {ref:"R9",text:"Current synthetic tray A: exposed area 25 cm², initial liquid volume 50 cm³, mass loss 0 g over 2 hours."},
  {ref:"R8",text:"Current synthetic tray B: exposed area 50 cm², initial liquid volume 50 cm³, mass loss 5 g over 2 hours."},
  {ref:"R7",text:"Current design: vertical-sided containers; 4 independent replicates per condition. Temperature controlled, humidity controlled, airflow controlled."}]};
- const d=decodeSyntheticAcademyRecords(fresh);assert.equal(d.status,"decoded_synthetic_records");assert.equal(d.decoded.a.mass_loss_g,0);const f=reviewSyntheticAcademyCandidate(fresh,d.decoded,tools);assert.equal(f.status,"calculated_from_source_matching_candidate");assert.deepEqual(f.calculation.values,{a_rate_g_per_hour:0,b_rate_g_per_hour:2.5,a_flux_g_per_hour_cm2:0,b_flux_g_per_hour_cm2:.05,a_depth_cm:2,b_depth_cm:1,depth_matched:false});
+ const d=decodeSyntheticAcademyRecords(fresh);assert.equal(d.status,"decoded_synthetic_records","fresh fixture: "+JSON.stringify({reason:d.reason,record_ref:d.record_ref}));assert.equal(d.decoded.a.mass_loss_g,0);const f=reviewSyntheticAcademyCandidate(fresh,d.decoded,tools);assert.equal(f.status,"calculated_from_source_matching_candidate");assert.deepEqual(f.calculation.values,{a_rate_g_per_hour:0,b_rate_g_per_hour:2.5,a_flux_g_per_hour_cm2:0,b_flux_g_per_hour_cm2:.05,a_depth_cm:2,b_depth_cm:1,depth_matched:false});
  const negatives=[
  x=>x.synthetic_only=false,
  x=>x.records[0].text=x.records[0].text.replace("cm²","m²"),
@@ -36,7 +36,7 @@ async function main(source,prior,dir,out){
  x=>x.records[2].text=x.records[2].text.replace("4 independent replicates","0 replicates"),
  x=>x.records[1].text=x.records[1].text.replace("Current synthetic","Previous synthetic"),
  x=>x.records[0].extra=true];
- for(const mutate of negatives){const x=structuredClone(fresh);mutate(x);assert.equal(decodeSyntheticAcademyRecords(x).status,"held");}
+ for(const [i,mutate] of negatives.entries()){const x=structuredClone(fresh);mutate(x);assert.equal(decodeSyntheticAcademyRecords(x).status,"held","negative control "+(i+1));}
  const wrong=structuredClone(d.decoded);wrong.a.mass_loss_g=1;assert.equal(reviewSyntheticAcademyCandidate(fresh,wrong,tools).reason,"candidate_source_disagreement");
  const missing=structuredClone(fresh);missing.records[1].text=missing.records[1].text.replace(" over 2 hours","; duration was not recorded");const md=decodeSyntheticAcademyRecords(missing);assert.equal(md.decoded.b.duration_h,null);assert.equal(reviewSyntheticAcademyCandidate(missing,md.decoded,tools).status,"held");
  const groups=[];
@@ -54,4 +54,4 @@ async function main(source,prior,dir,out){
  const report={schema:"evercraft.university.academy-source-preflight-review.v1",run_id:RUN,source_revision:PIN,artifact_sha256:hashes,records_reconciled:6,provider_bodies_reconciled:6,source_controls:sourceControls,fresh_grammar_fixture_pass:true,negative_controls:negatives.length+2,groups,source_matching_calculations:groups.filter(g=>g.source_gate_status!=="held").length,source_matching_holds:groups.filter(g=>g.source_gate_status==="held").length,original_scores_unchanged:true,source_authentication_verified:false,general_prose_extraction_verified:false,counterfactual_replay_only:true,new_inference_calls:0,execution_authorized:false,commissioning_evidence_eligible:false};
  writeFileSync(out,JSON.stringify(report,null,2)+"\n",{flag:"wx",mode:0o600});console.log(JSON.stringify(report,null,2));
 }
-if(process.argv.length===6)main(...process.argv.slice(2).map(x=>resolve(x))).catch(e=>{console.error("ACADEMY_SOURCE_PREFLIGHT_HELD",e.message);process.exitCode=1;});else{console.error("Use PINNED_BOARDROOM_CHECKOUT CALCULATION_REPORT EXTRACTION_DIR NEW_REPORT");process.exitCode=1;}
+if(process.argv.length===6)main(...process.argv.slice(2).map(x=>resolve(x))).catch(e=>{console.error("ACADEMY_SOURCE_PREFLIGHT_HELD",e.stack??e.message);process.exitCode=1;});else{console.error("Use PINNED_BOARDROOM_CHECKOUT CALCULATION_REPORT EXTRACTION_DIR NEW_REPORT");process.exitCode=1;}
