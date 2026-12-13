@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { generateKeyPairSync } from 'node:crypto';
+import { createHash, generateKeyPairSync } from 'node:crypto';
 import { AmbientDeviceRegistry } from '../../saban/ambient-device-registry.mjs';
 import { normalizeMicroDeviceManifest, microDeviceToAmbientCapabilities } from '../../saban/microseed-device-bridge.mjs';
 import { resolveAmbientComputeOffers } from '../../saban/ambient-compute-fabric.mjs';
@@ -12,6 +12,7 @@ import { createMicroSeedNativeAgentAdapter } from '../../saban/microseed-native-
 import { startMicroSeedGateway } from '../../saban/microseed-gateway.mjs';
 import { storeAmbientMemoryObject, readAmbientMemoryObject } from '../../saban/ambient-memory-fabric.mjs';
 import { encodeCompact, reconstructCompact } from './compact-index-packet.mjs';
+import { encodeKeyring, publicKeyFingerprint, resolveSigningKey } from './trust-keyring.mjs';
 
 async function enrollStorage({root,registry,id,token}){
   const local=normalizeMicroDeviceManifest({
@@ -80,8 +81,21 @@ test('compact authenticated packet survives encrypted two-node Saban storage and
       id:'saban-packet-'+i,
       payload:'Root mission: '+i.toString(16).padStart(24,'0')+' '+('synthetic-memory-segment-'+i+' ').repeat(180)
     }));
-    const {privateKey,publicKey}=generateKeyPairSync('ed25519');
-    const packet=encodeCompact(records,privateKey);
+    const rootKeys=generateKeyPairSync('ed25519');
+    const signingKeys=generateKeyPairSync('ed25519');
+    const keyring=encodeKeyring({
+      revision:1,
+      keys:[{keyId:'saban-test-signer',publicKey:signingKeys.publicKey,
+        notBefore:new Date(Date.now()-60_000).toISOString(),
+        notAfter:new Date(Date.now()+3_600_000).toISOString()}],
+      revokedKeyIds:[]
+    },rootKeys.privateKey);
+    const keyringPin=createHash('sha256').update(keyring).digest('hex');
+    const trustedSigner=resolveSigningKey(keyring,rootKeys.publicKey,{
+      expectedRootFingerprint:publicKeyFingerprint(rootKeys.publicKey),
+      expectedBundlePin:keyringPin,expectedRevision:1,keyId:'saban-test-signer'
+    });
+    const packet=encodeCompact(records,signingKeys.privateKey);
     const raw=Buffer.from(JSON.stringify(packet));
     const stored=await storeAmbientMemoryObject({
       bytes:raw,offers,gatewayUrl:gateway.url,gatewayToken:'gateway-token',
@@ -102,7 +116,7 @@ test('compact authenticated packet survives encrypted two-node Saban storage and
     assert.equal(recovered.object_integrity_verified,true);
     assert.equal(recovered.plaintext_on_storage_nodes,false);
     assert.deepEqual(recovered.bytes,raw);
-    assert.deepEqual(reconstructCompact(recovered.bytes,publicKey,packet.manifestPin),records);
+    assert.deepEqual(reconstructCompact(recovered.bytes,trustedSigner.publicKey,packet.manifestPin),records);
     const again=await storeAmbientMemoryObject({
       bytes:raw,offers,gatewayUrl:gateway.url,gatewayToken:'gateway-token',stateDir:root,replication:2
     });
