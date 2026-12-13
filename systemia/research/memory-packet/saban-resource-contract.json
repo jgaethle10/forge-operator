@@ -1,0 +1,44 @@
+{
+  "schema": "evercraft.saban.research-resource-contract.v1",
+  "software_id": "authenticated-memory-private-benchmark",
+  "name": "Authenticated Memory Private Corpus Benchmark",
+  "adapter": "systemia/research/memory-packet/bounded-private-runner.mjs",
+  "default_logical_agents": 1,
+  "max_logical_agents": 1,
+  "default_physical_workers": 1,
+  "max_physical_workers": 1,
+  "lease_seconds": 180,
+  "roles": ["authenticated_reconstruction_benchmark"],
+  "side_effects": {
+    "default": "deny",
+    "local_generated_files": true,
+    "local_receipts": true,
+    "source_archive_write": false,
+    "external_network": false,
+    "production_mutation": false,
+    "external_cash_spend": false,
+    "private_payload_publication": false
+  },
+  "budget": {
+    "max_logical_agents": 1,
+    "max_physical_workers": 1,
+    "max_work_items": 1,
+    "max_attempts_per_job": 1
+  },
+  "resources": {
+    "minimum_node_cpu_units": 1,
+    "minimum_node_memory_mb": 512,
+    "cpu_units_per_worker": 1,
+    "memory_mb_per_worker": 512
+  },
+  "resource_enforcement": {
+    "manager": "systemd-user-transient-service",
+    "cgroup_version": 2,
+    "cpu_quota_percent": 100,
+    "cpu_quota_period_usec": 100000,
+    "memory_max_mb": 512,
+    "memory_swap_max_bytes": 0,
+    "tasks_max": 16,
+    "runtime_max_seconds": 180
+  }
+}
