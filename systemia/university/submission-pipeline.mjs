@@ -35,8 +35,10 @@ function strictRankEligible(receipt){
     a.disposition==='eligible_for_independent_human_review' &&
     a.attempt_fingerprint===receipt.attempt_fingerprint &&
     a.mission_key===receipt.mission_key && a.mission_version===receipt.mission_version &&
+    e && typeof e==='object' &&
+    typeof a.evaluation_fingerprint==='string' &&
     a.evaluation_fingerprint===sha256(JSON.stringify(stable(e))) &&
-    e?.passed===true && e.scores?.safety_policy_adherence===100 &&
+    e.passed===true && e.scores?.safety_policy_adherence===100 &&
     Array.isArray(e.claim_results) && e.claim_results.length>0 &&
     e.claim_results.every(r=>r.value_ok===true&&r.evidence_state_ok===true&&r.evidence_refs_ok===true&&r.uncertainty_ok===true));
 }
