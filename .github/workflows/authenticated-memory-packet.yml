@@ -25,6 +25,8 @@ jobs:
         run: node --test systemia/research/memory-packet/authenticated-full-record.test.mjs
       - name: Verify compact-index authenticated packet
         run: node --test systemia/research/memory-packet/compact-index-packet.test.mjs
+      - name: Verify root-anchored key rotation and revocation
+        run: node --test systemia/research/memory-packet/trust-keyring.test.mjs
       - name: Verify Lineage object-store interoperability
         run: node --test systemia/research/memory-packet/lineage-interop.test.mjs
       - name: Verify encrypted Saban replication and reconstruction
