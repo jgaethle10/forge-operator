@@ -7,6 +7,7 @@ const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const exactKeys=(v,keys)=>isObject(v)&&Object.keys(v).length===keys.length&&keys.every(k=>Object.hasOwn(v,k));
 const validId=v=>typeof v==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(v);
 const validDigest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
+const compare=(a,b)=>a<b?-1:a>b?1:0;
 const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
 const isoTime=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString()===v;
 const canonical=value=>Buffer.from(JSON.stringify(value),'utf8');
@@ -31,10 +32,10 @@ export function encodeKeyring({revision,keys,revokedKeyIds=[]},rootPrivateKey){
     seenPublicKeys.add(publicFingerprint);
     if(!isoTime(k.notBefore)||!isoTime(k.notAfter)||Date.parse(k.notBefore)>=Date.parse(k.notAfter))fail('key_validity');
     return {keyId:k.keyId,publicKeySpki:k.publicKey.export({format:'der',type:'spki'}).toString('base64'),notBefore:k.notBefore,notAfter:k.notAfter};
-  }).sort((a,b)=>a.keyId.localeCompare(b.keyId));
+  }).sort((a,b)=>compare(a.keyId,b.keyId));
   const revoked=[...revokedKeyIds];
   if(revoked.some(id=>!validId(id))||new Set(revoked).size!==revoked.length)fail('revocation_record');
-  revoked.sort();
+  revoked.sort(compare);
   const body={schema,revision,rootFingerprint,keys:normalized,revokedKeyIds:revoked};
   const signature=sign(null,canonical(body),rootPrivateKey).toString('hex');
   const raw=canonical({...body,signature});
@@ -65,14 +66,14 @@ export function resolveSigningKey(raw,rootPublicKey,{expectedRootFingerprint,exp
   if(!verify(null,canonical(body),rootPublicKey,Buffer.from(signature,'hex')))fail('keyring_signature');
   if(!bundle.keys.length||bundle.keys.length>MAX_KEYS||bundle.revokedKeyIds.length>MAX_KEYS)fail('key_budget');
   const revoked=new Set();let previousRevoked='';
-  for(const id of bundle.revokedKeyIds){if(!validId(id)||revoked.has(id))fail('revocation_record');if(previousRevoked&&previousRevoked.localeCompare(id)>=0)fail('revocation_order');revoked.add(id);previousRevoked=id;}
+  for(const id of bundle.revokedKeyIds){if(!validId(id)||revoked.has(id))fail('revocation_record');if(previousRevoked&&compare(previousRevoked,id)>=0)fail('revocation_order');revoked.add(id);previousRevoked=id;}
   if(revoked.has(keyId))fail('key_revoked');
   const seen=new Set(),seenPublicKeys=new Set();let selected=null,previousKeyId='';
   for(const item of bundle.keys){
     if(!exactKeys(item,['keyId','publicKeySpki','notBefore','notAfter'])||!validId(item.keyId)||seen.has(item.keyId)||
        typeof item.publicKeySpki!=='string'||!isoTime(item.notBefore)||!isoTime(item.notAfter)||
        Date.parse(item.notBefore)>=Date.parse(item.notAfter))fail('key_record');
-    if(previousKeyId&&previousKeyId.localeCompare(item.keyId)>=0)fail('key_order');
+    if(previousKeyId&&compare(previousKeyId,item.keyId)>=0)fail('key_order');
     seen.add(item.keyId);previousKeyId=item.keyId;
     const der=Buffer.from(item.publicKeySpki,'base64');
     if(!der.length||der.toString('base64')!==item.publicKeySpki)fail('key_encoding');
