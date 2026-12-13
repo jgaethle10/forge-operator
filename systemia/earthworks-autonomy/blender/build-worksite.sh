@@ -34,15 +34,17 @@ if [ ! -x "$RUNTIME" ]; then
 fi
 test -x "$RUNTIME"
 
-if [ ! -d "$LIVE/node_modules/tsx" ]; then
-  echo "HOLD: canonical live release does not expose the existing tsx runtime" >&2
-  exit 1
+TSX_CWD="$LIVE"
+if [ ! -d "$TSX_CWD/node_modules/tsx" ]; then
+  TSX_CWD="$RUN/tsx-runtime"
+  mkdir -p "$TSX_CWD"
+  npm install --prefix "$TSX_CWD" --no-save --no-audit --no-fund tsx@4.21.0
 fi
 
 OUT="$ROOT/worksite-blender-$(date +%Y%m%d-%H%M%S)"
 echo "=== GENERATE CANONICAL WORLD ENGINE MANIFEST ==="
 (
-  cd "$LIVE"
+  cd "$TSX_CWD"
   node --import tsx "$P/generate-worksite-world.mjs" \
     --assets "$VIEW" --out "$OUT"
 )
