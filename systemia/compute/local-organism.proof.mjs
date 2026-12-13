@@ -3,7 +3,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
-import { startLocalOrganism } from './local-organism.mjs';
+import { startLocalOrganism, resolveFabricLoopbackPort } from './local-organism.mjs';
+
+assert.equal(resolveFabricLoopbackPort(),0);
+assert.equal(resolveFabricLoopbackPort('0'),0);
+assert.equal(resolveFabricLoopbackPort('18787'),18787);
+for(const value of [null,true,'','-1','1e4','08080','8787',8787,1023,65536,1.5]){
+  assert.throws(()=>resolveFabricLoopbackPort(value),/invalid Fabric loopback port/);
+}
 
 // Diagnostic only inside this synthetic CI proof. Track the responsible
 // source module of any net.Server still LISTENING after the organism closes.
@@ -160,11 +167,16 @@ try {
     true
   );
 
+  const firstFabricOrigin = first.fabric.result.local_url;
+  const firstFabricInstance = first.fabric.result.instance_id;
+  const firstFabricReceipt = first.fabric.receipt.receipt_hash;
+  const fabricPort = Number(new URL(firstFabricOrigin).port);
   await first.close();
   first = null;
 
   second = await startLocalOrganism({
     root,
+    fabricLoopbackPort: fabricPort,
     nodeId: 'chromebook-proof-node',
     releaseRef,
     heartbeatTargetSeconds: 300,
@@ -186,6 +198,9 @@ try {
   assert.equal(secondHealth.kaidance.ok, true,
     'second Kaidance route state: '+String(secondHealth.kaidance.state||'missing').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,60));
   assert.equal(secondHealth.fabric.ok, true);
+  assert.equal(second.fabric.result.local_url, firstFabricOrigin);
+  assert.notEqual(second.fabric.result.instance_id, firstFabricInstance);
+  assert.notEqual(second.fabric.receipt.receipt_hash, firstFabricReceipt);
   verifyCoreProofRoute(await readAdmittedCoreRoute(second),root);
 
   const allocatorSecret = fs.readFileSync(
@@ -226,6 +241,7 @@ try {
     persistent_device_identity: true,
     kaidance_state_survives_restart: true,
     core_redeploys_through_yard: true,
+    fabric_stable_loopback_opt_in_verified: true,
     raven_private_runtime_redeploys_through_core: true,
     raven_inference_gateway_redeploys_through_core: true,
     raven_activation_intent_crosses_local_organism_boundary: true,
