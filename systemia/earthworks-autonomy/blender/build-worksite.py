@@ -464,7 +464,9 @@ def keyframe_world(manifest,recipe,truck_root,camera,terrain_cut,stockpile_key):
 
 def main():
     opt=arguments();manifest_path=Path(opt.manifest).resolve();assets_root=Path(opt.assets).resolve();out=Path(opt.out).resolve()
-    out.mkdir(parents=True,exist_ok=False)
+    out.mkdir(parents=True,exist_ok=True)
+    for reserved in ('earthworks-private-review.blend','earthworks-hero.png','earthworks-preview.mp4','render-receipt.json','rig-inspection.json'):
+        if (out/reserved).exists():raise RuntimeError('output collision: '+reserved)
     manifest_bytes=manifest_path.read_bytes();manifest=json.loads(manifest_bytes)
     if manifest.get("schema")!="evercraft.earthworks.blender-bridge-manifest.v1":raise RuntimeError("manifest schema invalid")
     recipe=manifest["recipe"]
