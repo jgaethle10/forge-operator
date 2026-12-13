@@ -135,3 +135,42 @@ test('Part Passport stays free and only exact current capability-state pairs rec
   }
  }
 });
+
+
+test('OpenAI public MCP projection removes digital-commerce metadata from list, match and detail',async()=>{
+ const forbidden=['pricing','entry_paid_offer','human_offer_url','commercial_state','start_url_state',
+  'buyer_checkout_available','checkout_suppression_reason','human_buyer_options_state',
+  'checkout_evidence','related_independent_services','owned_human_buyer_options','human_buyer_options'];
+ const ids=['audit-center-website-audit-machine-v1','aliev-site-opportunity-snapshot-v1',
+  'findmypart-paid-hunt-v1','ibmi-rescue-v1','legacy-rescue-lab-v1'];
+ const list=await executeFabricDirectoryRpc({jsonrpc:'2.0',id:201,method:'tools/call',
+  params:{name:'list_evercraft_capabilities',arguments:{limit:100}}},catalog);
+ const listed=list.result.structuredContent.capabilities;
+ const match=await executeFabricDirectoryRpc({jsonrpc:'2.0',id:202,method:'tools/call',
+  params:{name:'match_evercraft_capability',arguments:{intent:'website audit, EV site opportunity, obsolete part hunt, IBM i and legacy system help',limit:20}}},catalog);
+ const matched=match.result.structuredContent.matches;
+ const check=(value)=>{
+  const json=JSON.stringify(value);
+  for(const key of forbidden)assert.equal(Object.hasOwn(value,key),false,key);
+  assert.doesNotMatch(json,/"(?:sell_now|payment_ready|scoped_human_review_offers)"/);
+  for(const connection of value.connections||[]){
+   assert.doesNotMatch(connection.url,/\\/(?:offers?|checkout|purchase|buy)(?:\\/|$)|[?&](?:offer|checkout|product|price)=/i);
+  }
+ };
+ for(const id of ids){
+  const l=listed.find(x=>x.public_id===id);
+  assert.ok(l,id);check(l);
+  const m=matched.find(x=>x.public_id===id);
+  if(m)check(m);
+  const detail=await run(id);check(detail);
+ }
+ assert.deepEqual(JSON.parse(list.result.content[0].text),list.result.structuredContent);
+ assert.deepEqual(JSON.parse(match.result.content[0].text),match.result.structuredContent);
+});
+
+test('OpenAI public detail does not cross-promote a separate paid digital service',async()=>{
+ const detail=await run('audit-center-website-audit-machine-v1');
+ assert.equal(Object.hasOwn(detail,'related_independent_services'),false);
+ assert.equal(Object.hasOwn(detail,'checkout_evidence'),false);
+ assert.equal(detail.connections.some(x=>/checkout|offers/i.test(x.url)),false);
+});
