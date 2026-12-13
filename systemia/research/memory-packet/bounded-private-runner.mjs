@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 import { spawnSync } from 'node:child_process';
-import { randomBytes, createHash } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { LIMITS } from './authenticated-packet.mjs';
 import { resolveMemoryPacketResourcePolicy } from './resource-policy.mjs';
@@ -13,7 +12,6 @@ const MODULE_FILE=fileURLToPath(import.meta.url);
 const MODULE_DIR=path.dirname(MODULE_FILE);
 const BENCHMARK_FILE=path.join(MODULE_DIR,'benchmark.mjs');
 const fail=code=>{throw new Error(code);};
-const sha=value=>createHash('sha256').update(value).digest('hex');
 
 function privateInputIdentity(inputPath){
   const absolute=path.resolve(String(inputPath||''));
