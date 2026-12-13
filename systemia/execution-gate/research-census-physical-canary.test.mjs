@@ -2,12 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {runCensusPhysicalCanary} from './research-census-physical-canary.mjs';
 const id='private_census_'+'a'.repeat(32),unit='evercraft-census-attempt-'+'a'.repeat(32)+'.service';
-const h=c=>'sha256:'+c.repeat(64);
+const h=c=>'sha256:'+c.repeat(64),sourceRoot='/tmp/evercraft-source';
 function fixture(){
  const commands=[];
- const prior={status:'allocation_cgroup_observed',observation:{compute_lease_id:id,unit},observation_ref:h('1'),resource_limits_observed:true};
+ const prior={status:'allocation_cgroup_observed',observation:{compute_lease_id:id,unit,source_read_only_path:sourceRoot,
+  network_namespace:{dev:'1',ino:'2'},source_checkout_read_only:true,restrict_address_families:'AF_UNIX'},
+  observation_ref:h('1'),resource_limits_observed:true};
  const cleanup={status:'allocation_cgroup_empty_observed',observation:{compute_lease_id:id,allocation_observation_ref:h('1')},observation_ref:h('2'),cgroup_subtree_empty:true};
- const options={authorize:true,hostname:'NextGen',platform:'linux',newId:()=>id,
+ const options={authorize:true,hostname:'NextGen',platform:'linux',newId:()=>id,sourceRoot,
   invoke:(file,args)=>{commands.push({file,args});return true;},observe:()=>prior,observeCleanup:()=>cleanup};
  return {commands,options,prior,cleanup};
 }
@@ -21,10 +23,14 @@ test('fixed owned systemd lifecycle requests ceilings and independently checks c
  const f=fixture(),r=runCensusPhysicalCanary(f.options);
  assert.equal(r.status,'inert_attempt_lifecycle_observed');
  assert.equal(r.capacity_reserved,false);assert.equal(r.capacity_released,false);assert.equal(r.scanner_executed,false);
+ assert.equal(r.network_namespace_separated,true);assert.equal(r.network_isolation_verified,false);
+ assert.equal(r.source_checkout_read_only_verified,true);
  assert.equal(f.commands.length,2);
  assert.equal(f.commands[0].file,'/usr/bin/systemd-run');
  assert.deepEqual(f.commands[0].args.slice(-3),['--','/usr/bin/sleep','120']);
- for(const x of ['--property=MemoryMax=536870912','--property=CPUQuota=75%','--property=TasksMax=32','--property=RuntimeMaxSec=120s','--property=KillMode=control-group'])
+ for(const x of ['--property=PrivateNetwork=yes','--property=ProtectSystem=strict','--property=ProtectHome=read-only',
+  '--property=RestrictAddressFamilies=AF_UNIX','--property=ReadOnlyPaths='+sourceRoot,
+  '--property=MemoryMax=536870912','--property=CPUQuota=75%','--property=TasksMax=32','--property=RuntimeMaxSec=120s','--property=KillMode=control-group'])
   assert.ok(f.commands[0].args.includes(x));
  assert.deepEqual(f.commands[1],{file:'/usr/bin/systemctl',args:['--user','stop',unit]});
 });
@@ -46,4 +52,11 @@ test('stop or cleanup ambiguity remains held without retries',()=>{
  assert.equal(n,2);
  const g=fixture();assert.equal(runCensusPhysicalCanary({...g.options,observeCleanup:()=>({...g.cleanup,cgroup_subtree_empty:false})}).reason,'cleanup_not_confirmed');
  assert.equal(g.commands.length,2);
+});
+
+test('canary refuses observations that do not prove isolated network namespace and read-only checkout',()=>{
+ const f=fixture();
+ assert.equal(runCensusPhysicalCanary({...f.options,observe:()=>({...f.prior,observation:{...f.prior.observation,source_checkout_read_only:false}})}).reason,'active_observation_unverified');
+ const g=fixture();
+ assert.equal(runCensusPhysicalCanary({...g.options,observe:()=>({...g.prior,observation:{...g.prior.observation,source_read_only_path:'/wrong'}})}).reason,'active_observation_unverified');
 });

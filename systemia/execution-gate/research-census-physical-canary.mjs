@@ -16,29 +16,33 @@ function command(file,args){
 }
 export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),platform=process.platform,
  newId=()=> 'private_census_'+randomBytes(16).toString('hex'),invoke=command,
- observe=observeCensusAllocationCgroup,observeCleanup=observeCensusAllocationCleanup}={}){
+ observe=observeCensusAllocationCgroup,observeCleanup=observeCensusAllocationCleanup,sourceRoot=process.cwd()}={}){
  if(authorize!==true||platform!=='linux'||hostname.toLowerCase()!=='nextgen')return held('owner_nextgen_authorization_required');
  const id=newId();
- if(!idPattern.test(id||''))return held('invalid_canary_identity');
+ if(!idPattern.test(id||'')||typeof sourceRoot!=='string'||!sourceRoot.startsWith('/')||/[\s,:]/.test(sourceRoot)||path.resolve(sourceRoot)!==sourceRoot)return held('invalid_canary_identity');
  const unit='evercraft-census-attempt-'+id.slice('private_census_'.length)+'.service';
  const budget=CENSUS.budget;
  const args=['--user','--unit='+unit,'--property=Type=exec','--property=KillMode=control-group',
   '--property=Delegate=no','--property=NoNewPrivileges=yes','--property=SendSIGKILL=yes',
   '--property=TimeoutStopSec=5s','--property=RuntimeMaxSec='+budget.wall_seconds+'s',
+  '--property=PrivateNetwork=yes','--property=ProtectSystem=strict','--property=ProtectHome=read-only',
+  '--property=RestrictAddressFamilies=AF_UNIX','--property=ReadOnlyPaths='+sourceRoot,
   '--property=MemoryMax='+budget.max_memory_bytes,'--property=TasksMax='+budget.max_tasks,
   '--property=CPUQuota='+(budget.cpu_quota_millicores/10)+'%','--','/usr/bin/sleep',String(budget.wall_seconds)];
  let started=false,stopAttempted=false;
  try{
   if(invoke('/usr/bin/systemd-run',args)!==true)return held('start_not_confirmed',{automatic_runtime_ceiling_requested:true});
   started=true;
-  const prior=observe({computeLeaseId:id});
+  const prior=observe({computeLeaseId:id,sourceRoot});
   const valid=o=>o?.status==='allocation_cgroup_observed'&&o.observation?.compute_lease_id===id&&
-   o.observation.unit===unit&&hash(o.observation_ref)&&o.resource_limits_observed===true;
+   o.observation.unit===unit&&o.observation.source_read_only_path===sourceRoot&&
+   o.observation.network_namespace!==undefined&&o.observation.source_checkout_read_only===true&&
+   o.observation.restrict_address_families==='AF_UNIX'&&hash(o.observation_ref)&&o.resource_limits_observed===true;
   if(!valid(prior))return held('active_observation_unverified',{automatic_runtime_ceiling_requested:true});
   // Check the same invocation immediately before stopping. Do not stop a
   // replacement or retry an uncertain start/stop. RuntimeMaxSec is a backstop,
   // not observed cleanup or evidence of absolute descendant containment.
-  const current=observe({computeLeaseId:id});
+  const current=observe({computeLeaseId:id,sourceRoot});
   if(!valid(current)||prior.observation_ref!==current.observation_ref)return held('invocation_changed',{automatic_runtime_ceiling_requested:true});
   stopAttempted=true;
   if(invoke('/usr/bin/systemctl',['--user','stop',unit])!==true)return held('stop_not_confirmed',{automatic_runtime_ceiling_requested:true});
@@ -49,7 +53,8 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   return {status:'inert_attempt_lifecycle_observed',allocation_observation_ref:prior.observation_ref,
    cleanup_observation_ref:cleanup.observation_ref,resource_limits_observed:true,cgroup_subtree_empty:true,
    capacity_reserved:false,capacity_released:false,descendant_escape_excluded:false,
-   network_isolation_verified:false,source_read_only_verified:false,execution_authorized:false,scanner_executed:false};
+   network_namespace_separated:true,network_address_families_restricted:true,network_isolation_verified:false,
+   source_checkout_read_only_verified:true,execution_authorized:false,scanner_executed:false};
  }catch{return held('canary_lifecycle_uncertain',{start_confirmed:started,stop_attempted:stopAttempted,automatic_runtime_ceiling_requested:true});}
 }
 if(process.argv[1]&&fileURLToPath(import.meta.url)===path.resolve(process.argv[1])){

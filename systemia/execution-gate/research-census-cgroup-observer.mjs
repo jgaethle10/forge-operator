@@ -18,7 +18,7 @@ function bounded(read,file,max=128){
  const s=read(file);requireTrue(typeof s==='string'&&Buffer.byteLength(s)<=max);return s.trim();
 }
 function manager(unit){
- const p=spawnSync('/usr/bin/systemctl',['--user','show',unit,'-p','Id','-p','LoadState','-p','ActiveState','-p','MainPID','-p','ControlGroup','-p','InvocationID','-p','KillMode','-p','Delegate','-p','NoNewPrivileges'],{
+ const p=spawnSync('/usr/bin/systemctl',['--user','show',unit,'-p','Id','-p','LoadState','-p','ActiveState','-p','MainPID','-p','ControlGroup','-p','InvocationID','-p','KillMode','-p','Delegate','-p','NoNewPrivileges','-p','PrivateNetwork','-p','ProtectSystem','-p','ProtectHome','-p','RestrictAddressFamilies'],{
   encoding:'utf8',timeout:5000,maxBuffer:8192,stdio:['ignore','pipe','pipe']});
  requireTrue(!p.error&&p.status===0);
  return Object.fromEntries(p.stdout.trim().split('\n').map(l=>{const i=l.indexOf('=');requireTrue(i>0);return [l.slice(0,i),l.slice(i+1)];}));
@@ -80,14 +80,25 @@ const statIdentity=(stat,p)=>{
 const kernelStat=p=>fs.lstatSync(p,{bigint:true});
 const fileRead=p=>fs.readFileSync(p,'utf8');
 const stable=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const policy=s=>s.KillMode==='control-group'&&s.Delegate==='no'&&s.NoNewPrivileges==='yes';
+const policy=s=>s.KillMode==='control-group'&&s.Delegate==='no'&&s.NoNewPrivileges==='yes'&&
+ s.PrivateNetwork==='yes'&&s.ProtectSystem==='strict'&&s.ProtectHome==='read-only'&&
+ s.RestrictAddressFamilies==='AF_UNIX';
+const namespaceStat=p=>fs.statSync(p,{bigint:true});
+function namespaceIdentity(stat,p){const s=stat(p);return {dev:s.dev.toString(),ino:s.ino.toString()};}
+function mountReadOnly(read,pid,target){
+ const rows=bounded(read,'/proc/'+pid+'/mountinfo',262144).split('\n').filter(Boolean)
+  .map(row=>row.split(' ')).filter(fields=>fields.length>6&&fields[4]===target);
+ requireTrue(rows.length===1);
+ return rows[0][5].split(',').includes('ro');
+}
 function population(read,leaf){
  const rows=bounded(read,leaf+'/cgroup.events',4096).split('\n').filter(x=>x.startsWith('populated '));
  requireTrue(rows.length===1&&/^populated [01]$/.test(rows[0]));return rows[0]==='populated 1';
 }
-export function observeCensusAllocationCgroup({computeLeaseId,read=fileRead,show=manager,stat=kernelStat}={}){
+export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fileRead,show=manager,stat=kernelStat,nsStat=namespaceStat}={}){
  try{
-  requireTrue(process.platform==='linux'&&allocationIdPattern.test(computeLeaseId||''));
+  requireTrue(process.platform==='linux'&&allocationIdPattern.test(computeLeaseId||'')&&
+   typeof sourceRoot==='string'&&sourceRoot.startsWith('/')&&!/[\s,:]/.test(sourceRoot)&&path.resolve(sourceRoot)===sourceRoot);
   const unit=allocationUnit(computeLeaseId);
   const readActive=()=>{
    const raw=show(unit),s=state(raw,unit),leaf='/sys/fs/cgroup'+s.group;
@@ -100,8 +111,17 @@ export function observeCensusAllocationCgroup({computeLeaseId,read=fileRead,show
    const quota=positive(cpu[0]),period=positive(cpu[1]);
    requireTrue(memory===CENSUS.budget.max_memory_bytes&&tasks===CENSUS.budget.max_tasks&&
     BigInt(quota)*1000n===BigInt(period)*BigInt(CENSUS.budget.cpu_quota_millicores)&&population(read,leaf));
-   return {unit,compute_lease_id:computeLeaseId,boot_id:boot(read),invocation_id:s.invocation,
-    control_group:s.group,pid:s.pid,process_start:started,cgroup_identity:statIdentity(stat,leaf),
+   const net=namespaceIdentity(nsStat,'/proc/'+s.pid+'/ns/net');
+   const hostNet=namespaceIdentity(nsStat,'/proc/self/ns/net');
+   const mnt=namespaceIdentity(nsStat,'/proc/'+s.pid+'/ns/mnt');
+   const hostMnt=namespaceIdentity(nsStat,'/proc/self/ns/mnt');
+   requireTrue(!stable(net,hostNet)&&!stable(mnt,hostMnt));
+   requireTrue(mountReadOnly(read,s.pid,'/')&&mountReadOnly(read,s.pid,sourceRoot));
+   return {unit,compute_lease_id:computeLeaseId,source_read_only_path:sourceRoot,
+    boot_id:boot(read),invocation_id:s.invocation,control_group:s.group,pid:s.pid,
+    process_start:started,cgroup_identity:statIdentity(stat,leaf),
+    network_namespace:net,mount_namespace:mnt,root_filesystem_read_only:true,
+    source_checkout_read_only:true,restrict_address_families:'AF_UNIX',
     limits:{memory,tasks,quota,period}};
   };
   const first=readActive();requireTrue(stable(first,readActive()));

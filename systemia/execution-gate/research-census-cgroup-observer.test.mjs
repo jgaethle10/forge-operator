@@ -35,29 +35,34 @@ function allocationFixture(){
  const computeLeaseId='private_census_'+'a'.repeat(32),u='evercraft-census-attempt-'+'a'.repeat(32)+'.service';
  const g='/user.slice/user-1000.slice/user@1000.service/app.slice/'+u,l='/sys/fs/cgroup'+g,pid=987654;
  const s={Id:u,LoadState:'loaded',ActiveState:'active',MainPID:String(pid),ControlGroup:g,InvocationID:'b'.repeat(32),
-  KillMode:'control-group',Delegate:'no',NoNewPrivileges:'yes'};
+  KillMode:'control-group',Delegate:'no',NoNewPrivileges:'yes',PrivateNetwork:'yes',
+  ProtectSystem:'strict',ProtectHome:'read-only',RestrictAddressFamilies:'AF_UNIX'};
  const f=new Map([['/proc/sys/kernel/random/boot_id','12345678-1234-1234-1234-123456789abc'],
   ['/proc/'+pid+'/stat',pid+' (attempt) '+['S',...Array(18).fill('0'),'123456'].join(' ')],
-  ['/proc/'+pid+'/cgroup','0::'+g],[l+'/memory.max','536870912'],[l+'/pids.max','32'],[l+'/cpu.max','75000 100000'],
+  ['/proc/'+pid+'/cgroup','0::'+g],['/proc/'+pid+'/mountinfo',
+  '1 0 0:1 / / ro,relatime - ext4 /dev/root ro\n2 1 0:2 / /tmp/evercraft-source ro,relatime - tmpfs tmpfs ro\n'],
+  [l+'/memory.max','536870912'],[l+'/pids.max','32'],[l+'/cpu.max','75000 100000'],
   [l+'/cgroup.events','populated 1\nfrozen 0']]);
  let inode=123n,missing=false;
  return {computeLeaseId,s,f,leaf:l,read:p=>{if(!f.has(p))throw Error('missing');return f.get(p);},show:()=>({...s}),
+  nsStat:p=>({dev:1n,ino:p==='/proc/self/ns/net'?1n:p==='/proc/self/ns/mnt'?2n:p.endsWith('/ns/net')?3n:4n}),
   stat:p=>{assert.equal(p,l);if(missing)throw Object.assign(Error('missing'),{code:'ENOENT'});
    return {dev:1n,ino:inode,isDirectory:()=>true,isSymbolicLink:()=>false};},
   stopped:()=>{s.ActiveState='inactive';s.MainPID='0';s.InvocationID='';s.ControlGroup='';f.set(l+'/cgroup.events','populated 0');},
   replaceLeaf:()=>{inode++;},removeLeaf:()=>{missing=true;}};
 }
 test('attempt observation binds exact private lease, invocation, boot and kernel leaf',()=>{
- const f=allocationFixture(),p=observeCensusAllocationCgroup(f);
+ const f=allocationFixture(),p=observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source'});
  assert.equal(p.status,'allocation_cgroup_observed');assert.equal(p.capacity_reserved,false);
  assert.equal(p.observation.compute_lease_id,f.computeLeaseId);assert.match(p.observation_ref,/^sha256:[a-f0-9]{64}$/);
- for(const [k,v] of [['KillMode','process'],['Delegate','yes'],['NoNewPrivileges','no']]){
-  const g=allocationFixture();g.s[k]=v;assert.equal(observeCensusAllocationCgroup(g).status,'held');
+ for(const [k,v] of [['KillMode','process'],['Delegate','yes'],['NoNewPrivileges','no'],['PrivateNetwork','no'],
+  ['ProtectSystem','full'],['ProtectHome','yes'],['RestrictAddressFamilies','AF_UNIX AF_INET']]){
+  const g=allocationFixture();g.s[k]=v;assert.equal(observeCensusAllocationCgroup({...g,sourceRoot:'/tmp/evercraft-source'}).status,'held');
  }
 });
 test('cleanup requires stable stopped invocation and empty or collected exact cgroup',()=>{
  for(const removed of [false,true]){
-  const f=allocationFixture(),prior=observeCensusAllocationCgroup(f);
+  const f=allocationFixture(),prior=observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source'});
   assert.equal(observeCensusAllocationCleanup({...f,prior}).status,'held');
   f.stopped();if(removed)f.removeLeaf();
   const result=observeCensusAllocationCleanup({...f,prior});
@@ -69,13 +74,29 @@ test('cleanup requires stable stopped invocation and empty or collected exact cg
 test('cleanup refuses remaining descendants, replacement inode, reboot and invocation mismatch',()=>{
  for(const change of [f=>f.f.set(f.leaf+'/cgroup.events','populated 1'),f=>f.replaceLeaf(),
   f=>f.f.set('/proc/sys/kernel/random/boot_id','87654321-1234-1234-1234-123456789abc'),f=>f.s.InvocationID='c'.repeat(32)]){
-  const f=allocationFixture(),prior=observeCensusAllocationCgroup(f);f.stopped();change(f);
+  const f=allocationFixture(),prior=observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source'});f.stopped();change(f);
   assert.equal(observeCensusAllocationCleanup({...f,prior}).status,'held');
  }
 });
 test('cleanup rejects changed evidence and inconsistent manager observations',()=>{
- const f=allocationFixture(),prior=observeCensusAllocationCgroup(f);f.stopped();
+ const f=allocationFixture(),prior=observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source'});f.stopped();
  assert.equal(observeCensusAllocationCleanup({...f,prior:{...prior,observation:{...prior.observation,pid:1}}}).status,'held');
  let calls=0;
  assert.equal(observeCensusAllocationCleanup({...f,prior,show:()=>({...f.s,ActiveState:++calls===1?'inactive':'active'})}).status,'held');
+});
+
+test('attempt observer requires separate network and mount namespaces plus read-only checkout mount',()=>{
+ const f=allocationFixture(),good=observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source'});
+ assert.equal(good.status,'allocation_cgroup_observed');
+ assert.equal(good.observation.source_checkout_read_only,true);
+ assert.equal(good.observation.restrict_address_families,'AF_UNIX');
+ assert.equal(observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/elsewhere',read:p=>{
+  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / ro - ext4 root ro\n2 1 0:2 / /tmp/evercraft-source ro - tmpfs tmpfs ro\n';
+  return f.read(p);
+ }}).status,'held');
+ assert.equal(observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source',nsStat:p=>({dev:1n,ino:p.endsWith('/ns/net')?1n:2n})}).status,'held');
+ assert.equal(observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source',read:p=>{
+  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / rw - ext4 root rw\n2 1 0:2 / /tmp/evercraft-source ro - tmpfs tmpfs ro\n';
+  return f.read(p);
+ }}).status,'held');
 });
