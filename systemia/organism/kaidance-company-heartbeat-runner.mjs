@@ -7,7 +7,7 @@ import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {randomBytes,createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
-import {planCompanyHeartbeat,validateCompanyLanes} from './kaidance-company-heartbeat.mjs';
+import {planCompanyHeartbeat,validateCompanyLanes,projectCompanyMissionReviewCounts} from './kaidance-company-heartbeat.mjs';
 import {researchCycle} from '../evermaps/cemetery/research-cycle.mjs';
 import {classifyNext} from '../evermaps/cemetery/source-classification.mjs';
 import {writeKaidanceNextAction} from './kaidance-next-action.mjs';
@@ -614,6 +614,12 @@ export function runCompanyHeartbeat({
     ...(radio.status==='verified_receipt'?[
       'source:registry/kaidance-world-radio-development.v1.json',radio.decision_ref]:[])
   ].slice(0,30)};
+ // Preserve raw source counts and distinguish the v1 review envelope from progress.
+ const projected=projectCompanyMissionReviewCounts(snapshot.counts);
+ Object.assign(snapshot,projected);
+ report.mission_review_accounting={...projected.count_accounting,review_counts:projected.counts};
+ snapshot.snapshot_ref=sha(JSON.stringify({prior_ref:snapshot.snapshot_ref,counts:snapshot.counts,
+  count_accounting:snapshot.count_accounting,evidence_refs:snapshot.evidence_refs}));
  fs.mkdirSync(out,{recursive:true,mode:0o700});
  // Commit the cycle watermark LAST. An interrupted write must be retryable
  // without falsely reporting a completed tick with missing evidence receipts.
