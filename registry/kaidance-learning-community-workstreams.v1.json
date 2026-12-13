@@ -89,7 +89,7 @@
         "systemia/university/submission-pipeline.mjs",
         "systemia/university/guarded-research.mjs",
         "systemia/university/benchmark-admission.mjs",
-        "public/benchmarks/systemia-university/attempt.schema.json"
+        "systemia/university/academy-source-review.mjs"
       ],
       "proof_tests": [
         "tests/systemia-university-kaidance.test.mjs",
@@ -98,7 +98,7 @@
       ],
       "maturity": "benchmark_source_and_proving_lane",
       "priority": 2,
-      "next_work": "review_native_submission_admission_and_guarded_agent_practice_before_credential_claims",
+      "next_work": "review_native_submission_admission_guarded_practice_and_synthetic_source_only_computation_before_credential_claims",
       "release_gate": "validated_mission_evidence_review_and_authorized_public_result"
     },
     {
