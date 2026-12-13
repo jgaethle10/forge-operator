@@ -91,12 +91,12 @@ test('attempt observer requires separate network and mount namespaces plus read-
  assert.equal(good.observation.source_checkout_read_only,true);
  assert.equal(good.observation.restrict_address_families,'AF_UNIX');
  assert.equal(observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/elsewhere',read:p=>{
-  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / ro - ext4 root ro\n2 1 0:2 / /tmp/evercraft-source ro - tmpfs tmpfs ro\n';
+  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / ro - ext4 root ro\\n2 1 0:2 / /tmp rw - tmpfs tmpfs rw\\n3 2 0:3 / /tmp/evercraft-source ro - tmpfs tmpfs ro\\n';
   return f.read(p);
  }}).status,'held');
  assert.equal(observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source',nsStat:p=>({dev:1n,ino:p.endsWith('/ns/net')?1n:2n})}).status,'held');
  assert.equal(observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source',read:p=>{
-  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / rw - ext4 root rw\n2 1 0:2 / /tmp/evercraft-source ro - tmpfs tmpfs ro\n';
+  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / rw - ext4 root rw\\n2 1 0:2 / /tmp/evercraft-source ro - tmpfs tmpfs ro\\n';
   return f.read(p);
  }}).status,'held');
 });
