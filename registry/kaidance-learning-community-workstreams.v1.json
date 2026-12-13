@@ -86,7 +86,7 @@
       "source_files": [
         "systemia/university/benchmark-engine.mjs",
         "public/benchmarks/systemia-university/manifest.json",
-        "registry/systemia-university/README.md",
+        "systemia/university/submission-pipeline.mjs",
         "systemia/university/guarded-research.mjs",
         "systemia/university/benchmark-admission.mjs",
         "public/benchmarks/systemia-university/attempt.schema.json"
@@ -98,7 +98,7 @@
       ],
       "maturity": "benchmark_source_and_proving_lane",
       "priority": 2,
-      "next_work": "review_native_benchmark_admission_regressions_and_guarded_agent_practice_before_credential_claims",
+      "next_work": "review_native_submission_admission_and_guarded_agent_practice_before_credential_claims",
       "release_gate": "validated_mission_evidence_review_and_authorized_public_result"
     },
     {

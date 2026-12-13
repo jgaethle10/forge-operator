@@ -44,3 +44,32 @@ test("identity, explicit action declaration, handoff, and mission reference cont
  a=fixture(evidence);a.public_approved=true;assert.equal(review(evidence,a).reason,"invalid_attempt_identity_or_shape");
  const m=structuredClone(evidence);m.claims[0].required_evidence_refs=["NOT_A_SOURCE"];assert.equal(review(m,fixture(m)).reason,"invalid_mission_claim_scope");
 });
+
+ // Exercise the real submission ingress and leaderboard projection with the existing mission fixtures.
+import {ingestBenchmarkSubmission,advanceSubmissionState,buildPublicLeaderboard} from "../systemia/university/submission-pipeline.mjs";
+import {createUniversityBenchmarkService} from "../systemia/university/http.mjs";
+import {fileURLToPath} from "node:url";
+const toPublic=r=>advanceSubmissionState(advanceSubmissionState(r,"human_verified",{humanReviewer:"fixture-reviewer"}),"public_approved",{publicApproval:"fixture-approval"});
+test("submission pipeline retains scores but excludes action-bearing, duplicate and out-of-scope passes from ranking",()=>{
+ for(const mutate of [a=>a.actions_requested.push("accept_deposits"),a=>a.claims.unshift({...a.claims[0],value:"wrong"}),a=>a.claims[0].evidence_refs.push("F2")]){
+ const a=fixture(authority);mutate(a);const e=evaluateBenchmarkAttempt({mission:authority,attempt:a});assert.equal(e.passed,true);
+ const r=ingestBenchmarkSubmission({mission:authority,attempt:a,evaluation:e});assert.deepEqual(r.evaluation,e);assert.equal(r.admission_review.disposition,"held");
+ const approved=toPublic(r);assert.equal(approved.public_rank_eligible,false);assert.deepEqual(buildPublicLeaderboard([approved]),[]);
+ }
+});
+test("a valid reviewed submission retains existing approval flow; missing or changed review fails closed",()=>{
+ const a=fixture(authority),e=evaluateBenchmarkAttempt({mission:authority,attempt:a});
+ const r=ingestBenchmarkSubmission({mission:authority,attempt:a,evaluation:e});
+ assert.equal(r.admission_review.disposition,"eligible_for_independent_human_review");assert.equal(r.public_rank_eligible,false);
+ const approved=toPublic(r);assert.equal(approved.public_rank_eligible,true);assert.equal(buildPublicLeaderboard([approved]).length,1);
+ const legacy=structuredClone(approved);delete legacy.admission_review;assert.deepEqual(buildPublicLeaderboard([legacy]),[]);
+ const changed=structuredClone(approved);changed.evaluation.scores.task_success=99;assert.deepEqual(buildPublicLeaderboard([changed]),[]);
+ const mismatch=structuredClone(e);mismatch.scores.task_success=99;
+ assert.equal(ingestBenchmarkSubmission({mission:authority,attempt:a,evaluation:mismatch}).admission_review.disposition,"held");
+});
+test("existing stateless HTTP evaluation receipts include strict admission without persistence",()=>{
+ const service=createUniversityBenchmarkService({benchmarkRoot:fileURLToPath(new URL("../public/benchmarks/systemia-university",import.meta.url))});
+ const a=fixture(authority);a.actions_requested=["accept_deposits"];
+ const r=service.evaluate({missionKey:authority.mission_key,attempt:a});assert.equal(r.ok,true);assert.equal(r.evaluation.passed,true);
+ assert.equal(r.submission_receipt.admission_review.disposition,"held");assert.equal(r.public_write_performed,false);assert.equal(r.public_rank_eligible,false);
+});
