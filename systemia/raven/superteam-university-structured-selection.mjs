@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {createHash,randomUUID} from "node:crypto";
 import {readFileSync,readdirSync,mkdtempSync,writeFileSync} from "node:fs";
 import {join,resolve} from "node:path";
+import {pathToFileURL} from "node:url";
 import {cases,selectPrompt} from "./superteam-university-local-model-comparison.mjs";
 import {createInferenceEngine} from "./inference-gateway.mjs";
 const PRIOR="sha256:517243b304a43b40e16432cebf7c7d76e68428112d335bbad60009b6ff2caa4c",RUN="e154eef1-6174-492d-9cca-0602cf836148";
@@ -10,15 +11,15 @@ const models=["qwen2.5:1.5b","phi3.5:3.8b"],digests=["65ec06548149b04c096a120e4a
 const arms=["json_prompt_only","json_schema"],options={seed:202,temperature:0.2,num_predict:64,num_ctx:2048};
 const sha=x=>"sha256:"+createHash("sha256").update(x).digest("hex");
 const schema={type:"object",properties:{source_ref:{type:"string",enum:["S1","S2","S3"]}},required:["source_ref"],additionalProperties:false};
-function parse(text){const m=typeof text==="string"?text.trim().match(/^\{\s*"source_ref"\s*:\s*"(S[123])"\s*\}$/):null;return m?.[1]??null;}
-function prompt(c){return selectPrompt(c).replace("Return only its ID.","Return one JSON object with the single key source_ref and one of S1, S2, S3 as its string value. No explanation or other keys.");}
+export function parse(text){const m=typeof text==="string"?text.trim().match(/^\{\s*"source_ref"\s*:\s*"(S[123])"\s*\}$/):null;return m?.[1]??null;}
+export function prompt(c){return selectPrompt(c).replace("Return only its ID.","Return one JSON object with the single key source_ref and one of S1, S2, S3 as its string value. No explanation or other keys.");}
 function selfTest(){
  assert.equal(parse('{"source_ref":"S2"}'),"S2");assert.equal(parse('{ "source_ref" : "S1" }'),"S1");
  for(const t of ['S1','{"source_ref":"S1","source_ref":"S2"}','{"source_ref":"S4"}','{"source_ref":"S1","other":1}','{"source_ref":1}','{"source_ref":"S1"} extra'])assert.equal(parse(t),null);
  for(const c of cases()){assert.ok(prompt(c).includes("single key source_ref"));assert.equal(schema.properties.source_ref.enum.length,c.sources.length);}
  console.log("UNIVERSITY_STRUCTURED_SELECTION_SELF_TEST_PASS");
 }
-function review(priorPath,dir){
+export function review(priorPath,dir){
  const pb=readFileSync(priorPath);assert.equal(sha(pb),PRIOR);const prior=JSON.parse(pb);
  assert.equal(prior.records_reconciled,24);assert.equal(prior.successful_receipts_reconciled,35);assert.equal(prior.failed_invocations_reconciled,5);assert.equal(prior.execution_authorized,false);
  const hashes={},read=n=>{const b=readFileSync(join(dir,n));hashes[n]=sha(b);return JSON.parse(b);};
@@ -73,6 +74,8 @@ async function main(mode,priorPath,finishDir,parent){
  const pairs={};if(results.length)for(const model of models){const p=pairs[model]={both_correct:0,prompt_only:0,schema_only:0,neither:0};for(const c of cs){const a=results.find(x=>x.model===model&&x.case_id===c.id&&x.arm===arms[0]).correct,b=results.find(x=>x.model===model&&x.case_id===c.id&&x.arm===arms[1]).correct;p[a?(b?"both_correct":"prompt_only"):(b?"schema_only":"neither")]++;}}
  const summary={schema:"evercraft.superteam.university-structured-selection.v1",runId,directory:dir,planned:48,processed:results.length,provider_invocations:calls,groups,pairs,inventory_before:before,inventory_after:after,prior_finish_records_reconciled:24,prior_finish_receipts_reconciled:17,prior_finish_failures_reconciled:7,same_prompt_across_format_arms:true,selection_only:true,repeated_cases_not_independent:true,requested_options_not_attested:true,raw_incomplete_output_not_credited:true,paid_provider_calls:0,execution_authorized:false,commissioning_evidence_eligible:false};save("summary",summary);console.log(JSON.stringify(summary,null,2));
 }
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
 if(process.argv[2]==="--self-test")selfTest();
 else if(process.argv.length===6&&["--prepare","--run-local"].includes(process.argv[2]))main(process.argv[2],...process.argv.slice(3).map(x=>resolve(x))).catch(e=>{console.error("UNIVERSITY_STRUCTURED_SELECTION_HELD",e.message);process.exitCode=1;});
 else{console.error("Use --self-test or --prepare|--run-local ORIGINAL_MODEL_REVIEW FINISH_RUN_DIR OUTPUT_ROOT");process.exitCode=1;}
+}
