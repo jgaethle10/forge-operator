@@ -332,7 +332,42 @@ export async function startLocalOrganism({
         fabricRoute.local_health_ok === true
       );
     if (!kaidanceRoute.ok || !coreRoute.ok || !fabricLocalHealthy) {
-      throw new Error('local organism route verification failed');
+      // Redacted startup evidence: preserve the existing fail-closed gate.
+      // Never serialize full health, exception text, URLs or receipt values.
+      const states = new Set(['healthy','degraded','unreachable','missing','public_route_unbound','public_route_verified','public_route_mismatch','public_route_unreachable','local_origin_unreachable']);
+      const summarize = route => ({
+        ok: route?.ok === true,
+        state: states.has(route?.state) ? route.state : 'other',
+        health_present: Boolean(route?.health),
+      });
+      const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+      const evidence = {
+        schema: 'evercraft.local-organism.startup-route-failure.v1',
+        kaidance: {
+          ...summarize(kaidanceRoute),
+          coverage_receipt_valid: kaidanceRoute.health?.coverage_receipt_valid === true,
+          pulse_healthy: kaidanceRoute.health?.state === 'healthy',
+        },
+        core: {
+          ...summarize(coreRoute),
+          running: coreRoute.health?.running === true,
+          failed_count: count(coreRoute.health?.failed_count),
+          held_count: count(coreRoute.health?.held_count),
+          service_count: count(coreRoute.health?.service_count),
+          failed_service_keys: (Array.isArray(coreRoute.health?.services) ? coreRoute.health.services : [])
+            .filter(service => service?.status === 'failed' || service?.status === 'held')
+            .map(service => /^[a-z0-9-]{1,64}$/.test(String(service.service_key || '')) ? service.service_key : 'redacted')
+            .slice(0, 32),
+        },
+        fabric: {
+          ...summarize(fabricRoute),
+          local_health_ok: fabricRoute.local_health_ok === true,
+          accepted_by_gate: fabricLocalHealthy,
+          read_only: fabricRoute.health?.read_only === true,
+          edge_attestation_supported: fabricRoute.health?.edge_attestation_supported === true,
+        },
+      };
+      throw new Error('local organism route verification failed: ' + JSON.stringify(evidence));
     }
 
     const pulse = await yard.getKaidancePulse('kaidance-local-resident');
