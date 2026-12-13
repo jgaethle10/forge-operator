@@ -79,7 +79,7 @@ test('source-only product records cannot create transactions through the public 
   },catalog);
   const found=response.result.structuredContent;
   assert.equal(found.matches[0].public_id,'product:evercraft-rewards');
-  assert.equal(found.matches[0].state,'discovery_only');
+  assert.equal(found.matches[0].state,'source_discovery_only');
   assert.equal(found.transactional,false);
   assert.equal(found.external_action_taken,false);
   const options=await executeFabricDirectoryRpc({
