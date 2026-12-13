@@ -223,6 +223,9 @@ test('start consumes exact authority once and commits reserved capacity before d
   assert.equal(started.state, 'started');
   assert.equal(started.dispatch_allowed, true);
   assert.equal(started.dispatch_performed, false);
+  assert.ok(prepared.lease.authorization_grant_id);
+  assert.equal(started.lease.authorization_grant_id, prepared.lease.authorization_grant_id);
+  assert.equal(gate.getLease(prepared.lease.lease_id).authorization_grant_id, prepared.lease.authorization_grant_id);
 
   const permitState = passport.getActionPermitState(prepared.lease.permit_id, {
     at: '2026-09-27T18:03:00Z',

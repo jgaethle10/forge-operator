@@ -6,7 +6,7 @@ import path from 'node:path';
 import {EvercraftPassport} from '../passport/passport.mjs';
 import {EvercraftMeter} from '../meter/meter.mjs';
 import {EvercraftExecutionGate,requestFingerprint} from './gate.mjs';
-import {createCensusComputeStartVerifier} from '../compute/research-census-private-lease.mjs';
+import {createCensusComputeStartVerifier,createCensusPrivateLease} from '../compute/research-census-private-lease.mjs';
 import {CENSUS,createResearchCensusAdmission} from './research-census-admission.mjs';
 import {EvercraftIntakeFabric} from '../intake-fabric/intake.mjs';
 import {createCensusIntake} from './research-census-intake.mjs';
@@ -372,7 +372,46 @@ test('Compute start verifier reads real Gate and matches exact allocation eviden
  const s=f.gate.startExecution({lease_id:p.lease_id,idempotency_key:'compute-start-fixture',
   start_evidence_ref:requestFingerprint({request:{...identity,allocation}})});
  assert.equal(s.state,'started');
+ assert.equal(f.gate.getLease(p.lease_id).authorization_grant_id,'grant_census');
  assert.equal(verify({...identity,allocation_receipt_ref:allocation}),true);
  assert.equal(verify({...identity,allocation_receipt_ref:'sha256:'+'2'.repeat(64)}),false);
  assert.equal(verify({...identity,attempt_key:'wrong',allocation_receipt_ref:allocation}),false);
+});
+
+test('accepted private goal traverses real Gate and Compute lease with synthetic physical bindings',async t=>{
+ const f=intakeFixture(t),privateGoalDir=path.join(f.root,'goals'),privateStateDir=path.join(f.root,'compute-private');
+ fs.mkdirSync(privateGoalDir,{mode:0o700});fs.mkdirSync(privateStateDir,{mode:0o700});
+ const args={request,actor,grantId:'grant_census'};
+ await f.api.submit(request,'verified-fixture');f.accept();
+ const stage=createCensusGoalCheckpoint({privateGoalDir,intakeApi:f.api,...pins});
+ assert.equal((await stage(args)).status,'goal_staged');
+ const filePath=path.join(privateGoalDir,f.binding.leaseId+'.goal.json'),leases=new Map();
+ const h=c=>'sha256:'+c.repeat(64),events=[];
+ const compute=createCensusPrivateLease({leases,nodeId:'evercraft-node002-nextgen',zeroCost:true,bindings:{
+  privateStateDir,
+  verifyAdmission:async x=>f.api.verifyAdmission({mission_key:x.mission_key,goal_key:x.goal_key,work_key:x.work_key,
+   actor,grant_id:args.grantId,request_fingerprint:x.request_fingerprint,request}),
+  verifyStart:createCensusComputeStartVerifier(f.gate),
+  reservePhysical:async x=>{events.push('reserve');assert.equal(f.gate.getLease(f.binding.leaseId),null);
+   assert.equal(fs.readdirSync(privateStateDir).length,1);
+   return {...x,approved:true,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,
+    allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString()};},
+  runPhysical:async x=>{events.push('run');assert.equal(f.gate.getLease(f.binding.leaseId).state,'started');
+   assert.equal(f.meter.getEntitlementState('ent_census').used,1);
+   return {...x,receipt_ref:h('2'),output_sha256:h('3'),input_manifest_sha256:h('4')};},
+  finalizePhysical:async x=>{events.push('release');assert.equal(f.gate.getLease(f.binding.leaseId).state,'started');
+   return {...x,capacity_released:true,descendant_cleanup_verified:true,cleanup_receipt_ref:h('6'),
+    verification_receipt_ref:x.outcome.receipt_ref};}
+ }});
+ const dispatch=createCensusResidentDispatch({gate:f.gate,...pins,verifyAdmission:f.api.verifyAdmission,
+  reserveOwnedCapacity:compute.reserve,verifyIndependentReadback:async x=>{events.push('readback');
+   return {...x,verified:true,output_sha256:h('3'),input_manifest_sha256:h('4'),verification_receipt_ref:h('5')};}});
+ assert.equal((await dispatch({...args,filePath})).status,'verified_candidate_inventory');
+ assert.deepEqual(events,['reserve','run','readback','release']);
+ assert.equal(leases.size,0);assert.deepEqual(fs.readdirSync(privateStateDir),[]);
+ assert.equal(f.gate.getLease(f.binding.leaseId).state,'completed');
+ assert.equal(f.gate.getLease(f.binding.leaseId).authorization_grant_id,'grant_census');
+ assert.equal((await dispatch({...args,filePath})).status,'held');
+ assert.deepEqual(events,['reserve','run','readback','release']);
+ await compute.close();
 });
