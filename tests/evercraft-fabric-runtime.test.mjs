@@ -341,8 +341,8 @@ test('OpenAI plugin detail does not cross-promote a separate paid diagnosis or e
     assert.equal(Object.hasOwn(result,key),false,key);
   }
   assert.equal(result.public_id,'audit-center-website-audit-machine-v1');
-  assert.equal(result.transactional,undefined);
-  assert.equal(result.external_action_taken,undefined);
+  assert.equal(result.transactional,false);
+  assert.equal(result.external_action_taken,false);
   assert.ok(!JSON.stringify(result).includes(sku.url),'do not surface a paid upsell or buy link in plugin detail');
   const unrelated=(await call('findmypart-paid-hunt-v1')).result.structuredContent;
   assert.equal(Object.hasOwn(unrelated,'related_independent_services'),false);
