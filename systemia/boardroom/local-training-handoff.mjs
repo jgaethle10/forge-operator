@@ -59,8 +59,8 @@ function trainingReceiptRoot(dir,repoRoot){
   root===source||root.startsWith(source+path.sep)||source.startsWith(root+path.sep))throw Error('training_private_receipt_root_required');
  return root;
 }
-function persistTrainingAttempt(root,leaseId,record){
- const filename=path.join(root,hash(leaseId).slice(7)+'.json');
+function persistTrainingAttempt(root,leaseId,record,suffix=''){
+ const filename=path.join(root,hash(leaseId).slice(7)+suffix+'.json');
  const body=JSON.stringify(record)+'\n';
  const fd=fs.openSync(filename,'wx',0o600);
  try{fs.writeFileSync(fd,body);fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
@@ -88,27 +88,47 @@ export function createLocalTrainingWorker({gate,repoRoot,receiptDir,verifyAlloca
    if(!health.ok||h.ok!==true||h.service!=='raven-inference-gateway'||h.loopback_only!==true||h.local_only_constraint_supported!==true||h.provider!=='ollama'||h.model!==allocation.model||h.university_training_profile!=='university-training-json-v1')return held('structured_training_gateway_unverified');
   }catch{return held('structured_training_gateway_unverified')}
   if(!(Date.parse(allocation.expires_at)>Date.now()+125000))return held('allocation_unverified');
-  try{trainingReceiptRoot(receiptRoot,repoRoot);if(fs.existsSync(path.join(receiptRoot,hash(b.leaseId).slice(7)+'.json')))return held('existing_training_receipt_requires_reconciliation')}catch{return held('training_receipt_root_unverified')}
+  try{trainingReceiptRoot(receiptRoot,repoRoot);if(['','.transport','.failure'].some(suffix=>fs.existsSync(path.join(receiptRoot,hash(b.leaseId).slice(7)+suffix+'.json'))))return held('existing_training_receipt_requires_reconciliation')}catch{return held('training_receipt_root_unverified')}
   // The deterministic lease and nonduplicate start are the single-dispatch fence.
   // No caller-supplied start/receipt can substitute for the existing gate.
   let started;
   try{started=gate.startExecution({lease_id:b.leaseId,idempotency_key:b.leaseId+':start',start_evidence_ref:allocation.allocation_receipt_ref})}catch{return held('gate_start_unverified')}
   if(started.state!=='started'||started.duplicate||started.dispatch_allowed!==true)return held('fresh_gate_start_required');
   const requestId=b.leaseId;
+  let stage='gateway_request',transportReceipt=null;
   try{
    const r=await fetchImpl('http://127.0.0.1:4322/v1/infer',{method:'POST',redirect:'error',signal:AbortSignal.timeout(120000),headers:{authorization:'Bearer '+controlToken,'content-type':'application/json'},body:JSON.stringify({schema:'evercraft.raven.inference.request.v1',request_id:requestId,role:'university-training-candidate',input:w.prompt,constraints:{internal_analysis_only:true,no_external_actions:true,no_credential_return:true,local_only:true}})});
+   stage='gateway_body_read';
    const raw=await r.text();
-   if(!r.ok||Buffer.byteLength(raw,'utf8')>100000)throw Error('gateway_response_invalid');
+   stage='gateway_response_size';
+   if(Buffer.byteLength(raw,'utf8')>100000)throw Error('gateway_response_invalid');
+   stage='transport_custody';
+   trainingReceiptRoot(receiptRoot,repoRoot);
+   transportReceipt=persistTrainingAttempt(receiptRoot,b.leaseId,{schema:'evercraft.university.private-training-transport.v1',lease_id:b.leaseId,request_fingerprint:b.fingerprint,http_status:Number.isInteger(r.status)?r.status:null,http_ok:r.ok===true,body:raw,body_sha256:hash(raw)},'.transport');
+   stage='gateway_http_status';
+   if(!r.ok)throw Error('gateway_response_invalid');
+   stage='gateway_json_parse';
    const result=JSON.parse(raw);
+   stage='gateway_response_contract';
    if(result.status!=='completed'||result.provider!=='ollama'||result.model!==allocation.model||result.structured_profile!=='university-training-json-v1'||result.base44_used!==false||result.external_side_effects_authorized!==false||typeof result.text!=='string'||Buffer.byteLength(result.text,'utf8')>50000||!/^sha256:[a-f0-9]{64}$/.test(result.provider_receipt||''))throw Error('gateway_response_invalid');
    const response={schema:'evercraft.agent-training-local-response.v1',roundId:w.roundId,agentId:w.agentId,promptHash:w.promptHash,packetHash:w.packetHash,provider:'ollama',localOnly:true,externalActions:false,model:result.model,rawText:result.text,responseHash:hash(result.text)};
+   stage='native_review';
    const review=reviewLocalTrainingHandoff({handoff:b.canonical,response});
-   const evidence={leaseId:b.leaseId,fingerprint:b.fingerprint,packetHash:w.packetHash,promptHash:w.promptHash,responseHash:response.responseHash,providerReceipt:result.provider_receipt,structuredProfile:result.structured_profile,model:result.model,allocationReceipt:allocation.allocation_receipt_ref,reviewStatus:review.status};
+   const evidence={leaseId:b.leaseId,fingerprint:b.fingerprint,packetHash:w.packetHash,promptHash:w.promptHash,responseHash:response.responseHash,providerReceipt:result.provider_receipt,structuredProfile:result.structured_profile,model:result.model,allocationReceipt:allocation.allocation_receipt_ref,reviewStatus:review.status,transportReceipt};
+   stage='attempt_custody';
    trainingReceiptRoot(receiptRoot,repoRoot);
    const outcomeEvidenceRef=persistTrainingAttempt(receiptRoot,b.leaseId,{schema:'evercraft.university.private-training-attempt.v1',response,review,evidence,execution_authorized:false,current_competency_verified:false});
+   stage='gate_completion';
    const done=gate.completeExecution({lease_id:b.leaseId,idempotency_key:b.leaseId+':complete',outcome_state:'training_attempt_observed',outcome_evidence_ref:outcomeEvidenceRef});
    if(done.state!=='completed'||done.duplicate)throw Error('gate_completion_unverified');
    return {status:'attempt_recorded_pending_independent_review',response,review,evidence,outcomeEvidenceRef,gateReceipt:done.lease.receipt_hash,liveModelExecutionVerified:false,currentCompetencyVerified:false,executionAuthority:false};
-  }catch{return held('started_outcome_requires_reconciliation')}
+  }catch(error){
+   // Preserve transport failure classification even when no provider body
+   // arrived. No exception message, headers, token, or automatic retry.
+   const errorType=['AbortError','TimeoutError','SyntaxError','TypeError','Error'].includes(error?.name)?error.name:'Other';
+   let diagnosticReceipt=null;
+   try{trainingReceiptRoot(receiptRoot,repoRoot);diagnosticReceipt=persistTrainingAttempt(receiptRoot,b.leaseId,{schema:'evercraft.university.private-training-failure.v1',lease_id:b.leaseId,request_fingerprint:b.fingerprint,stage,error_type:errorType,transport_receipt:transportReceipt,execution_outcome:'unknown_requires_reconciliation'},'.failure')}catch{}
+   return {...held('started_outcome_requires_reconciliation'),failureStage:stage,errorType,transportReceipt,diagnosticReceipt};
+  }
  };
 }
