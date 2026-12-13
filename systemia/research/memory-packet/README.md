@@ -6,15 +6,16 @@ Isolated research candidate, not an execution authority or a new storage service
 
 Use SHA-256 content digests and Ed25519 signatures over an ordered record manifest. Every decoder requires an independently supplied trusted public key and exact expected manifest digest. An artifact's own manifestPin is informational, never a trusted pin. Authorized signers must not sign unreviewed historical claims. Historical text remains untrusted data.
 
-Five application/storage paths are under comparison:
+Five application/storage paths are under comparison, plus a root-anchored trust-policy prototype:
 
 - Full-record control: complete payloads plus signed manifest.
 - String-hash packet: local chunk dictionary keyed by 64-character SHA-256 identifiers, with each reference repeating that identifier.
 - Compact-index packet: the same content-addressed chunk table, but packets refer to chunks by bounded integer index. Chunk SHA-256 values remain in the table; reconstructed records are checked against the signed manifest.
 - Lineage large-object interop: store the complete authenticated packet as a Lineage large object, verify chunk and whole-object digests, stream it back, then validate the packet's independent signature and pin.
 - Saban encrypted replication interop: resolve a delegated signer through the root-anchored keyring, store the authenticated packet through two verified local MicroSeed storage agents, AES-256-GCM encrypt chunks, reconstruct after replica reads, and independently verify the application signature and pin.
+- Root-anchored keyring: a fixed Ed25519 root signs a versioned signer inventory, validity windows and revocations. Resolution requires externally retained root fingerprint, full keyring pin and monotonic revision. Delegated packet signers must be distinct from the root. This is a prototype; root custody and durable external trust-state storage are not deployed.
 
-All three use the same manifest schema, Ed25519 key type, external pin and per-record digest. This makes raw JSON and gzip comparisons materially fairer than comparing an authenticated packet to unsigned raw input.
+All three codecs use the same manifest schema, Ed25519 signature type, external pin and per-record digest. Each decoder requires canonical JSON, exact schemas and an explicit public-key verifier input. This makes raw JSON and gzip comparisons materially fairer than comparing an authenticated packet to unsigned raw input.
 
 ## Run
 
@@ -43,7 +44,7 @@ The codec currently accepts only record IDs and payload strings; other DispatchO
 
 CI compares three equally authenticated formats on repeated, unique and archive-shaped synthetic cohorts. The archive-shaped cohort mirrors the observed structure (100 records, 713 references, 205 unique chunks) but uses deterministic high-entropy synthetic payloads, not historical text. Benchmarks include raw JSON bytes, gzip bytes, encode/reconstruct timings and process-lifetime maximum RSS. RSS is not an isolated per-operation peak. Separate tests store the compact packet in the existing Lineage large-object store and the encrypted two-node Saban MicroSeed storage path. Both verify their own storage integrity, recover exact bytes, and then independently verify the application signature and pin. The Saban test uses an ephemeral root-signed keyring, local agents and credentials, with zero external cash spend. Ephemeral test keys only.
 
-The compact-index regression suite includes a deterministic one-byte corruption sweep across the entire canonical artifact, a truncation sweep at every byte boundary, and Unicode roundtrips. Latest dedicated CI totals 62 passing tests across the three codec suites and two storage interoperability suites, with zero failures. The earlier 300-record, 50.34% UTF-16 size-reduction and 1502-check result belongs to a separate unsigned in-memory experiment; it is not a result for these implementations. The first CI benchmark compared an authenticated packet with an unauthenticated gzip baseline and is superseded.
+The compact-index regression suite includes a deterministic one-byte corruption sweep across the entire canonical artifact, a truncation sweep at every byte boundary, and Unicode roundtrips. Latest dedicated CI run 49179675568 totals 87 passing tests across three codec suites, the keyring suite and two storage interoperability suites, with zero failures. The earlier 300-record, 50.34% UTF-16 size-reduction and 1502-check result belongs to a separate unsigned in-memory experiment; it is not a result for these implementations. The first CI benchmark compared an authenticated packet with an unauthenticated gzip baseline and is superseded.
 
 ## Boundaries
 
