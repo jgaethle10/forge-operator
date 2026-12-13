@@ -26,3 +26,12 @@ test('16 references accepted and 17 rejected',()=>{const marker='Root mission: 0
 test('UTF-16 reconstruction limit enforced',()=>{const payload='界'.repeat(LIMITS.units);const x=encode([{id:'wide',payload}]);assert.equal(read(x)[0].payload,payload);const y=encode([{id:'small',payload:'x'}]);y.packets[0].refs=Array(17).fill(0);assert.throws(()=>read(y),/reference_budget/);});
 test('artifact byte limit enforced before parse',()=>assert.throws(()=>reconstructCompact(Buffer.alloc(LIMITS.artifactBytes+1),trusted.publicKey,'0'.repeat(64)),/artifact_budget/));
 test('invalid UTF-8 rejected',()=>assert.throws(()=>reconstructCompact(Buffer.from([0xff]),trusted.publicKey,'0'.repeat(64))));
+
+test('noncanonical whitespace JSON rejected',()=>{const x=encode([a]);assert.throws(()=>reconstructCompact(Buffer.from(JSON.stringify(x,null,2)),trusted.publicKey,x.manifestPin),/noncanonical_json/);});
+test('duplicate JSON keys rejected before semantic interpretation',()=>{const x=encode([a]);const source=raw(x).toString('utf8').replace('"chunks":[','"chunks":[],"chunks":[');assert.throws(()=>reconstructCompact(Buffer.from(source),trusted.publicKey,x.manifestPin),/noncanonical_json/);});
+test('unknown top-level fields rejected',()=>{const x=encode([a]);x.extra='ignored';assert.throws(()=>read(x),/format|noncanonical_json/);});
+test('unknown chunk fields rejected',()=>{const x=encode([a]);x.chunks[0].extra='ignored';assert.throws(()=>read(x),/chunk_format|noncanonical_json/);});
+test('unknown packet and manifest fields rejected',()=>{const x=encode([a]);x.packets[0].extra='ignored';assert.throws(()=>read(x),/record_identity|noncanonical_json/);const y=encode([a]);y.manifest.extra='ignored';assert.throws(()=>read(y),/format|noncanonical_json/);});
+test('artifact manifestPin must agree with independent pin',()=>{const x=encode([a]);x.manifestPin='0'.repeat(64);assert.throws(()=>read(x),/manifest_pin/);});
+test('encoder rejects records with ignored extra fields',()=>assert.throws(()=>encode([{...a,unbound:'data'}]),/record_format/));
+test('encoder rejects null or array records cleanly',()=>{for(const record of [null,[], 'text'])assert.throws(()=>encode([record]),/record_format/);});
