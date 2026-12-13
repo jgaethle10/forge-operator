@@ -39,13 +39,14 @@ async function verifyTerrainMaps(root){
 export function worldDefinition(recipe,assets){
  const cut=recipe.placements.excavator,truckStart=routeToWorld(ROUTES.return.at(-1));
  const truckY=terrainAt(truckStart.x,truckStart.z,recipe.seed);
+ const initialRoute=ROUTES.approach,initialTruckHeading=Math.atan2(initialRoute[1][0]-initialRoute[0][0],initialRoute[1][1]-initialRoute[0][1]);
  const machineMat={id:'machinery',model:'pbr',baseColor:{r:.92,g:.62,b:.12,a:1},metallic:.12,roughness:.48};
  const world={
   schema:'evercraft.world-engine.world.v1',id:'earthworks-cinematic-quarry-001',version:1,tickRateHz:1,gravity:{x:0,y:-9.81,z:0},
   entities:[
    {id:'SITE-TERRAIN',name:'Procedural quarry terrain',transform:{position:{x:0,y:0,z:0}},renderable:{geometryRef:'generated:earthworks-heightfield-v1',materialId:'soil'},tags:['terrain','cinematic']},
    {id:'EX-01',name:'Excavator',transform:{position:{x:cut.x,y:cut.groundY,z:cut.z},rotationDeg:{x:0,y:cut.yawRad*180/Math.PI,z:0}},renderable:{geometryRef:'asset:excavator',materialId:'machinery'},assetRefs:[assets.excavator.sha256],properties:{machineKind:'excavator',state:'waiting-for-truck',assetRights:'review-required'}},
-   {id:'HT-01',name:'Haul truck',transform:{position:{x:truckStart.x,y:truckY,z:truckStart.z},rotationDeg:{x:0,y:0,z:0}},renderable:{geometryRef:'asset:dump-truck',materialId:'machinery'},assetRefs:[assets.truck.sha256],properties:{machineKind:'haul_truck',state:'queue',payloadTons:0,excavatedTons:0,stockpileTons:0,assetRights:'review-required'}},
+   {id:'HT-01',name:'Haul truck',transform:{position:{x:truckStart.x,y:truckY,z:truckStart.z},rotationDeg:{x:0,y:initialTruckHeading*180/Math.PI,z:0}},renderable:{geometryRef:'asset:dump-truck',materialId:'machinery'},assetRefs:[assets.truck.sha256],properties:{machineKind:'haul_truck',state:'queue',payloadTons:0,excavatedTons:0,stockpileTons:0,assetRights:'review-required'}},
    {id:'camera-aerial',name:'Aerial establishing camera',transform:{position:{x:recipe.camera.aerial[0],y:recipe.camera.aerial[1],z:recipe.camera.aerial[2]}},camera:{projection:{type:'perspective',fovYDeg:52},near:.1,far:500,exposure:1.05}},
    {id:'camera-follow',name:'Truck follow camera',transform:{position:{x:truckStart.x+17,y:truckY+11,z:truckStart.z+19}},camera:{projection:{type:'perspective',fovYDeg:48},near:.1,far:500,exposure:1.05}},
    {id:'sun-key',name:'Sun key light',transform:{position:{x:-25,y:48,z:-30},rotationDeg:{x:38,y:0,z:-24}},light:{type:'directional',color:{r:1,g:.88,b:.72},intensity:2.2,castsShadow:true}},
@@ -68,6 +69,7 @@ export function buildWorldTimeline(world,recipe,loop){
  for(let i=1;i<loop.frames.length;i++){
   const frame=loop.frames[i],tick=i,pos=machinePosition(frame,recipe);
   inputs.push({id:'truck-position-'+tick,tick,entityId:'HT-01',kind:'teleport',value:pos});
+  inputs.push({id:'truck-rotation-'+tick,tick,entityId:'HT-01',kind:'set_rotation_deg',value:{x:0,y:frame.position.heading*180/Math.PI,z:0}});
   inputs.push({id:'truck-heading-'+tick,tick,entityId:'HT-01',kind:'set_property',key:'headingRad',value:frame.position.heading});
   for(const [key,value] of Object.entries({state:frame.state,payloadTons:frame.onTruckTons,excavatedTons:frame.excavatedTons,stockpileTons:frame.stockpileTons,cycles:frame.cycles}))inputs.push({id:'truck-'+key+'-'+tick,tick,entityId:'HT-01',kind:'set_property',key,value});
   inputs.push({id:'excavator-state-'+tick,tick,entityId:'EX-01',kind:'set_property',key:'state',value:frame.state==='loading'?'loading':'waiting-for-truck'});
