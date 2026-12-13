@@ -6,12 +6,13 @@ Isolated research candidate, not an execution authority or a new storage service
 
 Use SHA-256 content digests and Ed25519 signatures over an ordered record manifest. Every decoder requires an independently supplied trusted public key and exact expected manifest digest. An artifact's own manifestPin is informational, never a trusted pin. Authorized signers must not sign unreviewed historical claims. Historical text remains untrusted data.
 
-Four application/storage paths are under comparison:
+Five application/storage paths are under comparison:
 
 - Full-record control: complete payloads plus signed manifest.
 - String-hash packet: local chunk dictionary keyed by 64-character SHA-256 identifiers, with each reference repeating that identifier.
 - Compact-index packet: the same content-addressed chunk table, but packets refer to chunks by bounded integer index. Chunk SHA-256 values remain in the table; reconstructed records are checked against the signed manifest.
 - Lineage large-object interop: store the complete authenticated packet as a Lineage large object, verify chunk and whole-object digests, stream it back, then validate the packet's independent signature and pin.
+- Saban encrypted replication interop: store the authenticated packet through two verified local MicroSeed storage agents, AES-256-GCM encrypt chunks, reconstruct after replica reads, and independently verify the application signature and pin.
 
 All three use the same manifest schema, Ed25519 key type, external pin and per-record digest. This makes raw JSON and gzip comparisons materially fairer than comparing an authenticated packet to unsigned raw input.
 
@@ -21,6 +22,7 @@ All three use the same manifest schema, Ed25519 key type, external pin and per-r
     node --test systemia/research/memory-packet/authenticated-full-record.test.mjs
     node --test systemia/research/memory-packet/compact-index-packet.test.mjs
     node --test systemia/research/memory-packet/lineage-interop.test.mjs
+    node --test systemia/research/memory-packet/saban-interop.test.mjs
     node systemia/research/memory-packet/benchmark.mjs --synthetic
 
 The private-input runner accepts a local JSON array of { "id": "...", "payload": "..." } objects using --private-input <path>. It emits aggregate measurements only, never record contents, paths or keys. Do not copy private historical corpora into GitHub or public CI.
@@ -38,7 +40,7 @@ The codec currently accepts only record IDs and payload strings; other DispatchO
 
 ## Synthetic benchmark interpretation
 
-CI compares three equally authenticated formats on repeated, unique and archive-shaped synthetic cohorts. The archive-shaped cohort mirrors the observed structure (100 records, 713 references, 205 unique chunks) but uses deterministic high-entropy synthetic payloads, not historical text. Benchmarks include raw JSON bytes, gzip bytes, encode/reconstruct timings and process-lifetime maximum RSS. RSS is not an isolated per-operation peak. A separate test stores the compact packet in the existing Lineage large-object store, verifies the chunked object, streams exact bytes back and independently verifies the application signature and pin. Ephemeral test keys only.
+CI compares three equally authenticated formats on repeated, unique and archive-shaped synthetic cohorts. The archive-shaped cohort mirrors the observed structure (100 records, 713 references, 205 unique chunks) but uses deterministic high-entropy synthetic payloads, not historical text. Benchmarks include raw JSON bytes, gzip bytes, encode/reconstruct timings and process-lifetime maximum RSS. RSS is not an isolated per-operation peak. Separate tests store the compact packet in the existing Lineage large-object store and the encrypted two-node Saban MicroSeed storage path. Both verify their own storage integrity, recover exact bytes, and then independently verify the application signature and pin. The Saban test uses ephemeral local agents, keys and credentials, with zero external cash spend. Ephemeral test keys only.
 
 The earlier 300-record, 50.34% UTF-16 size-reduction and 1502-check result belongs to a separate unsigned in-memory experiment; it is not a result for these implementations. The first CI benchmark compared an authenticated packet with an unauthenticated gzip baseline and is superseded.
 
