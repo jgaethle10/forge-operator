@@ -32,6 +32,24 @@ This should extend the existing graphics program, not create a separate renderer
 
 ## 2A. Node002 first preflight receipt (2026-12-13)
 
+### Updated adapter receipt (second run, 2026-12-13)
+
+The founder's second run established the Windows host adapter and driver:
+
+- **GPU:** Intel Iris Xe Graphics (integrated graphics; not an Intel Arc discrete GPU).
+- **Windows graphics driver:** 32.0.101.5763.
+- **WSLg:** DISPLAY `:0`, WAYLAND `wayland-0`, WSLg runtime and graphics library directory present; `libd3d12.so` and `libdxcore.so` present.
+- **DRM:** `renderD128` is exposed, but sysfs reports a `faux_driver` and no vendor/device IDs. Do not treat the node as direct proof of a native Linux GPU or a benchmark.
+- **CPU:** Intel Core i5-1335U, 12 logical CPUs.
+- **Memory:** WSL reports 7.6 GiB total / 6.4 GiB available at run time. Total physical Windows RAM has not yet been read.
+
+This confirms that WSLg has the D3D12 graphics bridge and Windows sees Intel Iris Xe. It does **not** yet confirm the OpenGL version WSLg exposes, Vulkan availability, Blender compatibility, or actual accelerated render performance.
+
+Microsoft's WSLg GPU-selection note demonstrates that Mesa's D3D12 backend can expose an Intel Iris Xe adapter while reporting OpenGL 3.3 in its example. That is a historical example, not a measurement of this current NextGen installation. Blender's current requirements specify OpenGL 4.3 and 8 GB minimum RAM; the exact WSL OpenGL capability must therefore be measured before attempting a Blender Linux GUI install. See [Microsoft's WSLg GPU-selection notes](https://github.com/microsoft/wslg/wiki/GPU-selection-in-WSLg) and [Blender's requirements](https://www.blender.org/download/requirements/).
+
+The official Cycles GPU backend documentation lists Intel Arc A/B-series for oneAPI. Iris Xe is not listed, so do not plan on Cycles oneAPI GPU rendering on this adapter. CPU Cycles and Eevee remain candidates, subject to the actual Blender/driver smoke test. See [Cycles GPU rendering support](https://docs.blender.org/manual/en/latest/render/cycles/gpu_rendering.html).
+
+
 The founder ran the first read-only probe on the actual NextGen host:
 
 | Signal | Observed result |
@@ -92,7 +110,7 @@ git fetch origin feat/graphics-blender-to-web-preflight-20261213
 git show FETCH_HEAD:scripts/graphics/blender-node002-preflight.sh | bash
 ```
 
-Use the WSLg bridge, DRM sysfs and Windows host-adapter results to establish whether the exposed render node maps to hardware-accelerated graphics. If that remains unavailable, inspect the Windows GPU and driver directly before choosing the rendering host. Then run a tiny measured viewport/render test and record actual device, render time, memory use and output quality.
+Use the WSLg bridge, DRM sysfs and Windows host-adapter results to establish whether the exposed render node maps to hardware-accelerated graphics. The Windows adapter is now identified as Intel Iris Xe, but WSL OpenGL version and physical host RAM remain unverified. The updated probe also queries Windows physical/free RAM and additional adapter metadata. If the WSL OpenGL version is below Blender's requirement, prefer native Windows Blender rather than installing Blender in WSL. Then run a tiny measured viewport/render test and record actual device, render time, memory use and output quality.
 
 Until those receipts exist, do not install Blender, download models, rent a GPU, or claim a target frame rate. Prefer the existing Windows host for Blender authoring if WSL graphics support proves incomplete; keep the existing NextGen/Three.js review path unchanged until an actual browser decode/render passes.
 
