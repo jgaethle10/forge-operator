@@ -134,7 +134,8 @@ def make_stockpile(recipe, mat):
     radius, peak = 8.5, 1.65
     rings, segments = 12, 48
     verts, faces, heights = [], [], []
-    for r in range(rings+1):
+    verts.append((cx,-cz,terrain_index(recipe,cx,cz)));heights.append(peak)
+    for r in range(1,rings+1):
         q = r/rings
         for s in range(segments):
             a = 2*math.pi*s/segments
@@ -142,10 +143,12 @@ def make_stockpile(recipe, mat):
             h = peak*(1-q*q)**2
             verts.append((x, -z, terrain_index(recipe,x,z)))
             heights.append(h)
-    for r in range(rings):
+    for s in range(segments):
+        faces.append((0,1+s,1+(s+1)%segments))
+    for r in range(1,rings):
+        inner=1+(r-1)*segments;outer=1+r*segments
         for s in range(segments):
-            a=r*segments+s; b=r*segments+(s+1)%segments
-            c=(r+1)*segments+(s+1)%segments; d=(r+1)*segments+s
+            a=inner+s;b=inner+(s+1)%segments;c=outer+(s+1)%segments;d=outer+s
             faces.append((a,d,c,b))
     mesh=bpy.data.meshes.new("StockpileMesh")
     mesh.from_pydata(verts,[],faces);mesh.materials.append(mat);recalc_normals(mesh)
@@ -223,8 +226,9 @@ def build_site_props(recipe,mats):
             a=(fx-1,-(fz-1 if side==0 else fz+13));b=(fx+16,-(fz-1 if side==0 else fz+13))
         else:
             a=(fx+16,-(fz-1));b=(fx+16,-(fz+13))
+        ground_a=terrain_index(recipe,a[0],-a[1]);ground_b=terrain_index(recipe,b[0],-b[1])
         for height in (.65,1.55):
-            curve_line("Perimeter fence rail",[(a[0],a[1],height),(b[0],b[1],height)],.035,mats["metal"])
+            curve_line("Perimeter fence rail",[(a[0],a[1],ground_a+height),(b[0],b[1],ground_b+height)],.035,mats["metal"])
 
     # High-visibility barriers and cones mark, rather than obstruct, work zones.
     for i in range(12):
