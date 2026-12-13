@@ -106,7 +106,7 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
  let failedCheck='input_validation';
  try{
   requireTrue(process.platform==='linux'&&allocationIdPattern.test(computeLeaseId||'')&&
-   typeof sourceRoot==='string'&&sourceRoot.startsWith('/')&&!/[\\s,:]/.test(sourceRoot)&&path.resolve(sourceRoot)===sourceRoot);
+   typeof sourceRoot==='string'&&sourceRoot.startsWith('/')&&!/[\s,:]/.test(sourceRoot)&&path.resolve(sourceRoot)===sourceRoot);
   const unit=allocationUnit(computeLeaseId);
   const readActive=()=>{
    failedCheck='systemd_identity';
@@ -119,7 +119,7 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
    requireTrue(bounded(read,'/proc/'+s.pid+'/cgroup',4096)==='0::'+s.group);
    failedCheck='kernel_resource_limits';
    const memory=positive(bounded(read,leaf+'/memory.max')),tasks=positive(bounded(read,leaf+'/pids.max'));
-   const cpu=bounded(read,leaf+'/cpu.max').split(/\\s+/);
+   const cpu=bounded(read,leaf+'/cpu.max').split(/\s+/);
    requireTrue(cpu.length===2);
    const quota=positive(cpu[0]),period=positive(cpu[1]);
    requireTrue(memory===CENSUS.budget.max_memory_bytes&&tasks===CENSUS.budget.max_tasks&&
@@ -146,8 +146,9 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
   };
   failedCheck='active_observation';
   const first=readActive();
+  const second=readActive();
   failedCheck='stable_second_observation';
-  requireTrue(stable(first,readActive()));
+  requireTrue(stable(first,second));
   const observation={schema:'evercraft.compute.census-cgroup-observation.v1',...first};
   return {status:'allocation_cgroup_observed',observation,observation_ref:digest(observation),
    resource_limits_observed:true,capacity_reserved:false,execution_authorized:false};
