@@ -1,0 +1,252 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { spawnSync } from 'node:child_process';
+import { randomBytes, createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { LIMITS } from './authenticated-packet.mjs';
+import { resolveMemoryPacketResourcePolicy } from './resource-policy.mjs';
+import { readCgroupV2Metrics } from './cgroup-v2-observer.mjs';
+
+const MODULE_FILE=fileURLToPath(import.meta.url);
+const MODULE_DIR=path.dirname(MODULE_FILE);
+const BENCHMARK_FILE=path.join(MODULE_DIR,'benchmark.mjs');
+const fail=code=>{throw new Error(code);};
+const sha=value=>createHash('sha256').update(value).digest('hex');
+
+function privateInputIdentity(inputPath){
+  const absolute=path.resolve(String(inputPath||''));
+  let stat;
+  try{stat=fs.lstatSync(absolute);}catch{fail('private_input_unavailable');}
+  if(stat.isSymbolicLink()||!stat.isFile())fail('private_input_must_be_regular_file');
+  if(typeof process.getuid==='function'&&stat.uid!==process.getuid())fail('private_input_owner_mismatch');
+  if((stat.mode&0o077)!==0)fail('private_input_permissions_must_be_owner_only');
+  if(stat.size<2||stat.size>LIMITS.artifactBytes)fail('private_input_size_budget');
+  return {
+    path:fs.realpathSync(absolute),
+    identity:{dev:stat.dev,ino:stat.ino,size:stat.size,mtimeMs:stat.mtimeMs},
+  };
+}
+
+function privateReceiptPath(receiptPath,inputPath){
+  const requested=path.resolve(String(receiptPath||''));
+  if(!receiptPath||requested===inputPath)fail('receipt_path_invalid');
+  const parent=path.dirname(requested);
+  fs.mkdirSync(parent,{recursive:true,mode:0o700});
+  const realParent=fs.realpathSync(parent);
+  const parentStat=fs.statSync(realParent);
+  if(!parentStat.isDirectory())fail('receipt_parent_not_directory');
+  if(typeof process.getuid==='function'&&parentStat.uid!==process.getuid())fail('receipt_parent_owner_mismatch');
+  if((parentStat.mode&0o022)!==0)fail('receipt_parent_must_not_be_group_or_world_writable');
+  const resolved=path.join(realParent,path.basename(requested));
+  if(fs.existsSync(resolved))fail('receipt_already_exists');
+  return resolved;
+}
+
+function parseJsonOutput(stdout){
+  try{
+    const value=JSON.parse(String(stdout||'').trim());
+    if(!value||typeof value!=='object'||Array.isArray(value))fail('benchmark_output_invalid');
+    if(value.all_exact_roundtrip!==true||value.equally_authenticated!==true||!Number.isSafeInteger(value.records)||value.records<1)fail('benchmark_exact_roundtrip_not_verified');
+    return value;
+  }catch{fail('benchmark_output_invalid');}
+}
+
+function assertAppliedLimits(metrics,enforcement){
+  const expectedCpuQuota=Math.round(enforcement.cpu_quota_period_usec*enforcement.cpu_quota_percent/100);
+  if(metrics.memory_max_bytes!==enforcement.memory_max_bytes)fail('cgroup_memory_max_not_applied');
+  if(metrics.memory_swap_max_bytes!==enforcement.memory_swap_max_bytes)fail('cgroup_swap_limit_not_applied');
+  if(metrics.cpu_quota_usec!==expectedCpuQuota||metrics.cpu_period_usec!==enforcement.cpu_quota_period_usec)fail('cgroup_cpu_quota_not_applied');
+  if(metrics.pids_max!==enforcement.tasks_max)fail('cgroup_tasks_max_not_applied');
+  if(metrics.memory_peak_bytes<=0||metrics.memory_peak_bytes>enforcement.memory_max_bytes)fail('cgroup_memory_peak_invalid');
+}
+
+function resourceOutcome(metrics,enforcement){
+  const events=metrics.memory_events;
+  const reasons=[];
+  if(events.max>0)reasons.push('memory_max_event');
+  if(events.oom>0)reasons.push('memory_oom_event');
+  if(events.oom_kill>0)reasons.push('memory_oom_kill_event');
+  if(metrics.memory_peak_bytes>enforcement.memory_max_bytes)reasons.push('memory_peak_exceeded');
+  if(metrics.memory_swap_current_bytes>0)reasons.push('swap_usage_observed');
+  if(metrics.pids_current>enforcement.tasks_max)reasons.push('task_limit_exceeded');
+  return {ok:reasons.length===0,reasons};
+}
+
+function atomicPrivateReceipt(file,receipt){
+  const temp=file+'.'+process.pid+'.'+randomBytes(6).toString('hex')+'.tmp';
+  const bytes=Buffer.from(JSON.stringify(receipt,null,2)+'\n','utf8');
+  let fd;
+  try{
+    fd=fs.openSync(temp,'wx',0o600);
+    fs.writeFileSync(fd,bytes);
+    fs.fsyncSync(fd);
+    fs.closeSync(fd);fd=null;
+    // link() gives an atomic create-only commit and never overwrites an existing receipt.
+    fs.linkSync(temp,file);
+    fs.unlinkSync(temp);
+    const directory=fs.openSync(path.dirname(file),'r');
+    try{fs.fsyncSync(directory);}finally{fs.closeSync(directory);}
+  }catch(error){
+    if(fd!==undefined&&fd!==null)try{fs.closeSync(fd);}catch{}
+    try{fs.unlinkSync(temp);}catch{}
+    throw error;
+  }
+}
+
+function verifyInputUnchanged(inputPath,identity){
+  const stat=fs.lstatSync(inputPath);
+  return !stat.isSymbolicLink()&&stat.isFile()&&stat.dev===identity.dev&&stat.ino===identity.ino&&
+    stat.size===identity.size&&stat.mtimeMs===identity.mtimeMs;
+}
+
+function runInside(inputPath,receiptPath){
+  const grant=resolveMemoryPacketResourcePolicy();
+  const enforcement=grant.enforcement;
+  const source=privateInputIdentity(inputPath);
+  const receipt=path.resolve(receiptPath);
+  const initialMetrics=readCgroupV2Metrics();
+  assertAppliedLimits(initialMetrics,enforcement);
+  const child=spawnSync(process.execPath,[BENCHMARK_FILE,'--private-input',source.path],{
+    encoding:'utf8',
+    maxBuffer:4*1024*1024,
+    timeout:Math.max(1000,(enforcement.runtime_max_seconds-10)*1000),
+    stdio:['ignore','pipe','ignore'],
+  });
+  let benchmark=null;
+  let benchmarkStatus='failed';
+  if(!child.error&&child.status===0){
+    try{benchmark=parseJsonOutput(child.stdout);benchmarkStatus='completed';}
+    catch{benchmarkStatus='invalid_output';}
+  }else if(child.error?.code==='ETIMEDOUT'){
+    benchmarkStatus='runtime_timeout';
+  }else if(child.signal==='SIGKILL'){
+    benchmarkStatus='child_killed';
+  }
+  const metrics=readCgroupV2Metrics();
+  assertAppliedLimits(metrics,enforcement);
+  const resource=resourceOutcome(metrics,enforcement);
+  const unchanged=verifyInputUnchanged(source.path,source.identity);
+  const status=benchmarkStatus==='completed'&&resource.ok&&unchanged?'verified':
+    !resource.ok?'resource_limit_hit':!unchanged?'source_changed_during_run':'benchmark_failed';
+  const body={
+    schema:'evercraft.research.memory-packet.private-benchmark-receipt.v1',
+    status,
+    software_id:grant.software_id,
+    saban_grant:grant,
+    benchmark,
+    resource_observation:{
+      ...metrics,
+      memory_peak_within_limit:metrics.memory_peak_bytes<=enforcement.memory_max_bytes,
+      no_memory_limit_events:metrics.memory_events.max===0,
+      no_oom_events:metrics.memory_events.oom===0&&metrics.memory_events.oom_kill===0,
+      resource_limit_reasons:resource.reasons,
+    },
+    input_observation:{
+      bytes:source.identity.size,
+      regular_file:true,
+      owner_only_permissions:true,
+      unchanged_during_run:unchanged,
+      source_path_disclosed:false,
+      source_digest_recorded:false,
+      source_payloads_recorded:false,
+    },
+    controls:{
+      private_payloads_in_receipt:false,
+      signing_keys_in_receipt:false,
+      production_mutation:false,
+      source_archive_write:false,
+      external_network:false,
+      external_cash_spend_usd:0,
+    },
+    completed_at:new Date().toISOString(),
+  };
+  atomicPrivateReceipt(receipt,body);
+  process.stdout.write(JSON.stringify({status,records:benchmark?.records??null,resource_limit_reasons:resource.reasons})+'\n');
+  return status==='verified'?0:2;
+}
+
+function parseArgs(argv){
+  const get=name=>{const index=argv.indexOf(name);return index>=0?argv[index+1]||'': '';};
+  return {input:get('--private-input'),receipt:get('--receipt')};
+}
+
+function preflightHost(){
+  let controllers='';
+  try{controllers=fs.readFileSync('/sys/fs/cgroup/cgroup.controllers','utf8').trim().split(/\s+/);}
+  catch{fail('cgroup_v2_unavailable');}
+  for(const name of ['cpu','memory','pids'])if(!controllers.includes(name))fail('cgroup_v2_controller_missing:'+name);
+  const userManager=spawnSync('systemctl',['--user','show-environment'],{stdio:'ignore',timeout:5000});
+  if(userManager.error||userManager.status!==0)fail('systemd_user_manager_unavailable');
+  const systemdRun=spawnSync('systemd-run',['--version'],{stdio:'ignore',timeout:5000});
+  if(systemdRun.error||systemdRun.status!==0)fail('systemd_run_unavailable');
+}
+
+function runOuter({input,receipt}){
+  const grant=resolveMemoryPacketResourcePolicy();
+  const source=privateInputIdentity(input);
+  const receiptFile=privateReceiptPath(receipt,source.path);
+  preflightHost();
+  const e=grant.enforcement;
+  const unit='evercraft-memory-packet-'+process.pid+'-'+randomBytes(6).toString('hex');
+  const args=[
+    '--user','--wait','--collect','--pipe',`--unit=${unit}`,
+    `--property=MemoryMax=${e.memory_max_bytes}`,
+    `--property=MemorySwapMax=${e.memory_swap_max_bytes}`,
+    `--property=CPUQuota=${e.cpu_quota_percent}%`,
+    `--property=CPUQuotaPeriodSec=${e.cpu_quota_period_usec}us`,
+    `--property=TasksMax=${e.tasks_max}`,
+    `--property=RuntimeMaxSec=${e.runtime_max_seconds}s`,
+    '--property=NoNewPrivileges=yes',
+    '--property=PrivateTmp=yes',
+    '--property=UMask=0077',
+    `--property=WorkingDirectory=${MODULE_DIR}`,
+    '--',
+    process.execPath,MODULE_FILE,'--inside',source.path,receiptFile,
+  ];
+  const launched=spawnSync('systemd-run',args,{
+    encoding:'utf8',
+    maxBuffer:1024*1024,
+    timeout:(e.runtime_max_seconds+30)*1000,
+    stdio:['ignore','pipe','ignore'],
+  });
+  if(launched.error?.code==='ETIMEDOUT'){
+    spawnSync('systemctl',['--user','stop',unit+'.service'],{stdio:'ignore',timeout:5000});
+  }
+  if(!fs.existsSync(receiptFile)){
+    process.stderr.write('Bounded private benchmark did not produce a receipt; resource enforcement or execution failed.\n');
+    return 1;
+  }
+  const st=fs.lstatSync(receiptFile);
+  if(st.isSymbolicLink()||!st.isFile()||(st.mode&0o077)!==0)fail('receipt_permissions_invalid');
+  const result=JSON.parse(fs.readFileSync(receiptFile,'utf8'));
+  process.stdout.write(JSON.stringify({
+    status:result.status,
+    receipt:receiptFile,
+    private_input_path_disclosed:false,
+    private_payloads_disclosed:false,
+    systemd_run_exit_status:launched.status??null,
+  })+'\n');
+  return result.status==='verified'?0:2;
+}
+
+function main(){
+  try{
+    if(process.argv[2]==='--inside'){
+      const code=runInside(process.argv[3],process.argv[4]);
+      process.exitCode=code;
+      return;
+    }
+    const args=parseArgs(process.argv.slice(2));
+    if(!args.input||!args.receipt)fail('usage');
+    process.exitCode=runOuter(args);
+  }catch{
+    process.stderr.write('Bounded private benchmark rejected its input, admission, or resource environment. No private payload was emitted.\n');
+    process.exitCode=1;
+  }
+}
+
+if(process.argv[1]&&path.resolve(process.argv[1])===MODULE_FILE)main();
+
+export { assertAppliedLimits, parseJsonOutput, privateInputIdentity, resourceOutcome };
