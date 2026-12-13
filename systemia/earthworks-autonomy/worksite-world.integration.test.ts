@@ -28,6 +28,8 @@ test('EarthWorks material loop compiles into deterministic canonical World Engin
   assert.ok(frame.visualFrame.renderables.some(r=>r.entityId==='HT-01'));
   assert.ok(frame.visualFrame.renderables.some(r=>r.entityId==='SITE-TERRAIN'));
  }
+ const headings=first.timeline.map(f=>f.worldSnapshot.entities.find(e=>e.id==='HT-01').transform.rotationDeg?.y);
+ assert.ok(headings.every(Number.isFinite));assert.ok(new Set(headings.map(x=>x.toFixed(3))).size>1);
  const final=first.timeline.at(-1).worldSnapshot.entities.find(e=>e.id==='HT-01').properties;
  assert.equal(final.state,'queue');
  assert.equal(final.payloadTons,0);
