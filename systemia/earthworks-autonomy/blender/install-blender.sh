@@ -35,11 +35,21 @@ curl --proto '=https' --proto-redir '=https' --fail --location \
 ACTUAL_BYTES="$(stat -c '%s' "$STAGE/$ARCHIVE")"
 test "$ACTUAL_BYTES" = "$BYTES"
 
-EXPECTED_SHA="$(awk -v file="$ARCHIVE" '
-  NF >= 2 && $1 ~ /^[[:xdigit:]]{64}$/ {
-    name=$2; sub(/^\*/, "", name);
-    if (name == file) print tolower($1)
-  }' "$STAGE/checksums.sha256")"
+EXPECTED_SHA="$(python3 - "$STAGE/checksums.sha256" "$ARCHIVE" <<'PY'
+import re, sys
+path, filename = sys.argv[1:]
+matches = []
+for line in open(path, encoding="utf-8"):
+    if filename not in line:
+        continue
+    match = re.search(r"(?<![0-9a-fA-F])[0-9a-fA-F]{64}(?![0-9a-fA-F])", line)
+    if match:
+        matches.append(match.group(0).lower())
+if len(matches) != 1:
+    raise SystemExit("official checksum entry missing or ambiguous")
+print(matches[0])
+PY
+)"
 
 if ! [[ "$EXPECTED_SHA" =~ ^[a-f0-9]{64}$ ]]; then
   echo "HOLD: official SHA-256 entry missing or ambiguous" >&2
