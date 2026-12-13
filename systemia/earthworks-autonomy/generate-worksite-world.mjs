@@ -20,7 +20,7 @@ async function verifyAsset(root,spec){
  if(bytes.length!==spec.bytes||sha(bytes)!==spec.sha256)throw Error('asset_integrity_hold:'+spec.id);
  return {id:spec.id,file:spec.file,bytes:bytes.length,sha256:spec.sha256,sourceRef:spec.sourceRef,declaredLicense:spec.declaredLicense,rightsState:'unknown',rightsApproved:false,productionImportAuthorized:false};
 }
-function worldDefinition(recipe,assets,loop){
+export function worldDefinition(recipe,assets){
  const cut=recipe.placements.excavator,truckStart=routeToWorld(ROUTES.return.at(-1));
  const truckY=terrainAt(truckStart.x,truckStart.z,recipe.seed);
  const machineMat={id:'machinery',model:'pbr',baseColor:{r:.92,g:.62,b:.12,a:1},metallic:.12,roughness:.48};
@@ -47,6 +47,32 @@ function machinePosition(frame,recipe){
  const p=routeToWorld([frame.position.x,frame.position.z]);
  return {x:p.x,y:terrainAt(p.x,p.z,recipe.seed),z:p.z};
 }
+export function buildWorldTimeline(world,recipe,loop){
+ const inputs=[];
+ for(let i=1;i<loop.frames.length;i++){
+  const frame=loop.frames[i],tick=i,pos=machinePosition(frame,recipe);
+  inputs.push({id:'truck-position-'+tick,tick,entityId:'HT-01',kind:'teleport',value:pos});
+  inputs.push({id:'truck-heading-'+tick,tick,entityId:'HT-01',kind:'set_property',key:'headingRad',value:frame.position.heading});
+  for(const [key,value] of Object.entries({state:frame.state,payloadTons:frame.onTruckTons,excavatedTons:frame.excavatedTons,stockpileTons:frame.stockpileTons,cycles:frame.cycles}))inputs.push({id:'truck-'+key+'-'+tick,tick,entityId:'HT-01',kind:'set_property',key,value});
+  inputs.push({id:'excavator-state-'+tick,tick,entityId:'EX-01',kind:'set_property',key:'state',value:frame.state==='loading'?'loading':'waiting-for-truck'});
+  const posForCamera={x:pos.x+recipe.camera.followOffset[0],y:pos.y+recipe.camera.followOffset[1],z:pos.z+recipe.camera.followOffset[2]};
+  inputs.push({id:'camera-follow-'+tick,tick,entityId:'camera-follow',kind:'teleport',value:posForCamera});
+  if(tick===recipe.camera.transitionAtTick)inputs.push({id:'activate-follow-camera',tick,kind:'activate_camera',cameraEntityId:'camera-follow',transitionId:'aerial-to-follow'});
+ }
+ const replay=replayWorld(world,loop.frames.length-1,inputs);
+ if(!replay.deterministic)throw Error('world_engine_replay_not_deterministic');
+ const runtime=new EvercraftWorldRuntime(world),timeline=[];
+ let snap=runtime.snapshot();
+ function record(frame){
+  const visualFrame=compileVisualFrame(world.id,snap.tick,snap.timeSec,world.visualScene,snap.entities,snap.cameraRuntime,snap.activeEntityIds);
+  timeline.push({simulationTimeSec:frame.time,tick:snap.tick,snapshotDigest:snap.digest,worldSnapshot:snap,visualFrame});
+ }
+ record(loop.frames[0]);
+ for(let i=1;i<loop.frames.length;i++){snap=runtime.step(inputs.filter(x=>x.tick===i));record(loop.frames[i]);}
+ if(timeline.length!==loop.frames.length||snap.digest!==replay.finalSnapshotDigest)throw Error('world_engine_timeline_receipt_mismatch');
+ return {replay,timeline,finalSnapshot:snap};
+}
+
 async function main(){
  const opt=args(process.argv.slice(2)),assetRoot=resolve(opt.assets),out=resolve(opt.out);
  await mkdir(out,{recursive:false,mode:0o700});
@@ -56,29 +82,8 @@ async function main(){
  const [excavator,truck]=await Promise.all([verifyAsset(assetRoot,EXCAVATOR),verifyAsset(assetRoot,TRUCK)]);
  const recipe=buildWorksiteRecipe(opt.seed),loop=buildMaterialLoop();
  const assets={excavator,truck};
- const world=worldDefinition(recipe,assets,loop),definitionDigest=worldDefinitionDigest(world),runtime=new EvercraftWorldRuntime(world);
- const inputs=[];
- for(let i=1;i<loop.frames.length;i++){
-  const frame=loop.frames[i],tick=i,pos=machinePosition(frame,recipe);
-  inputs.push({id:'truck-position-'+tick,tick,entityId:'HT-01',kind:'teleport',value:pos});
-  inputs.push({id:'truck-heading-'+tick,tick,entityId:'HT-01',kind:'set_property',key:'headingRad',value:frame.position.heading});
-  for(const [key,value] of Object.entries({state:frame.state,payloadTons:frame.onTruckTons,excavatedTons:frame.excavatedTons,stockpileTons:frame.stockpileTons,cycles:frame.cycles}))inputs.push({id:'truck-'+key+'-'+tick,tick,entityId:'HT-01',kind:'set_property',key,value});
-  inputs.push({id:'excavator-state-'+tick,tick,entityId:'EX-01',kind:'set_property',key:'state',value:frame.state==='loading'?'loading':'waiting-for-truck'});
-  inputs.push({id:'camera-follow-'+tick,tick,entityId:'camera-follow',kind:'teleport',value:{x:pos.x+recipe.camera.followOffset[0],y:pos.y+recipe.camera.followOffset[1],z:pos.z+recipe.camera.followOffset[2]}});
-  if(tick===recipe.camera.transitionAtTick)inputs.push({id:'activate-follow-camera',tick,kind:'activate_camera',cameraEntityId:'camera-follow',transitionId:'aerial-to-follow'});
- }
- const replay=replayWorld(world,loop.frames.length-1,inputs);if(!replay.deterministic)throw Error('world_engine_replay_not_deterministic');
- const timeline=[];
- let snap=runtime.snapshot();
- function record(frame){
-  const visualFrame=compileVisualFrame(world.id,snap.tick,snap.timeSec,world.visualScene,snap.entities,snap.cameraRuntime,snap.activeEntityIds);
-  timeline.push({simulationTimeSec:frame.time,tick:snap.tick,snapshotDigest:snap.digest,worldSnapshot:snap,visualFrame});
- }
- record(loop.frames[0]);
- for(let i=1;i<loop.frames.length;i++){
-  snap=runtime.step(inputs.filter(x=>x.tick===i));record(loop.frames[i]);
- }
- if(timeline.length!==loop.frames.length||snap.digest!==replay.finalSnapshotDigest)throw Error('world_engine_timeline_receipt_mismatch');
+ const world=worldDefinition(recipe,assets),definitionDigest=worldDefinitionDigest(world);
+ const {replay,timeline}=buildWorldTimeline(world,recipe,loop);
  const manifest={
   schema:'evercraft.earthworks.blender-bridge-manifest.v1',createdAt:new Date().toISOString(),seed:opt.seed,
   worldDefinition:world,worldDefinitionDigest:definitionDigest,replayReceipt:replay,recipe,assets,timeline,
