@@ -1,0 +1,70 @@
+# Blender-to-Web graphics upgrade: evidence and integration plan
+
+**Parent mission:** [Graphics Department #1450](https://github.com/jgaethle10/forge-operator/issues/1450)  
+**Related work:** [geometry-aware cutaway #2655](https://github.com/jgaethle10/forge-operator/pull/2655), [EarthWorks review and cinematic fleet #2656](https://github.com/jgaethle10/forge-operator/pull/2656).  
+**State:** research-backed proposal plus read-only readiness probe. No renderer/runtime change, install, spend, publication, or production import is claimed.
+
+## 1. What was found
+
+### SHUTO / EDENFALL
+
+[SHUTO / EDENFALL](https://shuto-edenfall.tokengremlin.chatgpt.site/) is a playable open-world browser racer by [@TokenGremlin](https://x.com/TokenGremlin/status/2132062028676112460). BrowserGaming reports it as verified playable on a computer on 2026-12-13 and describes a two-car city racer with four races, a city tour, weather/time choices, and a photo studio. Its technical summary identifies Three.js r160/WebGL 2 for the city plus a WebGPU finishing stage.
+
+The creator reports: two prompts; 1 hour 2 minutes; 3.6% of a $200 plan quota; ten Blender projects; more than 112,000 triangles per playable car; 120 Hz vehicle physics; synthesized engine/weather/train audio; no external assets; and a single 9.99 MB HTML file. These are **creator-reported claims**, not independently reproduced measurements. Treat the demo as evidence of a compelling direction, not a performance or delivery guarantee.
+
+### Reusable open workflow
+
+[cth9191/blender-to-web](https://github.com/cth9191/blender-to-web) is MIT-licensed and describes two reusable skills:
+
+- **blender-by-parts:** deterministic Blender Python build from a numeric parts file; one builder per section; independent arithmetic/build inspectors; blind visual comparisons; source project and render preserved.
+- **blender-to-web:** section-by-section geometry budgets; remove only geometry that cannot be seen; bake supported materials; preserve named parts; compress the web asset; compare the Blender original and browser export from the same camera and lighting.
+
+The repository reports a 1.66-million-triangle browser model at 61 fps on one Windows/NVIDIA RTX 5090 setup, with a 328,000-triangle fallback. It explicitly says only NVIDIA was tested, laptops with integrated graphics should use a light model, and phones should receive film/stills rather than the 3D payload. Those figures are not transferable to Node002 without a local measurement.
+
+## 2. What Evercraft already has
+
+This should extend the existing graphics program, not create a separate renderer or product:
+
+- **#1450** is the canonical graphics quality mission. It already requires real asset provenance, actual rendered-pixel review, camera/lighting quality, mobile legibility, and a founder release gate.
+- **#2656** already has an isolated EarthWorks Three.js review path using `GLTFLoader`, `KTX2Loader`, and `MeshoptDecoder`. Its meshopt precheck deliberately reports `geometryDecoded=false`, `textureDecoded=false`, `rigKinematicsVerified=false`, `rightsApproved=false`, and `productionImportAuthorized=false`. A container precheck is not a decoded/rendered asset receipt.
+- **#2655** already carries geometry-aware cutaway/exploded-assembly work. A Blender model with stable named parts could eventually supply higher-quality geometry for that workflow.
+- The separate public Worlds `owned-glb.mjs` admission path is intentionally narrower: one static, untextured triangle mesh, bounded to 8 MiB, with SHA-256 and rights checks. It is not a general Blender/glTF importer. Do not silently broaden or bypass that contract.
+
+## 3. Proposed Evercraft pipeline
+
+Keep the current World Engine/Fallen/Clip chain and use Blender as an **offline asset-authoring and rendering stage**, not a new production runtime:
+
+1. **Readiness first.** Run `scripts/graphics/blender-node002-preflight.sh` on NextGen/Node002. It checks Blender, Python/Pillow, Node, browser, memory/disk, and visible graphics APIs. It performs no network requests, installs, writes, service changes, or production mutations.
+2. **One asset, one purpose.** Start with an original heavy-equipment hero asset for the existing EarthWorks work. Define the object's intended use (cinematic shot, browser hero, or exploded educational view) before modeling.
+3. **Numeric source of truth.** Keep a deterministic Blender Python build script, a versioned parts file, named section/node IDs, envelopes, and a build log. Do not let a reference image overrule measured geometry. Use the reference for finish and lighting only; do not copy its design.
+4. **Independent checks.** Before modeling, check part dimensions, interfaces, and clashes. After modeling, check bounds, overlaps, floating parts, node names, and triangle/material counts. Fresh reviewers compare rendered frames blind against a predeclared bar.
+5. **Two deliberate outputs.** Preserve the editable `.blend` and a high-quality offline film/still. Export a bounded GLB for the existing review viewer. Bake only the material channels the target renderer can reproduce; record any lost shader features explicitly.
+6. **Tier by actual hardware.** Produce a high-detail desktop asset and a light integrated-graphics asset only after measuring Node002. Phones receive a poster/film fallback and do not download the 3D model.
+7. **Prove the handoff.** Hash source and export; record licence/creator/attribution, file bytes, node names, triangle counts, texture sizes, decoder versions, device/GPU, frame time, and actual browser screenshots. Compare Blender and browser output using the same camera and lighting.
+8. **Promote only after review.** Keep the asset in the private review lane until real browser decode, visual quality, performance, rights, and founder approval pass. Export is not publication; a passing parser is not visual acceptance.
+
+## 4. First acceptance gate
+
+For the first original EarthWorks equipment asset:
+
+- Node002 preflight confirms Blender 5.x (or a reviewed compatible version), Python 3.10+, Pillow, Node 20+, available storage, and the actual graphics adapter.
+- Blender source is deterministic and reproducible from its parts file.
+- The GLB has no external resource URLs; every mesh/node is named; geometry and textures are actually decoded in the browser.
+- High-detail and light tiers are compared on the actual target machine. No RTX 5090 numbers are assumed.
+- The same three camera views are rendered in Blender and in the browser. A human reviewer records the strongest/weakest frame and rejects visible loss, clipping, black-on-black materials, or toy-like proportions.
+- The review receipt distinguishes modeled/simulated content from real footage or verified physical measurements.
+- No paid GPU, image credits, model subscription, asset purchase, new server, runtime replacement, production deployment, customer delivery, or public posting without separate founder authorization.
+
+## 5. Immediate next action
+
+Run the read-only preflight on **NextGen/Node002**. Use its actual hardware result to choose the first asset tier and whether local Blender rendering is viable. Until that receipt exists, do not install Blender, download models, rent a GPU, or claim a target frame rate.
+
+## Sources
+
+- SHUTO / EDENFALL playable page: https://shuto-edenfall.tokengremlin.chatgpt.site/
+- Independent game description and reported stack: https://browsergaming.com/games/shuto-edenfall/
+- Creator's public post: https://x.com/TokenGremlin/status/2132062028676112460
+- MIT workflow and documented limits: https://github.com/cth9191/blender-to-web
+- Blender glTF 2.0 export documentation: https://docs.blender.org/manual/en/latest/addons/scene_gltf2.html
+- Three.js GLTFLoader decoder support: https://threejs.org/docs/pages/GLTFLoader.html
+- Three.js KTX2 texture transcoding: https://threejs.org/docs/pages/KTX2Loader.html
