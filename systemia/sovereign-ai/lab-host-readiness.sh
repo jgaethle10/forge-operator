@@ -112,8 +112,8 @@ fi
 
 
 printf '\n=== LOCAL MODEL STORE CANDIDATE (READ-ONLY) ===\n'
-if [[ -n "$OLLAMA_MODELS" ]]; then
-  model_store_candidate="$OLLAMA_MODELS"
+if [[ -n "$(printenv OLLAMA_MODELS 2>/dev/null || true)" ]]; then
+  model_store_candidate="$(printenv OLLAMA_MODELS)"
   model_store_source="OLLAMA_MODELS environment override"
 else
   model_store_candidate="$HOME/.ollama/models"
