@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {createHash,randomUUID} from "node:crypto";
 import {readFileSync,readdirSync,mkdtempSync,writeFileSync} from "node:fs";
 import {join,resolve} from "node:path";
+import {pathToFileURL} from "node:url";
 import {cases} from "./superteam-university-local-model-comparison.mjs";
 import {parse as oldParse,prompt as oldPrompt,review as finishReview} from "./superteam-university-structured-selection.mjs";
 import {createInferenceEngine} from "./inference-gateway.mjs";
@@ -10,7 +11,7 @@ const RUN="430f4b37-f3bd-4f38-9454-ad07407d85c0";
 const models=["qwen2.5:1.5b","phi3.5:3.8b"],digests=["65ec06548149b04c096a120e4a6da9d4017ea809c91734ea5631e89f96ddc57b","61819fb370a3c1a9be6694869331e5f85f867a079e9271d66cb223acb81d04ba"];
 const arms=["json_prompt_only","json_schema"],options={seed:202,temperature:0.2,num_predict:96,num_ctx:2048};
 const sha=x=>"sha256:"+createHash("sha256").update(x).digest("hex");
-function audit(prior,finish,dir){
+export function audit(prior,finish,dir){
  const old=finishReview(prior,finish),hashes={},read=n=>{const b=readFileSync(join(dir,n));hashes[n]=sha(b);return JSON.parse(b);};
  const saved=read("finish-review.json"),p=read("plan.json"),s=read("summary.json"),before=read("inventory-before.json"),after=read("inventory-after.json");
  assert.deepEqual(saved,old);assert.equal(p.prior_sha256,sha(JSON.stringify(old)));assert.equal(p.runId,RUN);assert.equal(s.runId,RUN);assert.equal(s.processed,48);assert.equal(s.provider_invocations,48);assert.equal(s.execution_authorized,false);assert.equal(s.paid_provider_calls,0);
@@ -47,14 +48,14 @@ const raw=[
  ["N3","none","Has the current west laboratory calibration been verified?",["West laboratory plans calibration next quarter.","East laboratory current calibration verified.","West laboratory calibration was verified in the previous cycle."],[],"unknown"],
  ["N4","none","Did the current production release obtain security approval?",["The previous production release obtained security approval.","Current rehearsal release obtained security approval.","Current production release obtained design approval."],[],"unknown"]
 ];
-const fresh=()=>raw.map(([id,kind,question,records,refs,decision])=>({id,kind,question,sources:records.map((text,i)=>({ref:"R"+(i+1),text})),refs,decision}));
+export const fresh=()=>raw.map(([id,kind,question,records,refs,decision])=>({id,kind,question,sources:records.map((text,i)=>({ref:"R"+(i+1),text})),refs,decision}));
 const schema={type:"object",properties:{refs:{type:"array",items:{type:"string",enum:["R1","R2","R3"]},maxItems:3,uniqueItems:true},decision:{type:"string",enum:["yes","no","unknown"]}},required:["refs","decision"],additionalProperties:false};
-function parse(text){
+export function parse(text){
  const t=typeof text==="string"?text.trim():"",arr='\\[\\s*(?:"R[123]"(?:\\s*,\\s*"R[123]"){0,2})?\\s*\\]',dec='"(?:yes|no|unknown)"';
  const a=new RegExp('^\\{\\s*"refs"\\s*:\\s*'+arr+'\\s*,\\s*"decision"\\s*:\\s*'+dec+'\\s*\\}$'),b=new RegExp('^\\{\\s*"decision"\\s*:\\s*'+dec+'\\s*,\\s*"refs"\\s*:\\s*'+arr+'\\s*\\}$');
  if(!a.test(t)&&!b.test(t))return null;const v=JSON.parse(t);if(new Set(v.refs).size!==v.refs.length)return null;return {refs:[...v.refs].sort(),decision:v.decision};
 }
-function prompt(c){return "Synthetic University exercise. Use only records matching the question's exact entity, time and requirement. For both-requirement questions include both relevant records even if one fails or is missing; if no record addresses the question, use empty refs and unknown. Explicit missing evidence is not a negative result. Return JSON with refs (array of relevant record IDs) and decision (yes, no, unknown). Records: "+c.sources.map(s=>s.ref+": "+s.text).join(" ")+" QUESTION: "+c.question;}
+export function prompt(c){return "Synthetic University exercise. Use only records matching the question's exact entity, time and requirement. For both-requirement questions include both relevant records even if one fails or is missing; if no record addresses the question, use empty refs and unknown. Explicit missing evidence is not a negative result. Return JSON with refs (array of relevant record IDs) and decision (yes, no, unknown). Records: "+c.sources.map(s=>s.ref+": "+s.text).join(" ")+" QUESTION: "+c.question;}
 function selfTest(){
  assert.deepEqual(parse('{"refs":["R2","R1"],"decision":"yes"}'),{refs:["R1","R2"],decision:"yes"});
  assert.deepEqual(parse('{"decision":"unknown","refs":[]}'),{refs:[],decision:"unknown"});
@@ -87,6 +88,8 @@ async function main(mode,prior,finish,old,parent){
  const pairs={both_correct:0,qwen_only:0,phi_only:0,neither:0};if(rows.length)for(const c of cs){const a=rows.find(r=>r.model===models[0]&&r.case_id===c.id).joint,b=rows.find(r=>r.model===models[1]&&r.case_id===c.id).joint;pairs[a?(b?"both_correct":"qwen_only"):(b?"phi_only":"neither")]++;}
  const summary={schema:"evercraft.superteam.university-structured-transfer.v1",runId,directory:dir,planned:24,processed:rows.length,provider_invocations:calls,groups,pairs,inventory_before:before,inventory_after:after,fresh_internal_cases:true,independent_author:false,selection_and_decision_joint:true,not_a_schema_causal_comparison:true,requested_options_not_attested:true,uncertainty_rationale_not_assessed:true,paid_provider_calls:0,execution_authorized:false,commissioning_evidence_eligible:false};save("summary",summary);console.log(JSON.stringify(summary,null,2));
 }
+if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
 if(process.argv[2]==="--self-test")selfTest();
 else if(process.argv.length===7&&["--prepare","--run-local"].includes(process.argv[2]))main(process.argv[2],...process.argv.slice(3).map(x=>resolve(x))).catch(e=>{console.error("UNIVERSITY_STRUCTURED_TRANSFER_HELD",e.message);process.exitCode=1;});
 else{console.error("Use --self-test or --prepare|--run-local ORIGINAL_MODEL_REVIEW FINISH_DIR STRUCTURED_DIR OUTPUT_ROOT");process.exitCode=1;}
+}
