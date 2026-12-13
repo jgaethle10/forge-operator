@@ -67,13 +67,38 @@ try{
  assert.equal(renewal.route_health_reverified,true);
  assert.equal(renewal.route_verified,false);
  assert.equal((await get(edge.result.local_url+'/health')).active_routes,1);
+ // Stop and replace the exact logical deployment. The previous lease is still
+ // held deliberately to exercise stale-incarnation rejection.
+ const oldBinding=binding;
+ await yard.stopDeployment('universal-fabric-proof',{reason:'proof_replace'});
+ const replacement=await yard.deployRelease({...common,deploymentId:'universal-fabric-proof',workloadClass:'systemia.fabric-local-mcp.v1',input:{port:0,fabric_catalog:[{public_id:'edge-proof-v2',name:'Replacement Proof',description:'Synthetic replacement catalog.',state:'available',connections:[]}]}});
+ assert.equal(replacement.state,'ready');
+ assert.notEqual(replacement.result.instance_id,fabric.result.instance_id);
+ assert.notEqual(replacement.receipt.receipt_hash,fabric.receipt.receipt_hash);
+ await assert.rejects(()=>broker.renewBinding(oldBinding,{ttlMs:120000}),/public_route_renewal_stale_binding/);
+ const retired=await broker.releaseBinding(oldBinding,{reason:'proof_rebind'});
+ assert.equal(retired.released,true);
+ binding=null;
+ assert.equal((await get(edge.result.local_url+'/health')).active_routes,0);
+ binding=await broker.bindDeployment('universal-fabric-proof',{requestedHostname:'fabric-proof',ttlMs:120000});
+ assert.equal(binding.instance_id,replacement.result.instance_id);
+ assert.equal(binding.deployment_receipt_hash,replacement.receipt.receipt_hash);
+ assert.notEqual(binding.route_lease_id,oldBinding.route_lease_id);
+ const reboundHealth=await get(binding.origin+'/health');
+ assert.equal(reboundHealth.instance_id,replacement.result.instance_id);
+ assert.equal(reboundHealth.deployment_receipt_ref,replacement.receipt.receipt_hash);
+ const replacementCatalog=await rpc(3,'tools/call',{name:'list_evercraft_capabilities',arguments:{limit:10}});
+ assert.equal(replacementCatalog.structuredContent.total,1);
+ assert.equal(replacementCatalog.structuredContent.capabilities[0].public_id,'edge-proof-v2');
+ assert.equal(replacementCatalog.structuredContent.external_action_taken,false);
+ assert.equal((await broker.renewBinding(binding,{ttlMs:120000})).route_health_reverified,true);
  const released=await broker.releaseBinding(binding,{reason:'proof_complete'});
  assert.equal(released.released,true);
  binding=null;
  assert.equal((await get(edge.result.local_url+'/health')).active_routes,0);
  await yard.stopDeployment('universal-fabric-proof',{reason:'proof_complete'});
  await yard.stopDeployment('fabric-edge-proof',{reason:'proof_complete'});
- console.log(JSON.stringify({schema:'evercraft.fabric.yard-edge-loopback-proof.v1',ok:true,route_lease_bound:true,receipt_match:true,mcp_roundtrip:true,lease_renewed:true,lease_released:true,proof_scope:'loopback_only',public_https_verified:false,production_cutover_authorized:false,production_mutations:0},null,2));
+ console.log(JSON.stringify({schema:'evercraft.fabric.yard-edge-loopback-proof.v1',ok:true,route_lease_bound:true,receipt_match:true,mcp_roundtrip:true,lease_renewed:true,lease_released:true,replacement_identity_verified:true,stale_renewal_rejected:true,replacement_mcp_verified:true,replacement_lease_renewed:true,upstream_port_changed:replacement.result.local_url!==fabric.result.local_url,proof_scope:'loopback_only',public_https_verified:false,production_cutover_authorized:false,production_mutations:0},null,2));
 }finally{
  if(binding&&broker)try{await broker.releaseBinding(binding,{reason:'proof_cleanup'});}catch{}
  if(node)await node.close();
