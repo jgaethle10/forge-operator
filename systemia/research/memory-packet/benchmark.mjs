@@ -1,4 +1,4 @@
-import { openSync, readSync, closeSync, fstatSync } from 'node:fs';
+import { constants, openSync, readSync, closeSync, fstatSync } from 'node:fs';
 import { createHash, generateKeyPairSync } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
@@ -8,8 +8,9 @@ import { encodeFullRecords, reconstructFullRecords } from './authenticated-full-
 import { encodeCompact, reconstructCompact } from './compact-index-packet.mjs';
 
 const hash = text => createHash('sha256').update(text).digest('hex');
+const exactRecord = record => record !== null && typeof record === 'object' && !Array.isArray(record) && Object.keys(record).length === 2 && Object.hasOwn(record,'id') && Object.hasOwn(record,'payload') && typeof record.id === 'string' && typeof record.payload === 'string';
 function readBounded(path) {
-  const fd = openSync(path, 'r');
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
   try {
     const s = fstatSync(fd);
     if (!s.isFile() || s.size > LIMITS.artifactBytes) throw Error('input_file_budget');
@@ -55,7 +56,8 @@ function historicalLike() {
 // Ed25519 key type and per-record integrity checks.
 function bench(label, input) {
   if (!Array.isArray(input) || !input.length || input.length > LIMITS.records) throw Error('input_record_budget');
-  const records = input.map(({id,payload})=>({id,payload}));
+  if (!input.every(exactRecord)) throw Error('input_record_schema');
+  const records = input.map(record=>({id:record.id,payload:record.payload}));
   const {privateKey,publicKey}=generateKeyPairSync('ed25519');
   const t0=performance.now();
   const full=encodeFullRecords(records,privateKey);
