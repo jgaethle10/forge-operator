@@ -2,6 +2,7 @@
 import {createHash} from 'node:crypto';
 import {mkdir,readFile,writeFile} from 'node:fs/promises';
 import {resolve,join} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {buildMaterialLoop,ROUTES} from './material-loop.mjs';
 import {buildWorksiteRecipe,routeToWorld,terrainAt} from './worksite-scene.mjs';
 import {EvercraftWorldRuntime,replayWorld,worldDefinitionDigest} from '../world-engine/engine.ts';
@@ -111,4 +112,6 @@ async function main(){
  await writeFile(join(out,'asset-receipt.json'),JSON.stringify({schema:'evercraft.earthworks.private-asset-review.v1',assets,rightsApproved:false,productionImportAuthorized:false},null,2)+'\n',{flag:'wx',mode:0o600});
  console.log(JSON.stringify({schema:manifest.schema,out,seed:opt.seed,terrainVertices:recipe.terrain.nx*recipe.terrain.nz,vegetation:recipe.vegetation.length,timelineFrames:timeline.length,worldDefinitionDigest,replayReceipt:replay,assets:Object.values(assets).map(a=>({id:a.id,bytes:a.bytes,sha256:a.sha256,rightsApproved:a.rightsApproved})),manifestSha256:manifest.manifestSha256,customerDeliveryAuthorized:false,publicationAuthorized:false},null,2));
 }
-main().catch(error=>{console.error('WORKSITE_BUILD_HOLD:',error.message);process.exitCode=1;});
+if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
+ main().catch(error=>{console.error('WORKSITE_BUILD_HOLD:',error.message);process.exitCode=1;});
+}
