@@ -17,9 +17,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Verify authenticated deduplicated packet
+      - name: Verify authenticated string-hash packet
         run: node --test systemia/research/memory-packet/authenticated-packet.test.mjs
       - name: Verify equally authenticated full-record control
         run: node --test systemia/research/memory-packet/authenticated-full-record.test.mjs
-      - name: Compare signed full-record and deduplicated synthetic cohorts
+      - name: Verify compact-index authenticated packet
+        run: node --test systemia/research/memory-packet/compact-index-packet.test.mjs
+      - name: Compare all three signed storage formats
         run: node systemia/research/memory-packet/benchmark.mjs --synthetic
