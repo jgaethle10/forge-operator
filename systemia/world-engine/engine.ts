@@ -69,6 +69,7 @@ export type WorldInput =
   | { id:string; tick:number; entityId:string; kind:'impulse'; value:Vec3 }
   | { id:string; tick:number; entityId:string; kind:'set_velocity'; value:Vec3 }
   | { id:string; tick:number; entityId:string; kind:'teleport'; value:Vec3 }
+  | { id:string; tick:number; entityId:string; kind:'set_rotation_deg'; value:Vec3 }
   | { id:string; tick:number; entityId:string; kind:'set_animation_parameter'; key:string; value:AnimationParameter }
   | { id:string; tick:number; entityId:string; kind:'set_navigation_target'; value:Vec3 }
   | { id:string; tick:number; entityId:string; kind:'clear_navigation_target' }
@@ -397,6 +398,11 @@ export class EvercraftWorldRuntime {
     if(input.kind==='teleport'){
       finiteVec3(input.value,'teleport');
       entity.transform.position=clone(input.value);
+      return;
+    }
+    if(input.kind==='set_rotation_deg'){
+      finiteVec3(input.value,'set_rotation_deg');
+      entity.transform.rotationDeg=clone(input.value);
       return;
     }
     if(input.kind==='set_property'){
