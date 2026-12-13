@@ -60,6 +60,13 @@ export function createLocalTrainingWorker({gate,repoRoot,verifyAllocation,contro
   let allocation;
   try{allocation=await verifyAllocation(binding)}catch{return held('allocation_unverified')}
   if(!allocation||!Object.keys(binding).every(k=>allocation[k]===binding[k])||allocation.approved!==true||allocation.human_gate_approved!==true||allocation.owned_allocation_active!==true||allocation.local_only!==true||allocation.zero_spend_only!==true||allocation.isolated_data!==true||allocation.resource_limits_enforced!==true||!/^sha256:[a-f0-9]{64}$/.test(allocation.allocation_receipt_ref||'')||typeof allocation.model!=='string'||!allocation.model.trim()||!(Date.parse(allocation.expires_at)>Date.now()+125000))return held('allocation_unverified');
+  // Do not consume a lease against a legacy, unconstrained gateway.
+  try{
+   const health=await fetchImpl('http://127.0.0.1:4322/health',{method:'GET',redirect:'error',signal:AbortSignal.timeout(3000)});
+   const h=await health.json();
+   if(!health.ok||h.ok!==true||h.service!=='raven-inference-gateway'||h.loopback_only!==true||h.local_only_constraint_supported!==true||h.provider!=='ollama'||h.model!==allocation.model||h.university_training_profile!=='university-training-json-v1')return held('structured_training_gateway_unverified');
+  }catch{return held('structured_training_gateway_unverified')}
+  if(!(Date.parse(allocation.expires_at)>Date.now()+125000))return held('allocation_unverified');
   // The deterministic lease and nonduplicate start are the single-dispatch fence.
   // No caller-supplied start/receipt can substitute for the existing gate.
   let started;
@@ -71,10 +78,10 @@ export function createLocalTrainingWorker({gate,repoRoot,verifyAllocation,contro
    const raw=await r.text();
    if(!r.ok||Buffer.byteLength(raw,'utf8')>100000)throw Error('gateway_response_invalid');
    const result=JSON.parse(raw);
-   if(result.status!=='completed'||result.provider!=='ollama'||result.model!==allocation.model||result.base44_used!==false||result.external_side_effects_authorized!==false||typeof result.text!=='string'||Buffer.byteLength(result.text,'utf8')>50000||!/^sha256:[a-f0-9]{64}$/.test(result.provider_receipt||''))throw Error('gateway_response_invalid');
+   if(result.status!=='completed'||result.provider!=='ollama'||result.model!==allocation.model||result.structured_profile!=='university-training-json-v1'||result.base44_used!==false||result.external_side_effects_authorized!==false||typeof result.text!=='string'||Buffer.byteLength(result.text,'utf8')>50000||!/^sha256:[a-f0-9]{64}$/.test(result.provider_receipt||''))throw Error('gateway_response_invalid');
    const response={schema:'evercraft.agent-training-local-response.v1',roundId:w.roundId,agentId:w.agentId,promptHash:w.promptHash,packetHash:w.packetHash,provider:'ollama',localOnly:true,externalActions:false,model:result.model,rawText:result.text,responseHash:hash(result.text)};
    const review=reviewLocalTrainingHandoff({handoff:b.canonical,response});
-   const evidence={leaseId:b.leaseId,fingerprint:b.fingerprint,packetHash:w.packetHash,promptHash:w.promptHash,responseHash:response.responseHash,providerReceipt:result.provider_receipt,model:result.model,allocationReceipt:allocation.allocation_receipt_ref,reviewStatus:review.status};
+   const evidence={leaseId:b.leaseId,fingerprint:b.fingerprint,packetHash:w.packetHash,promptHash:w.promptHash,responseHash:response.responseHash,providerReceipt:result.provider_receipt,structuredProfile:result.structured_profile,model:result.model,allocationReceipt:allocation.allocation_receipt_ref,reviewStatus:review.status};
    const outcomeEvidenceRef=hash(JSON.stringify(evidence));
    const done=gate.completeExecution({lease_id:b.leaseId,idempotency_key:b.leaseId+':complete',outcome_state:'training_attempt_observed',outcome_evidence_ref:outcomeEvidenceRef});
    if(done.state!=='completed'||done.duplicate)throw Error('gate_completion_unverified');
