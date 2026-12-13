@@ -15,6 +15,12 @@ if grep -qi microsoft /proc/version 2>/dev/null; then
 else
   printf 'WSL=false_or_unknown\n'
 fi
+if command -v nproc >/dev/null 2>&1; then
+  printf 'CPU_LOGICAL_CORES=%s\n' "$(nproc)"
+fi
+if command -v lscpu >/dev/null 2>&1; then
+  lscpu 2>/dev/null | awk -F: '/^Model name:/ {gsub(/^[ \t]+/, "", $2); print "CPU_MODEL="$2; exit}'
+fi
 
 if command -v free >/dev/null 2>&1; then
   free -h | awk 'NR==2 {print "MEMORY_TOTAL="$2, "MEMORY_AVAILABLE="$7}'
@@ -56,8 +62,41 @@ fi
 if command -v npm >/dev/null 2>&1; then
   printf 'NPM_VERSION=%s\n' "$(npm --version 2>/dev/null || printf unavailable)"
 fi
+if [[ -x /usr/bin/python3 ]]; then
+  /usr/bin/python3 -B - <<'PY'
+import importlib.util, platform
+print("SYSTEM_PYTHON_VERSION=" + platform.python_version())
+print("SYSTEM_PYTHON_PILLOW_AVAILABLE=" + str(importlib.util.find_spec("PIL") is not None).lower())
+PY
+fi
 
 printf '\n[GRAPHICS]\n'
+printf '[WSL_GRAPHICS_BRIDGE]\n'
+printf 'DISPLAY=%s\n' "${DISPLAY:-unset}"
+printf 'WAYLAND_DISPLAY=%s\n' "${WAYLAND_DISPLAY:-unset}"
+if [[ -d /mnt/wslg ]]; then printf 'WSLG_RUNTIME=present\n'; else printf 'WSLG_RUNTIME=not_visible\n'; fi
+if [[ -d /usr/lib/wsl/lib ]]; then printf 'WSL_GRAPHICS_LIB_DIR=present\n'; else printf 'WSL_GRAPHICS_LIB_DIR=not_visible\n'; fi
+for lib in libd3d12.so libdxcore.so libvulkan.so.1 libGLX_mesa.so.0; do
+  if [[ -e "/usr/lib/wsl/lib/$lib" ]]; then printf 'WSL_GRAPHICS_LIBRARY=%s\n' "$lib"; fi
+done
+if [[ -d /usr/lib/wsl/drivers ]]; then printf 'WSL_HOST_DRIVER_SHARE=present\n'; else printf 'WSL_HOST_DRIVER_SHARE=not_visible\n'; fi
+for node in /sys/class/drm/renderD*/device; do
+  [[ -e "$node" ]] || continue
+  printf 'DRM_SYSFS_VENDOR=%s\n' "$(cat "$node/vendor" 2>/dev/null || printf unavailable)"
+  printf 'DRM_SYSFS_DEVICE=%s\n' "$(cat "$node/device" 2>/dev/null || printf unavailable)"
+  printf 'DRM_SYSFS_DRIVER=%s\n' "$(basename "$(readlink -f "$node/driver" 2>/dev/null)" 2>/dev/null || printf unavailable)"
+done
+PS_BIN="$(command -v powershell.exe || command -v pwsh.exe || true)"
+if [[ -n "$PS_BIN" ]]; then
+  printf 'WINDOWS_GPU_QUERY=attempted_read_only\n'
+  if command -v timeout >/dev/null 2>&1; then
+    timeout 12s "$PS_BIN" -NoLogo -NoProfile -NonInteractive -Command 'Get-CimInstance Win32_VideoController | ForEach-Object { "WINDOWS_GPU_NAME=$($_.Name)"; "WINDOWS_GPU_DRIVER=$($_.DriverVersion)"; "WINDOWS_GPU_PROCESSOR=$($_.VideoProcessor)" }' 2>/dev/null | tr -d '\r' || printf 'WINDOWS_GPU_QUERY=unavailable_or_timed_out\n'
+  else
+    "$PS_BIN" -NoLogo -NoProfile -NonInteractive -Command 'Get-CimInstance Win32_VideoController | ForEach-Object { "WINDOWS_GPU_NAME=$($_.Name)"; "WINDOWS_GPU_DRIVER=$($_.DriverVersion)"; "WINDOWS_GPU_PROCESSOR=$($_.VideoProcessor)" }' 2>/dev/null | tr -d '\r' || printf 'WINDOWS_GPU_QUERY=unavailable\n'
+  fi
+else
+  printf 'WINDOWS_GPU_QUERY=POWERSHELL_NOT_FOUND\n'
+fi
 if command -v lspci >/dev/null 2>&1; then
   lspci -nn 2>/dev/null | grep -Ei 'VGA|3D controller|Display controller' | sed -E 's/^[^:]+: //' || true
 else
