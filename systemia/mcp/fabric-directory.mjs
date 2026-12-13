@@ -692,8 +692,11 @@ function publicBuyerProjection(capability){
      !/[?&](offer|checkout|product|price)=/i.test(url.search);
    }catch{return false;}
   });
+ const publicState=['payment_ready','sell_now'].includes(String(publicFields.state||'').toLowerCase())
+  ?'discovery_only':publicFields.state;
  return {
   ...publicFields,
+  state:publicState,
   connections:inquiry?[{type:'website',label:'FindMyPart: request a sourcing review (no charge)',
    url:inquiry.url,state:'previously_observed_intake_current_availability_unverified'},
    ...safeConnections.filter(x=>x.url!==inquiry.url)]:safeConnections,
