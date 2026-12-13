@@ -67,4 +67,4 @@ jobs:
           set -e
           test "$probe_status" -eq 2
           node systemia/sovereign-ai/preflight.mjs --self-test
-          node --test systemia/sovereign-ai/install-guard.test.mjs systemia/sovereign-ai/raven-lab-acceptance.test.mjs
+          node --test systemia/sovereign-ai/install-guard.test.mjs systemia/sovereign-ai/raven-lab-acceptance.test.mjs systemia/sovereign-ai/real-model-probe.test.mjs
