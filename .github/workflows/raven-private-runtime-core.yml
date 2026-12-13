@@ -60,5 +60,11 @@ jobs:
         run: node --test systemia/raven/resident-runner.test.mjs
       - name: Prove Sovereign AI lab configuration and isolated gateway
         run: |
+          node --check systemia/sovereign-ai/real-model-probe.mjs
+          set +e
+          node systemia/sovereign-ai/real-model-probe.mjs
+          probe_status=$?
+          set -e
+          test "$probe_status" -eq 2
           node systemia/sovereign-ai/preflight.mjs --self-test
           node --test systemia/sovereign-ai/install-guard.test.mjs systemia/sovereign-ai/raven-lab-acceptance.test.mjs
