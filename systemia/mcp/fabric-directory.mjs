@@ -688,7 +688,7 @@ function publicBuyerProjection(capability){
   .filter(item=>{
    try{
     const url=new URL(item.url);
-    return !/(^|\\/)(offers?|checkout|purchase|buy)(\\/|$)/i.test(url.pathname)&&
+    return !/(^|\/)(offers?|checkout|purchase|buy)(\/|$)/i.test(url.pathname)&&
      !/[?&](offer|checkout|product|price)=/i.test(url.search);
    }catch{return false;}
   });
