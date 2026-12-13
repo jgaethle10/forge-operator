@@ -21,6 +21,7 @@ All three use the same manifest schema, Ed25519 key type, external pin and per-r
     node --test systemia/research/memory-packet/authenticated-packet.test.mjs
     node --test systemia/research/memory-packet/authenticated-full-record.test.mjs
     node --test systemia/research/memory-packet/compact-index-packet.test.mjs
+    node --test systemia/research/memory-packet/trust-keyring.test.mjs
     node --test systemia/research/memory-packet/lineage-interop.test.mjs
     node --test systemia/research/memory-packet/saban-interop.test.mjs
     node systemia/research/memory-packet/benchmark.mjs --synthetic
