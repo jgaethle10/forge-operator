@@ -76,6 +76,21 @@ export function resolveLocalOrganismNodeId(cliNodeId = null, envNodeId = process
   return cliNodeId || envNodeId || nodeIdDefault();
 }
 
+// Dynamic by default; explicit stable port is owner configuration, not ingress authorization.
+export function resolveFabricLoopbackPort(value = 0) {
+  if (typeof value !== 'number' && typeof value !== 'string') {
+    throw new Error('invalid Fabric loopback port');
+  }
+  if (!/^(0|[1-9][0-9]{0,4})$/.test(String(value))) {
+    throw new Error('invalid Fabric loopback port');
+  }
+  const port = Number(value);
+  if (port !== 0 && (port < 1024 || port > 65535 || port === 8787)) {
+    throw new Error('invalid Fabric loopback port');
+  }
+  return port;
+}
+
 export async function startLocalOrganism({
   root,
   nodeId = nodeIdDefault(),
@@ -95,6 +110,7 @@ export async function startLocalOrganism({
   leilandObservatory = null,
   companyHeartbeatEnabled = false,
   zeroSpendCapacity = true,
+  fabricLoopbackPort = 0,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
   placementLabels = ['opportunistic', 'private', 'outbound-only', 'personal-compute', 'persistent-storage'],
@@ -104,6 +120,7 @@ export async function startLocalOrganism({
     throw new Error('releaseRef must be a 40-character immutable source reference');
   }
 
+  const fabricPort = resolveFabricLoopbackPort(fabricLoopbackPort);
   const organismRoot = path.resolve(root);
   const computeRoot = path.join(organismRoot, 'compute');
   const controlRoot = path.join(computeRoot, 'control');
@@ -287,10 +304,13 @@ export async function startLocalOrganism({
       workloadClass: 'systemia.fabric-local-mcp.v1',
       capacityEndpoint: seed.endpoint,
       allocatorToken,
-      input: { port: 0 },
+      input: { port: fabricPort },
       rollbackTarget: 'local-organism:fabric-previous',
       leaseTtlMs: 3_600_000,
     });
+    if (fabricPort !== 0 && fabric.result.local_url !== 'http://127.0.0.1:' + fabricPort) {
+      throw new Error('Fabric stable loopback origin mismatch');
+    }
     yard.startLeaseKeeper('evercraft-fabric-local-resident', {
       ttlMs: 3_600_000,
       renewEveryMs: 1_800_000,
@@ -569,6 +589,7 @@ if (isCli) {
     zeroSpendCapacity: String(
       process.env.EVERCRAFT_LOCAL_ZERO_SPEND ?? 'true'
     ).toLowerCase() !== 'false',
+    fabricLoopbackPort: process.env.EVERCRAFT_FABRIC_MANAGED_LOOPBACK_PORT ?? '0',
     nativeBrowserBootstrap: String(
       process.env.EVERCRAFT_NATIVE_BROWSER_BOOTSTRAP ?? 'true'
     ).toLowerCase() !== 'false',
