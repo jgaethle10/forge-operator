@@ -7,6 +7,7 @@ const fail=code=>{throw new Error(code);};
 const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(id);
 const validDigest=d=>typeof d==='string'&&/^[a-f0-9]{64}$/.test(d);
+const exactKeys=(value,keys)=>isObject(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
 const manifestBytes=manifest=>Buffer.from(JSON.stringify(manifest),'utf8');
 function bounds(payload){if(typeof payload!=='string'||payload.length>LIMITS.units||Buffer.byteLength(payload)>LIMITS.bytes)fail('payload_budget');}
 function keyCheck(key){const k=key?.type==='public'?key:createPublicKey(key);if(k.asymmetricKeyType!=='ed25519')fail('key_type');return k;}
@@ -15,7 +16,9 @@ export function encodeCompact(records,privateKey){
   if(!Array.isArray(records)||!records.length||records.length>LIMITS.records)fail('record_budget');
   if(privateKey?.type!=='private'||privateKey.asymmetricKeyType!=='ed25519')fail('key_type');
   const chunks=[],indexByDigest=new Map(),packets=[],entries=[],seen=new Set();
-  for(const {id,payload} of records){
+  for(const record of records){
+    if(!exactKeys(record,['id','payload']))fail('record_format');
+    const {id,payload}=record;
     if(!validId(id)||seen.has(id))fail('record_identity');
     seen.add(id);bounds(payload);
     const refs=split(payload).map(chunk=>{
@@ -44,15 +47,21 @@ export function encodeCompact(records,privateKey){
 export function reconstructCompact(raw,trustedPublicKey,expectedPin){
   if(!Buffer.isBuffer(raw)||raw.length>LIMITS.artifactBytes)fail('artifact_budget');
   if(!validDigest(expectedPin))fail('external_pin_required');
-  const a=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(raw));
-  if(!isObject(a)||!Array.isArray(a.chunks)||!Array.isArray(a.packets)||!isObject(a.manifest)||a.manifest.schema!==schema||!Array.isArray(a.manifest.entries))fail('format');
+  const source=new TextDecoder('utf-8',{fatal:true}).decode(raw);
+  const a=JSON.parse(source);
+  // Canonical JSON prevents duplicate-key and alternate-encoding ambiguity.
+  if(JSON.stringify(a)!==source)fail('noncanonical_json');
+  if(!exactKeys(a,['chunks','packets','manifest','signature','manifestPin'])||
+     !Array.isArray(a.chunks)||!Array.isArray(a.packets)||
+     !exactKeys(a.manifest,['schema','entries'])||
+     a.manifest.schema!==schema||!Array.isArray(a.manifest.entries))fail('format');
   if(!a.packets.length||a.packets.length>LIMITS.records||a.packets.length!==a.manifest.entries.length)fail('record_budget');
   if(!a.chunks.length||a.chunks.length>LIMITS.records*LIMITS.refs)fail('dictionary_budget');
   const bytes=manifestBytes(a.manifest);
   if(sha(bytes)!==expectedPin)fail('manifest_pin');
   if(typeof a.signature!=='string'||!/^[a-f0-9]{128}$/.test(a.signature)||!verify(null,bytes,keyCheck(trustedPublicKey),Buffer.from(a.signature,'hex')))fail('manifest_signature');
   const seenDigests=new Set(),chunks=a.chunks.map(c=>{
-    if(!isObject(c)||!validDigest(c.sha256))fail('chunk_format');
+    if(!exactKeys(c,['sha256','payload'])||!validDigest(c.sha256))fail('chunk_format');
     bounds(c.payload);
     if(seenDigests.has(c.sha256))fail('duplicate_chunk');
     seenDigests.add(c.sha256);
@@ -62,7 +71,8 @@ export function reconstructCompact(raw,trustedPublicKey,expectedPin){
   const seenIds=new Set(),used=new Set(),output=[];
   for(let i=0;i<a.packets.length;i++){
     const p=a.packets[i],entry=a.manifest.entries[i];
-    if(!isObject(p)||!isObject(entry)||!validId(p.id)||seenIds.has(p.id)||p.id!==entry.id||!validDigest(entry.record))fail('record_identity');
+    if(!exactKeys(p,['id','refs'])||!exactKeys(entry,['id','record'])||
+       !validId(p.id)||seenIds.has(p.id)||p.id!==entry.id||!validDigest(entry.record))fail('record_identity');
     seenIds.add(p.id);
     if(!Array.isArray(p.refs)||!p.refs.length||p.refs.length>LIMITS.refs)fail('reference_budget');
     let units=0,bytesUsed=0;const parts=[];
