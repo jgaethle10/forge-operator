@@ -250,16 +250,36 @@ def build_vegetation(recipe,mats):
             bpy.context.object.name="Broadleaf canopy";bpy.context.object.data.materials.append(mats["foliage"])
 
 
+def make_road_strip(name,points,width,recipe,mat):
+    verts=[];faces=[]
+    for i,p in enumerate(points):
+        prev=points[max(0,i-1)];nxt=points[min(len(points)-1,i+1)]
+        dx=nxt["x"]-prev["x"];dz=nxt["z"]-prev["z"];length=max(.0001,math.hypot(dx,dz))
+        nx,nz=-dz/length,dx/length
+        for side in (-1,1):
+            x=p["x"]+nx*width*.5*side;z=p["z"]+nz*width*.5*side
+            verts.append((x,-z,terrain_index(recipe,x,z)+.10))
+    for i in range(len(points)-1):
+        a=i*2;b=a+1;c=a+3;d=a+2;faces.append((a,b,c,d))
+    mesh=bpy.data.meshes.new(name+" mesh");mesh.from_pydata(verts,[],faces);mesh.materials.append(mat);recalc_normals(mesh)
+    obj=bpy.data.objects.new(name,mesh);bpy.context.collection.objects.link(obj);return obj
+
+
 def build_terrain_details(recipe,mats):
-    # Haul roads are raised, compacted gravel curves following the deterministic route graph.
+    # Flat ribbon roads follow the controller's deterministic route graph.
     for name,path in recipe["routes"].items():
-        points=[]
-        for p in path:
-            x,z=p["x"],p["z"];points.append((x,-z,terrain_index(recipe,x,z)+.10))
-        curve_line("HAUL ROAD | "+name,points,recipe["roadWidth"]/2,mats["road"])
-        # Narrow dark tire-wear lines are intentionally subtle.
-        if len(points)>1:
-            curve_line("Tire wear | "+name,[(x,-z-.55,y+.025) for x,y,z in []],.05,mats["track"])
+        if len(path)<2:continue
+        make_road_strip("ROAD SHOULDER | "+name,path,recipe["roadWidth"]+2*recipe["roadShoulderWidth"],recipe,mats["rock"])
+        make_road_strip("COMPACTED HAUL ROAD | "+name,path,recipe["roadWidth"],recipe,mats["road"])
+        for side in (-1,1):
+            rut=[]
+            for i,p in enumerate(path):
+                prev=path[max(0,i-1)];nxt=path[min(len(path)-1,i+1)]
+                dx=nxt["x"]-prev["x"];dz=nxt["z"]-prev["z"];length=max(.0001,math.hypot(dx,dz))
+                nx,nz=-dz/length,dx/length
+                x=p["x"]+nx*side*1.45;z=p["z"]+nz*side*1.45
+                rut.append((x,-z,terrain_index(recipe,x,z)+.18))
+            curve_line("Tire wear | "+name,rut,.075,mats["track"])
     # Exposed quarry bench lines emphasize cut depth without pretending to be surveyed strata.
     cut=recipe["workZones"]["digFace"]["center"]
     for radius,drop in ((12.4,.28),(10.2,.78),(8.0,1.28)):
@@ -277,7 +297,7 @@ def build_terrain_details(recipe,mats):
         o=bpy.context.object;o.name="Quarry boulder";o.scale=(rng.uniform(.5,1.7),rng.uniform(.4,1.3),rng.uniform(.35,1.1));o.data.materials.append(mats["rock"])
 
 
-def imported_model(asset,assets_root,entity,expected_nodes,target_span,ground):
+def imported_model(asset,assets_root,entity,target_span,ground,expected_nodes):
     path=Path(assets_root)/asset["file"]
     if not path.is_file() or path.stat().st_size!=asset["bytes"] or sha256(path)!=asset["sha256"]:
         raise RuntimeError("asset integrity mismatch: "+asset["id"])
@@ -302,7 +322,7 @@ def imported_model(asset,assets_root,entity,expected_nodes,target_span,ground):
     lo,hi=bounds();size=hi-lo;horizontal=max(size.x,size.y)
     if not math.isfinite(horizontal) or horizontal<.001:raise RuntimeError("asset bounds invalid")
     scale=target_span/horizontal;root.scale=(scale,scale,scale)
-    lo,hi=bounds();root.location.z=ground-lo.z
+    lo,hi=bounds();root["groundOffsetZ"]=-lo.z;root.location.z=ground+root["groundOffsetZ"]
     triangles=sum((len(o.data.polygons) and sum(len(p.vertices)-2 for p in o.data.polygons) or 0) for o in imported if o.type=="MESH")
     report=[]
     for name in sorted(expected_nodes):
@@ -339,7 +359,7 @@ def keyframe_world(manifest,recipe,truck_root,camera,terrain_cut,stockpile_key):
         frame=1+round(i*(frame_count-1)/max(1,len(timeline)-1))
         truck=truck_entities[i];pos=world_to_blender(truck["transform"]["position"])
         rot=truck["transform"].get("rotationDeg",{});yaw=math.radians(float(rot.get("y",0)))
-        truck_root.location.x=pos.x;truck_root.location.y=pos.y;truck_root.rotation_euler.z=yaw
+        truck_root.location.x=pos.x;truck_root.location.y=pos.y;truck_root.location.z=pos.z+float(truck_root.get('groundOffsetZ',0));truck_root.rotation_euler.z=yaw
         truck_root.keyframe_insert(data_path="location",frame=frame)
         truck_root.keyframe_insert(data_path="rotation_euler",frame=frame)
         props=truck.get("properties") or {}
@@ -357,9 +377,10 @@ def keyframe_world(manifest,recipe,truck_root,camera,terrain_cut,stockpile_key):
         if direction.length>.001:camera.rotation_euler=direction.to_track_quat("-Z","Y").to_euler()
         camera.keyframe_insert(data_path="location",frame=frame)
         camera.keyframe_insert(data_path="rotation_euler",frame=frame)
-    for datablock in bpy.data.actions:
-        for fc in datablock.fcurves:
-            for key in fc.keyframe_points:key.interpolation="BEZIER" if "location" in fc.data_path else "LINEAR"
+    for obj in (truck_root,camera):
+        action=obj.animation_data.action if obj.animation_data else None
+        for fc in getattr(action,"fcurves",[]):
+            for key in fc.keyframe_points:key.interpolation="LINEAR"
     scene.frame_start=1;scene.frame_end=frame_count;scene.render.fps=recipe["render"]["fps"]
 
 
