@@ -105,6 +105,8 @@ jobs:
         run: node systemia/yard/remote-ops-specialist.proof.mjs
       - name: Prove provider-neutral public route broker
         run: node systemia/yard/public-route-broker.proof.mjs
+      - name: Prove relay host renewal compatibility
+        run: node systemia/yard/public-relay-host.proof.mjs
       - name: Prove universal Fabric route replacement and stale lease rejection
         run: |
           mkdir -p "$RUNNER_TEMP/fabric-route-proof-home"
