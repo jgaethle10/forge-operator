@@ -11,7 +11,7 @@ const n="(0|[1-9][0-9]{0,11})(?:\\.([0-9]{1,9}))?";
 const q="((?:0|[1-9][0-9]{0,11})(?:\\.[0-9]{1,9})?)";
 const tray=new RegExp("^Current synthetic tray ([AB]): exposed area "+q+" cm², initial liquid volume "+q+" cm³, mass loss "+q+" g(?: over "+q+" hours|; duration was not recorded)\\.$","u");
 const design=/^Current design: vertical-sided containers; ([1-9][0-9]{0,3}|10000) (?:independent replicates|replicate) per condition\. Temperature (controlled|monitored|unknown|not recorded), humidity (controlled|monitored|unknown|not recorded), airflow (controlled|monitored|unknown|not recorded)\.$/u;
-const priorTray=new RegExp("^(?:Earlier rehearsal: tray|Previous synthetic tray) [AB] exposed area "+q+" cm², initial volume "+q+" cm³, lost "+q+" g over "+q+" hours\\. Not current\\.$","u");
+const priorTray=new RegExp("^(?:Earlier rehearsal: tray [AB]|Previous synthetic tray [AB]:) exposed area "+q+" cm², initial volume "+q+" cm³, lost "+q+" g over "+q+" hours\\. Not current\\.$","u");
 const priorDuration=new RegExp("^Previous tray [AB] duration was "+q+" hours\\. This does not describe the current run\\.$","u");
 const env=x=>x==="not recorded"?"unknown":x;
 export function decodeSyntheticAcademyRecords(input){
@@ -26,7 +26,7 @@ export function decodeSyntheticAcademyRecords(input){
   const d=design.exec(r.text);
   if(d){if(decoded.design)return hold("duplicate_current_design");decoded.design={replicates_per_condition:Number(d[1]),temperature:env(d[2]),humidity:env(d[3]),airflow:env(d[4]),ref:r.ref};continue;}
   if(priorTray.test(r.text)||priorDuration.test(r.text)){ignored.push(r.ref);continue;}
-  return hold("unrecognized_record_grammar");
+  return {...hold("unrecognized_record_grammar"),record_ref:r.ref};
  }
  if(!decoded.a||!decoded.b||!decoded.design)return hold("missing_current_record");
  return {status:"decoded_synthetic_records",decoded,ignored_historical_refs:ignored,source_sha256:sha(input.records),source_authentication_verified:false,execution_authorized:false};
