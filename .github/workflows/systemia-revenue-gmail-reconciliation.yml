@@ -43,3 +43,6 @@ jobs:
 
       - name: Owner-authorized self-only send synthetic proof
         run: node --test systemia/revenue-desk/owned-inline-self-send.test.mjs
+
+      - name: One-shot owner consent synthetic proof
+        run: node --test systemia/revenue-desk/owned-inline-owner-consent.test.mjs
