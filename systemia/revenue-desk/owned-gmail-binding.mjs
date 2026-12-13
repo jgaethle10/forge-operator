@@ -72,11 +72,12 @@ export async function exchangeConsent({client,request,code,expectedMailbox,fetch
  await verifyMailbox(t.access_token,expectedMailbox,fetchImpl);
  return {schema:SCHEMA,client_id:client.id,expected_mailbox:expectedMailbox.toLowerCase(),scope:READ_SCOPE,refresh_token:t.refresh_token,consented_at:new Date().toISOString()};
 }
-export async function refreshBinding({client,binding,expectedMailbox,fetchImpl=globalThis.fetch}){
+export async function refreshBinding({client,binding,expectedMailbox,fetchImpl=globalThis.fetch,requireExplicitScope=false}){
  if(binding?.schema!==SCHEMA||binding.client_id!==client.id||!email(expectedMailbox)||binding.expected_mailbox!==expectedMailbox.toLowerCase()||!onlyRead(binding.scope)||!textValue(binding.refresh_token))fail('gmail_binding_mismatch');
  const t=await tokenRequest({client_id:client.id,client_secret:client.secret,refresh_token:binding.refresh_token,grant_type:'refresh_token'},fetchImpl);
  // OAuth refresh responses may omit scope when unchanged; rely on exact original
  // recorded grant and request no wider scope. Any returned changed scope is held.
+ if(requireExplicitScope&&t.scope===undefined)fail('gmail_readonly_scope_unreported');
  if(t.scope!==undefined&&!onlyRead(t.scope))fail('gmail_readonly_scope_changed');
  await verifyMailbox(t.access_token,expectedMailbox,fetchImpl);
  if(t.refresh_token&&t.refresh_token!==binding.refresh_token)fail('gmail_refresh_rotation_requires_owner_rebind');

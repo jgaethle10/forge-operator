@@ -13,10 +13,10 @@ import {verifySource} from './owned-draft-review-runner.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const scopes=['https://www.googleapis.com/auth/gmail.metadata','https://www.googleapis.com/auth/gmail.send'];
 const fail=c=>{throw Error(c)};
-export function separateClient(sendConfig,readConfig){
- const a=desktopClient(sendConfig),b=desktopClient(readConfig);
- if(a.id===b.id||!sendConfig.installed.project_id||!readConfig.installed.project_id||sendConfig.installed.project_id===readConfig.installed.project_id)fail('canary_separate_project_required');
- return a;
+// Owner-approved reuse of the resident desktop client, not its refresh token.
+export function existingClient(config){return desktopClient(config)}
+export async function verifyResidentReadonly({client,binding,mailbox,fetchImpl=fetch}){
+ return refreshBinding({client,binding,expectedMailbox:mailbox,fetchImpl,requireExplicitScope:true});
 }
 export function consentRequest({client,mailbox,redirect,state=randomBytes(32).toString('base64url'),verifier=randomBytes(48).toString('base64url')}){
  if(!/^http:\/\/127\.0\.0\.1:[1-9][0-9]{0,4}\/callback$/.test(redirect)||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mailbox)||typeof state!=='string'||!/^[A-Za-z0-9_-]{32,128}$/.test(state)||typeof verifier!=='string'||!/^[A-Za-z0-9_-]{43,128}$/.test(verifier))fail('canary_consent_input_hold');
@@ -70,16 +70,19 @@ print(base64.b64encode(png).decode())`],{encoding:'utf8',timeout:10000,maxBuffer
  return p.stdout.trim();
 }
 async function main(){
- if(process.argv.length!==5||process.argv[2]!=='--approve-one-self-send'||process.argv[3]!=='SEND_ONE_INTERNAL_CANARY')fail('canary_owner_approval_required');
+ if(process.argv.length!==4||process.argv[2]!=='--approve-one-self-send'||process.argv[3]!=='SEND_ONE_INTERNAL_CANARY')fail('canary_owner_approval_required');
  verifySource(here);
  const root=path.join(os.homedir(),'.local/state/evercraft-revenue-desk/.secrets');
  const readConfig=readPrivateJson(path.join(root,'gmail-desktop-client.json'));
- const binding=readPrivateJson(path.join(root,'gmail-readonly-binding.json'));
- const sendClient=separateClient(readPrivateJson(process.argv[4]),readConfig);
- const readClient=desktopClient(readConfig);
+ const bindingFile=path.join(root,'gmail-readonly-binding.json');
+ const binding=readPrivateJson(bindingFile);
+ const readClient=existingClient(readConfig);
  const mailbox=binding.expected_mailbox;
- // Prove readback is available before requesting write permission.
- await refreshBinding({client:readClient,binding,expectedMailbox:mailbox});
+ const sameBinding=()=>{if(JSON.stringify(readPrivateJson(bindingFile))!==JSON.stringify(binding))fail('canary_resident_binding_changed')};
+ const resident=async()=>{sameBinding();const token=await verifyResidentReadonly({client:readClient,binding,mailbox});sameBinding();return token};
+ // Require an explicitly reported exact read-only scope, not an inferred one.
+ await resident();
+ console.log(JSON.stringify({state:'resident_readonly_preflight_verified',same_client_reuse:true,send_authority:false}));
  const dir=path.join(root,'inline-canary-one-shot');
  try{fs.mkdirSync(dir,{mode:0o700})}catch(e){if(e.code!=='EEXIST')throw e}
  const st=fs.lstatSync(dir);
@@ -87,12 +90,16 @@ async function main(){
  const intent=path.join(dir,'intent.json'),receipt=path.join(dir,'manifest.json');
  if(fs.existsSync(intent)||fs.existsSync(receipt))fail('canary_prior_intent_hold');
  const nonce=randomBytes(16).toString('hex'),imageBase64=visual();
- const token=await consent(sendClient,mailbox);
+ const token=await consent(readClient,mailbox);
+ // Same-project consent can affect existing grants. Hold before POST if the
+ // resident grant changed, lost its explicit readonly scope, or stopped working.
+ await resident();
+ console.log(JSON.stringify({state:'resident_readonly_after_consent_verified',customer_send_authority:false}));
  await sendSelfCanary({accessToken:token,mailbox,nonce,imageBase64,approval:process.argv[3],reserve:i=>writeBinding(intent,i),record:m=>writeBinding(receipt,m)});
  console.log(JSON.stringify({state:'self_send_provider_response_saved',customer_send_authority:false,mobile_render_verified:false}));
- const readToken=await refreshBinding({client:readClient,binding,expectedMailbox:mailbox});
+ const readToken=await resident();
  const result=await readSelfCanary({accessToken:readToken,mailbox,manifest:readPrivateJson(receipt)});
- console.log(JSON.stringify({...result,independent_readonly_binding_used:true,temporary_send_token_persisted:false},null,2));
+ console.log(JSON.stringify({...result,independent_readonly_binding_used:true,resident_readonly_scope_explicitly_verified:true,same_client_reuse:true,temporary_send_token_persisted:false},null,2));
  console.log('Open Gmail on your phone and inspect the latest Evercraft internal inline canary. The visible card should contain blue and green rectangles; no attachment opening required.');
 }
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url)main().catch(e=>{
