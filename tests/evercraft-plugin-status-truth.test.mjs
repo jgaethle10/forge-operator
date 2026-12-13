@@ -46,16 +46,9 @@ test('ForensiScope successful plugin discovery is not represented as failed or p
  assert.equal(conn.plugin_operation.state,'operational_for_this_request');
  assert.ok(conn.connections.some(x=>x.type==='mcp'&&
   x.url==='https://fabric.systemiacommandcenters.com/mcp'));
- assert.equal(conn.checkout_evidence.state,'checkout_unverified_and_not_offered');
- assert.equal(conn.checkout_evidence.checkout_enabled,false);
- assert.equal(conn.checkout_evidence.plugin_usable_independently,true);
- assert.equal(conn.checkout_evidence.last_observed_provider_failure.http_status,402);
- assert.equal(conn.checkout_evidence.last_observed_provider_failure.observed_date,'2026-10-17');
- assert.equal(conn.checkout_evidence.current_provider_http_status,'not_checked_by_this_plugin_call');
- assert.equal(conn.checkout_evidence.current_paid_receipt,'not_verified');
- assert.equal(conn.buyer_checkout_available,false);
- assert.deepEqual(conn.human_buyer_options,[]);
- assert.equal(conn.human_offer_url,null);
+ for(const key of ['checkout_evidence','buyer_checkout_available','human_buyer_options','human_offer_url','related_independent_services']){
+  assert.equal(Object.hasOwn(conn,key),false,key);
+ }
  assert.equal(conn.transactional,false);
 });
 
