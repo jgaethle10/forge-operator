@@ -1,0 +1,23 @@
+name: Authenticated memory packet research
+on:
+  pull_request:
+    paths:
+      - 'systemia/research/memory-packet/**'
+      - '.github/workflows/authenticated-memory-packet.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify authenticated reconstruction
+        run: node --test systemia/research/memory-packet/authenticated-packet.test.mjs
+      - name: Compare shared and unique synthetic cohorts to gzip
+        run: node systemia/research/memory-packet/benchmark.mjs --synthetic
