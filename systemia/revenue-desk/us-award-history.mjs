@@ -290,6 +290,11 @@ export async function runUsFundingHistory({
   const report=buildReceipt({now:at,status:'held_source_error',lastSourceCheckedAt:null,
    sourceError:'source_adapter_not_enabled',sourceRequestPerformed:false});
   writePrivateJson(out,'latest.json',report);
+  writePrivateJson(out,'queue.json',{
+   schema:'evercraft.kaidance.us-funding-review-queue.v1',
+   observed_at:at.toISOString(),execution_authorized:false,candidates:[],
+   no_external_contacts:true,no_bids_submitted:true,no_payments:true
+  });
   return {report,state:previous};
  }
  if(!due){
@@ -301,6 +306,18 @@ export async function runUsFundingHistory({
    transactions:fresh?(previous?.active_transactions||[]):[],
    coverage:previous?.coverage||{},newCounts:{},sourceRequestPerformed:false});
   writePrivateJson(out,'latest.json',report);
+  writePrivateJson(out,'queue.json',{
+   schema:'evercraft.kaidance.us-funding-review-queue.v1',
+   observed_at:at.toISOString(),execution_authorized:false,
+   candidates:report.review_candidates.map(row=>({
+    work_key:row.work_key,award_id:row.award_id,recipient_name:row.recipient_name,
+    state:row.place_of_performance_state,source_url:row.source_url,
+    next_action:'verify_prime_recipient_current_need_buyer_and_purchasing_route',
+    named_buyer_verified:false,available_subcontract_budget_usd:null,
+    outreach_authorized:false,application_authorized:false
+   })),
+   no_external_contacts:true,no_bids_submitted:true,no_payments:true
+  });
   return {report,state:previous};
  }
  const start=new Date(+at-45*86400000).toISOString().slice(0,10);
@@ -401,17 +418,17 @@ export async function runUsFundingHistory({
   for(const row of awards){
    const recordHash=HASH(row);
    if(!history.some(x=>x.record_hash===recordHash))
-    history.push({record_type:'award_snapshot',record_key:row.award_id,record_hash:recordHash,observed_at:at.toISOString()});
+    history.push({record_type:'award_snapshot',record_key:row.award_id,record_hash:recordHash,observed_at:at.toISOString(),record:row});
   }
   for(const row of transactions){
    const recordHash=HASH(row);
    if(!history.some(x=>x.record_hash===recordHash))
-    history.push({record_type:'transaction',record_key:row.transaction_id,record_hash:recordHash,observed_at:at.toISOString()});
+    history.push({record_type:'transaction',record_key:row.transaction_id,record_hash:recordHash,observed_at:at.toISOString(),record:row});
   }
   for(const row of subawards){
    const recordHash=HASH(row);
    if(!history.some(x=>x.record_hash===recordHash))
-    history.push({record_type:'subaward',record_key:row.subaward_record_id,record_hash:recordHash,observed_at:at.toISOString()});
+    history.push({record_type:'subaward',record_key:row.subaward_record_id,record_hash:recordHash,observed_at:at.toISOString(),record:row});
   }
   const state={
    schema:STATE_SCHEMA,last_attempt_at:at.toISOString(),last_success_at:at.toISOString(),
