@@ -1,4 +1,6 @@
 import {createHash} from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import {EvercraftExecutionGate,requestFingerprint} from '../execution-gate/gate.mjs';
 import {planSystemiaMission} from '../evercraft-home/systemia-adapter.mjs';
 import {prepareTrainingRound,assessTrainingRound} from './agent-training-round.mjs';
@@ -48,8 +50,27 @@ export function localTrainingLeaseBinding({handoff,repoRoot}={}){
  const leaseId='university-training:'+hash(JSON.stringify([w.agentId,w.roundId])).slice(7);
  return {canonical,leaseId,fingerprint:requestFingerprint({request:w}),resource:'training-round:'+w.roundId};
 }
-export function createLocalTrainingWorker({gate,repoRoot,verifyAllocation,controlToken,fetchImpl=globalThis.fetch}={}){
+// Persist the complete reviewed attempt before marking the gate completed.
+// A failed or interrupted write never permits a retry of a started lease.
+function trainingReceiptRoot(dir,repoRoot){
+ if(typeof dir!=='string'||!path.isAbsolute(dir)||typeof repoRoot!=='string'||!path.isAbsolute(repoRoot))throw Error('training_private_receipt_root_required');
+ const root=path.resolve(dir),source=fs.realpathSync(repoRoot),st=fs.lstatSync(root);
+ if(fs.realpathSync(root)!==root||!st.isDirectory()||st.uid!==process.getuid()||(st.mode&0o077)!==0||
+  root===source||root.startsWith(source+path.sep)||source.startsWith(root+path.sep))throw Error('training_private_receipt_root_required');
+ return root;
+}
+function persistTrainingAttempt(root,leaseId,record){
+ const filename=path.join(root,hash(leaseId).slice(7)+'.json');
+ const body=JSON.stringify(record)+'\n';
+ const fd=fs.openSync(filename,'wx',0o600);
+ try{fs.writeFileSync(fd,body);fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
+ const dir=fs.openSync(root,'r');try{fs.fsyncSync(dir)}finally{fs.closeSync(dir)}
+ if(fs.readFileSync(filename,'utf8')!==body)throw Error('training_receipt_readback_mismatch');
+ return hash(body);
+}
+export function createLocalTrainingWorker({gate,repoRoot,receiptDir,verifyAllocation,controlToken,fetchImpl=globalThis.fetch}={}){
  if(!(gate instanceof EvercraftExecutionGate)||typeof verifyAllocation!=='function'||typeof fetchImpl!=='function'||typeof controlToken!=='string'||Buffer.byteLength(controlToken)<32)throw Error('owned_training_supervisor_required');
+ const receiptRoot=trainingReceiptRoot(receiptDir,repoRoot);
  return async function execute({handoff,actorRef}={}){
   const held=reason=>({status:'held',reason,liveModelExecutionVerified:false,currentCompetencyVerified:false,executionAuthority:false});
   let b;try{b=localTrainingLeaseBinding({handoff,repoRoot})}catch{return held('invalid_training_binding')}
@@ -67,6 +88,7 @@ export function createLocalTrainingWorker({gate,repoRoot,verifyAllocation,contro
    if(!health.ok||h.ok!==true||h.service!=='raven-inference-gateway'||h.loopback_only!==true||h.local_only_constraint_supported!==true||h.provider!=='ollama'||h.model!==allocation.model||h.university_training_profile!=='university-training-json-v1')return held('structured_training_gateway_unverified');
   }catch{return held('structured_training_gateway_unverified')}
   if(!(Date.parse(allocation.expires_at)>Date.now()+125000))return held('allocation_unverified');
+  try{trainingReceiptRoot(receiptRoot,repoRoot);if(fs.existsSync(path.join(receiptRoot,hash(b.leaseId).slice(7)+'.json')))return held('existing_training_receipt_requires_reconciliation')}catch{return held('training_receipt_root_unverified')}
   // The deterministic lease and nonduplicate start are the single-dispatch fence.
   // No caller-supplied start/receipt can substitute for the existing gate.
   let started;
@@ -82,7 +104,8 @@ export function createLocalTrainingWorker({gate,repoRoot,verifyAllocation,contro
    const response={schema:'evercraft.agent-training-local-response.v1',roundId:w.roundId,agentId:w.agentId,promptHash:w.promptHash,packetHash:w.packetHash,provider:'ollama',localOnly:true,externalActions:false,model:result.model,rawText:result.text,responseHash:hash(result.text)};
    const review=reviewLocalTrainingHandoff({handoff:b.canonical,response});
    const evidence={leaseId:b.leaseId,fingerprint:b.fingerprint,packetHash:w.packetHash,promptHash:w.promptHash,responseHash:response.responseHash,providerReceipt:result.provider_receipt,structuredProfile:result.structured_profile,model:result.model,allocationReceipt:allocation.allocation_receipt_ref,reviewStatus:review.status};
-   const outcomeEvidenceRef=hash(JSON.stringify(evidence));
+   trainingReceiptRoot(receiptRoot,repoRoot);
+   const outcomeEvidenceRef=persistTrainingAttempt(receiptRoot,b.leaseId,{schema:'evercraft.university.private-training-attempt.v1',response,review,evidence,execution_authorized:false,current_competency_verified:false});
    const done=gate.completeExecution({lease_id:b.leaseId,idempotency_key:b.leaseId+':complete',outcome_state:'training_attempt_observed',outcome_evidence_ref:outcomeEvidenceRef});
    if(done.state!=='completed'||done.duplicate)throw Error('gate_completion_unverified');
    return {status:'attempt_recorded_pending_independent_review',response,review,evidence,outcomeEvidenceRef,gateReceipt:done.lease.receipt_hash,liveModelExecutionVerified:false,currentCompetencyVerified:false,executionAuthority:false};
