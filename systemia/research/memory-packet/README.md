@@ -23,11 +23,34 @@ All three codecs use the same manifest schema, Ed25519 signature type, external 
     node --test systemia/research/memory-packet/authenticated-full-record.test.mjs
     node --test systemia/research/memory-packet/compact-index-packet.test.mjs
     node --test systemia/research/memory-packet/trust-keyring.test.mjs
+    node --test systemia/research/memory-packet/resource-policy.test.mjs
+    node --test systemia/research/memory-packet/cgroup-v2-observer.test.mjs
+    node --test systemia/research/memory-packet/bounded-private-runner.test.mjs
     node --test systemia/research/memory-packet/lineage-interop.test.mjs
     node --test systemia/research/memory-packet/saban-interop.test.mjs
     node systemia/research/memory-packet/benchmark.mjs --synthetic
 
 The private-input runner accepts a local JSON array of { "id": "...", "payload": "..." } objects using --private-input <path>. It emits aggregate measurements only, never record contents, paths or keys. Do not copy private historical corpora into GitHub or public CI.
+
+### Saban-admitted, cgroup-enforced private run
+
+The research-only saban-resource-contract.json admits exactly one logical/physical worker, one work item and one attempt through the existing Saban admitMultiplicationRequest helper. resource-policy.mjs translates that grant into a transient systemd service with these hard limits:
+
+- CPU quota: 100% of one CPU, 100 ms period.
+- Memory maximum: 512 MiB; swap maximum: 0.
+- Task maximum: 16.
+- Runtime maximum: 180 seconds.
+- Private network namespace, no-new-privileges, strict read-only system/home mounts, read-only source file, and a single owner-controlled receipt directory as the writable exception.
+
+cgroup-v2-observer.mjs reads the actual service cgroup's cpu.max, cpu.stat, memory.max, memory.peak, memory.events, swap and PID counters. The runner refuses to report success unless the observed limits match the Saban grant exactly, the memory peak remains below the cap, no memory-limit/OOM event occurred, the source file stayed unchanged, and all three codecs reconstruct exactly. The owner-only receipt contains aggregate benchmark and resource metrics only. It omits the private path, source digest, payloads and signing keys.
+
+On the owned Linux host, make the input owner-only and run:
+
+    chmod 600 /secure/path/private-cohort.json
+    mkdir -m 700 -p /secure/evercraft-research
+    node systemia/research/memory-packet/bounded-private-runner.mjs --private-input /secure/path/private-cohort.json --receipt /secure/evercraft-research/private-benchmark-receipt.json
+
+The host must expose cgroup v2 cpu, memory and pids controllers and an active user systemd manager capable of the declared resource and namespace properties. If any limit cannot be applied or observed, the runner fails closed and emits no successful receipt. CI tests the policy and cgroup parser with fixtures; it does not execute a private corpus or prove the owned host's cgroup setup. The actual private-input run remains pending until the command is run on NextGen.
 
 ## Historical cohort observation
 
