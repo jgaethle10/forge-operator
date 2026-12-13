@@ -1,4 +1,4 @@
-import { createHash, sign, verify, createPublicKey } from 'node:crypto';
+import { createHash, sign, verify } from 'node:crypto';
 import { LIMITS } from './authenticated-packet.mjs';
 const schema='evercraft.research.memory-packet.v1';
 const sha=value=>createHash('sha256').update(value).digest('hex');
@@ -8,7 +8,7 @@ const fail=code=>{throw new Error(code);};
 const isObject=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const validId=id=>typeof id==='string'&&/^[a-zA-Z0-9_-]{1,128}$/.test(id);
 const exactKeys=(value,keys)=>isObject(value)&&Object.keys(value).length===keys.length&&keys.every(key=>Object.hasOwn(value,key));
-function keyCheck(key){const k=key?.type==='public'?key:createPublicKey(key);if(k.asymmetricKeyType!=='ed25519')fail('key_type');return k;}
+function keyCheck(key){if(key?.type!=='public'||key.asymmetricKeyType!=='ed25519')fail('key_type');return key;}
 function bounds(payload){if(typeof payload!=='string'||payload.length>LIMITS.units||Buffer.byteLength(payload)>LIMITS.bytes)fail('payload_budget');}
 export function encodeFullRecords(records,privateKey){
   if(!Array.isArray(records)||!records.length||records.length>LIMITS.records)fail('record_budget');
