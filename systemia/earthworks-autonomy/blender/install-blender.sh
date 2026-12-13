@@ -78,10 +78,9 @@ PY
 
 tar -xf "$STAGE/$ARCHIVE" -C "$STAGE" --no-same-owner --no-same-permissions
 test -x "$STAGE/$ARCHIVE_DIR/blender"
-mv "$STAGE/$ARCHIVE_DIR" "$DEST"
-
-"$DEST/blender" --background --factory-startup --python-expr \
+"$STAGE/$ARCHIVE_DIR/blender" --background --factory-startup --python-expr \
   'import bpy; print("BLENDER_RUNTIME_OK="+bpy.app.version_string)'
+mv "$STAGE/$ARCHIVE_DIR" "$DEST"
 
 echo "BLENDER_PATH=$DEST/blender"
 echo "BLENDER_INSTALL=PASS"
