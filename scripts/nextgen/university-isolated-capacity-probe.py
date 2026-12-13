@@ -102,7 +102,44 @@ try:
                 stores.insert(0, p)
 except (OSError, subprocess.SubprocessError, ValueError):
     pass
+# Ask the installed server for its actual model blob reference, rather than
+# inferring the store from the systemd account home. This is metadata only.
+# Do not display the returned Modelfile or use its contents as instructions.
+try:
+    request=urllib.request.Request("http://127.0.0.1:11434/api/show",
+        data=json.dumps({"model":MODEL}).encode(),
+        headers={"Content-Type":"application/json"},method="POST")
+    with opener.open(request,timeout=5) as response:
+        raw=response.read(4*1024*1024+1)
+    assert len(raw)<=4*1024*1024
+    modelfile=json.loads(raw).get("modelfile","")
+    refs=[P(m) for m in re.findall(r"(?m)^FROM (/[^ \r\n]+/blobs/sha256-[a-f0-9]{64})\r?$",modelfile)]
+    if len(refs)==1 and ".." not in refs[0].parts:
+        actual_store=refs[0].parent.parent
+        # Only use a real model-store-shaped path, not an arbitrary file.
+        assert actual_store.name=="models" or actual_store in stores
+        stores.insert(0,actual_store)
+        print("MODEL_STORE_FROM_PROVIDER_METADATA="+str(actual_store),flush=True)
+except (OSError,ValueError,AssertionError):
+    print("PROVIDER_MODEL_STORE_METADATA_UNAVAILABLE",flush=True)
+try:
+    with opener.open("http://127.0.0.1:11434/api/version",timeout=3) as response:
+        version=json.loads(response.read(4096)).get("version","")
+    if re.fullmatch(r"[0-9A-Za-z.+-]{1,80}",version):
+        print("OLLAMA_VERSION="+version,flush=True)
+except (OSError,ValueError):
+    pass
 stores = list(dict.fromkeys(P(os.path.abspath(p)) for p in stores))
+
+# Ollama's newer v2 name index points to content-addressed manifest blobs.
+# Read the exact pinned manifest blob directly, avoiding name-index symlinks.
+# Legacy stores may use either public registry hostname.
+manifest_candidates=[
+    P("blobs")/("sha256-"+MODEL_DIGEST),
+    relative,
+    P("manifests/ollama.com/library/qwen2.5/1.5b"),
+]
+
 
 # Default to direct owner-readable assets. Optional one-time read-only
 # delegation to the existing non-root Ollama service account is explicitly
@@ -130,7 +167,7 @@ def transfer(asset, output, limit, delegated=False):
     try:
         if delegated:
             assert approved and service_user=="ollama"
-            proc=subprocess.Popen(["sudo","-u","ollama","--","/usr/bin/cat","--",str(asset)],stdout=subprocess.PIPE)
+            proc=subprocess.Popen(["sudo","-u","ollama","--","/usr/bin/cat","--",str(asset)],stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
             stream=proc.stdout
         else:
             regular(asset)
@@ -152,38 +189,43 @@ def transfer(asset, output, limit, delegated=False):
             proc.kill()
             proc.wait(timeout=5)
 
-def manifest_for(candidate,delegated=False):
+def manifest_for(candidate,relative_path,delegated=False):
     out=io.BytesIO()
-    n,d=transfer(candidate/relative,out,65536,delegated)
-    assert n>0 and d==MODEL_DIGEST,"manifest digest mismatch"
+    n,d=transfer(candidate/relative_path,out,65536,delegated)
+    if n==0 or d!=MODEL_DIGEST:
+        print(json.dumps({"manifest_candidate":str(candidate/relative_path),
+                          "status":"digest_mismatch","bytes":n,"sha256":d}),flush=True)
+        raise AssertionError("manifest digest mismatch")
     return out.getvalue()
 
 store=None
 manifest_bytes=None
+manifest_layout=None
 delegated=False
-for candidate in stores:
-    try:
-        manifest_bytes=manifest_for(candidate)
-        store=candidate
-        break
-    except (OSError,AssertionError):
-        continue
+def locate(use_service=False):
+    for candidate in stores:
+        if use_service and candidate.is_relative_to(home):
+            continue
+        for relative_path in manifest_candidates:
+            try:
+                body=manifest_for(candidate,relative_path,use_service)
+                return candidate,body,relative_path
+            except (OSError,AssertionError,subprocess.SubprocessError) as exc:
+                print(json.dumps({"manifest_candidate":str(candidate/relative_path),
+                                  "read_mode":"service_account" if use_service else "owner",
+                                  "status":"not_verified","reason":type(exc).__name__}),flush=True)
+    return None,None,None
+
+store,manifest_bytes,manifest_layout=locate()
 if store is None:
     print("OWNER_READABLE_PINNED_MANIFEST_NOT_FOUND",flush=True)
     approve_service_read()
-    for candidate in stores:
-        # Do not read the owner's private model vault via a service account.
-        if candidate.is_relative_to(home):
-            continue
-        try:
-            manifest_bytes=manifest_for(candidate,True)
-            store=candidate
-            delegated=True
-            break
-        except (OSError,AssertionError,subprocess.SubprocessError):
-            continue
-assert store is not None, "pinned manifest not readable or digest mismatch; no production permission changes"
+    store,manifest_bytes,manifest_layout=locate(True)
+    delegated=store is not None
+assert store is not None, "no exact pinned manifest found; no permissions changed"
+print("MODEL_MANIFEST_LAYOUT="+str(manifest_layout),flush=True)
 obj = json.loads(manifest_bytes)
+assert isinstance(obj.get("config"),dict) and isinstance(obj.get("layers"),list) and not obj.get("manifests"), "unsupported manifest list; child identity needs independent verification"
 layers = [obj["config"], *obj["layers"]]
 assert 1 <= len(layers) <= 32
 assets={}
@@ -191,7 +233,7 @@ for layer in layers:
     digest=layer["digest"]
     size=layer["size"]
     assert re.fullmatch(r"sha256:[a-f0-9]{64}",digest)
-    assert type(size) is int and 0<size<=2*1024**3
+    assert type(size) is int and 0<=size<=2*1024**3
     name=digest.replace(":","-")
     if name in assets:
         assert assets[name]==(store/"blobs"/name,digest[7:],size)
@@ -208,6 +250,17 @@ ipc.mkdir(mode=0o700)
 try:
     (models/relative).write_bytes(manifest_bytes)
     assert hashfile(models/relative)==MODEL_DIGEST
+    if manifest_layout.parts[0]=="blobs":
+        # Preserve the verified v2 blob and its canonical named index, not
+        # a symlink to the shared production store.
+        pinned_blob=models/"blobs"/("sha256-"+MODEL_DIGEST)
+        pinned_blob.write_bytes(manifest_bytes)
+        pinned_blob.chmod(0o400)
+        v2=models/"manifests-v2/ollama.com/library/qwen2.5/1.5b"
+        v2.parent.mkdir(parents=True,mode=0o700)
+        v2.symlink_to(os.path.relpath(pinned_blob,v2.parent))
+        assert v2.resolve()==pinned_blob
+        assert hashfile(v2)==MODEL_DIGEST
     for name,(asset,expected,size) in assets.items():
         target=models/"blobs"/name
         try:
