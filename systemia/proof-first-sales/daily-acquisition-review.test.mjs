@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {DAILY_LANE_TARGETS,reviewDailyAcquisition} from './daily-acquisition-review.mjs';
+import {DAILY_LANE_TARGETS,reviewDailyAcquisition,projectInboundDailyAcquisition} from './daily-acquisition-review.mjs';
 const day='2026-12-12';
 const row=(over={})=>({opportunity_key:'synthetic:1',lane:'buyer_request',screened_at:'2026-12-12T16:00:00Z',source_url:'https://example.com/request/1',screened:true,offer_fit:true,route_verified:true,identity_verified:true,channel_rules_reviewed:true,...over});
 const review=records=>reviewDailyAcquisition({day,records});
@@ -32,3 +32,13 @@ test('competitive, contingent, token rewards and missing terms hold',()=>{for(co
 test('all duplicate evidence must pass and payer identities agree',()=>{const a=row({paid_demand_evidence:paid()});assert.equal(review([a,row()]).totals.paid_demand_ready,0);assert.equal(review([a,row({paid_demand_evidence:paid({payer_key:'other:payer'})})]).paid_demand_holds.payer_conflict,1);assert.equal(review([a,a]).totals.paid_demand_ready,1)});
 test('suppression cannot become paid demand',()=>{const r=review([row({paid_demand_evidence:paid(),suppressed:true})]);assert.equal(r.totals.paid_demand_ready,0);assert.equal(r.totals.suppressed,1)});
 test('paid demand aggregates do not expose payer or terms',()=>{const s=JSON.stringify(review([row({paid_demand_evidence:paid()})]));assert.ok(!s.includes('synthetic:payer'));assert.ok(!s.includes('example.com'))});
+
+const inboundRow=(over={})=>({message_id:'msg1',thread_id:'thread1',outbound_id:null,evidence_ref:'gmail-message:msg1',observed_at:'2026-12-12T15:00:00Z',contact_authorized:false,qualified:false,payment_verified:false,hypotheses:[{key:'audit'}],state:'current_request_review',...over});
+const inboundReport=(rows,over={})=>({schema:'evercraft.systemia.owned-reply-review.v1',lane:'inbound',review_only:true,external_effects_authorized:false,send_authority:false,provider_write_performed:false,payment_verified:false,observed_at:'2026-12-12T16:00:00Z',page_retry_required:false,rows,...over});
+test('existing inbound request becomes one private screening, not permission or cash',()=>{const r=projectInboundDailyAcquisition(inboundReport([inboundRow()]),{day});assert.equal(r.daily.lanes.permissioned_inbound.screened,1);assert.equal(r.daily.totals.review_ready,0);assert.equal(r.daily.totals.paid_demand_ready,0);assert.equal(r.daily.outreach_authorized,false);assert.equal(r.cross_day_reconciled,false)});
+test('inbound suppression clue wins without granting permission',()=>{const r=projectInboundDailyAcquisition(inboundReport([inboundRow({state:'suppression_review'})]),{day});assert.equal(r.daily.totals.suppressed,1);assert.equal(r.daily.totals.review_ready,0)});
+test('private references do not pass as other lane evidence',()=>{assert.equal(review([row({source_url:undefined,source_ref:'gmail-message:msg1'})]).totals.screened,0)});
+test('replies, malformed references, stale and authority-bearing rows held',()=>{for(const over of [{outbound_id:'sent1'},{state:'relationship_review'},{evidence_ref:'gmail-message:wrong'},{observed_at:'2026-11-20T15:00:00Z'},{contact_authorized:true}])assert.equal(projectInboundDailyAcquisition(inboundReport([inboundRow(over)]),{day}).projection_held,1)});
+test('duplicate message or thread fails closed',()=>{assert.throws(()=>projectInboundDailyAcquisition(inboundReport([inboundRow(),inboundRow()]),{day}));assert.throws(()=>projectInboundDailyAcquisition(inboundReport([inboundRow(),inboundRow({message_id:'msg2',evidence_ref:'gmail-message:msg2'})]),{day}))});
+test('non-inbound or authority-bearing report rejected',()=>{for(const over of [{lane:'replies'},{send_authority:true},{provider_write_performed:true}])assert.throws(()=>projectInboundDailyAcquisition(inboundReport([],over),{day}))});
+test('inbound projection is aggregate only and preserves page retry',()=>{const r=projectInboundDailyAcquisition(inboundReport([inboundRow({excerpt:'PRIVATE_TEST_BODY'})],{page_retry_required:true}),{day});const s=JSON.stringify(r);for(const value of ['PRIVATE_TEST_BODY','msg1','thread1','gmail-message:'])assert.ok(!s.includes(value));assert.equal(r.page_retry_required,true);assert.equal(r.daily.coverage_complete,false)});
