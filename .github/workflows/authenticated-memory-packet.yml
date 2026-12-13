@@ -31,5 +31,11 @@ jobs:
         run: node --test systemia/research/memory-packet/lineage-interop.test.mjs
       - name: Verify encrypted Saban replication and reconstruction
         run: node --test systemia/research/memory-packet/saban-interop.test.mjs
+      - name: Verify Saban private benchmark resource admission
+        run: node --test systemia/research/memory-packet/resource-policy.test.mjs
+      - name: Verify cgroup v2 resource observation
+        run: node --test systemia/research/memory-packet/cgroup-v2-observer.test.mjs
+      - name: Verify bounded private benchmark runner
+        run: node --test systemia/research/memory-packet/bounded-private-runner.test.mjs
       - name: Compare all three signed storage formats
         run: node systemia/research/memory-packet/benchmark.mjs --synthetic
