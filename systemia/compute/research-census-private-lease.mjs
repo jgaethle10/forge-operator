@@ -1,6 +1,8 @@
 // Internal Compute lease lifecycle for a single owner-admitted Census attempt.
 // No HTTP registration, scanner invocation, new scheduler, or physical proof.
 import {randomBytes} from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
 import {CENSUS} from '../execution-gate/research-census-admission.mjs';
 export const CENSUS_PRIVATE_WORKLOAD='systemia.research-census.private.v1';
@@ -8,10 +10,50 @@ const hash=x=>typeof x==='string'&&/^sha256:[a-f0-9]{64}$/.test(x);
 const keys=['lease_id','request_fingerprint','mission_key','goal_key','work_key','attempt_key','attempt','node','source_sha','root_manifest_sha256'];
 const match=(expected,actual)=>Object.entries(expected).every(([k,v])=>actual?.[k]===v);
 const fail=()=>{throw Error('census_private_capacity_held');};
+// Owner-provisioned private persistent directory. Never erase an uncertain
+// marker on startup, even if its PID is gone or its lease time has elapsed.
+function createRestartFence(root){
+ if(typeof process.getuid!=='function'||typeof root!=='string'||!path.isAbsolute(root))fail();
+ const verifyRoot=()=>{
+  const s=fs.lstatSync(root);
+  if(!s.isDirectory()||s.uid!==process.getuid()||(s.mode&0o077)||fs.realpathSync(root)!==root)fail();
+  return s;
+ };
+ const original=verifyRoot();
+ const checkRoot=()=>{const s=verifyRoot();if(s.dev!==original.dev||s.ino!==original.ino)fail();};
+ const file=path.join(root,'census-allocation.active.json');
+ const syncRoot=()=>{const fd=fs.openSync(root,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY|fs.constants.O_NOFOLLOW);try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}};
+ return {
+  claim(entry){
+   checkRoot();
+   const fd=fs.openSync(file,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600);
+   try{
+    const body=JSON.stringify({schema:'evercraft.compute.census-restart-fence.v1',compute_lease_id:entry.id,
+     identity:entry.identity,created_at:new Date().toISOString()})+'\n';
+    fs.writeFileSync(fd,body,'utf8');fs.fsyncSync(fd);
+    const stat=fs.fstatSync(fd);entry.fence={dev:stat.dev,ino:stat.ino,body};
+   }finally{fs.closeSync(fd);}
+   syncRoot();
+  },
+  release(entry){
+   checkRoot();
+   const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+   try{
+    const s=fs.fstatSync(fd),f=entry.fence;
+    if(!f||!s.isFile()||s.uid!==process.getuid()||s.nlink!==1||(s.mode&0o077)||s.size>8192||
+     s.dev!==f.dev||s.ino!==f.ino||fs.readFileSync(fd,'utf8')!==f.body)fail();
+    const current=fs.lstatSync(file);
+    if(current.dev!==s.dev||current.ino!==s.ino)fail();
+    fs.unlinkSync(file);syncRoot();
+   }finally{fs.closeSync(fd);}
+  }
+ };
+}
 export function createCensusPrivateLease({leases,nodeId,zeroCost,bindings,isClosing=()=>false,now=Date.now}={}){
  if(bindings==null)return null;
  if(!(leases instanceof Map)||nodeId!=='evercraft-node002-nextgen'||zeroCost!==true||
  ['verifyAdmission','reservePhysical','finalizePhysical'].some(k=>typeof bindings[k]!=='function'))fail();
+ const restartFence=createRestartFence(bindings.privateStateDir);
  function entries(){return [...leases.values()].filter(x=>x.workload_class===CENSUS_PRIVATE_WORKLOAD);}
  async function finish(entry,outcome){
   if(entry.finalization)return entry.finalization;
@@ -25,6 +67,7 @@ export function createCensusPrivateLease({leases,nodeId,zeroCost,bindings,isClos
      proof.capacity_released!==true||proof.descendant_cleanup_verified!==true||
      !hash(proof.cleanup_receipt_ref)||
      (outcome.state==='completed'&&proof.verification_receipt_ref!==outcome.receipt_ref))fail();
+    restartFence.release(entry);
     leases.delete(entry.id);entry.state='released';return proof;
    }catch{entry.state='held';fail();}
   })();
@@ -48,6 +91,9 @@ export function createCensusPrivateLease({leases,nodeId,zeroCost,bindings,isClos
    let attempted=false;
    try{
     if(await bindings.verifyAdmission({...identity})!==true||isClosing())fail();
+    // Persist the inter-process fence before invoking the physical supervisor.
+    // If a write is interrupted the marker remains held for owner reconciliation.
+    restartFence.claim(entry);
     attempted=true;
     const allocation=await bindings.reservePhysical({...identity,compute_lease_id:id,budget:CENSUS.budget});
     if(hash(allocation?.allocation_receipt_ref))entry.allocation_ref=allocation.allocation_receipt_ref;
