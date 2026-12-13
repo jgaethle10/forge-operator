@@ -35,3 +35,25 @@ test('unknown packet and manifest fields rejected',()=>{const x=encode([a]);x.pa
 test('artifact manifestPin must agree with independent pin',()=>{const x=encode([a]);x.manifestPin='0'.repeat(64);assert.throws(()=>read(x),/manifest_pin/);});
 test('encoder rejects records with ignored extra fields',()=>assert.throws(()=>encode([{...a,unbound:'data'}]),/record_format/));
 test('encoder rejects null or array records cleanly',()=>{for(const record of [null,[], 'text'])assert.throws(()=>encode([record]),/record_format/);});
+
+test('deterministic one-byte corruption sweep rejects every altered artifact',()=>{
+  const x=encode([a,b,c]),bytes=raw(x);
+  for(let i=0;i<bytes.length;i++){
+    const damaged=Buffer.from(bytes);
+    damaged[i]^=1;
+    assert.throws(()=>reconstructCompact(damaged,trusted.publicKey,x.manifestPin),undefined,`byte offset ${i}`);
+  }
+});
+test('deterministic truncation sweep rejects every incomplete artifact',()=>{
+  const x=encode([a,b,c]),bytes=raw(x);
+  for(let end=0;end<bytes.length;end++){
+    assert.throws(()=>reconstructCompact(bytes.subarray(0,end),trusted.publicKey,x.manifestPin),undefined,`truncation offset ${end}`);
+  }
+});
+test('valid varied Unicode payloads reconstruct byte-for-byte',()=>{
+  const varied=Array.from({length:64},(_,i)=>({
+    id:'unicode-'+i,
+    payload:'Root mission: '+i.toString(16).padStart(24,'0')+' '+['雪','🧬','e\u0301','é','\n','\t','quotes " and slash \\'][i%7].repeat(i+1)
+  }));
+  assert.deepEqual(read(encode(varied)),varied);
+});
