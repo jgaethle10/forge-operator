@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive"><meta name="referrer" content="no-referrer"><title>REIGNITE | Cargo geometry lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#11191c;color:#eef2f3;font:16px/1.6 system-ui,sans-serif;color-scheme:dark}main{max-width:850px;margin:auto;padding:24px 16px 60px}a{color:#a7d9e5}h1{font-size:clamp(30px,6vw,50px);line-height:1.1}h2{font-size:21px}section{background:#1c282d;border:1px solid #43565e;border-radius:14px;padding:18px;margin:16px 0}.notice{background:#393025;border:1px solid #d2a568;padding:14px;border-radius:12px}label{display:block;margin:12px 0}input,select{font:inherit;width:100%;min-height:44px;padding:7px;border:1px solid #84959c;background:#11191c;color:inherit;border-radius:7px}button{font:inherit;background:#a7d9e5;color:#11191c;padding:10px 14px;border:0;border-radius:8px;min-height:44px;font-weight:700}a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #f4cc93;outline-offset:4px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}svg{width:100%;height:auto;background:#11191c;border-radius:8px}small{color:#bdcdd0}output{display:block;padding:12px;border:1px solid #84959c;border-radius:8px} @media(max-width:520px){.grid{grid-template-columns:1fr}}
+</style></head><body><main>
+<a href="../feasibility/">Return to feasibility workspace</a>
+<p><small>EVERCRAFT EVENTS · REIGNITE · EDUCATION RESEARCH PROTOTYPE</small></p>
+<h1>Can the cargo fit?</h1>
+<p class="notice">Unapproved educational prototype. All lab dimensions are invented teaching units, not Mini-Guppy measurements or operating limits. Not a loading, weight-and-balance, structural or flight safety tool.</p>
+<section><h2>Why shape matters</h2><p>Tillamook Air Museum describes its Mini-Guppy transporting unusual cargo, including Pioneer 10. NASA documents that an earlier Pregnant Guppy variant reduced a particular oversized-cargo journey from 18–25 days by barge to 18 hours by air. These are historical examples, not performance promises for the museum aircraft.</p><p><a href="https://www.tillamookair.com/miniguppy">Museum aircraft history</a> · <a href="https://www.nasa.gov/specials/jsc-aircraft-ops/guppy.html">NASA Guppy program history</a></p></section>
+<section><h2>Experiment: rectangular opening</h2><p>Try changing the cargo dimensions, rotating the rectangle 90 degrees, or selecting a wider opening. The model checks only two-dimensional fit, including a small illustrative margin.</p>
+<div class="grid"><label>Cargo width (teaching units)<input id="width" type="number" min="1" max="12" step="1" value="7"></label><label>Cargo height (teaching units)<input id="height" type="number" min="1" max="12" step="1" value="5"></label><label>Illustrative opening<select id="opening"><option value="small">6 × 6 units</option><option value="wide">10 × 8 units</option></select></label><label>Orientation<select id="rotation"><option value="0">Original</option><option value="90">Rotate 90°</option></select></label></div>
+<svg viewBox="0 0 360 330" role="img" aria-labelledby="diagram-title diagram-description"><title id="diagram-title">Illustrative cargo cross section</title><desc id="diagram-description">Cargo rectangle inside an opening, with the numerical fit result stated below.</desc><g transform="translate(180 155)"><rect id="frame" fill="none" stroke="#a7d9e5" stroke-width="3"/><rect id="cargo" fill="#f4cc93" fill-opacity=".4" stroke="#f4cc93" stroke-width="2"/></g><text x="180" y="315" text-anchor="middle" fill="#eef2f3" font-size="12">Not to aircraft scale</text></svg>
+<output id="result" role="status" aria-live="polite" aria-atomic="true"></output><p><small>Two-dimensional geometry only. Real transport also depends on length, clearance throughout the loading path, weight distribution, restraints, handling and certified operating limits.</small></p><button type="button" id="reset">Reset example</button>
+</section><section><h2>Discuss your design</h2><p>Before a visit: find a rectangle that fits only after rotation or changing the opening. At the museum: look for design features that make unusual cargo possible, subject to curator guidance. Afterward: explain why a geometric fit does not establish safe transport.</p><p>No accounts, tracking, submissions, analytics, or external code are used by this prototype. No museum authorization or deployment is claimed.</p></section><noscript>The interactive model requires JavaScript. For the default example, a 7 × 5 rectangle does not fit a 6 × 6 opening with a 0.25-unit margin on each side.</noscript></main>
+<script>
+'use strict';
+const byId=id=>document.getElementById(id);
+function render(){
+ const width=byId('width').valueAsNumber,height=byId('height').valueAsNumber;
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||width>12||height<1||height>12){
+  byId('result').textContent='Enter whole-number cargo dimensions from 1 to 12.';
+  byId('cargo').setAttribute('visibility','hidden');return;
+ }
+ byId('cargo').setAttribute('visibility','visible');
+ const wide=byId('opening').value==='wide';
+ const [ow,oh]=wide?[10,8]:[6,6];
+ const [cw,ch]=byId('rotation').value==='90'?[height,width]:[width,height];
+ const margin=.25,fit=cw+2*margin<=ow&&ch+2*margin<=oh;
+ function rect(id,w,h){const element=byId(id);const scale=21;element.setAttribute('x',String(-w*scale/2));element.setAttribute('y',String(-h*scale/2));element.setAttribute('width',String(w*scale));element.setAttribute('height',String(h*scale));}
+ rect('frame',ow,oh);rect('cargo',cw,ch);
+ byId('result').textContent=(fit?'Fits the simplified model. ':'Does not fit the simplified model. ')+'Cargo '+cw+' × '+ch+'; opening '+ow+' × '+oh+'; required margin 0.25 units per side.';
+}
+for(const id of ['width','height','opening','rotation'])byId(id).addEventListener('input',render);
+byId('reset').addEventListener('click',()=>{byId('width').value='7';byId('height').value='5';byId('opening').value='small';byId('rotation').value='0';render();});
+render();
+</script></body></html>
