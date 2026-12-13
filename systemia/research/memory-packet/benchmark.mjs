@@ -37,8 +37,11 @@ function synthetic(shared) {
 // copying its historical payloads: 713 refs, 205 unique chunks, 508 repeats.
 function historicalLike() {
   const large=[],small=[];
-  for(let i=0;i<200;i++) large.push('Root mission: '+i.toString(16).padStart(24,'0')+' '+'L'.repeat(4280));
-  for(let i=0;i<5;i++) small.push('Root mission: '+(200+i).toString(16).padStart(24,'0')+' '+'S'.repeat(72));
+  for(let i=0;i<200;i++){
+    const body=Array.from({length:67},(_,j)=>hash('archive-'+i+'-'+j)).join('');
+    large.push('Root mission: '+i.toString(16).padStart(24,'0')+' '+body);
+  }
+  for(let i=0;i<5;i++) small.push('Root mission: '+(200+i).toString(16).padStart(24,'0')+' '+hash('shared-short-'+i));
   const records=[];
   for(let i=0;i<100;i++){
     const n=i<13?8:7,parts=[large[2*i],large[2*i+1]];
