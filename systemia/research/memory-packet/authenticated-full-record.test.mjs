@@ -20,3 +20,5 @@ test('full-record artifact pin must match independent pin',()=>{const a=encode()
 test('full-record decoder rejects unknown fields',()=>{const a=encode();a.extra=true;assert.throws(()=>read(a),/format|noncanonical_json/);});
 test('full-record payload rejects unknown fields',()=>{const a=encode();a.payloads[0].extra='ignored';assert.throws(()=>read(a),/record_identity|noncanonical_json/);});
 test('full-record encoder rejects unbound fields',()=>assert.throws(()=>encodeFullRecords([{...records[0],extra:'ignored'}],trusted.privateKey),/record_format/));
+
+test('full-record decoder rejects private keys in verifier slot',()=>{const a=encode();assert.throws(()=>reconstructFullRecords(raw(a),trusted.privateKey,a.manifestPin),/key_type/);});
