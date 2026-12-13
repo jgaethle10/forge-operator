@@ -8,6 +8,7 @@ const root=generateKeyPairSync('ed25519');
 const signerA=generateKeyPairSync('ed25519');
 const signerB=generateKeyPairSync('ed25519');
 const attacker=generateKeyPairSync('ed25519');
+const rsa=generateKeyPairSync('rsa',{modulusLength:2048});
 const records=[{id:'trusted-record',payload:'Root mission: 0123456789abcdef01234567 signed and recoverable'}];
 const now=Date.now();
 const before=new Date(now-60_000).toISOString();
@@ -93,9 +94,8 @@ test('private signing key rejected from delegated public-key slot',()=>{
 test('private root key required for keyring creation',()=>{
   assert.throws(()=>encodeKeyring({revision:1,keys:[key('signer-a',signerA.publicKey)]},root.publicKey),/root_key_type/);
 });
-test('Ed25519 root key required for keyring verification',()=>{
-  const raw=bundle(1,[key('signer-a',signerA.publicKey)]);
-  assert.throws(()=>trust(raw,'signer-a',{rootPublicKey:signerA.publicKey}),/root_fingerprint/);
+test('non-Ed25519 root key rejected',()=>{
+  assert.throws(()=>publicKeyFingerprint(rsa.publicKey),/root_key_type/);
 });
 test('key validity timestamps must be ordered canonical UTC ISO',()=>{
   assert.throws(()=>bundle(1,[key('signer-a',signerA.publicKey,after,before)]),/key_validity/);
@@ -104,4 +104,11 @@ test('key validity timestamps must be ordered canonical UTC ISO',()=>{
 test('revoked signer remains rejected even when key record exists',()=>{
   const raw=bundle(1,[key('signer-a',signerA.publicKey)],['signer-a']);
   assert.throws(()=>trust(raw,'signer-a'),/key_revoked/);
+});
+
+test('duplicate public key under alternate signer IDs rejected',()=>{
+  assert.throws(()=>bundle(1,[key('alias-a',signerA.publicKey),key('alias-b',signerA.publicKey)]),/duplicate_signing_key/);
+});
+test('non-Ed25519 delegated signing key rejected',()=>{
+  assert.throws(()=>bundle(1,[key('rsa-signer',rsa.publicKey)]),/signing_key_type/);
 });
