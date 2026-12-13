@@ -4,7 +4,8 @@ import {randomBytes} from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import {isDeepStrictEqual} from 'node:util';
-import {CENSUS} from '../execution-gate/research-census-admission.mjs';
+import {CENSUS,isCensusLease} from '../execution-gate/research-census-admission.mjs';
+import {EvercraftExecutionGate,requestFingerprint} from '../execution-gate/gate.mjs';
 export const CENSUS_PRIVATE_WORKLOAD='systemia.research-census.private.v1';
 const hash=x=>typeof x==='string'&&/^sha256:[a-f0-9]{64}$/.test(x);
 const keys=['lease_id','request_fingerprint','mission_key','goal_key','work_key','attempt_key','attempt','node','source_sha','root_manifest_sha256'];
@@ -49,10 +50,25 @@ function createRestartFence(root){
   }
  };
 }
+// Read the actual Gate record immediately before invoking the owned worker.
+// No authorization flags or receipts supplied by the caller are trusted.
+export function createCensusComputeStartVerifier(gate){
+ if(!(gate instanceof EvercraftExecutionGate))fail();
+ return ({allocation_receipt_ref,...identity})=>{
+  try{
+   const lease=gate.getLease(identity.lease_id);
+   if(!hash(allocation_receipt_ref)||!isCensusLease(lease,{actor:lease?.actor_ref,leaseId:identity.lease_id,fingerprint:identity.request_fingerprint})||
+    lease.state!=='started'||!hash(lease.meter_commit_receipt)||!hash(lease.permit_consumption_receipt)||
+    lease.start_evidence_ref!==requestFingerprint({request:{...identity,allocation:allocation_receipt_ref}}))return false;
+   const auth=gate.passport.authorize({subject_ref:lease.actor_ref,product:CENSUS.product,scope:CENSUS.scope,resource_ref:CENSUS.resource});
+   return auth.decision==='allow'&&auth.grant_id===lease.authorization_grant_id;
+  }catch{return false;}
+ };
+}
 export function createCensusPrivateLease({leases,nodeId,zeroCost,bindings,isClosing=()=>false,now=Date.now}={}){
  if(bindings==null)return null;
  if(!(leases instanceof Map)||nodeId!=='evercraft-node002-nextgen'||zeroCost!==true||
- ['verifyAdmission','reservePhysical','finalizePhysical'].some(k=>typeof bindings[k]!=='function'))fail();
+ ['verifyAdmission','reservePhysical','runPhysical','finalizePhysical','verifyStart'].some(k=>typeof bindings[k]!=='function'))fail();
  const restartFence=createRestartFence(bindings.privateStateDir);
  function entries(){return [...leases.values()].filter(x=>x.workload_class===CENSUS_PRIVATE_WORKLOAD);}
  async function finish(entry,outcome){
@@ -66,7 +82,8 @@ export function createCensusPrivateLease({leases,nodeId,zeroCost,bindings,isClos
      proof.allocation_receipt_ref!==(entry.allocation_ref??null)||
      proof.capacity_released!==true||proof.descendant_cleanup_verified!==true||
      !hash(proof.cleanup_receipt_ref)||
-     (outcome.state==='completed'&&proof.verification_receipt_ref!==outcome.receipt_ref))fail();
+     (outcome.state==='completed'&&(proof.verification_receipt_ref!==outcome.receipt_ref||
+      proof.cleanup_receipt_ref===outcome.receipt_ref||proof.cleanup_receipt_ref===entry.outputReceipt)))fail();
     restartFence.release(entry);
     leases.delete(entry.id);entry.state='released';return proof;
    }catch{entry.state='held';fail();}
@@ -107,9 +124,23 @@ export function createCensusPrivateLease({leases,nodeId,zeroCost,bindings,isClos
     return {...identity,budget:CENSUS.budget,approved:true,resource_limits_enforced:true,
      network_disabled:true,source_read_only:true,zero_spend:true,
      allocation_receipt_ref:entry.allocation_ref,expires_at:allocation.expires_at,
+     run:async()=>{
+      if(entry.state!=='reserved'||entry.dispatched||isClosing()||
+       now()+CENSUS.budget.wall_seconds*1000>entry.expires_at||
+       bindings.verifyStart({...identity,allocation_receipt_ref:entry.allocation_ref})!==true)fail();
+      // Claim before the first await. A transport error is not proof of no execution.
+      entry.dispatched=true;
+      const output=await bindings.runPhysical({...identity,compute_lease_id:id,budget:CENSUS.budget,
+       allocation_receipt_ref:entry.allocation_ref});
+      if(entry.state!=='reserved'||isClosing()||now()>=entry.expires_at||
+       !match({...identity,compute_lease_id:id},output)||!hash(output.receipt_ref)||
+       !hash(output.output_sha256)||!hash(output.input_manifest_sha256))fail();
+      entry.outputReceipt=output.receipt_ref;
+      return {...identity,receipt_ref:output.receipt_ref,output_sha256:output.output_sha256,input_manifest_sha256:output.input_manifest_sha256};
+     },
      finalize:async outcome=>{
       if(!outcome||!['completed','unknown','not_dispatched'].includes(outcome.state)||
-       (outcome.state==='completed'&&!hash(outcome.receipt_ref)))fail();
+       (outcome.state==='completed'&&(!hash(outcome.receipt_ref)||!entry.outputReceipt)))fail();
       if(entry.state!=='reserved')fail();
       if(now()>=entry.expires_at){await finish(entry,{state:'unknown'});fail();}
       return finish(entry,outcome);

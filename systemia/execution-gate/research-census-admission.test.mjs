@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import {EvercraftPassport} from '../passport/passport.mjs';
 import {EvercraftMeter} from '../meter/meter.mjs';
-import {EvercraftExecutionGate} from './gate.mjs';
+import {EvercraftExecutionGate,requestFingerprint} from './gate.mjs';
+import {createCensusComputeStartVerifier} from '../compute/research-census-private-lease.mjs';
 import {CENSUS,createResearchCensusAdmission} from './research-census-admission.mjs';
 import {EvercraftIntakeFabric} from '../intake-fabric/intake.mjs';
 import {createCensusIntake} from './research-census-intake.mjs';
@@ -126,13 +127,12 @@ async function residentFixture(t,{admitted=true,capacity=true,readback=true,chan
    return {...identity,allocation_receipt_ref:h('1'),verification_receipt_ref:outcome.receipt_ref,
     descendant_cleanup_verified:cleanupMode!=='descendants',capacity_released:cleanupMode!=='release',
     cleanup_receipt_ref:h('6'),...(cleanupMode==='identity'?{attempt_key:'wrong'}:{})};
-  }};},
-  runOwnedScanner:async identity=>{
+  },run:async()=>{
    counts.scanner++;const state=await readGoalState(filePath);
    assert.equal(state.tasks[0].status,'executing');assert.equal(state.tasks[0].attempt_key,identity.attempt_key);
    assert.equal(f.gate.getLease(binding.leaseId).state,'started');
    return {...identity,receipt_ref:h('2'),output_sha256:h('3'),input_manifest_sha256:h('4')};
-  },
+  }};},
   verifyIndependentReadback:async identity=>{counts.readback++;return {...identity,verified:readback,output_sha256:h('3'),input_manifest_sha256:h('4'),verification_receipt_ref:h('5')};}
  });
  return {...f,binding,filePath,counts,run:()=>dispatch({filePath,request,actor,grantId})};
@@ -232,8 +232,7 @@ test('accepted Intake goal passes real resident admission check before fixture e
  const filePath=path.join(privateGoalDir,f.binding.leaseId+'.goal.json');
  const h=c=>'sha256:'+c.repeat(64);let runs=0;
  const dispatch=createCensusResidentDispatch({gate:f.gate,...pins,verifyAdmission:f.api.verifyAdmission,
- reserveOwnedCapacity:async identity=>({...identity,approved:true,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>({...identity,allocation_receipt_ref:h('1'),verification_receipt_ref:outcome.receipt_ref,descendant_cleanup_verified:true,capacity_released:true,cleanup_receipt_ref:h('6')})}),
- runOwnedScanner:async identity=>{runs++;return {...identity,receipt_ref:h('2'),output_sha256:h('3'),input_manifest_sha256:h('4')};},
+ reserveOwnedCapacity:async identity=>({...identity,approved:true,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>({...identity,allocation_receipt_ref:h('1'),verification_receipt_ref:outcome.receipt_ref,descendant_cleanup_verified:true,capacity_released:true,cleanup_receipt_ref:h('6')}),run:async()=>{runs++;return {...identity,receipt_ref:h('2'),output_sha256:h('3'),input_manifest_sha256:h('4')};}}),
  verifyIndependentReadback:async identity=>({...identity,verified:true,output_sha256:h('3'),input_manifest_sha256:h('4'),verification_receipt_ref:h('5')})});
  assert.equal((await dispatch({...args,filePath})).status,'verified_candidate_inventory');assert.equal(runs,1);
  const finished=fs.readFileSync(filePath,'utf8');
@@ -262,8 +261,7 @@ async function lifecycleFixture(t,{verified=true}={}){
  const h=c=>'sha256:'+c.repeat(64);let runs=0,reads=0,allowReadback=true;
  const verify=async identity=>{reads++;return {...identity,verified:verified&&allowReadback,output_sha256:h('3'),input_manifest_sha256:h('4'),verification_receipt_ref:h('5'),private_path:'/private/evidence'}};
  const dispatch=createCensusResidentDispatch({gate:f.gate,...pins,verifyAdmission:f.api.verifyAdmission,
- reserveOwnedCapacity:async identity=>({...identity,approved:true,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>({...identity,allocation_receipt_ref:h('1'),verification_receipt_ref:outcome.receipt_ref,descendant_cleanup_verified:true,capacity_released:true,cleanup_receipt_ref:h('6')})}),
- runOwnedScanner:async identity=>{runs++;return {...identity,receipt_ref:h('2'),output_sha256:h('3'),input_manifest_sha256:h('4')};},
+ reserveOwnedCapacity:async identity=>({...identity,approved:true,resource_limits_enforced:true,network_disabled:true,source_read_only:true,zero_spend:true,allocation_receipt_ref:h('1'),expires_at:new Date(Date.now()+300000).toISOString(),finalize:async outcome=>({...identity,allocation_receipt_ref:h('1'),verification_receipt_ref:outcome.receipt_ref,descendant_cleanup_verified:true,capacity_released:true,cleanup_receipt_ref:h('6')}),run:async()=>{runs++;return {...identity,receipt_ref:h('2'),output_sha256:h('3'),input_manifest_sha256:h('4')};}}),
  verifyIndependentReadback:verify});
  const controls=createCensusGoalControl({gate:f.gate,privateGoalDir,resolvePrincipal:f.resolvePrincipal,verifyIndependentReadback:verify,...pins});
  return {...f,privateGoalDir,controls,stage,args,filePath,run:()=>dispatch({...args,filePath}),counts:()=>({runs,reads}),invalidate:()=>{allowReadback=false}};
@@ -362,4 +360,19 @@ test('resident holds uncertain release, surviving descendants or mismatched clea
   assert.equal((await f.run()).status,'held');
   assert.equal(f.counts.scanner,1);
  }
+});
+
+test('Compute start verifier reads real Gate and matches exact allocation evidence',async t=>{
+ const f=fixture(t),p=await f.admit(request,'verified-fixture');
+ const identity={lease_id:p.lease_id,request_fingerprint:p.request_fingerprint,mission_key:p.lease_id,
+  goal_key:p.lease_id,work_key:CENSUS.capability,attempt_key:p.lease_id+':attempt:1',attempt:1,
+  node:CENSUS.node,source_sha:pins.sourceSha,root_manifest_sha256:pins.rootManifestHash};
+ const allocation='sha256:'+'1'.repeat(64),verify=createCensusComputeStartVerifier(f.gate);
+ assert.equal(verify({...identity,allocation_receipt_ref:allocation}),false);
+ const s=f.gate.startExecution({lease_id:p.lease_id,idempotency_key:'compute-start-fixture',
+  start_evidence_ref:requestFingerprint({request:{...identity,allocation}})});
+ assert.equal(s.state,'started');
+ assert.equal(verify({...identity,allocation_receipt_ref:allocation}),true);
+ assert.equal(verify({...identity,allocation_receipt_ref:'sha256:'+'2'.repeat(64)}),false);
+ assert.equal(verify({...identity,attempt_key:'wrong',allocation_receipt_ref:allocation}),false);
 });

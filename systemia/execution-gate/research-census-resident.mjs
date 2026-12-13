@@ -23,8 +23,8 @@ export function censusGoalBinding({request,actor,grantId,sourceSha,rootManifestH
  return {leaseId,fingerprint,contextRefs:[leaseId,fingerprint],workKey,workType,
   plan:{work_key:workKey,work_type:workType,provider_key:CENSUS.node,impact:'read_only_research',dedupe_key:leaseId}};
 }
-export function createCensusResidentDispatch({gate,verifyAdmission,reserveOwnedCapacity,runOwnedScanner,verifyIndependentReadback,sourceSha,rootManifestHash}={}){
- if(!(gate instanceof EvercraftExecutionGate)||[verifyAdmission,reserveOwnedCapacity,runOwnedScanner,verifyIndependentReadback].some(f=>typeof f!=='function')||
+export function createCensusResidentDispatch({gate,verifyAdmission,reserveOwnedCapacity,verifyIndependentReadback,sourceSha,rootManifestHash}={}){
+ if(!(gate instanceof EvercraftExecutionGate)||[verifyAdmission,reserveOwnedCapacity,verifyIndependentReadback].some(f=>typeof f!=='function')||
  !/^[a-f0-9]{40}$/.test(sourceSha||'')||!hash(rootManifestHash))throw Error('trusted_resident_bindings_required');
  return async function dispatch({filePath,request,actor,grantId}={}){
   try{
@@ -52,7 +52,7 @@ export function createCensusResidentDispatch({gate,verifyAdmission,reserveOwnedC
         allocation.network_disabled!==true||allocation.source_read_only!==true||allocation.zero_spend!==true||
         !equal(allocation.budget,CENSUS.budget)||!hash(allocation.allocation_receipt_ref)||
         !(Date.parse(allocation.expires_at)>=Date.now()+CENSUS.budget.wall_seconds*1000)||
-        typeof allocation.finalize!=='function')throw Error('capacity_unverified');
+        typeof allocation.finalize!=='function'||typeof allocation.run!=='function')throw Error('capacity_unverified');
      // Prepare only NOW, after the heartbeat selected work and persisted
      // its attempt; never depend on a 120s permit surviving a 300s queue wait.
      if(gate.getLease(binding.leaseId)||!await admitted()||!active())throw Error('lease_exists_or_authority_changed');
@@ -70,7 +70,7 @@ export function createCensusResidentDispatch({gate,verifyAdmission,reserveOwnedC
         !isCensusLease(start.lease,{actor,leaseId:binding.leaseId,fingerprint:binding.fingerprint})||
         !hash(start.lease.meter_commit_receipt)||!hash(start.lease.permit_consumption_receipt))throw Error('start_held');
      started=true;
-     const output=await runOwnedScanner({...identity,budget:CENSUS.budget,allocation_receipt_ref:allocation.allocation_receipt_ref});
+     const output=await allocation.run();
      if(!matches(output)||!hash(output.receipt_ref)||!hash(output.output_sha256)||!hash(output.input_manifest_sha256))throw Error('producer_result_invalid');
      const observed=await verifyIndependentReadback({...identity,receipt_ref:output.receipt_ref});
      if(!matches(observed)||observed?.verified!==true||observed.receipt_ref!==output.receipt_ref||
