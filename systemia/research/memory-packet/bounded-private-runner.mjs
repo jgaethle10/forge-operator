@@ -69,6 +69,7 @@ function resourceOutcome(metrics,enforcement){
   if(metrics.memory_peak_bytes>enforcement.memory_max_bytes)reasons.push('memory_peak_exceeded');
   if(metrics.memory_swap_current_bytes>0)reasons.push('swap_usage_observed');
   if(metrics.pids_current>enforcement.tasks_max)reasons.push('task_limit_exceeded');
+  if(metrics.pids_events?.max>0)reasons.push('task_limit_event');
   return {ok:reasons.length===0,reasons};
 }
 
@@ -223,14 +224,16 @@ function runOuter({input,receipt}){
   const st=fs.lstatSync(receiptFile);
   if(st.isSymbolicLink()||!st.isFile()||(st.mode&0o077)!==0)fail('receipt_permissions_invalid');
   const result=JSON.parse(fs.readFileSync(receiptFile,'utf8'));
+  const serviceSucceeded=launched.status===0&&!launched.error;
+  const finalStatus=serviceSucceeded?result.status:(result.status==='verified'?'service_exit_not_zero':result.status);
   process.stdout.write(JSON.stringify({
-    status:result.status,
+    status:finalStatus,
     receipt:receiptFile,
     private_input_path_disclosed:false,
     private_payloads_disclosed:false,
     systemd_run_exit_status:launched.status??null,
   })+'\n');
-  return result.status==='verified'?0:2;
+  return finalStatus==='verified'?0:2;
 }
 
 function main(){
