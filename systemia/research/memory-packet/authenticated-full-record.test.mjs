@@ -1,0 +1,16 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { generateKeyPairSync } from 'node:crypto';
+import { encodeFullRecords, reconstructFullRecords } from './authenticated-full-record.mjs';
+const trusted=generateKeyPairSync('ed25519'),attacker=generateKeyPairSync('ed25519');
+const records=[{id:'one',payload:'same segment'},{id:'two',payload:'same segment'}];
+const encode=()=>encodeFullRecords(records,trusted.privateKey);
+const raw=a=>Buffer.from(JSON.stringify(a));
+const read=(a,pin=a.manifestPin,key=trusted.publicKey)=>reconstructFullRecords(raw(a),key,pin);
+test('authenticated full-record exact roundtrip',()=>assert.deepEqual(read(encode()),records));
+test('altered payload rejected',()=>{const a=encode();a.payloads[0].payload='changed';assert.throws(()=>read(a),/record_digest/);});
+test('wrong record substitution rejected',()=>{const a=encode();a.payloads[0]=a.payloads[1];assert.throws(()=>read(a),/record_identity|record_digest/);});
+test('attacker key rejected',()=>{const a=encodeFullRecords(records,attacker.privateKey);assert.throws(()=>read(a),/manifest_signature/);});
+test('different valid signed manifest rejected by independent pin',()=>{const a=encode(),b=encodeFullRecords([{id:'one',payload:'other'}],trusted.privateKey);assert.throws(()=>read(b,a.manifestPin),/manifest_pin/);});
+test('missing independent pin rejected',()=>{const a=encode();assert.throws(()=>reconstructFullRecords(raw(a),trusted.publicKey,null),/external_pin_required/);});
+test('duplicate identities rejected at encoding',()=>assert.throws(()=>encodeFullRecords([records[0],records[0]],trusted.privateKey),/record_identity/));
