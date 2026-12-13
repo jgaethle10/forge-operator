@@ -112,3 +112,7 @@ test('duplicate public key under alternate signer IDs rejected',()=>{
 test('non-Ed25519 delegated signing key rejected',()=>{
   assert.throws(()=>bundle(1,[key('rsa-signer',rsa.publicKey)]),/signing_key_type/);
 });
+
+test('root trust anchor cannot also be a delegated packet signer',()=>{
+  assert.throws(()=>bundle(1,[key('root-as-signer',root.publicKey)]),/root_signing_key_separation/);
+});
