@@ -152,3 +152,30 @@ test('missing, unmapped or conflicting organization identity fails closed',()=>{
   assert.ok(r.prospects[0].reasons.some(x=>x.startsWith('organization_')));
  }
 });
+
+test('prior outreach to any verified organization alias holds a different project and employee',()=>{
+ const registry=[{organization_key:'fixture-company',state:'clear',evidence_ref:'fixture:aliases',contact_emails:['old@company.example','new@company.example']}];
+ const r=reconcileGmailOutreach(args({messages:[email('old','old@company.example','2026-10-01T00:00:00Z')],organizationRegistry:registry,prospects:[prospect({prospect_key:'new-project',business_email:'new@company.example'})]}));
+ assert.equal(r.prospects[0].prior_contact,false);
+ assert.equal(r.prospects[0].prior_organization_contact,true);
+ assert.equal(r.prospects[0].actionable_as_new_cold_target,false);
+ assert.ok(r.prospects[0].reasons.includes('prior_organization_contact_requires_relationship_review'));
+});
+test('distinct employee and opportunity at same organization cannot both appear fresh',()=>{
+ const r=reconcileGmailOutreach(args({prospects:[prospect({prospect_key:'one',business_email:'one@company.example'}),prospect({prospect_key:'two',business_email:'two@company.example'})]}));
+ assert.equal(r.prospects.filter(p=>p.actionable_as_new_cold_target).length,1);
+ assert.ok(r.prospects[1].reasons.includes('duplicate_organization_across_candidates'));
+});
+test('shared email domain alone does not establish organization identity',()=>{
+ const registry=[{organization_key:'fixture-a',state:'clear',evidence_ref:'fixture:a',contact_emails:['a@example.com']},{organization_key:'fixture-b',state:'clear',evidence_ref:'fixture:b',contact_emails:['b@example.com']}];
+ const r=reconcileGmailOutreach(args({organizationRegistry:registry,messages:[email('a','a@example.com')],prospects:[prospect({business_email:'b@example.com'})]}));
+ assert.equal(r.prospects[0].prior_organization_contact,false);
+ assert.equal(r.prospects[0].actionable_as_new_cold_target,true);
+});
+test('organization-level history does not falsely attribute a buyer reply to a different employee',()=>{
+ const registry=[{organization_key:'fixture-company',state:'clear',evidence_ref:'fixture:aliases',contact_emails:['old@company.example','new@company.example']}];
+ const r=reconcileGmailOutreach(args({organizationRegistry:registry,messages:[email('old','old@company.example'),{message_id:'reply',thread_id:'thread-old',direction:'inbound',occurred_at:now,from_address:'old@company.example',to_addresses:['outreach@evercraft.example']}],prospects:[prospect({business_email:'new@company.example'})]}));
+ assert.equal(r.prospects[0].latest_inbound_ref,null);
+ assert.equal(r.prospects[0].prior_organization_contact,true);
+ assert.equal(r.prospects[0].actionable_as_new_cold_target,false);
+});
