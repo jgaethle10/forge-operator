@@ -29,3 +29,5 @@ test('string-hash manifestPin must match independent pin',()=>{const a=fresh();a
 test('string-hash packet rejects unknown fields',()=>{const a=fresh();a.extra=true;assert.throws(()=>read(a),/format|noncanonical_json/);});
 test('string-hash decoder rejects unreferenced dictionary chunks',()=>{const a=fresh(),extra=encode([{id:'unused',payload:'not referenced'}],keys.privateKey);const [key]=Object.keys(extra.dict);a.dict[key]=extra.dict[key];assert.throws(()=>read(a),/unused_chunk/);});
 test('string-hash encoder rejects unbound record fields',()=>assert.throws(()=>encode([{...records[0],extra:'ignored'}],keys.privateKey),/record_format/));
+
+test('string-hash decoder rejects private keys in verifier slot',()=>{const a=fresh();assert.throws(()=>reconstruct(raw(a),keys.privateKey,a.manifestPin),/key_type/);});
