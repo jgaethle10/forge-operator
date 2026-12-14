@@ -51,7 +51,7 @@ function buildPng(){
   ]);
 }
 
-function buildFixture(withTexture=false){
+function buildFixture(withTexture=false,imageInBufferView=false,corruptPng=false,matrixNode=false){
   const positions=Buffer.alloc(36);
   [
     0,0,0,
@@ -60,7 +60,9 @@ function buildFixture(withTexture=false){
   ].forEach((value,index)=>positions.writeFloatLE(value,index*4));
   const indices=Buffer.alloc(6);
   [0,1,2].forEach((value,index)=>indices.writeUInt16LE(value,index*2));
-  const binary=Buffer.concat([positions,indices]);
+  const png=withTexture?buildPng():Buffer.alloc(0);
+  if(corruptPng&&png.length) png[png.length-1]^=0xff;
+  const binary=Buffer.concat([positions,indices,...(withTexture&&imageInBufferView?[png]:[])]);
   const material:any={
     name:'Ceramic',
     pbrMetallicRoughness:{
@@ -82,7 +84,8 @@ function buildFixture(withTexture=false){
     buffers:[{byteLength:binary.byteLength}],
     bufferViews:[
       {buffer:0,byteOffset:0,byteLength:36},
-      {buffer:0,byteOffset:36,byteLength:6}
+      {buffer:0,byteOffset:36,byteLength:6},
+      ...(withTexture&&imageInBufferView?[{buffer:0,byteOffset:42,byteLength:png.byteLength}]:[])
     ],
     accessors:[
       {bufferView:0,componentType:5126,count:3,type:'VEC3'},
@@ -99,7 +102,9 @@ function buildFixture(withTexture=false){
     }],
     nodes:[
       {name:'Parent',translation:[1,2,3],children:[1]},
-      {name:'Triangle Instance',rotation:[0,0,Math.SQRT1_2,Math.SQRT1_2],mesh:0}
+      matrixNode
+        ? {name:'Triangle Instance',matrix:[0,1,0,0,-1,0,0,0,0,0,1,0,1,2,3,1],mesh:0}
+        : {name:'Triangle Instance',rotation:[0,0,Math.SQRT1_2,Math.SQRT1_2],mesh:0}
     ],
     scenes:[
       {name:'Scene A',nodes:[0]},
@@ -108,7 +113,9 @@ function buildFixture(withTexture=false){
     scene:0
   };
   if(withTexture){
-    document.images=[{uri:`data:image/png;base64,${buildPng().toString('base64')}`}];
+    document.images=[imageInBufferView
+      ? {bufferView:2,mimeType:'image/png'}
+      : {uri:`data:image/png;base64,${png.toString('base64')}`}];
     document.textures=[{source:0}];
   }
   const json=Buffer.from(JSON.stringify(document),'utf8');
@@ -218,7 +225,7 @@ test('refuses cyclic glTF node hierarchies and unverified external buffers',()=>
   );
 });
 
-test('decodes embedded PNG textures into rights-bound sRGB and linear texture assets',()=>{
+test('decodes embedded PNG data URIs and bufferView textures into rights-bound color-space assets',()=>{
   const result=importGltfToWorldForge(buildFixture(true),options());
   assert.equal(result.validation.status,'accepted');
   const textures=result.project.assets.filter(asset=>asset.kind==='texture');
@@ -240,4 +247,33 @@ test('decodes embedded PNG textures into rights-bound sRGB and linear texture as
     ['base_color','normal']
   );
   assert.equal(result.receipt.unsupportedFeatures.some(item=>item.includes('image_mime_type_unsupported')),false);
+
+  const bufferViewResult=importGltfToWorldForge(buildFixture(true,true),options({
+    sourceRef:'fixture:buffer-view-texture.glb'
+  }));
+  assert.equal(bufferViewResult.validation.status,'accepted');
+  assert.equal(bufferViewResult.project.assets.filter(asset=>asset.kind==='texture').length,2);
+  assert.deepEqual(
+    Buffer.from(String(bufferViewResult.project.assets.find(asset=>asset.kind==='texture'&&asset.metadata?.colorSpace==='srgb')?.metadata?.rgba8Base64),'base64'),
+    Buffer.from([255,0,0,255])
+  );
+});
+
+test('rejects embedded PNG data with invalid chunk integrity',()=>{
+  assert.throws(
+    ()=>importGltfToWorldForge(buildFixture(true,false,true),options()),
+    /world_forge_gltf_png_crc_invalid/
+  );
+});
+
+test('decomposes glTF affine node matrices into quaternion transforms',()=>{
+  const result=importGltfToWorldForge(buildFixture(false,false,false,true),options({
+    sourceRef:'fixture:matrix-node.glb'
+  }));
+  const node=result.project.nodes.find(item=>item.name==='Triangle Instance');
+  assert.ok(node);
+  assert.deepEqual(node.transform.position,{x:1,y:2,z:3});
+  assert.ok(node.transform.rotationQuaternion);
+  assert.ok(Math.abs(node.transform.rotationQuaternion.z-Math.SQRT1_2)<1e-6);
+  assert.ok(Math.abs(node.transform.rotationQuaternion.w-Math.SQRT1_2)<1e-6);
 });
