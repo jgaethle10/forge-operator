@@ -12,8 +12,8 @@ const EXCAVATOR={id:'excavator',file:'excavator.glb',bytes:2690764,sha256:'069bb
 const TRUCK={id:'dump-truck',file:'material-loop-assets/dump-truck.glb',bytes:2753508,sha256:'6c9e14cda21fdc76bb42deda7d929736a814ec89bfb5cc2d07d2ea3edf8787d1',sourceRef:'https://tevy.dev/models/dump-truck/v1/lod0.glb',declaredLicense:'CC0-1.0 publisher-declared; independent rights review pending'};
 const sha=b=>createHash('sha256').update(b).digest('hex');
 function args(argv){
- const out={};for(let i=0;i<argv.length;i++){const k=argv[i];if(k==='--assets'||k==='--out'||k==='--seed'){if(!argv[i+1])throw Error('missing value for '+k);out[k.slice(2)]=argv[++i];}else throw Error('unknown argument '+k);}
- if(!out.assets||!out.out)throw Error('usage: --assets <machinery-preview-dir> --out <new-private-output-dir> [--seed integer]');
+ const out={};for(let i=0;i<argv.length;i++){const k=argv[i];if(k==='--assets'||k==='--terrain-assets'||k==='--out'||k==='--seed'){if(!argv[i+1])throw Error('missing value for '+k);out[k.slice(2)]=argv[++i];}else throw Error('unknown argument '+k);}
+ if(!out.assets||!out.out)throw Error('usage: --assets <machinery-preview-dir> --terrain-assets <verified-material-dir> --out <new-private-output-dir> [--seed integer]');
  out.seed=out.seed===undefined?20261213:Number(out.seed);if(!Number.isInteger(out.seed))throw Error('seed must be integer');return out;
 }
 async function verifyAsset(root,spec){
@@ -92,13 +92,13 @@ export function buildWorldTimeline(world,recipe,loop){
 }
 
 async function main(){
- const opt=args(process.argv.slice(2)),assetRoot=resolve(opt.assets),out=resolve(opt.out);
+ const opt=args(process.argv.slice(2)),assetRoot=resolve(opt.assets),terrainRoot=resolve(opt.terrainAssets??opt.assets),out=resolve(opt.out);
  await mkdir(out,{recursive:false,mode:0o700});
  const truckReceipt=JSON.parse(await readFile(join(assetRoot,'material-loop-assets/manifest.json'),'utf8'));
  const truckEntry=truckReceipt.assets?.find(a=>a.id==='dump-truck');
  if(truckReceipt.schema!=='evercraft.earthworks.cinematic-fleet-intake.v1'||!truckEntry||truckEntry.sha256!==TRUCK.sha256||truckEntry.bytes!==TRUCK.bytes||truckEntry.rightsApproved!==undefined&&truckEntry.rightsApproved!==false)throw Error('dump_truck_intake_receipt_mismatch');
  const [excavator,truck]=await Promise.all([verifyAsset(assetRoot,EXCAVATOR),verifyAsset(assetRoot,TRUCK)]);
- const terrainMaps=await verifyTerrainMaps(assetRoot);
+ const terrainMaps=await verifyTerrainMaps(terrainRoot);
  const recipe=buildWorksiteRecipe(opt.seed),loop=buildMaterialLoop();
  const assets={excavator,truck,terrainMaps};
  const world=worldDefinition(recipe,assets),definitionDigest=worldDefinitionDigest(world);
@@ -112,7 +112,7 @@ async function main(){
  const core=JSON.stringify(manifest);manifest.manifestSha256=sha(Buffer.from(core));
  await writeFile(join(out,'worksite-world.json'),JSON.stringify(manifest,null,2)+'\n',{flag:'wx',mode:0o600});
  await writeFile(join(out,'asset-receipt.json'),JSON.stringify({schema:'evercraft.earthworks.private-asset-review.v1',assets,rightsApproved:false,productionImportAuthorized:false},null,2)+'\n',{flag:'wx',mode:0o600});
- console.log(JSON.stringify({schema:manifest.schema,out,seed:opt.seed,terrainVertices:recipe.terrain.nx*recipe.terrain.nz,vegetation:recipe.vegetation.length,timelineFrames:timeline.length,worldDefinitionDigest,replayReceipt:replay,assets:Object.values(assets).map(a=>({id:a.id,bytes:a.bytes,sha256:a.sha256,rightsApproved:a.rightsApproved})),manifestSha256:manifest.manifestSha256,customerDeliveryAuthorized:false,publicationAuthorized:false},null,2));
+ console.log(JSON.stringify({schema:manifest.schema,out,seed:opt.seed,terrainVertices:recipe.terrain.nx*recipe.terrain.nz,vegetation:recipe.vegetation.length,timelineFrames:timeline.length,worldDefinitionDigest,replayReceipt:replay,assets:{excavator:{id:excavator.id,bytes:excavator.bytes,sha256:excavator.sha256,rightsApproved:excavator.rightsApproved},truck:{id:truck.id,bytes:truck.bytes,sha256:truck.sha256,rightsApproved:truck.rightsApproved},terrainMaps:{count:terrainMaps.length,files:terrainMaps.map(a=>({file:a.file,bytes:a.bytes,sha256:a.sha256,declaredLicense:a.declaredLicense,rightsApproved:a.rightsApproved}))}},manifestSha256:manifest.manifestSha256,customerDeliveryAuthorized:false,publicationAuthorized:false},null,2));
 }
 if(process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href){
  main().catch(error=>{console.error('WORKSITE_BUILD_HOLD:',error.message);process.exitCode=1;});
