@@ -170,6 +170,13 @@ export class EvercraftCirclesKernel {
   return rankCircleMatches({actor:principal,circles:[...this.#circles.values()],
     memberships:[...this.#memberships.values()],profession:key,scope,limit});
  }
+ myCircles(actor){
+  const principal=this.#actor(actor,'circles.memberships.read','own_network');
+  return [...this.#memberships.values()].filter(m=>m.principal_ref===principal&&m.status==='active')
+   .map(m=>{const c=this.#circle(m.circle_id);return {circle_id:c.id,name:c.name,region:c.region,kind:c.kind,
+    profession_policy:c.profession_policy,role:m.role,profession:m.profession,
+    visible_to_members:m.visible_to_members===true,network_discovery:m.network_discovery===true};});
+ }
  roster(actor,{circleId}={}){
   const principal=this.#actor(actor,'circles.roster.read',String(circleId||''));
   this.#circle(circleId);
