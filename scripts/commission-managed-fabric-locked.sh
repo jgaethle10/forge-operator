@@ -108,6 +108,16 @@ if [[ "$ORIGINAL" != "$BASE" ]]; then
 fi
 gate "original working directory" test "$(prop "$SERVICE" WorkingDirectory)" = "$LIVE"
 gate "original watchdog working directory" test "$(prop "$WATCH" WorkingDirectory)" = "$LIVE"
+for unit in "$SERVICE" "$WATCH"; do
+    gate "$unit has no preexisting drop-ins" test -z "$(prop "$unit" DropInPaths)"
+    for hook in ExecCondition ExecStartPre ExecStartPost ExecStop ExecStopPost; do
+        gate "$unit $hook absent" test -z "$(prop "$unit" "$hook")"
+    done
+done
+main_argv="$(prop "$SERVICE" ExecStart)"
+watch_argv="$(prop "$WATCH" ExecStart)"
+[[ "$main_argv" == *"argv[]=$NODE $LIVE/systemia/compute/local-organism.mjs --root $STATE ;"* && "$main_argv" != *"} {"* ]] || { echo "HOLD | unexpected original organism command"; exit 2; }
+[[ "$watch_argv" == *"argv[]=$NODE $LIVE/systemia/compute/local-organism-health-watch.mjs --root $STATE ;"* && "$watch_argv" != *"} {"* ]] || { echo "HOLD | unexpected original watchdog command"; exit 2; }
 gate "main override absent" absent "$MAIN_DROP"
 gate "watchdog override absent" absent "$WATCH_DROP"
 gate "private env has no release override" no_conflicts
@@ -259,6 +269,17 @@ r=json.load(open(sys.argv[1]))
 assert r.get('state')=='healthy' and r.get('release_current') is True and r.get('nodeseed_health',{}).get('ok') is True
 print('WATCHDOG_RELEASE_ALIGNMENT=PASS')
 PY
+candidate_pid="$(prop "$SERVICE" MainPID)"
+systemctl --user start "$WATCH"
+python3 -I - "$STATE" "$PIN" <<'PY'
+import datetime,json,sys
+from pathlib import Path
+r=json.loads((Path(sys.argv[1])/"health-watch.json").read_text())
+age=(datetime.datetime.now(datetime.timezone.utc)-datetime.datetime.fromisoformat(r["observed_at"].replace("Z","+00:00"))).total_seconds()
+assert r.get("state")=="healthy" and r.get("source_release_ref")==sys.argv[2] and r.get("release_current") is True and r.get("nodeseed_health",{}).get("ok") is True and 0<=age<=60
+print("ACTUAL_WATCHDOG_UNIT=PASS")
+PY
+gate "watchdog did not replace admitted process" test "$(prop "$SERVICE" MainPID)" = "$candidate_pid"
 systemctl --user start "$TIMER"
 gate "watchdog timer restored" systemctl --user is-active --quiet "$TIMER"
 gate "managed organism active" systemctl --user is-active --quiet "$SERVICE"
