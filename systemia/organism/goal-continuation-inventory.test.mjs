@@ -260,3 +260,47 @@ test('owner-pinned repair preparation recovers exact missing binding in existing
   assert.deepEqual(JSON.parse(await readFile(latest,'utf8')).repair_preparation,{status:'held',candidates:[]});
  });
 });
+
+test('explicit observation recovery reconnects exact original and checkpoint without active mutation or dispatch',async()=>{
+ await prepareFixture(async({dir,config,bindingPath,loc,calls,a})=>{
+  const binding=JSON.parse(await readFile(bindingPath,'utf8'));
+  binding.records=binding.records.filter(r=>r.mission_key!=='alpha');
+  binding.repair_preparation={enabled:true,apply_observation_repairs:true,original_directory:'originals',
+   locator_relative_path:'locators.json',locator_sha256:sha(await readFile(loc))};
+  const original=JSON.stringify(binding);await writeFile(bindingPath,original);
+  const latest=join(dir,'kaidance-rd-continuity','company-inventory-latest.json');
+  const read=async()=>JSON.parse(await readFile(latest,'utf8'));
+  assert.deepEqual(await runPrivateCompanyInventory(config),{status:'private_observation_written'});
+  let out=await read();
+  assert.equal(out.observation_recovery.status,'observation_bindings_recovered');
+  assert.equal(out.observation_recovery.recovered[0].mission_key,'alpha');
+  assert.equal(out.observation_recovery.recovered[0].admission_sha256,a.admission_sha256);
+  assert.equal(out.integration_review.counts.checkpoint_reconciled,1);
+  assert.equal(out.rows.find(r=>r.mission_key==='alpha').status,'admission_checkpoint_reconciled_registry_unbound');
+  assert.equal(out.execution_authorized,false);assert.equal(out.coverage_verified,false);
+  assert.equal(out.observation_recovery.active_bindings_modified,false);
+  assert.equal(await readFile(bindingPath,'utf8'),original);assert.equal(calls(),0);
+  // Next tick must independently validate the same source, not trust its last receipt.
+  await writeFile(join(dir,'goal.json'),'{}');
+  await runPrivateCompanyInventory({...config,tick:config.tick+1,now:new Date(+config.now+300000)});
+  out=await read();
+  assert.equal(out.observation_recovery.status,'no_eligible_missing_binding');
+  assert.equal(out.rows.find(r=>r.mission_key==='alpha').status,'missing_inventory_binding');
+  assert.equal(out.integration_review.counts.checkpoint_reconciled,0);assert.equal(calls(),0);
+ });
+});
+test('observation recovery never substitutes a candidate for an already bound held mission',async()=>{
+ await prepareFixture(async({dir,config,bindingPath,loc,calls})=>{
+  const binding=JSON.parse(await readFile(bindingPath,'utf8'));
+  binding.records.find(r=>r.mission_key==='alpha').admission_sha256='0'.repeat(64);
+  binding.repair_preparation={enabled:true,apply_observation_repairs:true,original_directory:'originals',
+   locator_relative_path:'locators.json',locator_sha256:sha(await readFile(loc))};
+  const original=JSON.stringify(binding);await writeFile(bindingPath,original);
+  await runPrivateCompanyInventory(config);
+  const out=JSON.parse(await readFile(join(dir,'kaidance-rd-continuity','company-inventory-latest.json'),'utf8'));
+  assert.equal(out.repair_preparation.candidates.length,1);
+  assert.equal(out.observation_recovery.status,'no_eligible_missing_binding');
+  assert.equal(out.rows.find(r=>r.mission_key==='alpha').status,'source_or_admission_held');
+  assert.equal(await readFile(bindingPath,'utf8'),original);assert.equal(calls(),0);
+ });
+});
