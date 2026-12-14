@@ -37,5 +37,9 @@ jobs:
         run: node --test systemia/research/memory-packet/cgroup-v2-observer.test.mjs
       - name: Verify bounded private benchmark runner
         run: node --test systemia/research/memory-packet/bounded-private-runner.test.mjs
+      - name: Verify isolated codec trial and balanced evidence logic
+        run: node --test systemia/research/memory-packet/codec-trial.test.mjs
+      - name: Check balanced private comparison entry syntax
+        run: node --check systemia/research/memory-packet/balanced-private-comparison.mjs
       - name: Compare all three signed storage formats
         run: node systemia/research/memory-packet/benchmark.mjs --synthetic
