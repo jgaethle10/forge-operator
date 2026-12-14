@@ -226,13 +226,15 @@ export function observeCensusAllocationCleanup({prior,read=fileRead,show=manager
    return {load:s.LoadState,invocation:s.InvocationID,group:s.ControlGroup,leaf_state:identity?'empty':'absent'};
   };
   const result=readStopped();requireTrue(stable(result,readStopped()));
-  const descendantEscapeExcluded=o.cgroup_hierarchy_read_only===true&&o.descendant_escape_controls_verified===true&&
+  const descendantEscapeControlsVerified=o.cgroup_hierarchy_read_only===true&&o.descendant_escape_controls_verified===true&&
    o.kill_mode==='control-group'&&o.delegate==='no'&&o.no_new_privileges===true&&o.capabilities_zero===true&&
    o.restrict_namespaces==='yes'&&o.private_mounts===true&&o.system_call_filter_verified===true;
   const observation={schema:'evercraft.compute.census-cgroup-cleanup-observation.v1',
    compute_lease_id:o.compute_lease_id,allocation_observation_ref:prior.observation_ref,boot_id:o.boot_id,
-   invocation_id:o.invocation_id,leaf_state:result.leaf_state,descendant_escape_excluded:descendantEscapeExcluded};
+   invocation_id:o.invocation_id,leaf_state:result.leaf_state,descendant_escape_controls_verified:descendantEscapeControlsVerified,
+   descendant_escape_excluded:false};
   return {status:'allocation_cgroup_empty_observed',observation,observation_ref:digest(observation),
-   cgroup_subtree_empty:true,descendant_escape_excluded:descendantEscapeExcluded,capacity_released:false};
+   cgroup_subtree_empty:true,descendant_escape_controls_verified:descendantEscapeControlsVerified,
+   descendant_escape_excluded:false,capacity_released:false};
  }catch{return {status:'held',reason:'allocation_cleanup_unverified',cgroup_subtree_empty:false,capacity_released:false};}
 }
