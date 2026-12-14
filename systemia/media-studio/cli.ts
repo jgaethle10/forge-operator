@@ -73,6 +73,7 @@ import {
 import { buildWorldForgeCinematicShot } from './world-forge-cinematic.js';
 import { renderWorldForgeNativePreview } from './world-forge-native-preview.js';
 import { renderWorldForgeNativeSolidPreview } from './world-forge-native-solid-preview.js';
+import { importGltfToWorldForge, type WorldForgeGltfImportOptions } from './world-forge-gltf.js';
 
 function readJson<T>(filePath: string): T {
   return JSON.parse(fs.readFileSync(path.resolve(filePath), 'utf8')) as T;
@@ -118,6 +119,7 @@ function usage() {
     '  npm run media:studio -- cinematic-sequence <sequence.json> <sequence-plan.json>',
     '  npm run media:studio -- cinematic-shot <shot-binding.json> <visual-request.json>',
     '  npm run media:studio -- performance-direct <payload.json> <directed-sequence.json> [performance-plan.json]',
+    '  npm run media:studio -- world-forge-import-gltf <payload.json> <project.json> [receipt.json]',
     '  npm run media:studio -- world-forge-validate <project.json> <validation.json>',
     '  npm run media:studio -- world-forge-mutate <payload.json> <mutation-result.json>',
     '  npm run media:studio -- world-forge-render-plan <payload.json> <render-plan.json>',
@@ -132,6 +134,27 @@ function main() {
 
   if (!command || command === '--help' || command === '-h') {
     usage();
+    return;
+  }
+
+  if (command === 'world-forge-import-gltf') {
+    if (!input || !output) {
+      usage();
+      process.exitCode = 1;
+      return;
+    }
+    const payload = readJson<{sourcePath:string;options:WorldForgeGltfImportOptions}>(input);
+    if (!payload.sourcePath || !payload.options) {
+      throw new Error('World Forge glTF import payload requires sourcePath and options.');
+    }
+    const source = fs.readFileSync(path.resolve(payload.sourcePath));
+    const result = importGltfToWorldForge(source, payload.options);
+    writeJson(output, result.project);
+    if (optionalPlan) writeJson(optionalPlan, result.receipt);
+    console.log(`World Forge glTF import: ${result.validation.status}`);
+    console.log(`Scenes: ${result.receipt.sceneCount}; instances: ${result.receipt.meshInstanceCount}; geometry assets: ${result.receipt.primitiveAssetCount}`);
+    console.log(`Project digest: ${result.receipt.projectDigest}`);
+    if (result.validation.status === 'rejected') process.exitCode = 2;
     return;
   }
 
