@@ -9,10 +9,11 @@ function fixture(){
   network_namespace:{dev:'1',ino:'2'},network_isolation_verified:true,cgroup_hierarchy_read_only:true,
   descendant_escape_controls_verified:true,source_checkout_read_only:true,restrict_address_families:'none',
   system_call_architectures:'native',restrict_namespaces:'yes',private_mounts:true,stdio_null:true,
-  system_call_filter_verified:true},observation_ref:h('1'),resource_limits_observed:true};
+  system_call_filter_verified:true,processes:[{pid:123,start:456},{pid:124,start:457}]},observation_ref:h('1'),resource_limits_observed:true};
  const cleanup={status:'allocation_cgroup_empty_observed',observation:{compute_lease_id:id,allocation_observation_ref:h('1'),
-  descendant_escape_controls_verified:true,descendant_escape_excluded:false},
-  observation_ref:h('2'),cgroup_subtree_empty:true,descendant_escape_controls_verified:true,descendant_escape_excluded:false};
+  descendant_escape_controls_verified:true,descendant_escape_excluded:true,observed_process_count:2},
+  observation_ref:h('2'),cgroup_subtree_empty:true,processes_gone:true,
+  descendant_escape_controls_verified:true,descendant_escape_excluded:true};
  const options={authorize:true,hostname:'NextGen',platform:'linux',newId:()=>id,sourceRoot,
   invoke:(file,args)=>{commands.push({file,args});return true;},observe:()=>prior,observeCleanup:()=>cleanup};
  return {commands,options,prior,cleanup};
@@ -28,12 +29,12 @@ test('fixed owned systemd lifecycle requests ceilings and independently checks c
  assert.equal(r.status,'inert_attempt_lifecycle_observed');
  assert.equal(r.capacity_reserved,false);assert.equal(r.capacity_released,false);assert.equal(r.scanner_executed,false);
  assert.equal(r.network_namespace_separated,true);assert.equal(r.network_isolation_verified,true);
- assert.equal(r.descendant_escape_excluded,false);assert.equal(r.descendant_escape_controls_verified,true);
+ assert.equal(r.descendant_escape_excluded,true);assert.equal(r.descendant_escape_controls_verified,true);
  assert.equal(r.cgroup_hierarchy_read_only_verified,true);
  assert.equal(r.source_checkout_read_only_verified,true);
  assert.equal(f.commands.length,2);
  assert.equal(f.commands[0].file,'/usr/bin/systemd-run');
- assert.deepEqual(f.commands[0].args.slice(-3),['--','/usr/bin/sleep','120']);
+ assert.deepEqual(f.commands[0].args.slice(-4),['--','/bin/sh','-c','/usr/bin/sleep 120 & wait']);
  for(const x of ['--property=PrivateNetwork=yes','--property=ProtectSystem=strict','--property=ProtectHome=read-only',
   '--property=RestrictAddressFamilies=none','--property=SystemCallArchitectures=native',
   '--property=SystemCallFilter=~@network-io @mount io_uring_setup','--property=RestrictNamespaces=yes',
@@ -62,6 +63,7 @@ test('stop or cleanup ambiguity remains held without retries',()=>{
  assert.equal(n,2);
  const g=fixture();assert.equal(runCensusPhysicalCanary({...g.options,observeCleanup:()=>({...g.cleanup,cgroup_subtree_empty:false})}).reason,'cleanup_not_confirmed');
  const h2=fixture();assert.equal(runCensusPhysicalCanary({...h2.options,observeCleanup:()=>({...h2.cleanup,descendant_escape_controls_verified:false})}).reason,'cleanup_not_confirmed');
+ const child=fixture();assert.equal(runCensusPhysicalCanary({...child.options,observeCleanup:()=>({...child.cleanup,processes_gone:false})}).reason,'cleanup_not_confirmed');
  assert.equal(g.commands.length,2);assert.equal(h2.commands.length,2);
 });
 
