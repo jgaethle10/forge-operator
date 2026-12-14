@@ -12,7 +12,7 @@ const EXCAVATOR={id:'excavator',file:'excavator.glb',bytes:2690764,sha256:'069bb
 const TRUCK={id:'dump-truck',file:'material-loop-assets/dump-truck.glb',bytes:2753508,sha256:'6c9e14cda21fdc76bb42deda7d929736a814ec89bfb5cc2d07d2ea3edf8787d1',sourceRef:'https://tevy.dev/models/dump-truck/v1/lod0.glb',declaredLicense:'CC0-1.0 publisher-declared; independent rights review pending'};
 const sha=b=>createHash('sha256').update(b).digest('hex');
 function args(argv){
- const out={};for(let i=0;i<argv.length;i++){const k=argv[i];if(k==='--assets'||k==='--terrain-assets'||k==='--out'||k==='--seed'){if(!argv[i+1])throw Error('missing value for '+k);out[k.slice(2)]=argv[++i];}else throw Error('unknown argument '+k);}
+ const out={};for(let i=0;i<argv.length;i++){const k=argv[i];if(k==='--assets'||k==='--terrain-assets'||k==='--out'||k==='--seed'){if(!argv[i+1])throw Error('missing value for '+k);out[k==='--terrain-assets'?'terrainAssets':k.slice(2)]=argv[++i];}else throw Error('unknown argument '+k);}
  if(!out.assets||!out.out)throw Error('usage: --assets <machinery-preview-dir> --terrain-assets <verified-material-dir> --out <new-private-output-dir> [--seed integer]');
  out.seed=out.seed===undefined?20261213:Number(out.seed);if(!Number.isInteger(out.seed))throw Error('seed must be integer');return out;
 }
