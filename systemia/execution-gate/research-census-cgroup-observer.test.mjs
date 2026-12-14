@@ -125,12 +125,12 @@ test('attempt observer requires separate network and mount namespaces plus read-
 test('read-only checkout follows its most-specific covering mount and rejects writable overrides',()=>{
  const f=allocationFixture(),nested='/tmp/evercraft-source/nested';
  const inherited=observeCensusAllocationCgroup({...f,sourceRoot:nested,read:p=>{
-  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / ro - ext4 root ro\n2 1 0:2 / /tmp/evercraft-source ro - tmpfs tmpfs ro\n';
+  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / ro - ext4 root ro\n2 1 0:2 / /sys/fs/cgroup ro - cgroup2 cgroup rw\n3 1 0:3 / /tmp/evercraft-source ro - tmpfs tmpfs ro\n';
   return f.read(p);
  }});
  assert.equal(inherited.status,'allocation_cgroup_observed');
  const writable=observeCensusAllocationCgroup({...f,sourceRoot:nested,read:p=>{
-  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / ro - ext4 root ro\n2 1 0:2 / /tmp/evercraft-source rw - tmpfs tmpfs rw\n';
+  if(p.endsWith('/mountinfo'))return '1 0 0:1 / / ro - ext4 root ro\n2 1 0:2 / /sys/fs/cgroup ro - cgroup2 cgroup rw\n3 1 0:3 / /tmp/evercraft-source rw - tmpfs tmpfs rw\n';
   return f.read(p);
  }});
  assert.equal(writable.status,'held');
