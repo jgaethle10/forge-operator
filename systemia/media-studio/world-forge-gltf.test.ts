@@ -62,7 +62,7 @@ function buildFixture(withTexture=false,imageInBufferView=false,corruptPng=false
   [0,1,2].forEach((value,index)=>indices.writeUInt16LE(value,index*2));
   const png=withTexture?buildPng():Buffer.alloc(0);
   if(corruptPng&&png.length) png[png.length-1]^=0xff;
-  const binary=Buffer.concat([positions,indices,...(withTexture&&imageInBufferView?[png]:[])]);
+  const binary=Buffer.concat([positions,indices,...(withTexture&&imageInBufferView?[Buffer.alloc(2),png]:[])]);
   const material:any={
     name:'Ceramic',
     pbrMetallicRoughness:{
@@ -85,7 +85,7 @@ function buildFixture(withTexture=false,imageInBufferView=false,corruptPng=false
     bufferViews:[
       {buffer:0,byteOffset:0,byteLength:36},
       {buffer:0,byteOffset:36,byteLength:6},
-      ...(withTexture&&imageInBufferView?[{buffer:0,byteOffset:42,byteLength:png.byteLength}]:[])
+      ...(withTexture&&imageInBufferView?[{buffer:0,byteOffset:44,byteLength:png.byteLength}]:[])
     ],
     accessors:[
       {bufferView:0,componentType:5126,count:3,type:'VEC3'},
