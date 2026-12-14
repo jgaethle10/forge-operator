@@ -6,6 +6,8 @@ import {createHash,randomBytes} from 'node:crypto';
 import path from 'node:path';
 import {EvercraftContextReceiptBridge} from '../context-fabric/receipt-bridge.mjs';
 import {admitMission,assertControlPlane} from '../control-plane/control-plane.mjs';
+import {preserveOriginalAdmission} from '../control-plane/admission-custody.mjs';
+import {createGoalStateFile} from './goal-store.mjs';
 import {selectCapabilityAdapter} from './capability-runtime.mjs';
 import {refreshGoal,FORCED_HUMAN_GATE_WORK_TYPES,FORCED_HUMAN_GATE_IMPACTS} from './goal-runtime.mjs';
 const id=x=>typeof x==='string'&&x.length>0&&x.length<=240;
@@ -374,6 +376,7 @@ async function consumeArtifactMemory({authorityRoot,repo,shared,config,observati
     if(retraction!==null||receipt_hash!=='sha256:'+digest(JSON.stringify(body)))throw Error('memory record hash invalid');
     result.rows.push({...base,status:'memory_record_readback_verified',record_id:read.record_id,
      historical_source_receipt_hash:read.source_receipt_hash,record_receipt_hash:receipt_hash,
+     historical_observed_at:read.observed_at,
      disposition:out.state});
     result.memory_records_verified++;
    }catch{result.rows.push(base);}
@@ -424,7 +427,11 @@ async function prepareMemorySuccessor({authorityRoot,repo,config,observation,mem
   const request={mission_key:ack.mission_key,goal_key:goalKey,objective:template.objective,
    success_condition:template.success_condition,context_refs:['context:'+ack.record_id,
     ack.review_key,'sha256:'+templateHash],tasks:template.tasks};
-  const plan=admitMission({request,rootDir:repo,now});
+  // Freeze the planning clock to the verified historical memory observation.
+  // Identical evidence and template retain the same admission bytes across ticks.
+  const planClock=Date.parse(ack.historical_observed_at);
+  if(!Number.isFinite(planClock)||planClock>+new Date(now))return result;
+  const plan=admitMission({request,rootDir:repo,now:new Date(planClock)});
   assertControlPlane(plan);
   if(!plan.receipt.admitted||plan.receipt.held_count!==0||
      plan.dispatch.some(d=>d.hold!==null||d.human_gate_required||d.execution_gate_required||
@@ -437,6 +444,57 @@ async function prepareMemorySuccessor({authorityRoot,repo,config,observation,mem
     current_artifact_receipt_hash:ack.source_receipt_hash,template_sha256:templateHash,
     manifest_sha256:manifest.sha256,plan_sha256:digest(JSON.stringify(plan)),plan,
     publication_authorized:false,execution_authorized:false}]};
+ }catch{return result;}
+}
+
+// Materialize an exact owner-approved successor through the existing original
+// admission custody and goal store. Never replace the predecessor or switch
+// the active binding, and never execute a capability here.
+async function stageMemorySuccessor({authorityRoot,repo,config,successor,records,now}){
+ const result={status:'not_configured',execution_authorized:false,active_binding_modified:false};
+ if(config===undefined)return result;
+ result.status='held';
+ if(config?.enabled!==true||!hash(config.plan_sha256)||!id(config.goal_key)||
+    successor.status!=='memory_bound_plan_preview'||successor.candidates.length!==1)return result;
+ const c=successor.candidates[0];
+ if(c.goal_key!==config.goal_key||c.plan_sha256!==config.plan_sha256||
+    digest(JSON.stringify(c.plan))!==config.plan_sha256)return result;
+ try{
+  const relativeDirs=[config.original_directory,config.goal_directory];
+  for(const rel of relativeDirs){
+   if(typeof rel!=='string'||rel.length>120||rel.split('/')[0]===DIRECTORY||
+      !rel.split('/').every(p=>/^[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,100}$/.test(p)))throw Error('unsafe successor directory');
+   let dir=authorityRoot;
+   for(const part of rel.split('/')){dir=path.join(dir,part);await ownedDir(dir);}
+  }
+  if(overlaps(...relativeDirs.map(d=>path.join(authorityRoot,d))))throw Error('overlapping successor directories');
+  const goalRel=config.goal_directory+'/'+c.goal_key+'.json';
+  const admissionRel=config.original_directory+'/'+c.plan_sha256+'.json';
+  if(records.some(r=>[r.goal_relpath,r.admission_relpath].some(p=>p===goalRel||p===admissionRel)))
+   throw Error('would reuse active binding');
+  assertControlPlane(c.plan);
+  checkPlan(c.plan,c.plan.goal,c.mission_key,+new Date(now));
+  if(c.plan.goal.goal_key!==c.goal_key||!c.plan.goal.context_refs.includes('context:'+c.memory_record_id))
+   throw Error('successor memory binding missing');
+  let existing=null;
+  try{existing=await readPrivate(authorityRoot,goalRel);}catch(e){if(e.code!=='ENOENT')throw e;}
+  if(existing){
+   checkPlan(c.plan,existing.value,c.mission_key,+new Date(now));
+   if(!exactKeys(existing.value.context_refs,c.plan.goal.context_refs))throw Error('successor context changed');
+  }
+  const custody=await preserveOriginalAdmission({authorityRoot,relativeDirectory:config.original_directory,
+   originalBytes:Buffer.from(JSON.stringify(c.plan)),repositoryRoot:repo});
+  if(custody.admission_sha256!==c.plan_sha256||custody.admission_relpath!==admissionRel)
+   throw Error('successor admission custody mismatch');
+  if(!existing)await createGoalStateFile(path.join(authorityRoot,goalRel),c.plan.goal,{now});
+  const saved=await readPrivate(authorityRoot,goalRel);
+  checkPlan(c.plan,saved.value,c.mission_key,+new Date(now));
+  if(!exactKeys(saved.value.context_refs,c.plan.goal.context_refs))throw Error('successor context readback mismatch');
+  return {...result,status:existing?'existing_successor_checkpoint_verified':'successor_checkpoint_materialized',
+   mission_key:c.mission_key,goal_key:c.goal_key,review_key:c.review_key,memory_record_id:c.memory_record_id,
+   admission_relpath:admissionRel,admission_sha256:custody.admission_sha256,
+   goal_relpath:goalRel,goal_sha256:saved.sha256,goal_revision:saved.value.revision,
+   active_binding_modified:false,execution_authorized:false};
  }catch{return result;}
 }
 
@@ -597,8 +655,12 @@ export async function runPrivateCompanyInventory({
     observation:committed.value,memory,now,tick});
    const finalBinding=await readPrivate(authorityRoot,BINDINGS);
    if(finalBinding.sha256!==bindings.sha256)throw Error('owner binding changed');
+   const rosterNow=await readPrivate(authorityRoot,EXPECTED);
+   if(rosterNow.sha256!==expected.sha256)throw Error('owner roster changed');
+   const staged=await stageMemorySuccessor({authorityRoot,repo,config:b.successor_stage,
+    successor,records:b.records,now});
    await atomicPrivateObservation(authorityRoot,{...privateReport,successor_memory_consumption:memory,
-    memory_bound_successor:successor});
+    memory_bound_successor:successor,successor_stage:staged});
   }
   // Only coarse status leaves the private root. A prior report is stale
   // unless its tick matches the current successful observation.
