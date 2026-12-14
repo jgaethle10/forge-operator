@@ -41,6 +41,8 @@ function allocationFixture(){
   RestrictNamespaces:'yes',PrivateMounts:'yes',StandardInput:'null',StandardOutput:'null',StandardError:'null'};
  const f=new Map([['/proc/sys/kernel/random/boot_id','12345678-1234-1234-1234-123456789abc'],
   ['/proc/'+pid+'/stat',pid+' (attempt) '+['S',...Array(18).fill('0'),'123456'].join(' ')],
+  ['/proc/'+pid+'/status','NoNewPrivs:\t1\nSeccomp:\t2\nCapEff:\t0000000000000000\nCapPrm:\t0000000000000000\nCapAmb:\t0000000000000000\n'],
+  ['/proc/'+child+'/status','NoNewPrivs:\t1\nSeccomp:\t2\nCapEff:\t0000000000000000\nCapPrm:\t0000000000000000\nCapAmb:\t0000000000000000\n'],
   ['/proc/'+child+'/stat',child+' (sleep) '+['S',...Array(18).fill('0'),'123457'].join(' ')],
   ['/proc/'+pid+'/cgroup','0::'+g],['/proc/'+child+'/cgroup','0::'+g],[l+'/cgroup.procs',pid+'\n'+child+'\n'],['/proc/'+pid+'/status',
   'Name:\tattempt\nNoNewPrivs:\t1\nSeccomp:\t2\nCapEff:\t0000000000000000\nCapPrm:\t0000000000000000\nCapAmb:\t0000000000000000\n'],
@@ -78,7 +80,8 @@ test('network and cgroup escape controls reject host routes, extra interfaces, w
   f=>f.f.set('/proc/987654/net/ipv6_route','00000000000000000000000000000000 00 00000000000000000000000000000000 00 00000000000000000000000000000000 00000001 00000000 00000000 00000001 eth0\n'),
   f=>f.f.set('/proc/987654/mountinfo',f.f.get('/proc/987654/mountinfo').replace('/sys/fs/cgroup ro,relatime','/sys/fs/cgroup rw,relatime')),
   f=>f.f.set('/proc/987654/status',f.f.get('/proc/987654/status').replace('CapEff:\t0000000000000000','CapEff:\t0000000000000001')),
-  f=>f.f.set('/proc/987654/status',f.f.get('/proc/987654/status').replace('Seccomp:\t2','Seccomp:\t0'))
+  f=>f.f.set('/proc/987654/status',f.f.get('/proc/987654/status').replace('Seccomp:\t2','Seccomp:\t0')),
+  f=>f.f.set('/proc/987655/status',f.f.get('/proc/987655/status').replace('NoNewPrivs:\t1','NoNewPrivs:\t0'))
  ];
  for(const mutate of cases){const f=allocationFixture();mutate(f);assert.equal(observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source'}).status,'held');}
 });
@@ -125,6 +128,8 @@ test('attempt observer requires separate network and mount namespaces plus read-
  assert.equal(good.observation.network_isolation_verified,true);
  assert.equal(good.observation.cgroup_hierarchy_read_only,true);
  assert.equal(good.observation.descendant_escape_controls_verified,true);
+ assert.equal(good.observation.process_controls.length,2);
+ assert.ok(good.observation.process_controls.every(p=>p.security.seccomp_mode===2&&p.security.no_new_privileges&&p.security.capabilities_effective_zero));
  assert.equal(good.observation.restrict_namespaces,'yes');
  assert.equal(good.observation.private_mounts,true);
  assert.equal(good.observation.stdio_null,true);
