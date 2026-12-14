@@ -43,8 +43,9 @@ export function buildSelective(records,mode,key){
   const manifest={schema,mode,entries},bytes=json(manifest),pin=sha(bytes);
   const header=json({manifest,signature:sign(null,bytes,key).toString('hex')});
   const objectBytes=[...objects.values()].reduce((n,v)=>n+v.length,0);
-  if(header.length+objectBytes>LIMITS.artifactBytes)fail('storage_budget');
-  return {header,pin,objects,storedBytes:header.length+objectBytes};
+  const headerGzip=gzipSync(header);
+  if(header.length>LIMITS.artifactBytes||headerGzip.length+objectBytes>LIMITS.artifactBytes||header.length+objectBytes>LIMITS.artifactBytes)fail('storage_budget');
+  return {header,headerGzip,pin,objects,storedBytes:headerGzip.length+objectBytes};
 }
 
 export function openSelective(header,key,expectedPin,fetchObject){
@@ -114,14 +115,17 @@ export function selectiveBenchmark(records){
     assert.deepEqual(restored,records);
     const row={requested:ids.length,monolithic:{logical_bytes:gzip.length,object_fetches:1,records_verified:records.length}};
     for(const [name,b] of [['indexed_full',full],['indexed_chunks',chunks]]){
-      const reader=openSelective(b.header,publicKey,b.pin,id=>b.objects.get(id));
+      const restoredHeader=gunzipSync(b.headerGzip,{maxOutputLength:LIMITS.artifactBytes});
+      assert.deepEqual(restoredHeader,b.header);
+      const reader=openSelective(restoredHeader,publicKey,b.pin,id=>b.objects.get(id));
       for(const id of ids)assert.deepEqual(reader.read(id),expected.get(id));
-      row[name]=reader.metrics();
+      const m=reader.metrics();
+      row[name]={...m,raw_header_bytes:m.header_bytes,header_bytes:b.headerGzip.length,logical_bytes:b.headerGzip.length+m.object_bytes};
     }
     rows.push(row);
   }
   return {label:'private-selective',records:records.length,all_exact_roundtrip:true,equally_authenticated:true,ephemeral_test_key:true,
-    measurement_scope:'in-memory logical compressed bytes including complete signed header; no network or physical storage latency measured',
+    measurement_scope:'in-memory logical compressed bytes including gzip-compressed signed header and fetched gzip objects; no network or physical storage latency measured',
     stored_bytes:{monolithic:gzip.length,indexed_full:full.storedBytes,indexed_chunks:chunks.storedBytes},
     stored_objects:{indexed_full:full.objects.size,indexed_chunks:chunks.objects.size},queries:rows};
 }
