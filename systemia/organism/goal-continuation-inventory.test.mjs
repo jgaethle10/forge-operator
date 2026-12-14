@@ -213,3 +213,27 @@ test('same-revision checkpoint drift is refused by continuation and durable CAS 
   assert.equal(calls(),0);
  });
 });
+
+import {planEstateIntegration} from './goal-continuation-inventory.mjs';
+test('resident observation yields stable integration actions without admission or dispatch',async()=>{
+ await exportFixture(async({config,latest,calls})=>{
+  await runPrivateCompanyInventory(config);
+  const first=JSON.parse(await readFile(latest,'utf8')).integration_review;
+  assert.deepEqual(first.counts,{expected:2,observed:3,outside_roster:1,missing_binding:1,
+   admission_unverified:1,source_held:0,checkpoint_reconciled:1});
+  assert.deepEqual(first.items.map(x=>[x.mission_key,x.action]),[
+   ['alpha','review_registry_and_capacity_binding'],['discovered','reconcile_roster_membership'],
+   ['missing','recover_owner_binding']]);
+  assert.equal(first.denominator_verified,false);assert.equal(first.execution_authorized,false);
+  assert.equal(first.dispatches,0);assert.equal(calls(),0);
+  await runPrivateCompanyInventory({...config,tick:config.tick+1,now:new Date(+config.now+300000)});
+  assert.deepEqual(JSON.parse(await readFile(latest,'utf8')).integration_review,first);
+ });
+});
+test('integration planner keeps unknown status held and rejects duplicate mission keys',()=>{
+ const row={mission_key:'new',expected:true,status:'unexpected'};
+ const observation={schema:'evercraft.systemia.continuation-inventory-observation.v1',rows:[row]};
+ assert.equal(planEstateIntegration(observation).items[0].action,'review_unknown_observation');
+ assert.throws(()=>planEstateIntegration({...observation,rows:[row,row]}),/invalid/);
+ assert.equal(planEstateIntegration({...observation,rows:[{...row,expected:false,status:'candidate_review_required'}]}).items[0].action,'reconcile_roster_membership');
+});
