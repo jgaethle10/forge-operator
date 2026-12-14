@@ -170,6 +170,17 @@ export function planEstateIntegration(observation){
   denominator_verified:false,execution_authorized:false,dispatches:0};
 }
 
+// Rotate a bounded window over stable mission keys, so a fixed leading batch
+// cannot starve later missing connections. This is not durable repair state.
+export function selectObservationRecoveryBatch(candidates,tick){
+ if(!Array.isArray(candidates)||!Number.isSafeInteger(tick)||tick<0||
+    candidates.length>2000||!candidates.every(r=>r&&id(r.mission_key))||
+    !unique(candidates.map(r=>r.mission_key)))throw Error('invalid recovery batch');
+ const ordered=[...candidates].sort((a,b)=>a.mission_key<b.mission_key?-1:a.mission_key>b.mission_key?1:0);
+ const pages=Math.max(1,Math.ceil(ordered.length/8)),page=tick%pages;
+ return {candidates:ordered.slice(page*8,page*8+8),eligible_count:ordered.length,page,pages};
+}
+
 const DIRECTORY='kaidance-rd-continuity';
 const EXPECTED=DIRECTORY+'/company-expected-missions.json';
 const BINDINGS=DIRECTORY+'/company-inventory-bindings.json';
@@ -267,10 +278,11 @@ export async function runPrivateCompanyInventory({
    recovery={...recovery,status:'held'};
    if(repairPreparation.status==='disabled_review_candidates_prepared'){
     const existing=new Map(b.records.map(r=>[r.mission_key,r]));
-    const candidates=repairPreparation.candidates.filter(r=>{
+    const batch=selectObservationRecoveryBatch(repairPreparation.candidates.filter(r=>{
      const old=existing.get(r.mission_key);
      return !old||(old.admission_relpath===undefined&&old.goal_relpath===undefined&&old.admission_sha256===undefined);
-    }).slice(0,8);
+    }),tick);
+    const candidates=batch.candidates;
     if(candidates.length===0)recovery={...recovery,status:'no_eligible_missing_binding'};
     else try{
      const replace=new Map(candidates.map(r=>[r.mission_key,r]));
@@ -291,7 +303,8 @@ export async function runPrivateCompanyInventory({
      if(bindingNow.sha256!==bindings.sha256||rosterNow.sha256!==expected.sha256||
         locatorNow.sha256!==repairPreparation.locator_source_sha256)throw Error('owner inputs changed');
      effectiveObservation=verified;
-     recovery={...recovery,status:'observation_bindings_recovered',recovered};
+     recovery={...recovery,status:'observation_bindings_recovered',recovered,
+      eligible_count:batch.eligible_count,page:batch.page,pages:batch.pages};
     }catch{/* All-or-nothing observation recovery; keep baseline visible. */}
    }
   }
