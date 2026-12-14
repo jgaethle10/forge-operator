@@ -74,6 +74,7 @@ import { buildWorldForgeCinematicShot } from './world-forge-cinematic.js';
 import { renderWorldForgeNativePreview } from './world-forge-native-preview.js';
 import { renderWorldForgeNativeSolidPreview } from './world-forge-native-solid-preview.js';
 import { importGltfToWorldForge, type WorldForgeGltfImportOptions } from './world-forge-gltf.js';
+import { compileWorldForgeWebGpuRenderPlan } from './world-forge-webgpu.js';
 
 function readJson<T>(filePath: string): T {
   return JSON.parse(fs.readFileSync(path.resolve(filePath), 'utf8')) as T;
@@ -126,6 +127,7 @@ function usage() {
     '  npm run media:studio -- world-forge-shot <payload.json> <shot.json>',
     '  npm run media:studio -- world-forge-preview <payload.json> <preview.svg> [receipt.json]',
     '  npm run media:studio -- world-forge-solid-preview <payload.json> <preview.svg> [receipt.json]',
+    '  npm run media:studio -- world-forge-webgpu-plan <payload.json> <webgpu-bundle.json> [receipt.json]',
   ].join('\n'));
 }
 
@@ -155,6 +157,32 @@ function main() {
     console.log(`Scenes: ${result.receipt.sceneCount}; instances: ${result.receipt.meshInstanceCount}; geometry assets: ${result.receipt.primitiveAssetCount}`);
     console.log(`Project digest: ${result.receipt.projectDigest}`);
     if (result.validation.status === 'rejected') process.exitCode = 2;
+    return;
+  }
+
+  if (command === 'world-forge-webgpu-plan') {
+    if (!input || !output) {
+      usage();
+      process.exitCode = 1;
+      return;
+    }
+    const payload = readJson<{
+      projectPath:string;
+      viewport:{width:number;height:number};
+    }>(input);
+    if (!payload.projectPath || !payload.viewport) {
+      throw new Error('World Forge WebGPU payload requires projectPath and viewport.');
+    }
+    const project = readJson<WorldForgeProject>(payload.projectPath);
+    const compiled = compileWorldForgeWebGpuRenderPlan({
+      project,
+      viewport:payload.viewport,
+    });
+    writeJson(output, compiled);
+    if (optionalPlan) writeJson(optionalPlan, compiled.receipt);
+    console.log(`World Forge WebGPU plan compiled: ${compiled.renderPlan.draws.length} draw(s)`);
+    console.log(`Geometry assets: ${compiled.geometries.length}; textures: ${compiled.renderPlan.textures.length}`);
+    console.log(`Render plan digest: ${compiled.renderPlan.digest}`);
     return;
   }
 
