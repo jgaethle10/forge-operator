@@ -93,7 +93,7 @@ function optionalArray(value:unknown,label:string):unknown[]{
 }
 
 function integer(value:unknown,label:string,min=0):number{
-  if(!Number.isInteger(value) || Number(value)<min){
+  if(!Number.isSafeInteger(value) || Number(value)<min){
     throw new Error(`gltf_${label}_invalid`);
   }
   return Number(value);
@@ -778,7 +778,7 @@ export function importGltfGeometry(
         throw new Error('gltf_material_index_out_of_range');
       }
 
-      const id=`gltf:${sourceDigest.slice(0,16)}:mesh-${meshIndex}:primitive-${primitiveIndex}`;
+      const id=`gltf:${sourceDigest}:mesh-${meshIndex}:primitive-${primitiveIndex}`;
       const geometry:GeometryAsset={
         schema:'evercraft.world-engine.geometry.v1',
         id,
