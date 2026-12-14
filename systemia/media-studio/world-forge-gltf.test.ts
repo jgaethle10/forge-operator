@@ -82,6 +82,7 @@ function buildFixture(withTexture=false,imageInBufferView=false,corruptPng=false
   };
   if(withTexture){
     material.pbrMetallicRoughness.baseColorTexture={index:0};
+    material.pbrMetallicRoughness.metallicRoughnessTexture={index:0};
     material.normalTexture={index:0};
   }
   const document:any={
@@ -366,9 +367,12 @@ test('compiles imported glTF hierarchy, PBR material and embedded textures into 
   assert.equal(compiled.receipt.meshInstanceCount,2);
   assert.equal(compiled.receipt.geometryCount,1);
   assert.equal(compiled.receipt.materialCount,1);
-  assert.equal(compiled.receipt.textureCount,2);
+  assert.equal(compiled.receipt.textureCount,3);
   assert.equal(compiled.renderPlan.draws[0].materialId,'gltf-material-0');
-  assert.deepEqual(compiled.renderPlan.draws[0].textureFlags,[1,0,0,1]);
+  assert.deepEqual(compiled.renderPlan.draws[0].textureFlags,[1,1,0,1]);
+  const ormTexture=compiled.textures.find(texture=>texture.id===compiled.renderPlan.draws[0].textureRefs.orm);
+  assert.ok(ormTexture);
+  assert.deepEqual(ormTexture.data,[255,255,0,255]);
   assert.equal(compiled.renderPlan.draws[0].alphaMode,'blend');
   assert.equal(compiled.renderPlan.draws[0].doubleSided,true);
   assert.ok(Math.abs(compiled.renderPlan.draws[0].modelMatrix[12]-1)<1e-5);
@@ -393,5 +397,19 @@ test('fails closed when an imported World Forge mesh references restricted sourc
       viewport:{width:640,height:480}
     }),
     /restricted_asset_blocked/
+  );
+});
+
+
+test('rejects glTF mipmap sampler modes not represented by the canonical WebGPU sampler contract',()=>{
+  const imported=importGltfToWorldForge(buildFixture(true),options({
+    sourceRef:'fixture:unsupported-mipmap-sampler.glb'
+  }));
+  assert.throws(
+    ()=>compileWorldForgeWebGpuRenderPlan({
+      project:imported.project,
+      viewport:{width:640,height:480}
+    }),
+    /mipmap_filter_unsupported/
   );
 });
