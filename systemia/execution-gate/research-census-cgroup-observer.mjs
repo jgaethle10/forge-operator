@@ -31,11 +31,19 @@ function state(s,unit){
  requireTrue(parts.at(-1)===unit&&parts.every(v=>segment.test(v)&&v!=='.'&&v!=='..'));
  return {pid,group,invocation:s.InvocationID};
 }
-function processStart(read,pid){
+function processSnapshot(read,pid){
  const s=bounded(read,'/proc/'+pid+'/stat',4096),end=s.lastIndexOf(')');
  requireTrue(s.startsWith(pid+' (')&&end>0);
  const fields=s.slice(end+1).trim().split(/\s+/);
- requireTrue(fields.length>=20);return positive(fields[19]);
+ requireTrue(fields.length>=20&&/^[A-Z]$/.test(fields[0]));
+ return {state:fields[0],start:positive(fields[19])};
+}
+function processStart(read,pid){return processSnapshot(read,pid).start;}
+function processGone(read,prior){
+ try{
+  const current=processSnapshot(read,prior.pid);
+  return current.start!==prior.start||current.state==='Z'||current.state==='X';
+ }catch(error){if(error?.code==='ENOENT')return true;throw error;}
 }
 export function observeCensusProbeCgroup({unit,read=p=>fs.readFileSync(p,'utf8'),show=manager}={}){
  try{
@@ -152,6 +160,15 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
    const started=processStart(read,s.pid);
    failedCheck='cgroup_membership';
    requireTrue(bounded(read,'/proc/'+s.pid+'/cgroup',4096)==='0::'+s.group);
+   failedCheck='descendant_process_membership';
+   const processIds=bounded(read,leaf+'/cgroup.procs',8192).split(/\s+/).filter(Boolean).map(positive).sort((a,b)=>a-b);
+   requireTrue(processIds.length===2&&processIds.includes(s.pid)&&new Set(processIds).size===processIds.length);
+   const processes=processIds.map(pid=>{
+    requireTrue(bounded(read,'/proc/'+pid+'/cgroup',4096)==='0::'+s.group);
+    const snapshot=processSnapshot(read,pid);
+    requireTrue(snapshot.state!=='Z'&&snapshot.state!=='X');
+    return {pid,start:snapshot.start};
+   });
    failedCheck='kernel_resource_limits';
    const memory=positive(bounded(read,leaf+'/memory.max')),tasks=positive(bounded(read,leaf+'/pids.max'));
    const cpu=bounded(read,leaf+'/cpu.max').split(/\s+/);
@@ -179,7 +196,7 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
    failedCheck='boot_and_cgroup_identity';
    return {unit,compute_lease_id:computeLeaseId,source_read_only_path:sourceRoot,
     boot_id:boot(read),invocation_id:s.invocation,control_group:s.group,pid:s.pid,
-    process_start:started,cgroup_identity:statIdentity(stat,leaf),
+    process_start:started,processes,cgroup_identity:statIdentity(stat,leaf),
     network_namespace:net,mount_namespace:mnt,network_profile:network,
     network_isolation_verified:true,root_filesystem_read_only:true,source_checkout_read_only:true,
     cgroup_mounts:cgroupMounts,cgroup_hierarchy_read_only:true,
@@ -225,16 +242,20 @@ export function observeCensusAllocationCleanup({prior,read=fileRead,show=manager
    // the same boot and the exact originally observed leaf.
    return {load:s.LoadState,invocation:s.InvocationID,group:s.ControlGroup,leaf_state:identity?'empty':'absent'};
   };
+  requireTrue(Array.isArray(o.processes)&&o.processes.length===2&&o.processes.every(p=>p&&Number.isSafeInteger(p.pid)&&p.pid>1&&Number.isSafeInteger(p.start)&&p.start>0)&&
+   new Set(o.processes.map(p=>p.pid)).size===o.processes.length);
   const result=readStopped();requireTrue(stable(result,readStopped()));
+  const processesGone=o.processes.every(p=>processGone(read,p));
+  requireTrue(processesGone);
   const descendantEscapeControlsVerified=o.cgroup_hierarchy_read_only===true&&o.descendant_escape_controls_verified===true&&
    o.kill_mode==='control-group'&&o.delegate==='no'&&o.no_new_privileges===true&&o.capabilities_zero===true&&
-   o.restrict_namespaces==='yes'&&o.private_mounts===true&&o.system_call_filter_verified===true;
+   o.restrict_namespaces==='yes'&&o.private_mounts===true&&o.system_call_filter_verified===true&&processesGone;
   const observation={schema:'evercraft.compute.census-cgroup-cleanup-observation.v1',
    compute_lease_id:o.compute_lease_id,allocation_observation_ref:prior.observation_ref,boot_id:o.boot_id,
-   invocation_id:o.invocation_id,leaf_state:result.leaf_state,descendant_escape_controls_verified:descendantEscapeControlsVerified,
-   descendant_escape_excluded:false};
+   invocation_id:o.invocation_id,leaf_state:result.leaf_state,observed_process_count:o.processes.length,
+   descendant_escape_controls_verified:descendantEscapeControlsVerified,descendant_escape_excluded:descendantEscapeControlsVerified};
   return {status:'allocation_cgroup_empty_observed',observation,observation_ref:digest(observation),
    cgroup_subtree_empty:true,descendant_escape_controls_verified:descendantEscapeControlsVerified,
-   descendant_escape_excluded:false,capacity_released:false};
+   descendant_escape_excluded:descendantEscapeControlsVerified,processes_gone:processesGone,capacity_released:false};
  }catch{return {status:'held',reason:'allocation_cleanup_unverified',cgroup_subtree_empty:false,capacity_released:false};}
 }
