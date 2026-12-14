@@ -18,7 +18,7 @@ function bounded(read,file,max=128){
  const s=read(file);requireTrue(typeof s==='string'&&Buffer.byteLength(s)<=max);return s.trim();
 }
 function manager(unit){
- const p=spawnSync('/usr/bin/systemctl',['--user','show',unit,'-p','Id','-p','LoadState','-p','ActiveState','-p','MainPID','-p','ControlGroup','-p','InvocationID','-p','KillMode','-p','Delegate','-p','NoNewPrivileges','-p','PrivateNetwork','-p','ProtectSystem','-p','ProtectHome','-p','RestrictAddressFamilies','-p','ReadOnlyPaths','-p','SystemCallArchitectures','-p','SystemCallFilter'],{
+ const p=spawnSync('/usr/bin/systemctl',['--user','show',unit,'-p','Id','-p','LoadState','-p','ActiveState','-p','MainPID','-p','ControlGroup','-p','InvocationID','-p','KillMode','-p','Delegate','-p','NoNewPrivileges','-p','PrivateNetwork','-p','ProtectSystem','-p','ProtectHome','-p','RestrictAddressFamilies','-p','ReadOnlyPaths','-p','SystemCallArchitectures','-p','SystemCallFilter','-p','RestrictNamespaces','-p','PrivateMounts','-p','StandardInput','-p','StandardOutput','-p','StandardError'],{
   encoding:'utf8',timeout:5000,maxBuffer:8192,stdio:['ignore','pipe','pipe']});
  requireTrue(!p.error&&p.status===0);
  return Object.fromEntries(p.stdout.trim().split('\n').map(l=>{const i=l.indexOf('=');requireTrue(i>0);return [l.slice(0,i),l.slice(i+1)];}));
@@ -85,7 +85,8 @@ const policy=s=>{
  return s.KillMode==='control-group'&&s.Delegate==='no'&&s.NoNewPrivileges==='yes'&&
   s.PrivateNetwork==='yes'&&s.ProtectSystem==='strict'&&s.ProtectHome==='read-only'&&
   s.RestrictAddressFamilies==='none'&&s.SystemCallArchitectures==='native'&&
-  paths.includes('/sys/fs/cgroup')&&calls.includes('@network-io')&&calls.includes('io_uring_setup');
+  s.RestrictNamespaces==='yes'&&s.PrivateMounts==='yes'&&s.StandardInput==='null'&&s.StandardOutput==='null'&&s.StandardError==='null'&&
+  paths.includes('/sys/fs/cgroup')&&calls.trim().startsWith('~')&&calls.includes('@network-io')&&calls.includes('@mount')&&calls.includes('io_uring_setup');
 };
 const namespaceStat=p=>fs.statSync(p,{bigint:true});
 function namespaceIdentity(stat,p){const s=stat(p);return {dev:s.dev.toString(),ino:s.ino.toString()};}
@@ -185,6 +186,7 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
     kill_mode:'control-group',delegate:'no',no_new_privileges:security.no_new_privileges,
     capabilities_zero:security.capabilities_effective_zero&&security.capabilities_permitted_zero&&security.capabilities_ambient_zero,
     seccomp_mode:security.seccomp_mode,system_call_architectures:'native',restrict_address_families:'none',
+    restrict_namespaces:'yes',private_mounts:true,stdio_null:true,system_call_filter_verified:true,
     descendant_escape_controls_verified:true,limits:{memory,tasks,quota,period}};
   };
   failedCheck='active_observation';
@@ -225,7 +227,8 @@ export function observeCensusAllocationCleanup({prior,read=fileRead,show=manager
   };
   const result=readStopped();requireTrue(stable(result,readStopped()));
   const descendantEscapeExcluded=o.cgroup_hierarchy_read_only===true&&o.descendant_escape_controls_verified===true&&
-   o.kill_mode==='control-group'&&o.delegate==='no'&&o.no_new_privileges===true&&o.capabilities_zero===true;
+   o.kill_mode==='control-group'&&o.delegate==='no'&&o.no_new_privileges===true&&o.capabilities_zero===true&&
+   o.restrict_namespaces==='yes'&&o.private_mounts===true&&o.system_call_filter_verified===true;
   const observation={schema:'evercraft.compute.census-cgroup-cleanup-observation.v1',
    compute_lease_id:o.compute_lease_id,allocation_observation_ref:prior.observation_ref,boot_id:o.boot_id,
    invocation_id:o.invocation_id,leaf_state:result.leaf_state,descendant_escape_excluded:descendantEscapeExcluded};
