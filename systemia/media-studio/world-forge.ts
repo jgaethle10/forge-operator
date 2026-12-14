@@ -115,6 +115,7 @@ export interface WorldForgeMaterial {
     assetId:string;
   }>;
   sourceRefs?:string[];
+  metadata?:Record<string,unknown>;
 }
 
 export type WorldForgeModifier =
@@ -445,7 +446,7 @@ export function validateWorldForgeProject(project:WorldForgeProject):WorldForgeV
       for(const [group,keys] of [['position',['x','y','z']],['rotationDeg',['x','y','z']],['scale',['x','y','z']]] as const){
         const values=transform[group] as Record<string,unknown>|undefined;
         for(const axis of keys){
-          if(!values||!Number.isFinite(values[axis])) errors.push(`node_transform_nonfinite:${node.id}:${group}:${axis}`);
+          if(!values||typeof values[axis]!=='number'||!Number.isFinite(values[axis])) errors.push(`node_transform_nonfinite:${node.id}:${group}:${axis}`);
         }
       }
       const quaternion=transform.rotationQuaternion;
