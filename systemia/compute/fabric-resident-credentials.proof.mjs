@@ -23,7 +23,7 @@ try{
  fs.writeFileSync(path.join(root,'.secrets','fabric-edge-credentials.json'),JSON.stringify({openai_challenge_token:challenge,visual_ingest_token:visual}),{mode:0o600});
  const allocatorToken=randomBytes(32).toString('hex');
  const provider=createResidentFabricCredentialProvider({root,port,enabled:true});
- seed=await startNodeSeed({root:path.join(root,'compute'),nodeId:'fabric-private-credential-proof-node',host:'127.0.0.1',port:0,allocatorToken,announce:false,residentFabricCredentialProvider:provider});
+ seed=await startNodeSeed({root:path.join(root,'compute'),nodeId:'fabric-private-credential-proof-node',host:'127.0.0.1',port:0,allocatorToken,announce:false,residentFabricCredentialProvider:provider,residentSourceReleaseRef:'d'.repeat(40)});
  yard=new YardOperator({stateDir:path.join(root,'yard')});
  await new Promise((resolve,reject)=>reservation.close(e=>e?reject(e):resolve()));
  const record=await yard.deployRelease({deploymentId:id,releaseRef:'c'.repeat(40),workloadClass:'systemia.fabric-local-mcp.v1',capacityEndpoint:seed.endpoint,allocatorToken,input:{port},rollbackTarget:'proof:none',leaseTtlMs:120000});
@@ -36,6 +36,9 @@ try{
  assert.ok((await verify.text())===challenge,'verification body mismatch');
  const health=await read('/health').then(r=>r.json());
  assert.equal(health.visual_desk_ingest_ready,true);
+ // Requested Yard release is c..., but runtime identity is locally bound to d....
+ assert.equal(health.source_release_ref,'d'.repeat(40));
+ assert.equal(health.source_release_ref_bound,true);
  assert.equal(health.deployment_receipt_ref,record.receipt.receipt_hash);
  const invalid=await read('/api/visuals/ingest',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
  assert.equal(invalid.status,401);
