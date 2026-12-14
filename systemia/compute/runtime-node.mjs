@@ -40,6 +40,7 @@ import { validatePublicEdgeAdmission } from '../network/public-edge-tls.mjs';
 import { transcriptionCapabilityStatus } from '../forensiscope/transcription-engine.mjs';
 import { EvercraftRemoteOperator } from './remote-operator.mjs';
 import { NodeSeedMicroWorkloads, runNodeSeedRegisteredWorkload } from './nodeseed-registered-worker.mjs';
+import {createCensusPrivateLease} from './research-census-private-lease.mjs';
 import {createClassroomNodeProbeWorker,CLASSROOM_NODE_WORKLOAD} from '../classroom/node002-compute-probe.mjs';
 import {createCemeterySnapshotReceiver,CEMETERY_RESTORE_WORKLOAD} from '../evermaps/cemetery/snapshot-receiver.mjs';
 import {createCemeteryNodeWorker,CEMETERY_WORKLOAD} from '../evermaps/cemetery/node002-ingest-worker.mjs';
@@ -551,6 +552,7 @@ export async function startEvercraftComputeNode({
   failureDomain = '',
   zeroCost = false,
   browserRuntimeFactory = null,
+  researchCensusPrivateBindings = null,
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   maxStagedBlobBytes = Number(process.env.EVERCRAFT_MAX_STAGED_BLOB_BYTES || 2147483648),
@@ -725,6 +727,7 @@ export async function startEvercraftComputeNode({
   const releasingBrowserLeases = new Set();
   let closing = false;
   let closePromise;
+  const censusPrivateLease=createCensusPrivateLease({leases,nodeId,zeroCost,bindings:researchCensusPrivateBindings,isClosing:()=>closing});
   const stagedBlobs = new Map();
   const sabanInflight = new Map();
   const leaseArtifactAccess = new Map();
@@ -993,6 +996,7 @@ export async function startEvercraftComputeNode({
       }
     }
     for (const [leaseId, lease] of leases.entries()) {
+      if(censusPrivateLease?.expire(lease))continue;
       if (lease.expires_at < now) {
         cleanupStagedLease(leaseId);
         leases.delete(leaseId);
@@ -4246,6 +4250,7 @@ export async function startEvercraftComputeNode({
     endpoint,
     allowed_root: allowedRoot,
     placement_labels: nodePlacementLabels,
+    ...(censusPrivateLease?{reserveResearchCensusCapacity:censusPrivateLease.reserve}:{}),
     close: () => {
       if (closePromise) return closePromise;
       closing = true;
@@ -4257,9 +4262,10 @@ export async function startEvercraftComputeNode({
         for (const serviceId of [...services.keys()]) {
           await stopService(serviceId, 'compute_node_shutdown');
         }
-        await new Promise((resolve, reject) =>
+        try{await censusPrivateLease?.close();}
+        finally{await new Promise((resolve, reject) =>
           server.close((error) => error ? reject(error) : resolve())
-        );
+        );}
       })();
       return closePromise;
     },
