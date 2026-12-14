@@ -303,7 +303,16 @@ async function verifySuccessorArtifacts({authorityRoot,observation,records,confi
     }
     const current=await readPrivate(authorityRoot,record.goal_relpath);
     if(current.sha256!==g.sha256)throw Error('checkpoint changed during verification');
-    result.rows.push({...base,status:'declared_artifact_integrity_matched',matched_count:entry.artifacts.length});
+    const body={schema:'evercraft.systemia.successor-artifact-integrity-receipt.v1',
+     mission_key:row.mission_key,review_key:base.review_key,
+     predecessor_goal_key:review.predecessor_goal_key,admission_sha256:a.sha256,
+     completion_evidence_sha256:review.completion_evidence_sha256,
+     goal_sha256:g.sha256,expectation_manifest_sha256:manifest.sha256,
+     artifact_count:entry.artifacts.length,observed_at:new Date(now).toISOString(),
+     status:'declared_artifact_integrity_matched',independent_qa_verified:false,
+     successor_admitted:false,execution_authorized:false};
+    result.rows.push({...base,status:'declared_artifact_integrity_matched',matched_count:entry.artifacts.length,
+     memory_handoff_receipt:{...body,receipt_hash:'sha256:'+digest(JSON.stringify(body))}});
     result.artifact_integrity_matched++;
    }catch{result.rows.push(base);}
   }
