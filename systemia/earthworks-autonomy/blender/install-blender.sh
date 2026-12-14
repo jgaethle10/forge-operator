@@ -28,7 +28,7 @@ trap 'rm -rf -- "$STAGE"' EXIT
 
 echo "=== OFFICIAL BLENDER $VERSION USER-SPACE INSTALL ==="
 curl --proto '=https' --proto-redir '=https' --fail --location \
-  --retry 3 --max-time 900 "$BASE/$ARCHIVE" -o "$STAGE/$ARCHIVE"
+  --retry 3 --max-time 900 --max-filesize "$BYTES" "$BASE/$ARCHIVE" -o "$STAGE/$ARCHIVE"
 curl --proto '=https' --proto-redir '=https' --fail --location \
   --retry 3 --max-time 60 "$BASE/blender-$VERSION.sha256" -o "$STAGE/checksums.sha256"
 
