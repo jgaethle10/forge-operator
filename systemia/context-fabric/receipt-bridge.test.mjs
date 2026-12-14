@@ -313,3 +313,30 @@ test('duplicate receipt projection is idempotent and unsupported schemas fail cl
 
   fs.rmSync(root, { recursive: true, force: true });
 });
+
+test('Collider artifact observation enters authorized restricted context without upgrading QA or granting authority', () => {
+ const {root,bridge}=setup();
+ try {
+  const mission_key='fixture-mission',predecessor_goal_key='fixture-goal',admission_sha256='a'.repeat(64),completion_evidence_sha256='b'.repeat(64);
+  const review_key='successor:'+createHash('sha256').update(JSON.stringify([mission_key,predecessor_goal_key,admission_sha256,completion_evidence_sha256])).digest('hex');
+  const receipt=stableReceipt({schema:'evercraft.systemia.successor-artifact-integrity-receipt.v1',mission_key,
+   predecessor_goal_key,admission_sha256,completion_evidence_sha256,review_key,
+   goal_sha256:'c'.repeat(64),expectation_manifest_sha256:'d'.repeat(64),artifact_count:2,
+   observed_at:'2026-09-27T18:10:00Z',status:'declared_artifact_integrity_matched',
+   independent_qa_verified:false,successor_admitted:false,execution_authorized:false});
+  const actor_ref='systemia:receipt-bridge';
+  const first=bridge.project({actor_ref,receipt});
+  assert.equal(first.state,'recorded');assert.equal(first.record.visibility,'restricted');
+  assert.equal(first.record.content_trust_state,'derived_summary');
+  assert.equal(first.record.content_is_instruction,false);assert.equal(first.record.source_authority_inherited,false);
+  assert.equal(first.record.source_receipt_hash,receipt.receipt_hash);
+  assert.equal(bridge.project({actor_ref,receipt}).state,'duplicate');
+  const packet=bridge.fabric.query({query:'artifact integrity',actor_ref:'agent:systemia-reader',at:'2026-09-27T18:11:00Z'});
+  assert.equal(packet.result_count,1);assert.equal(packet.results[0].source_receipt_hash,receipt.receipt_hash);
+  assert.throws(()=>bridge.project({actor_ref:'ungranted',receipt}),/context_write_not_authorized/);
+  assert.throws(()=>bridge.project({actor_ref,receipt,namespace:'public'}),/namespace_invalid/);
+  assert.throws(()=>bridge.project({actor_ref,receipt:{...receipt,artifact_count:3}}),/receipt_hash_invalid/);
+  const {receipt_hash,...body}=receipt;
+  assert.throws(()=>bridge.project({actor_ref,receipt:stableReceipt({...body,independent_qa_verified:true})}),/successor_integrity_receipt_invalid/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
