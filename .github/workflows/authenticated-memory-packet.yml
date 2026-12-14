@@ -45,5 +45,7 @@ jobs:
         run: node --test systemia/research/memory-packet/selective-memory.test.mjs
       - name: Verify grouped memory retrieval and locality accounting
         run: node --test systemia/research/memory-packet/grouped-memory.test.mjs
+      - name: Verify finite-cache workload replay and train-only selection
+        run: node --test systemia/research/memory-packet/workload-memory.test.mjs
       - name: Compare all three signed storage formats
         run: node systemia/research/memory-packet/benchmark.mjs --synthetic
