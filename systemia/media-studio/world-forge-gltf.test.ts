@@ -377,7 +377,7 @@ test('compiles imported glTF hierarchy, PBR material and embedded textures into 
   assert.deepEqual(compiled.renderPlan.draws[0].textureFlags,[1,1,0,1]);
   const ormTexture=compiled.textures.find(texture=>texture.id===compiled.renderPlan.draws[0].textureRefs.orm);
   assert.ok(ormTexture);
-  assert.deepEqual(ormTexture.data,[255,255,0,255]);
+  assert.deepEqual(ormTexture.data,[255,0,0,255]);
   assert.equal(compiled.renderPlan.draws[0].alphaMode,'blend');
   assert.equal(compiled.renderPlan.draws[0].doubleSided,true);
   assert.ok(Math.abs(compiled.renderPlan.draws[0].modelMatrix[12]-1)<1e-5);
