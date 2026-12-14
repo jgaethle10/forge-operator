@@ -34,7 +34,7 @@ type ForgeNode={
   light?:{type:string;intensity:number;color:[number,number,number]};
 };
 type ForgeAsset={id:string;kind:string;metadata?:Record<string,unknown>};
-type ForgeMaterial={id:string;name:string;baseColor:[number,number,number,number];metallic?:number;roughness?:number;emissive?:[number,number,number];alphaMode?:'OPAQUE'|'MASK'|'BLEND';alphaCutoff?:number;doubleSided?:boolean};
+type ForgeMaterial={id:string;name:string;baseColor:[number,number,number,number];metallic?:number;roughness?:number;emissive?:[number,number,number];alphaMode?:'OPAQUE'|'MASK'|'BLEND';alphaCutoff?:number;doubleSided?:boolean;metadata?:Record<string,unknown>};
 type ForgeProject={
   schema:string;
   id:string;
@@ -75,9 +75,6 @@ const AXIS_STEP=.25;
 const WORLD_FORGE_STORAGE_KEY='evercraft.fallen.world-forge.active-project.v1';
 
 function rad(value:number){return value*Math.PI/180;}
-function mat4Identity(){
-  return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
-}
 function mat4Multiply(a:Float32Array,b:Float32Array){
   const out=new Float32Array(16);
   for(let c=0;c<4;c+=1){
@@ -493,8 +490,19 @@ export default function WorldForgeEditor(){
     if(!project) return;
     setSnapshotState('dirty');
     const timer=window.setTimeout(()=>{
-      window.localStorage.setItem(WORLD_FORGE_STORAGE_KEY,JSON.stringify(project));
-      setSnapshotState('saved');
+      try{
+        const serialized=JSON.stringify(project);
+        if(serialized.length>4_000_000){
+          setSnapshotState('dirty');
+          setCommandNote('Large imported scene is in memory. Export the project to preserve it outside the browser snapshot limit.');
+          return;
+        }
+        window.localStorage.setItem(WORLD_FORGE_STORAGE_KEY,serialized);
+        setSnapshotState('saved');
+      }catch{
+        setSnapshotState('dirty');
+        setCommandNote('Browser snapshot storage is full. Export the project to preserve this scene.');
+      }
     },250);
     return ()=>window.clearTimeout(timer);
   },[project]);
@@ -527,8 +535,19 @@ export default function WorldForgeEditor(){
       setShotDigest('');
       selectDefaultNode(candidate);
       setCommandNote(`${sourceLabel} loaded at v${candidate.version}. Scene validation accepted.`);
-      window.localStorage.setItem(WORLD_FORGE_STORAGE_KEY,JSON.stringify(candidate));
-      setSnapshotState('saved');
+      try{
+        const serialized=JSON.stringify(candidate);
+        if(serialized.length<=4_000_000){
+          window.localStorage.setItem(WORLD_FORGE_STORAGE_KEY,serialized);
+          setSnapshotState('saved');
+        }else{
+          setSnapshotState('dirty');
+          setCommandNote('Imported scene exceeds the browser snapshot limit. Export the project to preserve it.');
+        }
+      }catch{
+        setSnapshotState('dirty');
+        setCommandNote('Browser snapshot storage is full. Export the project to preserve this scene.');
+      }
     }catch(err){
       setError(err instanceof Error?err.message:String(err));
     }finally{
@@ -952,6 +971,24 @@ export default function WorldForgeEditor(){
               />)}
             </div>
           </fieldset>
+
+          {selected.kind==='mesh'&&(selected.materialIds??[]).map((materialId,index)=>{
+            const material=project.materials.find(item=>item.id===materialId);
+            if(!material) return null;
+            const textureRefs=material.metadata?.gltfTextureRefs as Record<string,unknown>|undefined;
+            return <fieldset key={materialId}>
+              <legend>Material {index+1}</legend>
+              <div className="wf-material-inspector">
+                <strong>{material.name}</strong>
+                <span>Base color · {material.baseColor.map(value=>Number(value.toFixed(3))).join(', ')}</span>
+                <span>Metallic · {Number((material.metallic??0).toFixed(3))}</span>
+                <span>Roughness · {Number((material.roughness??1).toFixed(3))}</span>
+                <span>Alpha · {material.alphaMode??'OPAQUE'}</span>
+                <span>Double-sided · {material.doubleSided?'Yes':'No'}</span>
+                {textureRefs&&Object.keys(textureRefs).length>0&&<small>Texture references preserved · image decoding pending</small>}
+              </div>
+            </fieldset>;
+          })}
 
           {selected.kind==='camera'&&selected.camera&&<fieldset disabled={selected.locked||busy}>
             <legend>Camera</legend>
