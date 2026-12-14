@@ -522,29 +522,51 @@ def main():
     scene.render.filepath=str(out/"earthworks-hero.png")
     hero_frame=max(1,int(scene.frame_end*.42));scene.frame_set(hero_frame)
     blend_path=out/"earthworks-private-review.blend";bpy.ops.wm.save_as_mainfile(filepath=str(blend_path))
-    render_engine=scene.render.engine;render_error=None;rendered_still=False;rendered_clip=False
+    render_engine=scene.render.engine;render_error=None;clip_error=None;rendered_still=False;rendered_clip=False
     try:
+        scene.render.image_settings.media_type="IMAGE";scene.render.image_settings.file_format="PNG"
+        scene.render.filepath=str(out/"earthworks-hero.png")
         bpy.ops.render.render(write_still=True);rendered_still=(out/"earthworks-hero.png").is_file()
-        if opt.clip:
-            scene.render.image_settings.file_format="FFMPEG";scene.render.ffmpeg.format="MPEG4";scene.render.ffmpeg.codec="H264";scene.render.ffmpeg.constant_rate_factor="MEDIUM";scene.render.ffmpeg.ffmpeg_preset="GOOD"
-            scene.render.filepath=str(out/"earthworks-preview.mp4");scene.frame_set(1);bpy.ops.render.render(animation=True)
-            rendered_clip=(out/"earthworks-preview.mp4").is_file()
+        if not rendered_still:raise RuntimeError("Eevee render returned without creating the hero still")
     except Exception as e:
         render_error=str(e);render_engine=eevee_engine+"_FAILED"
-        # A bounded CPU fallback is attempted only for a still. Full animation remains an explicit retry.
+        # A bounded CPU fallback is attempted only for a still. Video failures are isolated below.
         try:
             scene.render.engine="CYCLES";scene.cycles.device="CPU";scene.cycles.samples=8;scene.cycles.use_denoising=True
-            scene.render.resolution_percentage=50;scene.render.image_settings.file_format="PNG";scene.render.filepath=str(out/"earthworks-hero-cpu-fallback.png")
-            scene.frame_set(hero_frame);bpy.ops.render.render(write_still=True);rendered_still=(out/"earthworks-hero-cpu-fallback.png").is_file();render_engine="CYCLES_CPU_FALLBACK"
+            scene.render.resolution_percentage=50;scene.render.image_settings.media_type="IMAGE";scene.render.image_settings.file_format="PNG"
+            scene.render.filepath=str(out/"earthworks-hero-cpu-fallback.png")
+            scene.frame_set(hero_frame);bpy.ops.render.render(write_still=True)
+            rendered_still=(out/"earthworks-hero-cpu-fallback.png").is_file()
+            if not rendered_still:raise RuntimeError("Cycles CPU fallback returned without creating a still")
+            render_engine="CYCLES_CPU_FALLBACK"
         except Exception as fallback:
             render_error += " | CPU fallback: "+str(fallback)
+    if opt.clip and rendered_still:
+        try:
+            image_settings=scene.render.image_settings
+            image_settings.media_type="VIDEO"
+            video_formats={item.identifier for item in image_settings.bl_rna.properties["file_format"].enum_items}
+            if "FFMPEG" not in video_formats:raise RuntimeError("Blender video output does not expose FFMPEG; available="+",".join(sorted(video_formats)))
+            if scene.render.ffmpeg is None:raise RuntimeError("Blender was built without FFmpeg video support")
+            image_settings.file_format="FFMPEG"
+            image_settings.color_mode="RGB"
+            scene.render.ffmpeg.format="MPEG4";scene.render.ffmpeg.codec="H264";scene.render.ffmpeg.constant_rate_factor="MEDIUM";scene.render.ffmpeg.ffmpeg_preset="GOOD"
+            scene.render.filepath=str(out/"earthworks-preview")
+            clip_output=out/("earthworks-preview"+scene.render.file_extension)
+            scene.frame_set(1);bpy.ops.render.render(animation=True)
+            rendered_clip=clip_output.is_file()
+            if not rendered_clip:raise RuntimeError("video render returned without creating "+clip_output.name)
+        except Exception as e:
+            clip_error=str(e)
     rig_report={"schema":"evercraft.earthworks.blender-rig-inspection.v1","excavator":exc_report,"truck":truck_report,"hydraulicRigCalibrated":False,"truckBedHingeCalibrated":False,"motionAuthorized":False}
     (out/"rig-inspection.json").write_text(json.dumps(rig_report,indent=2)+"\n")
     outputs={}
-    for name in ("earthworks-private-review.blend","earthworks-hero.png","earthworks-hero-cpu-fallback.png","earthworks-preview.mp4","rig-inspection.json"):
+    output_names=["earthworks-private-review.blend","earthworks-hero.png","earthworks-hero-cpu-fallback.png","rig-inspection.json"]
+    if opt.clip:output_names.append("earthworks-preview.mp4")
+    for name in output_names:
         p=out/name
         if p.is_file():outputs[name]={"bytes":p.stat().st_size,"sha256":sha256(p)}
-    receipt={"schema":"evercraft.earthworks.blender-render-review.v1","blenderVersion":bpy.app.version_string,"renderEngine":render_engine,"renderError":render_error,"renderedStill":rendered_still,"renderedClip":rendered_clip,"frameCount":scene.frame_end,"fps":scene.render.fps,"sourceManifestSha256":hashlib.sha256(manifest_bytes).hexdigest(),"worldDefinitionDigest":manifest["worldDefinitionDigest"],"worldReplayDeterministic":manifest["replayReceipt"]["deterministic"],"terrainTextureMapCount":terrain_texture_map_count,"assetRightsApproved":False,"hydraulicRigCalibrated":False,"physicalVolumeCalibrated":False,"actualFootage":False,"visualReviewPassed":False,"customerDeliveryAuthorized":False,"publicationAuthorized":False,"outputs":outputs}
+    receipt={"schema":"evercraft.earthworks.blender-render-review.v1","blenderVersion":bpy.app.version_string,"renderEngine":render_engine,"renderError":render_error,"clipError":clip_error,"renderedStill":rendered_still,"renderedClip":rendered_clip,"frameCount":scene.frame_end,"fps":scene.render.fps,"sourceManifestSha256":hashlib.sha256(manifest_bytes).hexdigest(),"worldDefinitionDigest":manifest["worldDefinitionDigest"],"worldReplayDeterministic":manifest["replayReceipt"]["deterministic"],"terrainTextureMapCount":terrain_texture_map_count,"assetRightsApproved":False,"hydraulicRigCalibrated":False,"physicalVolumeCalibrated":False,"actualFootage":False,"visualReviewPassed":False,"customerDeliveryAuthorized":False,"publicationAuthorized":False,"outputs":outputs}
     (out/"render-receipt.json").write_text(json.dumps(receipt,indent=2)+"\n")
     print(json.dumps(receipt,indent=2))
     if not rendered_still:raise RuntimeError("render did not produce a still; inspect render receipt and .blend")
