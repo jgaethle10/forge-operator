@@ -232,8 +232,34 @@ export async function runPrivateCompanyInventory({
      !Array.isArray(e.mission_keys)||!e.mission_keys.length)return {status:'held'};
   const observation=await reconcileContinuationInventory({authorityRoot,
    expectedMissionKeys:e.mission_keys,records:b.records,registry:null,now});
+  // Optional owner-pinned locator input lets the same tick prepare exact
+  // disabled repair candidates, without changing active bindings or admissions.
+  let repairPreparation={status:'not_configured',candidates:[]};
+  if(b.repair_preparation!==undefined){
+   const p=b.repair_preparation;
+   repairPreparation={status:'held',candidates:[]};
+   if(p?.enabled===true&&hash(p.locator_sha256)&&
+      typeof p.original_directory==='string'&&typeof p.locator_relative_path==='string'){
+    try{
+     const proposed=await prepareCompanyInventoryBindings({authorityRoot,
+      repositoryRoot:repo,originalDirectory:p.original_directory,
+      locatorRelativePath:p.locator_relative_path,now});
+     if(proposed.enabled===false&&proposed.expected_sha256===expected.sha256&&
+        proposed.preparation.locator_source_sha256===p.locator_sha256){
+      const repairable=new Set(observation.rows.filter(r=>r.expected&&
+       ['missing_inventory_binding','discovered_admission_unverified','source_or_admission_held'].includes(r.status))
+       .map(r=>r.mission_key));
+      const candidates=proposed.records.filter(r=>repairable.has(r.mission_key)&&
+       typeof r.admission_relpath==='string'&&typeof r.goal_relpath==='string'&&hash(r.admission_sha256));
+      repairPreparation={status:'disabled_review_candidates_prepared',candidates,
+       locator_source_sha256:p.locator_sha256,expected_source_sha256:expected.sha256,
+       execution_authorized:false,active_bindings_modified:false};
+     }
+    }catch{/* Existing observation remains valid; repair input fails closed. */}
+   }
+  }
   await atomicPrivateObservation(authorityRoot,{
-   ...observation,integration_review:planEstateIntegration(observation),company_tick:tick,expected_source_ref:e.source_ref,
+   ...observation,integration_review:planEstateIntegration(observation),repair_preparation:repairPreparation,company_tick:tick,expected_source_ref:e.source_ref,
    expected_source_sha256:expected.sha256,binding_source_sha256:bindings.sha256,
    denominator_authority:'owner_supplied_not_independently_verified',
    live_registry_verified:false,live_capacity_verified:false
