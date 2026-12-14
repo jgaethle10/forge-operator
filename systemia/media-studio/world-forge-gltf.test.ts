@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Buffer } from 'node:buffer';
+import { deflateSync } from 'node:zlib';
 import {
   importGltfToWorldForge,
   type WorldForgeGltfImportOptions
@@ -17,7 +18,40 @@ function options(overrides:Partial<WorldForgeGltfImportOptions>={}):WorldForgeGl
   };
 }
 
-function buildFixture(){
+function pngChunk(type:string,data:Buffer){
+  const name=Buffer.from(type,'ascii');
+  const payload=Buffer.concat([name,data]);
+  let crc=0xffffffff;
+  for(const byte of payload){
+    crc^=byte;
+    for(let bit=0;bit<8;bit++) crc=(crc&1)?(0xedb88320^(crc>>>1)):(crc>>>1);
+  }
+  crc=(crc^0xffffffff)>>>0;
+  const chunk=Buffer.alloc(12+data.byteLength);
+  chunk.writeUInt32BE(data.byteLength,0);
+  name.copy(chunk,4);
+  data.copy(chunk,8);
+  chunk.writeUInt32BE(crc,8+data.byteLength);
+  return chunk;
+}
+
+function buildPng(){
+  const signature=Buffer.from([137,80,78,71,13,10,26,10]);
+  const header=Buffer.alloc(13);
+  header.writeUInt32BE(1,0);
+  header.writeUInt32BE(1,4);
+  header[8]=8;
+  header[9]=6;
+  const scanline=Buffer.from([0,255,0,0,255]);
+  return Buffer.concat([
+    signature,
+    pngChunk('IHDR',header),
+    pngChunk('IDAT',deflateSync(scanline)),
+    pngChunk('IEND',Buffer.alloc(0))
+  ]);
+}
+
+function buildFixture(withTexture=false){
   const positions=Buffer.alloc(36);
   [
     0,0,0,
@@ -27,7 +61,23 @@ function buildFixture(){
   const indices=Buffer.alloc(6);
   [0,1,2].forEach((value,index)=>indices.writeUInt16LE(value,index*2));
   const binary=Buffer.concat([positions,indices]);
-  const document={
+  const material:any={
+    name:'Ceramic',
+    pbrMetallicRoughness:{
+      baseColorFactor:[.2,.4,.6,.8],
+      metallicFactor:.25,
+      roughnessFactor:.75
+    },
+    emissiveFactor:[.1,.2,.3],
+    alphaMode:'BLEND',
+    alphaCutoff:.3,
+    doubleSided:true
+  };
+  if(withTexture){
+    material.pbrMetallicRoughness.baseColorTexture={index:0};
+    material.normalTexture={index:0};
+  }
+  const document:any={
     asset:{version:'2.0',generator:'Evercraft World Forge fixture'},
     buffers:[{byteLength:binary.byteLength}],
     bufferViews:[
@@ -38,18 +88,7 @@ function buildFixture(){
       {bufferView:0,componentType:5126,count:3,type:'VEC3'},
       {bufferView:1,componentType:5123,count:3,type:'SCALAR'}
     ],
-    materials:[{
-      name:'Ceramic',
-      pbrMetallicRoughness:{
-        baseColorFactor:[.2,.4,.6,.8],
-        metallicFactor:.25,
-        roughnessFactor:.75
-      },
-      emissiveFactor:[.1,.2,.3],
-      alphaMode:'BLEND',
-      alphaCutoff:.3,
-      doubleSided:true
-    }],
+    materials:[material],
     meshes:[{
       name:'Triangle',
       primitives:[{
@@ -68,6 +107,10 @@ function buildFixture(){
     ],
     scene:0
   };
+  if(withTexture){
+    document.images=[{uri:`data:image/png;base64,${buildPng().toString('base64')}`}];
+    document.textures=[{source:0}];
+  }
   const json=Buffer.from(JSON.stringify(document),'utf8');
   const jsonChunk=Buffer.concat([json,Buffer.alloc((4-json.byteLength%4)%4,0x20)]);
   const binChunk=Buffer.concat([binary,Buffer.alloc((4-binary.byteLength%4)%4)]);
@@ -173,4 +216,28 @@ test('refuses cyclic glTF node hierarchies and unverified external buffers',()=>
     ()=>importGltfToWorldForge(JSON.stringify(external),options()),
     /gltf_external_buffer_uri_forbidden/
   );
+});
+
+test('decodes embedded PNG textures into rights-bound sRGB and linear texture assets',()=>{
+  const result=importGltfToWorldForge(buildFixture(true),options());
+  assert.equal(result.validation.status,'accepted');
+  const textures=result.project.assets.filter(asset=>asset.kind==='texture');
+  assert.equal(textures.length,2);
+  const srgb=textures.find(asset=>asset.metadata?.colorSpace==='srgb');
+  const linear=textures.find(asset=>asset.metadata?.colorSpace==='linear');
+  assert.ok(srgb&&linear);
+  assert.equal(srgb.metadata?.width,1);
+  assert.equal(srgb.metadata?.height,1);
+  assert.equal(srgb.metadata?.format,'rgba8unorm');
+  assert.equal(srgb.rightsState,'unknown');
+  assert.equal(linear.rightsState,'unknown');
+  assert.deepEqual(
+    Buffer.from(String(srgb.metadata?.rgba8Base64),'base64'),
+    Buffer.from([255,0,0,255])
+  );
+  assert.deepEqual(
+    result.project.materials[0].textureBindings?.map(binding=>binding.slot).sort(),
+    ['base_color','normal']
+  );
+  assert.equal(result.receipt.unsupportedFeatures.some(item=>item.includes('image_mime_type_unsupported')),false);
 });
