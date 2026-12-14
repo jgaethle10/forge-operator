@@ -6,6 +6,11 @@ on:
     paths:
       - "systemia/evercraft-web/browser-worker/**"
       - "systemia/world-engine/**"
+      - "systemia/media-studio/world-forge-webgpu.ts"
+      - "systemia/media-studio/world-forge-webgpu-proof.ts"
+      - "systemia/media-studio/world-forge-gltf.ts"
+      - "systemia/media-studio/world-forge.ts"
+      - "systemia/media-studio/world-forge-transform.ts"
       - "systemia/compute/runtime-node.mjs"
       - "systemia/compute/node-seed.mjs"
       - "systemia/compute/local-organism.mjs"
@@ -23,6 +28,11 @@ on:
     paths:
       - "systemia/evercraft-web/browser-worker/**"
       - "systemia/world-engine/**"
+      - "systemia/media-studio/world-forge-webgpu.ts"
+      - "systemia/media-studio/world-forge-webgpu-proof.ts"
+      - "systemia/media-studio/world-forge-gltf.ts"
+      - "systemia/media-studio/world-forge.ts"
+      - "systemia/media-studio/world-forge-transform.ts"
       - "systemia/compute/runtime-node.mjs"
       - "systemia/compute/node-seed.mjs"
       - "systemia/compute/local-organism.mjs"
@@ -64,6 +74,19 @@ jobs:
       - name: Prove World Engine owned-WGSL reference frame
         run: |
           EVERCRAFT_NATIVE_BROWSER_STATE_DIR="$RUNNER_TEMP/evercraft-native-browser" npm run proof:webgpu-reference-frame | tee /tmp/evercraft-world-reference-frame.json
+      - name: Compile imported World Forge scene into a verified WebGPU plan
+        run: npx --yes tsx@4.21.0 ../../../systemia/media-studio/world-forge-webgpu-proof.ts /tmp/evercraft-world-forge-webgpu-bundle.json
+      - name: Prove imported World Forge scene with native WebGPU pixel readback
+        env:
+          EVERCRAFT_NATIVE_BROWSER_STATE_DIR: ${{ runner.temp }}/evercraft-native-browser
+          EVERCRAFT_WORLD_FORGE_WEBGPU_BUNDLE: /tmp/evercraft-world-forge-webgpu-bundle.json
+        run: npm run proof:world-forge-webgpu | tee /tmp/evercraft-world-forge-webgpu-pixel.json
+      - name: Upload imported World Forge WebGPU pixel receipt
+        uses: actions/upload-artifact@v4
+        with:
+          name: evercraft-world-forge-webgpu-pixel-proof
+          path: /tmp/evercraft-world-forge-webgpu-pixel.json
+          if-no-files-found: error
       - name: Upload World Engine reference-frame receipt
         uses: actions/upload-artifact@v4
         with:
