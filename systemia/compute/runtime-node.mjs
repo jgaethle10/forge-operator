@@ -552,6 +552,7 @@ export async function startEvercraftComputeNode({
   zeroCost = false,
   browserRuntimeFactory = null,
   residentFabricCredentialProvider = null,
+  residentSourceReleaseRef = null,
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   maxStagedBlobBytes = Number(process.env.EVERCRAFT_MAX_STAGED_BLOB_BYTES || 2147483648),
@@ -559,6 +560,9 @@ export async function startEvercraftComputeNode({
   classroomProbePort = Number(process.env.EVERCRAFT_CLASSROOM_LLAMA_PORT || 8080),
 } = {}) {
   if (!root) throw new Error('root is required');
+  if (residentSourceReleaseRef !== null && (typeof residentSourceReleaseRef !== 'string' || !/^[a-f0-9]{40}$/i.test(residentSourceReleaseRef))) {
+    throw new Error('invalid resident source release ref');
+  }
   const loopbackHost = host === '127.0.0.1' || host === '::1' || host === 'localhost';
   const allocatorTokenHash = allocatorToken ? sha(String(allocatorToken)) : null;
   if (!loopbackHost && !allocatorTokenHash) {
@@ -2493,6 +2497,8 @@ export async function startEvercraftComputeNode({
               : null,
             challengeToken: residentCredentials?.challengeToken ?? String(body.input?.openai_challenge_token || ''),
             visualIngestToken: residentCredentials?.visualIngestToken ?? '',
+            // Bound by the local Compute startup, not allocator request release_ref.
+            residentSourceReleaseRef,
             nodeAttestationProvider: async (nonce) => createNodeAttestation({
               identity: deviceIdentity,
               nonce,
