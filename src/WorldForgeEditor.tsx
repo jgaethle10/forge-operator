@@ -107,12 +107,16 @@ function assetEditableMesh(project:ForgeProject,assetId:string){
 }
 
 function editableMeshLines(node:ForgeNode,project:ForgeProject){
-  const mesh=node.geometry?.kind==='editable_mesh'
-    ? node.geometry.mesh
-    : node.geometry?.kind==='asset'&&node.geometry.assetId
-      ? assetEditableMesh(project,node.geometry.assetId)
-      : undefined;
-  if(!mesh) return CUBE_LINES;
+  let mesh:ReturnType<typeof assetEditableMesh>|NonNullable<ForgeNode['geometry']>['mesh']|undefined;
+  if(node.geometry?.kind==='editable_mesh'){
+    mesh=node.geometry.mesh;
+  }else if(node.geometry?.kind==='asset'){
+    mesh=assetEditableMesh(project,node.geometry.assetId);
+    if(!mesh) return new Float32Array();
+  }else{
+    return CUBE_LINES;
+  }
+  if(!mesh) return new Float32Array();
   const values:number[]=[];
   const seen=new Set<string>();
   for(const face of mesh.faces){
