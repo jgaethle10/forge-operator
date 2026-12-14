@@ -237,3 +237,26 @@ test('integration planner keeps unknown status held and rejects duplicate missio
  assert.throws(()=>planEstateIntegration({...observation,rows:[row,row]}),/invalid/);
  assert.equal(planEstateIntegration({...observation,rows:[{...row,expected:false,status:'candidate_review_required'}]}).items[0].action,'reconcile_roster_membership');
 });
+
+test('owner-pinned repair preparation recovers exact missing binding in existing tick without activation',async()=>{
+ await prepareFixture(async({dir,config,bindingPath,loc,calls,a})=>{
+  const binding=JSON.parse(await readFile(bindingPath,'utf8'));
+  binding.records=binding.records.filter(r=>r.mission_key!=='alpha');
+  binding.repair_preparation={enabled:true,original_directory:'originals',
+   locator_relative_path:'locators.json',locator_sha256:sha(await readFile(loc))};
+  const original=JSON.stringify(binding);
+  await writeFile(bindingPath,original);
+  assert.deepEqual(await runPrivateCompanyInventory(config),{status:'private_observation_written'});
+  const latest=join(dir,'kaidance-rd-continuity','company-inventory-latest.json');
+  const review=JSON.parse(await readFile(latest,'utf8')).repair_preparation;
+  assert.equal(review.status,'disabled_review_candidates_prepared');
+  assert.deepEqual(review.candidates,[{mission_key:'alpha',goal_relpath:'goal.json',
+   admission_relpath:a.admission_relpath,admission_sha256:a.admission_sha256}]);
+  assert.equal(review.active_bindings_modified,false);assert.equal(review.execution_authorized,false);
+  assert.equal(await readFile(bindingPath,'utf8'),original);assert.equal(calls(),0);
+  binding.repair_preparation.locator_sha256='0'.repeat(64);
+  await writeFile(bindingPath,JSON.stringify(binding));
+  assert.deepEqual(await runPrivateCompanyInventory({...config,tick:config.tick+1,now:new Date(+config.now+300000)}),{status:'private_observation_written'});
+  assert.deepEqual(JSON.parse(await readFile(latest,'utf8')).repair_preparation,{status:'held',candidates:[]});
+ });
+});
