@@ -107,7 +107,7 @@ function assetEditableMesh(project:ForgeProject,assetId:string){
 }
 
 function editableMeshLines(node:ForgeNode,project:ForgeProject){
-  let mesh:ReturnType<typeof assetEditableMesh>|NonNullable<ForgeNode['geometry']>['mesh']|undefined;
+  let mesh:{vertices:Vec3[];faces:number[][]}|undefined;
   if(node.geometry?.kind==='editable_mesh'){
     mesh=node.geometry.mesh;
   }else if(node.geometry?.kind==='asset'){
