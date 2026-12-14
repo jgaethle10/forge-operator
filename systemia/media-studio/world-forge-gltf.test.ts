@@ -261,7 +261,12 @@ test('decodes embedded PNG data URIs and bufferView textures into rights-bound c
   );
   assert.deepEqual(
     result.project.materials[0].textureBindings?.map(binding=>({slot:binding.slot,channel:binding.channel})).sort((a,b)=>a.slot.localeCompare(b.slot)),
-    [{slot:'base_color',channel:'rgba'},{slot:'normal',channel:'rgb'}]
+    [
+      {slot:'base_color',channel:'rgba'},
+      {slot:'metallic',channel:'b'},
+      {slot:'normal',channel:'rgb'},
+      {slot:'roughness',channel:'g'}
+    ]
   );
   assert.equal(result.receipt.unsupportedFeatures.some(item=>item.includes('image_mime_type_unsupported')),false);
 
