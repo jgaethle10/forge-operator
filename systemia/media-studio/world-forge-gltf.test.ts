@@ -7,6 +7,8 @@ import {
   type WorldForgeGltfImportOptions
 } from './world-forge-gltf.js';
 import { worldForgeDigest } from './world-forge.js';
+import { renderWorldForgeNativePreview } from './world-forge-native-preview.js';
+import { renderWorldForgeNativeSolidPreview } from './world-forge-native-solid-preview.js';
 import { worldWorldForgeMatrix, transformWorldForgePoint } from './world-forge-transform.js';
 
 function options(overrides:Partial<WorldForgeGltfImportOptions>={}):WorldForgeGltfImportOptions{
@@ -276,4 +278,27 @@ test('decomposes glTF affine node matrices into quaternion transforms',()=>{
   assert.ok(node.transform.rotationQuaternion);
   assert.ok(Math.abs(node.transform.rotationQuaternion.z-Math.SQRT1_2)<1e-6);
   assert.ok(Math.abs(node.transform.rotationQuaternion.w-Math.SQRT1_2)<1e-6);
+});
+
+test('native World Forge previews render imported shared geometry assets',()=>{
+  const result=importGltfToWorldForge(buildFixture(),options());
+  const camera=result.project.nodes.find(node=>node.id==='camera-main');
+  assert.ok(camera);
+  camera.transform.position={x:0,y:-6,z:10};
+
+  const wireframe=renderWorldForgeNativePreview({
+    project:result.project,
+    renderIntentId:'preview'
+  });
+  const solid=renderWorldForgeNativeSolidPreview({
+    project:result.project,
+    renderIntentId:'preview'
+  });
+
+  assert.ok(wireframe.receipt.lineCount>=6);
+  assert.ok(solid.receipt.polygonCount>=2);
+  assert.equal(wireframe.receipt.productionGrade,false);
+  assert.equal(solid.receipt.productionGrade,false);
+  assert.equal(wireframe.receipt.boundaries.productionRenderAuthorityGranted,false);
+  assert.equal(solid.receipt.boundaries.publicationAuthorityGranted,false);
 });
