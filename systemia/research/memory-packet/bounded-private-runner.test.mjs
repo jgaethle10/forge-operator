@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { assertAppliedLimits, parseJsonOutput, privateInputIdentity, resourceOutcome } from './bounded-private-runner.mjs';
+import { assertAppliedLimits, isNetworkNamespaceIsolated, parseJsonOutput, privateInputIdentity, resourceOutcome } from './bounded-private-runner.mjs';
 
 const enforcement={
   cpu_quota_percent:100,
@@ -52,9 +52,10 @@ test('detects PID cap events even when the process exits normally',()=>{
   assert.deepEqual(result.reasons,['task_limit_event']);
 });
 test('accepts only an exact-roundtrip benchmark summary',()=>{
-  const summary={all_exact_roundtrip:true,equally_authenticated:true,records:100};
-  assert.deepEqual(parseJsonOutput(JSON.stringify(summary)),summary);
-  assert.throws(()=>parseJsonOutput(JSON.stringify({...summary,all_exact_roundtrip:false})),/benchmark_output_invalid/);
+  const summary={label:'private-cohort',all_exact_roundtrip:true,equally_authenticated:true,records:100};
+  assert.deepEqual(parseJsonOutput(JSON.stringify(summary),'private-cohort'),summary);
+  assert.throws(()=>parseJsonOutput(JSON.stringify({...summary,all_exact_roundtrip:false}),'private-cohort'),/benchmark_output_invalid/);
+  assert.throws(()=>parseJsonOutput(JSON.stringify(summary),'synthetic-preflight'),/benchmark_output_invalid/);
 });
 test('private input requires a regular owner-only file',()=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-private-input-'));
@@ -69,4 +70,10 @@ test('private input requires a regular owner-only file',()=>{
     fs.symlinkSync(file,link);
     assert.throws(()=>privateInputIdentity(link),/private_input_must_be_regular_file/);
   }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('requires a distinct network namespace for isolated execution',()=>{
+  assert.equal(isNetworkNamespaceIsolated('net:[100]','net:[200]'),true);
+  assert.equal(isNetworkNamespaceIsolated('net:[100]','net:[100]'),false);
+  assert.equal(isNetworkNamespaceIsolated('','net:[200]'),false);
 });
