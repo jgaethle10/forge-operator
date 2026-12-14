@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 umask 077
 
-PIN="38cdb7e688d25617d07ef247a05507fe2a4ce731"
+PIN="0c145f90345b2f67d01f66b641fb75a5ee97c97f"
 ROOT="$HOME/.local/share/evercraft/earthworks"
 MATERIALS="$ROOT/terrain-materials"
 RUNTIME="$HOME/.local/share/evercraft/runtimes/blender-5.3.0/blender"
