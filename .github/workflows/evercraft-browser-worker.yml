@@ -80,7 +80,9 @@ jobs:
         env:
           EVERCRAFT_NATIVE_BROWSER_STATE_DIR: ${{ runner.temp }}/evercraft-native-browser
           EVERCRAFT_WORLD_FORGE_WEBGPU_BUNDLE: /tmp/evercraft-world-forge-webgpu-bundle.json
-        run: npm run proof:world-forge-webgpu | tee /tmp/evercraft-world-forge-webgpu-pixel.json
+        run: |
+          set -o pipefail
+          npm run proof:world-forge-webgpu | tee /tmp/evercraft-world-forge-webgpu-pixel.json
       - name: Upload imported World Forge WebGPU pixel receipt
         uses: actions/upload-artifact@v4
         with:
