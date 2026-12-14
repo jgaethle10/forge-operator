@@ -112,3 +112,14 @@ The new selective lane compares three layouts: monolithic authenticated full-rec
     node systemia/research/memory-packet/bounded-private-runner.mjs --private-input /secure/cohort.json --selective --receipt /secure/new-selective-receipt.json
 
 Use the verified private rclone transfer and existing bounded runner on NextGen. The actual historical selective experiment remains pending until a physical receipt exists. A distinct historical cohort and real storage adapter tests remain future gates.
+
+
+## Physical selective result and grouped-memory extension
+
+NextGen selective Cohort A receipt at 2026-12-14T21:09:01.077Z passed. Cold logical retrieval of 1/5/20/100 records used 89494 bytes for monolithic gzip each time, 13088/25030/70659/312437 bytes for indexed full, and 19611/32716/80525/321078 bytes for indexed chunks. Indexed full saved 85.38%, 72.03%, 21.05% at the three sparse workloads; indexed layouts grew total storage by approximately 3.5x. No actual network latency measured.
+
+The grouped-memory experiment adds contiguous groups of 2, 5, 10, and 20 records. It retains monolithic gzip and the previous individually indexed full-record control. Each group is independently gzip-compressed and content-addressed; its signed manifest authenticates each record digest and group location, and the reader verifies every record in a fetched group before returning a requested record. For each layout, compare 1/5/20/all records using spread and clustered ordinal requests, independent cold caches, and exact warm repeats. The signed header is gzip-compressed and counted once per cold query. Warm-repeat byte counts assume retention of the complete fetched objects and authenticated header within the bounded packet; monolithic warm repeat assumes the entire archive stays cached. These are logical transfer bytes, not physical storage, bandwidth or latency. Report fetched-object count and distinct verified records to expose retrieval amplification. Grouping is contiguous ordinal grouping, not learned semantic clustering; results cannot establish production tier selection or workload frequency.
+
+    node systemia/research/memory-packet/bounded-private-runner.mjs --private-input /secure/cohort.json --grouped --receipt /secure/new-grouped-receipt.json
+
+Physical grouped benchmark pending. Reuse the already authenticated owner-private rclone path and exact source pin. Keep prior result and draft status. A previous Forge checks run failed during FFmpeg installation (exit 124); this unrelated setup failure is not evidence of a failing research test or a passing full repository gate.
