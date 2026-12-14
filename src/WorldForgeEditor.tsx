@@ -113,8 +113,10 @@ function editableMeshLines(node:ForgeNode,project:ForgeProject){
   }else if(node.geometry?.kind==='asset'){
     mesh=assetEditableMesh(project,node.geometry.assetId);
     if(!mesh) return new Float32Array();
-  }else{
+  }else if(node.geometry?.kind==='primitive'&&node.geometry.primitive==='cube'){
     return CUBE_LINES;
+  }else{
+    return new Float32Array();
   }
   if(!mesh) return new Float32Array();
   const values:number[]=[];
