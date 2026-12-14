@@ -220,7 +220,7 @@ The first scene-import slice preserves:
 - embedded PNG texture decoding from data URIs or bufferViews, with bounded RGBA8 output, sampler metadata and sRGB/linear slot semantics;
 - caller-declared rights/license state and source provenance.
 
-The browser import control accepts files up to 4 MB. The local Media Studio CLI uses the same bounded importer for larger local sources within the importer's hard ceilings.
+The browser import control accepts files up to 4 MB, 32 primitives, 25,000 vertices and 4 MiB of decoded PNG pixels. The local Media Studio CLI defaults to 16 MiB source/buffer data, 64 primitives, 100,000 vertices and 16 MiB of decoded PNG pixels; source/buffer ceilings are 32 MiB, and scene/definition counts are independently bounded.
 
 V1 decodes embedded, non-interlaced 8-bit PNG images (grayscale, grayscale-alpha, RGB or RGBA) only. Each image is capped at 4096×4096 and 1 Mi-pixel; aggregate decoded RGBA is capped at 16 MiB. External image URIs are never fetched, and JPEG/WebP, interlaced or unsupported PNG variants remain explicit unsupported features. The importer does not import cameras, skins, skeletal animation, morph targets or unsupported extensions. External buffer URIs, sparse accessors, compressed geometry and non-triangle primitives fail closed. No remote fetches occur. Rights declarations are preserved as declarations, not independently verified legal conclusions.
 
