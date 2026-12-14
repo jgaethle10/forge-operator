@@ -126,7 +126,9 @@ export async function reconcileContinuationInventory({authorityRoot,expectedMiss
     s.tasks.every(t=>t.status==='complete')?'completed_goal_successor_review_required':
     registry===null?'admission_checkpoint_reconciled_registry_unbound':'no_eligible_readonly_candidate',
     goal_key:s.goal_key,goal_revision:s.revision,admission_sha256:a.sha256,goal_sha256:g.sha256,
-    goal_state_sha256:digest(JSON.stringify(s))});
+    goal_state_sha256:digest(JSON.stringify(s)),
+    receipted_complete_count:s.tasks.filter(t=>t.status==='complete'&&t.last_result==='complete'&&
+     t.attempt>0&&[t.receipt_refs,t.evidence_refs].some(v=>Array.isArray(v)&&v.some(id))).length});
   }catch{rows.push({...info,status:'source_or_admission_held'});}
  }
  return {schema:'evercraft.systemia.continuation-inventory-observation.v1',observed_at:new Date(clock).toISOString(),
@@ -179,6 +181,45 @@ export function selectObservationRecoveryBatch(candidates,tick){
  const ordered=[...candidates].sort((a,b)=>a.mission_key<b.mission_key?-1:a.mission_key>b.mission_key?1:0);
  const pages=Math.max(1,Math.ceil(ordered.length/8)),page=tick%pages;
  return {candidates:ordered.slice(page*8,page*8+8),eligible_count:ordered.length,page,pages};
+}
+
+// Legacy Collider's verify-to-next-scout feedback, scoped to actual local
+// observation evidence. A checkpoint count is not independent artifact QA.
+export function compareEstateMotion(previous,current,tick){
+ const valid=o=>o?.schema==='evercraft.systemia.continuation-inventory-observation.v1'&&
+  Array.isArray(o.rows)&&o.rows.length<=4000&&o.rows.every(r=>r&&id(r.mission_key))&&unique(o.rows.map(r=>r.mission_key));
+ if(!valid(current)||!Number.isSafeInteger(tick)||tick<0)throw Error('invalid current observation');
+ const result={schema:'evercraft.systemia.estate-motion-feedback.v1',status:'baseline_required',
+  previous_tick:null,changes:[],checkpoint_motion_count:0,reported_completion_increases:0,
+  independently_verified_work:0,execution_authorized:false};
+ if(!valid(previous)||previous.company_tick!==tick-1)return result;
+ result.status='consecutive_observations_compared';result.previous_tick=previous.company_tick;
+ const before=new Map(previous.rows.map(r=>[r.mission_key,r]));
+ const after=new Map(current.rows.map(r=>[r.mission_key,r]));
+ const matched=r=>hash(r?.admission_sha256)&&hash(r?.goal_state_sha256)&&id(r?.goal_key)&&
+  Number.isSafeInteger(r?.goal_revision)&&r.goal_revision>=2;
+ for(const key of [...new Set([...before.keys(),...after.keys()])].sort()){
+  const a=before.get(key),b=after.get(key);
+  let change=null;
+  if(!a)change='newly_observed';
+  else if(!b)change='absent_from_current_observation';
+  else if(matched(a)&&!matched(b))change='checkpoint_not_reconciled_current_tick';
+  else if(!matched(a)&&matched(b))change='checkpoint_newly_reconciled';
+  else if(matched(a)&&matched(b)){
+   if(a.admission_sha256!==b.admission_sha256||a.goal_key!==b.goal_key)change='lineage_changed_review';
+   else if(b.goal_revision<a.goal_revision)change='checkpoint_revision_regressed';
+   else if(a.goal_revision===b.goal_revision&&a.goal_state_sha256!==b.goal_state_sha256)change='same_revision_digest_changed';
+   else if(b.goal_revision>a.goal_revision){
+    change='checkpoint_revision_advanced';result.checkpoint_motion_count++;
+    if(Number.isSafeInteger(a.receipted_complete_count)&&Number.isSafeInteger(b.receipted_complete_count)&&
+       a.receipted_complete_count>=0&&b.receipted_complete_count>a.receipted_complete_count)
+     result.reported_completion_increases+=b.receipted_complete_count-a.receipted_complete_count;
+   }
+  }
+  if(!change&&a&&b&&a.status!==b.status)change='disposition_changed';
+  if(change)result.changes.push({mission_key:key,change,review_required:true});
+ }
+ return result;
 }
 
 const DIRECTORY='kaidance-rd-continuity';
@@ -308,8 +349,14 @@ export async function runPrivateCompanyInventory({
     }catch{/* All-or-nothing observation recovery; keep baseline visible. */}
    }
   }
+  // Consume only the prior consecutive private observation; historical gaps
+  // are unknown rather than evidence that a mission stopped.
+  let previous=null;
+  try{previous=await readPrivate(authorityRoot,LATEST);}catch{/* first or unavailable baseline */}
+  const motion=compareEstateMotion(previous?.value,effectiveObservation,tick);
   await atomicPrivateObservation(authorityRoot,{
    ...effectiveObservation,integration_review:planEstateIntegration(effectiveObservation),repair_preparation:repairPreparation,
+   motion_feedback:{...motion,previous_receipt_sha256:motion.previous_tick===null?null:previous.sha256},
    observation_recovery:recovery,company_tick:tick,expected_source_ref:e.source_ref,
    expected_source_sha256:expected.sha256,binding_source_sha256:bindings.sha256,
    denominator_authority:'owner_supplied_not_independently_verified',
