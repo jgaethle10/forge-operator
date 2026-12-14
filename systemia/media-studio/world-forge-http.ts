@@ -232,8 +232,9 @@ export function registerWorldForgeRoutes(app:Express,deps:WorldForgeHttpDeps){
           title:typeof req.body?.title==='string'?req.body.title.slice(0,200):undefined,
           maxSourceBytes:4*1024*1024,
           maxBufferBytes:4*1024*1024,
-          maxPrimitives:64,
-          maxTotalVertices:100000
+          maxPrimitives:32,
+          maxTotalVertices:25000,
+          maxDecodedTextureBytes:4*1024*1024
         });
         res.json({
           success:true,
