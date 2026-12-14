@@ -38,3 +38,10 @@ The historical product listing is discovery-only. Never promote it to sell-now o
 SOURCE_ONLY -> OWNED_FOUNDING_INTAKE_VERIFIED -> PRIVATE_MEMBERSHIP_PILOT_VERIFIED -> CHECKOUT_ENTITLEMENT_VERIFIED -> COMMERCIAL_READY.
 
 Do not auto-admit applicants, contact Base44, publish private records, invent member testimonials, share contact information by default or imply commercial conversion.
+
+## Relationship discovery source gate (2026-12-14)
+- Matching kernel: `systemia/circles/matching.mjs`; member-facing domain operations `findMatches` and `setNetworkDiscovery` require trusted identity. Inputs are internal active membership snapshots, not caller-supplied graph data.
+- Exact normalized profession match, optional circle-type scope, maximum 20 results, deterministic ordering and deduplication. Home/shared paths rank before warm paths. Cross-circle warm discovery requires explicit opt-in and roster visibility on both bridge memberships and on the remote candidate membership. Turning off roster visibility also revokes discovery consent. No contact data, auto-introduction, or unrelated network exposure.
+- Home circles default exclusive; broader circles default open; explicit policy remains supported. This is a source-level domain rule, not deployed membership or geographic inference.
+- Ten synthetic ranking checks passed; ten kernel regression cases passed in an isolated JS harness using assertion, file-read and JSON-only clone adapters. Initial harness attempt lacked structuredClone; rerun with adapter passed. Native Node runner, CI, persistence, actual session authority and independent deployment remain unverified. No Base44 read/write in this build step.
+- Next acceptance: native Node suite at exact commit, conflict reconciliation with current main, bounded server-side graph access, durable authenticated store, explicit target consent for warm introduction requests, and mobile pilot. No arbitrary geography inference or claim that circle scope alone establishes location.
