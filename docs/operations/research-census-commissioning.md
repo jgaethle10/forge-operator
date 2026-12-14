@@ -90,7 +90,7 @@ For descendant containment, the user-service canary does not rely on \`ProtectCo
 These are stronger, explicit kernel and systemd observations for the fixed \`/usr/bin/sleep\` canary only. They still do not reserve or release physical capacity, execute the scanner, certify the scanner's full behavior, or authorize production dispatch. A fresh exact-head CI run and a new owner-approved NextGen canary at the new immutable pin are required before claiming the upgraded physical result.
 
 
-### Dec 14 follow-up: close mount, namespace and inherited IPC paths
+### Dec 13 follow-up: close mount, namespace and inherited IPC paths
 
 The fixed inert service now additionally requests RestrictNamespaces=yes, PrivateMounts=yes, SystemCallFilter=~@network-io @mount io_uring_setup, and StandardInput/StandardOutput/StandardError=null. The observer requires those exact effective properties, a deny-list seccomp filter, and null standard streams before it will accept the bounded network and cgroup controls. This prevents the fixed process from creating or switching namespaces, using mount-related syscalls, opening network sockets or using io_uring setup, and receiving inherited journal socket descriptors. The source checkout and cgroup hierarchy remain read-only in the private mount namespace. Missing or contradictory properties remain held.
 
