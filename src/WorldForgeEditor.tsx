@@ -472,21 +472,28 @@ export default function WorldForgeEditor(){
     setSelectedId(first?.id||nextProject.nodes[0]?.id||'');
   }
 
-  async function validateAndAdoptProject(candidate:ForgeProject,sourceLabel:string){
+  async function validateAndAdoptProject(candidate:ForgeProject,sourceLabel:string,prevalidated?:{status:string;errors?:string[];digest?:string}){
     setBusy(true);
     setError('');
     try{
-      const response=await fetch('/api/fallen/world-forge/validate',{
-        method:'POST',
-        headers:{'content-type':'application/json'},
-        body:JSON.stringify({project:candidate}),
-      });
-      const payload=await response.json();
-      if(!response.ok||!payload.validation||payload.validation.status!=='accepted'){
-        throw new Error(payload.validation?.errors?.join(', ')||payload.error||'World Forge project validation failed.');
+      let validation=prevalidated;
+      if(!validation){
+        const response=await fetch('/api/fallen/world-forge/validate',{
+          method:'POST',
+          headers:{'content-type':'application/json'},
+          body:JSON.stringify({project:candidate}),
+        });
+        const payload=await response.json();
+        if(!response.ok||!payload.validation){
+          throw new Error(payload.validation?.errors?.join(', ')||payload.error||'World Forge project validation failed.');
+        }
+        validation=payload.validation;
+      }
+      if(validation.status!=='accepted'){
+        throw new Error(validation.errors?.join(', ')||'World Forge project validation failed.');
       }
       setProject(candidate);
-      setDigest(payload.validation.digest);
+      setDigest(validation.digest??'');
       setReceipts([]);
       setUndoStack([]);
       setNativePreview(null);
@@ -564,7 +571,7 @@ export default function WorldForgeEditor(){
       if(!response.ok||!payload.success||!payload.project){
         throw new Error(payload.error||payload.validation?.errors?.join(', ')||'glTF/GLB import failed.');
       }
-      await validateAndAdoptProject(payload.project,file.name);
+      await validateAndAdoptProject(payload.project,file.name,payload.validation);
       const unsupported=(payload.receipt?.unsupportedFeatures??[]) as string[];
       setCommandNote(`Imported ${payload.receipt?.sceneCount??0} scene(s), ${payload.receipt?.meshInstanceCount??0} mesh instances. ${unsupported.length?`Not imported: ${unsupported.join(', ')}.`:'Scene import complete.'}`);
     }catch(err){
