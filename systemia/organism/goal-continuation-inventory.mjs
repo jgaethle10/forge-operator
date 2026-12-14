@@ -8,7 +8,8 @@ import {EvercraftContextReceiptBridge} from '../context-fabric/receipt-bridge.mj
 import {admitMission,assertControlPlane} from '../control-plane/control-plane.mjs';
 import {preserveOriginalAdmission} from '../control-plane/admission-custody.mjs';
 import {createGoalStateFile} from './goal-store.mjs';
-import {selectCapabilityAdapter} from './capability-runtime.mjs';
+import {selectCapabilityAdapter,createCapabilityRegistry} from './capability-runtime.mjs';
+import {runAdmittedGoalContinuation} from './goal-continuation-cycle.mjs';
 import {refreshGoal,FORCED_HUMAN_GATE_WORK_TYPES,FORCED_HUMAN_GATE_IMPACTS} from './goal-runtime.mjs';
 const id=x=>typeof x==='string'&&x.length>0&&x.length<=240;
 const digest=x=>createHash('sha256').update(x).digest('hex');
@@ -329,12 +330,8 @@ async function verifySuccessorArtifacts({authorityRoot,observation,records,confi
 
 // Existing Context/Passport stores only. The caller's private binding opts
 // into this limited historical-memory write, not execution or successor admission.
-async function consumeArtifactMemory({authorityRoot,repo,shared,config,observation,now}){
- const result={status:'not_configured',rows:[],memory_records_verified:0,execution_authorized:false};
- if(config===undefined)return result;
- result.status='held';
- if(config?.enabled!==true||!id(config.actor_ref))return result;
- try{
+async function openVerifiedMemoryBridge({authorityRoot,repo,shared,config}){
+ if(config?.enabled!==true||!id(config.actor_ref))throw Error('memory binding not enabled');
   const dirs=[config.context_state_dir,config.passport_state_dir];
   for(const dir of dirs){
    if(typeof dir!=='string'||!path.isAbsolute(dir)||path.resolve(dir)!==dir||
@@ -356,8 +353,17 @@ async function consumeArtifactMemory({authorityRoot,repo,shared,config,observati
     }catch(e){if(e.code!=='ENOENT'||required.includes(name))throw e;}
    }
   }
-  const bridge=new EvercraftContextReceiptBridge({contextStateDir:dirs[0],passportStateDir:dirs[1],
+  return new EvercraftContextReceiptBridge({contextStateDir:dirs[0],passportStateDir:dirs[1],
    authorizationClock:()=>new Date()});
+}
+
+async function consumeArtifactMemory({authorityRoot,repo,shared,config,observation,now}){
+ const result={status:'not_configured',rows:[],memory_records_verified:0,execution_authorized:false};
+ if(config===undefined)return result;
+ result.status='held';
+ if(config?.enabled!==true||!id(config.actor_ref))return result;
+ try{
+  const bridge=await openVerifiedMemoryBridge({authorityRoot,repo,shared,config});
   const handoffs=observation.successor_artifact_review?.rows?.filter(r=>r.memory_handoff_receipt)||[];
   if(handoffs.length>8)throw Error('memory handoff bound exceeded');
   for(const h of handoffs){
@@ -500,6 +506,76 @@ async function stageMemorySuccessor({authorityRoot,repo,config,successor,records
    admission_relpath:admissionRel,admission_sha256:custody.admission_sha256,
    goal_relpath:goalRel,goal_sha256:saved.sha256,goal_revision:saved.value.revision,
    active_binding_modified:false,execution_authorized:false};
+ }catch{return result;}
+}
+
+// One explicitly reserved local read-only canary, not general worker capacity.
+// No shell, network, generated instructions, external side effects or QA claim.
+async function runMemoryReadbackCanary({authorityRoot,repo,shared,config,memoryConfig,successor,stage,memory,now}){
+ const result={status:'not_configured',attempted:0,completed:0,objective_qa_verified:false,
+  general_worker_capacity_verified:false,external_effect_verified:false,active_binding_modified:false};
+ if(config===undefined)return result;
+ result.status='held';
+ if(config?.enabled!==true||config.reserved_local_attempts!==1||
+    !['successor_checkpoint_materialized','existing_successor_checkpoint_verified'].includes(stage.status)||
+    successor.status!=='memory_bound_plan_preview'||successor.candidates.length!==1)return result;
+ const c=successor.candidates[0],task=c.plan.goal.tasks[0];
+ if(config.goal_key!==c.goal_key||config.plan_sha256!==c.plan_sha256||
+    config.memory_record_id!==c.memory_record_id||stage.admission_sha256!==c.plan_sha256||
+    c.plan.goal.objective!=='Verify retained Collider memory readback'||
+    c.plan.goal.success_condition!=='Read back exact authorized Context record and verify its digest'||
+    c.plan.goal.tasks.length!==1||task.work_key!=='memory-readback'||task.work_type!=='qa'||
+    task.title!=='Read back exact retained memory record'||task.dependency_keys.length!==0)
+  return result;
+ try{
+  const ack=memory.rows.find(r=>r.status==='memory_record_readback_verified'&&r.record_id===c.memory_record_id&&
+   r.review_key===c.review_key&&r.record_receipt_hash===c.memory_record_receipt_hash);
+  if(!ack)return result;
+  const file=await readPrivate(authorityRoot,stage.goal_relpath);
+  const original=await readPrivate(authorityRoot,stage.admission_relpath);
+  if(original.sha256!==c.plan_sha256||file.sha256!==stage.goal_sha256)throw Error('stage changed');
+  checkPlan(original.value,file.value,c.mission_key,+new Date(now));
+  const actor=memoryConfig.actor_ref;
+  const verifyRecord=async()=>{
+   const bridge=await openVerifiedMemoryBridge({authorityRoot,repo,shared,config:memoryConfig});
+   const read=bridge.fabric.getRecord(c.memory_record_id,{actor_ref:actor});
+   if(!read||read.receipt_hash!==ack.record_receipt_hash||read.source_receipt_hash!==ack.historical_source_receipt_hash||
+      read.visibility!=='restricted'||read.namespace!=='systemia'||read.entity_ref!==c.review_key||
+      read.claim_value!=='declared_artifact_integrity_matched'||read.content_is_instruction!==false||
+      read.source_authority_inherited!==false)throw Error('memory canary read held');
+   const {receipt_hash,retraction,...body}=read;
+   if(retraction!==null||receipt_hash!=='sha256:'+digest(JSON.stringify(body)))throw Error('memory canary digest mismatch');
+   return receipt_hash;
+  };
+  const proofRef='collider:memory-readback:sha256:'+digest(JSON.stringify([c.goal_key,c.memory_record_id,await verifyRecord()]));
+  if(receiptedTask(file.value.tasks[0])){
+   if(file.value.tasks[0].receipt_refs.includes(proofRef))return {...result,status:'already_completed',completion_ref:proofRef};
+   return result;
+  }
+  const registry=createCapabilityRegistry([{capability_key:'collider-memory-readback-v1',work_types:['qa'],authority:'read-only',
+   execute:async({work,goal})=>{
+    const live=await readPrivate(authorityRoot,stage.goal_relpath);
+    if(live.value.goal_key!==c.goal_key||goal.goal_key!==c.goal_key||
+       live.value.mission_key!==c.mission_key||!exactKeys(live.value.context_refs,c.plan.goal.context_refs)||
+       !live.value.context_refs.includes('context:'+c.memory_record_id)||
+       !live.value.tasks.some(t=>t.work_key===work.work_key&&t.status==='executing'&&t.attempt_key===work.attempt_key))
+     throw Error('canary checkpoint not bound');
+    await verifyRecord();
+    return {result:'complete',receipt_ref:proofRef};
+   }}]);
+  const record={mission_key:c.mission_key,admission_relpath:stage.admission_relpath,
+   admission_sha256:stage.admission_sha256,goal_relpath:stage.goal_relpath};
+  const scoped=await prepareScopedContinuationWork({authorityRoot,expectedMissionKeys:[c.mission_key],
+   records:[record],permits:[{mission_key:c.mission_key,goal_key:c.goal_key,admission_sha256:c.plan_sha256,
+    work:[{work_key:'memory-readback',capability_key:'collider-memory-readback-v1'}]}],registry,now});
+  if(scoped.bindings.length!==1)return result;
+  const out=await runAdmittedGoalContinuation({authorityRoot,bindings:scoped.bindings,registry,maxDispatches:1,now});
+  result.attempted=out.attempted;
+  if(out.completed!==1)return result;
+  const final=await readPrivate(authorityRoot,stage.goal_relpath);
+  if(!receiptedTask(final.value.tasks[0])||!final.value.tasks[0].receipt_refs.includes(proofRef))return result;
+  return {...result,status:'memory_readback_canary_completed',completed:1,completion_ref:proofRef,
+   goal_revision:final.value.revision,goal_sha256:final.sha256};
  }catch{return result;}
 }
 
@@ -664,8 +740,12 @@ export async function runPrivateCompanyInventory({
    if(rosterNow.sha256!==expected.sha256)throw Error('owner roster changed');
    const staged=await stageMemorySuccessor({authorityRoot,repo,config:b.successor_stage,
     successor,records:b.records,now});
+   const dispatchBinding=await readPrivate(authorityRoot,BINDINGS);
+   if(dispatchBinding.sha256!==bindings.sha256)throw Error('owner binding changed before canary');
+   const canary=await runMemoryReadbackCanary({authorityRoot,repo,shared,config:b.successor_readback_canary,
+    memoryConfig:b.successor_memory_consumption,successor,stage:staged,memory,now});
    await atomicPrivateObservation(authorityRoot,{...privateReport,successor_memory_consumption:memory,
-    memory_bound_successor:successor,successor_stage:staged});
+    memory_bound_successor:successor,successor_stage:staged,successor_readback_canary:canary});
   }
   // Only coarse status leaves the private root. A prior report is stale
   // unless its tick matches the current successful observation.
