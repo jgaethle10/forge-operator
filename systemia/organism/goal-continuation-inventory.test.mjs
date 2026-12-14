@@ -451,3 +451,54 @@ test('successor evidence review checks exact pinned artifacts and detects later 
   assert.equal(out.rows[0].memory_handoff_receipt,undefined);assert.equal(calls(),0);
  });
 });
+
+import {EvercraftPassport} from '../passport/passport.mjs';
+import {EvercraftContextFabric} from '../context-fabric/fabric.mjs';
+test('same heartbeat consumes committed handoff into existing memory once, reads it back and holds corrupt evidence',async()=>{
+ await exportFixture(async({config,latest,dir,bindingPath,calls})=>{
+  const memoryRoot=await mkdtemp(join(tmpdir(),'collider-memory-fixture-'));
+  try{
+   const context=join(memoryRoot,'context'),passport=join(memoryRoot,'passport');
+   await mkdir(context,{mode:0o700});await mkdir(passport,{mode:0o700});
+   const actor='systemia:fixture-memory',p=new EvercraftPassport({stateDir:passport});
+   p.issueGrant({grant_id:'fixture-memory-grant',idempotency_key:'grant:fixture-memory',subject_ref:actor,
+    issuer_ref:'evercraft:identity-authority',product:'evercraft-context',scopes:['context.read.systemia','context.write.systemia'],
+    starts_at:'2020-01-01T00:00:00Z',ends_at:'2099-01-01T00:00:00Z',authority_state:'verified_identity_authority',authority_receipt_ref:'fixture:identity'});
+   await writeFile(join(context,'records.jsonl'),'',{mode:0o600});
+   const plan=admitMission({request:{mission_key:'alpha',objective:'Memory fixture',tasks:[{work_key:'one',title:'Read result',work_type:'research'}]},now:config.now});
+   const raw=JSON.stringify(plan);
+   await writeFile(join(dir,'admission.json'),raw);
+   const active=startGoalWork({state:plan.goal,workKey:'one',now:config.now});
+   const done=recordGoalOutcome({state:active,workKey:'one',expectedAttempt:1,result:'complete',receiptRef:'fixture:artifact',now:config.now});
+   await writeFile(join(dir,'goal.json'),JSON.stringify(done));
+   const review=buildEstateSuccessorReview({state:done,admissionSha256:sha(raw)});
+   const artifact=JSON.stringify({result:42});
+   await writeFile(join(dir,'artifact.json'),artifact,{mode:0o600});
+   const manifest=JSON.stringify({schema:'evercraft.systemia.successor-artifact-expectations.v1',records:[
+    {mission_key:'alpha',review_key:review.review_key,artifacts:[{work_key:'one',attempt_key:done.tasks[0].attempt_key,evidence_ref:'fixture:artifact',relative_path:'artifact.json',sha256:sha(artifact)}]}]});
+   await writeFile(join(dir,'expectations.json'),manifest,{mode:0o600});
+   const binding=JSON.parse(await readFile(bindingPath,'utf8'));
+   binding.records.find(r=>r.mission_key==='alpha').admission_sha256=sha(raw);
+   binding.successor_artifact_review={enabled:true,manifest_relpath:'expectations.json',manifest_sha256:sha(manifest)};
+   binding.successor_memory_consumption={enabled:true,actor_ref:actor,context_state_dir:context,passport_state_dir:passport};
+   await writeFile(bindingPath,JSON.stringify(binding));
+   assert.equal((await runPrivateCompanyInventory(config)).status,'private_observation_written');
+   let memory=JSON.parse(await readFile(latest,'utf8')).successor_memory_consumption;
+   assert.equal(memory.memory_records_verified,1);assert.equal(memory.rows[0].disposition,'recorded');
+   const record=memory.rows[0].record_id;
+   const fabric=new EvercraftContextFabric({stateDir:context,passportStateDir:passport,authorizationClock:()=>new Date()});
+   assert.equal(fabric.getRecord(record,{actor_ref:actor}).visibility,'restricted');
+   const first=await readFile(join(context,'records.jsonl'),'utf8');
+   await runPrivateCompanyInventory({...config,tick:config.tick+1,now:new Date(+config.now+300000)});
+   memory=JSON.parse(await readFile(latest,'utf8')).successor_memory_consumption;
+   assert.equal(memory.memory_records_verified,1);assert.equal(memory.rows[0].disposition,'already_observed');
+   assert.equal(memory.rows[0].record_id,record);
+   assert.equal(await readFile(join(context,'records.jsonl'),'utf8'),first);
+   await writeFile(join(dir,'artifact.json'),'{}');
+   await runPrivateCompanyInventory({...config,tick:config.tick+2,now:new Date(+config.now+600000)});
+   memory=JSON.parse(await readFile(latest,'utf8')).successor_memory_consumption;
+   assert.equal(memory.memory_records_verified,0);assert.equal(await readFile(join(context,'records.jsonl'),'utf8'),first);
+   assert.equal(calls(),0);
+  }finally{await rm(memoryRoot,{recursive:true,force:true});}
+ });
+});
