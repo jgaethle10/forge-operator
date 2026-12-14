@@ -239,6 +239,13 @@ test('decodes embedded PNG data URIs and bufferView textures into rights-bound c
   assert.equal(srgb.metadata?.width,1);
   assert.equal(srgb.metadata?.height,1);
   assert.equal(srgb.metadata?.format,'rgba8unorm');
+  assert.deepEqual(srgb.metadata?.sampler,{
+    magFilter:'linear',
+    minFilter:'linear',
+    mipmapFilter:'none',
+    wrapS:'repeat',
+    wrapT:'repeat'
+  });
   assert.equal(srgb.rightsState,'unknown');
   assert.equal(linear.rightsState,'unknown');
   assert.deepEqual(
@@ -260,6 +267,26 @@ test('decodes embedded PNG data URIs and bufferView textures into rights-bound c
     Buffer.from(String(bufferViewResult.project.assets.find(asset=>asset.kind==='texture'&&asset.metadata?.colorSpace==='srgb')?.metadata?.rgba8Base64),'base64'),
     Buffer.from([255,0,0,255])
   );
+});
+
+test('rejects out-of-range glTF base color factors',()=>{
+  const source=buildFixture();
+  const parsed=Buffer.from(source);
+  const jsonLength=parsed.readUInt32LE(12);
+  const json=parsed.toString('utf8',20,20+jsonLength).trim();
+  const document=JSON.parse(json);
+  document.materials[0].pbrMetallicRoughness.baseColorFactor=[1.2,.4,.6,1];
+  const encoded=Buffer.from(JSON.stringify(document));
+  const padded=Buffer.concat([encoded,Buffer.alloc((4-encoded.length%4)%4,0x20)]);
+  const binOffset=20+jsonLength;
+  const binLength=parsed.readUInt32LE(binOffset);
+  const bin=parsed.subarray(binOffset+8,binOffset+8+binLength);
+  const total=12+8+padded.length+8+bin.length;
+  const glb=Buffer.alloc(total);
+  glb.writeUInt32LE(0x46546c67,0);glb.writeUInt32LE(2,4);glb.writeUInt32LE(total,8);
+  glb.writeUInt32LE(padded.length,12);glb.writeUInt32LE(0x4e4f534a,16);padded.copy(glb,20);
+  const next=20+padded.length;glb.writeUInt32LE(bin.length,next);glb.writeUInt32LE(0x004e4942,next+4);bin.copy(glb,next+8);
+  assert.throws(()=>importGltfToWorldForge(glb,options()),/base_color_out_of_range/);
 });
 
 test('rejects embedded PNG data with invalid chunk integrity',()=>{
