@@ -47,8 +47,9 @@ jobs:
         run: node --test systemia/earthworks-autonomy/worksite-scene.test.mjs systemia/earthworks-autonomy/material-loop.test.mjs systemia/earthworks-autonomy/material-motion-cues.test.mjs
       - name: Canonical World Engine bridge integration
         run: node --import tsx --test systemia/earthworks-autonomy/worksite-world.integration.test.ts
-      - name: Blender pipeline syntax and shell preflight
+      - name: Blender pipeline and terrain intake syntax
         run: |
-          python -m py_compile systemia/earthworks-autonomy/blender/build-worksite.py
+          python -m py_compile systemia/earthworks-autonomy/blender/build-worksite.py systemia/earthworks-autonomy/capture-quarry-materials.py
+          node --check systemia/earthworks-autonomy/generate-worksite-world.mjs
           bash -n systemia/earthworks-autonomy/blender/install-blender.sh
           bash -n systemia/earthworks-autonomy/blender/build-worksite.sh
