@@ -481,11 +481,26 @@ test('same heartbeat consumes committed handoff into existing memory once, reads
    binding.records.find(r=>r.mission_key==='alpha').admission_sha256=sha(raw);
    binding.successor_artifact_review={enabled:true,manifest_relpath:'expectations.json',manifest_sha256:sha(manifest)};
    binding.successor_memory_consumption={enabled:true,actor_ref:actor,context_state_dir:context,passport_state_dir:passport};
+   const template={mission_key:'alpha',review_key:review.review_key,objective:'Evaluate predecessor findings independently',
+    success_condition:'Record independent objective verification',tasks:[
+     {work_key:'review',title:'Review retained evidence',work_type:'qa',dependency_keys:[]}]};
+   const templates=JSON.stringify({schema:'evercraft.systemia.memory-successor-templates.v1',records:[template]});
+   await writeFile(join(dir,'templates.json'),templates,{mode:0o600});
+   binding.successor_memory_templates={enabled:true,manifest_relpath:'templates.json',manifest_sha256:sha(templates)};
    await writeFile(bindingPath,JSON.stringify(binding));
    assert.equal((await runPrivateCompanyInventory(config)).status,'private_observation_written');
    let memory=JSON.parse(await readFile(latest,'utf8')).successor_memory_consumption;
    assert.equal(memory.memory_records_verified,1);assert.equal(memory.rows[0].disposition,'recorded');
    const record=memory.rows[0].record_id;
+   const firstSuccessor=JSON.parse(await readFile(latest,'utf8')).memory_bound_successor;
+   assert.equal(firstSuccessor.status,'memory_bound_plan_preview');
+   assert.equal(firstSuccessor.successor_admitted,false);
+   const candidate=firstSuccessor.candidates[0];
+   assert.ok(candidate.plan.goal.context_refs.includes('context:'+record));
+   assert.equal(candidate.plan.goal.mission_key,'alpha');
+   assert.equal(candidate.plan.goal.tasks[0].work_type,'qa');
+   assert.equal(candidate.plan.receipt.execution_authority_granted,false);
+   assert.equal(candidate.plan_sha256,sha(JSON.stringify(candidate.plan)));
    const fabric=new EvercraftContextFabric({stateDir:context,passportStateDir:passport,authorizationClock:()=>new Date()});
    assert.equal(fabric.getRecord(record,{actor_ref:actor}).visibility,'restricted');
    const first=await readFile(join(context,'records.jsonl'),'utf8');
@@ -493,11 +508,17 @@ test('same heartbeat consumes committed handoff into existing memory once, reads
    memory=JSON.parse(await readFile(latest,'utf8')).successor_memory_consumption;
    assert.equal(memory.memory_records_verified,1);assert.equal(memory.rows[0].disposition,'already_observed');
    assert.equal(memory.rows[0].record_id,record);
+   assert.equal(JSON.parse(await readFile(latest,'utf8')).memory_bound_successor.candidates[0].goal_key,candidate.goal_key);
    assert.equal(await readFile(join(context,'records.jsonl'),'utf8'),first);
    await writeFile(join(dir,'artifact.json'),'{}');
    await runPrivateCompanyInventory({...config,tick:config.tick+2,now:new Date(+config.now+600000)});
    memory=JSON.parse(await readFile(latest,'utf8')).successor_memory_consumption;
    assert.equal(memory.memory_records_verified,0);assert.equal(await readFile(join(context,'records.jsonl'),'utf8'),first);
+   assert.equal(JSON.parse(await readFile(latest,'utf8')).memory_bound_successor.candidates.length,0);
+   await writeFile(join(dir,'artifact.json'),artifact);
+   await writeFile(join(dir,'templates.json'),JSON.stringify({schema:'evercraft.systemia.memory-successor-templates.v1',records:[{...template,objective:'Unreviewed changed objective'}]}));
+   await runPrivateCompanyInventory({...config,tick:config.tick+3,now:new Date(+config.now+900000)});
+   assert.equal(JSON.parse(await readFile(latest,'utf8')).memory_bound_successor.status,'held');
    assert.equal(calls(),0);
   }finally{await rm(memoryRoot,{recursive:true,force:true});}
  });
