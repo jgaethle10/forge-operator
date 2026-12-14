@@ -9,13 +9,13 @@
 - Source package: `plugins/evercraft-fabric/`
 - Submission type: **With MCP**
 - MCP: `https://fabric.systemiacommandcenters.com/mcp`
-- Package version: **1.0.6**
+- Package version: **1.0.7**
 
 Evercraft is the umbrella front door. Specialist plugins remain useful direct routes, but users should not need to know the portfolio before asking for help.
 
-## Verified source readiness
+## Candidate package contents (source verification only)
 
-The package contains the portable and compatibility manifests, owned remote MCP configuration, problem-first routing skill, directory artwork, public website/support/privacy/terms URLs, exactly five positive and three negative review cases, release notes, and a reviewer-accessible walkthrough recording.
+The v1.0.7 candidate contains the portable and compatibility manifests, owned remote MCP configuration, problem-first routing skill, directory artwork, public website/support/privacy/terms URLs, five positive and three negative review cases, release notes, and a reviewer-accessible walkthrough recording. Source/package CI passed for the pinned candidate, but production deployment, current live canary and current provider Tools scan remain separate, unverified gates.
 
 The owned Fabric MCP exposes:
 
@@ -41,13 +41,13 @@ Update the **existing** listing using the authenticated OpenAI Platform flow:
 
 1. Open `https://platform.openai.com/plugins` and select the existing **Evercraft** listing belonging to **Evercraft LLC**.
 2. Capture its current v1.0.2 metadata and MCP configuration as the pre-upgrade rollback/reference receipt.
-3. Use the provider-supported **update existing listing** workflow to upload or select the tested v1.0.6 package. Do not submit it as another public plugin.
+3. Use the provider-supported **update existing listing** workflow to upload or select the tested v1.0.7 package only after production deployment, live canary and current Tools scan pass. Do not submit it as another public plugin.
 4. Confirm the owned `https://fabric.systemiacommandcenters.com/mcp` route, domain verification, MCP scan results and exact tool declarations.
 5. Verify five positive and three negative review cases, the walkthrough, artwork and current policies.
 6. Follow the portal's review/approval path if required, then explicitly publish the update when authorized.
 7. Record the actually published version and provider receipt. Then verify a fresh search, install and read-only routing invocation on an independent account without a privately installed Evercraft plugin.
 
-**Status:** screenshot-observed public v1.0.2; source v1.0.6 ready for upgrade; account-side upgrade and independent consumer test not yet confirmed. This document records no automatic provider action.
+**Status:** screenshot-observed public v1.0.2; publisher-reported v1.0.6 (not independently reconciled); source candidate v1.0.7 prepared but NOT READY TO SUBMIT until production policy canary and current provider Tools scan pass; account-side upgrade and independent consumer test not yet confirmed. This document records no automatic provider action.
 
 ## Publication receipt
 
