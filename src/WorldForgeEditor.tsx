@@ -131,18 +131,26 @@ function editableMeshLines(node:ForgeNode,project:ForgeProject){
   return new Float32Array(values);
 }
 
-function nodeDepth(project:ForgeProject,node:ForgeNode){
+function nodeDepths(project:ForgeProject){
   const byId=new Map(project.nodes.map(item=>[item.id,item]));
-  let depth=0;
-  let parent=node.parentId?byId.get(node.parentId):undefined;
-  const seen=new Set<string>([node.id]);
-  while(parent){
-    if(seen.has(parent.id)) break;
-    seen.add(parent.id);
-    depth++;
-    parent=parent.parentId?byId.get(parent.parentId):undefined;
+  const depths=new Map<string,number>();
+  for(const start of project.nodes){
+    if(depths.has(start.id)) continue;
+    const path:ForgeNode[]=[];
+    const seen=new Set<string>();
+    let cursor:ForgeNode|undefined=start;
+    while(cursor&&!depths.has(cursor.id)&&!seen.has(cursor.id)){
+      seen.add(cursor.id);
+      path.push(cursor);
+      cursor=cursor.parentId?byId.get(cursor.parentId):undefined;
+    }
+    let depth=cursor?depths.get(cursor.id)??-1:-1;
+    for(let index=path.length-1;index>=0;index--){
+      depth++;
+      depths.set(path[index].id,depth);
+    }
   }
-  return depth;
+  return depths;
 }
 
 function buildGrid(){
@@ -841,7 +849,7 @@ export default function WorldForgeEditor(){
         {project.nodes.map(node=><button
           key={node.id}
           className={`wf-node ${node.id===selectedId?'selected':''}`}
-          style={{paddingLeft:`${10+nodeDepth(project,node)*14}px`}}
+          style={{paddingLeft:`${10+(outlinerDepths.get(node.id)??0)*14}px`}}
           onClick={()=>setSelectedId(node.id)}
         >
           <span className="wf-node-icon">{node.kind==='camera'?'CAM':node.kind==='light'?'LGT':node.kind==='mesh'?'GEO':'OBJ'}</span>
