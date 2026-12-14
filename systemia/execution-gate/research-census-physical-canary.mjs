@@ -38,7 +38,11 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   if(invoke('/usr/bin/systemd-run',args)!==true)return held('start_not_confirmed',{automatic_runtime_ceiling_requested:true});
   started=true;
   // Let the fixed inert child enter the exact unit cgroup before observing it.
-  if(!command('/usr/bin/sleep',['0.1']))return held('descendant_settle_not_confirmed',{start_confirmed:true,automatic_runtime_ceiling_requested:true});
+  if(!command('/usr/bin/sleep',['0.1'])){
+   stopAttempted=true;
+   const stopConfirmed=invoke('/usr/bin/systemctl',['--user','stop',unit])===true;
+   return held('descendant_settle_not_confirmed',{start_confirmed:true,stop_attempted:true,stop_confirmed,automatic_runtime_ceiling_requested:true});
+  }
   const prior=observe({computeLeaseId:id,sourceRoot});
   const valid=o=>o?.status==='allocation_cgroup_observed'&&o.observation?.compute_lease_id===id&&
    o.observation.unit===unit&&o.observation.source_read_only_path===sourceRoot&&
