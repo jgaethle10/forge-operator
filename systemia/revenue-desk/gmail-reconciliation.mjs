@@ -139,7 +139,9 @@ export function reconcileGmailOutreach({
     recipients,recipient_keys:recipients.map(x=>digest(hmacKey,x)),
     sender_key:sender?digest(hmacKey,sender):null,
     content_ref:clean(m.content_fingerprint)||null,
-    is_auto_reply:m.is_auto_reply===true,is_bounce:m.is_bounce===true});
+    is_auto_reply:m.is_auto_reply===true,is_bounce:m.is_bounce===true,
+    failed_keys:direction==='inbound'&&m.is_bounce===true&&Array.isArray(m.failed_recipient_addresses)?
+      [...new Set(m.failed_recipient_addresses.map(canonicalEmail).filter(Boolean).map(x=>digest(hmacKey,x)))]:[]});
  }
  const trailing=mail.filter(m=>m.direction==='outbound'&&m.time>clock-86400000&&m.time<=clock);
  const sentUnits=trailing.reduce((n,m)=>n+Math.max(1,m.recipients.length),0);
@@ -171,6 +173,29 @@ export function reconcileGmailOutreach({
   if(!m.thread_id)continue;
   const a=byThread.get(m.thread_id)||[];
   a.push(m);byThread.set(m.thread_id,a);
+ }
+ // A DSN is a review hold, not proof of permanent failure or buyer intent.
+ // Detached notices may carry explicit failed-recipient metadata. Without it,
+ // only a single earlier recipient in the same thread is a possible match.
+ // Never guess a recipient for a detached or ambiguous notice.
+ const bounceReviewKeys=new Set();
+ let unresolvedBounces=0,recentUnresolvedBounces=0;
+ for(const notice of mail.filter(m=>m.direction==='inbound'&&m.is_bounce)){
+  const matched=notice.failed_keys.length?notice.failed_keys.filter(k=>{
+   const sent=addressed.get(k);
+   return !!sent&&mail.some(m=>m.direction==='outbound'&&m.time<=notice.time&&m.recipient_keys.includes(k));
+  }):[];
+  let possible=matched;
+  if(!notice.failed_keys.length&&notice.thread_id){
+   const earlier=(byThread.get(notice.thread_id)||[]).filter(m=>m.direction==='outbound'&&m.time<=notice.time);
+   const keys=[...new Set(earlier.flatMap(m=>m.recipient_keys))];
+   if(keys.length===1)possible=keys;
+  }
+  for(const k of possible)bounceReviewKeys.add(k);
+  if(!possible.length||(notice.failed_keys.length&&matched.length!==notice.failed_keys.length)){
+   unresolvedBounces++;
+   if(notice.time>clock-86400000&&notice.time<=clock)recentUnresolvedBounces++;
+  }
  }
  const groupedOpportunityLastSend=new Map();
  for(const p of prospects){
@@ -216,6 +241,8 @@ export function reconcileGmailOutreach({
    usedOrganizations.add(org.key);
   }
   if(suppressed)reasons.push('suppressed_or_customer_hold');
+  if(bounceReviewKeys.has(emailKey))reasons.push('provider_bounce_review_required');
+  if(recentUnresolvedBounces)reasons.push('unresolved_recent_bounce_review_required');
   if(priorContact)reasons.push('prior_contact_reconcile_before_new_outreach');
   if(cooldown)reasons.push('cooldown_active');
   if(p.unfulfilled_commitment===true)reasons.push('complete_customer_commitment_first');
@@ -258,6 +285,8 @@ export function reconcileGmailOutreach({
     outbound_messages:mail.filter(m=>m.direction==='outbound').length,
     inbound_non_auto_messages:inboxBuyerReplies,
     newly_paid_orders_verified:0},
+  bounce_review:{contacts_held:bounceReviewKeys.size,unresolved_notices:unresolvedBounces,
+    unresolved_rolling_24h_notices:recentUnresolvedBounces,permanent_failure_inferred:false},
   prospects:keyedProspects,
   organization_registry_valid:organizations.valid,
   organization_registry_fingerprint:organizations.valid?fingerprint(JSON.stringify(organizationRegistry)):null,
