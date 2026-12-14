@@ -123,3 +123,16 @@ The grouped-memory experiment adds contiguous groups of 2, 5, 10, and 20 records
     node systemia/research/memory-packet/bounded-private-runner.mjs --private-input /secure/cohort.json --grouped --receipt /secure/new-grouped-receipt.json
 
 Physical grouped benchmark pending. Reuse the already authenticated owner-private rclone path and exact source pin. Keep prior result and draft status. A previous Forge checks run failed during FFmpeg installation (exit 124); this unrelated setup failure is not evidence of a failing research test or a passing full repository gate.
+
+
+## Physical grouped result and workload replay
+
+NextGen grouped Cohort A receipt at 2026-12-14T21:22:59.861Z verified all 48 layout/query comparisons. Group 20 stored 102124 bytes versus monolithic 89494, a 14.11% overhead. A clustered 20-record query fetched 25043 logical compressed bytes including header, a 72.02% saving relative to monolithic. Individual indexing won the fixed sparse dispersed queries, and monolithic won full retrieval. These clustered queries were aligned with group boundaries.
+
+The new workload lane replays deterministic synthetic sparse, local and mixed (sparse/local/bulk) traces on the same real corpus. Local start positions vary; sparse selections are unique within each query. Each profile uses 24 training queries and 24 distinct-seed evaluation queries; training and evaluation each start with empty caches. Compare all six layouts under compressed cross-query LRU capacities of 0, 16 KiB and 64 KiB. Header and compressed objects share the same byte budget, oversized objects are served without retention, and decoded readers are discarded after each query. Every requested record is verified against the original; cached compressed bytes are reauthenticated when read. This is a finite compressed-buffer cache model, not a bound on total JS heap or the query-local decoded working set.
+
+The experimental selection objective is stored bytes once plus all logical fetch bytes across 24 queries, with equal weights. Select using training only; report evaluation regret against the evaluation oracle and comparison to monolithic. This is not an actual cost model, automatic migration, production tier activation, or a trace of real agent behavior. Distinct synthetic seeds are not an independently held-out historical corpus.
+
+    node systemia/research/memory-packet/bounded-private-runner.mjs --private-input /secure/cohort.json --workload --receipt /secure/new-workload-receipt.json
+
+Actual owned-host workload result pending. Existing private rclone transfer and exact pinned checkout remain the execution path.
