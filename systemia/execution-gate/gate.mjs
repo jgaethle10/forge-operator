@@ -229,6 +229,9 @@ export class EvercraftExecutionGate {
       permit_id: base.permit_id || null,
       meter_reservation_id: base.meter_reservation_id || null,
       meter: base.meter || null,
+      // Preserve the exact authorizing grant across append-only transitions.
+      // Never infer it from a later authorization decision.
+      ...(base.authorization_grant_id ? {authorization_grant_id: base.authorization_grant_id} : {}),
       raw_request_stored: false,
       dispatch_performed: false,
       recorded_at: at,
