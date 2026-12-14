@@ -595,6 +595,41 @@ function collectUnsupportedFeatures(
   return [...new Set(features)].sort();
 }
 
+export interface GltfDecodedSource {
+  sourceFormat:SourceFormat;
+  sourceDigest:string;
+  document:Record<string,unknown>;
+  buffers:Uint8Array[];
+  declaredLengths:number[];
+}
+
+export function decodeGltfSource(
+  source:Uint8Array|string,
+  limits:{maxSourceBytes?:number;maxBufferBytes?:number}={}
+):GltfDecodedSource{
+  const maxSourceBytes=boundedLimit(
+    limits.maxSourceBytes,
+    HARD_LIMITS.sourceBytes,
+    HARD_LIMITS.sourceBytes,
+    'max_source_bytes'
+  );
+  const maxBufferBytes=boundedLimit(
+    limits.maxBufferBytes,
+    HARD_LIMITS.bufferBytes,
+    HARD_LIMITS.bufferBytes,
+    'max_buffer_bytes'
+  );
+  const parsed=parseInput(source,maxSourceBytes);
+  const decoded=decodeBuffers(parsed.document,parsed.glbBinary,maxBufferBytes);
+  return {
+    sourceFormat:parsed.sourceFormat,
+    sourceDigest:sha256(parsed.sourceBytes),
+    document:structuredClone(parsed.document),
+    buffers:decoded.buffers.map(buffer=>new Uint8Array(buffer)),
+    declaredLengths:[...decoded.declaredLengths]
+  };
+}
+
 export function importGltfGeometry(
   source:Uint8Array|string,
   options:GltfGeometryImportOptions
