@@ -2,6 +2,7 @@
 // All principals must be resolved by a trusted identity/session layer.
 // Missing authorization fails closed. No legacy-provider, network, payment or storage calls.
 import {randomUUID} from 'node:crypto';
+import {rankCircleMatches} from './matching.mjs';
 
 const CATEGORIES = new Set(['home','regional','national','international','specialty','opportunity','mentor']);
 const clean=(value,max=120)=>{
@@ -62,7 +63,7 @@ export class EvercraftCirclesKernel {
    ensure(!this.#members(circleId).some(m=>m.status==='active'&&m.profession_key===key),'category_seat_taken');
   return key;
  }
- createCircle(actor,{name,region,kind='home',profession='Circle organizer',professionPolicy='exclusive'}={}){
+ createCircle(actor,{name,region,kind='home',profession='Circle organizer',professionPolicy=kind==='home'?'exclusive':'open'}={}){
   const principal=this.#actor(actor,'circles.create','new_circle');
   const label=requireText(name,'name',120);
   const area=requireText(region,'region',120);
@@ -149,7 +150,24 @@ export class EvercraftCirclesKernel {
   ensure(typeof visible==='boolean','visibility_boolean_required');
   const membership=this.#member(circleId,principal);
   membership.visible_to_members=visible;
+  if(!visible)membership.network_discovery=false;
   return {circle_id:circleId,visible_to_members:visible};
+ }
+ setNetworkDiscovery(actor,{circleId,enabled}={}){
+  const principal=this.#actor(actor,'circles.discovery.update',String(circleId||''));
+  ensure(typeof enabled==='boolean','discovery_boolean_required');
+  const member=this.#member(circleId,principal);
+  ensure(!enabled||member.visible_to_members===true,'roster_visibility_required');
+  member.network_discovery=enabled;
+  return {circle_id:circleId,network_discovery:enabled};
+ }
+ findMatches(actor,{profession,scope,limit=10}={}){
+  const principal=this.#actor(actor,'circles.discovery.read','own_network');
+  const key=categoryKey(profession);
+  ensure(scope===undefined||CATEGORIES.has(scope),'circle_kind_invalid');
+  ensure(Number.isSafeInteger(limit)&&limit>=1&&limit<=20,'match_limit_invalid');
+  return rankCircleMatches({actor:principal,circles:[...this.#circles.values()],
+    memberships:[...this.#memberships.values()],profession:key,scope,limit});
  }
  roster(actor,{circleId}={}){
   const principal=this.#actor(actor,'circles.roster.read',String(circleId||''));
