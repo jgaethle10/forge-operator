@@ -11,9 +11,11 @@ const WRITES=Object.freeze({
  setRosterVisibility:['circleId','visible'],
  setNetworkDiscovery:['circleId','enabled'],
  requestIntroduction:['circleId','recipientPrincipal','purpose'],
- respondIntroduction:['introductionId','accept']
+ respondIntroduction:['introductionId','accept'],
+ proposeContribution:['circleId','counterparty','kind','summary','evidenceRef'],
+ respondContribution:['contributionId','acknowledge']
 });
-const READS=Object.freeze({roster:['circleId'],findMatches:['profession','scope','limit'],myIntroductions:['circleId']});
+const READS=Object.freeze({roster:['circleId'],findMatches:['profession','scope','limit'],myIntroductions:['circleId'],myContributions:['circleId']});
 const MAX_EVENTS=10000;
 const schema='evercraft.circles.journal.v1';
 const own=(object,key)=>Object.hasOwn(object,key);
