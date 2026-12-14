@@ -164,7 +164,7 @@ test('World Forge render planning blocks uncleared assets',()=>{
 test('World Forge preserves normalized quaternion transforms and clears them on Euler edits',()=>{
   const project=specimen();
   const quaternion={x:0,y:0,z:Math.SQRT1_2,w:Math.SQRT1_2};
-  project.nodes[0].transform.rotationQuaternion=quaternion;
+  project.nodes.find(node=>node.id==='table')!.transform.rotationQuaternion=quaternion;
   assert.equal(validateWorldForgeProject(project).status,'accepted');
 
   const moved=applyWorldForgeOperations({
@@ -177,7 +177,7 @@ test('World Forge preserves normalized quaternion transforms and clears them on 
     }]
   });
   assert.equal(moved.status,'completed');
-  assert.deepEqual(moved.project.nodes[0].transform.rotationQuaternion,quaternion);
+  assert.deepEqual(moved.project.nodes.find(node=>node.id==='table')!.transform.rotationQuaternion,quaternion);
 
   const rotated=applyWorldForgeOperations({
     project:moved.project,
@@ -189,13 +189,13 @@ test('World Forge preserves normalized quaternion transforms and clears them on 
     }]
   });
   assert.equal(rotated.status,'completed');
-  assert.equal(rotated.project.nodes[0].transform.rotationQuaternion,undefined);
-  assert.equal(rotated.project.nodes[0].transform.rotationDeg.z,90);
+  assert.equal(rotated.project.nodes.find(node=>node.id==='table')!.transform.rotationQuaternion,undefined);
+  assert.equal(rotated.project.nodes.find(node=>node.id==='table')!.transform.rotationDeg.z,90);
 });
 
 test('World Forge rejects non-unit quaternion transforms',()=>{
   const project=specimen();
-  project.nodes[0].transform.rotationQuaternion={x:0,y:0,z:0,w:2};
+  project.nodes.find(node=>node.id==='table')!.transform.rotationQuaternion={x:0,y:0,z:0,w:2};
   const validation=validateWorldForgeProject(project);
   assert.equal(validation.status,'rejected');
   assert.ok(validation.errors.includes('node_transform_quaternion_invalid:table'));
