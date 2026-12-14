@@ -204,7 +204,7 @@ export function renderWorldForgeNativePreview(input:{
     throw new Error(`native_preview_unsupported:${[...new Set(unsupportedFeatures)].join(',')}`);
   }
 
-  const basis=cameraBasis(camera);
+  const basis=cameraBasis(input.project,camera);
   const focalLengthMm=camera.camera.focalLengthMm??50;
   const sensorWidthMm=camera.camera.sensorWidthMm??36;
   const near=camera.camera.near??.01;
