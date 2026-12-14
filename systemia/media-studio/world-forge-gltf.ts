@@ -383,7 +383,7 @@ export function importGltfToWorldForge(
     const mesh=obj(meshDefs[meshIndex],`mesh_${meshIndex}`);
     const primitives=list(mesh.primitives,`mesh_${meshIndex}_primitives`);
     for(let primitiveIndex=0;primitiveIndex<primitives.length;primitiveIndex++){
-      const primitive=obj(primitives[primitiveIndex],`mesh_${meshIndex}_primitive_${primitiveIndex}`);
+      obj(primitives[primitiveIndex],`mesh_${meshIndex}_primitive_${primitiveIndex}`);
       const key=`${meshIndex}:${primitiveIndex}`;
       const assetId=geometryByKey.get(key);
       if(!assetId) throw new Error(`world_forge_gltf_geometry_missing:${key}`);
