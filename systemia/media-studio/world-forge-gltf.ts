@@ -25,6 +25,7 @@ import {
 export interface WorldForgeGltfImportOptions extends GltfGeometryImportOptions {
   projectId?:string;
   title?:string;
+  maxDecodedTextureBytes?:number;
 }
 
 export interface WorldForgeGltfImportReceipt {
@@ -626,6 +627,10 @@ export function importGltfToWorldForge(
   const materialIds=project.materials.map(material=>material.id);
   const textureUnsupportedFeatures=new Set<string>();
   const textureAssetCache=new Map<string,string>();
+  const maxDecodedTextureBytes=options.maxDecodedTextureBytes??16*1024*1024;
+  if(!Number.isSafeInteger(maxDecodedTextureBytes)||maxDecodedTextureBytes<1||maxDecodedTextureBytes>16*1024*1024){
+    throw new Error('world_forge_gltf_decoded_texture_limit_invalid');
+  }
   let totalDecodedTextureBytes=0;
   const usedTextureIndices=new Set<number>();
 
@@ -665,7 +670,7 @@ export function importGltfToWorldForge(
       throw new Error(`world_forge_gltf_image_compressed_size_exceeds_limit:${imageIndex}`);
     }
     const png=decodePng(embedded.bytes);
-    if(totalDecodedTextureBytes+png.rgba.byteLength>16*1024*1024){
+    if(totalDecodedTextureBytes+png.rgba.byteLength>maxDecodedTextureBytes){
       throw new Error('world_forge_gltf_total_decoded_texture_bytes_exceeds_limit');
     }
     totalDecodedTextureBytes+=png.rgba.byteLength;
