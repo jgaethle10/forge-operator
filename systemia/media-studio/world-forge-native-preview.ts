@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { transformWorldForgePoint, worldForgeWorldPosition } from './world-forge-transform.js';
+import { transformPointByWorldForgeMatrix, worldForgeWorldPosition, worldWorldForgeMatrix } from './world-forge-transform.js';
 import {
   validateWorldForgeProject,
   worldForgeDigest,
@@ -61,8 +61,8 @@ function normalize(v:Vec3):Vec3{
   return {x:v.x/length,y:v.y/length,z:v.z/length};
 }
 
-function transformPoint(project:WorldForgeProject,node:WorldForgeNode,point:Vec3):Vec3{
-  return transformWorldForgePoint(project.nodes,node.id,point);
+function transformPoint(matrix:Float32Array,point:Vec3):Vec3{
+  return transformPointByWorldForgeMatrix(matrix,point);
 }
 
 const CUBE_VERTICES:Vec3[]=[
@@ -112,11 +112,12 @@ function assetGeometryMesh(project:WorldForgeProject,assetId:string){
 
 function nodeLines(project:WorldForgeProject,node:WorldForgeNode):Line3[]{
   if(node.kind!=='mesh'||node.visible===false||!node.geometry) return [];
+  const matrix=worldWorldForgeMatrix(project.nodes,node.id);
   const geometry=node.geometry;
   if(geometry.kind==='primitive'&&geometry.primitive==='cube'){
     return CUBE_EDGES.map(([a,b])=>({
-      a:transformPoint(project,node,CUBE_VERTICES[a]),
-      b:transformPoint(project,node,CUBE_VERTICES[b]),
+      a:transformPoint(matrix,CUBE_VERTICES[a]),
+      b:transformPoint(matrix,CUBE_VERTICES[b]),
     }));
   }
   const mesh=geometry.kind==='editable_mesh'
@@ -127,8 +128,8 @@ function nodeLines(project:WorldForgeProject,node:WorldForgeNode):Line3[]{
   if(!mesh) return [];
   const edges=uniqueFaceEdges(mesh.faces);
   return edges.map(([a,b])=>({
-    a:transformPoint(project,node,mesh.vertices[a]),
-    b:transformPoint(project,node,mesh.vertices[b]),
+    a:transformPoint(matrix,mesh.vertices[a]),
+    b:transformPoint(matrix,mesh.vertices[b]),
   }));
 }
 
