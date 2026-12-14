@@ -10,7 +10,7 @@ import { encodeCompact, reconstructCompact } from './compact-index-packet.mjs';
 const hash = text => createHash('sha256').update(text).digest('hex');
 const exactRecord = record => record !== null && typeof record === 'object' && !Array.isArray(record) && Object.keys(record).length === 2 && Object.hasOwn(record,'id') && Object.hasOwn(record,'payload') && typeof record.id === 'string' && typeof record.payload === 'string';
 function readBounded(path) {
-  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
+  const fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW || 0) | (constants.O_NONBLOCK || 0));
   try {
     const s = fstatSync(fd);
     if (!s.isFile() || s.size > LIMITS.artifactBytes) throw Error('input_file_budget');
@@ -98,6 +98,8 @@ try {
     console.log(JSON.stringify([bench('shared-segment-control',synthetic(true)),bench('unique-segment-control',synthetic(false)),bench('historical-like-structure',historicalLike())],null,2));
   } else if (args.length===2 && args[0]==='--private-input') {
     console.log(JSON.stringify(bench('private-cohort',readBounded(args[1])),null,2));
+  } else if (args.length===4 && args[0]==='--private-input' && args[2]==='--label' && /^[a-z0-9_-]{1,64}$/.test(args[3])) {
+    console.log(JSON.stringify(bench(args[3],readBounded(args[1])),null,2));
   } else throw Error('usage');
 } catch {
   // Do not emit source snippets, paths, private payloads or keys, even on failure.
