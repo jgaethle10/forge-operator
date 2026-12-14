@@ -9,7 +9,9 @@ function fixture(){
   network_namespace:{dev:'1',ino:'2'},network_isolation_verified:true,cgroup_hierarchy_read_only:true,
   descendant_escape_controls_verified:true,source_checkout_read_only:true,restrict_address_families:'none',
   system_call_architectures:'native',restrict_namespaces:'yes',private_mounts:true,stdio_null:true,
-  system_call_filter_verified:true,processes:[{pid:123,start:456},{pid:124,start:457}]},observation_ref:h('1'),resource_limits_observed:true};
+  system_call_filter_verified:true,processes:[{pid:123,start:456},{pid:124,start:457}],
+  process_controls:[{pid:123,security:{no_new_privileges:true,capabilities_effective_zero:true,capabilities_permitted_zero:true,capabilities_ambient_zero:true,seccomp_mode:2}},
+   {pid:124,security:{no_new_privileges:true,capabilities_effective_zero:true,capabilities_permitted_zero:true,capabilities_ambient_zero:true,seccomp_mode:2}}]},observation_ref:h('1'),resource_limits_observed:true};
  const cleanup={status:'allocation_cgroup_empty_observed',observation:{compute_lease_id:id,allocation_observation_ref:h('1'),
   descendant_escape_controls_verified:true,descendant_escape_excluded:true,observed_process_count:2},
   observation_ref:h('2'),cgroup_subtree_empty:true,processes_gone:true,
