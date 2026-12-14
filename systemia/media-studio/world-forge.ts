@@ -113,6 +113,7 @@ export interface WorldForgeMaterial {
   textureBindings?:Array<{
     slot:'base_color'|'normal'|'roughness'|'metallic'|'emissive'|'opacity'|'occlusion';
     assetId:string;
+    channel?:'r'|'g'|'b'|'a'|'rgb'|'rgba';
   }>;
   sourceRefs?:string[];
   metadata?:Record<string,unknown>;
