@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { LIMITS } from './authenticated-packet.mjs';
+import { CODECS } from './codec-trial.mjs';
 import { resolveMemoryPacketResourcePolicy } from './resource-policy.mjs';
 import { readCgroupV2Metrics } from './cgroup-v2-observer.mjs';
 
@@ -49,6 +50,8 @@ function parseJsonOutput(stdout,expectedLabel){
     if(!value||typeof value!=='object'||Array.isArray(value))fail('benchmark_output_invalid');
     if(value.label!==expectedLabel||value.all_exact_roundtrip!==true||value.equally_authenticated!==true||
        !Number.isSafeInteger(value.records)||value.records<1)fail('benchmark_exact_roundtrip_not_verified');
+    const codec=CODECS.find(c=>expectedLabel==='private-'+c);
+    if(codec&&(value.codec!==codec||value.gzip_exact_roundtrip!==true||value.ephemeral_test_key!==true||!Number.isSafeInteger(value.raw_bytes)||value.raw_bytes<1||!Number.isSafeInteger(value.gzip_bytes)||value.gzip_bytes<1))fail('codec_output_invalid');
     return value;
   }catch{fail('benchmark_output_invalid');}
 }
@@ -114,6 +117,7 @@ function runInside(inputPath,receiptPath,label,hostNetNamespace){
   const receipt=path.resolve(receiptPath);
   const networkNamespace=fs.readlinkSync('/proc/self/ns/net');
   const networkIsolated=isNetworkNamespaceIsolated(hostNetNamespace,networkNamespace);
+  if(!networkIsolated)fail('network_namespace_not_isolated');
   const initialMetrics=readCgroupV2Metrics();
   assertAppliedLimits(initialMetrics,enforcement);
   const child=spawnSync(process.execPath,[BENCHMARK_FILE,'--private-input',source.path,'--label',label],{
@@ -125,7 +129,11 @@ function runInside(inputPath,receiptPath,label,hostNetNamespace){
   let benchmark=null;
   let benchmarkStatus='failed';
   if(!child.error&&child.status===0){
-    try{benchmark=parseJsonOutput(child.stdout,label);benchmarkStatus='completed';}
+    try{
+      benchmark=parseJsonOutput(child.stdout,label);
+      if(CODECS.some(c=>label==='private-'+c)&&benchmark.worker_cgroup_path_sha256!==initialMetrics.cgroup_path_sha256)fail('worker_cgroup_mismatch');
+      benchmarkStatus='completed';
+    }
     catch{benchmarkStatus='invalid_output';}
   }else if(child.error?.code==='ETIMEDOUT'){
     benchmarkStatus='runtime_timeout';
@@ -270,7 +278,9 @@ function runSyntheticPreflight({receipt}){
 
 function parseArgs(argv){
   const get=name=>{const index=argv.indexOf(name);return index>=0?argv[index+1]||'': '';};
-  return {input:get('--private-input'),receipt:get('--receipt'),preflight:argv.includes('--preflight')};
+  const codec=get('--codec');
+  if(argv.includes('--codec')&&!CODECS.includes(codec))fail('unknown_codec');
+  return {input:get('--private-input'),receipt:get('--receipt'),preflight:argv.includes('--preflight'),codec};
 }
 
 function main(){
@@ -282,12 +292,12 @@ function main(){
     }
     const args=parseArgs(process.argv.slice(2));
     if(args.preflight){
-      if(args.input)fail('preflight_must_not_accept_private_input');
+      if(args.input||args.codec)fail('preflight_must_not_accept_private_input');
       process.exitCode=runSyntheticPreflight(args);
       return;
     }
     if(!args.input||!args.receipt)fail('usage');
-    process.exitCode=runOuter({...args,label:'private-cohort'});
+    process.exitCode=runOuter({...args,label:args.codec?'private-'+args.codec:'private-cohort'});
   }catch{
     process.stderr.write('Bounded private benchmark rejected its input, admission, or resource environment. No private payload was emitted.\n');
     process.exitCode=1;
