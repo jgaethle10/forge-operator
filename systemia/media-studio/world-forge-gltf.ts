@@ -438,16 +438,19 @@ function materialFromGltf(
   if(baseColor.some(component=>component<0||component>1)){
     throw new Error(`world_forge_gltf_material_base_color_out_of_range:${index}`);
   }
-  const metallic=pbr.metallicFactor===undefined?1:Number(pbr.metallicFactor);
-  const roughness=pbr.roughnessFactor===undefined?1:Number(pbr.roughnessFactor);
+  const metallic=pbr.metallicFactor===undefined?1:pbr.metallicFactor;
+  const roughness=pbr.roughnessFactor===undefined?1:pbr.roughnessFactor;
   const emissive=value.emissiveFactor===undefined
     ? undefined
     : numberArray(value.emissiveFactor,3,`material_${index}_emissive`);
   if(emissive&&emissive.some(component=>component<0)){
     throw new Error(`world_forge_gltf_material_emissive_out_of_range:${index}`);
   }
-  if(!Number.isFinite(metallic)||metallic<0||metallic>1||
-    !Number.isFinite(roughness)||roughness<0||roughness>1){
+  if(typeof metallic!=='number'||!Number.isFinite(metallic)||metallic<0||metallic>1||
+    typeof roughness!=='number'||!Number.isFinite(roughness)||roughness<0||roughness>1||
+    baseColor.some(component=>component<0||component>1)||
+    (emissive??[]).some(component=>component<0)||
+    (value.doubleSided!==undefined&&typeof value.doubleSided!=='boolean')){
     throw new Error(`world_forge_gltf_material_factor_invalid:${index}`);
   }
   const textureRefs:Record<string,unknown>={};
