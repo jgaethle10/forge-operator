@@ -65,10 +65,16 @@ cleanup(){
         ((main_created)) && rm -f -- "$MAIN_DROP"
         ((watch_created)) && rm -f -- "$WATCH_DROP"
         systemctl --user daemon-reload
-        systemctl --user start "$SERVICE"
-        echo "ORIGINAL_RESTART_EXIT_CODE=$?"
-        systemctl --user start "$TIMER"
-        echo "WATCHDOG_RESTORE_EXIT_CODE=$?"
+        if checkout "$LIVE" "$ORIGINAL"; then
+            systemctl --user start "$SERVICE"
+            echo "ORIGINAL_RESTART_EXIT_CODE=$?"
+            systemctl --user start "$TIMER"
+            echo "WATCHDOG_RESTORE_EXIT_CODE=$?"
+        else
+            echo "ORIGINAL_SOURCE_CHANGED_DURING_TRANSACTION=HOLD"
+            echo "PRESERVED_SOURCE=$CHECKPOINT/original-source"
+            echo "MANUAL_RECOVERY_REQUIRED=true"
+        fi
         echo "STATE_ARCHIVE_RESTORED=false"
         echo "COMMISSIONING=HOLD"
         rc=1
@@ -104,7 +110,7 @@ gate "original checkout clean" checkout "$LIVE" "$ORIGINAL"
 # The live checkout may be older than the candidate's approved main baseline,
 # but may not include newer or divergent work that the candidate lacks.
 if [[ "$ORIGINAL" != "$BASE" ]]; then
-    gate "live release is ancestor of approved baseline" git -C "$LIVE" merge-base --is-ancestor "$ORIGINAL" "$BASE"
+    gate "live release is ancestor of approved baseline" git -C "$TARGET" merge-base --is-ancestor "$ORIGINAL" "$BASE"
 fi
 gate "original working directory" test "$(prop "$SERVICE" WorkingDirectory)" = "$LIVE"
 gate "original watchdog working directory" test "$(prop "$WATCH" WorkingDirectory)" = "$LIVE"
@@ -167,6 +173,19 @@ printf '%s\n' "$ORIGINAL" > "$CHECKPOINT/original-release.txt"
     sha256sum "$SERVICE" "$WATCH" "$TIMER" local-organism.env original-release.txt > SHA256SUMS
 )
 echo "CHECKPOINT=$CHECKPOINT"
+# Preserve a standalone, shallow Git object store, not a linked worktree or
+# alternates reference into the mutable checkout. Do this before downtime.
+SOURCE="$CHECKPOINT/original-source"
+git -C "$CHECKPOINT" init -q original-source
+git -C "$SOURCE" fetch --depth=1 --no-tags "$LIVE" "$ORIGINAL"
+git -C "$SOURCE" checkout --detach -q FETCH_HEAD
+gate "independent rollback source pin" checkout "$SOURCE" "$ORIGINAL"
+gate "no external Git alternates" absent "$SOURCE/.git/objects/info/alternates"
+git -C "$SOURCE" fsck --full --no-dangling
+gate "original source unchanged after preservation" checkout "$LIVE" "$ORIGINAL"
+echo "ROLLBACK_SOURCE_CUSTODY=PASS"
+available="$(df -B1 --output=avail "$STATE" | tail -1 | tr -d ' ')"
+gate "checkpoint disk reserve after source custody" test "$available" -ge "$((bytes + 268435456))"
 echo "=== QUIESCE AND CHECKPOINT UNDER LOCK ==="
 changed=1
 systemctl --user stop "$TIMER" "$WATCH" "$SERVICE"
