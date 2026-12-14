@@ -988,6 +988,8 @@ export async function runWorldForgeWebGpuPlanConformance({
       observed_pixel:selected.result.proof.observedPixel,
       clear_pixel:selected.result.proof.clearPixel,
       center_difference:selected.result.proof.centerDifference,
+      center_pixel:selected.result.proof.centerPixel,
+      sample_difference:selected.result.proof.sampleDifference,
       covered_pixel_count:selected.result.proof.coveredPixelCount,
       pixel_verified:selected.result.proof.pixelVerified,
       texture_sampling_verified:selected.result.proof.textureSamplingVerified,
