@@ -263,6 +263,10 @@ function decodePng(bytes:Uint8Array):{
       seenHeader=true;
     }else if(type==='IDAT'){
       compressed.push(data);
+    }else if(type==='PLTE'&&[2,6].includes(colorType)){
+      // Optional suggested palette; RGB/RGBA sample values remain authoritative.
+    }else if(type==='tRNS'){
+      throw new Error('world_forge_gltf_png_transparency_chunk_unsupported');
     }else if(type==='IEND'){
       if(length!==0) throw new Error('world_forge_gltf_png_iend_invalid');
       seenEnd=true;
@@ -347,6 +351,9 @@ function embeddedImageBytes(
     const comma=image.uri.indexOf(',');
     if(comma<5) throw new Error(`world_forge_gltf_image_data_uri_invalid:${imageIndex}`);
     const mimeType=image.uri.slice(5,comma).split(';')[0].toLowerCase();
+    if(typeof image.mimeType==='string'&&image.mimeType.toLowerCase()!==mimeType){
+      throw new Error(`world_forge_gltf_image_mime_type_mismatch:${imageIndex}`);
+    }
     if(!image.uri.slice(5,comma).toLowerCase().includes(';base64')){
       throw new Error(`world_forge_gltf_image_data_uri_must_be_base64:${imageIndex}`);
     }
@@ -671,6 +678,10 @@ export function importGltfToWorldForge(
   const bindTexture=(material:WorldForgeMaterial,info:unknown,slot:'base_color'|'normal'|'roughness'|'metallic'|'emissive'|'occlusion',colorSpace:'srgb'|'linear',materialIndex:number)=>{
     if(info===undefined) return;
     const textureInfo=obj(info,`material_${materialIndex}_${slot}_texture`);
+    if(textureInfo.extensions&&Object.keys(obj(textureInfo.extensions,`material_${materialIndex}_${slot}_extensions`)).length){
+      textureUnsupportedFeatures.add(`texture_info_extensions_not_applied:${materialIndex}:${slot}`);
+      return;
+    }
     const texCoord=Number(textureInfo.texCoord??0);
     if(texCoord!==0){
       textureUnsupportedFeatures.add(`texture_texcoord_set_unsupported:${materialIndex}:${slot}:${texCoord}`);
