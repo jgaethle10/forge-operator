@@ -42,15 +42,19 @@ The research-only saban-resource-contract.json admits exactly one logical/physic
 - Runtime maximum: 180 seconds.
 - Private network namespace, no-new-privileges, strict read-only system/home mounts, read-only source file, and a single owner-controlled receipt directory as the writable exception.
 
-cgroup-v2-observer.mjs reads the actual service cgroup's cpu.max, cpu.stat, memory.max, memory.peak, memory.events, swap, PID counters and PID-limit events. The runner refuses to report success unless the observed limits match the Saban grant exactly, the memory peak remains below the cap, no memory-limit/OOM event occurred, the source file stayed unchanged, and all three codecs reconstruct exactly. The owner-only receipt contains aggregate benchmark and resource metrics only. It omits the private path, source digest, payloads and signing keys.
+cgroup-v2-observer.mjs reads the actual service cgroup's cpu.max, cpu.stat, memory.max, memory.peak, memory.events, swap, PID counters and PID-limit events. The runner clears the service environment before Node starts, verifies the service is in a distinct private network namespace, and refuses to report success unless the observed cgroup limits match the Saban grant exactly, the memory peak remains below the cap, no memory/PID-limit or OOM event occurred, the source file stayed unchanged, and all three codecs reconstruct exactly. The owner-only receipt contains aggregate benchmark and resource metrics only. It omits the private path, source digest, payloads and signing keys.
 
-On the owned Linux host, make the input owner-only and run:
+On NextGen, first run a synthetic two-record host preflight. This exercises the real transient systemd service, cgroup limits and private network namespace without touching the private archive:
+
+    mkdir -m 700 -p "$HOME/.local/state/evercraft/memory-packet"
+    node systemia/research/memory-packet/bounded-private-runner.mjs --preflight --receipt "$HOME/.local/state/evercraft/memory-packet/host-preflight.json"
+
+Only after that receipt reports status=verified, make the selected private input owner-only and run:
 
     chmod 600 /secure/path/private-cohort.json
-    mkdir -m 700 -p /secure/evercraft-research
-    node systemia/research/memory-packet/bounded-private-runner.mjs --private-input /secure/path/private-cohort.json --receipt /secure/evercraft-research/private-benchmark-receipt.json
+    node systemia/research/memory-packet/bounded-private-runner.mjs --private-input /secure/path/private-cohort.json --receipt "$HOME/.local/state/evercraft/memory-packet/private-benchmark-receipt.json"
 
-The host must expose cgroup v2 cpu, memory and pids controllers and an active user systemd manager capable of the declared resource and namespace properties. If any limit cannot be applied or observed, the runner fails closed and emits no successful receipt. CI tests the policy and cgroup parser with fixtures; it does not execute a private corpus or prove the owned host's cgroup setup. The actual private-input run remains pending until the command is run on NextGen.
+The host must expose cgroup v2 cpu, memory and pids controllers and an active user systemd manager capable of the declared resource and namespace properties. If any limit cannot be applied or observed, the runner fails closed and emits no successful receipt. CI tests the policy and cgroup parser with fixtures; it does not execute a systemd service or prove the owned host's cgroup setup. The synthetic NextGen preflight must pass before the private-input run; the latter remains pending.
 
 ## Historical cohort observation
 
