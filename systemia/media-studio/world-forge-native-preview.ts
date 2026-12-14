@@ -196,7 +196,6 @@ export function renderWorldForgeNativePreview(input:{
   if(input.project.simulations.length) unsupportedFeatures.push('simulation');
   if(input.project.nodes.some(node=>node.kind==='volume')) unsupportedFeatures.push('volumetrics');
   if(input.project.nodes.some(node=>node.geometry?.kind==='procedural')) unsupportedFeatures.push('procedural_geometry');
-  if(input.project.nodes.some(node=>node.geometry?.kind==='asset')) unsupportedFeatures.push('asset_mesh_geometry');
   if(input.project.nodes.some(node=>node.geometry?.kind==='primitive'&&node.geometry.primitive!=='cube')){
     unsupportedFeatures.push('non_cube_primitives');
   }
@@ -208,7 +207,7 @@ export function renderWorldForgeNativePreview(input:{
   const focalLengthMm=camera.camera.focalLengthMm??50;
   const sensorWidthMm=camera.camera.sensorWidthMm??36;
   const near=camera.camera.near??.01;
-  const lines=input.project.nodes.flatMap(node=>nodeLines(node));
+  const lines=input.project.nodes.flatMap(node=>nodeLines(input.project,node));
 
   const projected=lines.map(line=>{
     const a=projectPoint({
