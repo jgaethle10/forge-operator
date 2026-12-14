@@ -18,4 +18,4 @@ assert.ok(receipt.draw_count>0);
 assert.ok(receipt.covered_pixel_count>0);
 assert.match(receipt.render_plan_digest,/^[a-f0-9]{64}$/);
 assert.match(receipt.receipt_hash,/^sha256:[a-f0-9]{64}$/);
-process.stdout.write(JSON.stringify(receipt,null,2)+'\\n');
+process.stdout.write(JSON.stringify(receipt,null,2)+'\n');
