@@ -341,7 +341,18 @@ async function consumeArtifactMemory({authorityRoot,repo,shared,config,observati
   }
   if(overlaps(...dirs))throw Error('memory roots overlap');
   // Require existing store files rather than initializing unknown state roots.
-  // Passport filenames and Context records are checked below by their own APIs.
+  // All existing ledger files must be private, canonical, regular, single-link files.
+  for(const [dir,required,optional] of [[dirs[0],['records.jsonl'],['retractions.jsonl']],
+   [dirs[1],['grants.jsonl'],['revocations.jsonl','action-permits.jsonl','action-permit-consumptions.jsonl','action-permit-cancellations.jsonl']]]){
+   for(const name of [...required,...optional]){
+    const file=path.join(dir,name);
+    try{
+     const st=await lstat(file);
+     if(!st.isFile()||st.isSymbolicLink()||st.nlink!==1||st.uid!==process.getuid()||
+        (st.mode&0o077)||await realpath(file)!==file)throw Error('unsafe memory ledger');
+    }catch(e){if(e.code!=='ENOENT'||required.includes(name))throw e;}
+   }
+  }
   const bridge=new EvercraftContextReceiptBridge({contextStateDir:dirs[0],passportStateDir:dirs[1],
    authorizationClock:()=>new Date()});
   const handoffs=observation.successor_artifact_review?.rows?.filter(r=>r.memory_handoff_receipt)||[];
