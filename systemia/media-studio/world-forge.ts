@@ -444,7 +444,7 @@ export function validateWorldForgeProject(project:WorldForgeProject):WorldForgeV
       errors.push(`node_transform_missing:${node.id}`);
     }else{
       for(const [group,keys] of [['position',['x','y','z']],['rotationDeg',['x','y','z']],['scale',['x','y','z']]] as const){
-        const values=transform[group] as Record<string,unknown>|undefined;
+        const values=transform[group] as unknown as Record<string,unknown>|undefined;
         for(const axis of keys){
           if(!values||typeof values[axis]!=='number'||!Number.isFinite(values[axis])) errors.push(`node_transform_nonfinite:${node.id}:${group}:${axis}`);
         }
