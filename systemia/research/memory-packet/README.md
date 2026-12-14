@@ -135,4 +135,46 @@ The experimental selection objective is stored bytes once plus all logical fetch
 
     node systemia/research/memory-packet/bounded-private-runner.mjs --private-input /secure/cohort.json --workload --receipt /secure/new-workload-receipt.json
 
-Actual owned-host workload result pending. Existing private rclone transfer and exact pinned checkout remain the execution path.
+Actual owned-host workload result completed; see the receipt analysis below. Existing private rclone transfer and exact pinned checkout remain the execution path.
+
+
+## Physical finite-cache workload replay: Cohort A (2026-12-14)
+
+Owner-provided aggregate receipt completed 2026-12-14T21:39:00.799Z; exact source pin `a5056ee4d2301519b8bc6300e24b395fac084c78`, private transfer hash check and checkout verification passed. Isolated service exit 0. Six layouts x three profiles x three cache sizes x two splits x 24 queries = 2,592 layout-query executions (not independent statistical replicates). All exact roundtrips and equal authentication reported. Original 100-record Cohort A remains previously examined; traces are synthetic. Eight of eight exact-head GitHub workflows completed successfully, including dedicated research CI run 49398630848.
+
+| Profile | Cache KiB | Training choice | Evaluation oracle | Selected cost bytes | Oracle cost bytes | Savings vs monolithic |
+|---|---:|---|---|---:|---:|---:|
+| Sparse | 0 | group_2 | group_2 | 728465 | 728465 | 67.44% |
+| Sparse | 16 | group_2 | group_2 | 656991 | 656991 | 70.63% |
+| Sparse | 64 | group_2 | group_2 | 472592 | 472592 | 78.88% |
+| Local | 0 | group_5 | group_5 | 811401 | 811401 | 63.73% |
+| Local | 16 | group_20 | group_5 | 870634 | 799700 | 61.09% |
+| Local | 64 | group_20 | group_10 | 550748 | 425906 | 75.38% |
+| Mixed | 0 | group_20 | group_20 | 1376474 | 1376474 | 38.48% |
+| Mixed | 16 | group_20 | group_20 | 1239555 | 1239555 | 44.60% |
+| Mixed | 64 | group_20 | group_20 | 917723 | 917723 | 58.98% |
+
+Selection matches oracle 7/9 and beats monolithic in 9/9. Equal-case aggregate selected cost 7,624,583 vs monolithic 20,135,925 (62.13% reduction) and oracle 7,428,807 (2.64% excess). Fixed-layout control selected by lowest aggregate training cost is group_10 (8,567,100 train; 8,427,584 evaluation), so adaptive per-case selection reduces evaluation objective by 9.53% versus that control. The case aggregation charges storage once per case, not once for a shared physical archive; it is not a measured system-wide saving. Local misses: 70,934 bytes / 8.87% oracle excess at 16 KiB; 124,842 bytes / 29.31% at 64 KiB. Preserve these negative findings. The selector assumes profile and cache capacity are known, not inferred from arbitrary production traffic.
+
+Resource observation: one CPU quota 100000/100000 usec; CPU usage 15,424,274 usec; 151/154 periods throttled; memory peak 68,866,048 bytes (65.68 MiB) under 512 MiB cap; zero swap, memory/OOM/PID limit events; network namespace isolated. Source unchanged; no production mutation, source archive write, private payloads or keys in receipt, or external cash spend reported. Transfer happened before isolation. Logical compressed fetch bytes exclude actual disk/network latency and decoded memory.
+
+### Exploratory objective sensitivity (post-run receipt analysis; not independent validation)
+
+Recomputed each layout's training and evaluation score as w * stored_bytes + logical_fetch_bytes using the existing per-layout aggregates. No replay or new physical experiment. The original prespecified w=1 remains the primary result; do not choose w from these evaluation outcomes. Equal weighting of nine cases is illustrative.
+
+| Storage weight w | Oracle matches | Aggregate savings vs monolithic | Aggregate excess vs oracle |
+|---:|---:|---:|---:|
+| 0 | 8/9 | 68.81% | 2.38% |
+| 0.25 | 8/9 | 67.04% | 2.16% |
+| 0.5 | 8/9 | 65.31% | 1.97% |
+| 1 | 7/9 | 62.13% | 2.64% |
+| 2 | 5/9 | 57.33% | 2.03% |
+| 4 | 6/9 | 50.39% | 2.76% |
+| 8 | 6/9 | 40.81% | 1.24% |
+| 16 | 8/9 | 29.01% | 0.12% |
+
+The winner depends on relative storage/fetch prices; these illustrative weights do not establish economic savings. At w=0 the storage term is ignored by design.
+
+### Next experiment protocol (proposed, not executed)
+
+Before changing the selector, freeze its current rules and preregister multiple independent trace seeds, longer training windows (24/96/384 where bounded resources permit), a distinct historical cohort selected without observing its size/compressibility outcomes, and a train-only fixed-layout baseline. Compare candidate selectors on identical paired traces, fresh caches and held-out evaluation windows; report per-case normalized regret, median and worst case, baseline savings, selection stability and all failures. Include local shift and sparse/local/bulk distribution shifts. Treat seeds on one corpus as within-corpus replication, not independent historical cohorts. Proposed gates: exact authenticated reconstruction, cache peaks <= configured limits, no resource/side-effect violations, and no more than 10% aggregate normalized regret versus oracle on each held-out cohort; report worst-case regret separately even if aggregate gate passes. Profile recognition, physical adapter timing and calibrated storage/fetch/CPU costs remain separate open experiments. No migration or production activation authorized.
