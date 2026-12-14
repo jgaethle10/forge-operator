@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { Buffer } from 'node:buffer';
 import {
   importGltfGeometry,
-  verifyGltfGeometryImportReceipt
+  verifyGltfGeometryImportReceipt,
+  type GltfGeometryImportOptions
 } from './gltf-geometry.js';
 
-function options(overrides:Record<string,unknown>={}){
+function options(overrides:Partial<GltfGeometryImportOptions>={}):GltfGeometryImportOptions{
   return {
     sourceRef:'fixture:owned-triangle.glb',
     rightsState:'unknown' as const,
