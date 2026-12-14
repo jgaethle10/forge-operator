@@ -54,6 +54,7 @@ function parseJsonOutput(stdout,expectedLabel){
     if(codec&&(value.codec!==codec||value.gzip_exact_roundtrip!==true||value.ephemeral_test_key!==true||!Number.isSafeInteger(value.raw_bytes)||value.raw_bytes<1||!Number.isSafeInteger(value.gzip_bytes)||value.gzip_bytes<1))fail('codec_output_invalid');
     if(expectedLabel==='private-selective'&&(value.ephemeral_test_key!==true||!Array.isArray(value.queries)||!value.queries.length||value.queries.at(-1).requested!==value.records||value.queries.some(q=>q.indexed_full?.records!==q.requested||q.indexed_chunks?.records!==q.requested)))fail('selective_output_invalid');
     if(expectedLabel==='private-grouped'&&(value.ephemeral_test_key!==true||!Array.isArray(value.queries)||!value.queries.length||!value.queries.some(q=>q.requested===value.records)||value.queries.some(q=>!q.layouts||Object.values(q.layouts).some(l=>!Number.isSafeInteger(l.cold_bytes)||l.cold_bytes<1||l.warm_repeat_bytes!==0||l.distinct_verified<q.requested))))fail('grouped_output_invalid');
+    if(expectedLabel==='private-workload'&&(value.ephemeral_test_key!==true||!Array.isArray(value.cases)||value.cases.length!==9||value.queries_per_split!==24||value.cases.some(c=>!Array.isArray(c.layouts)||c.layouts.length!==6||!Number.isSafeInteger(c.regret_bytes)||c.regret_bytes<0||c.layouts.some(l=>['train','test'].some(p=>l[p]?.queries!==24||!Number.isSafeInteger(l[p]?.logical_bytes)||l[p].logical_bytes<0||l[p].cache_peak_bytes>c.cache_capacity_bytes)))))fail('workload_output_invalid');
     return value;
   }catch{fail('benchmark_output_invalid');}
 }
@@ -284,8 +285,9 @@ function parseArgs(argv){
   if(argv.includes('--codec')&&!CODECS.includes(codec))fail('unknown_codec');
   const selective=argv.includes('--selective');
   const grouped=argv.includes('--grouped');
-  if(Number(selective)+Number(grouped)+Number(Boolean(codec))>1)fail('conflicting_modes');
-  return {input:get('--private-input'),receipt:get('--receipt'),preflight:argv.includes('--preflight'),codec,selective,grouped};
+  const workload=argv.includes('--workload');
+  if(Number(selective)+Number(grouped)+Number(workload)+Number(Boolean(codec))>1)fail('conflicting_modes');
+  return {input:get('--private-input'),receipt:get('--receipt'),preflight:argv.includes('--preflight'),codec,selective,grouped,workload};
 }
 
 function main(){
@@ -297,12 +299,12 @@ function main(){
     }
     const args=parseArgs(process.argv.slice(2));
     if(args.preflight){
-      if(args.input||args.codec||args.selective||args.grouped)fail('preflight_must_not_accept_private_input');
+      if(args.input||args.codec||args.selective||args.grouped||args.workload)fail('preflight_must_not_accept_private_input');
       process.exitCode=runSyntheticPreflight(args);
       return;
     }
     if(!args.input||!args.receipt)fail('usage');
-    process.exitCode=runOuter({...args,label:args.grouped?'private-grouped':args.selective?'private-selective':args.codec?'private-'+args.codec:'private-cohort'});
+    process.exitCode=runOuter({...args,label:args.workload?'private-workload':args.grouped?'private-grouped':args.selective?'private-selective':args.codec?'private-'+args.codec:'private-cohort'});
   }catch{
     process.stderr.write('Bounded private benchmark rejected its input, admission, or resource environment. No private payload was emitted.\n');
     process.exitCode=1;
