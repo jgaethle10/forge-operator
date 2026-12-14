@@ -58,23 +58,25 @@ export class EvercraftCirclesKernel {
  }
  #vacant(circleId,profession){
   const key=categoryKey(profession);
-  ensure(!this.#members(circleId).some(m=>m.status==='active'&&m.profession_key===key),'category_seat_taken');
+  if(this.#circle(circleId).profession_policy!=='open')
+   ensure(!this.#members(circleId).some(m=>m.status==='active'&&m.profession_key===key),'category_seat_taken');
   return key;
  }
- createCircle(actor,{name,region,kind='home',profession='Circle organizer'}={}){
+ createCircle(actor,{name,region,kind='home',profession='Circle organizer',professionPolicy='exclusive'}={}){
   const principal=this.#actor(actor,'circles.create','new_circle');
   const label=requireText(name,'name',120);
   const area=requireText(region,'region',120);
   ensure(CATEGORIES.has(kind),'circle_kind_invalid');
+  ensure(['exclusive','open'].includes(professionPolicy),'profession_policy_invalid');
   const id='circle_'+this.#newId();
-  const circle={id,name:label,region:area,kind,created_at:this.#now(),state:'private'};
+  const circle={id,name:label,region:area,kind,profession_policy:professionPolicy,created_at:this.#now(),state:'private'};
   const professionLabel=requireText(profession,'profession',80);
   const member={circle_id:id,principal_ref:principal,status:'active',role:'admin',
     profession:professionLabel,profession_key:categoryKey(professionLabel),
     visible_to_members:false,joined_at:this.#now()};
   this.#circles.set(id,circle);
   this.#memberships.set(id+'|'+principal,member);
-  return {circle_id:id,state:'private',organizer_membership_created:true};
+  return {circle_id:id,state:'private',organizer_membership_created:true,profession_policy:professionPolicy};
  }
  applyForSeat(actor,{circleId,profession,reason=''}={}){
   const principal=this.#actor(actor,'circles.apply',String(circleId||''));
