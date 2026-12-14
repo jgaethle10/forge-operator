@@ -140,7 +140,7 @@ function population(read,leaf){
 export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fileRead,show=manager,stat=kernelStat,nsStat=namespaceStat}={}){
  let failedCheck='input_validation';
  try{
-  requireTrue(process.platform==='linux'&&allocationIdPattern.test(computeLeaseId||'')&&
+  requireTrue(process.platform==='linux'&&process.arch==='x64'&&allocationIdPattern.test(computeLeaseId||'')&&
    typeof sourceRoot==='string'&&sourceRoot.startsWith('/')&&!/[\s,:]/.test(sourceRoot)&&path.resolve(sourceRoot)===sourceRoot);
   const unit=allocationUnit(computeLeaseId);
   const readActive=()=>{
