@@ -217,11 +217,12 @@ The first scene-import slice preserves:
 - shared mesh geometry assets referenced by independent mesh instances;
 - triangle geometry and the original World Engine geometry digest;
 - PBR base color, metallic, roughness, emissive, alpha mode/cutoff and double-sided state;
+- embedded PNG texture decoding from data URIs or bufferViews, with bounded RGBA8 output, sampler metadata and sRGB/linear slot semantics;
 - caller-declared rights/license state and source provenance.
 
 The browser import control accepts files up to 4 MB. The local Media Studio CLI uses the same bounded importer for larger local sources within the importer's hard ceilings.
 
-V1 intentionally reports images/textures as not decoded, preserves material texture indices as references, and does not import cameras, skins, skeletal animation, morph targets or unsupported extensions. External buffer URIs, sparse accessors, compressed geometry and non-triangle primitives fail closed. No remote fetches occur. Rights declarations are preserved as declarations, not independently verified legal conclusions.
+V1 decodes embedded, non-interlaced 8-bit PNG images (grayscale, grayscale-alpha, RGB or RGBA) only. Each image is capped at 4096×4096 and 1 Mi-pixel; aggregate decoded RGBA is capped at 16 MiB. External image URIs are never fetched, and JPEG/WebP, interlaced or unsupported PNG variants remain explicit unsupported features. The importer does not import cameras, skins, skeletal animation, morph targets or unsupported extensions. External buffer URIs, sparse accessors, compressed geometry and non-triangle primitives fail closed. No remote fetches occur. Rights declarations are preserved as declarations, not independently verified legal conclusions.
 
 Import from the browser with **Import glTF / GLB**, or use a local payload:
 
@@ -240,7 +241,7 @@ Import from the browser with **Import glTF / GLB**, or use a local payload:
 npm run media:studio -- world-forge-import-gltf ./tmp/gltf-import.json ./tmp/imported.world-forge.json ./tmp/import.receipt.json
 ```
 
-Every import produces a project validation result and a digest-bound receipt. Imported geometry remains asset-backed and shared across instances; the World Forge outliner preserves the scene hierarchy. The current browser intake defaults rights to unknown so an upload is never treated as permission.
+Every import produces a project validation result and a digest-bound receipt. Imported geometry and decoded textures remain digest-addressed assets shared across instances; the World Forge outliner preserves the scene hierarchy and the material inspector exposes PBR factors and decoded texture bindings. The current browser intake defaults rights to unknown so an upload is never treated as permission. Native preview is still a geometry/material inspection preview, not the final WebGPU pixel-proof gate.
 
 ## Non-negotiables
 
