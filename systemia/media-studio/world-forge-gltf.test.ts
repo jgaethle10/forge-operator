@@ -281,8 +281,8 @@ test('decomposes glTF affine node matrices into quaternion transforms',()=>{
   assert.ok(Math.abs(node.transform.rotationQuaternion.w-Math.SQRT1_2)<1e-6);
 });
 
-test('native World Forge previews render imported shared geometry assets',()=>{
-  const result=importGltfToWorldForge(buildFixture(),options());
+test('native World Forge previews render imported shared geometry and PNG texture assets',()=>{
+  const result=importGltfToWorldForge(buildFixture(true),options());
   const camera=result.project.nodes.find(node=>node.id==='camera-main');
   assert.ok(camera);
   camera.transform.position={x:0,y:-6,z:10};
