@@ -304,3 +304,16 @@ test('observation recovery never substitutes a candidate for an already bound he
   assert.equal(await readFile(bindingPath,'utf8'),original);assert.equal(calls(),0);
  });
 });
+
+import {selectObservationRecoveryBatch} from './goal-continuation-inventory.mjs';
+test('bounded observation recovery rotates through all eligible mission keys without starvation',()=>{
+ const candidates=Array.from({length:19},(_,i)=>({mission_key:'m'+String(i).padStart(2,'0')})).reverse();
+ const seen=[];
+ for(let tick=30;tick<33;tick++){
+  const b=selectObservationRecoveryBatch(candidates,tick);
+  assert.equal(b.eligible_count,19);assert.equal(b.pages,3);assert.ok(b.candidates.length<=8);
+  seen.push(...b.candidates.map(x=>x.mission_key));
+ }
+ assert.equal(new Set(seen).size,19);
+ assert.throws(()=>selectObservationRecoveryBatch([candidates[0],candidates[0]],30),/invalid/);
+});
