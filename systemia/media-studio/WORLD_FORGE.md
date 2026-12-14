@@ -266,6 +266,21 @@ Fail-closed boundaries:
 
 The native Chromium proof compiles a synthetic owned glTF/GLB scene, submits the exact World Engine WGSL with its imported geometry and texture, and maps the render target back to CPU memory. It verifies non-clear raster coverage and a texture-dominant sampled pixel. This proves the supported import-to-plan-to-WebGPU path for that bounded fixture; it does not certify every glTF feature, physical GPU hardware, the complete editor viewport, or production rendering. The receipt records adapter classification and keeps hardware claims false when the adapter is software-backed.
 
+Compile a supported project into a reusable WebGPU bundle with the Media Studio CLI:
+
+```json
+{
+  "projectPath": "./tmp/imported.world-forge.json",
+  "viewport": { "width": 1280, "height": 720 }
+}
+```
+
+```bash
+npm run media:studio -- world-forge-webgpu-plan ./tmp/webgpu-plan.json ./tmp/webgpu-bundle.json ./tmp/webgpu-receipt.json
+```
+
+The bundle contains the canonical render plan, referenced geometry and texture payloads, and a digest-bound compile receipt. It is an executable renderer input contract, not permission to publish or mark a production render complete.
+
 ## Non-negotiables
 
 - No Base44 runtime dependency.
