@@ -376,16 +376,31 @@ function uniqueIds<T extends {id:string}>(items:T[],prefix:string,errors:string[
   return seen;
 }
 
-function hasHierarchyCycle(project:WorldForgeProject,nodeId:string){
-  const nodes=new Map(project.nodes.map(node=>[node.id,node]));
-  const seen=new Set<string>();
-  let cursor=nodes.get(nodeId);
-  while(cursor?.parentId){
-    if(seen.has(cursor.parentId)||cursor.parentId===nodeId) return true;
-    seen.add(cursor.parentId);
-    cursor=nodes.get(cursor.parentId);
+function hierarchyCycleNodeIds(nodes:WorldForgeNode[]){
+  const byId=new Map(nodes.map(node=>[node.id,node]));
+  const state=new Map<string,number>();
+  const cycles=new Set<string>();
+  for(const start of nodes){
+    if(state.get(start.id)===2) continue;
+    const path:string[]=[];
+    let cursor:WorldForgeNode|undefined=byId.get(start.id);
+    while(cursor){
+      const currentState=state.get(cursor.id)??0;
+      if(currentState===1){
+        const cycleStart=path.indexOf(cursor.id);
+        if(cycleStart>=0){
+          for(const id of path.slice(cycleStart)) cycles.add(id);
+        }
+        break;
+      }
+      if(currentState===2) break;
+      state.set(cursor.id,1);
+      path.push(cursor.id);
+      cursor=cursor.parentId?byId.get(cursor.parentId):undefined;
+    }
+    for(const id of path) state.set(id,2);
   }
-  return false;
+  return cycles;
 }
 
 function graphValidation(graph:WorldForgeProceduralGraph){
@@ -415,6 +430,7 @@ export function validateWorldForgeProject(project:WorldForgeProject):WorldForgeV
   uniqueIds(project.animations,'animation',errors);
   uniqueIds(project.simulations,'simulation',errors);
   uniqueIds(project.renderIntents,'render_intent',errors);
+  const hierarchyCycles=hierarchyCycleNodeIds(project.nodes);
 
   for(const asset of project.assets){
     if(!asset.uri?.trim()) errors.push(`asset_uri_missing:${asset.id}`);
@@ -458,7 +474,7 @@ export function validateWorldForgeProject(project:WorldForgeProject):WorldForgeV
         }
       }
     }
-    if(hasHierarchyCycle(project,node.id)) errors.push(`node_hierarchy_cycle:${node.id}`);
+    if(hierarchyCycles.has(node.id)) errors.push(`node_hierarchy_cycle:${node.id}`);
 
     if(node.geometry?.kind==='asset'&&!assetIds.has(node.geometry.assetId)){
       errors.push(`node_geometry_asset_missing:${node.id}:${node.geometry.assetId}`);
