@@ -5,6 +5,7 @@ import {constants} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import path from 'node:path';
 import {EvercraftContextReceiptBridge} from '../context-fabric/receipt-bridge.mjs';
+import {admitMission,assertControlPlane} from '../control-plane/control-plane.mjs';
 import {selectCapabilityAdapter} from './capability-runtime.mjs';
 import {refreshGoal,FORCED_HUMAN_GATE_WORK_TYPES,FORCED_HUMAN_GATE_IMPACTS} from './goal-runtime.mjs';
 const id=x=>typeof x==='string'&&x.length>0&&x.length<=240;
@@ -382,6 +383,63 @@ async function consumeArtifactMemory({authorityRoot,repo,shared,config,observati
  }catch{return result;}
 }
 
+// Translate the current verified memory handoff into an existing control-plane
+// plan for a bounded, owner-pinned next objective. This is a preview, not a
+// second mission store, admission publication, registry permit or worker.
+async function prepareMemorySuccessor({authorityRoot,repo,config,observation,memory,now,tick}){
+ const result={status:'not_configured',candidates:[],successor_admitted:false,
+  independent_qa_verified:false,execution_authorized:false};
+ if(config===undefined)return result;
+ result.status='held';
+ if(config?.enabled!==true||!id(config.manifest_relpath)||!hash(config.manifest_sha256)||
+    config.manifest_relpath.startsWith(DIRECTORY+'/'))return result;
+ try{
+  const manifest=await readPrivate(authorityRoot,config.manifest_relpath);
+  const m=manifest.value,allowed=new Set(['research','verify','analyze','qa','memory']);
+  if(manifest.sha256!==config.manifest_sha256||
+     m?.schema!=='evercraft.systemia.memory-successor-templates.v1'||!Array.isArray(m.records)||
+     m.records.length>2000||!unique(m.records.map(x=>x?.mission_key)))return result;
+  const valid=x=>x&&id(x.mission_key)&&id(x.review_key)&&id(x.objective)&&id(x.success_condition)&&
+   Object.keys(x).every(k=>['mission_key','review_key','objective','success_condition','tasks'].includes(k))&&
+   Array.isArray(x.tasks)&&x.tasks.length>=1&&x.tasks.length<=8&&
+   x.tasks.every(t=>t&&id(t.work_key)&&id(t.title)&&allowed.has(t.work_type)&&
+    Array.isArray(t.dependency_keys)&&t.dependency_keys.every(id)&&
+    Object.keys(t).every(k=>['work_key','title','work_type','dependency_keys'].includes(k)))&&
+   unique(x.tasks.map(t=>t.work_key));
+  if(!m.records.every(valid))return result;
+  const templates=new Map(m.records.map(x=>[x.mission_key,x]));
+  const eligible=memory.rows.filter(x=>x.status==='memory_record_readback_verified'&&templates.has(x.mission_key))
+   .sort((a,b)=>a.mission_key<b.mission_key?-1:a.mission_key>b.mission_key?1:0);
+  if(!eligible.length)return {...result,status:'no_current_memory_successor'};
+  // One bounded preview per tick. The stable goal key prevents duplicate lineage.
+  const ack=eligible[tick%eligible.length],template=templates.get(ack.mission_key);
+  const prior=observation.rows.find(x=>x.expected&&x.mission_key===ack.mission_key);
+  const artifact=observation.successor_artifact_review.rows.find(x=>x.mission_key===ack.mission_key)?.memory_handoff_receipt;
+  if(!artifact||!prior?.successor_review||ack.review_key!==template.review_key||
+     prior.successor_review.review_key!==ack.review_key||artifact.review_key!==ack.review_key||
+     artifact.receipt_hash!==ack.source_receipt_hash||!/^ctx_collider_[a-f0-9]{64}$/.test(ack.record_id)||
+     !/^sha256:[a-f0-9]{64}$/.test(ack.record_receipt_hash))return result;
+  const templateHash=digest(JSON.stringify(template));
+  const goalKey='successor-'+digest(JSON.stringify([ack.review_key,ack.record_id,templateHash]));
+  const request={mission_key:ack.mission_key,goal_key:goalKey,objective:template.objective,
+   success_condition:template.success_condition,context_refs:['context:'+ack.record_id,
+    ack.review_key,'sha256:'+templateHash],tasks:template.tasks};
+  const plan=admitMission({request,rootDir:repo,now});
+  assertControlPlane(plan);
+  if(!plan.receipt.admitted||plan.receipt.held_count!==0||
+     plan.dispatch.some(d=>d.hold!==null||d.human_gate_required||d.execution_gate_required||
+       d.relationship_preflight_required||d.metered||d.execution_authority_granted!==false)||
+     plan.goal.goal_key!==goalKey||plan.goal.mission_key!==ack.mission_key)return result;
+  if((await readPrivate(authorityRoot,config.manifest_relpath)).sha256!==manifest.sha256)return result;
+  return {...result,status:'memory_bound_plan_preview',eligible_count:eligible.length,
+   candidates:[{mission_key:ack.mission_key,review_key:ack.review_key,goal_key:goalKey,
+    memory_record_id:ack.record_id,memory_record_receipt_hash:ack.record_receipt_hash,
+    current_artifact_receipt_hash:ack.source_receipt_hash,template_sha256:templateHash,
+    manifest_sha256:manifest.sha256,plan_sha256:digest(JSON.stringify(plan)),plan,
+    publication_authorized:false,execution_authorized:false}]};
+ }catch{return result;}
+}
+
 const DIRECTORY='kaidance-rd-continuity';
 const EXPECTED=DIRECTORY+'/company-expected-missions.json';
 const BINDINGS=DIRECTORY+'/company-inventory-bindings.json';
@@ -535,7 +593,12 @@ export async function runPrivateCompanyInventory({
     observation:committed.value,now});
    const after=await readPrivate(authorityRoot,LATEST);
    if(after.sha256!==committed.sha256)throw Error('observation changed during memory consumption');
-   await atomicPrivateObservation(authorityRoot,{...privateReport,successor_memory_consumption:memory});
+   const successor=await prepareMemorySuccessor({authorityRoot,repo,config:b.successor_memory_templates,
+    observation:committed.value,memory,now,tick});
+   const finalBinding=await readPrivate(authorityRoot,BINDINGS);
+   if(finalBinding.sha256!==bindings.sha256)throw Error('owner binding changed');
+   await atomicPrivateObservation(authorityRoot,{...privateReport,successor_memory_consumption:memory,
+    memory_bound_successor:successor});
   }
   // Only coarse status leaves the private root. A prior report is stale
   // unless its tick matches the current successful observation.
