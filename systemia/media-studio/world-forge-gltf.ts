@@ -337,7 +337,7 @@ function decodePng(bytes:Uint8Array):{
 
 function embeddedImageBytes(
   image:JsonObject,
-  decoded:{buffers:Uint8Array[];declaredLengths:number[]},
+  decoded:{buffers:Uint8Array[];declaredLengths:number[];document:JsonObject},
   imageIndex:number
 ):{bytes:Buffer|null;mimeType:string|null;reason?:string}{
   if(typeof image.uri==='string'){
@@ -361,7 +361,7 @@ function embeddedImageBytes(
     return {bytes,mimeType};
   }
   if(image.bufferView!==undefined){
-    const views=list((decoded as any).document?.bufferViews??[],'buffer_views');
+    const views=list(decoded.document.bufferViews,'buffer_views');
     const viewIndex=Number(image.bufferView);
     const view=obj(views[viewIndex],`image_${imageIndex}_buffer_view`);
     const bufferIndex=Number(view.buffer);
@@ -586,6 +586,7 @@ export function importGltfToWorldForge(
   const samplerDefs=document.samplers===undefined?[]:list(document.samplers,'samplers');
   const textureUnsupportedFeatures=new Set<string>();
   const textureAssetCache=new Map<string,string>();
+  let totalDecodedTextureBytes=0;
   const usedTextureIndices=new Set<number>();
 
   const textureAssetFor=(textureIndex:number,colorSpace:'srgb'|'linear')=>{
@@ -611,7 +612,7 @@ export function importGltfToWorldForge(
       buffers:decoded.buffers,
       declaredLengths:decoded.declaredLengths,
       document
-    } as any,imageIndex);
+    },imageIndex);
     if(!embedded.bytes){
       textureUnsupportedFeatures.add(embedded.reason??`image_not_embedded:${imageIndex}`);
       return undefined;
@@ -624,6 +625,10 @@ export function importGltfToWorldForge(
       throw new Error(`world_forge_gltf_image_compressed_size_exceeds_limit:${imageIndex}`);
     }
     const png=decodePng(embedded.bytes);
+    if(totalDecodedTextureBytes+png.rgba.byteLength>16*1024*1024){
+      throw new Error('world_forge_gltf_total_decoded_texture_bytes_exceeds_limit');
+    }
+    totalDecodedTextureBytes+=png.rgba.byteLength;
     const sampler=samplerForTexture(texture,samplerDefs,textureIndex);
     const sourceImageDigest=crypto.createHash('sha256').update(embedded.bytes).digest('hex');
     const textureDigest=digest({
