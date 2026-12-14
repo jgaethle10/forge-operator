@@ -13,7 +13,7 @@ const TRUCK={id:'dump-truck',file:'material-loop-assets/dump-truck.glb',bytes:27
 const sha=b=>createHash('sha256').update(b).digest('hex');
 function args(argv){
  const out={};for(let i=0;i<argv.length;i++){const k=argv[i];if(k==='--assets'||k==='--terrain-assets'||k==='--out'||k==='--seed'){if(!argv[i+1])throw Error('missing value for '+k);out[k==='--terrain-assets'?'terrainAssets':k.slice(2)]=argv[++i];}else throw Error('unknown argument '+k);}
- if(!out.assets||!out.out)throw Error('usage: --assets <machinery-preview-dir> --terrain-assets <verified-material-dir> --out <new-private-output-dir> [--seed integer]');
+ if(!out.assets||!out.out)throw Error('usage: --assets <machinery-preview-dir> [--terrain-assets <verified-material-dir>] --out <new-private-output-dir> [--seed integer]');
  out.seed=out.seed===undefined?20261213:Number(out.seed);if(!Number.isInteger(out.seed))throw Error('seed must be integer');return out;
 }
 async function verifyAsset(root,spec){
