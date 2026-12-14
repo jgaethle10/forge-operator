@@ -655,3 +655,21 @@
 .wf-hidden-input{
   display:none;
 }
+
+
+.wf-material-inspector{
+  display:grid;
+  gap:6px;
+  font-size:12px;
+  color:var(--wf-muted,#9aa8b7);
+}
+.wf-material-inspector strong{
+  color:var(--wf-text,#edf2f7);
+  font-size:13px;
+}
+.wf-material-inspector span{
+  overflow-wrap:anywhere;
+}
+.wf-material-inspector small{
+  color:var(--wf-accent,#7cc8ff);
+}
