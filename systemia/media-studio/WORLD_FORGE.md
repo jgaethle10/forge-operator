@@ -156,7 +156,7 @@ The renderer ladder should be:
 2. **Native production renderer** for deterministic high-quality output and distributed workers.
 3. **Compatibility bridge** for standard interchange formats and mature offline tools where that accelerates production without making them the product boundary.
 
-The V1 render plan intentionally remains non-executable until a backend is selected and verified. Declaring a renderer is not the same as proving one.
+World Forge now has a canonical bridge into Evercraft World Engine: supported project scenes compile into a verified visual-frame contract and digest-bound WebGPU render plan. Native Chromium CI submits an imported GLB fixture through the owned WGSL and checks mapped pixel coverage plus base-color texture sampling. This is bounded renderer conformance, not a full interactive editor viewport or production-render capability. The current CI adapter is classified as software execution; hardware execution is never inferred from WebGPU availability.
 
 ## Next build slices
 
@@ -241,7 +241,30 @@ Import from the browser with **Import glTF / GLB**, or use a local payload:
 npm run media:studio -- world-forge-import-gltf ./tmp/gltf-import.json ./tmp/imported.world-forge.json ./tmp/import.receipt.json
 ```
 
-Every import produces a project validation result and a digest-bound receipt. Imported geometry and decoded textures remain digest-addressed assets shared across instances; the World Forge outliner preserves the scene hierarchy and the material inspector exposes PBR factors and decoded texture bindings. The current browser intake defaults rights to unknown so an upload is never treated as permission. Native preview is still a geometry/material inspection preview, not the final WebGPU pixel-proof gate.
+Every import produces a project validation result and a digest-bound receipt. Imported geometry and decoded textures remain digest-addressed assets shared across instances; the World Forge outliner preserves the scene hierarchy and the material inspector exposes PBR factors and decoded texture bindings. The current browser intake defaults rights to unknown so an upload is never treated as permission. Supported imported scenes can now compile into the World Engine WebGPU plan; the separate native Chromium conformance proof covers a bounded owned fixture and does not imply full viewport or production-render support.
+
+## World Engine WebGPU bridge
+
+`compileWorldForgeWebGpuRenderPlan` converts supported World Forge project scenes into the canonical World Engine visual-frame and WebGPU plan contracts. The conversion preserves hierarchy by resolving world transforms, retains shared geometry identity, maps PBR material state, decodes texture pixels into World Engine texture assets, and emits project/frame/plan digests with production and publication authority explicitly disabled.
+
+Supported conversion in this slice:
+
+- asset-backed triangle geometry with authored/generated normals, UVs and tangents;
+- PBR base-color, normal, metallic-roughness/occlusion (packed into the renderer's ORM channels) and emissive texture bindings;
+- base-color factors, metallic/roughness factors, alpha mode/cutoff and double-sided state;
+- the active World Forge camera and authored sun, point and spot lights;
+- hierarchical translation, rotation and scale, with non-affine or sheared world transforms rejected;
+- restricted source assets blocked from rendering; unknown rights remain visible as warnings rather than becoming permission.
+
+Fail-closed boundaries:
+
+- mipmap filtering is rejected until the canonical WebGPU sampler contract supports it;
+- different sampler states within one material are rejected because the current shader binding uses one material sampler;
+- area lights, opacity-only texture bindings, multiple material slots on one mesh node, and non-asset geometry are not silently approximated;
+- project animations and simulation domains are reported as not evaluated by this static render-plan compiler;
+- the importer still does not import glTF cameras, skins, skeletal animation, morph targets or unsupported extensions.
+
+The native Chromium proof compiles a synthetic owned glTF/GLB scene, submits the exact World Engine WGSL with its imported geometry and texture, and maps the render target back to CPU memory. It verifies non-clear raster coverage and a texture-dominant sampled pixel. This proves the supported import-to-plan-to-WebGPU path for that bounded fixture; it does not certify every glTF feature, physical GPU hardware, the complete editor viewport, or production rendering. The receipt records adapter classification and keeps hardware claims false when the adapter is software-backed.
 
 ## Non-negotiables
 
