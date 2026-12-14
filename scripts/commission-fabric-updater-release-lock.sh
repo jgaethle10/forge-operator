@@ -3,6 +3,7 @@
 # No new root-executed repository program, no source promotion, no public cutover.
 set -Eeuo pipefail
 umask 077
+trap 'echo "UPDATER_COMMISSIONING_FAILED_AT_LINE=$LINENO" >&2' ERR
 [[ $EUID != 0 ]] || { echo "HOLD: run as ordinary owner"; exit 2; }
 LOCK=/var/lib/evercraft-release-authority/local-organism.lock
 UNIT=evercraft-fabric-update.service
@@ -72,6 +73,9 @@ for ((i=0;i<120;i++)); do
     sleep 2
 done
 [[ "$state" == inactive || "$state" == failed ]] || { echo "HOLD: updater did not drain"; exit 2; }
+if systemctl list-jobs --no-legend --no-pager | awk -v unit="$UNIT" '$2 == unit {found=1} END {exit !found}'; then
+    echo "HOLD: updater job still queued"; exit 2
+fi
 exec 9<"$LOCK"
 flock -n -E 75 9 || { echo "HOLD: another release transaction"; exit 2; }
 before="$(git -C "$LIVE" rev-parse HEAD)"
