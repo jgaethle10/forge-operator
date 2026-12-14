@@ -32,14 +32,17 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   '--property=ReadOnlyPaths=/sys/fs/cgroup',
   '--property=ReadOnlyPaths='+sourceRoot,
   '--property=MemoryMax='+budget.max_memory_bytes,'--property=TasksMax='+budget.max_tasks,
-  '--property=CPUQuota='+(budget.cpu_quota_millicores/10)+'%','--','/usr/bin/sleep',String(budget.wall_seconds)];
+  '--property=CPUQuota='+(budget.cpu_quota_millicores/10)+'%','--','/bin/sh','-c','/usr/bin/sleep '+budget.wall_seconds+' & wait'];
  let started=false,stopAttempted=false;
  try{
   if(invoke('/usr/bin/systemd-run',args)!==true)return held('start_not_confirmed',{automatic_runtime_ceiling_requested:true});
   started=true;
+  // Let the fixed inert child enter the exact unit cgroup before observing it.
+  if(!command('/usr/bin/sleep',['0.1']))return held('descendant_settle_not_confirmed',{start_confirmed:true,automatic_runtime_ceiling_requested:true});
   const prior=observe({computeLeaseId:id,sourceRoot});
   const valid=o=>o?.status==='allocation_cgroup_observed'&&o.observation?.compute_lease_id===id&&
    o.observation.unit===unit&&o.observation.source_read_only_path===sourceRoot&&
+   Array.isArray(o.observation.processes)&&o.observation.processes.length===2&&
    o.observation.network_namespace!==undefined&&o.observation.network_isolation_verified===true&&
    o.observation.cgroup_hierarchy_read_only===true&&o.observation.descendant_escape_controls_verified===true&&
    o.observation.source_checkout_read_only===true&&o.observation.restrict_address_families==='none'&&
@@ -59,13 +62,14 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   stopAttempted=true;
   if(invoke('/usr/bin/systemctl',['--user','stop',unit])!==true)return held('stop_not_confirmed',{automatic_runtime_ceiling_requested:true});
   const cleanup=observeCleanup({prior});
-  if(cleanup?.status!=='allocation_cgroup_empty_observed'||cleanup.cgroup_subtree_empty!==true||
+  if(cleanup?.status!=='allocation_cgroup_empty_observed'||cleanup.cgroup_subtree_empty!==true||cleanup.processes_gone!==true||
+   cleanup.descendant_escape_excluded!==true||cleanup.observation?.descendant_escape_excluded!==true||
    cleanup.descendant_escape_controls_verified!==true||cleanup.observation?.descendant_escape_controls_verified!==true||
    cleanup.observation?.compute_lease_id!==id||cleanup.observation.allocation_observation_ref!==prior.observation_ref||
    !hash(cleanup.observation_ref))return held('cleanup_not_confirmed',{automatic_runtime_ceiling_requested:true});
   return {status:'inert_attempt_lifecycle_observed',allocation_observation_ref:prior.observation_ref,
    cleanup_observation_ref:cleanup.observation_ref,resource_limits_observed:true,cgroup_subtree_empty:true,
-   capacity_reserved:false,capacity_released:false,descendant_escape_excluded:false,descendant_escape_controls_verified:true,
+   capacity_reserved:false,capacity_released:false,descendant_escape_excluded:true,descendant_escape_controls_verified:true,
    network_namespace_separated:true,network_address_families_restricted:true,network_isolation_verified:true,
    cgroup_hierarchy_read_only_verified:true,source_checkout_read_only_verified:true,
    execution_authorized:false,scanner_executed:false};
