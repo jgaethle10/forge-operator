@@ -10,7 +10,7 @@ This is a private research renderer, not a replacement for World Engine or Earth
 - **Blender 5.3** is a replaceable offline cinematic renderer. Its adapter consumes the World Engine timeline and resolves model-level geometry references to the exact locally reviewed GLB assets.
 - **FFmpeg** is bundled with the Blender release for the optional short MP4 preview.
 
-The canonical world uses right-handed Y-up coordinates. The Blender adapter converts to Z-up with (x, y, z) -> (x, -z, y). The renderer does not become simulation or equipment-control authority.
+The canonical world uses right-handed Y-up coordinates. The Blender adapter converts to Z-up with (x, y, z) -> (x, -z, y). The renderer does not become simulation or equipment-control authority. Eevee selection is resolved against the installed Blender build's actual render-engine enum, supporting both BLENDER_EEVEE and BLENDER_EEVEE_NEXT where present.
 
 ## Why Blender 5.3
 
@@ -30,7 +30,7 @@ bash systemia/earthworks-autonomy/blender/install-blender.sh
 
 ## Build a private review
 
-The launcher fetches an exact repository pin into a temporary checkout, verifies the two locally staged machinery hashes and truck intake receipt, creates a World Engine manifest, then renders a private .blend and hero still.
+The launcher fetches an exact repository pin into a temporary checkout, verifies the two locally staged machinery hashes and truck intake receipt, and captures six optional Poly Haven CC0 PBR maps into a separate private terrain-materials directory. It never writes texture files into the existing machinery preview. If the public texture intake is unavailable, it continues with the deterministic procedural materials. It then creates a World Engine manifest and renders a private .blend and hero still.
 
 ```bash
 bash systemia/earthworks-autonomy/blender/build-worksite.sh
@@ -44,7 +44,7 @@ bash systemia/earthworks-autonomy/blender/build-worksite.sh --clip
 
 Outputs are written to a new directory under:
 
-`~/.local/share/evercraft/earthworks/worksite-blender-*/`
+`~/.local/share/evercraft/earthworks/worksite-blender-*/` and, when successfully captured, `~/.local/share/evercraft/earthworks/terrain-materials/`.
 
 The launcher never writes to the active release, modifies the existing machinery preview, restarts services, or deploys production.
 
