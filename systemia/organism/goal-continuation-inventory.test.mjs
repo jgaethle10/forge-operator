@@ -351,3 +351,62 @@ test('motion feedback flags changed same-revision digest and never infers progre
  assert.equal(out.reported_completion_increases,0);
  assert.equal(compareEstateMotion(before,after,9).status,'baseline_required');
 });
+
+import {buildEstateSuccessorReview} from './goal-continuation-inventory.mjs';
+test('owned closed-loop fixture executes two dependent admitted reads then produces stable successor review',async()=>{
+ await fixture(async({dir,opts})=>{
+  const now=new Date();
+  const plan=admitMission({request:{mission_key:'alpha',objective:'Closed-loop fixture',tasks:[
+   {work_key:'one',title:'Read evidence',work_type:'research'},
+   {work_key:'two',title:'Consume predecessor evidence',work_type:'research',dependency_keys:['one']}
+  ]},now});
+  const raw=JSON.stringify(plan);
+  await writeFile(join(dir,'admission.json'),raw);
+  await writeFile(join(dir,'goal.json'),JSON.stringify(plan.goal));
+  const row={mission_key:'alpha',admission_relpath:'admission.json',goal_relpath:'goal.json',admission_sha256:sha(raw)};
+  const seen=[];
+  const registry=createCapabilityRegistry([{capability_key:'probe',work_types:['research'],authority:'read-only',
+   execute:async({work,goal})=>{
+    if(work.work_key==='two')assert.ok(goal.evidence_refs.includes('fixture:one'));
+    seen.push(work.work_key);
+    return {result:'complete',receipt_ref:'fixture:'+work.work_key};
+   }}]);
+  const inputs={...opts,records:[row],registry,now};
+  const permit={mission_key:'alpha',goal_key:plan.goal.goal_key,admission_sha256:row.admission_sha256,
+   work:[{work_key:'one',capability_key:'probe'},{work_key:'two',capability_key:'probe'}]};
+  for(const expected of ['one','two']){
+   const current=new Date();
+   const review=await prepareScopedContinuationWork({...inputs,permits:[permit],now:current});
+   assert.deepEqual(review.bindings[0].work,[{work_key:expected,capability_key:'probe'}]);
+   const result=await runAdmittedGoalContinuation({authorityRoot:dir,bindings:review.bindings,registry,maxDispatches:1,now:current});
+   assert.equal(result.completed,1);
+  }
+  assert.deepEqual(seen,['one','two']);
+  const observed=await reconcileContinuationInventory({...inputs,now:new Date()});
+  const a=observed.rows.find(r=>r.mission_key==='alpha');
+  assert.equal(a.status,'completed_goal_successor_review_required');
+  assert.equal(a.successor_review.receipted_task_count,2);
+  assert.equal(a.successor_review.successor_admitted,false);
+  assert.equal(a.successor_review.independent_qa_verified,false);
+  const again=await reconcileContinuationInventory({...inputs,now:new Date()});
+  assert.equal(again.rows.find(r=>r.mission_key==='alpha').successor_review.review_key,a.successor_review.review_key);
+  const review=await prepareScopedContinuationWork({...inputs,permits:[permit],now:new Date()});
+  assert.equal(review.bindings.length,0);
+  assert.deepEqual(seen,['one','two']);
+ });
+});
+test('terminal labels without matching persisted attempts or evidence never create a successor review',async()=>{
+ await fixture(async({plan,row})=>{
+  const state=structuredClone(plan.goal);
+  for(const task of state.tasks){task.status='complete';task.last_result='complete';task.attempt=1;task.receipt_refs=['fixture:claim'];}
+  assert.equal(buildEstateSuccessorReview({state,admissionSha256:row.admission_sha256}),null);
+  for(const task of state.tasks)task.attempt_key=task.dedupe_key+':attempt:1';
+  const a=buildEstateSuccessorReview({state,admissionSha256:row.admission_sha256});
+  assert.equal(a.receipted_task_count,3);
+  assert.equal(a.execution_authorized,false);
+  state.revision++;
+  assert.equal(buildEstateSuccessorReview({state,admissionSha256:row.admission_sha256}).review_key,a.review_key);
+  state.tasks[0].receipt_refs=[];
+  assert.equal(buildEstateSuccessorReview({state,admissionSha256:row.admission_sha256}),null);
+ });
+});
