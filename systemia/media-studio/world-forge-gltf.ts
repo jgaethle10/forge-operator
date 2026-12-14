@@ -392,7 +392,7 @@ function samplerForTexture(texture:JsonObject,samplers:unknown[],textureIndex:nu
   if(samplerIndex===null) return {
     magFilter:'linear',
     minFilter:'linear',
-    mipmapFilter:'linear',
+    mipmapFilter:'none',
     wrapS:'repeat',
     wrapT:'repeat'
   };
@@ -400,7 +400,7 @@ function samplerForTexture(texture:JsonObject,samplers:unknown[],textureIndex:nu
     throw new Error(`world_forge_gltf_sampler_index_invalid:${textureIndex}`);
   }
   const sampler=obj(samplers[samplerIndex],`sampler_${samplerIndex}`);
-  const min=Number(sampler.minFilter??9987);
+  const min=Number(sampler.minFilter??9729);
   const wrap=(value:number)=>{
     if(value===33071) return 'clamp-to-edge';
     if(value===33648) return 'mirrored-repeat';
@@ -434,11 +434,17 @@ function materialFromGltf(
   const baseColor=pbr.baseColorFactor===undefined
     ? [1,1,1,1]
     : numberArray(pbr.baseColorFactor,4,`material_${index}_base_color`);
+  if(baseColor.some(component=>component<0||component>1)){
+    throw new Error(`world_forge_gltf_material_base_color_out_of_range:${index}`);
+  }
   const metallic=pbr.metallicFactor===undefined?1:Number(pbr.metallicFactor);
   const roughness=pbr.roughnessFactor===undefined?1:Number(pbr.roughnessFactor);
   const emissive=value.emissiveFactor===undefined
     ? undefined
     : numberArray(value.emissiveFactor,3,`material_${index}_emissive`);
+  if(emissive&&emissive.some(component=>component<0)){
+    throw new Error(`world_forge_gltf_material_emissive_out_of_range:${index}`);
+  }
   if(!Number.isFinite(metallic)||metallic<0||metallic>1||
     !Number.isFinite(roughness)||roughness<0||roughness>1){
     throw new Error(`world_forge_gltf_material_factor_invalid:${index}`);
