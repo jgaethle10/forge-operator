@@ -223,6 +223,7 @@ export async function startLocalOrganism({
     placementLabels,
     zeroCost: zeroSpendCapacity === true,
     residentFabricCredentialProvider,
+    residentSourceReleaseRef: releaseRef,
     browserRuntimeFactory:
       nativeBrowser.ready === true &&
       typeof nativeBrowser.browserRuntimeFactory === 'function'
