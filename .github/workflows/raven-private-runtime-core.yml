@@ -54,5 +54,7 @@ jobs:
             systemia/raven/provider-secret-boundary.test.mjs \
             systemia/raven/seal-inference-key.test.mjs \
             systemia/raven/run-tieton-recovery-review.test.mjs
+      - name: Check offline Ghostlink research contract fixtures
+        run: node --test systemia/raven/ghostlink-contract.research.test.mjs
       - name: Prove Raven resident runtime wiring
         run: node --test systemia/raven/resident-runner.test.mjs
