@@ -526,7 +526,11 @@ test('same heartbeat consumes committed handoff into existing memory once, reads
    let consumed=0;
    const registry=createCapabilityRegistry([{capability_key:'fixture-qa',work_types:['qa'],authority:'read-only',
     execute:async({goal})=>{
-     const ref=candidate.plan.goal.context_refs.find(x=>x.startsWith('context:'));
+     const checkpoint=JSON.parse(await readFile(join(dir,stage.goal_relpath),'utf8'));
+     assert.equal(checkpoint.goal_key,goal.goal_key);
+     assert.equal(checkpoint.mission_key,goal.mission_key);
+     assert.equal(checkpoint.tasks[0].status,'executing');
+     const ref=checkpoint.context_refs.find(x=>x.startsWith('context:'));
      assert.equal(ref,'context:'+record);
      const recalled=fabric.getRecord(ref.slice(8),{actor_ref:actor});
      assert.equal(recalled.source_receipt_hash,memory.rows[0].historical_source_receipt_hash);
