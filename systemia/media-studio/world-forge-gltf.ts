@@ -713,7 +713,7 @@ export function importGltfToWorldForge(
     return assetId;
   };
 
-  const bindTexture=(material:WorldForgeMaterial,info:unknown,slot:'base_color'|'normal'|'roughness'|'metallic'|'emissive'|'occlusion',colorSpace:'srgb'|'linear',materialIndex:number)=>{
+  const bindTexture=(material:WorldForgeMaterial,info:unknown,slot:'base_color'|'normal'|'roughness'|'metallic'|'emissive'|'occlusion',colorSpace:'srgb'|'linear',channel:'r'|'g'|'b'|'a'|'rgb'|'rgba',materialIndex:number)=>{
     if(info===undefined) return;
     const textureInfo=obj(info,`material_${materialIndex}_${slot}_texture`);
     if(textureInfo.extensions&&Object.keys(obj(textureInfo.extensions,`material_${materialIndex}_${slot}_extensions`)).length){
@@ -728,7 +728,7 @@ export function importGltfToWorldForge(
     const assetId=textureAssetFor(Number(textureInfo.index),colorSpace);
     if(assetId){
       const bindings=material.textureBindings??(material.textureBindings=[]);
-      bindings.push({slot,assetId});
+      bindings.push({slot,assetId,channel});
     }
   };
 
@@ -736,12 +736,12 @@ export function importGltfToWorldForge(
     const raw=obj(materialDefs[materialIndex],`material_${materialIndex}`);
     const pbr=raw.pbrMetallicRoughness===undefined?{}:obj(raw.pbrMetallicRoughness,`material_${materialIndex}_pbr`);
     const material=project.materials[materialIndex];
-    bindTexture(material,pbr.baseColorTexture,'base_color','srgb',materialIndex);
-    bindTexture(material,pbr.metallicRoughnessTexture,'metallic','linear',materialIndex);
-    bindTexture(material,pbr.metallicRoughnessTexture,'roughness','linear',materialIndex);
-    bindTexture(material,raw.normalTexture,'normal','linear',materialIndex);
-    bindTexture(material,raw.occlusionTexture,'occlusion','linear',materialIndex);
-    bindTexture(material,raw.emissiveTexture,'emissive','srgb',materialIndex);
+    bindTexture(material,pbr.baseColorTexture,'base_color','srgb','rgba',materialIndex);
+    bindTexture(material,pbr.metallicRoughnessTexture,'metallic','linear','b',materialIndex);
+    bindTexture(material,pbr.metallicRoughnessTexture,'roughness','linear','g',materialIndex);
+    bindTexture(material,raw.normalTexture,'normal','linear','rgb',materialIndex);
+    bindTexture(material,raw.occlusionTexture,'occlusion','linear','r',materialIndex);
+    bindTexture(material,raw.emissiveTexture,'emissive','srgb','rgb',materialIndex);
   }
 
 
