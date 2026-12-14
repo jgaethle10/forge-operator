@@ -87,7 +87,8 @@ test('cleanup requires stable stopped invocation and empty or collected exact cg
   const result=observeCensusAllocationCleanup({...f,prior});
   assert.equal(result.status,'allocation_cgroup_empty_observed');
   assert.equal(result.observation.leaf_state,removed?'absent':'empty');
-  assert.equal(result.capacity_released,false);assert.equal(result.descendant_escape_excluded,true);
+  assert.equal(result.capacity_released,false);assert.equal(result.descendant_escape_excluded,false);
+   assert.equal(result.descendant_escape_controls_verified,true);
  }
 });
 test('cleanup refuses remaining descendants, replacement inode, reboot and invocation mismatch',()=>{
