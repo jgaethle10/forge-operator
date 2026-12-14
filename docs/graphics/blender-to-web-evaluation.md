@@ -1,3 +1,39 @@
+# Direction correction: Evercraft already has its own Blender-class editor
+
+**Primary proprietary path: Fallen World Forge / Evercraft Spatial.** This external Blender study is an interoperability and benchmark investigation only. It must not restart the graphics architecture or displace our existing editor.
+
+The October 25, 2026 Evercraft portfolio explicitly lists **Evercraft Spatial / Blender-class Editor** as a versioned editable 3D world graph with agent collaboration and rights lineage. Its concrete implementation lineage is **Fallen World Forge**:
+
+- PR #746 (Oct 1): native 3D scene kernel.
+- PR #822 (Oct 2): native 3D kernel and live WebGL editor; superseded.
+- PR #893 (Oct 5): editable mesh and owned native renderer; superseded.
+- PR #967 (Oct 7): World Forge v4, canonical Blender-class spatial build.
+
+PR #967 contains a substantial prototype across 23 files / 5,749 additions: a versioned scene schema, asset rights/evidence lineage, hierarchy, geometry/material/graph/animation/simulation data contracts, editable vertex/face mesh topology, extrusion/inset/vertex movement, topology validation, command planning, a WebGL2 editor, HTTP/CLI paths, digest-bound mutation receipts, undo, and cinematic-shot handoff.
+
+**Important maturity boundary:** PR #967 remains open and unmerged, last updated October 7, and currently reports not mergeable against main. The native wireframe and solid renderers are SVG previews only; they explicitly deny production-render and publication authority and reject unsupported geometry/simulation. The data model describes more than the working editor/renderer can execute. Sculpting, retopology, UV work, advanced material/lighting, production rendering, and real physics/simulation remain later build slices.
+
+The intended architecture is:
+- **World Forge / Evercraft Spatial:** canonical authoring, scene graph, mesh editing, rights/provenance, human/agent edit operations.
+- **World Engine:** reusable rendering/runtime layer.
+- **Fallen:** cinematic shots, continuity, shot review, timeline and delivery.
+
+The right next engineering action is to recover and reconcile World Forge v4 onto current main, re-run its focused tests and browser/editor proof, then expand the owned renderer in measured slices. Blender may remain an optional import/export, reference, or compatibility tool. Do not install it as a prerequisite or treat it as the product.
+
+## Updated NextGen host receipt (2026-12-13)
+
+The second/third read-only preflight identified:
+- Windows host physical RAM: 15.72 GiB total; 4.95 GiB free at probe time.
+- Host GPU: Intel Iris Xe integrated graphics, driver 32.0.101.5763.
+- Windows WMI reported adapter RAM: 2,147,479,552 bytes. This is an adapter-reported value, **not proof of 2 GiB dedicated VRAM** on an integrated GPU.
+- CPU: Intel Core i5-1335U, 12 logical threads.
+- WSL2 memory view: 7.6 GiB total / 6.4 GiB available.
+- WSLg and D3D12 bridge libraries present; Linux DRM node still reports `faux_driver`.
+
+This is enough to establish the host class and to plan conservative local previews. It does not justify a high-end scene budget or a paid GPU. The World Forge-native path should be evaluated first against this hardware.
+
+---
+
 # Blender-to-Web graphics upgrade: evidence and integration plan
 
 **Parent mission:** [Graphics Department #1450](https://github.com/jgaethle10/forge-operator/issues/1450)  
