@@ -21,8 +21,8 @@ async function verifyAsset(root,spec){
  if(bytes.length!==spec.bytes||sha(bytes)!==spec.sha256)throw Error('asset_integrity_hold:'+spec.id);
  return {id:spec.id,file:spec.file,bytes:bytes.length,sha256:spec.sha256,sourceRef:spec.sourceRef,declaredLicense:spec.declaredLicense,rightsState:'unknown',rightsApproved:false,productionImportAuthorized:false};
 }
-async function verifyTerrainMaps(root){
- const receiptPath=join(root,'terrain-materials/receipt.json');
+export async function verifyTerrainMaps(root){
+ const receiptPath=join(root,'receipt.json');
  let receipt;try{receipt=JSON.parse(await readFile(receiptPath,'utf8'));}catch(error){if(error.code==='ENOENT')return [];throw error;}
  if(receipt.schema!=='evercraft.earthworks.terrain-intake.v1'||!Array.isArray(receipt.files)||receipt.files.length!==6)throw Error('terrain_map_receipt_invalid');
  const required=['muddy_tracks-diff.jpg','muddy_tracks-nor_gl.jpg','muddy_tracks-rough.jpg','rock_ground-diff.jpg','rock_ground-nor_gl.jpg','rock_ground-rough.jpg'];
@@ -30,7 +30,7 @@ async function verifyTerrainMaps(root){
  const verified=[];
  for(const file of required){
   const record=byName.get(file);if(!record||record.declared_license!=='CC0-1.0'||!Number.isSafeInteger(record.bytes)||record.bytes<=0||!/^[a-f0-9]{64}$/.test(record.sha256))throw Error('terrain_map_record_invalid:'+file);
-  const bytes=await readFile(join(root,'terrain-materials',file));
+  const bytes=await readFile(join(root,file));
   if(bytes.length!==record.bytes||sha(bytes)!==record.sha256)throw Error('terrain_map_integrity_hold:'+file);
   verified.push({file,bytes:bytes.length,sha256:record.sha256,source:record.source,assetPage:record.asset_page,declaredLicense:record.declared_license,rightsApproved:false});
  }
