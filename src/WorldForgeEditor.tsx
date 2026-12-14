@@ -959,7 +959,7 @@ export default function WorldForgeEditor(){
                 <span>Roughness · {Number((material.roughness??1).toFixed(3))}</span>
                 <span>Alpha · {material.alphaMode??'OPAQUE'}</span>
                 <span>Double-sided · {material.doubleSided?'Yes':'No'}</span>
-                {textureRefs&&Object.keys(textureRefs).length>0&&<small>{(material.textureBindings??[]).length>0?`${material.textureBindings!.length} embedded PNG texture binding(s) decoded`:'Texture references preserved; external or unsupported images were not fetched'}</small>}
+                {textureRefs&&Object.keys(textureRefs).length>0&&<small>{(material.textureBindings??[]).length>0?`PNG bindings · ${material.textureBindings!.map(binding=>`${binding.slot}:${binding.channel??'rgba'}`).join(', ')}`:'Texture references preserved; external or unsupported images were not fetched'}</small>}
               </div>
             </fieldset>;
           })}
