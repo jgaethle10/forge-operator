@@ -37,7 +37,8 @@ function allocationFixture(){
  const s={Id:u,LoadState:'loaded',ActiveState:'active',MainPID:String(pid),ControlGroup:g,InvocationID:'b'.repeat(32),
   KillMode:'control-group',Delegate:'no',NoNewPrivileges:'yes',PrivateNetwork:'yes',
   ProtectSystem:'strict',ProtectHome:'read-only',RestrictAddressFamilies:'none',
-  ReadOnlyPaths:'/sys/fs/cgroup',SystemCallArchitectures:'native',SystemCallFilter:'~@network-io io_uring_setup'};
+  ReadOnlyPaths:'/sys/fs/cgroup',SystemCallArchitectures:'native',SystemCallFilter:'~@network-io @mount io_uring_setup',
+  RestrictNamespaces:'yes',PrivateMounts:'yes',StandardInput:'null',StandardOutput:'null',StandardError:'null'};
  const f=new Map([['/proc/sys/kernel/random/boot_id','12345678-1234-1234-1234-123456789abc'],
   ['/proc/'+pid+'/stat',pid+' (attempt) '+['S',...Array(18).fill('0'),'123456'].join(' ')],
   ['/proc/'+pid+'/cgroup','0::'+g],['/proc/'+pid+'/status',
@@ -62,8 +63,8 @@ test('attempt observation binds exact private lease, invocation, boot and kernel
  assert.equal(p.observation.compute_lease_id,f.computeLeaseId);assert.match(p.observation_ref,/^sha256:[a-f0-9]{64}$/);
  for(const [k,v] of [['KillMode','process'],['Delegate','yes'],['NoNewPrivileges','no'],['PrivateNetwork','no'],
   ['ProtectSystem','full'],['ProtectHome','yes'],['RestrictAddressFamilies','AF_UNIX AF_INET'],
-  ['RestrictAddressFamilies','AF_UNIX'],['SystemCallArchitectures','x86'],['SystemCallFilter','~@network-io'],
-  ['ReadOnlyPaths','/tmp/evercraft-source']]){
+  ['RestrictAddressFamilies','AF_UNIX'],['SystemCallArchitectures','x86'],['SystemCallFilter','~@network-io'],['SystemCallFilter','@network-io @mount io_uring_setup'],
+  ['ReadOnlyPaths','/tmp/evercraft-source'],['RestrictNamespaces','no'],['PrivateMounts','no'],['StandardOutput','journal']]){
   const g=allocationFixture();g.s[k]=v;assert.equal(observeCensusAllocationCgroup({...g,sourceRoot:'/tmp/evercraft-source'}).status,'held');
  }
 });
@@ -111,6 +112,10 @@ test('attempt observer requires separate network and mount namespaces plus read-
  assert.equal(good.observation.network_isolation_verified,true);
  assert.equal(good.observation.cgroup_hierarchy_read_only,true);
  assert.equal(good.observation.descendant_escape_controls_verified,true);
+ assert.equal(good.observation.restrict_namespaces,'yes');
+ assert.equal(good.observation.private_mounts,true);
+ assert.equal(good.observation.stdio_null,true);
+ assert.equal(good.observation.system_call_filter_verified,true);
  assert.equal(observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/elsewhere',read:p=>{
   if(p.endsWith('/mountinfo'))return '1 0 0:1 / / ro - ext4 root ro\n2 1 0:2 / /tmp rw - tmpfs tmpfs rw\n3 2 0:3 / /tmp/evercraft-source ro - tmpfs tmpfs ro\n';
   return f.read(p);
