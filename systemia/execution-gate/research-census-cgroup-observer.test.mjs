@@ -33,7 +33,7 @@ test('reject invocation or process identity change across observation',()=>{
 
 function allocationFixture(){
  const computeLeaseId='private_census_'+'a'.repeat(32),u='evercraft-census-attempt-'+'a'.repeat(32)+'.service';
- const g='/user.slice/user-1000.slice/user@1000.service/app.slice/'+u,l='/sys/fs/cgroup'+g,pid=987654;
+ const g='/user.slice/user-1000.slice/user@1000.service/app.slice/'+u,l='/sys/fs/cgroup'+g,pid=987654,child=987655;
  const s={Id:u,LoadState:'loaded',ActiveState:'active',MainPID:String(pid),ControlGroup:g,InvocationID:'b'.repeat(32),
   KillMode:'control-group',Delegate:'no',NoNewPrivileges:'yes',PrivateNetwork:'yes',
   ProtectSystem:'strict',ProtectHome:'read-only',RestrictAddressFamilies:'none',
@@ -41,7 +41,8 @@ function allocationFixture(){
   RestrictNamespaces:'yes',PrivateMounts:'yes',StandardInput:'null',StandardOutput:'null',StandardError:'null'};
  const f=new Map([['/proc/sys/kernel/random/boot_id','12345678-1234-1234-1234-123456789abc'],
   ['/proc/'+pid+'/stat',pid+' (attempt) '+['S',...Array(18).fill('0'),'123456'].join(' ')],
-  ['/proc/'+pid+'/cgroup','0::'+g],['/proc/'+pid+'/status',
+  ['/proc/'+child+'/stat',child+' (sleep) '+['S',...Array(18).fill('0'),'123457'].join(' ')],
+  ['/proc/'+pid+'/cgroup','0::'+g],['/proc/'+child+'/cgroup','0::'+g],[l+'/cgroup.procs',pid+'\n'+child+'\n'],['/proc/'+pid+'/status',
   'Name:\tattempt\nNoNewPrivs:\t1\nSeccomp:\t2\nCapEff:\t0000000000000000\nCapPrm:\t0000000000000000\nCapAmb:\t0000000000000000\n'],
   ['/proc/'+pid+'/net/dev','Inter-| Receive | Transmit\n face |bytes packets errs drop fifo frame compressed multicast|bytes packets errs drop fifo colls carrier compressed\n    lo: 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0\n'],
   ['/proc/'+pid+'/net/route','Iface\tDestination\tGateway\tFlags\tRefCnt\tUse\tMetric\tMask\tMTU\tWindow\tIRTT\n'],
@@ -54,7 +55,9 @@ function allocationFixture(){
   nsStat:p=>({dev:1n,ino:p==='/proc/self/ns/net'?1n:p==='/proc/self/ns/mnt'?2n:p.endsWith('/ns/net')?3n:4n}),
   stat:p=>{assert.equal(p,l);if(missing)throw Object.assign(Error('missing'),{code:'ENOENT'});
    return {dev:1n,ino:inode,isDirectory:()=>true,isSymbolicLink:()=>false};},
-  stopped:()=>{s.ActiveState='inactive';s.MainPID='0';s.InvocationID='';s.ControlGroup='';f.set(l+'/cgroup.events','populated 0');},
+  stopped:()=>{s.ActiveState='inactive';s.MainPID='0';s.InvocationID='';s.ControlGroup='';f.set(l+'/cgroup.events','populated 0');
+   f.set(l+'/cgroup.procs','');f.set('/proc/'+pid+'/stat',pid+' (attempt) '+['Z',...Array(18).fill('0'),'123456'].join(' '));
+   f.set('/proc/'+child+'/stat',child+' (sleep) '+['Z',...Array(18).fill('0'),'123457'].join(' '));},
   replaceLeaf:()=>{inode++;},removeLeaf:()=>{missing=true;}};
 }
 test('attempt observation binds exact private lease, invocation, boot and kernel leaf',()=>{
@@ -87,13 +90,16 @@ test('cleanup requires stable stopped invocation and empty or collected exact cg
   const result=observeCensusAllocationCleanup({...f,prior});
   assert.equal(result.status,'allocation_cgroup_empty_observed');
   assert.equal(result.observation.leaf_state,removed?'absent':'empty');
-  assert.equal(result.capacity_released,false);assert.equal(result.descendant_escape_excluded,false);
+  assert.equal(result.capacity_released,false);assert.equal(result.descendant_escape_excluded,true);
    assert.equal(result.descendant_escape_controls_verified,true);
+   assert.equal(result.processes_gone,true);
+   assert.equal(result.observation.observed_process_count,2);
  }
 });
 test('cleanup refuses remaining descendants, replacement inode, reboot and invocation mismatch',()=>{
  for(const change of [f=>f.f.set(f.leaf+'/cgroup.events','populated 1'),f=>f.replaceLeaf(),
-  f=>f.f.set('/proc/sys/kernel/random/boot_id','87654321-1234-1234-1234-123456789abc'),f=>f.s.InvocationID='c'.repeat(32)]){
+  f=>f.f.set('/proc/sys/kernel/random/boot_id','87654321-1234-1234-1234-123456789abc'),f=>f.s.InvocationID='c'.repeat(32),
+  f=>f.f.set('/proc/987655/stat','987655 (sleep) '+['S',...Array(18).fill('0'),'123457'].join(' '))]){
   const f=allocationFixture(),prior=observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source'});f.stopped();change(f);
   assert.equal(observeCensusAllocationCleanup({...f,prior}).status,'held');
  }
