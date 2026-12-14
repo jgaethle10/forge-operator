@@ -107,6 +107,25 @@ Systemia
 
 The engine does not gain publication authority, payment authority, emergency authority or autonomous real-world decision authority from either bridge.
 
+## glTF / GLB geometry intake (v1)
+
+The first-party `gltf-geometry.ts` adapter imports bounded glTF 2.0 JSON (embedded base64 buffers only) and GLB 2.0 (embedded BIN chunk) triangle primitives into the canonical `evercraft.world-engine.geometry.v1` contract.
+
+Implemented in this slice:
+
+- POSITION, NORMAL, TEXCOORD_0, TANGENT and unsigned triangle indices.
+- Strict accessor component, normalization, alignment, stride, buffer-view and bounds validation.
+- Deterministic vertex-normal generation when normals are absent.
+- Deterministic tangent generation when UV0 exists and authored tangents are absent.
+- Source SHA-256, geometry SHA-256, caller-declared rights/license provenance and a verifiable import receipt.
+- Stable geometry identities, mesh/primitive/material references and source node-reference mapping.
+- Hard ceilings for source bytes, buffer bytes, primitive count and total vertices.
+- No network requests, external buffer URI loading, new dependency or production import authority.
+
+V1 intentionally does **not** instantiate node transforms or import materials, images/textures, skins or animations. Those omissions are returned as explicit receipt features, not silently treated as imported. Required extensions, sparse accessors, compressed geometry, morph targets and non-triangle primitive modes fail closed. Caller-declared rights are preserved as declarations, not independently verified legal conclusions.
+
+The focused tests live in `gltf-geometry.test.ts` and are included in `npm run test:world-engine`.
+
 ## Next engine layers
 
 The V1 contract is deliberately small enough to prove ownership before expanding. The next compatible layers are:
