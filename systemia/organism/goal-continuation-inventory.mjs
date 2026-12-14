@@ -135,6 +135,41 @@ export async function reconcileContinuationInventory({authorityRoot,expectedMiss
   registry_bound:registry!==null,coverage_verified:false,admission_authority:false,execution_authorized:false,dispatches:0};
 }
 
+// Derive actionable integration review from the existing private observation.
+// This is deliberately not a queue, admission grant, worker or new clock.
+// Stable mission/action pairs allow downstream intake to deduplicate.
+export function planEstateIntegration(observation){
+ const rows=observation?.rows;
+ if(observation?.schema!=='evercraft.systemia.continuation-inventory-observation.v1'||
+    !Array.isArray(rows)||rows.length>4000||
+    !rows.every(r=>r&&typeof r.mission_key==='string'&&r.mission_key.length>0&&r.mission_key.length<=240&&typeof r.expected==='boolean')||
+    new Set(rows.map(r=>r.mission_key)).size!==rows.length)throw Error('invalid integration observation');
+ const next={
+  missing_inventory_binding:'recover_owner_binding',
+  discovered_admission_unverified:'reconcile_original_admission',
+  source_or_admission_held:'repair_source_or_admission_binding',
+  admission_checkpoint_reconciled_registry_unbound:'review_registry_and_capacity_binding',
+  candidate_review_required:'review_scoped_continuation_candidate',
+  completed_goal_successor_review_required:'review_successor_admission',
+  no_eligible_readonly_candidate:'review_blocker_or_authorized_next_action'
+ };
+ const items=rows.map(r=>{
+  const action=!r.expected?'reconcile_roster_membership':
+   Object.hasOwn(next,r.status)?next[r.status]:'review_unknown_observation';
+  return {mission_key:r.mission_key,expected:r.expected,observed_status:typeof r.status==='string'&&Object.hasOwn(next,r.status)?r.status:'unknown',
+   action,review_owner:'systemia',review_required:true,execution_authorized:false};
+ }).sort((a,b)=>a.mission_key<b.mission_key?-1:a.mission_key>b.mission_key?1:0);
+ const counts={expected:rows.filter(r=>r.expected).length,observed:rows.length,
+  outside_roster:rows.filter(r=>!r.expected).length,
+  missing_binding:rows.filter(r=>r.status==='missing_inventory_binding').length,
+  admission_unverified:rows.filter(r=>r.status==='discovered_admission_unverified').length,
+  source_held:rows.filter(r=>r.status==='source_or_admission_held').length,
+  checkpoint_reconciled:rows.filter(r=>typeof r.goal_revision==='number'&&Number.isSafeInteger(r.goal_revision)&&
+   ['admission_checkpoint_reconciled_registry_unbound','candidate_review_required','completed_goal_successor_review_required','no_eligible_readonly_candidate'].includes(r.status)).length};
+ return {schema:'evercraft.systemia.estate-integration-review.v1',counts,items,
+  denominator_verified:false,execution_authorized:false,dispatches:0};
+}
+
 const DIRECTORY='kaidance-rd-continuity';
 const EXPECTED=DIRECTORY+'/company-expected-missions.json';
 const BINDINGS=DIRECTORY+'/company-inventory-bindings.json';
@@ -198,7 +233,7 @@ export async function runPrivateCompanyInventory({
   const observation=await reconcileContinuationInventory({authorityRoot,
    expectedMissionKeys:e.mission_keys,records:b.records,registry:null,now});
   await atomicPrivateObservation(authorityRoot,{
-   ...observation,company_tick:tick,expected_source_ref:e.source_ref,
+   ...observation,integration_review:planEstateIntegration(observation),company_tick:tick,expected_source_ref:e.source_ref,
    expected_source_sha256:expected.sha256,binding_source_sha256:bindings.sha256,
    denominator_authority:'owner_supplied_not_independently_verified',
    live_registry_verified:false,live_capacity_verified:false
