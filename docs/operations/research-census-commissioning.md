@@ -97,3 +97,6 @@ The fixed inert service now additionally requests RestrictNamespaces=yes, Privat
 This remains a bounded inert /usr/bin/sleep canary. It is not a certification of arbitrary scanner code, all host IPC paths, all host mount-propagation races, physical capacity reservation, or production execution authority. Fresh exact-head CI and a new owner-approved NextGen canary are required.
 
 The observer additionally requires a Linux x86-64 Node runtime before accepting the namespace filter, because systemd documents RestrictNamespaces as architecture-limited. A different architecture remains held rather than treating the configured property as proof.
+
+
+The refined cleanup record deliberately keeps descendant_escape_excluded=false. Although the cgroup hierarchy, namespace restrictions, mount syscall denial, capability state, no-new-privileges policy and control-group kill mode are independently read back, this inert sleep process does not create a benign child process. The source therefore reports descendant_escape_controls_verified=true but does not claim observed descendant termination or absolute escape exclusion. A dedicated owner-approved child-process lifecycle canary is still required before that field may become true.
