@@ -163,7 +163,7 @@ function visibleInHierarchy(node:WorldForgeNode,byId:Map<string,WorldForgeNode>)
   return true;
 }
 
-function textureChannel(channel:WorldForgeMaterial['textureBindings'] extends Array<infer T>|undefined ? T extends {channel?:infer C}?C:never : never, fallback:'r'|'g'|'b'|'a'){
+function textureChannel(channel:'r'|'g'|'b'|'a'|'rgb'|'rgba'|undefined, fallback:'r'|'g'|'b'|'a'){
   const value=channel??fallback;
   const index:Record<string,number>={r:0,g:1,b:2,a:3};
   if(typeof value!=='string'||index[value]===undefined){
@@ -444,7 +444,7 @@ export function compileWorldForgeWebGpuRenderPlan(input:{
   for(const node of project.nodes){
     if(node.kind==='camera') continue;
     if(node.kind==='light'){
-      if(!node.visible||!visibleInHierarchy(node,byId)) continue;
+      if(node.visible===false||!visibleInHierarchy(node,byId)) continue;
       entities.push({
         id:node.id,
         name:node.name,
@@ -529,7 +529,7 @@ export function compileWorldForgeWebGpuRenderPlan(input:{
     meshInstanceCount,
     geometryCount:geometries.size,
     materialCount:materials.length,
-    textureCount:textureById.size,
+    textureCount:renderPlan.textures.length,
     warnings:[...new Set(warnings)].sort(),
     boundaries:{
       productionRenderAuthorityGranted:false,
