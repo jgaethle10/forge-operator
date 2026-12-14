@@ -432,6 +432,8 @@ export async function startFabricLocalRuntime({
   visualIngestToken='',
   sabanCapacityHealthFile='',
   releaseRefFile='',
+  // Trusted in-process startup configuration, never a request field.
+  residentSourceReleaseRef=null,
   purchaseIntentFetch=fetch,
   purchaseIntentUrl=process.env.EVERCRAFT_PURCHASE_INTENT_OWNED_URL||'',
   paymentOpsUrl=process.env.EVERCRAFT_PAYMENT_OPS_OWNED_URL||'',
@@ -476,7 +478,12 @@ export async function startFabricLocalRuntime({
   ).trim();
   // Capture once at process boot. Health must describe the code that built the
   // resident mirrors, not whatever marker a later updater writes on disk.
-  const sourceReleaseRef=readSourceReleaseRef(resolvedReleaseRefFile);
+  if(residentSourceReleaseRef!==null && (typeof residentSourceReleaseRef!=='string'||! /^[a-f0-9]{40}$/i.test(residentSourceReleaseRef))) {
+    throw new Error('invalid resident Fabric source release ref');
+  }
+  const sourceReleaseRef=residentSourceReleaseRef===null
+    ? readSourceReleaseRef(resolvedReleaseRefFile)
+    : residentSourceReleaseRef.toLowerCase();
   let deploymentReceiptRef='';
   const studioAlertDispatcher=createStudioAlertDispatcher({folder:studioLeadsDir||undefined});
   const studioInquiry=createStudioInquiryHandler({storeDir:studioLeadsDir,
