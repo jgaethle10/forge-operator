@@ -139,12 +139,13 @@ try {
   const firstFabricHealth = await fetch(first.fabric.result.local_url+'/health',{headers:{connection:'close'}}).then(r=>r.json());
   assert.equal(firstFabricHealth.source_release_ref,releaseRef);
   assert.equal(firstFabricHealth.source_release_ref_bound,true);
-  verifyCoreProofRoute(await readAdmittedCoreRoute(first),root);
+  const firstCoreRoute = await readAdmittedCoreRoute(first);
+  verifyCoreProofRoute(firstCoreRoute,root);
   assert.equal(first.core.result.raven_private_runtime_configured, true);
   assert.equal(first.core.result.raven_inference_gateway_configured, true);
   assert.equal(first.core.result.raven_inference_provider, 'ollama');
   assert.equal(first.core.result.raven_inference_model, 'proof-local-model');
-  const firstCoreRoute = await first.yard.verifyRoute('systemia-core-local-resident');
+  // Reuse the exact validated snapshot; do not dereference a second unvalidated response.
   const firstRavenPrivate = firstCoreRoute.health.services.find(
     (service) => service.service_key === 'raven-private-runtime'
   );
