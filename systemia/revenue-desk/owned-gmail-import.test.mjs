@@ -71,3 +71,13 @@ test('mode-0600 private snapshots persist without overwriting',()=>{
   assert.throws(()=>savePrivateGmailSnapshot({snapshot:{messages:[]},outFile}),/EEXIST/);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('detached failure notice preserves explicit failed recipient separately from To',()=>{
+ const msg=inbound('detached-bounce');
+ msg.payload.headers[0]=header('From','mailer-daemon@example.test');
+ msg.payload.headers.push(header('X-Failed-Recipients','Orders@buyer.example'));
+ const r=parseGmailMetadata(msg);
+ assert.equal(r.is_bounce,true);
+ assert.deepEqual(r.failed_recipient_addresses,['orders@buyer.example']);
+ assert.deepEqual(r.to_addresses,['outreach@evercraft.example']);
+});

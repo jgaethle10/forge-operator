@@ -41,7 +41,8 @@ export function parseGmailMetadata(m){
  return {message_id:clean(m.id),thread_id:clean(m.threadId)||null,
   direction:outbound?'outbound':'inbound',
   occurred_at:new Date(internalTime).toISOString(),
-  from_address:from,to_addresses:to,is_auto_reply:auto,is_bounce:bounced};
+  from_address:from,to_addresses:to,is_auto_reply:auto,is_bounce:bounced,
+  failed_recipient_addresses:!outbound&&bounced?addresses(h['x-failed-recipients']):[]};
 }
 async function getJson(url,token,fetchImpl){
  const response=await fetchImpl(url,{

@@ -197,3 +197,27 @@ test('organization-level history does not falsely attribute a buyer reply to a d
  assert.equal(r.prospects[0].prior_organization_contact,true);
  assert.equal(r.prospects[0].actionable_as_new_cold_target,false);
 });
+
+test('detached failure metadata holds previously contacted recipient without disclosing address',()=>{
+ const r=reconcileGmailOutreach(args({messages:[email(1,'orders@acme.example'),
+ {message_id:'dsn',thread_id:'detached',direction:'inbound',occurred_at:'2026-11-19T19:10:00-08:00',from_address:'mailer-daemon@example.test',to_addresses:['outreach@evercraft.example'],is_bounce:true,failed_recipient_addresses:['orders@acme.example']}]}));
+ assert.ok(r.prospects[0].reasons.includes('provider_bounce_review_required'));
+ assert.equal(r.bounce_review.contacts_held,1);
+ assert.equal(r.bounce_review.unresolved_notices,0);
+ assert.equal(r.bounce_review.permanent_failure_inferred,false);
+ assert.ok(!JSON.stringify(r).includes('orders@acme.example'));
+});
+test('single-recipient threaded notice holds possible match; ambiguous or detached notice remains unresolved',()=>{
+ const notice={message_id:'dsn',thread_id:'thread-1',direction:'inbound',occurred_at:'2026-11-19T19:10:00-08:00',from_address:'mailer-daemon@example.test',to_addresses:['outreach@evercraft.example'],is_bounce:true};
+ const r=reconcileGmailOutreach(args({messages:[email(1,'orders@acme.example'),notice]}));
+ assert.equal(r.bounce_review.contacts_held,1);
+ assert.equal(r.bounce_review.unresolved_notices,0);
+ const detached=reconcileGmailOutreach(args({messages:[{...notice,thread_id:'detached'}]}));
+ assert.equal(detached.bounce_review.contacts_held,0);
+ assert.equal(detached.bounce_review.unresolved_rolling_24h_notices,1);
+ assert.ok(detached.prospects[0].reasons.includes('unresolved_recent_bounce_review_required'));
+ assert.equal(detached.prospects[0].actionable_as_new_cold_target,false);
+ const ambiguous=reconcileGmailOutreach(args({messages:[{...email(1,'orders@acme.example'),to_addresses:['orders@acme.example','other@example.test']},notice]}));
+ assert.equal(ambiguous.bounce_review.contacts_held,0);
+ assert.equal(ambiguous.bounce_review.unresolved_notices,1);
+});
