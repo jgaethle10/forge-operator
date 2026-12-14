@@ -10,7 +10,8 @@
     "start": "node server.mjs",
     "test": "node --test *.test.mjs",
     "proof:webgpu-device": "node webgpu-device-conformance.proof.mjs",
-    "proof:webgpu-reference-frame": "node webgpu-reference-frame.proof.mjs"
+    "proof:webgpu-reference-frame": "node webgpu-reference-frame.proof.mjs",
+    "proof:world-forge-webgpu": "node world-forge-webgpu-reference-frame.proof.mjs"
   },
   "dependencies": {
     "playwright": "1.63.0"

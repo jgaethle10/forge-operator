@@ -1,47 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './world-forge.css';
+import { quaternionToEulerDegrees, worldForgeWorldPosition, worldWorldForgeMatrix } from '../systemia/media-studio/world-forge-transform.js';
+import type { Vec3 as WorldForgeVec3, WorldForgeNode, WorldForgeOperation, WorldForgeProject, WorldForgeTransform } from '../systemia/media-studio/world-forge.js';
 
-type Vec3={x:number;y:number;z:number};
-type Transform={position:Vec3;rotationDeg:Vec3;scale:Vec3};
-type ForgeNode={
-  id:string;
-  name:string;
-  kind:string;
-  transform:Transform;
-  visible?:boolean;
-  locked?:boolean;
-  geometry?:{
-    kind:string;
-    primitive?:string;
-    mesh?:{
-      vertices:Vec3[];
-      faces:number[][];
-    };
-  };
-  camera?:{
-    projection:string;
-    focalLengthMm?:number;
-    sensorWidthMm?:number;
-    lookAt?:Vec3;
-    near?:number;
-    far?:number;
-  };
-  light?:{type:string;intensity:number;color:[number,number,number]};
-};
-type ForgeProject={
-  schema:string;
-  id:string;
-  title:string;
-  version:number;
-  nodes:ForgeNode[];
-  materials:Array<{id:string;name:string;baseColor:[number,number,number,number]}>;
-};
-type ForgeOperation=
-  |{type:'set_transform';nodeId:string;transform:Partial<Transform>}
-  |{type:'set_visibility';nodeId:string;visible:boolean}
-  |{type:'set_camera';nodeId:string;camera:Partial<NonNullable<ForgeNode['camera']>>}
-  |{type:'add_node';node:ForgeNode}
-  |{type:'remove_node';nodeId:string;allowDestructive?:boolean};
+type Vec3=WorldForgeVec3;
+type Transform=WorldForgeTransform;
+type ForgeNode=WorldForgeNode;
+type ForgeProject=WorldForgeProject;
+type ForgeOperation=WorldForgeOperation;
 
 type MutationReceipt={
   versionBefore:number;
@@ -67,9 +33,6 @@ const AXIS_STEP=.25;
 const WORLD_FORGE_STORAGE_KEY='evercraft.fallen.world-forge.active-project.v1';
 
 function rad(value:number){return value*Math.PI/180;}
-function mat4Identity(){
-  return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]);
-}
 function mat4Multiply(a:Float32Array,b:Float32Array){
   const out=new Float32Array(16);
   for(let c=0;c<4;c+=1){
@@ -117,36 +80,6 @@ function mat4LookAt(eye:number[],center:number[],up:number[]){
     -dot(x,eye),-dot(y,eye),-dot(z,eye),1,
   ]);
 }
-function mat4Translation(v:Vec3){
-  const out=mat4Identity();
-  out[12]=v.x;out[13]=v.y;out[14]=v.z;
-  return out;
-}
-function mat4Scale(v:Vec3){
-  const out=mat4Identity();
-  out[0]=v.x;out[5]=v.y;out[10]=v.z;
-  return out;
-}
-function mat4RotX(value:number){
-  const c=Math.cos(value),s=Math.sin(value);
-  return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]);
-}
-function mat4RotY(value:number){
-  const c=Math.cos(value),s=Math.sin(value);
-  return new Float32Array([c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1]);
-}
-function mat4RotZ(value:number){
-  const c=Math.cos(value),s=Math.sin(value);
-  return new Float32Array([c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1]);
-}
-function modelMatrix(transform:Transform){
-  let out=mat4Translation(transform.position);
-  out=mat4Multiply(out,mat4RotZ(rad(transform.rotationDeg.z)));
-  out=mat4Multiply(out,mat4RotY(rad(transform.rotationDeg.y)));
-  out=mat4Multiply(out,mat4RotX(rad(transform.rotationDeg.x)));
-  out=mat4Multiply(out,mat4Scale(transform.scale));
-  return out;
-}
 
 const CUBE_LINES=new Float32Array([
   -1,-1,-1, 1,-1,-1, 1,-1,-1, 1,1,-1, 1,1,-1, -1,1,-1, -1,1,-1, -1,-1,-1,
@@ -154,9 +87,38 @@ const CUBE_LINES=new Float32Array([
   -1,-1,-1, -1,-1,1, 1,-1,-1, 1,-1,1, 1,1,-1, 1,1,1, -1,1,-1, -1,1,1,
 ].map(value=>value*.5));
 
-function editableMeshLines(node:ForgeNode){
-  const mesh=node.geometry?.kind==='editable_mesh'?node.geometry.mesh:undefined;
-  if(!mesh) return CUBE_LINES;
+function assetEditableMesh(project:ForgeProject,assetId:string){
+  const asset=project.assets.find(item=>item.id===assetId);
+  const geometry=asset?.metadata?.worldEngineGeometry as Record<string,unknown>|undefined;
+  const positions=geometry?.positions;
+  if(!Array.isArray(positions)||positions.length<9||positions.length%3!==0) return null;
+  const vertices:Vec3[]=[];
+  for(let index=0;index<positions.length;index+=3){
+    const x=positions[index],y=positions[index+1],z=positions[index+2];
+    if(![x,y,z].every(value=>typeof value==='number'&&Number.isFinite(value))) return null;
+    vertices.push({x:Number(x),y:Number(y),z:Number(z)});
+  }
+  const rawIndices=geometry.indices;
+  const indices=Array.isArray(rawIndices)?rawIndices.map(Number):Array.from({length:vertices.length},(_,index)=>index);
+  if(indices.length<3||indices.length%3!==0||indices.some(index=>!Number.isInteger(index)||index<0||index>=vertices.length)) return null;
+  const faces:number[][]=[];
+  for(let index=0;index<indices.length;index+=3) faces.push([indices[index],indices[index+1],indices[index+2]]);
+  return {vertices,faces};
+}
+
+function editableMeshLines(node:ForgeNode,project:ForgeProject){
+  let mesh:{vertices:Vec3[];faces:number[][]}|undefined;
+  if(node.geometry?.kind==='editable_mesh'){
+    mesh=node.geometry.mesh;
+  }else if(node.geometry?.kind==='asset'){
+    mesh=assetEditableMesh(project,node.geometry.assetId);
+    if(!mesh) return new Float32Array();
+  }else if(node.geometry?.kind==='primitive'&&node.geometry.primitive==='cube'){
+    return CUBE_LINES;
+  }else{
+    return new Float32Array();
+  }
+  if(!mesh) return new Float32Array();
   const values:number[]=[];
   const seen=new Set<string>();
   for(const face of mesh.faces){
@@ -173,6 +135,28 @@ function editableMeshLines(node:ForgeNode){
     }
   }
   return new Float32Array(values);
+}
+
+function nodeDepths(project:ForgeProject){
+  const byId=new Map(project.nodes.map(item=>[item.id,item]));
+  const depths=new Map<string,number>();
+  for(const start of project.nodes){
+    if(depths.has(start.id)) continue;
+    const path:ForgeNode[]=[];
+    const seen=new Set<string>();
+    let cursor:ForgeNode|undefined=start;
+    while(cursor&&!depths.has(cursor.id)&&!seen.has(cursor.id)){
+      seen.add(cursor.id);
+      path.push(cursor);
+      cursor=cursor.parentId?byId.get(cursor.parentId):undefined;
+    }
+    let depth=cursor?depths.get(cursor.id)??-1:-1;
+    for(let index=path.length-1;index>=0;index--){
+      depth++;
+      depths.set(path[index].id,depth);
+    }
+  }
+  return depths;
 }
 
 function buildGrid(){
@@ -291,7 +275,7 @@ function WorldViewport({
       drawVertices(GRID_LINES,vp,[.13,.16,.19,1]);
 
       for(const node of meshNodes){
-        const mvp=mat4Multiply(vp,modelMatrix(node.transform));
+        const mvp=mat4Multiply(vp,worldWorldForgeMatrix(project.nodes,node.id));
         const selected=node.id===selectedId;
         const locked=node.locked===true;
         const color:[number,number,number,number]=selected
@@ -299,7 +283,7 @@ function WorldViewport({
           : locked
             ? [.36,.39,.43,1]
             : [.72,.63,.39,1];
-        drawVertices(editableMeshLines(node),mvp,color);
+        drawVertices(editableMeshLines(node,project),mvp,color);
       }
     }
 
@@ -330,7 +314,7 @@ function WorldViewport({
 
     let best:{id:string;distance:number}|null=null;
     for(const node of meshNodes){
-      const p=node.transform.position;
+      const p=worldForgeWorldPosition(project.nodes,node.id);
       const px=vp[0]*p.x+vp[4]*p.y+vp[8]*p.z+vp[12];
       const py=vp[1]*p.x+vp[5]*p.y+vp[9]*p.z+vp[13];
       const pw=vp[3]*p.x+vp[7]*p.y+vp[11]*p.z+vp[15];
@@ -425,6 +409,7 @@ export default function WorldForgeEditor(){
   const [meshAmount,setMeshAmount]=useState(.25);
   const [snapshotState,setSnapshotState]=useState<'loading'|'saved'|'dirty'>('loading');
   const importInputRef=useRef<HTMLInputElement>(null);
+  const gltfInputRef=useRef<HTMLInputElement>(null);
 
   useEffect(()=>{
     let active=true;
@@ -477,42 +462,72 @@ export default function WorldForgeEditor(){
     if(!project) return;
     setSnapshotState('dirty');
     const timer=window.setTimeout(()=>{
-      window.localStorage.setItem(WORLD_FORGE_STORAGE_KEY,JSON.stringify(project));
-      setSnapshotState('saved');
+      try{
+        const serialized=JSON.stringify(project);
+        if(serialized.length>4_000_000){
+          setSnapshotState('dirty');
+          setCommandNote('Large imported scene is in memory. Export the project to preserve it outside the browser snapshot limit.');
+          return;
+        }
+        window.localStorage.setItem(WORLD_FORGE_STORAGE_KEY,serialized);
+        setSnapshotState('saved');
+      }catch{
+        setSnapshotState('dirty');
+        setCommandNote('Browser snapshot storage is full. Export the project to preserve this scene.');
+      }
     },250);
     return ()=>window.clearTimeout(timer);
   },[project]);
 
   const selected=project?.nodes.find(node=>node.id===selectedId)||null;
+  const outlinerDepths=useMemo(()=>project?nodeDepths(project):new Map<string,number>(),[project]);
 
   function selectDefaultNode(nextProject:ForgeProject){
     const first=nextProject.nodes.find(node=>node.kind==='mesh'&&!node.locked);
     setSelectedId(first?.id||nextProject.nodes[0]?.id||'');
   }
 
-  async function validateAndAdoptProject(candidate:ForgeProject,sourceLabel:string){
+  async function validateAndAdoptProject(candidate:ForgeProject,sourceLabel:string,prevalidated?:{status:string;errors?:string[];digest?:string}){
     setBusy(true);
     setError('');
     try{
-      const response=await fetch('/api/fallen/world-forge/validate',{
-        method:'POST',
-        headers:{'content-type':'application/json'},
-        body:JSON.stringify({project:candidate}),
-      });
-      const payload=await response.json();
-      if(!response.ok||!payload.validation||payload.validation.status!=='accepted'){
-        throw new Error(payload.validation?.errors?.join(', ')||payload.error||'World Forge project validation failed.');
+      let validation=prevalidated;
+      if(!validation){
+        const response=await fetch('/api/fallen/world-forge/validate',{
+          method:'POST',
+          headers:{'content-type':'application/json'},
+          body:JSON.stringify({project:candidate}),
+        });
+        const payload=await response.json();
+        if(!response.ok||!payload.validation){
+          throw new Error(payload.validation?.errors?.join(', ')||payload.error||'World Forge project validation failed.');
+        }
+        validation=payload.validation;
+      }
+      if(validation.status!=='accepted'){
+        throw new Error(validation.errors?.join(', ')||'World Forge project validation failed.');
       }
       setProject(candidate);
-      setDigest(payload.validation.digest);
+      setDigest(validation.digest??'');
       setReceipts([]);
       setUndoStack([]);
       setNativePreview(null);
       setShotDigest('');
       selectDefaultNode(candidate);
       setCommandNote(`${sourceLabel} loaded at v${candidate.version}. Scene validation accepted.`);
-      window.localStorage.setItem(WORLD_FORGE_STORAGE_KEY,JSON.stringify(candidate));
-      setSnapshotState('saved');
+      try{
+        const serialized=JSON.stringify(candidate);
+        if(serialized.length<=4_000_000){
+          window.localStorage.setItem(WORLD_FORGE_STORAGE_KEY,serialized);
+          setSnapshotState('saved');
+        }else{
+          setSnapshotState('dirty');
+          setCommandNote('Imported scene exceeds the browser snapshot limit. Export the project to preserve it.');
+        }
+      }catch{
+        setSnapshotState('dirty');
+        setCommandNote('Browser snapshot storage is full. Export the project to preserve this scene.');
+      }
     }catch(err){
       setError(err instanceof Error?err.message:String(err));
     }finally{
@@ -540,6 +555,44 @@ export default function WorldForgeEditor(){
       await validateAndAdoptProject(parsed,file.name);
     }catch(err){
       setError(err instanceof Error?err.message:'World Forge project import failed.');
+    }
+  }
+
+  async function importGltfFile(file:File){
+    if(file.size>4*1024*1024){
+      setError('glTF/GLB import is limited to 4 MB in the browser intake. Use the local Media Studio pipeline for larger source files.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try{
+      const bytes=new Uint8Array(await file.arrayBuffer());
+      let binary='';
+      for(let offset=0;offset<bytes.length;offset+=0x8000){
+        binary+=String.fromCharCode(...bytes.subarray(offset,Math.min(bytes.length,offset+0x8000)));
+      }
+      const sourceBase64=btoa(binary);
+      const response=await fetch('/api/fallen/world-forge/import-gltf',{
+        method:'POST',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({
+          sourceBase64,
+          sourceRef:`browser-upload:${file.name}`,
+          rightsState:'unknown',
+          license:'unknown'
+        })
+      });
+      const payload=await response.json();
+      if(!response.ok||!payload.success||!payload.project){
+        throw new Error(payload.error||payload.validation?.errors?.join(', ')||'glTF/GLB import failed.');
+      }
+      await validateAndAdoptProject(payload.project,file.name,payload.validation);
+      const unsupported=(payload.receipt?.unsupportedFeatures??[]) as string[];
+      setCommandNote(`Imported ${payload.receipt?.sceneCount??0} scene(s), ${payload.receipt?.meshInstanceCount??0} mesh instances. ${unsupported.length?`Not imported: ${unsupported.join(', ')}.`:'Scene import complete.'}`);
+    }catch(err){
+      setError(err instanceof Error?err.message:'glTF/GLB import failed.');
+    }finally{
+      setBusy(false);
     }
   }
 
@@ -602,10 +655,13 @@ export default function WorldForgeEditor(){
 
   function transformPatch(group:'position'|'rotationDeg'|'scale',axis:keyof Vec3,value:number){
     if(!selected) return;
+    const current=group==='rotationDeg'&&selected.transform.rotationQuaternion
+      ? quaternionToEulerDegrees(selected.transform.rotationQuaternion)
+      : selected.transform[group];
     mutate([{
       type:'set_transform',
       nodeId:selected.id,
-      transform:{[group]:{...selected.transform[group],[axis]:value}},
+      transform:{[group]:{...current,[axis]:value}},
     } as ForgeOperation]);
   }
 
@@ -763,7 +819,8 @@ export default function WorldForgeEditor(){
         <button onClick={undo} disabled={!undoStack.length||busy}>Undo</button>
         <button onClick={addCube} disabled={busy}>+ Cube</button>
         <button onClick={exportProject} disabled={busy}>Export</button>
-        <button onClick={()=>importInputRef.current?.click()} disabled={busy}>Import</button>
+        <button onClick={()=>importInputRef.current?.click()} disabled={busy}>Import Project</button>
+        <button onClick={()=>gltfInputRef.current?.click()} disabled={busy}>Import glTF / GLB</button>
         <button onClick={()=>void resetProject()} disabled={busy}>Reset</button>
         <input
           ref={importInputRef}
@@ -774,6 +831,17 @@ export default function WorldForgeEditor(){
             const file=event.currentTarget.files?.[0];
             event.currentTarget.value='';
             if(file) void importProject(file);
+          }}
+        />
+        <input
+          ref={gltfInputRef}
+          className="wf-hidden-input"
+          type="file"
+          accept=".glb,.gltf,model/gltf-binary,model/gltf+json"
+          onChange={event=>{
+            const file=event.currentTarget.files?.[0];
+            event.currentTarget.value='';
+            if(file) void importGltfFile(file);
           }}
         />
         <button onClick={()=>void renderNativePreview(false)} disabled={busy}>Wireframe</button>
@@ -788,6 +856,7 @@ export default function WorldForgeEditor(){
         {project.nodes.map(node=><button
           key={node.id}
           className={`wf-node ${node.id===selectedId?'selected':''}`}
+          style={{paddingLeft:`${10+(outlinerDepths.get(node.id)??0)*14}px`}}
           onClick={()=>setSelectedId(node.id)}
         >
           <span className="wf-node-icon">{node.kind==='camera'?'CAM':node.kind==='light'?'LGT':node.kind==='mesh'?'GEO':'OBJ'}</span>
@@ -864,7 +933,7 @@ export default function WorldForgeEditor(){
               {(['x','y','z'] as const).map(axis=><NumberField
                 key={axis}
                 label={axis.toUpperCase()}
-                value={selected.transform.rotationDeg[axis]}
+                value={(selected.transform.rotationQuaternion?quaternionToEulerDegrees(selected.transform.rotationQuaternion):selected.transform.rotationDeg)[axis]}
                 step={1}
                 onCommit={value=>transformPatch('rotationDeg',axis,value)}
               />)}
@@ -882,6 +951,24 @@ export default function WorldForgeEditor(){
               />)}
             </div>
           </fieldset>
+
+          {selected.kind==='mesh'&&(selected.materialIds??[]).map((materialId,index)=>{
+            const material=project.materials.find(item=>item.id===materialId);
+            if(!material) return null;
+            const textureRefs=material.metadata?.gltfTextureRefs as Record<string,unknown>|undefined;
+            return <fieldset key={materialId}>
+              <legend>Material {index+1}</legend>
+              <div className="wf-material-inspector">
+                <strong>{material.name}</strong>
+                <span>Base color · {material.baseColor.map(value=>Number(value.toFixed(3))).join(', ')}</span>
+                <span>Metallic · {Number((material.metallic??0).toFixed(3))}</span>
+                <span>Roughness · {Number((material.roughness??1).toFixed(3))}</span>
+                <span>Alpha · {material.alphaMode??'OPAQUE'}</span>
+                <span>Double-sided · {material.doubleSided?'Yes':'No'}</span>
+                {textureRefs&&Object.keys(textureRefs).length>0&&<small>{(material.textureBindings??[]).length>0?`PNG bindings · ${material.textureBindings!.map(binding=>`${binding.slot}:${binding.channel??'rgba'}`).join(', ')}`:'Texture references preserved; external or unsupported images were not fetched'}</small>}
+              </div>
+            </fieldset>;
+          })}
 
           {selected.kind==='camera'&&selected.camera&&<fieldset disabled={selected.locked||busy}>
             <legend>Camera</legend>
