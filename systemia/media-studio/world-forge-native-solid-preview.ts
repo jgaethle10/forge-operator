@@ -214,10 +214,11 @@ function faceBrightness(project:WorldForgeProject,face:Face3){
     let direction:Vec3;
     let attenuation=1;
 
+    const lightPosition=worldForgeWorldPosition(project.nodes,light.id);
     if(component.type==='sun'){
-      direction=normalize(mul(light.transform.position,-1));
+      direction=normalize(mul(lightPosition,-1));
     }else{
-      const delta=sub(light.transform.position,face.center);
+      const delta=sub(lightPosition,face.center);
       const distance=Math.max(.001,length(delta));
       direction=normalize(delta);
       const range=component.range??12;
