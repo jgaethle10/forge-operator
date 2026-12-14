@@ -91,3 +91,26 @@ test('Production-public metadata cannot imply a live paid product',()=>{
  assert.match(source,/identity_authorization_required/);
  assert.match(source,/payment_ready:false/);
 });
+
+test('Open profession circles permit multiple approved and invited same-category members',()=>{
+ const {kernel:k}=fixture();
+ const circle=k.createCircle('owner_001',{name:'Yakima open circle',region:'Yakima, WA',professionPolicy:'open'});
+ assert.equal(circle.profession_policy,'open');
+ const circleId=circle.circle_id;
+ const a=k.applyForSeat('member_002',{circleId,profession:'Plumbing'});
+ const b=k.applyForSeat('member_003',{circleId,profession:'PLUMBING'});
+ assert.throws(()=>k.reviewApplication('member_002',{applicationId:a.application_id,decision:'approve'}),/active_membership_required/);
+ k.reviewApplication('owner_001',{applicationId:a.application_id,decision:'approve'});
+ k.reviewApplication('owner_001',{applicationId:b.application_id,decision:'approve'});
+ const invitation=k.invite('owner_001',{circleId,targetPrincipal:'member_004',profession:'plumbing'});
+ assert.throws(()=>k.respondInvitation('outsider_005',{invitationId:invitation.invitation_id,accept:true}),/invitation_not_yours/);
+ k.respondInvitation('member_004',{invitationId:invitation.invitation_id,accept:true});
+ assert.equal(k.roster('owner_001',{circleId}).counts.active,4);
+ assert.equal(k.roster('member_002',{circleId}).members.length,1);
+ assert.throws(()=>k.roster('outsider_005',{circleId}),/active_membership_required/);
+});
+test('Profession policy defaults to exclusive and rejects unknown values',()=>{
+ const {kernel:k}=fixture();
+ assert.equal(k.createCircle('owner_001',{name:'Default',region:'Yakima'}).profession_policy,'exclusive');
+ assert.throws(()=>k.createCircle('owner_001',{name:'Invalid',region:'Yakima',professionPolicy:'anything'}),/profession_policy_invalid/);
+});
