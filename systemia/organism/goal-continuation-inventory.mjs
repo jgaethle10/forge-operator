@@ -258,8 +258,46 @@ export async function runPrivateCompanyInventory({
     }catch{/* Existing observation remains valid; repair input fails closed. */}
    }
   }
+  // Owner-authorized observation-only recovery. Reconcile missing locators
+  // in memory; never replace an existing bound admission or change a file.
+  // Each tick must independently read the original admission and checkpoint.
+  let effectiveObservation=observation;
+  let recovery={status:'not_enabled',recovered:[],active_bindings_modified:false,execution_authorized:false};
+  if(b.repair_preparation?.apply_observation_repairs===true){
+   recovery={...recovery,status:'held'};
+   if(repairPreparation.status==='disabled_review_candidates_prepared'){
+    const existing=new Map(b.records.map(r=>[r.mission_key,r]));
+    const candidates=repairPreparation.candidates.filter(r=>{
+     const old=existing.get(r.mission_key);
+     return !old||(old.admission_relpath===undefined&&old.goal_relpath===undefined&&old.admission_sha256===undefined);
+    }).slice(0,8);
+    if(candidates.length===0)recovery={...recovery,status:'no_eligible_missing_binding'};
+    else try{
+     const replace=new Map(candidates.map(r=>[r.mission_key,r]));
+     const records=b.records.map(r=>replace.get(r.mission_key)??r);
+     for(const r of candidates)if(!existing.has(r.mission_key))records.push(r);
+     const verified=await reconcileContinuationInventory({authorityRoot,
+      expectedMissionKeys:e.mission_keys,records,registry:null,now});
+     const recovered=candidates.map(r=>{
+      const v=verified.rows.find(x=>x.mission_key===r.mission_key);
+      if(!v?.expected||v.admission_sha256!==r.admission_sha256||
+         !hash(v.goal_sha256)||!Number.isSafeInteger(v.goal_revision))throw Error('recovery reread failed');
+      return {mission_key:r.mission_key,admission_sha256:v.admission_sha256,goal_sha256:v.goal_sha256,goal_revision:v.goal_revision};
+     });
+     // Reject a changed owner snapshot rather than mixing authority versions.
+     const [bindingNow,rosterNow,locatorNow]=await Promise.all([
+      readPrivate(authorityRoot,BINDINGS),readPrivate(authorityRoot,EXPECTED),
+      readPrivate(authorityRoot,b.repair_preparation.locator_relative_path)]);
+     if(bindingNow.sha256!==bindings.sha256||rosterNow.sha256!==expected.sha256||
+        locatorNow.sha256!==repairPreparation.locator_source_sha256)throw Error('owner inputs changed');
+     effectiveObservation=verified;
+     recovery={...recovery,status:'observation_bindings_recovered',recovered};
+    }catch{/* All-or-nothing observation recovery; keep baseline visible. */}
+   }
+  }
   await atomicPrivateObservation(authorityRoot,{
-   ...observation,integration_review:planEstateIntegration(observation),repair_preparation:repairPreparation,company_tick:tick,expected_source_ref:e.source_ref,
+   ...effectiveObservation,integration_review:planEstateIntegration(effectiveObservation),repair_preparation:repairPreparation,
+   observation_recovery:recovery,company_tick:tick,expected_source_ref:e.source_ref,
    expected_source_sha256:expected.sha256,binding_source_sha256:bindings.sha256,
    denominator_authority:'owner_supplied_not_independently_verified',
    live_registry_verified:false,live_capacity_verified:false
