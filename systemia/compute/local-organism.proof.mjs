@@ -99,6 +99,10 @@ const releaseRef = 'e293e0d75d1622f12b54249be8d403a06774e4e9';
 
 let first = null;
 let second = null;
+const previousMarker = process.env.EVERCRAFT_FABRIC_RELEASE_REF_FILE;
+const standaloneMarker = path.join(root, 'standalone-release-marker');
+fs.writeFileSync(standaloneMarker, 'a'.repeat(40)+'\n');
+process.env.EVERCRAFT_FABRIC_RELEASE_REF_FILE = standaloneMarker;
 
 try {
   first = await startLocalOrganism({
@@ -132,6 +136,9 @@ try {
   assert.equal(firstHealth.kaidance.ok, true,
     'first Kaidance route state: '+String(firstHealth.kaidance.state||'missing').replace(/[^a-zA-Z0-9_-]/g,'').slice(0,60));
   assert.equal(firstHealth.fabric.ok, true);
+  const firstFabricHealth = await fetch(first.fabric.result.local_url+'/health',{headers:{connection:'close'}}).then(r=>r.json());
+  assert.equal(firstFabricHealth.source_release_ref,releaseRef);
+  assert.equal(firstFabricHealth.source_release_ref_bound,true);
   verifyCoreProofRoute(await readAdmittedCoreRoute(first),root);
   assert.equal(first.core.result.raven_private_runtime_configured, true);
   assert.equal(first.core.result.raven_inference_gateway_configured, true);
@@ -225,7 +232,10 @@ try {
   const verification = await fetch(firstFabricOrigin+'/.well-known/openai-apps-challenge');
   assert.equal(verification.status,200);
   assert.ok((await verification.text())===challenge,'verification body mismatch');
-  assert.equal((await fetch(firstFabricOrigin+'/health').then(r=>r.json())).visual_desk_ingest_ready,true);
+  const restartedFabricHealth=await fetch(firstFabricOrigin+'/health',{headers:{connection:'close'}}).then(r=>r.json());
+  assert.equal(restartedFabricHealth.visual_desk_ingest_ready,true);
+  assert.equal(restartedFabricHealth.source_release_ref,releaseRef);
+  assert.equal(restartedFabricHealth.source_release_ref_bound,true);
   // No successful ingestion is attempted: an unauthorized request must fail before materialization.
   const denied = await fetch(firstFabricOrigin+'/api/visuals/ingest',{
     method:'POST',headers:{'content-type':'application/json'},body:'{}'
@@ -342,6 +352,8 @@ try {
     try { await second.close(); } catch { console.error('LOCAL_ORGANISM_PROOF_TEARDOWN', 'second_close_failed'); }
     console.error('LOCAL_ORGANISM_PROOF_TEARDOWN', 'second_closed');
   }
+  if(previousMarker===undefined) delete process.env.EVERCRAFT_FABRIC_RELEASE_REF_FILE;
+  else process.env.EVERCRAFT_FABRIC_RELEASE_REF_FILE=previousMarker;
   fs.rmSync(root, { recursive: true, force: true });
   const types = (process.getActiveResourcesInfo?.() || []).reduce((acc, name) => {
     if (/^[A-Za-z][A-Za-z0-9]{0,50}$/.test(name))acc[name]=(acc[name]||0)+1;
