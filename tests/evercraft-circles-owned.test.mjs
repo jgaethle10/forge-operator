@@ -114,3 +114,50 @@ test('Profession policy defaults to exclusive and rejects unknown values',()=>{
  assert.equal(k.createCircle('owner_001',{name:'Default',region:'Yakima'}).profession_policy,'exclusive');
  assert.throws(()=>k.createCircle('owner_001',{name:'Invalid',region:'Yakima',professionPolicy:'anything'}),/profession_policy_invalid/);
 });
+
+test('Consent-scoped matching follows real active shared and warm paths across circle layers',()=>{
+ const {kernel:k}=fixture();
+ const home=k.createCircle('owner_001',{name:'Home',region:'Yakima',profession:'Organizer'}).circle_id;
+ const add=(owner,circleId,actor,profession)=>{
+  const a=k.applyForSeat(actor,{circleId,profession});
+  k.reviewApplication(owner,{applicationId:a.application_id,decision:'approve'});
+ };
+ const opt=(actor,circleId)=>{
+  k.setRosterVisibility(actor,{circleId,visible:true});
+  k.setNetworkDiscovery(actor,{circleId,enabled:true});
+ };
+ add('owner_001',home,'member_002','Builder');
+ add('owner_001',home,'member_003','Plumber');
+ k.setRosterVisibility('member_003',{circleId:home,visible:true});
+ const regional=k.createCircle('member_002',{name:'Regional',region:'PNW',kind:'regional',profession:'Builder'});
+ assert.equal(regional.profession_policy,'open');
+ add('member_002',regional.circle_id,'member_004','Plumber');
+ const international=k.createCircle('member_002',{name:'International',region:'Global',kind:'international',profession:'Builder'}).circle_id;
+ add('member_002',international,'member_004','Plumber');
+ const disconnected=k.createCircle('outsider_005',{name:'Unrelated',region:'Elsewhere',kind:'international',profession:'Plumber'}).circle_id;
+ opt('outsider_005',disconnected);
+ assert.throws(()=>k.setNetworkDiscovery('member_002',{circleId:home,enabled:true}),/roster_visibility_required/);
+ assert.deepEqual(k.findMatches('owner_001',{profession:'plumber'}).map(x=>x.principal_ref),['member_003']);
+ for(const id of [home,regional.circle_id,international])opt('member_002',id);
+ opt('member_004',regional.circle_id);
+ opt('member_004',international);
+ const matches=k.findMatches('owner_001',{profession:' PLUMBER '});
+ assert.deepEqual(matches.map(x=>x.principal_ref),['member_003','member_004']);
+ assert.equal(matches[1].path,'warm');
+ assert.equal(matches[1].bridge_ref,'member_002');
+ assert.equal(matches[1].contact_shared,false);
+ assert.equal(k.findMatches('owner_001',{profession:'plumber',scope:'international'})[0].principal_ref,'member_004');
+ assert.deepEqual(k.findMatches('owner_001',{profession:'plumber',limit:1}).map(x=>x.principal_ref),['member_003']);
+ assert.throws(()=>k.findMatches('owner_001',{profession:'plumber',limit:21}),/match_limit_invalid/);
+ assert.throws(()=>k.findMatches('owner_001',{profession:'plumber',scope:'invalid'}),/circle_kind_invalid/);
+ k.setRosterVisibility('member_002',{circleId:home,visible:false});
+ assert.deepEqual(k.findMatches('owner_001',{profession:'plumber'}).map(x=>x.principal_ref),['member_003']);
+ k.setRosterVisibility('member_002',{circleId:home,visible:true});
+ assert.equal(k.findMatches('owner_001',{profession:'plumber',scope:'regional'}).length,0);
+});
+test('Discovery denies missing identity authority and does not accept caller-supplied graph',()=>{
+ const k=new EvercraftCirclesKernel();
+ assert.throws(()=>k.findMatches('owner_001',{profession:'Builder'}),/identity_authorization_required/);
+ const {kernel:authorized}=fixture();
+ assert.deepEqual(authorized.findMatches('owner_001',{profession:'Builder',memberships:[{principal_ref:'outsider_005'}]}),[]);
+});
