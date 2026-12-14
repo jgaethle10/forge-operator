@@ -30,6 +30,7 @@ export class EvercraftCirclesKernel {
  #applications=new Map();
  #invitations=new Map();
  #introductions=new Map();
+ #contributions=new Map();
  #authorize;
  #newId;
  #now;
@@ -209,6 +210,40 @@ export class EvercraftCirclesKernel {
   this.#member(circleId,principal);
   return [...this.#introductions.values()].filter(i=>i.circle_id===circleId&&
     (i.sender_ref===principal||i.recipient_ref===principal)).map(clone);
+ }
+ proposeContribution(actor,{circleId,counterparty,kind,summary,evidenceRef}={}){
+  const principal=this.#actor(actor,'circles.contribution.propose',String(circleId||''));
+  this.#member(circleId,principal);
+  const recipient=safePrincipal(counterparty);
+  ensure(recipient!==principal,'counterparty_required');
+  this.#member(circleId,recipient);
+  ensure(['research','engineering','introduction','referral','collaboration'].includes(kind),'contribution_kind_invalid');
+  const description=requireText(summary,'summary',280);
+  const evidence=requireText(evidenceRef,'evidence_ref',160);
+  ensure(/^[A-Za-z0-9][A-Za-z0-9:._-]{2,159}$/.test(evidence),'evidence_ref_invalid');
+  ensure(![...this.#contributions.values()].some(x=>x.circle_id===circleId&&x.author_ref===principal&&x.counterparty_ref===recipient&&x.evidence_ref===evidence),'contribution_duplicate');
+  const id='contribution_'+this.#newId();
+  this.#contributions.set(id,{id,circle_id:circleId,author_ref:principal,counterparty_ref:recipient,
+   kind,summary:description,evidence_ref:evidence,state:'proposed',created_at:this.#now(),
+   evidence_verified:false,commercial_agreement:false,payment_verified:false});
+  return {contribution_id:id,state:'proposed',commercial_agreement:false,payment_verified:false};
+ }
+ respondContribution(actor,{contributionId,acknowledge}={}){
+  const principal=this.#actor(actor,'circles.contribution.respond',String(contributionId||''));
+  const record=this.#contributions.get(String(contributionId||''));
+  ensure(record&&record.counterparty_ref===principal,'contribution_not_yours');
+  this.#member(record.circle_id,principal);
+  ensure(record.state==='proposed','contribution_already_resolved');
+  ensure(typeof acknowledge==='boolean','acknowledge_boolean_required');
+  record.state=acknowledge?'acknowledged':'disputed';
+  record.responded_at=this.#now();
+  return {contribution_id:record.id,state:record.state,commercial_agreement:false,payment_verified:false};
+ }
+ myContributions(actor,{circleId}={}){
+  const principal=this.#actor(actor,'circles.contribution.read',String(circleId||''));
+  this.#member(circleId,principal);
+  return [...this.#contributions.values()].filter(x=>x.circle_id===circleId&&
+   (x.author_ref===principal||x.counterparty_ref===principal)).map(clone);
  }
  // Public response never exposes profile, referrals, organizer identifiers, regions or seats.
  publicReadiness(){
