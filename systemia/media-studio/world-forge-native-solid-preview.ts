@@ -153,7 +153,7 @@ function sceneFaces(project:WorldForgeProject):Face3[]{
     if(!mesh) continue;
     const material=materialFor(project,node);
     for(const face of mesh.faces){
-      const points=face.map(index=>transformPoint(matrix,mesh.vertices[index]));
+      const points=face.map(index=>transformPoint(project,node,mesh.vertices[index]));
       faces.push({
         node,
         points,
