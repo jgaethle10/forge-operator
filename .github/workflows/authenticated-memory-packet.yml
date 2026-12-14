@@ -1,0 +1,57 @@
+name: Authenticated memory packet research
+on:
+  pull_request:
+    paths:
+      - 'systemia/research/memory-packet/**'
+      - '.github/workflows/authenticated-memory-packet.yml'
+      - 'systemia/lineage/large-object.mjs'
+      - 'systemia/saban/**'
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify authenticated string-hash packet
+        run: node --test systemia/research/memory-packet/authenticated-packet.test.mjs
+      - name: Verify equally authenticated full-record control
+        run: node --test systemia/research/memory-packet/authenticated-full-record.test.mjs
+      - name: Verify compact-index authenticated packet
+        run: node --test systemia/research/memory-packet/compact-index-packet.test.mjs
+      - name: Verify root-anchored key rotation and revocation
+        run: node --test systemia/research/memory-packet/trust-keyring.test.mjs
+      - name: Verify Lineage object-store interoperability
+        run: node --test systemia/research/memory-packet/lineage-interop.test.mjs
+      - name: Verify encrypted Saban replication and reconstruction
+        run: node --test systemia/research/memory-packet/saban-interop.test.mjs
+      - name: Verify Saban private benchmark resource admission
+        run: node --test systemia/research/memory-packet/resource-policy.test.mjs
+      - name: Verify cgroup v2 resource observation
+        run: node --test systemia/research/memory-packet/cgroup-v2-observer.test.mjs
+      - name: Verify bounded private benchmark runner
+        run: node --test systemia/research/memory-packet/bounded-private-runner.test.mjs
+      - name: Verify isolated codec trial and balanced evidence logic
+        run: node --test systemia/research/memory-packet/codec-trial.test.mjs
+      - name: Check balanced private comparison entry syntax
+        run: node --check systemia/research/memory-packet/balanced-private-comparison.mjs
+      - name: Verify selective memory retrieval and tamper rejection
+        run: node --test systemia/research/memory-packet/selective-memory.test.mjs
+      - name: Verify grouped memory retrieval and locality accounting
+        run: node --test systemia/research/memory-packet/grouped-memory.test.mjs
+      - name: Verify finite-cache workload replay and train-only selection
+        run: node --test systemia/research/memory-packet/workload-memory.test.mjs
+      - name: Verify complete paired placement evidence and fixed baseline
+        run: node --test systemia/research/memory-packet/placement-study-summary.test.mjs
+      - name: Check paired placement driver syntax
+        run: node --check systemia/research/memory-packet/paired-private-placement.mjs
+      - name: Verify pinned cohort ID disjointness logic
+        run: node --test systemia/research/memory-packet/cohort-disjointness.test.mjs
+      - name: Compare all three signed storage formats
+        run: node systemia/research/memory-packet/benchmark.mjs --synthetic
