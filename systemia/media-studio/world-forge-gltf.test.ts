@@ -53,7 +53,7 @@ function buildPng(){
   ]);
 }
 
-function buildFixture(withTexture=false,imageInBufferView=false,corruptPng=false,matrixNode=false){
+function buildFixture(withTexture=false,imageInBufferView=false,corruptPng=false,matrixNode=false,withoutSampler=false){
   const positions=Buffer.alloc(36);
   [
     0,0,0,
@@ -119,7 +119,7 @@ function buildFixture(withTexture=false,imageInBufferView=false,corruptPng=false
       ? {bufferView:2,mimeType:'image/png'}
       : {uri:`data:image/png;base64,${png.toString('base64')}`}];
     document.samplers=[{magFilter:9728,minFilter:9984,wrapS:33071,wrapT:33648}];
-    document.textures=[{source:0,sampler:0}];
+    document.textures=withoutSampler?[{source:0}]:[{source:0,sampler:0}];
   }
   const json=Buffer.from(JSON.stringify(document),'utf8');
   const jsonChunk=Buffer.concat([json,Buffer.alloc((4-json.byteLength%4)%4,0x20)]);
@@ -241,11 +241,11 @@ test('decodes embedded PNG data URIs and bufferView textures into rights-bound c
   assert.equal(srgb.metadata?.height,1);
   assert.equal(srgb.metadata?.format,'rgba8unorm');
   assert.deepEqual(srgb.metadata?.sampler,{
-    magFilter:'linear',
-    minFilter:'linear',
-    mipmapFilter:'none',
-    wrapS:'repeat',
-    wrapT:'repeat'
+    magFilter:'nearest',
+    minFilter:'nearest',
+    mipmapFilter:'nearest',
+    wrapS:'clamp-to-edge',
+    wrapT:'mirrored-repeat'
   });
   assert.equal(srgb.rightsState,'unknown');
   assert.equal(linear.rightsState,'unknown');
@@ -258,6 +258,18 @@ test('decodes embedded PNG data URIs and bufferView textures into rights-bound c
     [{slot:'base_color',channel:'rgba'},{slot:'normal',channel:'rgb'}]
   );
   assert.equal(result.receipt.unsupportedFeatures.some(item=>item.includes('image_mime_type_unsupported')),false);
+
+  const defaultSamplerResult=importGltfToWorldForge(buildFixture(true,false,false,false,true),options({
+    sourceRef:'fixture:default-texture-sampler.glb'
+  }));
+  const defaultSampler=defaultSamplerResult.project.assets.find(asset=>asset.kind==='texture'&&asset.metadata?.colorSpace==='srgb');
+  assert.deepEqual(defaultSampler?.metadata?.sampler,{
+    magFilter:'linear',
+    minFilter:'linear',
+    mipmapFilter:'none',
+    wrapS:'repeat',
+    wrapT:'repeat'
+  });
 
   const bufferViewResult=importGltfToWorldForge(buildFixture(true,true),options({
     sourceRef:'fixture:buffer-view-texture.glb'
