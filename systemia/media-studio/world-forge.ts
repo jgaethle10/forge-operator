@@ -111,7 +111,7 @@ export interface WorldForgeMaterial {
   alphaCutoff?:number;
   doubleSided?:boolean;
   textureBindings?:Array<{
-    slot:'base_color'|'normal'|'roughness'|'metallic'|'emissive'|'opacity';
+    slot:'base_color'|'normal'|'roughness'|'metallic'|'emissive'|'opacity'|'occlusion';
     assetId:string;
   }>;
   sourceRefs?:string[];
