@@ -47,5 +47,9 @@ jobs:
         run: node --test systemia/research/memory-packet/grouped-memory.test.mjs
       - name: Verify finite-cache workload replay and train-only selection
         run: node --test systemia/research/memory-packet/workload-memory.test.mjs
+      - name: Verify complete paired placement evidence and fixed baseline
+        run: node --test systemia/research/memory-packet/placement-study-summary.test.mjs
+      - name: Check paired placement driver syntax
+        run: node --check systemia/research/memory-packet/paired-private-placement.mjs
       - name: Compare all three signed storage formats
         run: node systemia/research/memory-packet/benchmark.mjs --synthetic

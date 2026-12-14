@@ -187,3 +187,9 @@ Three preregistered seed pairs across sparse/local/mixed profiles. Each of nine 
     node systemia/research/memory-packet/bounded-private-runner.mjs --private-input /secure/cohort.json --placement-study local-1 --receipt /secure/placement-local-1.json
 
 Valid shard names: sparse-1 through sparse-3, local-1 through local-3, mixed-1 through mixed-3. Each uses existing one-CPU, 512 MiB, zero-swap, 16-task, 180-second limits. A timeout is a failed shard, not permission to relax limits. Cohort A remains development data; independent corpus selection, real traces, distribution-shift evaluation, global fixed-layout aggregation and physical adapter measurements remain open. Candidate not physically executed yet.
+
+The sequential paired driver runs all nine shards (local first), checks the exact private input SHA-256 before and after each service, preserves owner-only receipts in a new directory, and writes a summary only when all nine valid distinct cgroups complete. No retry or limit increase on failure. The summary recomputes train-only fixed-layout baselines per observation window, oracle regret, median/worst case, paired comparisons and an exploratory 10% aggregate regret gate. This gate on Cohort A is not an independent validation result. Storage is charged once per case, not once for a shared archive.
+
+    node systemia/research/memory-packet/paired-private-placement.mjs --private-input /secure/cohort.json --sha256 VERIFIED_INPUT_SHA256 --receipt-dir /secure/new-placement-study
+
+Driver and summary require physical execution; synthetic tests use aggregate fixtures only.
