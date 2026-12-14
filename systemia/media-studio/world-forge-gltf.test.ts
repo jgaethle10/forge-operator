@@ -118,7 +118,8 @@ function buildFixture(withTexture=false,imageInBufferView=false,corruptPng=false
     document.images=[imageInBufferView
       ? {bufferView:2,mimeType:'image/png'}
       : {uri:`data:image/png;base64,${png.toString('base64')}`}];
-    document.textures=[{source:0}];
+    document.samplers=[{magFilter:9728,minFilter:9984,wrapS:33071,wrapT:33648}];
+    document.textures=[{source:0,sampler:0}];
   }
   const json=Buffer.from(JSON.stringify(document),'utf8');
   const jsonChunk=Buffer.concat([json,Buffer.alloc((4-json.byteLength%4)%4,0x20)]);
