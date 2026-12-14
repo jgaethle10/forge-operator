@@ -389,7 +389,7 @@ async function consumeArtifactMemory({authorityRoot,repo,shared,config,observati
 // Translate the current verified memory handoff into an existing control-plane
 // plan for a bounded, owner-pinned next objective. This is a preview, not a
 // second mission store, admission publication, registry permit or worker.
-async function prepareMemorySuccessor({authorityRoot,repo,config,observation,memory,now,tick}){
+async function prepareMemorySuccessor({authorityRoot,repo,config,observation,memory,previous,now,tick}){
  const result={status:'not_configured',candidates:[],successor_admitted:false,
   independent_qa_verified:false,execution_authorized:false};
  if(config===undefined)return result;
@@ -427,9 +427,14 @@ async function prepareMemorySuccessor({authorityRoot,repo,config,observation,mem
   const request={mission_key:ack.mission_key,goal_key:goalKey,objective:template.objective,
    success_condition:template.success_condition,context_refs:['context:'+ack.record_id,
     ack.review_key,'sha256:'+templateHash],tasks:template.tasks};
-  // Freeze the planning clock to the verified historical memory observation.
-  // Identical evidence and template retain the same admission bytes across ticks.
-  const planClock=Date.parse(ack.historical_observed_at);
+  // Reuse the actual previous planning timestamp only for the same consecutive
+  // preview. Never backdate a new admission to a historical artifact record.
+  const previousCandidate=previous?.company_tick===tick-1?
+   previous.memory_bound_successor?.candidates?.find(x=>x.goal_key===goalKey&&
+    x.template_sha256===templateHash&&x.memory_record_id===ack.record_id&&
+    x.memory_record_receipt_hash===ack.record_receipt_hash&&
+    x.plan_sha256===digest(JSON.stringify(x.plan))):null;
+  const planClock=previousCandidate?Date.parse(previousCandidate.plan.receipt.admitted_at):+new Date(now);
   if(!Number.isFinite(planClock)||planClock>+new Date(now))return result;
   const plan=admitMission({request,rootDir:repo,now:new Date(planClock)});
   assertControlPlane(plan);
@@ -652,7 +657,7 @@ export async function runPrivateCompanyInventory({
    const after=await readPrivate(authorityRoot,LATEST);
    if(after.sha256!==committed.sha256)throw Error('observation changed during memory consumption');
    const successor=await prepareMemorySuccessor({authorityRoot,repo,config:b.successor_memory_templates,
-    observation:committed.value,memory,now,tick});
+    observation:committed.value,memory,previous:previous?.value,now,tick});
    const finalBinding=await readPrivate(authorityRoot,BINDINGS);
    if(finalBinding.sha256!==bindings.sha256)throw Error('owner binding changed');
    const rosterNow=await readPrivate(authorityRoot,EXPECTED);
