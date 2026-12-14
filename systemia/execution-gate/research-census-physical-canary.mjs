@@ -60,12 +60,12 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   if(invoke('/usr/bin/systemctl',['--user','stop',unit])!==true)return held('stop_not_confirmed',{automatic_runtime_ceiling_requested:true});
   const cleanup=observeCleanup({prior});
   if(cleanup?.status!=='allocation_cgroup_empty_observed'||cleanup.cgroup_subtree_empty!==true||
-   cleanup.descendant_escape_excluded!==true||cleanup.observation?.descendant_escape_excluded!==true||
+   cleanup.descendant_escape_controls_verified!==true||cleanup.observation?.descendant_escape_controls_verified!==true||
    cleanup.observation?.compute_lease_id!==id||cleanup.observation.allocation_observation_ref!==prior.observation_ref||
    !hash(cleanup.observation_ref))return held('cleanup_not_confirmed',{automatic_runtime_ceiling_requested:true});
   return {status:'inert_attempt_lifecycle_observed',allocation_observation_ref:prior.observation_ref,
    cleanup_observation_ref:cleanup.observation_ref,resource_limits_observed:true,cgroup_subtree_empty:true,
-   capacity_reserved:false,capacity_released:false,descendant_escape_excluded:true,
+   capacity_reserved:false,capacity_released:false,descendant_escape_excluded:false,descendant_escape_controls_verified:true,
    network_namespace_separated:true,network_address_families_restricted:true,network_isolation_verified:true,
    cgroup_hierarchy_read_only_verified:true,source_checkout_read_only_verified:true,
    execution_authorized:false,scanner_executed:false};
