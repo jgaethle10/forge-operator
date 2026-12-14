@@ -3,6 +3,7 @@ import { createHash, generateKeyPairSync } from 'node:crypto';
 import { gzipSync } from 'node:zlib';
 import { performance } from 'node:perf_hooks';
 import assert from 'node:assert/strict';
+import { benchmarkOne, CODECS } from './codec-trial.mjs';
 import { encode, reconstruct, LIMITS } from './authenticated-packet.mjs';
 import { encodeFullRecords, reconstructFullRecords } from './authenticated-full-record.mjs';
 import { encodeCompact, reconstructCompact } from './compact-index-packet.mjs';
@@ -99,7 +100,9 @@ try {
   } else if (args.length===2 && args[0]==='--private-input') {
     console.log(JSON.stringify(bench('private-cohort',readBounded(args[1])),null,2));
   } else if (args.length===4 && args[0]==='--private-input' && args[2]==='--label' && /^[a-z0-9_-]{1,64}$/.test(args[3])) {
-    console.log(JSON.stringify(bench(args[3],readBounded(args[1])),null,2));
+    const codec=CODECS.find(c=>args[3]==='private-'+c);
+    const records=readBounded(args[1]);
+    console.log(JSON.stringify(codec?benchmarkOne(codec,records):bench(args[3],records),null,2));
   } else throw Error('usage');
 } catch {
   // Do not emit source snippets, paths, private payloads or keys, even on failure.
