@@ -12,7 +12,6 @@ on:
       - 'systemia/world-engine/**'
       - '.github/workflows/earthworks-blender-bridge.yml'
       - 'package.json'
-      - 'package-lock.json'
   push:
     branches: [main]
     paths:
@@ -39,7 +38,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-          cache: npm
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
