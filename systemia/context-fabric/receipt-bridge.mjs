@@ -207,6 +207,50 @@ export class EvercraftContextReceiptBridge {
     });
   }
 
+  // A private integrity observation may become a restricted historical
+  // memory record, not a scientific conclusion or a dispatch instruction.
+  // The trusted host supplies the receipt and its current authorized writer.
+  projectSuccessorArtifactIntegrity({ actor_ref, receipt } = {}) {
+    assertSchema(receipt, 'evercraft.systemia.successor-artifact-integrity-receipt.v1');
+    verifyStableSha256Receipt(receipt);
+    const hex = x => typeof x === 'string' && /^[a-f0-9]{64}$/.test(x);
+    const identifier = x => typeof x === 'string' && x.length > 0 && x.length <= 240;
+    if (receipt.status !== 'declared_artifact_integrity_matched' ||
+        receipt.independent_qa_verified !== false || receipt.successor_admitted !== false ||
+        receipt.execution_authorized !== false ||
+        !identifier(receipt.mission_key) || !identifier(receipt.predecessor_goal_key) ||
+        !['admission_sha256','completion_evidence_sha256','goal_sha256','expectation_manifest_sha256'].every(k => hex(receipt[k])) ||
+        receipt.review_key !== 'successor:' + sha256([
+          receipt.mission_key, receipt.predecessor_goal_key,
+          receipt.admission_sha256, receipt.completion_evidence_sha256
+        ]).slice(7) ||
+        !Number.isSafeInteger(receipt.artifact_count) || receipt.artifact_count < 1 || receipt.artifact_count > 16 ||
+        !Number.isFinite(Date.parse(receipt.observed_at))) {
+      throw new Error('successor_integrity_receipt_invalid');
+    }
+    return this.fabric.ingestRecord({
+      idempotency_key: 'receipt-bridge:successor-integrity:' + receipt.receipt_hash,
+      actor_ref: requiredString(actor_ref, 'actor_ref'),
+      namespace: 'systemia',
+      kind: 'successor_artifact_integrity_observation',
+      title: 'Predecessor artifact integrity observation',
+      text: 'At the recorded observation time, ' + receipt.artifact_count +
+        ' declared artifacts matched pinned expectations. This is a historical byte-integrity observation only. Independent objective QA, successor admission and execution authority are not established.',
+      tags: ['collider','artifact-integrity','successor-review'],
+      entity_ref: receipt.review_key,
+      predicate: 'historical_artifact_integrity',
+      claim_value: 'declared_artifact_integrity_matched',
+      evidence_state: 'observed',
+      content_trust_state: 'derived_summary',
+      visibility: 'restricted',
+      required_scope: 'context.read.systemia',
+      source_ref: 'systemia:successor-integrity:' + receipt.receipt_hash,
+      source_receipt_schema: receipt.schema,
+      source_receipt_hash: receipt.receipt_hash,
+      observed_at: receipt.observed_at,
+    });
+  }
+
   project({ actor_ref, receipt, namespace = null } = {}) {
     switch (receipt?.schema) {
       case 'evercraft.execution-gate.lease-event.v1':
@@ -215,6 +259,9 @@ export class EvercraftContextReceiptBridge {
         return this.projectIntakeAdmission({ actor_ref, receipt, namespace: namespace || 'systemia' });
       case 'evercraft.systemia.mission-admission-receipt.v1':
         return this.projectMissionAdmission({ actor_ref, receipt, namespace: namespace || 'systemia' });
+      case 'evercraft.systemia.successor-artifact-integrity-receipt.v1':
+        if (namespace !== null && namespace !== 'systemia') throw new Error('successor_integrity_namespace_invalid');
+        return this.projectSuccessorArtifactIntegrity({ actor_ref, receipt });
       default:
         throw new Error('unsupported_receipt_schema');
     }
