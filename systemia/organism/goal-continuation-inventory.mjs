@@ -4,6 +4,7 @@ import {open,lstat,realpath,rename,unlink,link} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import path from 'node:path';
+import {EvercraftContextReceiptBridge} from '../context-fabric/receipt-bridge.mjs';
 import {selectCapabilityAdapter} from './capability-runtime.mjs';
 import {refreshGoal,FORCED_HUMAN_GATE_WORK_TYPES,FORCED_HUMAN_GATE_IMPACTS} from './goal-runtime.mjs';
 const id=x=>typeof x==='string'&&x.length>0&&x.length<=240;
@@ -323,6 +324,53 @@ async function verifySuccessorArtifacts({authorityRoot,observation,records,confi
  }catch{return {...result,rows:[],artifact_integrity_matched:0};}
 }
 
+// Existing Context/Passport stores only. The caller's private binding opts
+// into this limited historical-memory write, not execution or successor admission.
+async function consumeArtifactMemory({authorityRoot,repo,shared,config,observation,now}){
+ const result={status:'not_configured',rows:[],memory_records_verified:0,execution_authorized:false};
+ if(config===undefined)return result;
+ result.status='held';
+ if(config?.enabled!==true||!id(config.actor_ref))return result;
+ try{
+  const dirs=[config.context_state_dir,config.passport_state_dir];
+  for(const dir of dirs){
+   if(typeof dir!=='string'||!path.isAbsolute(dir)||path.resolve(dir)!==dir||
+      dir===path.parse(dir).root||[authorityRoot,repo,shared].some(root=>overlaps(root,dir)))
+    throw Error('unsafe memory root');
+   await ownedDir(dir);
+  }
+  if(overlaps(...dirs))throw Error('memory roots overlap');
+  // Require existing store files rather than initializing unknown state roots.
+  // Passport filenames and Context records are checked below by their own APIs.
+  const bridge=new EvercraftContextReceiptBridge({contextStateDir:dirs[0],passportStateDir:dirs[1],
+   authorizationClock:()=>new Date()});
+  const handoffs=observation.successor_artifact_review?.rows?.filter(r=>r.memory_handoff_receipt)||[];
+  if(handoffs.length>8)throw Error('memory handoff bound exceeded');
+  for(const h of handoffs){
+   const r=h.memory_handoff_receipt;
+   const base={mission_key:h.mission_key,review_key:h.review_key,source_receipt_hash:r.receipt_hash,status:'held'};
+   try{
+    if(r.observed_at!==new Date(now).toISOString()||r.mission_key!==h.mission_key||r.review_key!==h.review_key)
+     throw Error('handoff identity mismatch');
+    const out=bridge.project({actor_ref:config.actor_ref,receipt:r});
+    if(!['recorded','duplicate','already_observed'].includes(out.state))throw Error('memory write held');
+    const read=bridge.fabric.getRecord(out.record.record_id,{actor_ref:config.actor_ref});
+    if(!read||read.record_id!==out.record.record_id||read.source_receipt_hash!==out.record.source_receipt_hash||
+       read.entity_ref!==r.review_key||read.content_is_instruction!==false||read.source_authority_inherited!==false)
+     throw Error('memory readback held');
+    const {receipt_hash,retraction,...body}=read;
+    if(retraction!==null||receipt_hash!=='sha256:'+digest(JSON.stringify(body)))throw Error('memory record hash invalid');
+    result.rows.push({...base,status:'memory_record_readback_verified',record_id:read.record_id,
+     historical_source_receipt_hash:read.source_receipt_hash,record_receipt_hash:receipt_hash,
+     disposition:out.state});
+    result.memory_records_verified++;
+   }catch{result.rows.push(base);}
+  }
+  result.status=result.rows.some(r=>r.status==='held')?'partial':'bounded_memory_consumption';
+  return result;
+ }catch{return result;}
+}
+
 const DIRECTORY='kaidance-rd-continuity';
 const EXPECTED=DIRECTORY+'/company-expected-missions.json';
 const BINDINGS=DIRECTORY+'/company-inventory-bindings.json';
@@ -457,7 +505,7 @@ export async function runPrivateCompanyInventory({
   const motion=compareEstateMotion(previous?.value,effectiveObservation,tick);
   const artifactReview=await verifySuccessorArtifacts({authorityRoot,observation:effectiveObservation,
    records:b.records,config:b.successor_artifact_review,now,tick});
-  await atomicPrivateObservation(authorityRoot,{
+  const privateReport={
    ...effectiveObservation,integration_review:planEstateIntegration(effectiveObservation),repair_preparation:repairPreparation,
    motion_feedback:{...motion,previous_receipt_sha256:motion.previous_tick===null?null:previous.sha256},
    successor_artifact_review:artifactReview,
@@ -465,7 +513,19 @@ export async function runPrivateCompanyInventory({
    expected_source_sha256:expected.sha256,binding_source_sha256:bindings.sha256,
    denominator_authority:'owner_supplied_not_independently_verified',
    live_registry_verified:false,live_capacity_verified:false
-  });
+  };
+  await atomicPrivateObservation(authorityRoot,privateReport);
+  if(b.successor_memory_consumption!==undefined){
+   const committed=await readPrivate(authorityRoot,LATEST);
+   const currentBinding=await readPrivate(authorityRoot,BINDINGS);
+   if(committed.value.company_tick!==tick||currentBinding.sha256!==bindings.sha256||
+      committed.sha256!==digest(Buffer.from(JSON.stringify(privateReport,null,2)+'\n')))throw Error('observation changed');
+   const memory=await consumeArtifactMemory({authorityRoot,repo,shared,config:b.successor_memory_consumption,
+    observation:committed.value,now});
+   const after=await readPrivate(authorityRoot,LATEST);
+   if(after.sha256!==committed.sha256)throw Error('observation changed during memory consumption');
+   await atomicPrivateObservation(authorityRoot,{...privateReport,successor_memory_consumption:memory});
+  }
   // Only coarse status leaves the private root. A prior report is stale
   // unless its tick matches the current successful observation.
   return {status:'private_observation_written'};
