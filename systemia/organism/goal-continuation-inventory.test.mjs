@@ -317,3 +317,37 @@ test('bounded observation recovery rotates through all eligible mission keys wit
  assert.equal(new Set(seen).size,19);
  assert.throws(()=>selectObservationRecoveryBatch([candidates[0],candidates[0]],30),/invalid/);
 });
+
+import {compareEstateMotion} from './goal-continuation-inventory.mjs';
+test('successive real checkpoint observations feed motion evidence back without counting repeated results',async()=>{
+ await exportFixture(async({config,latest,dir,calls})=>{
+  const first=await runPrivateCompanyInventory(config);
+  assert.equal(first.status,'private_observation_written');
+  assert.equal(JSON.parse(await readFile(latest,'utf8')).motion_feedback.status,'baseline_required');
+  const original=JSON.parse(await readFile(join(dir,'goal.json'),'utf8'));
+  const active=startGoalWork({state:original,workKey:'one',now:config.now});
+  const done=recordGoalOutcome({state:active,workKey:'one',expectedAttempt:1,result:'complete',receiptRef:'fixture:motion',now:config.now});
+  await writeFile(join(dir,'goal.json'),JSON.stringify(done));
+  await runPrivateCompanyInventory({...config,tick:config.tick+1,now:new Date(+config.now+300000)});
+  let out=JSON.parse(await readFile(latest,'utf8'));
+  assert.equal(out.motion_feedback.checkpoint_motion_count,1);
+  assert.equal(out.motion_feedback.reported_completion_increases,1);
+  assert.equal(out.motion_feedback.independently_verified_work,0);
+  assert.match(out.motion_feedback.previous_receipt_sha256,/^[0-9a-f]{64}$/);
+  await runPrivateCompanyInventory({...config,tick:config.tick+2,now:new Date(+config.now+600000)});
+  out=JSON.parse(await readFile(latest,'utf8'));
+  assert.equal(out.motion_feedback.checkpoint_motion_count,0);
+  assert.equal(out.motion_feedback.reported_completion_increases,0);
+  assert.equal(calls(),0);
+ });
+});
+test('motion feedback flags changed same-revision digest and never infers progress across a gap',()=>{
+ const base={mission_key:'alpha',goal_key:'goal',goal_revision:3,goal_state_sha256:'a'.repeat(64),
+  admission_sha256:'b'.repeat(64),receipted_complete_count:1};
+ const before={schema:'evercraft.systemia.continuation-inventory-observation.v1',company_tick:7,rows:[base]};
+ const after={...before,rows:[{...base,goal_state_sha256:'c'.repeat(64),receipted_complete_count:2}]};
+ let out=compareEstateMotion(before,after,8);
+ assert.equal(out.changes[0].change,'same_revision_digest_changed');
+ assert.equal(out.reported_completion_increases,0);
+ assert.equal(compareEstateMotion(before,after,9).status,'baseline_required');
+});
