@@ -483,6 +483,7 @@ function sceneRoots(
   parentByChild:Map<number,number>
 ):Array<{name:string;roots:number[]}>{
   if(Array.isArray(document.scenes)&&document.scenes.length){
+    if(document.scenes.length>64) throw new Error('world_forge_gltf_scene_count_exceeds_limit');
     return document.scenes.map((raw,index)=>{
       const scene=obj(raw,`scene_${index}`);
       const roots=scene.nodes===undefined?[]:list(scene.nodes,`scene_${index}_nodes`)
@@ -517,18 +518,30 @@ function validateNodeGraph(nodes:JsonObject[]){
       parentByChild.set(child,parent);
     }
   }
-  const visiting=new Set<number>();
-  const visited=new Set<number>();
-  const visit=(index:number)=>{
-    if(visiting.has(index)) throw new Error(`world_forge_gltf_node_cycle:${index}`);
-    if(visited.has(index)) return;
-    visiting.add(index);
-    const children=nodes[index].children===undefined?[]:list(nodes[index].children,`node_${index}_children`);
-    for(const child of children) visit(Number(child));
-    visiting.delete(index);
-    visited.add(index);
-  };
-  for(let index=0;index<nodes.length;index++) visit(index);
+  const state=new Uint8Array(nodes.length);
+  for(let start=0;start<nodes.length;start++){
+    if(state[start]===2) continue;
+    const stack:Array<{index:number;exit:boolean}>=[{index:start,exit:false}];
+    while(stack.length){
+      const current=stack.pop()!;
+      if(current.exit){
+        state[current.index]=2;
+        continue;
+      }
+      if(state[current.index]===1){
+        throw new Error(`world_forge_gltf_node_cycle:${current.index}`);
+      }
+      if(state[current.index]===2) continue;
+      state[current.index]=1;
+      stack.push({index:current.index,exit:true});
+      const children=nodes[current.index].children===undefined
+        ? []
+        : list(nodes[current.index].children,`node_${current.index}_children`);
+      for(let index=children.length-1;index>=0;index--){
+        stack.push({index:Number(children[index]),exit:false});
+      }
+    }
+  }
   return parentByChild;
 }
 
@@ -543,18 +556,35 @@ export function importGltfToWorldForge(
     throw new Error('world_forge_gltf_license_invalid');
   }
 
+  const importOptions:GltfGeometryImportOptions={
+    ...options,
+    maxSourceBytes:options.maxSourceBytes??16*1024*1024,
+    maxBufferBytes:options.maxBufferBytes??16*1024*1024,
+    maxPrimitives:options.maxPrimitives??64,
+    maxTotalVertices:options.maxTotalVertices??100000
+  };
+  if(importOptions.maxSourceBytes!>32*1024*1024||importOptions.maxBufferBytes!>32*1024*1024||
+    importOptions.maxPrimitives!>64||importOptions.maxTotalVertices!>100000){
+    throw new Error('world_forge_gltf_resource_limit_exceeded');
+  }
   const decoded=decodeGltfSource(source,{
-    maxSourceBytes:options.maxSourceBytes,
-    maxBufferBytes:options.maxBufferBytes
+    maxSourceBytes:importOptions.maxSourceBytes,
+    maxBufferBytes:importOptions.maxBufferBytes
   });
   const document=decoded.document as JsonObject;
   const rawNodes=document.nodes===undefined?[]:list(document.nodes,'nodes');
+  if(rawNodes.length>4096) throw new Error('world_forge_gltf_node_count_exceeds_limit');
   const nodes=rawNodes.map((value,index)=>obj(value,`node_${index}`));
   const parentByChild=validateNodeGraph(nodes);
   const scenes=sceneRoots(document,nodes,parentByChild);
   const meshDefs=document.meshes===undefined?[]:list(document.meshes,'meshes');
   const materialDefs=document.materials===undefined?[]:list(document.materials,'materials');
-  const geometryResult=importGltfGeometry(source,options);
+  if(meshDefs.length>2048||materialDefs.length>2048) throw new Error('world_forge_gltf_definition_count_exceeds_limit');
+  const imageDefs=document.images===undefined?[]:list(document.images,'images');
+  const textureDefs=document.textures===undefined?[]:list(document.textures,'textures');
+  const samplerDefs=document.samplers===undefined?[]:list(document.samplers,'samplers');
+  if(imageDefs.length>2048||textureDefs.length>2048||samplerDefs.length>2048) throw new Error('world_forge_gltf_texture_definition_count_exceeds_limit');
+  const geometryResult=importGltfGeometry(source,importOptions);
 
   const project=createEmptyWorldForgeProject({
     id:options.projectId??`gltf-${decoded.sourceDigest.slice(0,16)}`,
@@ -594,9 +624,6 @@ export function importGltfToWorldForge(
     materialFromGltf(obj(raw,`material_${index}`),index,options.sourceRef)
   ));
   const materialIds=project.materials.map(material=>material.id);
-  const imageDefs=document.images===undefined?[]:list(document.images,'images');
-  const textureDefs=document.textures===undefined?[]:list(document.textures,'textures');
-  const samplerDefs=document.samplers===undefined?[]:list(document.samplers,'samplers');
   const textureUnsupportedFeatures=new Set<string>();
   const textureAssetCache=new Map<string,string>();
   let totalDecodedTextureBytes=0;
@@ -770,46 +797,6 @@ export function importGltfToWorldForge(
     return root?Number(root[1]):0;
   }
 
-  const visitNode=(
-    sceneIndex:number,
-    nodeIndex:number,
-    parentId:string,
-    visiting:Set<number>
-  )=>{
-    if(visiting.has(nodeIndex)) throw new Error(`world_forge_gltf_scene_cycle:${sceneIndex}:${nodeIndex}`);
-    const sourceNode=nodes[nodeIndex];
-    if(!sourceNode) throw new Error(`world_forge_gltf_scene_node_missing:${nodeIndex}`);
-    const id=sceneNodeId(sceneIndex,nodeIndex);
-    const name=typeof sourceNode.name==='string'&&sourceNode.name.trim()?sourceNode.name:`Node ${nodeIndex+1}`;
-    project.nodes.push({
-      id,
-      name,
-      kind:'empty',
-      parentId,
-      transform:nodeTransform(sourceNode),
-      sourceRefs:[options.sourceRef],
-      tags:['gltf-import','scene-node'],
-      metadata:{
-        gltfSceneIndex:sceneIndex,
-        gltfNodeIndex:nodeIndex,
-        ...(sourceNode.mesh!==undefined?{gltfMeshIndex:sourceNode.mesh}:{})
-      }
-    });
-    sceneNodeCount++;
-    if(sourceNode.mesh!==undefined){
-      if(!Number.isInteger(sourceNode.mesh)||sourceNode.mesh<0){
-        throw new Error(`world_forge_gltf_node_mesh_invalid:${nodeIndex}`);
-      }
-      makeMeshChildren(id,nodeIndex,Number(sourceNode.mesh),name);
-    }
-    visiting.add(nodeIndex);
-    const children=sourceNode.children===undefined?[]:list(sourceNode.children,`node_${nodeIndex}_children`);
-    for(const child of children){
-      visitNode(sceneIndex,Number(child),id,visiting);
-    }
-    visiting.delete(nodeIndex);
-  };
-
   for(let sceneIndex=0;sceneIndex<scenes.length;sceneIndex++){
     const scene=scenes[sceneIndex];
     const rootId=`gltf-scene-root-${sceneIndex}`;
@@ -822,11 +809,50 @@ export function importGltfToWorldForge(
       tags:['gltf-import','scene-root'],
       metadata:{gltfSceneIndex:sceneIndex}
     });
-    for(const nodeIndex of scene.roots){
-      visitNode(sceneIndex,nodeIndex,rootId,new Set());
+    const visitedSceneNodes=new Set<number>();
+    const stack:Array<{nodeIndex:number;parentId:string}>=scene.roots
+      .slice()
+      .reverse()
+      .map(nodeIndex=>({nodeIndex,parentId:rootId}));
+    while(stack.length){
+      const {nodeIndex,parentId}=stack.pop()!;
+      if(visitedSceneNodes.has(nodeIndex)){
+        throw new Error(`world_forge_gltf_duplicate_scene_node_reference:${sceneIndex}:${nodeIndex}`);
+      }
+      visitedSceneNodes.add(nodeIndex);
+      const sourceNode=nodes[nodeIndex];
+      if(!sourceNode) throw new Error(`world_forge_gltf_scene_node_missing:${nodeIndex}`);
+      const id=sceneNodeId(sceneIndex,nodeIndex);
+      const name=typeof sourceNode.name==='string'&&sourceNode.name.trim()?sourceNode.name:`Node ${nodeIndex+1}`;
+      project.nodes.push({
+        id,
+        name,
+        kind:'empty',
+        parentId,
+        transform:nodeTransform(sourceNode),
+        sourceRefs:[options.sourceRef],
+        tags:['gltf-import','scene-node'],
+        metadata:{
+          gltfSceneIndex:sceneIndex,
+          gltfNodeIndex:nodeIndex,
+          ...(sourceNode.mesh!==undefined?{gltfMeshIndex:sourceNode.mesh}:{})
+        }
+      });
+      sceneNodeCount++;
+      if(sceneNodeCount>20000) throw new Error('world_forge_gltf_scene_instance_count_exceeds_limit');
+      if(sourceNode.mesh!==undefined){
+        if(!Number.isInteger(sourceNode.mesh)||sourceNode.mesh<0){
+          throw new Error(`world_forge_gltf_node_mesh_invalid:${nodeIndex}`);
+        }
+        makeMeshChildren(id,nodeIndex,Number(sourceNode.mesh),name);
+        if(meshInstanceCount>20000) throw new Error('world_forge_gltf_mesh_instance_count_exceeds_limit');
+      }
+      const children=sourceNode.children===undefined?[]:list(sourceNode.children,`node_${nodeIndex}_children`);
+      for(let childIndex=children.length-1;childIndex>=0;childIndex--){
+        stack.push({nodeIndex:Number(children[childIndex]),parentId:id});
+      }
     }
   }
-
   if(nodes.length===0){
     for(let meshIndex=0;meshIndex<meshDefs.length;meshIndex++){
       const mesh=obj(meshDefs[meshIndex],`mesh_${meshIndex}`);
