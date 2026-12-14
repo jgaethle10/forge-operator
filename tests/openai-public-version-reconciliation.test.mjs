@@ -21,13 +21,13 @@ test('existing Evercraft public listing is recorded as provider-portal evidence,
   assert.equal(evidence.evidence_type,'founder_provided_openai_platform_dashboard_screenshot');
   assert.notEqual(evidence.release_tracking.public_version,evidence.release_tracking.current_source_version);
 });
-test('prepared v1.0.6 is an in-place upgrade, not a second public listing or completed update',()=>{
-  assert.equal(manifest.version,'1.0.6');
+test('prepared v1.0.7 is an in-place upgrade to publisher-reported v1.0.6, not a second listing or completed update',()=>{
+  assert.equal(manifest.version,'1.0.7');
   assert.equal(submission.package_version,manifest.version);
   assert.equal(pluginSubmission.package_version,manifest.version);
   assert.equal(submission.existing_public_listing.portal_observed_version,'1.0.2');
   assert.equal(submission.existing_public_listing.release_action,'update_existing_listing_not_create_new');
-  assert.equal(pluginSubmission.existing_public_listing.upgrade_publication_status,'publisher_reports_published_not_independently_verified');
+  assert.equal(pluginSubmission.existing_public_listing.upgrade_publication_status,'not_submitted');
   assert.equal(evidence.release_tracking.update_existing_public_listing,true);
   assert.equal(evidence.release_tracking.upgrade_state,'not_submitted_or_confirmed');
 });
@@ -49,4 +49,7 @@ test('public portal status must not be misreported as independent discovery, sal
   assert.equal(ownerReport.remaining.outside_account_mcp_invocation,'not_verified');
   assert.equal(submission.existing_public_listing.publisher_reported_public_version,'1.0.6');
   assert.equal(submission.existing_public_listing.publication_evidence_state,'publisher_reported_not_independently_platform_verified');
+  assert.equal(submission.existing_public_listing.target_version,'1.0.7');
+  assert.equal(submission.existing_public_listing.upgrade_submission_status,'not_submitted');
+  assert.equal(manifest.extensions['com.openai'].review.commerce,false);
 });

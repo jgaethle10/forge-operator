@@ -326,7 +326,7 @@ test('ForensiScope discovery returns the verified one-button buyer entrance befo
  assert.ok(found.connections.some(x=>x.type==='mcp'&&x.url==='https://fabric.systemiacommandcenters.com/mcp'));
 });
 
-test('held $49 Website Audit may disclose a separate scoped $149 diagnosis, never a substitute checkout',async()=>{
+test('OpenAI plugin detail does not cross-promote a separate paid diagnosis or expose checkout state',async()=>{
   const canonical=loadFabricCatalogFromRepository();
   const call=(public_id)=>executeFabricDirectoryRpc({
     jsonrpc:'2.0',id:81,method:'tools/call',
@@ -336,26 +336,17 @@ test('held $49 Website Audit may disclose a separate scoped $149 diagnosis, neve
   const original=JSON.parse(readFileSync(new URL('../public/mesh/checkout-ready/verified-links.json',import.meta.url),'utf8'));
   const sku=original.links.find(x=>x.key==='asset-diagnosis');
   assert.equal(sku.amount_cents,14900);
-  assert.equal(result.buyer_checkout_available,false);
-  assert.equal(result.human_offer_url,null);
-  assert.deepEqual(result.human_buyer_options,[]);
-  assert.equal(result.related_independent_services.length,1);
-  const option=result.related_independent_services[0];
-  assert.equal(option.price_usd,149);
-  assert.equal(option.url,'https://jgaethle10.github.io/forge-operator/mesh/checkout-ready/asset-diagnosis/');
-  assert.equal(option.payment_url,null);
-  assert.equal(option.distinct_from_requested_offer,true);
-  assert.equal(option.requested_website_audit_checkout_still_held,true);
-  assert.equal(option.scope_and_delivery_confirmation_required,true);
-  assert.equal(option.purchase_initiated,false);
-  assert.ok(!JSON.stringify(option).includes(sku.url),'do not surface buy.stripe.com as a stand-in for held checkout');
+  for(const key of ['pricing','entry_paid_offer','commercial_state','buyer_checkout_available',
+    'human_offer_url','human_buyer_options','related_independent_services','checkout_evidence']){
+    assert.equal(Object.hasOwn(result,key),false,key);
+  }
+  assert.equal(result.public_id,'audit-center-website-audit-machine-v1');
   assert.equal(result.transactional,false);
   assert.equal(result.external_action_taken,false);
+  assert.ok(!JSON.stringify(result).includes(sku.url),'do not surface a paid upsell or buy link in plugin detail');
   const unrelated=(await call('findmypart-paid-hunt-v1')).result.structuredContent;
-  assert.deepEqual(unrelated.related_independent_services,[]);
-  assert.equal(unrelated.buyer_checkout_available,false);
+  assert.equal(Object.hasOwn(unrelated,'related_independent_services'),false);
 });
-
 
 test('Fabric MCP paginates the full read-only catalog with verifiable offsets',async()=>{
   const call=(args)=>executeFabricDirectoryRpc({
