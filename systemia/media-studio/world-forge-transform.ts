@@ -121,18 +121,24 @@ export function worldWorldForgeMatrix(
   return result;
 }
 
-export function transformWorldForgePoint(
-  nodes:WorldForgeNode[],
-  nodeId:string,
+export function transformPointByWorldForgeMatrix(
+  matrix:WorldForgeMat4,
   point:Vec3
 ):Vec3{
-  const matrix=worldWorldForgeMatrix(nodes,nodeId);
   const x=matrix[0]*point.x+matrix[4]*point.y+matrix[8]*point.z+matrix[12];
   const y=matrix[1]*point.x+matrix[5]*point.y+matrix[9]*point.z+matrix[13];
   const z=matrix[2]*point.x+matrix[6]*point.y+matrix[10]*point.z+matrix[14];
   const w=matrix[3]*point.x+matrix[7]*point.y+matrix[11]*point.z+matrix[15];
   if(!Number.isFinite(w)||Math.abs(w)<=1e-12) throw new Error('world_forge_point_transform_invalid');
   return {x:x/w,y:y/w,z:z/w};
+}
+
+export function transformWorldForgePoint(
+  nodes:WorldForgeNode[],
+  nodeId:string,
+  point:Vec3
+):Vec3{
+  return transformPointByWorldForgeMatrix(worldWorldForgeMatrix(nodes,nodeId),point);
 }
 
 export function worldForgeWorldPosition(nodes:WorldForgeNode[],nodeId:string):Vec3{
