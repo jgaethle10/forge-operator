@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EarthWorks | Quarry camera test</title>
+<style>body{margin:0;background:#171c20;color:#e8ecee;font:14px system-ui}header{padding:14px 20px;display:flex;gap:24px;align-items:center}strong{letter-spacing:.12em}#status{color:#e9b95d}#view{height:calc(100vh - 170px);min-height:320px}canvas{display:block}footer{padding:10px 20px;display:flex;gap:16px;align-items:center}button{padding:10px;background:#313c43;color:white;border:1px solid #67757c;border-radius:4px}pre{margin:0;white-space:pre-wrap;font-size:12px}footer{flex-wrap:wrap}#details{max-width:75vw}</style>
+<script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js","three/addons/":"./node_modules/three/examples/jsm/"}}</script></head>
+<body><header><strong>EARTHWORKS / QUARRY CAMERA TEST</strong><span id="status">Initializing local renderer</span></header><div id="view"></div><footer><button id="aerial" disabled>Aerial</button><button id="close" disabled>Equipment</button><button id="fly" disabled>Drone pass</button><button id="save" disabled>Save review receipt</button><pre id="details">Review only · no production import</pre></footer>
+<script type="module">
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {KTX2Loader} from 'three/addons/loaders/KTX2Loader.js';
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+const status=document.querySelector('#status'),view=document.querySelector('#view'),details=document.querySelector('#details'),save=document.querySelector('#save');
+const expected='069bbccfe0941d1b997bdd73711c8750d78efa61ab17c650f6f3dfe22fd889cd';
+try {
+ const response=await fetch('./excavator.glb');if(!response.ok)throw Error('source unavailable');
+ const bytes=await response.arrayBuffer();if(bytes.byteLength!==2690764)throw Error('source size');
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+ if(hash!==expected)throw Error('source hash');
+ const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+ renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;
+ view.append(renderer.domElement);
+ const scene=new THREE.Scene();scene.background=new THREE.Color(0x343b40);
+ const camera=new THREE.PerspectiveCamera(38,1,.01,1000);
+ const controls=new OrbitControls(camera,renderer.domElement);controls.enableDamping=true;
+ const pmrem=new THREE.PMREMGenerator(renderer),room=new RoomEnvironment(),env=pmrem.fromScene(room,.04);scene.environment=env.texture;room.dispose();
+ const ktx=new KTX2Loader().setTranscoderPath('./node_modules/three/examples/jsm/libs/basis/').detectSupport(renderer);
+ const loader=new GLTFLoader().setKTX2Loader(ktx).setMeshoptDecoder(MeshoptDecoder);
+ status.textContent='Decoding geometry and embedded textures';
+ const gltf=await loader.parseAsync(bytes,'./');
+ const model=gltf.scene;scene.add(model);
+ model.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3()),span=Math.max(size.x,size.y,size.z);
+ if(!Number.isFinite(span)||span<=0||span>1000)throw Error('invalid model bounds');
+ let meshes=0,triangles=0;const textures=new Set(),nodes=new Set();
+ model.traverse(o=>{nodes.add(o.name);if(!o.isMesh)return;meshes++;o.castShadow=true;o.receiveShadow=true;triangles+=(o.geometry.index?.count??o.geometry.attributes.position?.count??0)/3;for(const m of (Array.isArray(o.material)?o.material:[o.material])){for(const v of Object.values(m)){if(v?.isTexture)textures.add(v);}}});
+ const required=['upper_body','boom','stick','bucket','track_L','track_R'];
+ const missing=required.filter(n=>!nodes.has(n));
+ if(!meshes||!triangles||textures.size<3||missing.length)throw Error('decoded inventory incomplete: '+missing.join(','));
+
+ // Procedural quarry test, in units relative to the asset bounding span, not survey units.
+ const floor=bounds.min.y,origin=new THREE.Vector3(center.x,floor,center.z);
+ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
+ const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
+ function rand2(x,z){const t=Math.sin(x*127.1+z*311.7+43.91)*43758.5453;return t-Math.floor(t);}
+ function noise(x,z){const ix=Math.floor(x),iz=Math.floor(z),u=smooth(0,1,x-ix),v=smooth(0,1,z-iz);return THREE.MathUtils.lerp(THREE.MathUtils.lerp(rand2(ix,iz),rand2(ix+1,iz),u),THREE.MathUtils.lerp(rand2(ix,iz+1),rand2(ix+1,iz+1),u),v);}
+ function quarry(x,z){const ridge=Math.hypot(x*.94,(z+1.1)*1.13)+.26*(noise(x*.85,z*.85)-.5)+.16*Math.sin(x*1.8+z*.6);
+ const wall=(smooth(2.6,3.05,ridge)*.65+smooth(3.65,4.1,ridge)*.85+smooth(4.8,5.15,ridge)*.92+smooth(6.1,6.5,ridge)*.88);
+ const rough=(noise(x*5,z*5)-.5)*.1+(noise(x*19,z*19)-.5)*.028;
+ const pad=smooth(.85,1.45,Math.hypot(x,z));return pad*(wall+(noise(x*1.6,z*1.6)-.5)*.06+rough*clamp(wall+.25,.25,1.8));}
+ const geom=new THREE.PlaneGeometry(span*17,span*17,250,250);geom.rotateX(-Math.PI/2);
+ const attr=geom.attributes.position,col=new Float32Array(attr.count*3);
+ const dirt=new THREE.Color(0xa0835b),clay=new THREE.Color(0xb39c7f),rock=new THREE.Color(0x807c72),c=new THREE.Color();
+ for(let i=0;i<attr.count;i++){const x=attr.getX(i)/span,z=attr.getZ(i)/span,y=quarry(x,z);attr.setY(i,y*span);
+ const blend=smooth(.22,.75,y),band=.5+.5*Math.sin(y*32+noise(x*4,z*4)*2.6);c.copy(dirt).lerp(clay,noise(x*2,z*2)*.65).lerp(rock,blend*(.3+.68*band));
+ c.multiplyScalar(.78+.35*noise(x*24,z*24)+.1*noise(x*75,z*75));col.set([c.r,c.g,c.b],i*3);}
+ geom.setAttribute('color',new THREE.BufferAttribute(col,3));geom.computeVertexNormals();
+ // Original repeatable small-scale grain; no photo pixels or external textures.
+ const texCanvas=document.createElement('canvas');texCanvas.width=texCanvas.height=256;const ctx=texCanvas.getContext('2d'),pixels=ctx.createImageData(256,256);
+ for(let y=0;y<256;y++)for(let x=0;x<256;x++){const i=(y*256+x)*4,val=Math.round(118+65*rand2(x,y)+29*noise(x/9,y/9));pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=val;pixels.data[i+3]=255;}
+ ctx.putImageData(pixels,0,0);const bump=new THREE.CanvasTexture(texCanvas);bump.wrapS=bump.wrapT=THREE.RepeatWrapping;bump.repeat.set(34,34);bump.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
+ const ground=new THREE.Mesh(geom,new THREE.MeshStandardMaterial({vertexColors:true,roughness:.95,bumpMap:bump,bumpScale:span*.008}));ground.position.copy(origin);ground.receiveShadow=true;ground.castShadow=true;scene.add(ground);
+ // Sparse angular debris outside the level equipment pad.
+ const rubble=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshStandardMaterial({color:0x9b8c75,roughness:1}),380),dummy=new THREE.Object3D();
+ for(let i=0;i<380;i++){const a=rand2(i,7)*Math.PI*2,rr=2.25+rand2(i,8)*4.5,x=Math.cos(a)*rr,z=Math.sin(a)*rr-0.7,s=span*(.018+.072*rand2(i,9)**2);
+ dummy.position.set(origin.x+x*span,floor+quarry(x,z)*span+s*.24,origin.z+z*span);dummy.rotation.set(rand2(i,1)*3,rand2(i,2)*6,rand2(i,3)*3);dummy.scale.set(s*1.5,s*.65,s);dummy.updateMatrix();rubble.setMatrixAt(i,dummy.matrix);rubble.setColorAt(i,new THREE.Color().setHSL(.1+rand2(i,12)*.04,.13+rand2(i,13)*.12,.36+rand2(i,14)*.26));}
+ rubble.castShadow=true;rubble.receiveShadow=true;scene.add(rubble);
+ scene.background=new THREE.Color(0xc0cbd0);scene.fog=new THREE.FogExp2(0xc0cbd0,1/(span*55));
+ renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.toneMappingExposure=1.03;
+
+ const sun=new THREE.DirectionalLight(0xffefd7,3);sun.position.copy(center).add(new THREE.Vector3(span*6,span*10,span*4));sun.target.position.copy(center);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-span*8,right:span*8,top:span*8,bottom:-span*8,near:.01,far:span*28});sun.shadow.bias=-.00012;sun.shadow.normalBias=span*.005;scene.add(sun,sun.target);
+ 
+ let flyStart=null;
+ function aerial(){flyStart=null;controls.enabled=true;controls.target.copy(origin).add(new THREE.Vector3(0,span*.6,0));camera.position.copy(origin).add(new THREE.Vector3(span*7,span*8,span*8));controls.update();}
+ function close(){flyStart=null;controls.enabled=true;controls.target.copy(center);camera.position.copy(center).add(new THREE.Vector3(span*1.35,span*.8,span*1.3));controls.update();}
+ camera.near=span/1000;camera.far=span*100;camera.updateProjectionMatrix();aerial();
+ const aBtn=document.querySelector('#aerial'),cBtn=document.querySelector('#close'),fBtn=document.querySelector('#fly');for(const b of [aBtn,cBtn,fBtn])b.disabled=false;
+ aBtn.onclick=aerial;cBtn.onclick=close;fBtn.onclick=()=>{controls.enabled=false;flyStart=performance.now();};
+ function cameraTick(){if(flyStart===null){controls.update();return;}const u=Math.min(1,(performance.now()-flyStart)/14000),t=u*u*(3-2*u),a=.78+t*.75,rad=span*(10-4.5*t);camera.position.copy(origin).add(new THREE.Vector3(Math.sin(a)*rad,span*(8-4*t),Math.cos(a)*rad));camera.lookAt(origin.x,floor+span*.5,origin.z);if(u===1){flyStart=null;controls.target.set(origin.x,floor+span*.5,origin.z);controls.enabled=true;controls.update();}}
+
+ function resize(){const w=view.clientWidth,h=view.clientHeight;renderer.setSize(w,h);camera.aspect=w/h;camera.updateProjectionMatrix();}
+ addEventListener('resize',resize);resize();renderer.render(scene,camera);
+ const receipt={schema:'evercraft.earthworks.local-preview.v1',sourceSha256:hash,threeRevision:THREE.REVISION,decodedMeshObjects:meshes,decodedTriangles:triangles,materialTextureObjects:textures.size,modelBounds:[size.x,size.y,size.z],requiredNamedPartsPresent:true,geometryLoaded:true,materialTexturesLoaded:true,firstRenderCalled:true,visualReviewPassed:false,rigKinematicsVerified:false,rightsApproved:false,productionImportAuthorized:false};
+
+ const rigInventory=[];model.traverse(o=>{if(o.name)rigInventory.push({name:o.name,parent:o.parent?.name??null,position:o.position.toArray(),quaternion:o.quaternion.toArray(),scale:o.scale.toArray(),matrixWorld:o.matrixWorld.toArray()});});
+ Object.assign(receipt,{schema:'evercraft.earthworks.quarry-preview.v1',sceneKind:'synthetic_conceptual_quarry',terrainVertices:attr.count,terrainSeed:43.91,rubbleInstances:380,rigInventory,assetSource:'https://tevy.dev/models/excavator',assetDeclaredLicense:'CC0-1.0',assetMotion:false,droneCameraPathSeconds:14,actualFootage:false,metricSiteGeometryVerified:false,renderedVideo:false,publicationAuthorized:false});
+ status.textContent='SYNTHETIC QUARRY / REVIEW ONLY';details.textContent='23,306 source triangles expected · procedural terrain · static machinery · camera animation only';
+
+ save.disabled=false;save.onclick=()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(receipt,null,2)],{type:'application/json'})),a=document.createElement('a');a.href=url;a.download='earthworks-quarry-review.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+ renderer.setAnimationLoop(()=>{cameraTick();renderer.render(scene,camera);});
+}catch(e){status.textContent='HOLD / '+e.message;details.textContent='No import authorized';console.error(e);}
+</script></body></html>
