@@ -8,7 +8,8 @@ function fixture(){
  const prior={status:'allocation_cgroup_observed',observation:{compute_lease_id:id,unit,source_read_only_path:sourceRoot,
   network_namespace:{dev:'1',ino:'2'},network_isolation_verified:true,cgroup_hierarchy_read_only:true,
   descendant_escape_controls_verified:true,source_checkout_read_only:true,restrict_address_families:'none',
-  system_call_architectures:'native'},observation_ref:h('1'),resource_limits_observed:true};
+  system_call_architectures:'native',restrict_namespaces:'yes',private_mounts:true,stdio_null:true,
+  system_call_filter_verified:true},observation_ref:h('1'),resource_limits_observed:true};
  const cleanup={status:'allocation_cgroup_empty_observed',observation:{compute_lease_id:id,allocation_observation_ref:h('1'),descendant_escape_excluded:true},
   observation_ref:h('2'),cgroup_subtree_empty:true,descendant_escape_excluded:true};
  const options={authorize:true,hostname:'NextGen',platform:'linux',newId:()=>id,sourceRoot,
@@ -33,7 +34,9 @@ test('fixed owned systemd lifecycle requests ceilings and independently checks c
  assert.deepEqual(f.commands[0].args.slice(-3),['--','/usr/bin/sleep','120']);
  for(const x of ['--property=PrivateNetwork=yes','--property=ProtectSystem=strict','--property=ProtectHome=read-only',
   '--property=RestrictAddressFamilies=none','--property=SystemCallArchitectures=native',
-  '--property=SystemCallFilter=~@network-io io_uring_setup','--property=ReadOnlyPaths=/sys/fs/cgroup',
+  '--property=SystemCallFilter=~@network-io @mount io_uring_setup','--property=RestrictNamespaces=yes',
+  '--property=PrivateMounts=yes','--property=StandardInput=null','--property=StandardOutput=null','--property=StandardError=null',
+  '--property=ReadOnlyPaths=/sys/fs/cgroup',
   '--property=ReadOnlyPaths='+sourceRoot,
   '--property=MemoryMax=536870912','--property=CPUQuota=75%','--property=TasksMax=32','--property=RuntimeMaxSec=120s','--property=KillMode=control-group'])
   assert.ok(f.commands[0].args.includes(x));
