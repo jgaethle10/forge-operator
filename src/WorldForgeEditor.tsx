@@ -1,55 +1,13 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import './world-forge.css';
 import { quaternionToEulerDegrees, worldForgeWorldPosition, worldWorldForgeMatrix } from '../systemia/media-studio/world-forge-transform.js';
+import type { Vec3 as WorldForgeVec3, WorldForgeNode, WorldForgeOperation, WorldForgeProject, WorldForgeTransform } from '../systemia/media-studio/world-forge.js';
 
-type Vec3={x:number;y:number;z:number};
-type Quaternion={x:number;y:number;z:number;w:number};
-type Transform={position:Vec3;rotationDeg:Vec3;rotationQuaternion?:Quaternion;scale:Vec3};
-type ForgeNode={
-  id:string;
-  name:string;
-  kind:string;
-  parentId?:string;
-  transform:Transform;
-  materialIds?:string[];
-  visible?:boolean;
-  locked?:boolean;
-  geometry?:{
-    kind:string;
-    primitive?:string;
-    assetId?:string;
-    mesh?:{
-      vertices:Vec3[];
-      faces:number[][];
-    };
-  };
-  camera?:{
-    projection:string;
-    focalLengthMm?:number;
-    sensorWidthMm?:number;
-    lookAt?:Vec3;
-    near?:number;
-    far?:number;
-  };
-  light?:{type:string;intensity:number;color:[number,number,number]};
-};
-type ForgeAsset={id:string;kind:string;metadata?:Record<string,unknown>};
-type ForgeMaterial={id:string;name:string;baseColor:[number,number,number,number];metallic?:number;roughness?:number;emissive?:[number,number,number];alphaMode?:'OPAQUE'|'MASK'|'BLEND';alphaCutoff?:number;doubleSided?:boolean;metadata?:Record<string,unknown>};
-type ForgeProject={
-  schema:string;
-  id:string;
-  title:string;
-  version:number;
-  nodes:ForgeNode[];
-  assets:ForgeAsset[];
-  materials:ForgeMaterial[];
-};
-type ForgeOperation=
-  |{type:'set_transform';nodeId:string;transform:Partial<Transform>}
-  |{type:'set_visibility';nodeId:string;visible:boolean}
-  |{type:'set_camera';nodeId:string;camera:Partial<NonNullable<ForgeNode['camera']>>}
-  |{type:'add_node';node:ForgeNode}
-  |{type:'remove_node';nodeId:string;allowDestructive?:boolean};
+type Vec3=WorldForgeVec3;
+type Transform=WorldForgeTransform;
+type ForgeNode=WorldForgeNode;
+type ForgeProject=WorldForgeProject;
+type ForgeOperation=WorldForgeOperation;
 
 type MutationReceipt={
   versionBefore:number;
