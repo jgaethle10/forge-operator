@@ -1,4 +1,6 @@
 import crypto from 'node:crypto';
+import { Buffer } from 'node:buffer';
+import { inflateSync } from 'node:zlib';
 import {
   decodeGltfSource,
   importGltfGeometry,
@@ -201,6 +203,219 @@ function nodeTransform(node:JsonObject):WorldForgeTransform{
   };
 }
 
+const PNG_SIGNATURE=Buffer.from([137,80,78,71,13,10,26,10]);
+const CRC_TABLE=Uint32Array.from({length:256},(_,value)=>{
+  let crc=value;
+  for(let bit=0;bit<8;bit++) crc=(crc&1)?(0xedb88320^(crc>>>1)):(crc>>>1);
+  return crc>>>0;
+});
+
+function crc32(bytes:Uint8Array){
+  let crc=0xffffffff;
+  for(const byte of bytes) crc=CRC_TABLE[(crc^byte)&0xff]^(crc>>>8);
+  return (crc^0xffffffff)>>>0;
+}
+
+function paeth(a:number,b:number,c:number){
+  const p=a+b-c;
+  const pa=Math.abs(p-a),pb=Math.abs(p-b),pc=Math.abs(p-c);
+  return pa<=pb&&pa<=pc?a:pb<=pc?b:c;
+}
+
+function decodePng(bytes:Uint8Array):{
+  width:number;height:number;rgba:Buffer
+}{
+  const source=Buffer.from(bytes);
+  if(source.length<33||!source.subarray(0,8).equals(PNG_SIGNATURE)){
+    throw new Error('world_forge_gltf_png_signature_invalid');
+  }
+  let offset=8;
+  let width=0,height=0,bitDepth=0,colorType=0;
+  let seenHeader=false,seenEnd=false;
+  const compressed:Buffer[]=[];
+  while(offset<source.length){
+    if(offset+12>source.length) throw new Error('world_forge_gltf_png_chunk_truncated');
+    const length=source.readUInt32BE(offset);
+    if(length>8*1024*1024||offset+12+length>source.length){
+      throw new Error('world_forge_gltf_png_chunk_bounds_invalid');
+    }
+    const type=source.toString('ascii',offset+4,offset+8);
+    const data=source.subarray(offset+8,offset+8+length);
+    const expected=source.readUInt32BE(offset+8+length);
+    const crcInput=source.subarray(offset+4,offset+8+length);
+    if(crc32(crcInput)!==expected) throw new Error(`world_forge_gltf_png_crc_invalid:${type}`);
+
+    if(!seenHeader){
+      if(type!=='IHDR'||length!==13) throw new Error('world_forge_gltf_png_ihdr_missing');
+      width=data.readUInt32BE(0);
+      height=data.readUInt32BE(4);
+      bitDepth=data[8];
+      colorType=data[9];
+      if(data[10]!==0||data[11]!==0||data[12]!==0){
+        throw new Error('world_forge_gltf_png_encoding_unsupported');
+      }
+      if(!width||!height||width>4096||height>4096||width*height>1_048_576){
+        throw new Error('world_forge_gltf_png_dimensions_exceed_limit');
+      }
+      if(bitDepth!==8||![0,2,4,6].includes(colorType)){
+        throw new Error('world_forge_gltf_png_color_format_unsupported');
+      }
+      seenHeader=true;
+    }else if(type==='IDAT'){
+      compressed.push(data);
+    }else if(type==='IEND'){
+      if(length!==0) throw new Error('world_forge_gltf_png_iend_invalid');
+      seenEnd=true;
+      offset+=12+length;
+      break;
+    }else if(type!=='IHDR'&&(type[0]===type[0].toUpperCase())){
+      throw new Error(`world_forge_gltf_png_critical_chunk_unsupported:${type}`);
+    }
+    offset+=12+length;
+  }
+  if(!seenHeader||!seenEnd||offset!==source.length||!compressed.length){
+    throw new Error('world_forge_gltf_png_structure_invalid');
+  }
+
+  const channels=colorType===0?1:colorType===2?3:colorType===4?2:4;
+  const stride=width*channels;
+  const rawLength=height*(stride+1);
+  if(rawLength>4*1024*1024+height) throw new Error('world_forge_gltf_png_decoded_size_exceeds_limit');
+  let raw:Buffer;
+  try{
+    raw=inflateSync(Buffer.concat(compressed),{maxOutputLength:rawLength});
+  }catch{
+    throw new Error('world_forge_gltf_png_deflate_invalid');
+  }
+  if(raw.length!==rawLength) throw new Error('world_forge_gltf_png_scanline_length_invalid');
+
+  const decoded=Buffer.alloc(height*stride);
+  let inputOffset=0;
+  for(let y=0;y<height;y++){
+    const filter=raw[inputOffset++];
+    if(filter>4) throw new Error('world_forge_gltf_png_filter_unsupported');
+    const rowOffset=y*stride;
+    const priorOffset=(y-1)*stride;
+    for(let x=0;x<stride;x++){
+      const value=raw[inputOffset++];
+      const left=x>=channels?decoded[rowOffset+x-channels]:0;
+      const up=y>0?decoded[priorOffset+x]:0;
+      const upperLeft=y>0&&x>=channels?decoded[priorOffset+x-channels]:0;
+      let predictor=0;
+      if(filter===1) predictor=left;
+      else if(filter===2) predictor=up;
+      else if(filter===3) predictor=Math.floor((left+up)/2);
+      else if(filter===4) predictor=paeth(left,up,upperLeft);
+      decoded[rowOffset+x]=(value+predictor)&0xff;
+    }
+  }
+
+  const rgba=Buffer.alloc(width*height*4);
+  for(let pixel=0;pixel<width*height;pixel++){
+    const input=pixel*channels,output=pixel*4;
+    if(colorType===6){
+      decoded.copy(rgba,output,input,input+4);
+    }else if(colorType===2){
+      rgba[output]=decoded[input];
+      rgba[output+1]=decoded[input+1];
+      rgba[output+2]=decoded[input+2];
+      rgba[output+3]=255;
+    }else if(colorType===4){
+      rgba[output]=decoded[input];
+      rgba[output+1]=decoded[input];
+      rgba[output+2]=decoded[input];
+      rgba[output+3]=decoded[input+1];
+    }else{
+      rgba[output]=decoded[input];
+      rgba[output+1]=decoded[input];
+      rgba[output+2]=decoded[input];
+      rgba[output+3]=255;
+    }
+  }
+  return {width,height,rgba};
+}
+
+function embeddedImageBytes(
+  image:JsonObject,
+  decoded:{buffers:Uint8Array[];declaredLengths:number[]},
+  imageIndex:number
+):{bytes:Buffer|null;mimeType:string|null;reason?:string}{
+  if(typeof image.uri==='string'){
+    if(!image.uri.startsWith('data:')){
+      return {bytes:null,mimeType:null,reason:`external_image_uri_not_fetched:${imageIndex}`};
+    }
+    const comma=image.uri.indexOf(',');
+    if(comma<5) throw new Error(`world_forge_gltf_image_data_uri_invalid:${imageIndex}`);
+    const mimeType=image.uri.slice(5,comma).split(';')[0].toLowerCase();
+    if(!image.uri.slice(5,comma).toLowerCase().includes(';base64')){
+      throw new Error(`world_forge_gltf_image_data_uri_must_be_base64:${imageIndex}`);
+    }
+    const encoded=image.uri.slice(comma+1).replace(/\s/g,'');
+    if(encoded.length>Math.ceil(8*1024*1024*4/3)+8){
+      throw new Error(`world_forge_gltf_image_exceeds_limit:${imageIndex}`);
+    }
+    const bytes=Buffer.from(encoded,'base64');
+    if(bytes.toString('base64').replace(/=+$/,'')!==encoded.replace(/=+$/,'')){
+      throw new Error(`world_forge_gltf_image_base64_invalid:${imageIndex}`);
+    }
+    return {bytes,mimeType};
+  }
+  if(image.bufferView!==undefined){
+    const views=list((decoded as any).document?.bufferViews??[],'buffer_views');
+    const viewIndex=Number(image.bufferView);
+    const view=obj(views[viewIndex],`image_${imageIndex}_buffer_view`);
+    const bufferIndex=Number(view.buffer);
+    const buffer=decoded.buffers[bufferIndex];
+    const declared=decoded.declaredLengths[bufferIndex];
+    const start=Number(view.byteOffset??0);
+    const length=Number(view.byteLength);
+    if(!buffer||!Number.isSafeInteger(start)||!Number.isSafeInteger(length)||start<0||length<=0||start+length>declared){
+      throw new Error(`world_forge_gltf_image_buffer_view_bounds_invalid:${imageIndex}`);
+    }
+    return {
+      bytes:Buffer.from(buffer.subarray(start,start+length)),
+      mimeType:typeof image.mimeType==='string'?image.mimeType.toLowerCase():null
+    };
+  }
+  return {bytes:null,mimeType:null,reason:`image_source_missing:${imageIndex}`};
+}
+
+function samplerForTexture(texture:JsonObject,samplers:unknown[],textureIndex:number){
+  const samplerIndex=texture.sampler===undefined?null:Number(texture.sampler);
+  if(samplerIndex===null) return {
+    magFilter:'linear',
+    minFilter:'linear',
+    mipmapFilter:'linear',
+    wrapS:'repeat',
+    wrapT:'repeat'
+  };
+  if(!Number.isInteger(samplerIndex)||samplerIndex<0||samplerIndex>=samplers.length){
+    throw new Error(`world_forge_gltf_sampler_index_invalid:${textureIndex}`);
+  }
+  const sampler=obj(samplers[samplerIndex],`sampler_${samplerIndex}`);
+  const min=Number(sampler.minFilter??9987);
+  const wrap=(value:number)=>{
+    if(value===33071) return 'clamp-to-edge';
+    if(value===33648) return 'mirrored-repeat';
+    if(value===10497) return 'repeat';
+    throw new Error(`world_forge_gltf_sampler_wrap_unsupported:${textureIndex}`);
+  };
+  if(![9728,9729,9984,9985,9986,9987].includes(min)){
+    throw new Error(`world_forge_gltf_sampler_min_filter_invalid:${textureIndex}`);
+  }
+  const mag=Number(sampler.magFilter??9729);
+  if(![9728,9729].includes(mag)){
+    throw new Error(`world_forge_gltf_sampler_mag_filter_invalid:${textureIndex}`);
+  }
+  return {
+    magFilter:mag===9728?'nearest':'linear',
+    minFilter:[9728,9984,9986].includes(min)?'nearest':'linear',
+    mipmapFilter:[9984,9985].includes(min)?'nearest':[9986,9987].includes(min)?'linear':'none',
+    wrapS:wrap(Number(sampler.wrapS??10497)),
+    wrapT:wrap(Number(sampler.wrapT??10497))
+  };
+}
+
 function materialFromGltf(
   value:JsonObject,
   index:number,
@@ -366,6 +581,115 @@ export function importGltfToWorldForge(
     materialFromGltf(obj(raw,`material_${index}`),index,options.sourceRef)
   ));
   const materialIds=project.materials.map(material=>material.id);
+  const imageDefs=document.images===undefined?[]:list(document.images,'images');
+  const textureDefs=document.textures===undefined?[]:list(document.textures,'textures');
+  const samplerDefs=document.samplers===undefined?[]:list(document.samplers,'samplers');
+  const textureUnsupportedFeatures=new Set<string>();
+  const textureAssetCache=new Map<string,string>();
+  const usedTextureIndices=new Set<number>();
+
+  const textureAssetFor=(textureIndex:number,colorSpace:'srgb'|'linear')=>{
+    if(!Number.isInteger(textureIndex)||textureIndex<0||textureIndex>=textureDefs.length){
+      throw new Error(`world_forge_gltf_texture_index_invalid:${textureIndex}`);
+    }
+    usedTextureIndices.add(textureIndex);
+    const cacheKey=`${textureIndex}:${colorSpace}`;
+    const cached=textureAssetCache.get(cacheKey);
+    if(cached) return cached;
+    const texture=obj(textureDefs[textureIndex],`texture_${textureIndex}`);
+    if(texture.extensions&&Object.keys(obj(texture.extensions,`texture_${textureIndex}_extensions`)).length){
+      textureUnsupportedFeatures.add(`texture_extensions_not_applied:${textureIndex}`);
+      return undefined;
+    }
+    const imageIndex=Number(texture.source);
+    if(!Number.isInteger(imageIndex)||imageIndex<0||imageIndex>=imageDefs.length){
+      textureUnsupportedFeatures.add(`texture_image_source_invalid:${textureIndex}`);
+      return undefined;
+    }
+    const image=obj(imageDefs[imageIndex],`image_${imageIndex}`);
+    const embedded=embeddedImageBytes(image,{
+      buffers:decoded.buffers,
+      declaredLengths:decoded.declaredLengths,
+      document
+    } as any,imageIndex);
+    if(!embedded.bytes){
+      textureUnsupportedFeatures.add(embedded.reason??`image_not_embedded:${imageIndex}`);
+      return undefined;
+    }
+    if(embedded.mimeType!=='image/png'){
+      textureUnsupportedFeatures.add(`image_mime_type_unsupported:${embedded.mimeType??'missing'}:${imageIndex}`);
+      return undefined;
+    }
+    if(embedded.bytes.byteLength>8*1024*1024){
+      throw new Error(`world_forge_gltf_image_compressed_size_exceeds_limit:${imageIndex}`);
+    }
+    const png=decodePng(embedded.bytes);
+    const sampler=samplerForTexture(texture,samplerDefs,textureIndex);
+    const sourceImageDigest=crypto.createHash('sha256').update(embedded.bytes).digest('hex');
+    const textureDigest=digest({
+      sourceImageDigest,
+      colorSpace,
+      sampler,
+      width:png.width,
+      height:png.height,
+      format:'rgba8unorm'
+    });
+    const assetId=`gltf-texture-${textureDigest.slice(0,24)}`;
+    if(!project.assets.some(asset=>asset.id===assetId)){
+      project.assets.push({
+        id:assetId,
+        kind:'texture',
+        uri:`evercraft://world-forge/texture/${textureDigest}`,
+        digest:textureDigest,
+        evidenceState:'unknown',
+        rightsState:options.rightsState,
+        sourceRefs:[options.sourceRef],
+        metadata:{
+          schema:'evercraft.world-forge.texture.rgba8.v1',
+          width:png.width,
+          height:png.height,
+          format:'rgba8unorm',
+          colorSpace,
+          sourceMimeType:'image/png',
+          sourceImageDigest,
+          rgba8Base64:png.rgba.toString('base64'),
+          sampler,
+          gltfImageIndex:imageIndex,
+          gltfTextureIndex:textureIndex
+        }
+      });
+    }
+    textureAssetCache.set(cacheKey,assetId);
+    return assetId;
+  };
+
+  const bindTexture=(material:WorldForgeMaterial,info:unknown,slot:'base_color'|'normal'|'roughness'|'metallic'|'emissive'|'occlusion',colorSpace:'srgb'|'linear',materialIndex:number)=>{
+    if(info===undefined) return;
+    const textureInfo=obj(info,`material_${materialIndex}_${slot}_texture`);
+    const texCoord=Number(textureInfo.texCoord??0);
+    if(texCoord!==0){
+      textureUnsupportedFeatures.add(`texture_texcoord_set_unsupported:${materialIndex}:${slot}:${texCoord}`);
+      return;
+    }
+    const assetId=textureAssetFor(Number(textureInfo.index),colorSpace);
+    if(assetId){
+      const bindings=material.textureBindings??(material.textureBindings=[]);
+      bindings.push({slot,assetId});
+    }
+  };
+
+  for(let materialIndex=0;materialIndex<materialDefs.length;materialIndex++){
+    const raw=obj(materialDefs[materialIndex],`material_${materialIndex}`);
+    const pbr=raw.pbrMetallicRoughness===undefined?{}:obj(raw.pbrMetallicRoughness,`material_${materialIndex}_pbr`);
+    const material=project.materials[materialIndex];
+    bindTexture(material,pbr.baseColorTexture,'base_color','srgb',materialIndex);
+    bindTexture(material,pbr.metallicRoughnessTexture,'metallic','linear',materialIndex);
+    bindTexture(material,pbr.metallicRoughnessTexture,'roughness','linear',materialIndex);
+    bindTexture(material,raw.normalTexture,'normal','linear',materialIndex);
+    bindTexture(material,raw.occlusionTexture,'occlusion','linear',materialIndex);
+    bindTexture(material,raw.emissiveTexture,'emissive','srgb',materialIndex);
+  }
+
 
   let sceneNodeCount=0;
   let meshInstanceCount=0;
@@ -500,8 +824,9 @@ export function importGltfToWorldForge(
   const unsupportedFeatures:string[]=[];
   if(Array.isArray(document.animations)&&document.animations.length) unsupportedFeatures.push('animations_not_imported');
   if(Array.isArray(document.skins)&&document.skins.length) unsupportedFeatures.push('skins_not_imported');
-  if(Array.isArray(document.images)&&document.images.length) unsupportedFeatures.push('images_and_textures_not_decoded');
-  if(Array.isArray(document.textures)&&document.textures.length) unsupportedFeatures.push('texture_bindings_not_materialized');
+  if(imageDefs.length&&textureDefs.length===0) unsupportedFeatures.push('unreferenced_images_not_imported');
+  if(textureDefs.length&&usedTextureIndices.size<textureDefs.length) unsupportedFeatures.push('unreferenced_texture_definitions_not_imported');
+  unsupportedFeatures.push(...[...textureUnsupportedFeatures]);
   if(Array.isArray(document.extensionsUsed)&&document.extensionsUsed.length){
     unsupportedFeatures.push(`extensions_not_applied:${document.extensionsUsed.map(String).sort().join(',')}`);
   }
