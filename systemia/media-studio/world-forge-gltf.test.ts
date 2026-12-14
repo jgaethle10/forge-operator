@@ -9,6 +9,7 @@ import {
 import { worldForgeDigest } from './world-forge.js';
 import { renderWorldForgeNativePreview } from './world-forge-native-preview.js';
 import { renderWorldForgeNativeSolidPreview } from './world-forge-native-solid-preview.js';
+import { compileWorldForgeWebGpuRenderPlan } from './world-forge-webgpu.js';
 import { worldWorldForgeMatrix, transformWorldForgePoint } from './world-forge-transform.js';
 
 function options(overrides:Partial<WorldForgeGltfImportOptions>={}):WorldForgeGltfImportOptions{
@@ -62,9 +63,11 @@ function buildFixture(withTexture=false,imageInBufferView=false,corruptPng=false
   ].forEach((value,index)=>positions.writeFloatLE(value,index*4));
   const indices=Buffer.alloc(6);
   [0,1,2].forEach((value,index)=>indices.writeUInt16LE(value,index*2));
+  const uvs=Buffer.alloc(24);
+  [0,0,1,0,0,1].forEach((value,index)=>uvs.writeFloatLE(value,index*4));
   const png=withTexture?buildPng():Buffer.alloc(0);
   if(corruptPng&&png.length) png[png.length-1]^=0xff;
-  const binary=Buffer.concat([positions,indices,...(withTexture&&imageInBufferView?[Buffer.alloc(2),png]:[])]);
+  const binary=Buffer.concat([positions,indices,Buffer.alloc(2),uvs,...(withTexture&&imageInBufferView?[png]:[])]);
   const material:any={
     name:'Ceramic',
     pbrMetallicRoughness:{
@@ -87,17 +90,19 @@ function buildFixture(withTexture=false,imageInBufferView=false,corruptPng=false
     bufferViews:[
       {buffer:0,byteOffset:0,byteLength:36},
       {buffer:0,byteOffset:36,byteLength:6},
-      ...(withTexture&&imageInBufferView?[{buffer:0,byteOffset:44,byteLength:png.byteLength}]:[])
+      {buffer:0,byteOffset:44,byteLength:24},
+      ...(withTexture&&imageInBufferView?[{buffer:0,byteOffset:68,byteLength:png.byteLength}]:[])
     ],
     accessors:[
       {bufferView:0,componentType:5126,count:3,type:'VEC3'},
-      {bufferView:1,componentType:5123,count:3,type:'SCALAR'}
+      {bufferView:1,componentType:5123,count:3,type:'SCALAR'},
+      {bufferView:2,componentType:5126,count:3,type:'VEC2'}
     ],
     materials:[material],
     meshes:[{
       name:'Triangle',
       primitives:[{
-        attributes:{POSITION:0},
+        attributes:{POSITION:0,TEXCOORD_0:2},
         indices:1,
         material:0
       }]
@@ -116,7 +121,7 @@ function buildFixture(withTexture=false,imageInBufferView=false,corruptPng=false
   };
   if(withTexture){
     document.images=[imageInBufferView
-      ? {bufferView:2,mimeType:'image/png'}
+      ? {bufferView:3,mimeType:'image/png'}
       : {uri:`data:image/png;base64,${png.toString('base64')}`}];
     document.samplers=[{magFilter:9728,minFilter:9984,wrapS:33071,wrapT:33648}];
     document.textures=withoutSampler?[{source:0}]:[{source:0,sampler:0}];
@@ -342,4 +347,51 @@ test('native World Forge previews render imported shared geometry and PNG textur
   assert.equal(solid.receipt.productionGrade,false);
   assert.equal(wireframe.receipt.boundaries.productionRenderAuthorityGranted,false);
   assert.equal(solid.receipt.boundaries.publicationAuthorityGranted,false);
+});
+
+
+test('compiles imported glTF hierarchy, PBR material and embedded textures into a canonical WebGPU render plan',()=>{
+  const imported=importGltfToWorldForge(
+    buildFixture(true,false,false,false,true),
+    options({sourceRef:'fixture:world-forge-webgpu.glb'})
+  );
+  const compiled=compileWorldForgeWebGpuRenderPlan({
+    project:imported.project,
+    viewport:{width:1280,height:720}
+  });
+
+  assert.equal(compiled.schema,'evercraft.fallen.world-forge-webgpu-compile.v1');
+  assert.equal(compiled.renderPlan.schema,'evercraft.world-engine.webgpu-plan.v1');
+  assert.equal(compiled.renderPlan.draws.length,2);
+  assert.equal(compiled.receipt.meshInstanceCount,2);
+  assert.equal(compiled.receipt.geometryCount,1);
+  assert.equal(compiled.receipt.materialCount,1);
+  assert.equal(compiled.receipt.textureCount,2);
+  assert.equal(compiled.renderPlan.draws[0].materialId,'gltf-material-0');
+  assert.deepEqual(compiled.renderPlan.draws[0].textureFlags,[1,0,0,1]);
+  assert.equal(compiled.renderPlan.draws[0].alphaMode,'blend');
+  assert.equal(compiled.renderPlan.draws[0].doubleSided,true);
+  assert.ok(Math.abs(compiled.renderPlan.draws[0].modelMatrix[12]-1)<1e-5);
+  assert.ok(Math.abs(compiled.renderPlan.draws[0].modelMatrix[13]-2)<1e-5);
+  assert.ok(Math.abs(compiled.renderPlan.draws[0].modelMatrix[14]-3)<1e-5);
+  assert.equal(compiled.renderPlan.draws[0].vertexCount,3);
+  assert.equal(compiled.renderPlan.draws[0].indexCount,3);
+  assert.equal(compiled.receipt.boundaries.productionRenderAuthorityGranted,false);
+  assert.equal(compiled.receipt.boundaries.publicationAuthorityGranted,false);
+  assert.ok(compiled.receipt.warnings.some(item=>item.startsWith('mesh_rights_unknown:')));
+  assert.ok(compiled.receipt.warnings.some(item=>item.startsWith('texture_rights_unknown:')));
+});
+
+test('fails closed when an imported World Forge mesh references restricted source geometry',()=>{
+  const imported=importGltfToWorldForge(buildFixture(),options({
+    sourceRef:'fixture:restricted-world-forge-webgpu.glb',
+    rightsState:'restricted'
+  }));
+  assert.throws(
+    ()=>compileWorldForgeWebGpuRenderPlan({
+      project:imported.project,
+      viewport:{width:640,height:480}
+    }),
+    /restricted_asset_blocked/
+  );
 });
