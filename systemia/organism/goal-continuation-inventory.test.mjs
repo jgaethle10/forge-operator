@@ -410,3 +410,38 @@ test('terminal labels without matching persisted attempts or evidence never crea
   assert.equal(buildEstateSuccessorReview({state,admissionSha256:row.admission_sha256}),null);
  });
 });
+
+test('successor evidence review checks exact pinned artifacts and detects later corruption without claiming QA',async()=>{
+ await exportFixture(async({config,latest,dir,bindingPath,calls})=>{
+  const plan=admitMission({request:{mission_key:'alpha',objective:'Artifact review fixture',
+   tasks:[{work_key:'one',title:'Read result',work_type:'research'}]},now:config.now});
+  const raw=JSON.stringify(plan);
+  await writeFile(join(dir,'admission.json'),raw);
+  const active=startGoalWork({state:plan.goal,workKey:'one',now:config.now});
+  const done=recordGoalOutcome({state:active,workKey:'one',expectedAttempt:1,result:'complete',
+   receiptRef:'fixture:artifact',now:config.now});
+  await writeFile(join(dir,'goal.json'),JSON.stringify(done));
+  const review=buildEstateSuccessorReview({state:done,admissionSha256:sha(raw)});
+  const artifact=JSON.stringify({result:42});
+  await writeFile(join(dir,'artifact.json'),artifact,{mode:0o600});
+  const manifest=JSON.stringify({schema:'evercraft.systemia.successor-artifact-expectations.v1',records:[
+   {mission_key:'alpha',review_key:review.review_key,artifacts:[{work_key:'one',attempt_key:done.tasks[0].attempt_key,
+    evidence_ref:'fixture:artifact',relative_path:'artifact.json',sha256:sha(artifact)}]}]});
+  await writeFile(join(dir,'expectations.json'),manifest,{mode:0o600});
+  const binding=JSON.parse(await readFile(bindingPath,'utf8'));
+  binding.records.find(r=>r.mission_key==='alpha').admission_sha256=sha(raw);
+  binding.successor_artifact_review={enabled:true,manifest_relpath:'expectations.json',manifest_sha256:sha(manifest)};
+  await writeFile(bindingPath,JSON.stringify(binding));
+  assert.equal((await runPrivateCompanyInventory(config)).status,'private_observation_written');
+  let out=JSON.parse(await readFile(latest,'utf8')).successor_artifact_review;
+  assert.equal(out.artifact_integrity_matched,1);
+  assert.equal(out.rows[0].status,'declared_artifact_integrity_matched');
+  assert.equal(out.independent_qa_verified,false);
+  assert.equal(out.successor_admitted,false);
+  await writeFile(join(dir,'artifact.json'),'{}');
+  await runPrivateCompanyInventory({...config,tick:config.tick+1,now:new Date(+config.now+300000)});
+  out=JSON.parse(await readFile(latest,'utf8')).successor_artifact_review;
+  assert.equal(out.artifact_integrity_matched,0);
+  assert.equal(out.rows[0].status,'artifact_integrity_held');assert.equal(calls(),0);
+ });
+});
