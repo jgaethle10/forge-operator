@@ -37,6 +37,7 @@ export interface GltfGeometryRecord {
   vertexCount:number;
   triangleCount:number;
   uv0Present:boolean;
+  normalSource:'authored'|'generated';
   tangentSource:'authored'|'generated'|'absent';
   unsupportedAttributes:string[];
 }
@@ -85,6 +86,10 @@ function object(value:unknown,label:string):JsonObject{
 function array(value:unknown,label:string):unknown[]{
   if(!Array.isArray(value)) throw new Error(`gltf_${label}_invalid`);
   return value;
+}
+
+function optionalArray(value:unknown,label:string):unknown[]{
+  return value===undefined?[]:array(value,label);
 }
 
 function integer(value:unknown,label:string,min=0):number{
@@ -205,6 +210,12 @@ function parseInput(source:Uint8Array|string,maxSourceBytes:number):{
   glbBinary:Buffer|null;
   unknownGlbChunkTypes:number[];
 }{
+  if(typeof source==='string' && Buffer.byteLength(source,'utf8')>maxSourceBytes){
+    throw new Error('gltf_source_size_invalid');
+  }
+  if(typeof source!=='string' && source.byteLength>maxSourceBytes){
+    throw new Error('gltf_source_size_invalid');
+  }
   const sourceBytes=typeof source==='string'
     ? Buffer.from(source,'utf8')
     : Buffer.from(source);
@@ -389,6 +400,9 @@ function readAccessor(
   const componentType=integer(accessor.componentType,`accessor_${accessorIndex}_component_type`);
   const componentBytes=COMPONENT_BYTES[componentType];
   if(!componentBytes) throw new Error('gltf_component_type_unsupported');
+  if(accessor.normalized!==undefined && typeof accessor.normalized!=='boolean'){
+    throw new Error('gltf_accessor_normalized_invalid');
+  }
   const normalized=accessor.normalized===true;
   validateAccessorComponent(role,componentType,normalized);
 
@@ -553,13 +567,13 @@ function collectUnsupportedFeatures(
   unsupportedAttributes:Set<string>
 ){
   const features:string[]=[];
-  const nodes=Array.isArray(document.nodes)?document.nodes:[];
-  const materials=Array.isArray(document.materials)?document.materials:[];
-  const textures=Array.isArray(document.textures)?document.textures:[];
-  const images=Array.isArray(document.images)?document.images:[];
-  const animations=Array.isArray(document.animations)?document.animations:[];
-  const skins=Array.isArray(document.skins)?document.skins:[];
-  const extensionsUsed=Array.isArray(document.extensionsUsed)?document.extensionsUsed:[];
+  const nodes=optionalArray(document.nodes,'nodes');
+  const materials=optionalArray(document.materials,'materials');
+  const textures=optionalArray(document.textures,'textures');
+  const images=optionalArray(document.images,'images');
+  const animations=optionalArray(document.animations,'animations');
+  const skins=optionalArray(document.skins,'skins');
+  const extensionsUsed=optionalArray(document.extensionsUsed,'extensions_used');
 
   if(nodes.length) features.push('scene_node_transforms_not_instantiated');
   if(materials.length) features.push('material_definitions_not_imported');
@@ -611,9 +625,8 @@ export function importGltfGeometry(
 
   const parsed=parseInput(source,maxSourceBytes);
   const document=parsed.document;
-  const requiredExtensions=Array.isArray(document.extensionsRequired)
-    ? document.extensionsRequired.map(String)
-    : [];
+  const requiredExtensions=optionalArray(document.extensionsRequired,'extensions_required')
+    .map(String);
   if(requiredExtensions.length){
     throw new Error(`gltf_required_extensions_unsupported:${requiredExtensions.sort().join(',')}`);
   }
@@ -626,9 +639,9 @@ export function importGltfGeometry(
   const meshes=array(document.meshes,'meshes');
   if(meshes.length===0) throw new Error('gltf_meshes_missing');
 
-  const materials=Array.isArray(document.materials)?document.materials:[];
+  const materials=optionalArray(document.materials,'materials');
   const nodeIndicesByMesh=new Map<number,number[]>();
-  const nodes=Array.isArray(document.nodes)?document.nodes:[];
+  const nodes=optionalArray(document.nodes,'nodes');
   for(let nodeIndex=0;nodeIndex<nodes.length;nodeIndex++){
     const node=object(nodes[nodeIndex],`node_${nodeIndex}`);
     if(node.mesh===undefined) continue;
@@ -641,6 +654,7 @@ export function importGltfGeometry(
 
   const geometries:GeometryAsset[]=[];
   const records:GltfGeometryRecord[]=[];
+  const sourceDigest=sha256(parsed.sourceBytes);
   const unsupportedAttributes=new Set<string>();
   let totalVertexCount=0;
 
@@ -658,7 +672,7 @@ export function importGltfGeometry(
       if((primitive.mode??4)!==4){
         throw new Error('gltf_primitive_mode_unsupported');
       }
-      if(Array.isArray(primitive.targets) && primitive.targets.length){
+      if(primitive.targets!==undefined && array(primitive.targets,'primitive_targets').length){
         throw new Error('gltf_morph_targets_unsupported');
       }
       if(primitive.extensions && Object.keys(object(primitive.extensions,'primitive_extensions')).length){
@@ -761,7 +775,7 @@ export function importGltfGeometry(
         throw new Error('gltf_material_index_out_of_range');
       }
 
-      const id=`gltf:${sha256(parsed.sourceBytes).slice(0,16)}:mesh-${meshIndex}:primitive-${primitiveIndex}`;
+      const id=`gltf:${sourceDigest.slice(0,16)}:mesh-${meshIndex}:primitive-${primitiveIndex}`;
       const geometry:GeometryAsset={
         schema:'evercraft.world-engine.geometry.v1',
         id,
@@ -788,15 +802,13 @@ export function importGltfGeometry(
         vertexCount,
         triangleCount:indices.length/3,
         uv0Present:Boolean(uvs),
+        normalSource,
         tangentSource,
         unsupportedAttributes:Object.keys(attributes)
           .filter(name=>!supported.has(name))
           .sort()
       });
 
-      if(normalSource==='generated'){
-        unsupportedAttributes.add('NORMAL_GENERATED_BY_IMPORTER');
-      }
     }
   }
 
@@ -806,7 +818,6 @@ export function importGltfGeometry(
     parsed.unknownGlbChunkTypes,
     unsupportedAttributes
   );
-  const sourceDigest=sha256(parsed.sourceBytes);
   const core:Omit<GltfGeometryImportReceipt,'digest'>={
     schema:'evercraft.world-engine.gltf-geometry-import.v1',
     sourceFormat:parsed.sourceFormat,
