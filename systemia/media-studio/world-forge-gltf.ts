@@ -315,7 +315,6 @@ export function importGltfToWorldForge(
     throw new Error('world_forge_gltf_license_invalid');
   }
 
-  const geometryResult=importGltfGeometry(source,options);
   const decoded=decodeGltfSource(source,{
     maxSourceBytes:options.maxSourceBytes,
     maxBufferBytes:options.maxBufferBytes
@@ -327,6 +326,7 @@ export function importGltfToWorldForge(
   const scenes=sceneRoots(document,nodes,parentByChild);
   const meshDefs=document.meshes===undefined?[]:list(document.meshes,'meshes');
   const materialDefs=document.materials===undefined?[]:list(document.materials,'materials');
+  const geometryResult=importGltfGeometry(source,options);
 
   const project=createEmptyWorldForgeProject({
     id:options.projectId??`gltf-${decoded.sourceDigest.slice(0,16)}`,
