@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { LIMITS } from './authenticated-packet.mjs';
 import { CODECS } from './codec-trial.mjs';
+import { placementConfig, validatePlacementStudy } from './workload-memory.mjs';
 import { resolveMemoryPacketResourcePolicy } from './resource-policy.mjs';
 import { readCgroupV2Metrics } from './cgroup-v2-observer.mjs';
 
@@ -55,6 +56,7 @@ function parseJsonOutput(stdout,expectedLabel){
     if(expectedLabel==='private-selective'&&(value.ephemeral_test_key!==true||!Array.isArray(value.queries)||!value.queries.length||value.queries.at(-1).requested!==value.records||value.queries.some(q=>q.indexed_full?.records!==q.requested||q.indexed_chunks?.records!==q.requested)))fail('selective_output_invalid');
     if(expectedLabel==='private-grouped'&&(value.ephemeral_test_key!==true||!Array.isArray(value.queries)||!value.queries.length||!value.queries.some(q=>q.requested===value.records)||value.queries.some(q=>!q.layouts||Object.values(q.layouts).some(l=>!Number.isSafeInteger(l.cold_bytes)||l.cold_bytes<1||l.warm_repeat_bytes!==0||l.distinct_verified<q.requested))))fail('grouped_output_invalid');
     if(expectedLabel==='private-workload'&&(value.ephemeral_test_key!==true||!Array.isArray(value.cases)||value.cases.length!==9||value.queries_per_split!==24||value.cases.some(c=>!Array.isArray(c.layouts)||c.layouts.length!==6||!Number.isSafeInteger(c.regret_bytes)||c.regret_bytes<0||c.layouts.some(l=>['train','test'].some(p=>l[p]?.queries!==24||!Number.isSafeInteger(l[p]?.logical_bytes)||l[p].logical_bytes<0||l[p].cache_peak_bytes>c.cache_capacity_bytes)))))fail('workload_output_invalid');
+    if(expectedLabel.startsWith('private-placement-'))validatePlacementStudy(value,expectedLabel);
     return value;
   }catch{fail('benchmark_output_invalid');}
 }
@@ -286,8 +288,10 @@ function parseArgs(argv){
   const selective=argv.includes('--selective');
   const grouped=argv.includes('--grouped');
   const workload=argv.includes('--workload');
-  if(Number(selective)+Number(grouped)+Number(workload)+Number(Boolean(codec))>1)fail('conflicting_modes');
-  return {input:get('--private-input'),receipt:get('--receipt'),preflight:argv.includes('--preflight'),codec,selective,grouped,workload};
+  const placement=argv.includes('--placement-study')?'private-placement-'+get('--placement-study'):'';
+  if(placement)placementConfig(placement);
+  if(Number(selective)+Number(grouped)+Number(workload)+Number(Boolean(codec))+Number(Boolean(placement))>1)fail('conflicting_modes');
+  return {input:get('--private-input'),receipt:get('--receipt'),preflight:argv.includes('--preflight'),codec,selective,grouped,workload,placement};
 }
 
 function main(){
@@ -299,12 +303,12 @@ function main(){
     }
     const args=parseArgs(process.argv.slice(2));
     if(args.preflight){
-      if(args.input||args.codec||args.selective||args.grouped||args.workload)fail('preflight_must_not_accept_private_input');
+      if(args.input||args.codec||args.selective||args.grouped||args.workload||args.placement)fail('preflight_must_not_accept_private_input');
       process.exitCode=runSyntheticPreflight(args);
       return;
     }
     if(!args.input||!args.receipt)fail('usage');
-    process.exitCode=runOuter({...args,label:args.workload?'private-workload':args.grouped?'private-grouped':args.selective?'private-selective':args.codec?'private-'+args.codec:'private-cohort'});
+    process.exitCode=runOuter({...args,label:args.placement?args.placement:args.workload?'private-workload':args.grouped?'private-grouped':args.selective?'private-selective':args.codec?'private-'+args.codec:'private-cohort'});
   }catch{
     process.stderr.write('Bounded private benchmark rejected its input, admission, or resource environment. No private payload was emitted.\n');
     process.exitCode=1;

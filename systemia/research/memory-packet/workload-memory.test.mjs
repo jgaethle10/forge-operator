@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {ByteCache,makeTrace,chooseLayout,workloadBenchmark} from './workload-memory.mjs';
+import {ByteCache,makeTrace,chooseLayout,workloadBenchmark,chooseNormalized,placementStudy,validatePlacementStudy,placementConfig} from './workload-memory.mjs';
 
 test('byte cache evicts least recent entry, retains hot entries and never exceeds capacity',()=>{
   const c=new ByteCache(6),load=()=>Buffer.alloc(3,1);
@@ -49,4 +49,29 @@ test('full replay authenticates every request and reports finite cache and test 
     }
   }
   assert.ok(!JSON.stringify(report).includes(records[0].payload));
+});
+
+test('training horizon normalization and independence from evaluation',()=>{
+  const rows=[{name:'a',stored_bytes:100,training:{24:{logical_bytes:80},96:{logical_bytes:320}},test:{logical_bytes:999}},
+    {name:'b',stored_bytes:200,training:{24:{logical_bytes:0},96:{logical_bytes:0}},test:{logical_bytes:0}}];
+  assert.equal(chooseNormalized(rows,24),'a');assert.equal(chooseNormalized(rows,96),'a');
+  rows[0].test.logical_bytes=0;rows[1].test.logical_bytes=999;
+  assert.equal(chooseNormalized(rows,96),'a');
+});
+test('registered trace prefixes and disjoint seed pairs',()=>{
+  const configs=[1,2,3].map(i=>placementConfig('private-placement-local-'+i));
+  assert.equal(new Set(configs.flatMap(c=>[c.train_seed,c.test_seed])).size,6);
+  const c=configs[0],long=makeTrace(100,c.profile,c.train_seed,384);
+  assert.deepEqual(long.slice(0,96),makeTrace(100,c.profile,c.train_seed,96));
+  assert.throws(()=>placementConfig('private-placement-local-4'));
+  assert.throws(()=>makeTrace(100,'local',1,385));
+});
+test('paired study authenticates requests and rejects inconsistent evidence',()=>{
+  const records=[{id:'one',payload:'private-test-fixture-alpha'},{id:'two',payload:'private-test-fixture-beta'}];
+  const label='private-placement-local-1',r=placementStudy(records,label);
+  assert.equal(validatePlacementStudy(r,label),true);
+  assert.ok(!JSON.stringify(r).includes(records[0].payload));
+  for(const c of r.cases)assert.equal(c.decisions.length,3);
+  r.cases[0].decisions[0].regret_bytes++;
+  assert.throws(()=>validatePlacementStudy(r,label));
 });

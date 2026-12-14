@@ -45,7 +45,7 @@ function rng(seed){
 // held-out query seed. Cluster starts vary instead of aligning with groups.
 export function makeTrace(n,profile,seed,count=24){
   if(!Number.isSafeInteger(n)||n<1||n>LIMITS.records||!profiles.includes(profile)||
-     !Number.isSafeInteger(seed)||!Number.isSafeInteger(count)||count<1||count>100)fail('trace_config');
+     !Number.isSafeInteger(seed)||!Number.isSafeInteger(count)||count<1||count>384)fail('trace_config');
   const random=rng(seed),trace=[];
   for(let q=0;q<count;q++){
     const kind=profile==='mixed'?['sparse','local','bulk'][q%3]:profile;
@@ -72,7 +72,8 @@ function layouts(records,privateKey){
   for(const n of groupSizes)out.set('group_'+n,{...buildGrouped(records,n,privateKey),open:openGrouped});
   return out;
 }
-export function replayTrace(records,layout,key,trace,capacity){
+export function replayTrace(records,layout,key,trace,capacity,checkpoints=[]){
+  const snapshots={};let completed=0;
   const cache=new ByteCache(capacity);
   let requested=0;
   for(const positions of trace){
@@ -92,8 +93,10 @@ export function replayTrace(records,layout,key,trace,capacity){
       for(const i of positions)assert.deepEqual(reader.read(records[i].id),records[i]);
     }
     requested+=positions.length;
+    completed++;
+    if(checkpoints.includes(completed))snapshots[completed]={queries:completed,requested_records:requested,...cache.metrics()};
   }
-  return {queries:trace.length,requested_records:requested,...cache.metrics()};
+  return checkpoints.length?snapshots:{queries:trace.length,requested_records:requested,...cache.metrics()};
 }
 const objective=(stored,traffic)=>stored+traffic;
 export function chooseLayout(rows){
@@ -121,4 +124,77 @@ export function workloadBenchmark(records){
     measurement_scope:'synthetic ordinal traces over actual corpus; compressed header and object fetch bytes; finite compressed cross-query LRU; excludes decoded working memory, disk/network overhead and latency',
     objective:'stored bytes once plus logical fetch bytes across 24 queries; equal byte weights; no migration or cost calibration',
     train_seed:0x13579bdf,test_seed:0x2468ace0,queries_per_split:24,cases};
+}
+
+
+// Preregistered paired study: one profile/seed per bounded service.
+export const STUDY_WINDOWS=Object.freeze([24,96,384]);
+const seedPairs=[[0x51e2c301,0x9b7134ef],[0x2d3a6b81,0xe7169c03],[0x8c21f657,0x41b5da29]];
+const names=['monolithic','indexed_1','group_2','group_5','group_10','group_20'];
+export function placementConfig(label){
+  const m=/^private-placement-(sparse|local|mixed)-([1-3])$/.exec(label);
+  if(!m)fail('placement_label');
+  const [train_seed,test_seed]=seedPairs[Number(m[2])-1];
+  return {profile:m[1],seed_pair:Number(m[2]),train_seed,test_seed};
+}
+// Integer numerator for storage + expected traffic over 24 queries.
+// Longer training must not implicitly change the storage/fetch tradeoff.
+export function chooseNormalized(rows,window){
+  if(!STUDY_WINDOWS.includes(window)||!Array.isArray(rows)||!rows.length||rows.some(r=>!Number.isSafeInteger(r.stored_bytes)||r.stored_bytes<1||!Number.isSafeInteger(r.training?.[window]?.logical_bytes)||r.training[window].logical_bytes<0))fail('placement_selection');
+  const score=r=>r.stored_bytes*window+24*r.training[window].logical_bytes;
+  return [...rows].sort((a,b)=>score(a)-score(b)||a.name.localeCompare(b.name))[0].name;
+}
+function studyDecisions(rows){
+  const cost=r=>r.stored_bytes+r.test.logical_bytes;
+  const oracle=[...rows].sort((a,b)=>cost(a)-cost(b)||a.name.localeCompare(b.name))[0];
+  const baseline=rows.find(r=>r.name===monoName);
+  return STUDY_WINDOWS.map(window=>{
+    const selected=chooseNormalized(rows,window),chosen=rows.find(r=>r.name===selected);
+    return {training_queries:window,selected_on_train:selected,test_oracle:oracle.name,selected_test_cost:cost(chosen),oracle_test_cost:cost(oracle),baseline_test_cost:cost(baseline),regret_bytes:cost(chosen)-cost(oracle)};
+  });
+}
+export function placementStudy(records,label){
+  if(!Array.isArray(records)||!records.length||records.length>LIMITS.records)fail('records');
+  const config=placementConfig(label);
+  const {privateKey,publicKey}=generateKeyPairSync('ed25519'),variants=layouts(records,privateKey);
+  const train=makeTrace(records.length,config.profile,config.train_seed,384);
+  const evaluation=makeTrace(records.length,config.profile,config.test_seed,24);
+  const cases=capacities.map(capacity=>{
+    const rows=[...variants].map(([name,layout])=>({name,stored_bytes:layout.storedBytes,
+      training:replayTrace(records,layout,publicKey,train,capacity,STUDY_WINDOWS),
+      test:replayTrace(records,layout,publicKey,evaluation,capacity)}));
+    return {cache_capacity_bytes:capacity,layouts:rows,decisions:studyDecisions(rows)};
+  });
+  const report={label,...config,records:records.length,all_exact_roundtrip:true,equally_authenticated:true,ephemeral_test_key:true,
+    training_windows:[...STUDY_WINDOWS],evaluation_queries:24,layout_query_executions:7344,
+    objective:'stored bytes once + expected logical fetch bytes over 24 queries; equal weights',cases};
+  validatePlacementStudy(report,label);
+  return report;
+}
+export function validatePlacementStudy(report,label){
+  assert.equal(report.label,label);
+  for(const [k,v] of Object.entries(placementConfig(label)))assert.equal(report[k],v);
+  assert.ok(Number.isSafeInteger(report.records)&&report.records>0&&report.records<=LIMITS.records);
+  for(const k of ['all_exact_roundtrip','equally_authenticated','ephemeral_test_key'])assert.equal(report[k],true);
+  assert.deepEqual(report.training_windows,[...STUDY_WINDOWS]);
+  assert.equal(report.evaluation_queries,24);assert.equal(report.layout_query_executions,7344);
+  assert.deepEqual(report.cases.map(c=>c.cache_capacity_bytes),[...capacities]);
+  const metrics=(m,n,cap)=>{
+    assert.equal(m.queries,n);
+    for(const k of ['logical_bytes','requested_records','cache_hits','object_fetches','evictions','cache_peak_bytes'])assert.ok(Number.isSafeInteger(m[k])&&m[k]>=0);
+    assert.ok(m.cache_peak_bytes<=cap);
+    assert.ok(m.requested_records>=n&&m.requested_records<=n*report.records);
+    if(!cap)assert.equal(m.cache_hits,0);
+  };
+  for(const c of report.cases){
+    assert.deepEqual(c.layouts.map(r=>r.name),names);
+    for(const r of c.layouts){
+      assert.ok(Number.isSafeInteger(r.stored_bytes)&&r.stored_bytes>0);
+      let previous=0;
+      for(const n of STUDY_WINDOWS){metrics(r.training[n],n,c.cache_capacity_bytes);assert.ok(r.training[n].logical_bytes>=previous);previous=r.training[n].logical_bytes;}
+      metrics(r.test,24,c.cache_capacity_bytes);
+    }
+    assert.deepEqual(c.decisions,studyDecisions(c.layouts));
+  }
+  return true;
 }

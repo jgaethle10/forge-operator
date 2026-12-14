@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { benchmarkOne, CODECS } from './codec-trial.mjs';
 import { selectiveBenchmark } from './selective-memory.mjs';
 import { groupedBenchmark } from './grouped-memory.mjs';
-import { workloadBenchmark } from './workload-memory.mjs';
+import { workloadBenchmark, placementStudy } from './workload-memory.mjs';
 import { encode, reconstruct, LIMITS } from './authenticated-packet.mjs';
 import { encodeFullRecords, reconstructFullRecords } from './authenticated-full-record.mjs';
 import { encodeCompact, reconstructCompact } from './compact-index-packet.mjs';
@@ -105,7 +105,7 @@ try {
   } else if (args.length===4 && args[0]==='--private-input' && args[2]==='--label' && /^[a-z0-9_-]{1,64}$/.test(args[3])) {
     const codec=CODECS.find(c=>args[3]==='private-'+c);
     const records=readBounded(args[1]);
-    console.log(JSON.stringify(args[3]==='private-workload'?workloadBenchmark(records):args[3]==='private-grouped'?groupedBenchmark(records):args[3]==='private-selective'?selectiveBenchmark(records):codec?benchmarkOne(codec,records):bench(args[3],records),null,2));
+    console.log(JSON.stringify(args[3].startsWith('private-placement-')?placementStudy(records,args[3]):args[3]==='private-workload'?workloadBenchmark(records):args[3]==='private-grouped'?groupedBenchmark(records):args[3]==='private-selective'?selectiveBenchmark(records):codec?benchmarkOne(codec,records):bench(args[3],records),null,2));
   } else throw Error('usage');
 } catch {
   // Do not emit source snippets, paths, private payloads or keys, even on failure.
