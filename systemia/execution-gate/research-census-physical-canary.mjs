@@ -26,7 +26,9 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   '--property=Delegate=no','--property=NoNewPrivileges=yes','--property=SendSIGKILL=yes',
   '--property=TimeoutStopSec=5s','--property=RuntimeMaxSec='+budget.wall_seconds+'s',
   '--property=PrivateNetwork=yes','--property=ProtectSystem=strict','--property=ProtectHome=read-only',
-  '--property=RestrictAddressFamilies=AF_UNIX','--property=ReadOnlyPaths='+sourceRoot,
+  '--property=RestrictAddressFamilies=none','--property=SystemCallArchitectures=native',
+  '--property=SystemCallFilter=~@network-io io_uring_setup','--property=ReadOnlyPaths=/sys/fs/cgroup',
+  '--property=ReadOnlyPaths='+sourceRoot,
   '--property=MemoryMax='+budget.max_memory_bytes,'--property=TasksMax='+budget.max_tasks,
   '--property=CPUQuota='+(budget.cpu_quota_millicores/10)+'%','--','/usr/bin/sleep',String(budget.wall_seconds)];
  let started=false,stopAttempted=false;
@@ -36,8 +38,10 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   const prior=observe({computeLeaseId:id,sourceRoot});
   const valid=o=>o?.status==='allocation_cgroup_observed'&&o.observation?.compute_lease_id===id&&
    o.observation.unit===unit&&o.observation.source_read_only_path===sourceRoot&&
-   o.observation.network_namespace!==undefined&&o.observation.source_checkout_read_only===true&&
-   o.observation.restrict_address_families==='AF_UNIX'&&hash(o.observation_ref)&&o.resource_limits_observed===true;
+   o.observation.network_namespace!==undefined&&o.observation.network_isolation_verified===true&&
+   o.observation.cgroup_hierarchy_read_only===true&&o.observation.descendant_escape_controls_verified===true&&
+   o.observation.source_checkout_read_only===true&&o.observation.restrict_address_families==='none'&&
+   o.observation.system_call_architectures==='native'&&hash(o.observation_ref)&&o.resource_limits_observed===true;
   if(!valid(prior))return held('active_observation_unverified',{
    automatic_runtime_ceiling_requested:true,start_confirmed:true,unit,
    observer_reason:typeof prior?.reason==='string'?prior.reason:null,
@@ -52,13 +56,15 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   if(invoke('/usr/bin/systemctl',['--user','stop',unit])!==true)return held('stop_not_confirmed',{automatic_runtime_ceiling_requested:true});
   const cleanup=observeCleanup({prior});
   if(cleanup?.status!=='allocation_cgroup_empty_observed'||cleanup.cgroup_subtree_empty!==true||
+   cleanup.descendant_escape_excluded!==true||cleanup.observation?.descendant_escape_excluded!==true||
    cleanup.observation?.compute_lease_id!==id||cleanup.observation.allocation_observation_ref!==prior.observation_ref||
    !hash(cleanup.observation_ref))return held('cleanup_not_confirmed',{automatic_runtime_ceiling_requested:true});
   return {status:'inert_attempt_lifecycle_observed',allocation_observation_ref:prior.observation_ref,
    cleanup_observation_ref:cleanup.observation_ref,resource_limits_observed:true,cgroup_subtree_empty:true,
-   capacity_reserved:false,capacity_released:false,descendant_escape_excluded:false,
-   network_namespace_separated:true,network_address_families_restricted:true,network_isolation_verified:false,
-   source_checkout_read_only_verified:true,execution_authorized:false,scanner_executed:false};
+   capacity_reserved:false,capacity_released:false,descendant_escape_excluded:true,
+   network_namespace_separated:true,network_address_families_restricted:true,network_isolation_verified:true,
+   cgroup_hierarchy_read_only_verified:true,source_checkout_read_only_verified:true,
+   execution_authorized:false,scanner_executed:false};
  }catch{return held('canary_lifecycle_uncertain',{start_confirmed:started,stop_attempted:stopAttempted,automatic_runtime_ceiling_requested:true});}
 }
 if(process.argv[1]&&fileURLToPath(import.meta.url)===path.resolve(process.argv[1])){
