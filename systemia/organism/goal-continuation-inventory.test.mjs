@@ -504,20 +504,61 @@ test('same heartbeat consumes committed handoff into existing memory once, reads
    const fabric=new EvercraftContextFabric({stateDir:context,passportStateDir:passport,authorizationClock:()=>new Date()});
    assert.equal(fabric.getRecord(record,{actor_ref:actor}).visibility,'restricted');
    const first=await readFile(join(context,'records.jsonl'),'utf8');
+   await mkdir(join(dir,'successor-originals'),{mode:0o700});
+   await mkdir(join(dir,'successor-goals'),{mode:0o700});
+   binding.successor_stage={enabled:true,goal_key:candidate.goal_key,plan_sha256:candidate.plan_sha256,
+    original_directory:'successor-originals',goal_directory:'successor-goals'};
+   await writeFile(bindingPath,JSON.stringify(binding));
+   const predecessor=await readFile(join(dir,'goal.json'),'utf8');
    await runPrivateCompanyInventory({...config,tick:config.tick+1,now:new Date(+config.now+300000)});
    memory=JSON.parse(await readFile(latest,'utf8')).successor_memory_consumption;
    assert.equal(memory.memory_records_verified,1);assert.equal(memory.rows[0].disposition,'already_observed');
    assert.equal(memory.rows[0].record_id,record);
-   assert.equal(JSON.parse(await readFile(latest,'utf8')).memory_bound_successor.candidates[0].goal_key,candidate.goal_key);
+   const stagedReport=JSON.parse(await readFile(latest,'utf8'));
+   assert.equal(stagedReport.memory_bound_successor.candidates[0].goal_key,candidate.goal_key);
+   assert.equal(stagedReport.memory_bound_successor.candidates[0].plan_sha256,candidate.plan_sha256);
+   const stage=stagedReport.successor_stage;
+   assert.equal(stage.status,'successor_checkpoint_materialized');
+   assert.equal(stage.active_binding_modified,false);assert.equal(stage.execution_authorized,false);
+   assert.equal(await readFile(join(dir,'goal.json'),'utf8'),predecessor);
    assert.equal(await readFile(join(context,'records.jsonl'),'utf8'),first);
-   await writeFile(join(dir,'artifact.json'),'{}');
+   const successorRecord={mission_key:'alpha',admission_relpath:stage.admission_relpath,admission_sha256:stage.admission_sha256,goal_relpath:stage.goal_relpath};
+   let consumed=0;
+   const registry=createCapabilityRegistry([{capability_key:'fixture-qa',work_types:['qa'],authority:'read-only',
+    execute:async({goal})=>{
+     const ref=candidate.plan.goal.context_refs.find(x=>x.startsWith('context:'));
+     assert.equal(ref,'context:'+record);
+     const recalled=fabric.getRecord(ref.slice(8),{actor_ref:actor});
+     assert.equal(recalled.source_receipt_hash,memory.rows[0].historical_source_receipt_hash);
+     assert.equal(recalled.claim_value,'declared_artifact_integrity_matched');
+     consumed++;
+     return {result:'complete',receipt_ref:'fixture:successor-memory-consumed'};
+    }}]);
+   const permit={mission_key:'alpha',goal_key:stage.goal_key,admission_sha256:stage.admission_sha256,
+    work:[{work_key:'review',capability_key:'fixture-qa'}]};
+   const next=await prepareScopedContinuationWork({authorityRoot:dir,expectedMissionKeys:['alpha'],
+    records:[successorRecord],permits:[permit],registry,now:new Date()});
+   assert.equal(next.bindings.length,1);
+   const execution=await runAdmittedGoalContinuation({authorityRoot:dir,bindings:next.bindings,registry,maxDispatches:1,now:new Date()});
+   assert.equal(execution.completed,1);assert.equal(consumed,1);
+   const nextState=JSON.parse(await readFile(join(dir,stage.goal_relpath),'utf8'));
+   assert.equal(nextState.tasks[0].status,'complete');
+   assert.ok(nextState.evidence_refs.includes('fixture:successor-memory-consumed'));
+   assert.equal(await readFile(join(dir,'goal.json'),'utf8'),predecessor);
+   // A repeated stage may read the already progressed successor, never reset it.
    await runPrivateCompanyInventory({...config,tick:config.tick+2,now:new Date(+config.now+600000)});
+   // The durable execution uses the real clock, which is newer than this historical fixture.
+   // Its future checkpoint must be held rather than overwritten.
+   assert.equal(JSON.parse(await readFile(latest,'utf8')).successor_stage.status,'held');
+   assert.equal(JSON.parse(await readFile(join(dir,stage.goal_relpath),'utf8')).tasks[0].status,'complete');
+   await writeFile(join(dir,'artifact.json'),'{}');
+   await runPrivateCompanyInventory({...config,tick:config.tick+3,now:new Date(+config.now+900000)});
    memory=JSON.parse(await readFile(latest,'utf8')).successor_memory_consumption;
    assert.equal(memory.memory_records_verified,0);assert.equal(await readFile(join(context,'records.jsonl'),'utf8'),first);
    assert.equal(JSON.parse(await readFile(latest,'utf8')).memory_bound_successor.candidates.length,0);
    await writeFile(join(dir,'artifact.json'),artifact);
    await writeFile(join(dir,'templates.json'),JSON.stringify({schema:'evercraft.systemia.memory-successor-templates.v1',records:[{...template,objective:'Unreviewed changed objective'}]}));
-   await runPrivateCompanyInventory({...config,tick:config.tick+3,now:new Date(+config.now+900000)});
+   await runPrivateCompanyInventory({...config,tick:config.tick+4,now:new Date(+config.now+1200000)});
    assert.equal(JSON.parse(await readFile(latest,'utf8')).memory_bound_successor.status,'held');
    assert.equal(calls(),0);
   }finally{await rm(memoryRoot,{recursive:true,force:true});}
