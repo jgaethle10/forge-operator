@@ -107,11 +107,12 @@ function assetGeometryMesh(project:WorldForgeProject,assetId:string):WorldForgeE
   const asset=project.assets.find(item=>item.id===assetId);
   const geometry=asset?.metadata?.worldEngineGeometry as Record<string,unknown>|undefined;
   const positions=geometry?.positions;
-  if(!Array.isArray(positions)||positions.length<9||positions.length%3!==0) return null;
+  if(!asset||!geometry) throw new Error('native_solid_asset_geometry_unsupported');
+  if(!Array.isArray(positions)||positions.length<9||positions.length%3!==0) throw new Error('native_solid_asset_geometry_invalid');
   const vertices:Vec3[]=[];
   for(let index=0;index<positions.length;index+=3){
     const x=positions[index],y=positions[index+1],z=positions[index+2];
-    if(![x,y,z].every(value=>typeof value==='number'&&Number.isFinite(value))) return null;
+    if(![x,y,z].every(value=>typeof value==='number'&&Number.isFinite(value))) throw new Error('native_solid_asset_geometry_invalid');
     vertices.push({x:Number(x),y:Number(y),z:Number(z)});
   }
   const rawIndices=geometry?.indices;
@@ -119,7 +120,7 @@ function assetGeometryMesh(project:WorldForgeProject,assetId:string):WorldForgeE
     ? rawIndices.map(Number)
     : Array.from({length:vertices.length},(_,index)=>index);
   if(indices.length<3||indices.length%3!==0||indices.some(index=>!Number.isInteger(index)||index<0||index>=vertices.length)){
-    return null;
+    throw new Error('native_solid_asset_geometry_invalid');
   }
   const faces:number[][]=[];
   for(let index=0;index<indices.length;index+=3){
@@ -267,7 +268,7 @@ export function renderWorldForgeNativeSolidPreview(input:{
   if(input.project.simulations.length) throw new Error('native_solid_simulation_unsupported');
   if(input.project.nodes.some(node=>node.kind==='volume')) throw new Error('native_solid_volumetrics_unsupported');
 
-  const basis=cameraBasis(camera);
+  const basis=cameraBasis(input.project,camera);
   const focalLengthMm=camera.camera.focalLengthMm??50;
   const sensorWidthMm=camera.camera.sensorWidthMm??36;
   const near=camera.camera.near??.01;
