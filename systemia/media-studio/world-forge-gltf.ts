@@ -762,6 +762,7 @@ export function importGltfToWorldForge(
       if(!assetId) throw new Error(`world_forge_gltf_geometry_missing:${key}`);
       const record=recordByKey.get(key);
       const materialIndex=record?.materialIndex??null;
+      if(meshInstanceCount>=20000) throw new Error('world_forge_gltf_mesh_instance_count_exceeds_limit');
       const id=`gltf-s${sceneIndexSafe(parentId)}-n${nodeIndex}-p${primitiveIndex}`;
       const materialId=materialIndex===null?undefined:materialIds[materialIndex];
       if(materialIndex!==null&&!materialId){
