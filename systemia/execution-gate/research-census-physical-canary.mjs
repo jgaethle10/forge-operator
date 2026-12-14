@@ -27,7 +27,9 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   '--property=TimeoutStopSec=5s','--property=RuntimeMaxSec='+budget.wall_seconds+'s',
   '--property=PrivateNetwork=yes','--property=ProtectSystem=strict','--property=ProtectHome=read-only',
   '--property=RestrictAddressFamilies=none','--property=SystemCallArchitectures=native',
-  '--property=SystemCallFilter=~@network-io io_uring_setup','--property=ReadOnlyPaths=/sys/fs/cgroup',
+  '--property=SystemCallFilter=~@network-io @mount io_uring_setup','--property=RestrictNamespaces=yes',
+  '--property=PrivateMounts=yes','--property=StandardInput=null','--property=StandardOutput=null','--property=StandardError=null',
+  '--property=ReadOnlyPaths=/sys/fs/cgroup',
   '--property=ReadOnlyPaths='+sourceRoot,
   '--property=MemoryMax='+budget.max_memory_bytes,'--property=TasksMax='+budget.max_tasks,
   '--property=CPUQuota='+(budget.cpu_quota_millicores/10)+'%','--','/usr/bin/sleep',String(budget.wall_seconds)];
@@ -41,7 +43,9 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
    o.observation.network_namespace!==undefined&&o.observation.network_isolation_verified===true&&
    o.observation.cgroup_hierarchy_read_only===true&&o.observation.descendant_escape_controls_verified===true&&
    o.observation.source_checkout_read_only===true&&o.observation.restrict_address_families==='none'&&
-   o.observation.system_call_architectures==='native'&&hash(o.observation_ref)&&o.resource_limits_observed===true;
+   o.observation.system_call_architectures==='native'&&o.observation.restrict_namespaces==='yes'&&
+   o.observation.private_mounts===true&&o.observation.stdio_null===true&&
+   o.observation.system_call_filter_verified===true&&hash(o.observation_ref)&&o.resource_limits_observed===true;
   if(!valid(prior))return held('active_observation_unverified',{
    automatic_runtime_ceiling_requested:true,start_confirmed:true,unit,
    observer_reason:typeof prior?.reason==='string'?prior.reason:null,
