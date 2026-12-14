@@ -60,6 +60,8 @@ The host must expose cgroup v2 cpu, memory and pids controllers and an active us
 
 A read-only analysis of the payload-only slice from 100 privately archived dispatch orders found 918,765 characters split into 713 exact chunks, of which 205 were unique and 508 were repeated occurrences. Exact chunk deduplication removed 50,526 payload characters (5.50%), but repeating 64-character hashes in every reference erased that benefit.
 
+Source-identification check: the connected private archive folder contains 1,081 items, including 217 DispatchOrder documents. A candidate pair of adjacent 50-record documents around the previously recorded cursor yielded 100 records but only 887,344 payload characters, 683 chunk references and 192 unique chunks. That does not match the benchmarked cohort fingerprint (918,765 / 713 / 205), so those documents were explicitly rejected as a substitute. The exact four 25-record batch identities and local source path remain unverified.
+
 A byte-accurate JSON serialization model using the real payloads and identifiers, with fixed-width placeholders for SHA-256 digests (64 hex characters) and Ed25519 signatures (128 hex characters), measured:
 - Full-record signed layout: 971,694 bytes.
 - String-hash packet: 980,753 bytes (0.93% larger than full-record).
