@@ -205,6 +205,43 @@ The V1 render plan intentionally remains non-executable until a backend is selec
 - attach World State and Journal/TOWI/FAIE layers to real world-space surfaces;
 - support persistent worlds for The Watcher's Mask and the Ember Fox and future immersive properties.
 
+## glTF / GLB interchange
+
+World Forge imports glTF 2.0 JSON and GLB 2.0 into the existing `evercraft.fallen.world-forge-project.v1` project schema. glTF is an interchange format; it does not become a second canonical scene format.
+
+The first scene-import slice preserves:
+
+- multiple glTF scenes and their root/node hierarchy;
+- node translation, scale and unit quaternion rotation;
+- affine node matrices decomposed to translation, scale and quaternion, with shear rejected rather than silently approximated;
+- shared mesh geometry assets referenced by independent mesh instances;
+- triangle geometry and the original World Engine geometry digest;
+- PBR base color, metallic, roughness, emissive, alpha mode/cutoff and double-sided state;
+- caller-declared rights/license state and source provenance.
+
+The browser import control accepts files up to 4 MB. The local Media Studio CLI uses the same bounded importer for larger local sources within the importer's hard ceilings.
+
+V1 intentionally reports images/textures as not decoded, preserves material texture indices as references, and does not import cameras, skins, skeletal animation, morph targets or unsupported extensions. External buffer URIs, sparse accessors, compressed geometry and non-triangle primitives fail closed. No remote fetches occur. Rights declarations are preserved as declarations, not independently verified legal conclusions.
+
+Import from the browser with **Import glTF / GLB**, or use a local payload:
+
+```json
+{
+  "sourcePath": "./assets/scene.glb",
+  "options": {
+    "sourceRef": "owned-library:scene.glb",
+    "rightsState": "unknown",
+    "license": "unknown"
+  }
+}
+```
+
+```bash
+npm run media:studio -- world-forge-import-gltf ./tmp/gltf-import.json ./tmp/imported.world-forge.json ./tmp/import.receipt.json
+```
+
+Every import produces a project validation result and a digest-bound receipt. Imported geometry remains asset-backed and shared across instances; the World Forge outliner preserves the scene hierarchy. The current browser intake defaults rights to unknown so an upload is never treated as permission.
+
 ## Non-negotiables
 
 - No Base44 runtime dependency.
