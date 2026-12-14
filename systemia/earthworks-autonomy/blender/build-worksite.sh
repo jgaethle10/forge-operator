@@ -42,7 +42,8 @@ elif [ -e "$MATERIALS" ]; then
   echo "HOLD: terrain-material directory exists without a valid receipt; refusing to overwrite it" >&2
   exit 1
 else
-  MATERIAL_STAGE="$ROOT/.terrain-materials-intake-$(date +%Y%m%d%H%M%S)-$"
+  MATERIAL_STAGE="$(mktemp -d "$ROOT/.terrain-materials-intake.XXXXXXXX")"
+  rmdir "$MATERIAL_STAGE"
   if python3 "$P/capture-quarry-materials.py" "$MATERIAL_STAGE"; then
     mv -- "$MATERIAL_STAGE" "$MATERIALS"
     echo "TERRAIN_MATERIAL_INTAKE=PASS"
