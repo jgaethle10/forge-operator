@@ -36,7 +36,7 @@ The launcher fetches an exact repository pin into a temporary checkout, verifies
 bash systemia/earthworks-autonomy/blender/build-worksite.sh
 ```
 
-Add `--clip` to render a five-second, 960x540 MP4 preview:
+Add `--clip` to render a five-second, 960x540 MP4 preview. Blender 5.3 requires the output media type to be switched to `VIDEO` before the `FFMPEG` format becomes available; the adapter performs this transition and records clip errors separately from still-render errors:
 
 ```bash
 bash systemia/earthworks-autonomy/blender/build-worksite.sh --clip
