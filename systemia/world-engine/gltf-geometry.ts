@@ -411,8 +411,11 @@ function readAccessor(
   const views=array(document.bufferViews,'buffer_views');
   const viewIndex=integer(accessor.bufferView,`accessor_${accessorIndex}_buffer_view`);
   const bufferView=object(views[viewIndex],`buffer_view_${viewIndex}`);
-  if(bufferView.extensions?.EXT_meshopt_compression){
-    throw new Error('gltf_meshopt_compression_unsupported');
+  if(bufferView.extensions!==undefined && Object.keys(object(bufferView.extensions,'buffer_view_extensions')).length){
+    throw new Error('gltf_buffer_view_extension_unsupported');
+  }
+  if(accessor.extensions!==undefined && Object.keys(object(accessor.extensions,'accessor_extensions')).length){
+    throw new Error('gltf_accessor_extension_unsupported');
   }
 
   const bufferIndex=integer(bufferView.buffer,`buffer_view_${viewIndex}_buffer`);
