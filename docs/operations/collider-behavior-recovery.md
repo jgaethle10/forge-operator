@@ -30,3 +30,11 @@ The previous private receipt hash is carried into the current private receipt; t
 5. Verify three real consecutive ticks and a 24-hour window including capacity holds, failure recovery and no duplicate clock.
 
 Do not equate scan counts, recovered observations, reference counts, or green CI with live execution. No provider calls, paid inference, external effects or production configuration changes are authorized by this source change.
+
+## Restricted institutional memory handoff
+
+An optional owner-pinned artifact expectation manifest lets the existing private inventory reread exact JSON artifact bytes for a completed predecessor. Successful observations now carry a full SHA-256 integrity receipt binding the original admission, goal checkpoint, completion evidence digest, expectation manifest and observation timestamp. Held or corrupted artifacts produce no handoff receipt.
+
+The existing Context Receipt Bridge supports this receipt type under the existing Passport context-write scope. It projects only a restricted historical byte-integrity observation in the Systemia namespace, verifies the complete receipt hash and review identity, and deduplicates exact receipt replay. It does not copy raw artifacts or execution instructions, upgrade the observation to objective QA, or grant successor admission. Context retrieval remains authorization scoped. The writer must be a trusted owner-side caller; a self-hash is not a producer signature or a grant. The existing heartbeat emits the private handoff but is not yet bound to a live Context writer. Do not interpret historical integrity as current artifact freshness.
+
+Activation still requires verified live Context/Passport custody and actor scope, bounded consumption of current handoff receipts, durable acknowledgment, independent objective QA, and an authorized successor that consumes the verified evidence. No extra scheduler or automatic authority grant.
