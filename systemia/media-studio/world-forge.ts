@@ -39,9 +39,17 @@ export interface Euler3 {
   z:number;
 }
 
+export interface Quaternion {
+  x:number;
+  y:number;
+  z:number;
+  w:number;
+}
+
 export interface WorldForgeTransform {
   position:Vec3;
   rotationDeg:Euler3;
+  rotationQuaternion?:Quaternion;
   scale:Vec3;
 }
 
@@ -99,6 +107,9 @@ export interface WorldForgeMaterial {
   roughness:number;
   emissive?:[number,number,number];
   opacity?:number;
+  alphaMode?:'OPAQUE'|'MASK'|'BLEND';
+  alphaCutoff?:number;
+  doubleSided?:boolean;
   textureBindings?:Array<{
     slot:'base_color'|'normal'|'roughness'|'metallic'|'emissive'|'opacity';
     assetId:string;
@@ -411,6 +422,15 @@ export function validateWorldForgeProject(project:WorldForgeProject):WorldForgeV
   }
 
   for(const material of project.materials){
+    if(material.alphaMode!==undefined&&!['OPAQUE','MASK','BLEND'].includes(material.alphaMode)){
+      errors.push(`material_alpha_mode_invalid:${material.id}`);
+    }
+    if(material.alphaCutoff!==undefined&&(!Number.isFinite(material.alphaCutoff)||material.alphaCutoff<0||material.alphaCutoff>1)){
+      errors.push(`material_alpha_cutoff_invalid:${material.id}`);
+    }
+    if(material.doubleSided!==undefined&&typeof material.doubleSided!=='boolean'){
+      errors.push(`material_double_sided_invalid:${material.id}`);
+    }
     for(const binding of material.textureBindings??[]){
       if(!assetIds.has(binding.assetId)) errors.push(`material_texture_asset_missing:${material.id}:${binding.assetId}`);
     }
@@ -418,6 +438,25 @@ export function validateWorldForgeProject(project:WorldForgeProject):WorldForgeV
 
   for(const node of project.nodes){
     if(node.parentId&&!nodeIds.has(node.parentId)) errors.push(`node_parent_missing:${node.id}:${node.parentId}`);
+    const transform=node.transform;
+    if(!transform){
+      errors.push(`node_transform_missing:${node.id}`);
+    }else{
+      for(const [group,keys] of [['position',['x','y','z']],['rotationDeg',['x','y','z']],['scale',['x','y','z']]] as const){
+        const values=transform[group] as Record<string,unknown>|undefined;
+        for(const axis of keys){
+          if(!values||!Number.isFinite(values[axis])) errors.push(`node_transform_nonfinite:${node.id}:${group}:${axis}`);
+        }
+      }
+      const quaternion=transform.rotationQuaternion;
+      if(quaternion){
+        const values=[quaternion.x,quaternion.y,quaternion.z,quaternion.w];
+        const length=Math.hypot(...values);
+        if(!values.every(Number.isFinite)||!Number.isFinite(length)||Math.abs(length-1)>.001){
+          errors.push(`node_transform_quaternion_invalid:${node.id}`);
+        }
+      }
+    }
     if(hasHierarchyCycle(project,node.id)) errors.push(`node_hierarchy_cycle:${node.id}`);
 
     if(node.geometry?.kind==='asset'&&!assetIds.has(node.geometry.assetId)){
@@ -643,11 +682,18 @@ function applyOperation(project:WorldForgeProject,operation:WorldForgeOperation)
   }
 
   if(operation.type==='set_transform'){
-    node.transform={
+    const next:WorldForgeTransform={
       position:{...node.transform.position,...operation.transform.position},
       rotationDeg:{...node.transform.rotationDeg,...operation.transform.rotationDeg},
       scale:{...node.transform.scale,...operation.transform.scale},
+      ...(node.transform.rotationQuaternion?{rotationQuaternion:{...node.transform.rotationQuaternion}}:{}),
     };
+    if(operation.transform.rotationQuaternion){
+      next.rotationQuaternion={...operation.transform.rotationQuaternion};
+    }else if(operation.transform.rotationDeg){
+      delete next.rotationQuaternion;
+    }
+    node.transform=next;
     return;
   }
 
