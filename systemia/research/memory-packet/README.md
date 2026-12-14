@@ -193,3 +193,24 @@ The sequential paired driver runs all nine shards (local first), checks the exac
     node systemia/research/memory-packet/paired-private-placement.mjs --private-input /secure/cohort.json --sha256 VERIFIED_INPUT_SHA256 --receipt-dir /secure/new-placement-study
 
 Driver and summary require physical execution; synthetic tests use aggregate fixtures only.
+
+
+## Physical paired placement study: Cohort A (2026-12-14)
+
+Owner-provided NextGen terminal evidence at implementation pin `bcf43320f8cc2a407dd9bf9d2495fd3fa1b05c14`: exact private transfer SHA-256 verified, 11/11 focused tests passed, all nine shards PASS, summary verified_complete, nine distinct cgroups, 66,096 authenticated layout-query executions, 27 evaluation cases and 81 paired decisions. All eight exact-head GitHub workflows succeeded (dedicated research run 49402417963). The owner retains original shard receipts locally; [aggregate row transcription](placement-a-20261214-evidence.json) contains all 81 decision rows and recomputed totals, no payloads or private paths. It is not a copy of the original individual shard receipts. No new historical records recovered. No production activation.
+
+| Training queries | Oracle matches | Beats monolithic | Aggregate regret | Worst regret | Savings vs monolithic | Savings vs train-selected fixed group_10 |
+|---:|---:|---:|---:|---:|---:|---:|
+| 24 | 18/27 | 27/27 | 0.7927% | 5.0554% | 63.0806% | 12.5675% |
+| 96 | 19/27 | 27/27 | 0.7438% | 5.0554% | 63.0985% | 12.6100% |
+| 384 | 17/27 | 27/27 | 1.0312% | 18.7074% | 62.9933% | 12.3607% |
+
+Aggregate oracle 22,126,892 bytes; monolithic 60,408,075; train-selected fixed group_10 25,508,025. Selected costs 22,302,293 / 22,291,468 / 22,355,054. All three windows pass the exploratory <=10% aggregate regret gate. They do not all pass a 10% worst-case bound; no such bound was prespecified. Storage is charged per case, not once per shared corpus.
+
+Paired post-run analysis: 24 to 96 improves one case (local-3 at 64 KiB, 10,825 bytes) and ties 26. 96 to 384 improves one, worsens three and ties 23. The worst 384 case is local-1 at 64 KiB: selected group_10 costs 445,383 vs group_20 oracle 375,194 (70,189 excess). Local access accounts for 150,691 / 139,866 / 199,046 regret bytes across windows; sparse 12,125 / 12,125 / 16,531; mixed 12,585 at every window. Local regret accounts for about 85% of overall regret at each window. The additional training did not monotonically improve performance; 96 is the best observed window in this sample, not an independently validated optimum.
+
+### Next protocol frozen before a distinct corpus
+
+Retain the existing 24/96/384 paired selector unchanged and run the exact implementation pin above on a distinct 100-record historical cohort selected by a deterministic source-order rule, excluding all Cohort A IDs before evaluation. Record selection rule, source lineage and local content hash before benchmark; do not choose records on the basis of compression, retrieval performance or previous results. Verify disjoint IDs locally, never export payloads or IDs. Existing cohort B candidates require provenance/disjointness verification; do not assume they are valid. Report all 27 cases per window and preserve all nine receipts, including failures. The exploratory aggregate <=10% normalized regret remains fixed; report worst case, profile breakdown and paired differences without optimizing the window against evaluation.
+
+Confound to isolate in a subsequent matched experiment: long training prefixes start cold once, while evaluation is a cold 24-query run. Normalizing total training bytes by window length does not necessarily normalize cache warm-up effects. Compare the unchanged continuous-prefix control to training on consecutive 24-query blocks with cache reset per block, using the same traces and fixed evaluation horizon. This is a hypothesis, not an established cause of the 384-query regression. Fresh holdout seeds and a distinct corpus are required for any tuned selector claim. Real storage measurements, distribution shift and migration-cost accounting remain open.
