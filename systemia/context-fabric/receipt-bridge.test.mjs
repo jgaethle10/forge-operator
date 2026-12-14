@@ -340,3 +340,25 @@ test('Collider artifact observation enters authorized restricted context without
   assert.throws(()=>bridge.project({actor_ref,receipt:stableReceipt({...body,independent_qa_verified:true})}),/successor_integrity_receipt_invalid/);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('live Collider bridge deduplicates unchanged evidence across timestamps and checks present grants',()=>{
+ const {root}=setup();
+ try{
+  let clock='2026-09-27T18:11:00Z';
+  const bridge=new EvercraftContextReceiptBridge({contextStateDir:path.join(root,'context'),passportStateDir:path.join(root,'passport'),authorizationClock:()=>clock});
+  bridge.fabric.passport.issueGrant({grant_id:'grant_collider_read',idempotency_key:'grant:collider:read',subject_ref:'systemia:receipt-bridge',
+   issuer_ref:'evercraft:identity-authority',product:'evercraft-context',scopes:['context.read.systemia'],
+   starts_at:'2026-09-01T00:00:00Z',ends_at:'2026-10-31T00:00:00Z',authority_state:'verified_identity_authority',authority_receipt_ref:'fixture:read'});
+  const mission_key='m',predecessor_goal_key='g',admission_sha256='a'.repeat(64),completion_evidence_sha256='b'.repeat(64);
+  const review_key='successor:'+createHash('sha256').update(JSON.stringify([mission_key,predecessor_goal_key,admission_sha256,completion_evidence_sha256])).digest('hex');
+  const body={schema:'evercraft.systemia.successor-artifact-integrity-receipt.v1',mission_key,predecessor_goal_key,admission_sha256,completion_evidence_sha256,review_key,goal_sha256:'c'.repeat(64),expectation_manifest_sha256:'d'.repeat(64),artifact_count:1,observed_at:'2026-09-27T18:10:00Z',status:'declared_artifact_integrity_matched',independent_qa_verified:false,successor_admitted:false,execution_authorized:false};
+  const actor_ref='systemia:receipt-bridge';
+  const first=bridge.project({actor_ref,receipt:stableReceipt(body)});
+  clock='2026-09-27T18:16:00Z';
+  const second=bridge.project({actor_ref,receipt:stableReceipt({...body,observed_at:'2026-09-27T18:15:00Z'})});
+  assert.equal(second.state,'already_observed');assert.equal(second.record.record_id,first.record.record_id);
+  assert.equal(second.record.source_receipt_hash,first.record.source_receipt_hash);
+  clock='2026-11-01T00:00:00Z';
+  assert.throws(()=>bridge.project({actor_ref,receipt:stableReceipt(body)}),/context_write_not_authorized/);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
