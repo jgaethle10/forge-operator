@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 umask 077
 
-PIN="__PIN__"
+PIN="209121567f3bfbeee3b65fb898a2e1bc113c1619"
 ROOT="$HOME/.local/share/evercraft/earthworks"
 RUNTIME="$HOME/.local/share/evercraft/runtimes/blender-5.3.0/blender"
 LIVE="$(systemctl --user show evercraft-local-organism.service -p WorkingDirectory --value)"
