@@ -101,3 +101,14 @@ The original 100-record, 713-reference, 205-unique-chunk cohort was identified a
     node systemia/research/memory-packet/balanced-private-comparison.mjs --private-input /secure/cohort.json --sha256 <verified-input-sha256> --receipt-dir /secure/new-comparison-directory
 
 The receipt directory must not already exist. The private corpus should be a temporary owner-only regular file. Run on the already validated NextGen host. The new comparison is not physically validated until all 18 fresh service receipts and summary exist. CI uses synthetic inputs and resource fixtures, never historical payloads.
+
+
+## Selective retrieval experiment
+
+The physical counterbalanced Cohort A experiment subsequently passed all 18 distinct services and 1,800 record-format roundtrips. The full-record gzip median was 89,493 bytes, compact 95,822.5, string-hash 104,718. Full median complete decode was 17.543 ms versus compact 23.833 and string 28.410; timing ranges overlap. All eight CI workflows on 00d97c35ca815c070b4bc7658c2393e3ac673e96 passed. These observations describe one previously modeled cohort.
+
+The new selective lane compares three layouts: monolithic authenticated full-record gzip (download/reconstruct all records), individually gzip-compressed indexed full payloads, and individually gzip-compressed indexed semantic chunks. The indexed controls share a signed manifest schema, external pin and Ed25519 verification. Each fetched object is hash checked, bounded gunzip is required, and each selected record's signed digest must match. All indexed manifests are also gzip-compressed for the transport comparison. Only requested objects are fetched; the cache is local to one query. Deterministic ordinal queries request 1, 5, 20 and all records (bounded to at most 300 records per packet). Each query starts cold, including the complete compressed signed manifest; the final all-record query verifies every record. The model counts logical compressed bytes and callback fetches, not actual network traffic, disk usage, metadata overhead of a real object store, or retrieval latency. Corruption of unrelated objects is outside partial-read verification scope until those objects are fetched. It is an in-memory research model, not production Lineage or Saban storage activation.
+
+    node systemia/research/memory-packet/bounded-private-runner.mjs --private-input /secure/cohort.json --selective --receipt /secure/new-selective-receipt.json
+
+Use the verified private rclone transfer and existing bounded runner on NextGen. The actual historical selective experiment remains pending until a physical receipt exists. A distinct historical cohort and real storage adapter tests remain future gates.
