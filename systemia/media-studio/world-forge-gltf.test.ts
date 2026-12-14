@@ -161,8 +161,9 @@ test('imports multiple glTF scenes into native World Forge hierarchy with shared
   assert.equal(instances[0].geometry?.kind,'asset');
   assert.equal(instances[1].geometry?.kind,'asset');
   if(instances[0].geometry?.kind!=='asset'||instances[1].geometry?.kind!=='asset') return;
-  assert.equal(instances[0].geometry.assetId,instances[1].geometry.assetId);
-  assert.ok(first.project.assets.some(asset=>asset.id===instances[0].geometry!.assetId));
+  const sharedGeometryAssetId=instances[0].geometry.assetId;
+  assert.equal(sharedGeometryAssetId,instances[1].geometry.assetId);
+  assert.ok(first.project.assets.some(asset=>asset.id===sharedGeometryAssetId));
   assert.ok(instances.every(node=>node.parentId));
   assert.ok(first.project.nodes.some(node=>node.name==='Scene A'));
   assert.ok(first.project.nodes.some(node=>node.name==='Scene B'));
