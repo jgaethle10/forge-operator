@@ -47,6 +47,8 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   const valid=o=>o?.status==='allocation_cgroup_observed'&&o.observation?.compute_lease_id===id&&
    o.observation.unit===unit&&o.observation.source_read_only_path===sourceRoot&&
    Array.isArray(o.observation.processes)&&o.observation.processes.length===2&&
+   o.observation.processes.every(p=>p&&Number.isSafeInteger(p.pid)&&p.pid>1&&Number.isSafeInteger(p.start)&&p.start>0)&&
+   new Set(o.observation.processes.map(p=>p.pid)).size===2&&
    o.observation.network_namespace!==undefined&&o.observation.network_isolation_verified===true&&
    o.observation.cgroup_hierarchy_read_only===true&&o.observation.descendant_escape_controls_verified===true&&
    o.observation.source_checkout_read_only===true&&o.observation.restrict_address_families==='none'&&
@@ -68,6 +70,7 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   const cleanup=observeCleanup({prior});
   if(cleanup?.status!=='allocation_cgroup_empty_observed'||cleanup.cgroup_subtree_empty!==true||cleanup.processes_gone!==true||
    cleanup.descendant_escape_excluded!==true||cleanup.observation?.descendant_escape_excluded!==true||
+   cleanup.observation?.observed_process_count!==2||
    cleanup.descendant_escape_controls_verified!==true||cleanup.observation?.descendant_escape_controls_verified!==true||
    cleanup.observation?.compute_lease_id!==id||cleanup.observation.allocation_observation_ref!==prior.observation_ref||
    !hash(cleanup.observation_ref))return held('cleanup_not_confirmed',{automatic_runtime_ceiling_requested:true});
