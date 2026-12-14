@@ -82,6 +82,12 @@ test('network and cgroup escape controls reject host routes, extra interfaces, w
  ];
  for(const mutate of cases){const f=allocationFixture();mutate(f);assert.equal(observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source'}).status,'held');}
 });
+test('allocation observer requires a live second process in the exact cgroup',()=>{
+ const single=allocationFixture();single.f.set(single.leaf+'/cgroup.procs','987654\\n');
+ assert.equal(observeCensusAllocationCgroup({...single,sourceRoot:'/tmp/evercraft-source'}).status,'held');
+ const escaped=allocationFixture();escaped.f.set('/proc/987655/cgroup','0::/other');
+ assert.equal(observeCensusAllocationCgroup({...escaped,sourceRoot:'/tmp/evercraft-source'}).status,'held');
+});
 test('cleanup requires stable stopped invocation and empty or collected exact cgroup',()=>{
  for(const removed of [false,true]){
   const f=allocationFixture(),prior=observeCensusAllocationCgroup({...f,sourceRoot:'/tmp/evercraft-source'});
