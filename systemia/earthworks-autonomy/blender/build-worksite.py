@@ -20,6 +20,7 @@ def arguments():
     p = argparse.ArgumentParser()
     p.add_argument("--manifest", required=True)
     p.add_argument("--assets", required=True)
+    p.add_argument("--terrain-assets")
     p.add_argument("--out", required=True)
     p.add_argument("--clip", action="store_true")
     return p.parse_args(argv)
@@ -76,7 +77,7 @@ def material(name, color, roughness=.9, metallic=0.0, texture=False):
     return m
 
 
-def apply_terrain_textures(mats,manifest,assets_root):
+def apply_terrain_textures(mats,manifest,terrain_assets_root):
     records=manifest.get("assets",{}).get("terrainMaps",[])
     if not records:return 0
     by_name={r["file"]:r for r in records}
@@ -85,7 +86,7 @@ def apply_terrain_textures(mats,manifest,assets_root):
         for suffix,socket,color_space in (("diff.jpg","Base Color","sRGB"),("rough.jpg","Roughness","Non-Color")):
             record=by_name.get(prefix+"-"+suffix)
             if not record:continue
-            path=Path(assets_root)/"terrain-materials"/record["file"]
+            path=Path(terrain_assets_root)/record["file"]
             if not path.is_file() or path.stat().st_size!=record["bytes"] or sha256(path)!=record["sha256"]:
                 raise RuntimeError("terrain texture integrity mismatch: "+record["file"])
             image=bpy.data.images.load(str(path),check_existing=True);image.colorspace_settings.name=color_space;image.pack()
@@ -463,7 +464,7 @@ def keyframe_world(manifest,recipe,truck_root,camera,terrain_cut,stockpile_key):
 
 
 def main():
-    opt=arguments();manifest_path=Path(opt.manifest).resolve();assets_root=Path(opt.assets).resolve();out=Path(opt.out).resolve()
+    opt=arguments();manifest_path=Path(opt.manifest).resolve();assets_root=Path(opt.assets).resolve();terrain_assets_root=Path(opt.terrain_assets).resolve() if opt.terrain_assets else assets_root;out=Path(opt.out).resolve()
     out.mkdir(parents=True,exist_ok=True)
     for reserved in ('earthworks-private-review.blend','earthworks-hero.png','earthworks-preview.mp4','render-receipt.json','rig-inspection.json'):
         if (out/reserved).exists():raise RuntimeError('output collision: '+reserved)
@@ -487,7 +488,7 @@ def main():
       "bark":material("Tree bark",(.16,.085,.045),.98,texture=True),
       "foliage":material("Forest foliage",(.075,.18,.075),.92,texture=True)
     }
-    terrain_texture_map_count=apply_terrain_textures(mats,manifest,assets_root)
+    terrain_texture_map_count=apply_terrain_textures(mats,manifest,terrain_assets_root)
     terrain,cut_key=make_terrain(recipe,mats)
     stockpile,stock_key=make_stockpile(recipe,mats["gravel"])
     build_terrain_details(recipe,mats);build_site_props(recipe,mats);build_vegetation(recipe,mats)
@@ -504,8 +505,17 @@ def main():
     camera=add_lighting_and_camera(recipe,manifest['timeline'][0]['visualFrame'])
     keyframe_world(manifest,recipe,truck,camera,cut_key,stock_key)
     scene=bpy.context.scene
-    scene.render.engine="BLENDER_EEVEE_NEXT"
-    scene.eevee.taa_render_samples=32
+    available_engines={item.identifier for item in scene.render.bl_rna.properties["engine"].enum_items}
+    if "BLENDER_EEVEE_NEXT" in available_engines:
+        eevee_engine="BLENDER_EEVEE_NEXT"
+    elif "BLENDER_EEVEE" in available_engines:
+        eevee_engine="BLENDER_EEVEE"
+    else:
+        raise RuntimeError("no supported Eevee engine; available="+",".join(sorted(available_engines)))
+    scene.render.engine=eevee_engine
+    eevee_settings=getattr(scene,"eevee",None)
+    if eevee_settings is not None and hasattr(eevee_settings,"taa_render_samples"):
+        eevee_settings.taa_render_samples=32
     scene.render.resolution_x=recipe["render"]["width"];scene.render.resolution_y=recipe["render"]["height"];scene.render.resolution_percentage=100
     scene.render.image_settings.file_format="PNG";scene.render.film_transparent=False
     scene.view_settings.view_transform="AgX";scene.view_settings.look="AgX - Medium High Contrast";scene.view_settings.exposure=0;scene.view_settings.gamma=1
@@ -520,7 +530,7 @@ def main():
             scene.render.filepath=str(out/"earthworks-preview.mp4");scene.frame_set(1);bpy.ops.render.render(animation=True)
             rendered_clip=(out/"earthworks-preview.mp4").is_file()
     except Exception as e:
-        render_error=str(e);render_engine="BLENDER_EEVEE_NEXT_FAILED"
+        render_error=str(e);render_engine=eevee_engine+"_FAILED"
         # A bounded CPU fallback is attempted only for a still. Full animation remains an explicit retry.
         try:
             scene.render.engine="CYCLES";scene.cycles.device="CPU";scene.cycles.samples=8;scene.cycles.use_denoising=True
