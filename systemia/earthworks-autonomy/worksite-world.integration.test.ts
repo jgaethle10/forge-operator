@@ -1,8 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {buildMaterialLoop} from './material-loop.mjs';
+import {mkdtemp,writeFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash} from 'node:crypto';
 import {buildWorksiteRecipe} from './worksite-scene.mjs';
-import {worldDefinition,buildWorldTimeline} from './generate-worksite-world.mjs';
+import {worldDefinition,buildWorldTimeline,verifyTerrainMaps} from './generate-worksite-world.mjs';
 import {verifyWorldSnapshot} from '../world-engine/engine.ts';
 import {verifyVisualFrameContract} from '../world-engine/visual.ts';
 
@@ -37,4 +41,25 @@ test('EarthWorks material loop compiles into deterministic canonical World Engin
  assert.equal(final.stockpileTons,18);
  assert.equal(first.timeline.at(-1).worldSnapshot.tick,loop.frames.length-1);
  assert.ok(first.timeline.some(f=>f.visualFrame.camera.cameraId==='camera-follow'));
+});
+
+test('terrain intake verifies six maps from the supplied material root',async()=>{
+ const root=await mkdtemp(join(tmpdir(),'evercraft-terrain-materials-'));
+ const required=['muddy_tracks-diff.jpg','muddy_tracks-nor_gl.jpg','muddy_tracks-rough.jpg','rock_ground-diff.jpg','rock_ground-nor_gl.jpg','rock_ground-rough.jpg'];
+ try{
+  const files=[];
+  for(const file of required){
+   const bytes=Buffer.from('fixture:'+file);
+   await writeFile(join(root,file),bytes);
+   files.push({file,bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),declared_license:'CC0-1.0',source:'fixture',asset_page:'fixture'});
+  }
+  await writeFile(join(root,'receipt.json'),JSON.stringify({schema:'evercraft.earthworks.terrain-intake.v1',files}));
+  const verified=await verifyTerrainMaps(root);
+  assert.equal(verified.length,6);
+  assert.deepEqual(verified.map(x=>x.file),required);
+  await writeFile(join(root,required[0]),Buffer.from('tampered'));
+  await assert.rejects(()=>verifyTerrainMaps(root),/terrain_map_integrity_hold/);
+ }finally{
+  await rm(root,{recursive:true,force:true});
+ }
 });
