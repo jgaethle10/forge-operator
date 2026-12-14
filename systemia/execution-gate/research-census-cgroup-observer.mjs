@@ -35,14 +35,14 @@ function processSnapshot(read,pid){
  const s=bounded(read,'/proc/'+pid+'/stat',4096),end=s.lastIndexOf(')');
  requireTrue(s.startsWith(pid+' (')&&end>0);
  const fields=s.slice(end+1).trim().split(/\s+/);
- requireTrue(fields.length>=20&&/^[A-Z]$/.test(fields[0]));
+ requireTrue(fields.length>=20&&/^[A-Za-z]$/.test(fields[0]));
  return {state:fields[0],start:positive(fields[19])};
 }
 function processStart(read,pid){return processSnapshot(read,pid).start;}
 function processGone(read,prior){
  try{
   const current=processSnapshot(read,prior.pid);
-  return current.start!==prior.start||current.state==='Z'||current.state==='X';
+  return current.start!==prior.start||current.state==='Z'||current.state==='X'||current.state==='x';
  }catch(error){if(error?.code==='ENOENT')return true;throw error;}
 }
 export function observeCensusProbeCgroup({unit,read=p=>fs.readFileSync(p,'utf8'),show=manager}={}){
