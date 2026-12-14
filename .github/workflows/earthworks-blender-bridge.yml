@@ -50,6 +50,7 @@ jobs:
       - name: Blender pipeline and terrain intake syntax
         run: |
           python -m py_compile systemia/earthworks-autonomy/blender/build-worksite.py systemia/earthworks-autonomy/capture-quarry-materials.py
+          python systemia/earthworks-autonomy/blender/verify-terrain-texture-paths.py
           node --check systemia/earthworks-autonomy/generate-worksite-world.mjs
           bash -n systemia/earthworks-autonomy/blender/install-blender.sh
           bash -n systemia/earthworks-autonomy/blender/build-worksite.sh
