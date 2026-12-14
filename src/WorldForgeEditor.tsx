@@ -474,6 +474,7 @@ export default function WorldForgeEditor(){
   },[project]);
 
   const selected=project?.nodes.find(node=>node.id===selectedId)||null;
+  const outlinerDepths=useMemo(()=>project?nodeDepths(project):new Map<string,number>(),[project]);
 
   function selectDefaultNode(nextProject:ForgeProject){
     const first=nextProject.nodes.find(node=>node.kind==='mesh'&&!node.locked);
