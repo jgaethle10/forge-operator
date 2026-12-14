@@ -18,7 +18,7 @@ function bounded(read,file,max=128){
  const s=read(file);requireTrue(typeof s==='string'&&Buffer.byteLength(s)<=max);return s.trim();
 }
 function manager(unit){
- const p=spawnSync('/usr/bin/systemctl',['--user','show',unit,'-p','Id','-p','LoadState','-p','ActiveState','-p','MainPID','-p','ControlGroup','-p','InvocationID','-p','KillMode','-p','Delegate','-p','NoNewPrivileges','-p','PrivateNetwork','-p','ProtectSystem','-p','ProtectHome','-p','RestrictAddressFamilies'],{
+ const p=spawnSync('/usr/bin/systemctl',['--user','show',unit,'-p','Id','-p','LoadState','-p','ActiveState','-p','MainPID','-p','ControlGroup','-p','InvocationID','-p','KillMode','-p','Delegate','-p','NoNewPrivileges','-p','PrivateNetwork','-p','ProtectSystem','-p','ProtectHome','-p','RestrictAddressFamilies','-p','ReadOnlyPaths','-p','SystemCallArchitectures','-p','SystemCallFilter'],{
   encoding:'utf8',timeout:5000,maxBuffer:8192,stdio:['ignore','pipe','pipe']});
  requireTrue(!p.error&&p.status===0);
  return Object.fromEntries(p.stdout.trim().split('\n').map(l=>{const i=l.indexOf('=');requireTrue(i>0);return [l.slice(0,i),l.slice(i+1)];}));
@@ -80,9 +80,13 @@ const statIdentity=(stat,p)=>{
 const kernelStat=p=>fs.lstatSync(p,{bigint:true});
 const fileRead=p=>fs.readFileSync(p,'utf8');
 const stable=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
-const policy=s=>s.KillMode==='control-group'&&s.Delegate==='no'&&s.NoNewPrivileges==='yes'&&
- s.PrivateNetwork==='yes'&&s.ProtectSystem==='strict'&&s.ProtectHome==='read-only'&&
- s.RestrictAddressFamilies==='AF_UNIX';
+const policy=s=>{
+ const paths=(s.ReadOnlyPaths||'').split(/\s+/).filter(Boolean),calls=s.SystemCallFilter||'';
+ return s.KillMode==='control-group'&&s.Delegate==='no'&&s.NoNewPrivileges==='yes'&&
+  s.PrivateNetwork==='yes'&&s.ProtectSystem==='strict'&&s.ProtectHome==='read-only'&&
+  s.RestrictAddressFamilies==='none'&&s.SystemCallArchitectures==='native'&&
+  paths.includes('/sys/fs/cgroup')&&calls.includes('@network-io')&&calls.includes('io_uring_setup');
+};
 const namespaceStat=p=>fs.statSync(p,{bigint:true});
 function namespaceIdentity(stat,p){const s=stat(p);return {dev:s.dev.toString(),ino:s.ino.toString()};}
 function mountReadOnly(read,pid,target){
@@ -97,6 +101,36 @@ function mountReadOnly(read,pid,target){
  }).sort((a,b)=>b[4].length-a[4].length);
  requireTrue(covering.length>0);
  return covering[0][5].split(',').includes('ro');
+}
+function cgroupMountsReadOnly(read,pid){
+ const rows=bounded(read,'/proc/'+pid+'/mountinfo',262144).split('\n').filter(Boolean).map(row=>row.split(' '));
+ const mounts=rows.map(fields=>{
+  const separator=fields.indexOf('-');
+  requireTrue(separator>0&&fields.length>separator+3);
+  return {mount_point:fields[4],mount_options:fields[5].split(','),filesystem:fields[separator+1]};
+ }).filter(row=>row.filesystem==='cgroup'||row.filesystem==='cgroup2');
+ requireTrue(mounts.length>0&&mounts.every(row=>row.mount_options.includes('ro')));
+ return mounts.map(row=>({mount_point:row.mount_point,filesystem:row.filesystem,read_only:true}));
+}
+function networkProfile(read,pid){
+ const devices=bounded(read,'/proc/'+pid+'/net/dev',8192).split('\n').slice(2).filter(Boolean);
+ const interfaces=devices.map(row=>row.slice(0,row.indexOf(':')).trim()).filter(Boolean);
+ requireTrue(interfaces.length===1&&interfaces[0]==='lo');
+ const ipv4=bounded(read,'/proc/'+pid+'/net/route',8192).split('\n').filter(Boolean);
+ requireTrue(ipv4.length>=1&&/^Iface\s+Destination/.test(ipv4[0]));
+ const ipv4Routes=ipv4.slice(1);
+ requireTrue(ipv4Routes.every(row=>row.trim().split(/\s+/)[0]==='lo'));
+ const ipv6=bounded(read,'/proc/'+pid+'/net/ipv6_route',8192).split('\n').filter(Boolean);
+ requireTrue(ipv6.every(row=>row.trim().split(/\s+/).at(-1)==='lo'));
+ return {interfaces,ipv4_route_count:ipv4Routes.length,ipv6_route_count:ipv6.length};
+}
+function processSecurity(read,pid){
+ const rows=bounded(read,'/proc/'+pid+'/status',16384).split('\n');
+ const values=Object.fromEntries(rows.map(row=>{const i=row.indexOf(':');return i>0?[row.slice(0,i),row.slice(i+1).trim()]:null;}).filter(Boolean));
+ requireTrue(values.NoNewPrivs==='1'&&values.Seccomp==='2'&&
+  ['CapEff','CapPrm','CapAmb'].every(key=>/^0+$/.test(values[key]||'')));
+ return {no_new_privileges:true,capabilities_effective_zero:true,capabilities_permitted_zero:true,
+  capabilities_ambient_zero:true,seccomp_mode:2};
 }
 function population(read,leaf){
  const rows=bounded(read,leaf+'/cgroup.events',4096).split('\n').filter(x=>x.startsWith('populated '));
@@ -128,6 +162,8 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
    const net=namespaceIdentity(nsStat,'/proc/'+s.pid+'/ns/net');
    const hostNet=namespaceIdentity(nsStat,'/proc/self/ns/net');
    requireTrue(!stable(net,hostNet));
+   const network=networkProfile(read,s.pid);
+   const security=processSecurity(read,s.pid);
    failedCheck='mount_namespace_isolation';
    const mnt=namespaceIdentity(nsStat,'/proc/'+s.pid+'/ns/mnt');
    const hostMnt=namespaceIdentity(nsStat,'/proc/self/ns/mnt');
@@ -136,13 +172,20 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
    requireTrue(mountReadOnly(read,s.pid,'/'));
    failedCheck='checkout_read_only_mount';
    requireTrue(mountReadOnly(read,s.pid,sourceRoot));
+   failedCheck='cgroup_hierarchy_read_only';
+   requireTrue(mountReadOnly(read,s.pid,'/sys/fs/cgroup'));
+   const cgroupMounts=cgroupMountsReadOnly(read,s.pid);
    failedCheck='boot_and_cgroup_identity';
    return {unit,compute_lease_id:computeLeaseId,source_read_only_path:sourceRoot,
     boot_id:boot(read),invocation_id:s.invocation,control_group:s.group,pid:s.pid,
     process_start:started,cgroup_identity:statIdentity(stat,leaf),
-    network_namespace:net,mount_namespace:mnt,root_filesystem_read_only:true,
-    source_checkout_read_only:true,restrict_address_families:'AF_UNIX',
-    limits:{memory,tasks,quota,period}};
+    network_namespace:net,mount_namespace:mnt,network_profile:network,
+    network_isolation_verified:true,root_filesystem_read_only:true,source_checkout_read_only:true,
+    cgroup_mounts:cgroupMounts,cgroup_hierarchy_read_only:true,
+    kill_mode:'control-group',delegate:'no',no_new_privileges:security.no_new_privileges,
+    capabilities_zero:security.capabilities_effective_zero&&security.capabilities_permitted_zero&&security.capabilities_ambient_zero,
+    seccomp_mode:security.seccomp_mode,system_call_architectures:'native',restrict_address_families:'none',
+    descendant_escape_controls_verified:true,limits:{memory,tasks,quota,period}};
   };
   failedCheck='active_observation';
   const first=readActive();
@@ -151,7 +194,8 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
   requireTrue(stable(first,second));
   const observation={schema:'evercraft.compute.census-cgroup-observation.v1',...first};
   return {status:'allocation_cgroup_observed',observation,observation_ref:digest(observation),
-   resource_limits_observed:true,capacity_reserved:false,execution_authorized:false};
+   resource_limits_observed:true,network_isolation_verified:true,descendant_escape_controls_verified:true,
+   cgroup_hierarchy_read_only:true,capacity_reserved:false,execution_authorized:false};
  }catch{return {status:'held',reason:'allocation_cgroup_unverified',failed_check:failedCheck,
   capacity_reserved:false,execution_authorized:false};}
 }
@@ -180,10 +224,12 @@ export function observeCensusAllocationCleanup({prior,read=fileRead,show=manager
    return {load:s.LoadState,invocation:s.InvocationID,group:s.ControlGroup,leaf_state:identity?'empty':'absent'};
   };
   const result=readStopped();requireTrue(stable(result,readStopped()));
+  const descendantEscapeExcluded=o.cgroup_hierarchy_read_only===true&&o.descendant_escape_controls_verified===true&&
+   o.kill_mode==='control-group'&&o.delegate==='no'&&o.no_new_privileges===true&&o.capabilities_zero===true;
   const observation={schema:'evercraft.compute.census-cgroup-cleanup-observation.v1',
    compute_lease_id:o.compute_lease_id,allocation_observation_ref:prior.observation_ref,boot_id:o.boot_id,
-   invocation_id:o.invocation_id,leaf_state:result.leaf_state};
+   invocation_id:o.invocation_id,leaf_state:result.leaf_state,descendant_escape_excluded:descendantEscapeExcluded};
   return {status:'allocation_cgroup_empty_observed',observation,observation_ref:digest(observation),
-   cgroup_subtree_empty:true,descendant_escape_excluded:false,capacity_released:false};
+   cgroup_subtree_empty:true,descendant_escape_excluded:descendantEscapeExcluded,capacity_released:false};
  }catch{return {status:'held',reason:'allocation_cleanup_unverified',cgroup_subtree_empty:false,capacity_released:false};}
 }
