@@ -70,6 +70,33 @@ function checkPlan(plan,state,mission,clock){
    throw Error('admitted plan drift');
  }
 }
+// A completed goal becomes a stable review candidate for the next admission,
+// never an automatically authorized replacement goal. Bind the actual attempt
+// and evidence identities, not just a terminal status or rising revision.
+const completionRefs=v=>Array.isArray(v)?[...new Set(v.filter(id))].sort():[];
+const receiptedTask=t=>t.status==='complete'&&t.last_result==='complete'&&
+ Number.isSafeInteger(t.attempt)&&t.attempt>0&&id(t.dedupe_key)&&
+ t.attempt_key===t.dedupe_key+':attempt:'+t.attempt&&!t.recovery_hold&&
+ (completionRefs(t.receipt_refs).length>0||completionRefs(t.evidence_refs).length>0);
+export function buildEstateSuccessorReview({state,admissionSha256}={}){
+ if(state?.schema!=='evercraft.goal.state.v1'||!id(state.mission_key)||!id(state.goal_key)||
+    !hash(admissionSha256)||!Number.isSafeInteger(state.revision)||state.revision<2||
+    !Array.isArray(state.tasks)||!state.tasks.length||state.tasks.length>2000||
+    !state.tasks.every(t=>t&&id(t.work_key))||!unique(state.tasks.map(t=>t.work_key)))
+  throw Error('invalid successor review source');
+ if(!state.tasks.every(receiptedTask))return null;
+ const attempts=state.tasks.map(t=>({work_key:t.work_key,attempt_key:t.attempt_key,
+  receipt_refs:completionRefs(t.receipt_refs),evidence_refs:completionRefs(t.evidence_refs)}))
+  .sort((a,b)=>a.work_key<b.work_key?-1:a.work_key>b.work_key?1:0);
+ const completion_evidence_sha256=digest(JSON.stringify(attempts));
+ const review_key='successor:'+digest(JSON.stringify([state.mission_key,state.goal_key,admissionSha256,completion_evidence_sha256]));
+ return {schema:'evercraft.systemia.goal-successor-review.v1',review_key,
+  predecessor_goal_key:state.goal_key,predecessor_goal_revision:state.revision,
+  admission_sha256:admissionSha256,completion_evidence_sha256,
+  receipted_task_count:attempts.length,independent_qa_verified:false,
+  successor_admitted:false,execution_authorized:false};
+}
+
 export async function reconcileContinuationInventory({authorityRoot,expectedMissionKeys,records,registry=null,now=new Date()}={}){
  const clock=+new Date(now);
  if(typeof process.getuid!=='function'||!Number.isFinite(clock)||typeof authorityRoot!=='string'||
@@ -122,13 +149,15 @@ export async function reconcileContinuationInventory({authorityRoot,expectedMiss
        (t.provider_key&&t.provider_key!==adapter.provider_key))continue;
     info.candidate_work.push({work_key:key,capability_key:adapter.capability_key});
    }
+   const successorReview=buildEstateSuccessorReview({state:s,admissionSha256:a.sha256});
    rows.push({...info,status:info.candidate_work.length?'candidate_review_required':
-    s.tasks.every(t=>t.status==='complete')?'completed_goal_successor_review_required':
+    successorReview?'completed_goal_successor_review_required':
+    s.tasks.every(t=>t.status==='complete')?'completion_evidence_held':
     registry===null?'admission_checkpoint_reconciled_registry_unbound':'no_eligible_readonly_candidate',
     goal_key:s.goal_key,goal_revision:s.revision,admission_sha256:a.sha256,goal_sha256:g.sha256,
     goal_state_sha256:digest(JSON.stringify(s)),
-    receipted_complete_count:s.tasks.filter(t=>t.status==='complete'&&t.last_result==='complete'&&
-     t.attempt>0&&[t.receipt_refs,t.evidence_refs].some(v=>Array.isArray(v)&&v.some(id))).length});
+    receipted_complete_count:s.tasks.filter(receiptedTask).length,
+    ...(successorReview?{successor_review:successorReview}:{})});
   }catch{rows.push({...info,status:'source_or_admission_held'});}
  }
  return {schema:'evercraft.systemia.continuation-inventory-observation.v1',observed_at:new Date(clock).toISOString(),
@@ -153,6 +182,7 @@ export function planEstateIntegration(observation){
   admission_checkpoint_reconciled_registry_unbound:'review_registry_and_capacity_binding',
   candidate_review_required:'review_scoped_continuation_candidate',
   completed_goal_successor_review_required:'review_successor_admission',
+  completion_evidence_held:'reconcile_missing_completion_evidence',
   no_eligible_readonly_candidate:'review_blocker_or_authorized_next_action'
  };
  const items=rows.map(r=>{
@@ -167,7 +197,7 @@ export function planEstateIntegration(observation){
   admission_unverified:rows.filter(r=>r.status==='discovered_admission_unverified').length,
   source_held:rows.filter(r=>r.status==='source_or_admission_held').length,
   checkpoint_reconciled:rows.filter(r=>typeof r.goal_revision==='number'&&Number.isSafeInteger(r.goal_revision)&&
-   ['admission_checkpoint_reconciled_registry_unbound','candidate_review_required','completed_goal_successor_review_required','no_eligible_readonly_candidate'].includes(r.status)).length};
+   ['admission_checkpoint_reconciled_registry_unbound','candidate_review_required','completed_goal_successor_review_required','completion_evidence_held','no_eligible_readonly_candidate'].includes(r.status)).length};
  return {schema:'evercraft.systemia.estate-integration-review.v1',counts,items,
   denominator_verified:false,execution_authorized:false,dispatches:0};
 }
