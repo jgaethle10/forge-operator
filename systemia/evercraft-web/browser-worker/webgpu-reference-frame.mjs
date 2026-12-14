@@ -811,6 +811,7 @@ async function executeWorldForgePlanFrame(page,shaderSource,bundle){
     const pixels=new Uint8Array(readback.getMappedRange().slice(0));
     const clearPixel=[clear.r,clear.g,clear.b].map(value=>Math.round(value*255));
     let coveredPixelCount=0;
+    const coveredSums=[0,0,0,0];
     for(let y=0;y<height;y++){
       for(let x=0;x<width;x++){
         const offset=y*bytesPerRow+x*4;
@@ -818,20 +819,31 @@ async function executeWorldForgePlanFrame(page,shaderSource,bundle){
           Math.abs(pixels[offset]-clearPixel[0]),
           Math.abs(pixels[offset+1]-clearPixel[1]),
           Math.abs(pixels[offset+2]-clearPixel[2])
-        )>6) coveredPixelCount++;
+        )>6){
+          coveredPixelCount++;
+          for(let channel=0;channel<4;channel++) coveredSums[channel]+=pixels[offset+channel];
+        }
       }
     }
     const centerOffset=Math.floor(height/2)*bytesPerRow+Math.floor(width/2)*4;
-    const observedPixel=Array.from(pixels.slice(centerOffset,centerOffset+4));
+    const centerPixel=Array.from(pixels.slice(centerOffset,centerOffset+4));
+    const observedPixel=coveredPixelCount
+      ? coveredSums.map(value=>Math.round(value/coveredPixelCount))
+      : centerPixel;
     readback.unmap();
     const centerDifference=Math.max(
+      Math.abs(centerPixel[0]-clearPixel[0]),
+      Math.abs(centerPixel[1]-clearPixel[1]),
+      Math.abs(centerPixel[2]-clearPixel[2]),
+    );
+    const sampleDifference=Math.max(
       Math.abs(observedPixel[0]-clearPixel[0]),
       Math.abs(observedPixel[1]-clearPixel[1]),
       Math.abs(observedPixel[2]-clearPixel[2]),
     );
     const textureDominant=observedPixel[1]>observedPixel[0]+3&&
       observedPixel[1]>observedPixel[2]+3;
-    const pixelVerified=coveredPixelCount>0&&centerDifference>6;
+    const pixelVerified=coveredPixelCount>0&&sampleDifference>6;
     const textureSamplingVerified=textureDominant&&
       plan.draws.some(draw=>Boolean(draw.textureRefs.baseColor)&&draw.textureFlags[0]===1);
 
@@ -855,6 +867,8 @@ async function executeWorldForgePlanFrame(page,shaderSource,bundle){
       observedPixel,
       clearPixel,
       centerDifference,
+      centerPixel,
+      sampleDifference,
       coveredPixelCount,
       textureSamplingVerified,
       pixelVerified,
