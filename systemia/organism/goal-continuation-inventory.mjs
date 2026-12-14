@@ -252,6 +252,68 @@ export function compareEstateMotion(previous,current,tick){
  return result;
 }
 
+// Verify exact private JSON evidence bytes against owner-pinned expectations.
+// This is artifact integrity, not an attestation of scientific correctness,
+// provider outcomes, or authority to admit or execute a successor.
+async function verifySuccessorArtifacts({authorityRoot,observation,records,config,now,tick}){
+ const result={status:'not_configured',rows:[],artifact_integrity_matched:0,
+  independent_qa_verified:false,successor_admitted:false,execution_authorized:false};
+ if(config===undefined)return result;
+ result.status='held';
+ if(config?.enabled!==true||!hash(config.manifest_sha256)||!id(config.manifest_relpath)||
+    config.manifest_relpath.startsWith(DIRECTORY+'/'))return result;
+ try{
+  const manifest=await readPrivate(authorityRoot,config.manifest_relpath);
+  const m=manifest.value;
+  if(manifest.sha256!==config.manifest_sha256||
+     m?.schema!=='evercraft.systemia.successor-artifact-expectations.v1'||
+     !Array.isArray(m.records)||m.records.length>2000||
+     !m.records.every(r=>r&&id(r.mission_key)&&id(r.review_key)&&Array.isArray(r.artifacts)&&
+       r.artifacts.length>0&&r.artifacts.length<=16&&r.artifacts.every(a=>a&&id(a.work_key)&&
+        id(a.attempt_key)&&id(a.evidence_ref)&&id(a.relative_path)&&hash(a.sha256))&&
+       unique(r.artifacts.map(a=>a.work_key))&&unique(r.artifacts.map(a=>a.relative_path)))||
+     !unique(m.records.map(r=>r.mission_key)))return result;
+  const entries=new Map(m.records.map(r=>[r.mission_key,r]));
+  const candidates=observation.rows.filter(r=>r.expected&&r.successor_review&&entries.has(r.mission_key));
+  const batch=selectObservationRecoveryBatch(candidates,tick);
+  const protectedPaths=new Set([config.manifest_relpath,...records.flatMap(r=>[r.admission_relpath,r.goal_relpath])]);
+  for(const row of batch.candidates){
+   const entry=entries.get(row.mission_key);
+   const record=records.find(r=>r.mission_key===row.mission_key);
+   const base={mission_key:row.mission_key,review_key:row.successor_review.review_key,
+    status:'artifact_integrity_held',matched_count:0};
+   try{
+    if(!record||entry.review_key!==base.review_key)throw Error('review scope mismatch');
+    const [a,g]=await Promise.all([readPrivate(authorityRoot,record.admission_relpath),
+     readPrivate(authorityRoot,record.goal_relpath)]);
+    if(a.sha256!==row.admission_sha256||a.sha256!==record.admission_sha256||
+       g.sha256!==row.goal_sha256)throw Error('checkpoint changed');
+    checkPlan(a.value,g.value,row.mission_key,+new Date(now));
+    const review=buildEstateSuccessorReview({state:g.value,admissionSha256:a.sha256});
+    if(review?.review_key!==base.review_key||entry.artifacts.length!==g.value.tasks.length)
+     throw Error('incomplete evidence coverage');
+    for(const artifact of entry.artifacts){
+     const task=g.value.tasks.find(t=>t.work_key===artifact.work_key);
+     if(!task||task.attempt_key!==artifact.attempt_key||
+        ![...completionRefs(task.receipt_refs),...completionRefs(task.evidence_refs)].includes(artifact.evidence_ref)||
+        artifact.relative_path.startsWith(DIRECTORY+'/')||protectedPaths.has(artifact.relative_path))
+      throw Error('artifact scope mismatch');
+     const observed=await readPrivate(authorityRoot,artifact.relative_path);
+     if(observed.sha256!==artifact.sha256)throw Error('artifact digest mismatch');
+    }
+    const current=await readPrivate(authorityRoot,record.goal_relpath);
+    if(current.sha256!==g.sha256)throw Error('checkpoint changed during verification');
+    result.rows.push({...base,status:'declared_artifact_integrity_matched',matched_count:entry.artifacts.length});
+    result.artifact_integrity_matched++;
+   }catch{result.rows.push(base);}
+  }
+  const latest=await readPrivate(authorityRoot,config.manifest_relpath);
+  if(latest.sha256!==manifest.sha256)return {...result,rows:[],artifact_integrity_matched:0};
+  return {...result,status:'bounded_artifact_review',eligible_count:batch.eligible_count,page:batch.page,pages:batch.pages,
+   expectation_manifest_sha256:manifest.sha256};
+ }catch{return {...result,rows:[],artifact_integrity_matched:0};}
+}
+
 const DIRECTORY='kaidance-rd-continuity';
 const EXPECTED=DIRECTORY+'/company-expected-missions.json';
 const BINDINGS=DIRECTORY+'/company-inventory-bindings.json';
@@ -384,9 +446,12 @@ export async function runPrivateCompanyInventory({
   let previous=null;
   try{previous=await readPrivate(authorityRoot,LATEST);}catch{/* first or unavailable baseline */}
   const motion=compareEstateMotion(previous?.value,effectiveObservation,tick);
+  const artifactReview=await verifySuccessorArtifacts({authorityRoot,observation:effectiveObservation,
+   records:b.records,config:b.successor_artifact_review,now,tick});
   await atomicPrivateObservation(authorityRoot,{
    ...effectiveObservation,integration_review:planEstateIntegration(effectiveObservation),repair_preparation:repairPreparation,
    motion_feedback:{...motion,previous_receipt_sha256:motion.previous_tick===null?null:previous.sha256},
+   successor_artifact_review:artifactReview,
    observation_recovery:recovery,company_tick:tick,expected_source_ref:e.source_ref,
    expected_source_sha256:expected.sha256,binding_source_sha256:bindings.sha256,
    denominator_authority:'owner_supplied_not_independently_verified',
