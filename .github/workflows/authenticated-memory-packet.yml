@@ -51,5 +51,7 @@ jobs:
         run: node --test systemia/research/memory-packet/placement-study-summary.test.mjs
       - name: Check paired placement driver syntax
         run: node --check systemia/research/memory-packet/paired-private-placement.mjs
+      - name: Verify pinned cohort ID disjointness logic
+        run: node --test systemia/research/memory-packet/cohort-disjointness.test.mjs
       - name: Compare all three signed storage formats
         run: node systemia/research/memory-packet/benchmark.mjs --synthetic
