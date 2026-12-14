@@ -47,6 +47,9 @@ export function runCensusPhysicalCanary({authorize=false,hostname=os.hostname(),
   const valid=o=>o?.status==='allocation_cgroup_observed'&&o.observation?.compute_lease_id===id&&
    o.observation.unit===unit&&o.observation.source_read_only_path===sourceRoot&&
    Array.isArray(o.observation.processes)&&o.observation.processes.length===2&&
+   Array.isArray(o.observation.process_controls)&&o.observation.process_controls.length===2&&
+   o.observation.process_controls.every(p=>p&&p.security?.no_new_privileges===true&&p.security?.capabilities_effective_zero===true&&
+    p.security?.capabilities_permitted_zero===true&&p.security?.capabilities_ambient_zero===true&&p.security?.seccomp_mode===2)&&
    o.observation.processes.every(p=>p&&Number.isSafeInteger(p.pid)&&p.pid>1&&Number.isSafeInteger(p.start)&&p.start>0)&&
    new Set(o.observation.processes.map(p=>p.pid)).size===2&&
    o.observation.network_namespace!==undefined&&o.observation.network_isolation_verified===true&&
