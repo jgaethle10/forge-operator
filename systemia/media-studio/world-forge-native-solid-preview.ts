@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import { transformWorldForgePoint, worldForgeWorldPosition } from './world-forge-transform.js';
+import { transformPointByWorldForgeMatrix, worldForgeWorldPosition, worldWorldForgeMatrix } from './world-forge-transform.js';
 import {
   validateWorldForgeProject,
   worldForgeDigest,
@@ -78,8 +78,8 @@ function normalize(v:Vec3):Vec3{
   const n=length(v)||1;
   return {x:v.x/n,y:v.y/n,z:v.z/n};
 }
-function transformPoint(project:WorldForgeProject,node:WorldForgeNode,point:Vec3):Vec3{
-  return transformWorldForgePoint(project.nodes,node.id,point);
+function transformPoint(matrix:Float32Array,point:Vec3):Vec3{
+  return transformPointByWorldForgeMatrix(matrix,point);
 }
 function average(points:Vec3[]):Vec3{
   const total=points.reduce((sum,point)=>add(sum,point),{x:0,y:0,z:0});
@@ -153,7 +153,7 @@ function sceneFaces(project:WorldForgeProject):Face3[]{
     if(!mesh) continue;
     const material=materialFor(project,node);
     for(const face of mesh.faces){
-      const points=face.map(index=>transformPoint(project,node,mesh.vertices[index]));
+      const points=face.map(index=>transformPoint(matrix,mesh.vertices[index]));
       faces.push({
         node,
         points,
