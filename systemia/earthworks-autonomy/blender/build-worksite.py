@@ -96,7 +96,7 @@ def apply_terrain_textures(mats,manifest,terrain_assets_root):
             links.new(tex.outputs["Color"],bsdf.inputs[socket])
         record=by_name.get(prefix+"-nor_gl.jpg")
         if record:
-            path=Path(assets_root)/"terrain-materials"/record["file"]
+            path=Path(terrain_assets_root)/record["file"]
             if not path.is_file() or path.stat().st_size!=record["bytes"] or sha256(path)!=record["sha256"]:
                 raise RuntimeError("terrain texture integrity mismatch: "+record["file"])
             image=bpy.data.images.load(str(path),check_existing=True);image.colorspace_settings.name="Non-Color";image.pack()
