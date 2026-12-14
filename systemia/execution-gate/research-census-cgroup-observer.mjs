@@ -186,6 +186,16 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
    const mnt=namespaceIdentity(nsStat,'/proc/'+s.pid+'/ns/mnt');
    const hostMnt=namespaceIdentity(nsStat,'/proc/self/ns/mnt');
    requireTrue(!stable(mnt,hostMnt));
+   failedCheck='descendant_process_sandbox_readback';
+   const processControls=processes.map(p=>{
+    const processNet=namespaceIdentity(nsStat,'/proc/'+p.pid+'/ns/net');
+    const processMnt=namespaceIdentity(nsStat,'/proc/'+p.pid+'/ns/mnt');
+    const processSecurityState=processSecurity(read,p.pid);
+    requireTrue(stable(processNet,net)&&stable(processMnt,mnt)&&processSecurityState.no_new_privileges&&
+     processSecurityState.capabilities_effective_zero&&processSecurityState.capabilities_permitted_zero&&
+     processSecurityState.capabilities_ambient_zero&&processSecurityState.seccomp_mode===2);
+    return {pid:p.pid,network_namespace:processNet,mount_namespace:processMnt,security:processSecurityState};
+   });
    failedCheck='root_read_only_mount';
    requireTrue(mountReadOnly(read,s.pid,'/'));
    failedCheck='checkout_read_only_mount';
@@ -196,7 +206,7 @@ export function observeCensusAllocationCgroup({computeLeaseId,sourceRoot,read=fi
    failedCheck='boot_and_cgroup_identity';
    return {unit,compute_lease_id:computeLeaseId,source_read_only_path:sourceRoot,
     boot_id:boot(read),invocation_id:s.invocation,control_group:s.group,pid:s.pid,
-    process_start:started,processes,cgroup_identity:statIdentity(stat,leaf),
+    process_start:started,processes,process_controls:processControls,cgroup_identity:statIdentity(stat,leaf),
     network_namespace:net,mount_namespace:mnt,network_profile:network,
     network_isolation_verified:true,root_filesystem_read_only:true,source_checkout_read_only:true,
     cgroup_mounts:cgroupMounts,cgroup_hierarchy_read_only:true,
