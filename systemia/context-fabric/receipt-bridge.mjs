@@ -65,12 +65,13 @@ function normalizeNamespace(value, fallback = 'systemia') {
 }
 
 export class EvercraftContextReceiptBridge {
-  constructor({ contextStateDir, passportStateDir } = {}) {
+  constructor({ contextStateDir, passportStateDir, authorizationClock = null } = {}) {
     if (!contextStateDir) throw new Error('context_state_dir_required');
     if (!passportStateDir) throw new Error('passport_state_dir_required');
     this.fabric = new EvercraftContextFabric({
       stateDir: contextStateDir,
       passportStateDir,
+      authorizationClock,
     });
   }
 
@@ -228,9 +229,36 @@ export class EvercraftContextReceiptBridge {
         !Number.isFinite(Date.parse(receipt.observed_at))) {
       throw new Error('successor_integrity_receipt_invalid');
     }
+    const actor = requiredString(actor_ref, 'actor_ref');
+    // Evidence identity excludes the observation clock. Repeated verification
+    // of unchanged evidence does not create a fresh institutional record.
+    const evidenceIdentity = sha256([receipt.review_key, receipt.goal_sha256,
+      receipt.expectation_manifest_sha256, receipt.artifact_count]);
+    const recordId = 'ctx_collider_' + evidenceIdentity.slice(7);
+    if (this.fabric.authorizationClock !== null) {
+      const at = this.fabric.authorizationClock();
+      for (const scope of ['context.write.systemia','context.read.systemia']) {
+        if (this.fabric.passport.authorize({subject_ref:actor,product:'evercraft-context',scope,at}).decision !== 'allow')
+          throw new Error('context_write_not_authorized');
+      }
+      const prior = this.fabric.getRecord(recordId,{actor_ref:actor,at});
+      if (prior) {
+        if (prior.namespace !== 'systemia' || prior.visibility !== 'restricted' ||
+            prior.kind !== 'successor_artifact_integrity_observation' ||
+            prior.entity_ref !== receipt.review_key || prior.source_sha256 !== evidenceIdentity ||
+            prior.claim_value !== 'declared_artifact_integrity_matched' ||
+            prior.content_is_instruction !== false || prior.source_authority_inherited !== false)
+          throw new Error('successor_integrity_memory_conflict');
+        const {receipt_hash, retraction, ...body} = prior;
+        if (retraction !== null || receipt_hash !== sha256(body))
+          throw new Error('successor_integrity_memory_hash_invalid');
+        return {state:'already_observed',record:prior};
+      }
+    }
     return this.fabric.ingestRecord({
+      record_id: recordId,
       idempotency_key: 'receipt-bridge:successor-integrity:' + receipt.receipt_hash,
-      actor_ref: requiredString(actor_ref, 'actor_ref'),
+      actor_ref: actor,
       namespace: 'systemia',
       kind: 'successor_artifact_integrity_observation',
       title: 'Predecessor artifact integrity observation',
@@ -245,6 +273,7 @@ export class EvercraftContextReceiptBridge {
       visibility: 'restricted',
       required_scope: 'context.read.systemia',
       source_ref: 'systemia:successor-integrity:' + receipt.receipt_hash,
+      source_sha256: evidenceIdentity,
       source_receipt_schema: receipt.schema,
       source_receipt_hash: receipt.receipt_hash,
       observed_at: receipt.observed_at,
