@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assessFabricParity} from '../scripts/audit-public-fabric-parity.mjs';
+import {assessFabricParity,buildFabricParityFailureReceipt} from '../scripts/audit-public-fabric-parity.mjs';
 
 const source={capabilities:[
  {public_id:'known-v1',public_url:'https://fabric.systemiacommandcenters.com/capabilities/known-v1'},
@@ -81,4 +81,26 @@ test('scoped, unexpired $250 Workflow X-Ray source-only exception reports missin
  const expired=assessFabricParity({...args,source:extendedSource,observations:observed,exceptions:scopedExceptions,now:'2026-10-22T00:00:00Z'});
  assert.equal(expired.ok,false);
  assert.ok(expired.findings.includes('source_live_exception_expired'));
+});
+
+test('unavailable parity observation preserves a typed failure receipt with unknown counts',()=>{
+ const result=buildFabricParityFailureReceipt({now:'2026-12-14T20:00:00Z',reason:'TimeoutError'});
+ assert.equal(result.schema,'evercraft.audit.fabric-source-to-live-parity.v1');
+ assert.equal(result.ok,false);
+ assert.equal(result.observation_state,'unavailable');
+ assert.equal(result.comparison_available,false);
+ for(const field of ['source_capabilities','live_mcp_capabilities','route_checked_count','route_ok_count','known_404_exception_count'])
+  assert.equal(result[field],null);
+ assert.deepEqual(result.findings,['external_parity_observation_unavailable']);
+ assert.equal(result.release_lineage_state,'HOLD_OBSERVATION_UNAVAILABLE');
+ assert.equal(result.checkout_end_to_end_verified,false);
+ assert.equal(result.paid_receipt_verified,false);
+ assert.equal(result.financial_action_taken,false);
+ assert.equal(result.reason_class,'TimeoutError');
+ assert.equal(JSON.parse(JSON.stringify(result)).ok,false);
+});
+test('failure receipt never publishes raw exception details',()=>{
+ const result=buildFabricParityFailureReceipt({reason:'unexpected raw error string'});
+ assert.equal(result.reason_class,'unknown');
+ assert.ok(!JSON.stringify(result).includes('unexpected raw error string'));
 });
