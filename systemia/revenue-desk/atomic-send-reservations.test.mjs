@@ -437,7 +437,7 @@ test('missing signed recognition review or changed exact message cannot reserve 
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {gifVisual} from './owned-inline-owner-consent.mjs';
-import {reviewReservedVisualPackage} from './atomic-send-reservations.mjs';
+import {reviewReservedVisualPackage,claimReservedVisualAttempt,recordReservedVisualProviderId,readReservedVisualProviderIntent} from './atomic-send-reservations.mjs';
 
 test('actual visual MIME is bound to signed review, reservation, registry and current permit without dispatch',()=>{
  const c=setup(new Date().toISOString());
@@ -460,6 +460,31 @@ test('actual visual MIME is bound to signed review, reservation, registry and cu
   assert.equal(reviewReservedVisualPackage({...args,raw:Buffer.concat([raw,Buffer.from('tamper')])}).reason,'reserved_visual_fingerprint_mismatch');
   assert.equal(reviewReservedVisualPackage({...args,recipient:'different@example.test'}).reason,'recipient_registry_hold');
   assert.equal(reviewReservedVisualPackage({...args,sender:'different@example.test'}).reason,'visual_mime_verification_hold');
+  const key={stateDir:c.stateDir,reservationId:reserved.reservation_id};
+  assert.throws(()=>claimReservedVisualAttempt(args),/acknowledgment_required/);
+  assert.throws(()=>recordReservedVisualProviderId({...key,providerMessageId:'provider_test',acknowledgment:'RECORD_OBSERVED_PROVIDER_ID'}),/ENOENT/);
+  const claimArgs={...args,acknowledgment:'CLAIM_ONCE_NO_AUTOMATIC_RETRY'};
+  assert.equal(claimReservedVisualAttempt({...claimArgs,recipient:'different@example.test'}).reason,'recipient_registry_hold');
+  const claim=claimReservedVisualAttempt(claimArgs);
+  assert.equal(claim.state,'provider_outcome_unknown');
+  assert.equal(claim.dispatch_authorized,false);
+  assert.equal(claim.automatic_retry,false);
+  assert.equal(claimReservedVisualAttempt(claimArgs).reason,'prior_attempt_requires_reconciliation');
+  const attemptFile=path.join(c.stateDir,reserved.reservation_id+'.attempt.json');
+  assert.equal(fs.statSync(attemptFile).mode&0o077,0);
+  assert.deepEqual(readReservedVisualProviderIntent(key),{state:'provider_outcome_unknown',automatic_retry:false,dispatch_authorized:false});
+  const observed={...key,providerMessageId:'provider_test',acknowledgment:'RECORD_OBSERVED_PROVIDER_ID'};
+  assert.equal(recordReservedVisualProviderId(observed).state,'provider_id_recorded_unverified');
+  assert.equal(recordReservedVisualProviderId(observed).duplicate_record,true);
+  assert.throws(()=>recordReservedVisualProviderId({...observed,providerMessageId:'different_id'}),/provider_id_conflict/);
+  const intent=readReservedVisualProviderIntent(key);
+  assert.equal(intent.provider_message_id,'provider_test');
+  assert.equal(intent.mime_fingerprint,receipt.mime_sha256);
+  assert.equal(intent.visual_fingerprint,receipt.visual_sha256);
+  const original=fs.readFileSync(attemptFile,'utf8');
+  fs.writeFileSync(attemptFile,JSON.stringify({...JSON.parse(original),visual_fingerprint:'sha256:'+'0'.repeat(64)}));
+  assert.throws(()=>readReservedVisualProviderIntent(key),/custody_mismatch/);
+  fs.writeFileSync(attemptFile,original);
   c.ledger.recordEvent({idempotency_key:'visual-optout',subject_ref:c.kwargs.subjectRef,channel:'email',direction:'inbound',event_type:'opt_out',occurred_at:new Date().toISOString(),evidence_ref:'fixture:optout'});
   assert.equal(reviewReservedVisualPackage(args).reason,'current_contact_authority_hold');
   assert.equal(fs.readFileSync(journal,'utf8'),before);
