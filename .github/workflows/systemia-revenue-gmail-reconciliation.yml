@@ -46,3 +46,6 @@ jobs:
 
       - name: One-shot owner consent synthetic proof
         run: node --test systemia/revenue-desk/owned-inline-owner-consent.test.mjs
+
+      - name: Private draft visual asset recovery synthetic proof
+        run: node --test systemia/revenue-desk/owned-draft-visual-asset.test.mjs
