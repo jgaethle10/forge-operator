@@ -92,6 +92,26 @@ export function resolveFabricLoopbackPort(value = 0) {
   return port;
 }
 
+// General MCP health is deliberately insufficient for explicitly requested
+// Visual write admission. Do not serialize the capability or its fingerprints.
+export function checkTrustedVisualWriteAdmission({route,record,capability,port}={}){
+ try{
+  const h=route?.health;
+  if(!Number.isInteger(port)||port<1024||port>65535||port===8787||
+     record?.result?.local_url!=='http://127.0.0.1:'+port||
+     route?.state!=='public_route_unbound'||route?.local_health_ok!==true||
+     !record?.result?.instance_id||h?.instance_id!==record.result.instance_id||
+     !record?.receipt?.receipt_hash||h?.deployment_receipt_ref!==record.receipt.receipt_hash||
+     h?.visual_writer_mode!=='trusted_write'||h?.visual_writer_authority!=='held'||
+     h?.visual_write_admission!=='admitted'||h?.visual_write_phase!=='ready'||
+     h?.visual_write_in_process_only!==true||h?.visual_desk_ingest_ready!==false||
+     h?.visual_desk_ready!==false||record?.public_route?.verified===true||
+     typeof capability?.state!=='function'||typeof capability?.materialize!=='function'||typeof capability?.commit!=='function')return false;
+  const state=capability.state();
+  return state?.status==='ready'&&state?.canWrite===true&&state?.authority==='held'&&state?.publicationAuthority===false;
+ }catch{return false;}
+}
+
 export async function startLocalOrganism({
   root,
   nodeId = nodeIdDefault(),
@@ -134,6 +154,8 @@ export async function startLocalOrganism({
   if (!['legacy','standby','exclusive'].includes(fabricFaieWriterMode)) throw Error('faie_writer_mode_invalid');
   if (!['legacy','standby','recovered_readonly','trusted_write'].includes(fabricVisualWriterMode)) throw Error('visual_writer_mode_invalid');
   const fabricPort = resolveFabricLoopbackPort(fabricLoopbackPort);
+  if(fabricVisualWriterMode==='trusted_write'&&fabricPort===0)throw Error('visual_write_port_required');
+  if(fabricVisualWriterMode==='trusted_write'&&!fabricVisualWriteTrust)throw Error('visual_write_trust_required');
   const organismRoot = path.resolve(root);
   const residentFabricCredentialProvider = createResidentFabricCredentialProvider({
     root: organismRoot, port: fabricPort, enabled: fabricEdgeCredentialsEnabled,
@@ -391,6 +413,10 @@ export async function startLocalOrganism({
       throw new Error('local organism route verification failed: ' + JSON.stringify(evidence));
     }
 
+    const visualWriteAdmitted=fabricVisualWriterMode==='trusted_write'&&checkTrustedVisualWriteAdmission({
+      route:fabricRoute,record:fabric,capability:seed.compute.getVisualWriteCapability(fabric.result.service_id),port:fabricPort
+    });
+    if(fabricVisualWriterMode==='trusted_write'&&!visualWriteAdmitted)throw Error('local_organism_visual_write_admission_failed');
     const pulse = await yard.getKaidancePulse('kaidance-local-resident');
 
     const enrollmentRequest = {
@@ -460,6 +486,7 @@ export async function startLocalOrganism({
         deployment_receipt: fabric.receipt.receipt_hash,
         service_id: fabric.result.service_id,
         state: fabricRoute.state,
+        visual_write_startup_admitted:visualWriteAdmitted,
         outbound_service_relay_supported:
           fabric.result.outbound_service_relay_supported === true,
         operator_edge_attestation_supported:
@@ -578,6 +605,9 @@ export async function startLocalOrganism({
       },
     };
   } catch (error) {
+    yard.stopLeaseKeeper('evercraft-fabric-local-resident');
+    yard.stopLeaseKeeper('systemia-core-local-resident');
+    yard.stopContinuityKeeper('kaidance-local-resident');
     if (remoteAdmission) {
       try { await remoteAdmission.close(); } catch {}
     }
