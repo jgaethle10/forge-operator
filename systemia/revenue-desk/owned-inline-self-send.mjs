@@ -10,14 +10,14 @@ const here=path.dirname(fileURLToPath(import.meta.url));
 const fail=c=>{throw Error(c)};
 const validNonce=n=>typeof n==='string'&&/^[a-f0-9]{32}$/.test(n);
 function imageBytes(s){
- if(typeof s!=='string'||s.length>30000||!/^[A-Za-z0-9+/]+={0,2}$/.test(s))fail('self_canary_image_hold');
+ if(typeof s!=='string'||s.length>1398104||!/^[A-Za-z0-9+/]+={0,2}$/.test(s))fail('self_canary_image_hold');
  const b=Buffer.from(s,'base64');
- if(b.toString('base64')!==s||b.length<32||!(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||['GIF87a','GIF89a'].includes(b.subarray(0,6).toString('ascii'))))fail('self_canary_image_hold');
+ if(b.toString('base64')!==s||b.length<32||b.length>1048576||!(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||['GIF87a','GIF89a'].includes(b.subarray(0,6).toString('ascii'))))fail('self_canary_image_hold');
  return b;
 }
 export function buildRaw(mailbox,nonce,image){
  const script="import runpy,sys,json,base64; m=runpy.run_path(sys.argv[1]); d=json.load(sys.stdin); print(base64.urlsafe_b64encode(m['build_self_canary'](d['mailbox'],d['nonce'],base64.b64decode(d['image']))).decode().rstrip('='))";
- const p=spawnSync('python3',['-I','-c',script,path.join(here,'inline_visual_canary.py')],{input:JSON.stringify({mailbox,nonce,image:image.toString('base64')}),encoding:'utf8',timeout:10000,maxBuffer:100000});
+ const p=spawnSync('python3',['-I','-c',script,path.join(here,'inline_visual_canary.py')],{input:JSON.stringify({mailbox,nonce,image:image.toString('base64')}),encoding:'utf8',timeout:10000,maxBuffer:4000000});
  if(p.error||p.status!==0)fail('self_canary_build_hold');
  const raw=p.stdout.trim();
  verifyMime(raw,mailbox,nonce,image);
