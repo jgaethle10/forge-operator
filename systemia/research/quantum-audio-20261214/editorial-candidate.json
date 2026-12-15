@@ -1,0 +1,54 @@
+{
+  "schema": "evercraft.research.editorial-candidate.v1",
+  "source_run": "QAUDIO-20261214-A",
+  "source_refs": [
+    "https://arxiv.org/abs/2509.04526v2",
+    "systemia/research/quantum-audio-20261214/run.json"
+  ],
+  "title": "Can you hear a quantum state?",
+  "status": "needs_editorial_review_and_fallen_render",
+  "target_formats": [
+    "youtube_short",
+    "instagram_reel",
+    "facebook_reel"
+  ],
+  "duration_target_sec": 35,
+  "beats": [
+    {
+      "seconds": 5,
+      "caption": "Can you hear a quantum state?",
+      "visual": "Original two-tone waveform; not guitar footage."
+    },
+    {
+      "seconds": 8,
+      "caption": "A simulated qubit has amplitudes and relative phase.",
+      "visual": "Show original state-vector diagram and phase control."
+    },
+    {
+      "seconds": 10,
+      "caption": "Our audio mapping changes with phase. A matched ordinary synthesizer recreates it.",
+      "visual": "Compare phase-aware and classical traces."
+    },
+    {
+      "seconds": 8,
+      "caption": "96 simulated cases. No quantum hardware. No measured quantum advantage.",
+      "visual": "Display actual recorded numeric error and experimental boundary."
+    },
+    {
+      "seconds": 4,
+      "caption": "Evercraft | Research in motion",
+      "visual": "Original brand slate."
+    }
+  ],
+  "rights": "Original planned diagrams and synthetic tones only; no third-party media copied.",
+  "publication_authority": false,
+  "rendered": false,
+  "provider_submitted": false,
+  "required_next": [
+    "Harbor editorial review",
+    "Fallen render and master QC",
+    "Clip verified intake",
+    "account-scoped authorization",
+    "provider receipt and visibility verification"
+  ]
+}

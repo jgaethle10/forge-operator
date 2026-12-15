@@ -1,0 +1,43 @@
+{
+  "schema": "evercraft.research.preview-render.v1",
+  "source_run": "QAUDIO-20261214-A",
+  "environment": "isolated ChatGPT container, PIL and FFmpeg; not Fallen runtime",
+  "file": "evercraft_quantum_audio_001.mp4",
+  "sha256": "82b574976255c261d0c335741db0d8693924899812f2d7322f605002390e27a0",
+  "audio_source_sha256": "1c9996d65bedd600bb7b5de5edc8dbb0517dc026c6227edaf545b1a95f23a14c",
+  "duration_sec": 35,
+  "size_bytes": 592082,
+  "streams": [
+    {
+      "codec_name": "h264",
+      "codec_type": "video",
+      "width": 1080,
+      "height": 1920,
+      "r_frame_rate": "30/1",
+      "sample_rate": null
+    },
+    {
+      "codec_name": "aac",
+      "codec_type": "audio",
+      "width": null,
+      "height": null,
+      "r_frame_rate": "0/0",
+      "sample_rate": "48000"
+    }
+  ],
+  "pcm_equal_source_segments_2_3": true,
+  "publication_authority": false,
+  "fallen_master_qc": false,
+  "provider_submitted": false,
+  "limitations": [
+    "Original text cards and tones, no narration.",
+    "Local preview; no actual Fallen render or master QC receipt.",
+    "AAC is lossy; identity statement applies to source PCM."
+  ],
+  "additional_review": {
+    "full_decode": "passed in isolated container",
+    "seven_source_cards": "visually inspected as contact sheet",
+    "owned_runtime_import": "not performed",
+    "video_bytes_in_repository": false
+  }
+}

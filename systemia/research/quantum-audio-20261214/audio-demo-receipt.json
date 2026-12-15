@@ -1,0 +1,17 @@
+{
+  "schema": "evercraft.research.original-audio-demo.v1",
+  "source_run": "QAUDIO-20261214-A",
+  "environment": "isolated ChatGPT Python container",
+  "file": "quantum_audio_comparison.wav",
+  "sha256": "1c9996d65bedd600bb7b5de5edc8dbb0517dc026c6227edaf545b1a95f23a14c",
+  "duration_sec": 7,
+  "sample_rate_hz": 48000,
+  "segments": [
+    "0-2: phase 0",
+    "2.5-4.5: phase pi/2",
+    "5-7: equivalent classical control"
+  ],
+  "pcm_equal_segments_2_3": true,
+  "publication_authority": false,
+  "limitation": "Illustrative classical tones, not a Fallen QC receipt or listening study."
+}
