@@ -127,3 +127,31 @@ The private organization registry may now include explicit `contact_bindings: [{
 ### Suspension-only queue reconciliation (#2561)
 
 `reviewSuspendedReservations({stateDir, ledger})` reviews the existing private reservation journal under the same reservation lock, with the current canonical Interaction Ledger and live Passport authority. It preserves the original 72-hour cooldown and treats every local reservation as held under the founder suspension, even if other checks pass. It produces opaque private cancellation-review candidates and reason counts; a missing journal or busy lock is unknown coverage rather than zero work. It never cancels provider work, changes a permit, modifies the journal, releases the suspension, or contacts a customer. Provider/scheduler queues must be independently enumerated, reconciled and actually quarantined by the existing authorized owner runtime. No claim of global queue completeness or provider cancellation may be derived from this report. No new scheduler or sender.
+
+
+## Recognition-first visual transport — 2026-12-14
+
+The owned self-only Gmail API path has demonstrated real iPhone inline PNG,
+animated GIF and commercial-size GIF playback. The commercial-size Magnolia
+V3 self-send was independently reconciled against the staged private draft:
+670,540 bytes, exact Base64 payload match, INBOX + SENT, nested
+multipart/related, inline disposition, no ordinary attachment. Evidence is
+recorded in PR #2939. This is not production send authorization or proof of
+automated receipt finalization.
+
+`owned-draft-visual-asset.mjs` exposes `recoverPrivateDraftAsset` for the
+existing owned Revenue Desk runtime. It reads an explicitly selected self-addressed
+private Gmail draft using the read-only binding, authenticates the mailbox,
+checks the exact message and MIME part, enforces a 1 MiB GIF budget, verifies
+length and SHA-256, and reuses the existing animated MIME validation.
+No private identifiers or assets belong in Git. The runtime supplies a private
+spec with schema `evercraft.revenue.private-draft-asset.v1`, message_id,
+filename, bytes and sha256; optional CLI output is exclusive, owner-private.
+Retrieval does not send or edit mail, grant authority, qualify a buyer, or
+create a scheduler. Do not resend the already verified test assets.
+
+Remaining production integration: actual buyer-specific MIME construction and
+exact-byte binding to the signed recognition review and existing Passport
+permit; shared reservation and authorized provider dispatch with receipt
+finalization; current private contact/opt-out, fulfillment and sender checks.
+No blanket or inferred authority is conferred by the live self-test.
