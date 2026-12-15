@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" font-family="Arial, sans-serif" role="img">
+<rect x="0" y="0" width="1080" height="1350" rx="0" fill="#101f22"/>
+<text x="64" y="75" font-size="27" fill="#73d3c5" font-weight="700">EVERCRAFT / EOD 006</text>
+<text x="64" y="116" font-size="24" fill="#b1c8c9" font-weight="700">DECEMBER 14, 2026  •  ENGINEERING + RESEARCH</text>
+<rect x="64" y="140" width="952" height="2" rx="0" fill="#355158"/>
+<text x="64" y="225" font-size="55" fill="#f5f5f2" font-weight="700">From work to evidence</text>
+<text x="64" y="274" font-size="29" fill="#b1c8c9" font-weight="400">Recorded December 14 engineering and experiments</text>
+<rect x="64" y="320" width="460" height="230" rx="24" fill="#172c30"/>
+<rect x="548" y="320" width="468" height="230" rx="24" fill="#172c30"/>
+<text x="100" y="430" font-size="96" fill="#73d3c5" font-weight="700">24</text>
+<text x="100" y="495" font-size="30" fill="#b1c8c9" font-weight="400">Recorded commits</text>
+<text x="585" y="430" font-size="96" fill="#e7b981" font-weight="700">10</text>
+<text x="585" y="495" font-size="30" fill="#b1c8c9" font-weight="400">Merged pull requests</text>
+<rect x="64" y="580" width="952" height="380" rx="24" fill="#172c30"/>
+<text x="100" y="648" font-size="37" fill="#f5f5f2" font-weight="700">Quantum-state audio mapping</text>
+<text x="100" y="731" font-size="65" fill="#73d3c5" font-weight="700">96</text>
+<text x="272" y="725" font-size="30" fill="#f5f5f2" font-weight="400">Classical simulation configurations</text>
+<text x="100" y="817" font-size="55" fill="#e7b981" font-weight="700">35 sec</text>
+<text x="328" y="815" font-size="29" fill="#f5f5f2" font-weight="400">Original educational video preview</text>
+<text x="100" y="912" font-size="26" fill="#b1c8c9" font-weight="400">No quantum hardware or quantum advantage claimed.</text>
+<text x="64" y="1027" font-size="31" fill="#73d3c5" font-weight="700">Engineering demonstration</text>
+<text x="64" y="1081" font-size="30" fill="#f5f5f2" font-weight="400">Animated inline email media verified on mobile.</text>
+<text x="64" y="1136" font-size="27" fill="#b1c8c9" font-weight="400">Source merge ≠ production deployment.</text>
+<rect x="64" y="1231" width="952" height="2" rx="0" fill="#355158"/>
+<text x="64" y="1275" font-size="23" fill="#b1c8c9" font-weight="400">SOURCE / PR #2938, #2939, #2940; Dec 14 GitHub search</text>
+<text x="64" y="1310" font-size="22" fill="#b1c8c9" font-weight="400">Source-based figures • research and internal demonstration</text>
+</svg>
