@@ -10,13 +10,22 @@ const CHANNEL='UC'+'a'.repeat(22);
 function fixtureAdapter(config){
   const stateRoot=config.publishStateRoot??fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-claims-'));
   const upstream=config.fetchImpl;
+  let lastId=null,requestedPrivacy='private';
   return createYouTubePublisherAdapter({
     expectedChannelId:CHANNEL,publishStateRoot:stateRoot,...config,
     fetchImpl:async(url,init)=>{
       if(init.method==='GET'&&url.startsWith('https://www.googleapis.com/youtube/v3/channels?')){
         return config.identityResponse??response(200,{body:{items:[{id:CHANNEL}]}});
       }
-      return upstream(url,init);
+      if(init.method==='GET'&&url.startsWith('https://www.googleapis.com/youtube/v3/videos?')){
+        return config.videoReadback??response(200,{body:{items:[{id:lastId,snippet:{channelId:CHANNEL},status:{privacyStatus:requestedPrivacy,uploadStatus:'processed'}}]}});
+      }
+      if(init.method==='POST')requestedPrivacy=JSON.parse(init.body).status.privacyStatus;
+      const res=await upstream(url,init);
+      if(init.method==='PUT'&&(res.status===200||res.status===201)){
+        try{lastId=JSON.parse(await res.text()).id}catch{}
+      }
+      return res;
     },
   });
 }
@@ -37,7 +46,7 @@ test('uploads a video through a resumable YouTube session in 256KB chunks',async
   const file=path.join(root,'master.mp4');
   fs.writeFileSync(file,Buffer.alloc(600000,7));
   const calls=[];
-  const session='https://upload.example/session-1';
+  const session='https://www.googleapis.com/upload/youtube/v3/videos?upload_id=session-1';
   const fetchImpl=async(url,init={})=>{
     calls.push({url,method:init.method,headers:init.headers,body:init.body});
     if(init.method==='POST'){
@@ -80,7 +89,8 @@ test('uploads a video through a resumable YouTube session in 256KB chunks',async
 
   assert.equal(result.state,'published');
   assert.equal(result.remoteId,'video-123');
-  assert.equal(result.observedPrivacyStatus,'private');
+  assert.equal(result.observedPrivacyStatus,'public');
+  assert.equal(result.providerReadbackVerified,true);
   assert.equal(result.mediaSha256,digest(file));
   assert.equal(calls.filter(call=>call.method==='PUT').length,3);
   const init=JSON.parse(calls[0].body);
@@ -142,7 +152,7 @@ test('308 without Range resends from byte zero instead of skipping data',async(t
   const adapter=fixtureAdapter({
     accessToken:'test',verified:true,allowPublish:true,chunkSizeBytes:256*1024,retryBaseMs:0,
     fetchImpl:async(url,init)=>{
-      if(init.method==='POST') return response(200,{headers:{Location:'https://upload.example/session'}});
+      if(init.method==='POST') return response(200,{headers:{Location:'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=session'}});
       ranges.push(init.headers['Content-Range']);
       if(ranges.length===1) return response(308);
       if(ranges.length===2) return response(308,{headers:{Range:'bytes=0-262143'}});
@@ -163,7 +173,7 @@ test('repeated missing acknowledgements stop without creating another upload ses
   const adapter=fixtureAdapter({
     accessToken:'test',verified:true,allowPublish:true,chunkSizeBytes:256*1024,maxRetries:2,retryBaseMs:0,
     fetchImpl:async(url,init)=>{
-      if(init.method==='POST'){posts++;return response(200,{headers:{Location:'https://upload.example/session'}});}
+      if(init.method==='POST'){posts++;return response(200,{headers:{Location:'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=session'}});}
       puts++;
       return response(308);
     },
@@ -185,7 +195,7 @@ test('lost final response and unavailable status probe require reconciliation',a
     accessToken:'test',verified:true,allowPublish:true,retryBaseMs:0,
     fetchImpl:async(url,init)=>{
       calls.push(init.method);
-      if(init.method==='POST')return response(200,{headers:{Location:'https://upload.example/session'}});
+      if(init.method==='POST')return response(200,{headers:{Location:'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=session'}});
       if(init.headers['Content-Range'].startsWith('bytes */'))return response(503);
       throw Error('connection lost');
     },
@@ -206,7 +216,7 @@ test('invalid acknowledged range cannot skip unsubmitted data',async(t)=>{
   const adapter=fixtureAdapter({
     accessToken:'test',verified:true,allowPublish:true,chunkSizeBytes:256*1024,retryBaseMs:0,
     fetchImpl:async(url,init)=>{
-      if(init.method==='POST')return response(200,{headers:{Location:'https://upload.example/session'}});
+      if(init.method==='POST')return response(200,{headers:{Location:'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=session'}});
       puts++;
       return response(308,{headers:{Range:'bytes=0-599999'}});
     },
@@ -226,7 +236,7 @@ test('durable account/media claim blocks replay across separate adapter instance
   let posts=0;
   const config={accessToken:'test',verified:true,allowPublish:true,publishStateRoot:state,
     fetchImpl:async(url,init)=>{
-      if(init.method==='POST'){posts++;return response(200,{headers:{Location:'https://upload.example/session'}});}
+      if(init.method==='POST'){posts++;return response(200,{headers:{Location:'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=session'}});}
       return response(201,{body:{id:'remote-video',status:{privacyStatus:'private'}}});
     }};
   const input={requestId:'original',mediaPath:file,mediaSha256:digest(file),metadata:{title:'Original'}};
@@ -249,7 +259,7 @@ test('simultaneous calls share one atomic account/media claim',async(t)=>{
   let posts=0;
   const config={accessToken:'test',verified:true,allowPublish:true,publishStateRoot:state,
     fetchImpl:async(url,init)=>{
-      if(init.method==='POST'){posts++;return response(200,{headers:{Location:'https://upload.example/session'}});}
+      if(init.method==='POST'){posts++;return response(200,{headers:{Location:'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=session'}});}
       return response(201,{body:{id:'remote-video'}});
     }};
   const input={mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}};
@@ -288,4 +298,53 @@ test('corrupt preexisting claim blocks a new session after a simulated crash',as
   assert.equal(result.state,'reconciliation_required');
   assert.equal(result.automaticRetryAllowed,false);
   assert.equal(writes,0);
+});
+
+test('privacy mismatch or processing incomplete stays held even after upload returns an ID',async(t)=>{
+  for(const status of [{privacyStatus:'public',uploadStatus:'processed'},{privacyStatus:'private',uploadStatus:'uploaded'}]){
+    const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-readback-'));
+    t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+    const file=path.join(root,'master.mp4'),state=path.join(root,'state');
+    fs.mkdirSync(state,{mode:0o700});fs.writeFileSync(file,'video');
+    let posts=0;
+    const adapter=fixtureAdapter({accessToken:'test',verified:true,allowPublish:true,publishStateRoot:state,
+      videoReadback:response(200,{body:{items:[{id:'remote-video',snippet:{channelId:CHANNEL},status}]}}),
+      fetchImpl:async(url,init)=>{
+        if(init.method==='POST'){posts++;return response(200,{headers:{Location:'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=session'}});}
+        return response(201,{body:{id:'remote-video',status:{privacyStatus:'private'}}});
+      }});
+    const result=await adapter.publish({mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}});
+    assert.equal(result.state,'reconciliation_required');
+    assert.equal(result.remoteId,'remote-video');
+    assert.equal(result.automaticRetryAllowed,false);
+    assert.equal(posts,1);
+  }
+});
+test('upload session cannot transmit credentials or media to an untrusted host',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-origin-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4'),state=path.join(root,'state');
+  fs.mkdirSync(state,{mode:0o700});fs.writeFileSync(file,'video');
+  let puts=0;
+  const adapter=fixtureAdapter({accessToken:'test',verified:true,allowPublish:true,publishStateRoot:state,
+    fetchImpl:async(url,init)=>{
+      if(init.method==='POST')return response(200,{headers:{Location:'https://www.googleapis.com.example.test/upload/youtube/v3/videos?upload_id=bad'}});
+      puts++;throw Error('unexpected media write');
+    }});
+  const result=await adapter.publish({mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}});
+  assert.equal(result.state,'reconciliation_required');
+  assert.equal(puts,0);
+  assert.throws(()=>fixtureAdapter({baseUrl:'https://example.test/upload/youtube/v3/videos'}),/youtube_upload_origin_untrusted/);
+});
+test('wrong channel on video readback cannot produce a verified receipt',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-readback-channel-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4'),state=path.join(root,'state');
+  fs.mkdirSync(state,{mode:0o700});fs.writeFileSync(file,'video');
+  const adapter=fixtureAdapter({accessToken:'test',verified:true,allowPublish:true,publishStateRoot:state,
+    videoReadback:response(200,{body:{items:[{id:'remote-video',snippet:{channelId:'UC'+'b'.repeat(22)},status:{privacyStatus:'private',uploadStatus:'processed'}}]}}),
+    fetchImpl:async(url,init)=>init.method==='POST'?response(200,{headers:{Location:'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=session'}}):response(201,{body:{id:'remote-video'}})});
+  const result=await adapter.publish({mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}});
+  assert.equal(result.state,'reconciliation_required');
+  assert.equal(result.remoteId,'remote-video');
 });
