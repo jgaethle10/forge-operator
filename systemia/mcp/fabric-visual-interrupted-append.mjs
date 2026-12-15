@@ -5,7 +5,7 @@
 import {acquireVisualSessionLease} from './fabric-visual-session-lease.mjs';
 import {inspectVisualCustody} from './fabric-visual-custody-inventory.mjs';
 import {visualCustodyFingerprint} from './fabric-visual-recovery.mjs';
-import {verifyVisualWriteCheckpoint,commitVisualWitnessTransition} from './fabric-visual-witness-transition.mjs';
+import {verifyVisualWriteCheckpoint,commitVisualWitnessTransition,confirmRenamedVisualCheckpoint} from './fabric-visual-witness-transition.mjs';
 
 const digest=v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v);
 const slug=v=>/^[a-z0-9-]{1,96}$/.test(v);
@@ -31,7 +31,7 @@ function priorMap(files,origin,prior){
  const fingerprint=visualCustodyFingerprint({schema:'evercraft.visual-custody-inventory.v1',ok:true,files,bundles:[]},origin);
  return fingerprint===prior.fingerprint?map:null;
 }
-export function reconcileInterruptedVisualAppend(options={}){
+function reconcile(options={},confirmOnly=false){
  let prior,priorFiles,approval;
  try{prior=structuredClone(options.prior);priorFiles=structuredClone(options.priorFiles);approval=structuredClone(options.approval);}
  catch{return reply('trusted_prior_inventory_required');}
@@ -59,16 +59,25 @@ export function reconcileInterruptedVisualAppend(options={}){
   if(!bundle||bundle.files!==additions.length)return reply('append_scope_invalid');
   const fingerprint=visualCustodyFingerprint(live,origin);
   const binding={stateDir,origin,storeId,prior,publicKeyPem,checkpointPath,ownerUid,checkpointOwnerUid,sessionLease};
-  const check=verifyVisualWriteCheckpoint({...binding,expectedFingerprint:fingerprint});
-  if(check.status!=='checkpoint_matched')return reply(check.status);
+  if(!confirmOnly){
+   const check=verifyVisualWriteCheckpoint({...binding,expectedFingerprint:fingerprint});
+   if(check.status!=='checkpoint_matched')return reply(check.status);
+  }
   if(approval?.body?.nextFingerprint!==fingerprint)return reply('exact_candidate_approval_required');
-  // The commit revalidates the signature, prior checkpoint and entire live
-  // fingerprint under the same continuous lease before durable CAS.
-  const committed=commitVisualWitnessTransition({...binding,approval});
-  if(committed.status!=='checkpoint_committed')return reply(committed.status,{requiresReconciliation:committed.requiresReconciliation===true});
-  return reply('interrupted_append_reconciled',{checkpointPersisted:true,priorBytesPreserved:true,
+  // Both paths revalidate exact signed live bytes under continuous custody.
+  // Confirmation is explicit and cannot fall back to a new checkpoint write.
+  const committed=confirmOnly?confirmRenamedVisualCheckpoint({...binding,approval}):commitVisualWitnessTransition({...binding,approval});
+  if(committed.status!==(confirmOnly?'renamed_checkpoint_confirmed':'checkpoint_committed'))return reply(committed.status,{requiresReconciliation:committed.requiresReconciliation===true});
+  return reply(confirmOnly?'interrupted_append_checkpoint_confirmed':'interrupted_append_reconciled',{checkpointPersisted:true,priorBytesPreserved:true,checkpointRewritten:!confirmOnly,
    addedBundleCount:1,addedFileCount:additions.length,nextCheckpoint:committed.nextCheckpoint,
    independentSignatureVerified:true,requiresIndependentSuccessorRetention:true});
  }catch{return reply('reconciliation_failed');}
  finally{sessionLease.close();}
+}
+
+export function reconcileInterruptedVisualAppend(options={}){
+ return reconcile(options,false);
+}
+export function confirmInterruptedVisualAppendCheckpoint(options={}){
+ return reconcile(options,true);
 }
