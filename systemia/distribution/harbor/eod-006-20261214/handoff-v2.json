@@ -1,0 +1,17 @@
+{
+  "package_id": "EOD-006-20261214",
+  "revision": 2,
+  "supersedes": "2f63fa95f8901a1b8e09fb16f03b53aa264560df",
+  "caption": "caption-v2.txt",
+  "assets": [
+    "visual-desk/eod006-ai-loop.svg",
+    "visual-desk/quantum-audio-lesson.svg",
+    "visual-desk/clip-upload-verification.svg"
+  ],
+  "renderer_source": "eaa06255704ab20ff13d40b0fcd2046da07b565f",
+  "source_inputs": "visual-desk/stories.json",
+  "destination": "Evercraft company Facebook Page only",
+  "review": "Render PNGs and inspect exact output, preserve caveats, confirm existing Page authority and duplicate state. Source previews, not Fallen master QC. No AI-generated mockups or social metrics.",
+  "publication_authority": false,
+  "provider_posted": false
+}
