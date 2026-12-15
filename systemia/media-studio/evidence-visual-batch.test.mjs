@@ -10,3 +10,7 @@ test('unknown evidence, missing limitation and nonfinite values are held',()=>{
  for(const change of [p=>p.metrics[0].sourceRefs=['missing'],p=>p.limitation='',p=>p.metrics[0].value=Infinity,p=>p.metrics[0].evidenceState='certified',p=>p.sources[0].url='http://example.com']){const p=structuredClone(cases[0]);change(p);assert.throws(()=>compileEvidenceVisual(p));}
 });
 test('no accidental publication authority or silently truncated metric rows',()=>{const p=structuredClone(cases[1]);p.metrics.push({...p.metrics[0],id:'extra'});assert.throws(()=>compileEvidenceVisual(p),/metric_count/);});
+
+test('metric-only fixtures never acquire production eligibility',()=>{
+  for(const packet of cases){const result=compileEvidenceVisual(packet);assert.equal(result.receipt.classification,'internal_test_fixture');assert.equal(result.receipt.production_grade,'rejected');assert.ok(result.productionBeat.visuals.some(v=>v.kind==='test_fixture'));assert.equal(result.receipt.publication_authority,false);}
+});
