@@ -150,8 +150,16 @@ filename, bytes and sha256; optional CLI output is exclusive, owner-private.
 Retrieval does not send or edit mail, grant authority, qualify a buyer, or
 create a scheduler. Do not resend the already verified test assets.
 
-Remaining production integration: actual buyer-specific MIME construction and
-exact-byte binding to the signed recognition review and existing Passport
-permit; shared reservation and authorized provider dispatch with receipt
+`visual_message_package.py` now prepares and verifies buyer-specific MIME
+with the visual first, exact subject/plain body, escaped HTML, single
+recipient and matching inline image. Its message_sha256, mime_sha256 and
+visual_sha256 fields match the recognition review contract. It has no
+network or send authority. Preserve the exact generated raw bytes for review;
+rebuilding them can change the MIME fingerprint. Source and synthetic tests
+are not proof of a buyer's readiness or real mobile rendering.
+
+Remaining production integration: bind the exact bytes to the signed
+recognition review and existing Passport permit; shared reservation and
+authorized provider dispatch with receipt
 finalization; current private contact/opt-out, fulfillment and sender checks.
 No blanket or inferred authority is conferred by the live self-test.
