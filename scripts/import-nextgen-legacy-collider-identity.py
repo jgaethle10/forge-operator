@@ -119,6 +119,8 @@ def read_object(p):
     finally:
         os.close(fd)
 
+WORKFLOW_SCHEMAS = {"evercraft.systemia.workflow-manifest.v1", "evercraft.systemia.workflow.v1"}
+
 def collect_workflows(release):
     result=collections.defaultdict(list)
     files=subprocess.check_output(["git","-C",str(release),"ls-files","-z"],timeout=20).split(b"\0")
@@ -133,15 +135,48 @@ def collect_workflows(release):
         if rel.endswith(".workflow.json") and rel.startswith("systemia/"):
             selected.append(rel)
     require(len(selected)<=5000,"source manifest scan bound exceeded")
-    failed=0
+    failed=unsupported=unbound=0
+    schema_counts=collections.Counter()
     for rel in sorted(selected):
         try:
             obj=read_object(release/rel)
-            if obj and obj.get("schema")=="evercraft.systemia.workflow.v1" and ident(obj.get("mission_key")):
+            if not obj:
+                failed+=1
+                continue
+            schema=obj.get("schema")
+            if schema not in WORKFLOW_SCHEMAS:
+                unsupported+=1
+                continue
+            schema_counts[schema]+=1
+            if ident(obj.get("mission_key")):
                 result[obj["mission_key"]].append(rel)
-        except (OSError,ValueError,UnicodeError):
+            else:
+                unbound+=1
+        except (OSError,ValueError,UnicodeError,TypeError):
             failed+=1
-    return dict(result),{"workflow_files_examined":len(selected),"workflow_files_unreadable":failed}
+    registry=read_object(release/"systemia/core/resident-services.json")
+    require(isinstance(registry,dict) and registry.get("schema")=="evercraft.systemia.resident-supervisor-config.v1" and isinstance(registry.get("services"),list),"resident source registry schema")
+    resident=registry["services"]
+    require(len(resident)<=500,"resident source registry bound")
+    mapped={rel:key for key,refs in result.items() for rel in refs}
+    keys=set()
+    resident_bound=0
+    resident_unbound=0
+    for svc in resident:
+        require(isinstance(svc,dict) and ident(svc.get("service_key")) and svc["service_key"] not in keys,"duplicate or invalid resident service")
+        keys.add(svc["service_key"])
+        manifest=svc.get("manifest")
+        require(isinstance(manifest,str) and manifest in selected,"resident manifest not tracked within source scan")
+        if manifest in mapped:
+            resident_bound+=1
+        else:
+            resident_unbound+=1
+    return dict(result),{"workflow_files_examined":len(selected),"workflow_files_unreadable":failed,
+        "workflow_schema_unsupported":unsupported,"workflow_without_mission_key":unbound,
+        "workflow_schema_counts":dict(schema_counts),"resident_source_services":len(resident),
+        "resident_services_with_explicit_mission_key":resident_bound,
+        "resident_services_without_recognized_mission_key":resident_unbound,
+        "resident_execution_verified":False}
 
 def collect_local(state):
     goals,plans=collections.defaultdict(list),collections.defaultdict(list)
@@ -240,6 +275,34 @@ def self_test():
         pass
     else:
         raise AssertionError("duplicate record ID accepted")
+    with tempfile.TemporaryDirectory() as d:
+        root=Path(d)
+        subprocess.run(["git","init","-q",str(root)],check=True)
+        (root/"systemia/core").mkdir(parents=True)
+        manifests=[
+            ("one","evercraft.systemia.workflow-manifest.v1","mission-one"),
+            ("two","evercraft.systemia.workflow.v1","mission-two"),
+            ("three","evercraft.systemia.workflow-manifest.v1",None),
+            ("four","unrecognized.schema","false-match"),
+        ]
+        for name,schema,key in manifests:
+            obj={"schema":schema}
+            if key is not None:
+                obj["mission_key"]=key
+            (root/("systemia/"+name+".workflow.json")).write_text(json.dumps(obj))
+        (root/"systemia/core/resident-services.json").write_text(json.dumps({
+            "schema":"evercraft.systemia.resident-supervisor-config.v1",
+            "services":[{"service_key":name,"manifest":"systemia/"+name+".workflow.json"}
+                        for name,_,_ in manifests]}))
+        subprocess.run(["git","-C",str(root),"add","systemia"],check=True)
+        result,summary=collect_workflows(root)
+        assert set(result)=={"mission-one","mission-two"}
+        assert summary["workflow_schema_unsupported"]==1
+        assert summary["workflow_without_mission_key"]==1
+        assert summary["resident_source_services"]==4
+        assert summary["resident_services_with_explicit_mission_key"]==2
+        assert summary["resident_services_without_recognized_mission_key"]==2
+        assert summary["resident_execution_verified"] is False
     print("HISTORICAL_IMPORT_SELF_TEST=PASS")
 
 def main():
