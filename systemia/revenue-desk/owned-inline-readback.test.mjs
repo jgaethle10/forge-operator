@@ -28,3 +28,8 @@ test('provider error holds',()=>assert.rejects(run({},{},async()=>new Response('
 
 test('same second Gmail timestamp accepted without loosening exact message identity',async()=>{const r=await run({internalDate:String(now-1000)},{created_at:new Date(now-877).toISOString()});assert.equal(r.mime_verified,true)});
 test('null timestamp rejected',()=>assert.rejects(run({internalDate:null}),/identity_hold/));
+
+import {gifVisual} from './owned-inline-owner-consent.mjs';
+import {buildRaw} from './owned-inline-self-send.mjs';
+test('GIF readback verifies exact original animation bytes',async()=>{const b64=gifVisual(),gif=Buffer.from(b64,'base64'),gifRaw=buildRaw(mailbox,nonce,gif);const r=await run({raw:gifRaw},{image_base64:b64});assert.equal(r.mime_verified,true);assert.equal(r.delivery_verified,false);await assert.rejects(run({raw:gifRaw}),/mime_hold/)});
+test('truncated GIF is rejected before MIME transport',()=>{const gif=Buffer.from(gifVisual(),'base64');assert.throws(()=>buildRaw(mailbox,nonce,gif.subarray(0,-1)),/build_hold/)});
