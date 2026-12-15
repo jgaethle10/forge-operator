@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { runOfficialCollectors } from './collectors.mjs';
+import { collectEditorialLeads } from './editorial-discovery.mjs';
 import {
   compileRadarEdition,
   emptyRadarState,
@@ -75,6 +76,7 @@ export function createRadarResident({
   visualTransportFetch = globalThis.fetch,
   journalUrl = '',
   autoReleaseOwned = false,
+  editorialDiscoveryEnabled = false,
   clock = () => new Date()
 } = {}) {
   const stateFile = path.join(stateDir, 'state.json');
@@ -84,6 +86,7 @@ export function createRadarResident({
   const linkedinDraftFile = path.join(stateDir, 'linkedin-draft.json');
   const facebookDraftFile = path.join(stateDir, 'facebook-draft.json');
   const receiptsFile = path.join(stateDir, 'receipts.jsonl');
+  const editorialFile = path.join(stateDir, 'editorial-discovery.json');
   const sourceHealthFile = path.join(stateDir, 'source-health.json');
   const publicSourceHealthFile = path.join(stateDir, 'public-source-health.json');
   const releaseCandidateFile = path.join(stateDir, 'release-candidate.json');
@@ -124,6 +127,26 @@ export function createRadarResident({
         at: startedAt
       });
       sourceHealthState = sourceHealthUpdate.state;
+
+      // Separate from the world-state edition: headlines are discovery leads only.
+      let editorialSummary = { status: 'disabled', new_leads: null };
+      if (editorialDiscoveryEnabled === true) {
+        try {
+          const batch = await collectEditorialLeads({fetchImpl,now:startedAt});
+          const prior = readJson(editorialFile, {leads:[]});
+          const cutoff=Date.parse(startedAt)-72*3600000;
+          const known=new Map((Array.isArray(prior.leads)?prior.leads:[]).filter(x=>Date.parse(x.source_published_at)>=cutoff).map(x=>[x.source_url,{...x,current_cycle:false}]));
+          let added=0, revised=0;
+          for(const lead of batch.leads){
+            const old=known.get(lead.source_url);
+            if(!old)added++;else if(old.headline!==lead.headline||old.source_published_at!==lead.source_published_at)revised++;
+            known.set(lead.source_url,{...lead,current_cycle:true,first_seen_at:old?.first_seen_at||startedAt,last_seen_at:startedAt});
+          }
+          if(known.size>1800)throw Error('editorial_discovery_capacity_hold');
+          atomicWrite(editorialFile,{...batch,leads:[...known.values()]});
+          editorialSummary={status:batch.receipts.every(r=>r.status==='pass')?'pass':batch.receipts.some(r=>r.status==='pass')?'partial':'failed',new_leads:batch.receipts.some(r=>r.status==='pass')?added:null,revised_leads:batch.receipts.some(r=>r.status==='pass')?revised:null,source_receipts:batch.receipts,publication_authority:false};
+        } catch { editorialSummary={status:'held',new_leads:null,publication_authority:false}; }
+      }
 
       const observations = [
         ...(collectorRun.observations || []),
@@ -280,6 +303,7 @@ export function createRadarResident({
         external_observations: Array.isArray(externalObservations) ? externalObservations.length : 0,
         admitted_observations: ingestReceipts.length,
         collector_receipts: collectorRun.receipts,
+        editorial_discovery: editorialSummary,
         edition_id: edition.edition_id,
         edition_status: edition.status,
         signal_count: edition.signal_count,
