@@ -6,6 +6,21 @@ import path from 'node:path';
 import test from 'node:test';
 import { createYouTubePublisherAdapter } from './youtube-publisher.mjs';
 
+const CHANNEL='UC'+'a'.repeat(22);
+function fixtureAdapter(config){
+  const stateRoot=config.publishStateRoot??fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-claims-'));
+  const upstream=config.fetchImpl;
+  return createYouTubePublisherAdapter({
+    expectedChannelId:CHANNEL,publishStateRoot:stateRoot,...config,
+    fetchImpl:async(url,init)=>{
+      if(init.method==='GET'&&url.startsWith('https://www.googleapis.com/youtube/v3/channels?')){
+        return config.identityResponse??response(200,{body:{items:[{id:CHANNEL}]}});
+      }
+      return upstream(url,init);
+    },
+  });
+}
+
 const digest=(file)=>crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
 function response(status,{headers={},body={}}={}){
@@ -41,7 +56,7 @@ test('uploads a video through a resumable YouTube session in 256KB chunks',async
     throw new Error('unexpected request '+init.method+' '+url+' '+range);
   };
 
-  const adapter=createYouTubePublisherAdapter({
+  const adapter=fixtureAdapter({
     accessToken:'token',
     verified:true,
     allowPublish:true,
@@ -79,7 +94,7 @@ test('paid or live publishing requires explicit adapter authorization before net
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-auth-'));
   const file=path.join(root,'master.mp4');
   fs.writeFileSync(file,'video');
-  const adapter=createYouTubePublisherAdapter({
+  const adapter=fixtureAdapter({
     accessToken:'token',
     verified:true,
     allowPublish:false,
@@ -101,7 +116,7 @@ test('media digest is reverified before starting a YouTube session',async()=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-digest-'));
   const file=path.join(root,'master.mp4');
   fs.writeFileSync(file,'video');
-  const adapter=createYouTubePublisherAdapter({
+  const adapter=fixtureAdapter({
     accessToken:'token',
     verified:true,
     allowPublish:true,
@@ -124,7 +139,7 @@ test('308 without Range resends from byte zero instead of skipping data',async(t
   const file=path.join(root,'master.mp4');
   fs.writeFileSync(file,Buffer.alloc(300000,7));
   const ranges=[];
-  const adapter=createYouTubePublisherAdapter({
+  const adapter=fixtureAdapter({
     accessToken:'test',verified:true,allowPublish:true,chunkSizeBytes:256*1024,retryBaseMs:0,
     fetchImpl:async(url,init)=>{
       if(init.method==='POST') return response(200,{headers:{Location:'https://upload.example/session'}});
@@ -145,7 +160,7 @@ test('repeated missing acknowledgements stop without creating another upload ses
   const file=path.join(root,'master.mp4');
   fs.writeFileSync(file,Buffer.alloc(300000,7));
   let posts=0,puts=0;
-  const adapter=createYouTubePublisherAdapter({
+  const adapter=fixtureAdapter({
     accessToken:'test',verified:true,allowPublish:true,chunkSizeBytes:256*1024,maxRetries:2,retryBaseMs:0,
     fetchImpl:async(url,init)=>{
       if(init.method==='POST'){posts++;return response(200,{headers:{Location:'https://upload.example/session'}});}
@@ -166,7 +181,7 @@ test('lost final response and unavailable status probe require reconciliation',a
   const file=path.join(root,'master.mp4');
   fs.writeFileSync(file,'video');
   const calls=[];
-  const adapter=createYouTubePublisherAdapter({
+  const adapter=fixtureAdapter({
     accessToken:'test',verified:true,allowPublish:true,retryBaseMs:0,
     fetchImpl:async(url,init)=>{
       calls.push(init.method);
@@ -188,7 +203,7 @@ test('invalid acknowledged range cannot skip unsubmitted data',async(t)=>{
   const file=path.join(root,'master.mp4');
   fs.writeFileSync(file,Buffer.alloc(600000,7));
   let puts=0;
-  const adapter=createYouTubePublisherAdapter({
+  const adapter=fixtureAdapter({
     accessToken:'test',verified:true,allowPublish:true,chunkSizeBytes:256*1024,retryBaseMs:0,
     fetchImpl:async(url,init)=>{
       if(init.method==='POST')return response(200,{headers:{Location:'https://upload.example/session'}});
@@ -199,4 +214,78 @@ test('invalid acknowledged range cannot skip unsubmitted data',async(t)=>{
   const result=await adapter.publish({mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}});
   assert.equal(result.state,'reconciliation_required');
   assert.equal(puts,1);
+});
+
+test('durable account/media claim blocks replay across separate adapter instances and changed metadata',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-replay-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4');
+  const state=path.join(root,'state');
+  fs.mkdirSync(state,{mode:0o700});
+  fs.writeFileSync(file,'video');
+  let posts=0;
+  const config={accessToken:'test',verified:true,allowPublish:true,publishStateRoot:state,
+    fetchImpl:async(url,init)=>{
+      if(init.method==='POST'){posts++;return response(200,{headers:{Location:'https://upload.example/session'}});}
+      return response(201,{body:{id:'remote-video',status:{privacyStatus:'private'}}});
+    }};
+  const input={requestId:'original',mediaPath:file,mediaSha256:digest(file),metadata:{title:'Original'}};
+  assert.equal((await fixtureAdapter(config).publish(input)).state,'published');
+  const second=await fixtureAdapter(config).publish({...input,requestId:'changed',metadata:{title:'Renamed'}});
+  assert.equal(second.state,'reconciliation_required');
+  assert.equal(second.remoteId,'remote-video');
+  assert.equal(second.automaticRetryAllowed,false);
+  assert.equal(posts,1);
+  const stored=JSON.parse(fs.readFileSync(path.join(state,fs.readdirSync(state)[0]),'utf8'));
+  assert.equal(stored.state,'published');
+  assert.equal(stored.remote_id,'remote-video');
+});
+
+test('simultaneous calls share one atomic account/media claim',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-concurrent-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4'),state=path.join(root,'state');
+  fs.mkdirSync(state,{mode:0o700});fs.writeFileSync(file,'video');
+  let posts=0;
+  const config={accessToken:'test',verified:true,allowPublish:true,publishStateRoot:state,
+    fetchImpl:async(url,init)=>{
+      if(init.method==='POST'){posts++;return response(200,{headers:{Location:'https://upload.example/session'}});}
+      return response(201,{body:{id:'remote-video'}});
+    }};
+  const input={mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}};
+  const results=await Promise.all([fixtureAdapter(config).publish(input),fixtureAdapter(config).publish(input)]);
+  assert.deepEqual(results.map(x=>x.state).sort(),['published','reconciliation_required']);
+  assert.equal(posts,1);
+});
+
+test('unknown or mismatched channel and unsafe state root never initiate upload',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-identity-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4'),state=path.join(root,'state');
+  fs.mkdirSync(state,{mode:0o700});fs.writeFileSync(file,'video');
+  let calls=0;
+  const config={accessToken:'test',verified:true,allowPublish:true,publishStateRoot:state,
+    fetchImpl:async()=>{calls++;throw Error('unexpected provider write');}};
+  const input={mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}};
+  await assert.rejects(()=>fixtureAdapter({...config,expectedChannelId:''}).publish(input),/youtube_expected_channel_required/);
+  await assert.rejects(()=>fixtureAdapter({...config,identityResponse:response(200,{body:{items:[{id:'UC'+'b'.repeat(22)}]}})}).publish(input),/youtube_channel_identity_mismatch/);
+  fs.chmodSync(state,0o755);
+  await assert.rejects(()=>fixtureAdapter(config).publish(input),/youtube_durable_state_root_not_private/);
+  assert.equal(calls,0);
+});
+
+test('corrupt preexisting claim blocks a new session after a simulated crash',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-crash-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4'),state=path.join(root,'state');
+  fs.mkdirSync(state,{mode:0o700});fs.writeFileSync(file,'video');
+  const slug='youtube-'+crypto.createHash('sha256').update(JSON.stringify([CHANNEL,digest(file)])).digest('hex');
+  fs.writeFileSync(path.join(state,slug+'.json'),'',{mode:0o600});
+  let writes=0;
+  const adapter=fixtureAdapter({accessToken:'test',verified:true,allowPublish:true,publishStateRoot:state,
+    fetchImpl:async()=>{writes++;throw Error('unexpected provider write');}});
+  const result=await adapter.publish({mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}});
+  assert.equal(result.state,'reconciliation_required');
+  assert.equal(result.automaticRetryAllowed,false);
+  assert.equal(writes,0);
 });
