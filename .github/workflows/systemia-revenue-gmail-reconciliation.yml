@@ -55,3 +55,6 @@ jobs:
 
       - name: Independent visual provider receipt proof
         run: node --test systemia/revenue-desk/visual-provider-receipt.test.mjs
+
+      - name: Interactive exact owner approval boundary
+        run: node --test systemia/revenue-desk/owned-reviewed-visual-dispatch.test.mjs
