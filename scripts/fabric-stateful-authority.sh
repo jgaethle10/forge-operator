@@ -24,7 +24,12 @@ run_locked() {
 if [[ "${1:-}" == --self-test ]]; then
   # Only synthetic custody. Never creates or uses the production lock.
   tmp="$(mktemp -d)"
-  trap 'rm -rf -- "$tmp"' EXIT
+  holder=''
+  cleanup() {
+    if [[ -n "$holder" ]]; then kill "$holder" 2>/dev/null || true; wait "$holder" 2>/dev/null || true; fi
+    rm -rf -- "$tmp"
+  }
+  trap cleanup EXIT
   chmod 0755 "$tmp"
   lock="$tmp/authority.lock"
   touch "$lock"
@@ -34,6 +39,9 @@ if [[ "${1:-}" == --self-test ]]; then
   echo 'PRIVATE_FIXTURE_METADATA=PASS'
   # An exec'd Bash holds the lock while waiting on a FIFO; no sleeps to infer readiness.
   mkfifo "$tmp/ready" "$tmp/release"
+  # Parent opens both FIFOs read/write so a failed child cannot block open.
+  exec {ready_fd}<>"$tmp/ready"
+  exec {release_fd}<>"$tmp/release"
   (
     run_locked "$lock" "$owner" /bin/bash -c '
       printf "ready\n" > "$1/ready"
@@ -41,16 +49,31 @@ if [[ "${1:-}" == --self-test ]]; then
     ' bash "$tmp"
   ) &
   holder=$!
-  read -r -t 10 signal < "$tmp/ready"
+  read -r -t 10 signal <&"$ready_fd"
   [[ "$signal" == ready ]]
   rc=0
   (run_locked "$lock" "$owner" /bin/false) || rc=$?
   [[ "$rc" == 75 ]]
   echo 'CONCURRENT_WRITER_EXCLUDED=PASS'
-  printf 'release\n' > "$tmp/release"
+  printf 'release\n' >&"$release_fd"
   wait "$holder"
+  holder=''
   (run_locked "$lock" "$owner" /bin/true)
   echo 'SUCCESSOR_AFTER_RELEASE=PASS'
+  (
+    run_locked "$lock" "$owner" /bin/bash -c '
+      printf "ready\n" > "$1/ready"
+      read -r _ < "$1/release"
+    ' bash "$tmp"
+  ) &
+  holder=$!
+  read -r -t 10 signal <&"$ready_fd"
+  [[ "$signal" == ready ]]
+  kill -KILL "$holder"
+  wait "$holder" 2>/dev/null || true
+  holder=''
+  (run_locked "$lock" "$owner" /bin/true)
+  echo 'KERNEL_RELEASE_AFTER_PROCESS_DEATH=PASS'
   ln -s "$lock" "$tmp/alias"
   if validate_lock "$tmp/alias" "$owner"; then exit 1; fi
   echo 'SYMLINK_REJECTED=PASS'
