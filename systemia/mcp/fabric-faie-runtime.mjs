@@ -614,6 +614,7 @@ export function createFabricFaieSurface({
 
   async function close(){
     if(ownsRuntime){
+      if(typeof faieRuntime.quiesceCollectors==='function')await faieRuntime.quiesceCollectors();
       if(typeof faieRuntime.close==='function')faieRuntime.close();
       else faieRuntime.stop();
     }
