@@ -268,7 +268,7 @@ export function reviewSuspendedReservations({stateDir,ledger}={}){
 
 // Non-dispatch handoff: prove the actual reviewed bytes still match the shared
 // reservation and current relationship. No provider calls or journal writes.
-export function reviewReservedVisualPackage({stateDir,ledger,reservationId,raw,image,sender,recipient,subject,body,alt}={}){
+function reviewVisualPackage({stateDir,ledger,reservationId,raw,image,sender,recipient,subject,body,alt}={},claim=false){
  if(!(ledger instanceof EvercraftInteractionLedger))throw Error('owned_interaction_ledger_required');
  if(!Buffer.isBuffer(raw)||raw.length>4*1024*1024||!Buffer.isBuffer(image)||image.length>1048576)throw Error('visual_package_budget_hold');
  if(!stateDir||!path.isAbsolute(stateDir)||!fs.existsSync(stateDir))throw Error('existing_private_reservation_directory_required');
@@ -298,6 +298,89 @@ export function reviewReservedVisualPackage({stateDir,ledger,reservationId,raw,i
   if(proof.mime_verified!==true||proof.mime_sha256!==row.mime_fingerprint||proof.visual_sha256!==row.visual_fingerprint||proof.message_sha256!==row.message_fingerprint||proof.send_authority!==false)return held('visual_mime_verification_hold');
   const input={subject_ref:row.ledger_subject_ref,actor_ref:row.actor_ref,channel:'email',content_fingerprint:row.message_fingerprint};
   if(ledger.preflightContact({...input,minimum_cooldown_minutes:72*60}).decision!=='allow'||ledger.recheckContactBeforeDispatch({...input,permit_id:row.passport_permit_id}).decision!=='allow')return held('current_contact_authority_hold');
+  if(claim){
+   const attemptFile=path.join(dir,row.reservation_id+'.attempt.json');
+   const responseFile=path.join(dir,row.reservation_id+'.provider-id.json');
+   if(fs.existsSync(attemptFile)||fs.existsSync(responseFile))return held('prior_attempt_requires_reconciliation');
+   const at=new Date().toISOString();
+   const permit=ledger.passport.getActionPermitState(row.passport_permit_id,{at});
+   if(!permit.active||permit.request_fingerprint!==row.message_fingerprint)return held('current_contact_authority_hold');
+   const record={schema:'evercraft.revenue.visual-attempt-custody.v1',reservation_id:row.reservation_id,attempted_at:at,
+    state:'provider_outcome_unknown',message_fingerprint:row.message_fingerprint,mime_fingerprint:row.mime_fingerprint,
+    visual_fingerprint:row.visual_fingerprint,passport_permit_id:row.passport_permit_id};
+   exclusivePrivateRecord(attemptFile,record);
+   return {schema:record.schema,state:record.state,attempt_claimed:true,dispatch_authorized:false,send_performed:false,automatic_retry:false};
+  }
   return {schema:'evercraft.revenue.reserved-visual-review.v1',state:'exact_package_reviewed_not_dispatched',mime_verified:true,relationship_rechecked:true,dispatch_authorized:false,send_performed:false,provider_write_performed:false};
  }finally{fs.rmdirSync(lock)}
+}
+
+// These helpers run only inside the existing shared reservation lock.
+// Durable claim is a conservative hold, never a permit or a send.
+function syncDirectory(dir){
+ const fd=fs.openSync(dir,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY|fs.constants.O_NOFOLLOW);
+ try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
+}
+function exclusivePrivateRecord(file,record){
+ const fd=fs.openSync(file,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600);
+ try{fs.writeFileSync(fd,JSON.stringify(record)+'\n');fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
+ syncDirectory(path.dirname(file));
+}
+function privateRecord(file){
+ const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+ try{
+  const st=fs.fstatSync(fd);
+  if(!st.isFile()||st.uid!==process.getuid()||(st.mode&0o077)||st.size>32768)throw Error('attempt_custody_file_hold');
+  return JSON.parse(fs.readFileSync(fd,'utf8'));
+ }finally{fs.closeSync(fd)}
+}
+export function reviewReservedVisualPackage(input){return reviewVisualPackage(input,false)}
+// Future owner-authorized adapter only: claim immediately before its sole
+// provider operation. An abandoned claim remains UNKNOWN, not reusable.
+export function claimReservedVisualAttempt(input){
+ if(input?.acknowledgment!=='CLAIM_ONCE_NO_AUTOMATIC_RETRY')throw Error('attempt_acknowledgment_required');
+ return reviewVisualPackage(input,true);
+}
+function withAttempt({stateDir,reservationId},fn){
+ if(!/^outreach_[0-9a-f-]{36}$/i.test(reservationId??'')||!stateDir||!path.isAbsolute(stateDir)||!fs.existsSync(stateDir))throw Error('attempt_identity_hold');
+ const dir=privateDir(stateDir),st=fs.lstatSync(dir);
+ if(st.uid!==process.getuid())throw Error('attempt_directory_owner_hold');
+ const lock=path.join(dir,'.reservation-lock');
+ try{fs.mkdirSync(lock,{mode:0o700})}catch(e){if(e.code==='EEXIST')return {state:'held',reason:'reservation_lock_busy_or_stale',dispatch_authorized:false};throw e;}
+ try{
+  const rows=readRecords(dir).filter(r=>r.reservation_id===reservationId);
+  if(rows.length!==1)throw Error('attempt_reservation_hold');
+  const row=rows[0],attempt=privateRecord(path.join(dir,reservationId+'.attempt.json'));
+  if(attempt.schema!=='evercraft.revenue.visual-attempt-custody.v1'||attempt.reservation_id!==reservationId||attempt.state!=='provider_outcome_unknown'||attempt.passport_permit_id!==row.passport_permit_id||!Number.isFinite(Date.parse(attempt.attempted_at))||Date.parse(attempt.attempted_at)<Date.parse(row.reserved_at)||Date.parse(attempt.attempted_at)>Date.now()||!['message_fingerprint','mime_fingerprint','visual_fingerprint'].every(k=>typeof row[k]==='string'&&attempt[k]===row[k]))throw Error('attempt_custody_mismatch');
+  return fn(dir,row,attempt);
+ }finally{fs.rmdirSync(lock)}
+}
+// Called by the future trusted adapter with its actual provider response.
+// This ID is unverified evidence, not success. No provider operation here.
+export function recordReservedVisualProviderId(input){
+ if(input?.acknowledgment!=='RECORD_OBSERVED_PROVIDER_ID'||typeof input.providerMessageId!=='string'||! /^[A-Za-z0-9_-]{1,256}$/.test(input.providerMessageId))throw Error('attempt_provider_id_hold');
+ return withAttempt(input,(dir,row,attempt)=>{
+  const file=path.join(dir,row.reservation_id+'.provider-id.json');
+  const record={schema:'evercraft.revenue.visual-provider-id-custody.v1',reservation_id:row.reservation_id,attempt_fingerprint:sha(JSON.stringify(attempt)),provider_message_id:input.providerMessageId};
+  if(fs.existsSync(file)){
+   const prior=privateRecord(file);
+   if(JSON.stringify(prior)!==JSON.stringify(record))throw Error('attempt_provider_id_conflict');
+   return {state:'provider_id_recorded_unverified',duplicate_record:true,dispatch_authorized:false,automatic_retry:false};
+  }
+  // Prevent assigning a provider message to multiple reservations.
+  for(const name of fs.readdirSync(dir).filter(n=>/^outreach_[0-9a-f-]{36}\.provider-id\.json$/i.test(n))){
+   if(privateRecord(path.join(dir,name)).provider_message_id===input.providerMessageId)throw Error('attempt_provider_id_already_bound');
+  }
+  exclusivePrivateRecord(file,record);
+  return {state:'provider_id_recorded_unverified',duplicate_record:false,dispatch_authorized:false,automatic_retry:false};
+ });
+}
+export function readReservedVisualProviderIntent(input){
+ return withAttempt(input,(dir,row,attempt)=>{
+  const file=path.join(dir,row.reservation_id+'.provider-id.json');
+  if(!fs.existsSync(file))return {state:'provider_outcome_unknown',automatic_retry:false,dispatch_authorized:false};
+  const record=privateRecord(file);
+  if(record.schema!=='evercraft.revenue.visual-provider-id-custody.v1'||record.reservation_id!==row.reservation_id||record.attempt_fingerprint!==sha(JSON.stringify(attempt))||typeof record.provider_message_id!=='string'||! /^[A-Za-z0-9_-]{1,256}$/.test(record.provider_message_id))throw Error('attempt_provider_custody_mismatch');
+  return {schema:'evercraft.revenue.visual-provider-intent.v1',reservation_id:row.reservation_id,attempted_at:attempt.attempted_at,provider_message_id:record.provider_message_id,message_fingerprint:row.message_fingerprint,mime_fingerprint:row.mime_fingerprint,visual_fingerprint:row.visual_fingerprint};
+ });
 }
