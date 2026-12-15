@@ -1980,12 +1980,13 @@ export async function startFabricLocalRuntime({
       return health();
     },
     close:async()=>{
-      closeoutAlertDispatcher.stop();
+      const closeoutDrain=closeoutAlertDispatcher.quiesce();
       studioAlertDispatcher.stop();
       websiteAuditAlertDispatcher.stop();
       signalAlertDispatcher.stop();
       findMyPartAlertDispatcher.stop();
       partnerAlertDispatcher.stop();
+      await closeoutDrain;
       await faieSurface?.close();
       await new Promise((resolve,reject)=>
         server.close((error)=>error?reject(error):resolve())
