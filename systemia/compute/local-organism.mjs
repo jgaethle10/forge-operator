@@ -114,7 +114,6 @@ export async function startLocalOrganism({
   fabricLoopbackPort = 0,
   fabricEdgeCredentialsEnabled = false,
   fabricCommercialIntakeMode = 'legacy',
-  fabricCommercialIntakeMode = 'legacy',
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
   placementLabels = ['opportunistic', 'private', 'outbound-only', 'personal-compute', 'persistent-storage'],
@@ -125,7 +124,6 @@ export async function startLocalOrganism({
   }
 
   if (!['legacy','standby'].includes(fabricCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
-  if (!['legacy','standby'].includes(fabricCommercialIntakeMode)) throw Error('fabric_commercial_intake_mode_invalid');
   const fabricPort = resolveFabricLoopbackPort(fabricLoopbackPort);
   const organismRoot = path.resolve(root);
   const residentFabricCredentialProvider = createResidentFabricCredentialProvider({
@@ -228,7 +226,6 @@ export async function startLocalOrganism({
     zeroCost: zeroSpendCapacity === true,
     residentFabricCredentialProvider,
     residentSourceReleaseRef: releaseRef,
-    residentFabricCommercialIntakeMode: fabricCommercialIntakeMode,
     residentCommercialIntakeMode: fabricCommercialIntakeMode,
     browserRuntimeFactory:
       nativeBrowser.ready === true &&
@@ -639,7 +636,6 @@ if (isCli) {
     ).toLowerCase() !== 'false',
     fabricLoopbackPort: process.env.EVERCRAFT_FABRIC_MANAGED_LOOPBACK_PORT ?? '0',
     fabricEdgeCredentialsEnabled: process.env.EVERCRAFT_FABRIC_MANAGED_EDGE_CREDENTIALS === 'true',
-    fabricCommercialIntakeMode: process.env.EVERCRAFT_FABRIC_MANAGED_COMMERCIAL_INTAKE_MODE ?? 'legacy',
     fabricCommercialIntakeMode: process.env.EVERCRAFT_FABRIC_MANAGED_COMMERCIAL_INTAKE_MODE ?? 'legacy',
     nativeBrowserBootstrap: String(
       process.env.EVERCRAFT_NATIVE_BROWSER_BOOTSTRAP ?? 'true'
