@@ -188,8 +188,24 @@ readback. No provider ID means unknown outcome. Neither custody operation
 sends, consumes a permit, releases quota or proves receipt. Existing
 reservation journal semantics remain conservative and unchanged.
 
-Remaining production integration: authorized provider operation with fresh
-signed quota and sender checks, independent receipt custody and permit
-consumption/interaction finalization with crash recovery, and owner-authorized
-deployment. No blanket or inferred authority is
+The previous attempt-custody head f0efb86 passed all eight reported GitHub
+workflows. `finalizeReservedVisualReceipt` now connects the existing owned
+read-only binding to the receipt verifier and canonical Interaction Ledger.
+It reconstructs the private intent, retrieves provider evidence rather than
+accepting a caller-asserted SENT flag, then rechecks custody under the shared
+lock. It persists verified evidence before consuming the permit and recording
+the outbound interaction, with stable idempotency keys and a finalization
+marker. A synthetic interruption between consumption and event recording is
+covered by regression testing. A retry reconciles the same provider ID; it
+does not send mail. Provider evidence changes, absent IDs and expired or
+mismatched authority require review. The verified provider timestamp cannot
+predate the durable attempt. No recipient-delivery claim or quota release
+is made. This is not full crash recovery across every filesystem failure;
+corrupt or incomplete records hold, and independent readback has a 24-hour
+attempt window.
+
+Remaining production integration: authorized single provider operation with
+fresh signed quota and sender checks, runtime integration and deployment.
+Reservation quota accounting remains conservative until separately validated
+reconciliation of confirmed provider sends. No blanket or inferred authority is
 conferred by the live self-test.
