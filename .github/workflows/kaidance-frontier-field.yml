@@ -52,6 +52,8 @@ on:
       - 'tests/kaidance-global-opportunity-scout.test.mjs'
       - 'systemia/organism/kaidance-next-action.mjs'
       - 'tests/kaidance-next-action.test.mjs'
+      - 'systemia/prompt-forge/**'
+      - 'tests/prompt-forge*.test.mjs'
       - 'systemia/organism/kaidance-company-heartbeat.workflow.json'
       - 'systemia/organism/kaidance-network-development.mjs'
       - 'systemia/organism/kaidance-world-radio-development.mjs'
@@ -155,6 +157,8 @@ on:
       - 'tests/kaidance-global-opportunity-scout.test.mjs'
       - 'systemia/organism/kaidance-next-action.mjs'
       - 'tests/kaidance-next-action.test.mjs'
+      - 'systemia/prompt-forge/**'
+      - 'tests/prompt-forge*.test.mjs'
       - 'systemia/organism/kaidance-company-heartbeat.workflow.json'
       - 'systemia/organism/kaidance-network-development.mjs'
       - 'systemia/organism/kaidance-world-radio-development.mjs'
@@ -318,6 +322,9 @@ jobs:
 
       - name: Validate one-company evidence-backed next action without a new worker
         run: node --test tests/kaidance-next-action.test.mjs
+
+      - name: Validate shadow prompt compilation and specialist nomination
+        run: node --test tests/prompt-forge.test.mjs tests/prompt-forge-specialist-handoff.test.mjs
 
       - name: Verify Saban network mission review contract and dedupe
         run: node --test tests/kaidance-network-development.test.mjs tests/kaidance-network-heartbeat-integration.test.mjs
