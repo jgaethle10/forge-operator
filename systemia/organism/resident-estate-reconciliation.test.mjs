@@ -48,3 +48,28 @@ test('stale completion and missing service/mission associations remain explicit'
  assert.equal(r.unassociated_service_count,1);
  assert.equal(r.rows[0].status,'source_service_not_observed');
 });
+
+test('receipt verifier exceptions and nonboolean success fail closed',()=>{
+ for(const verify of [()=>{throw Error('verifier unavailable')},()=>({ok:true}),()=>1]){
+  const a=fixture();a.verifyReceipt=verify;
+  const r=reconcileResidentEstate(a);
+  assert.equal(r.invalid_receipts,1);
+  assert.equal(r.rows[0].receipt_matched,false);
+ }
+});
+test('a valid receipt after the health snapshot cannot establish snapshot completion',()=>{
+ const a=fixture();a.health.observed_at='2026-12-14T20:08:00Z';
+ const r=reconcileResidentEstate(a);
+ assert.equal(r.post_snapshot_receipts_ignored,1);
+ assert.equal(r.rows[0].receipt_matched,false);
+});
+test('malformed receipt type and cross-mode status do not establish liveness',()=>{
+ const a=fixture();const {receipt_hash,...body}=a.receipts[0];
+ a.receipts=[stamp({...body,type:null})];a.health.services[0].last_receipt_hash=a.receipts[0].receipt_hash;
+ assert.equal(reconcileResidentEstate(a).invalid_receipts,1);
+ const b=fixture();b.receipts=[stamp({...body,type:'resident.disabled'})];
+ Object.assign(b.health.services[0],{status:'disabled',last_receipt_hash:b.receipts[0].receipt_hash});
+ assert.equal(reconcileResidentEstate(b).rows[0].status,'receipt_state_mismatch');
+ const c=fixture();c.health.services[0].status='failed';
+ assert.equal(reconcileResidentEstate(c).rows[0].status,'receipt_state_mismatch');
+});
