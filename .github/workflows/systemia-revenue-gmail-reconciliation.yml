@@ -4,12 +4,14 @@ on:
     paths:
       - 'systemia/revenue-desk/**'
       - 'systemia/migrations/base44-exit/commercial-history-review*'
+      - 'systemia/migrations/base44-exit/commercial-native-crosswalk*'
       - '.github/workflows/systemia-revenue-gmail-reconciliation.yml'
   push:
     branches: [main]
     paths:
       - 'systemia/revenue-desk/**'
       - 'systemia/migrations/base44-exit/commercial-history-review*'
+      - 'systemia/migrations/base44-exit/commercial-native-crosswalk*'
       - '.github/workflows/systemia-revenue-gmail-reconciliation.yml'
   workflow_dispatch:
 permissions:
@@ -69,3 +71,6 @@ jobs:
 
       - name: Private legacy archive draft transport proof
         run: node --test systemia/revenue-desk/owned-legacy-archive-recovery.test.mjs
+
+      - name: Legacy native organization candidate crosswalk
+        run: node --test systemia/migrations/base44-exit/commercial-native-crosswalk.test.mjs

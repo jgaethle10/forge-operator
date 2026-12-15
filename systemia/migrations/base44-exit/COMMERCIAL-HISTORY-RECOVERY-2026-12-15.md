@@ -71,3 +71,37 @@ review ambiguous identities manually and preserve all existing suppression
 and thread holds before a native ledger migration. Do not silently create
 native subject bindings from legacy email or target keys. No legacy
 authority is inherited. No new database, scheduler, or Base44 runtime.
+
+## Owned recovery and native candidate crosswalk
+
+Owner-provided NextGen receipt in #2948 and a separate Penguin transcript
+confirm 1,223 records, 51 chunks and 15 verified drafts recovered into private
+owned storage. The Penguin snapshot digest matches its reported SHA-256.
+These are owner-provided execution observations, not independent host access.
+
+The offline `commercial-native-crosswalk.mjs` reviewer accepts the recovered
+snapshot, its independently recorded SHA-256, and an explicitly selected
+existing native `organization-registry.json` in a private state directory.
+It validates both input files and uses exact email routes, historical target
+keys, thread IDs and prospect links; it does not guess identities from domains,
+names, positional array alignment or legacy authorization flags. Conflicting
+candidate organizations remain ambiguous. Native subject references require
+explicit existing bindings. Historical holds flag every matched candidate
+organization for review, even if the current registry says clear.
+
+```sh
+node systemia/migrations/base44-exit/commercial-native-crosswalk.mjs \
+  /absolute/private/legacy-recovery-20261215/snapshot.json \
+  <owner-observed-snapshot-sha256> \
+  /absolute/canonical/interaction-ledger/organization-registry.json
+```
+
+Only aggregate counts and fingerprints are printed. The per-record private
+review plan is written exclusively to `native-crosswalk-review.json` beside
+the snapshot; existing files are never overwritten. No registry edits,
+provider verification, permit grants, ledger imports or dispatch. An exact
+match is a review candidate, not authoritative identity reconciliation.
+Keep private reports out of GitHub and public UI. Explicit owner review of
+canonical bindings, historical provider outcomes and unresolved hold evidence
+is required before any authorized native migration. No competing writer or
+additional scheduler is introduced.
