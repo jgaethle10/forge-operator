@@ -42,3 +42,19 @@ The read-only `goal-continuation-inventory.mjs` reconciles an explicit owner-sup
 ## Private company observation on the existing resident clock (source candidate)
 
 The existing company CLI now calls `runPrivateCompanyInventory` once after its committed nonduplicate company tick (after the revenue pulse). CI is inert. The existing opt-in and explicit private authority root are necessary but NOT sufficient: an owner-controlled `kaidance-rd-continuity/company-inventory-bindings.json` must explicitly enable scope `all_estate_observation` (schema `evercraft.systemia.company-inventory-bindings.v1`, enabled true, expected_sha256, records). A distinct existing owner roster export must be placed at `kaidance-rd-continuity/company-expected-missions.json` (schema `evercraft.systemia.expected-mission-set.v1`, source_ref, observed_at, mission_keys). The pinned roster bytes must be <=24h old. Records are explicit original admission SHA-256 and goal-state paths, or discovered-only mission keys. This code never fabricates the roster or admissions, never scans the host, creates a new mission store, or grants permission. Both input files and existing directory must be private; output uses atomic mode-0600 `company-inventory-latest.json` under that same directory, with tick and source hashes. Shared CLI emits only a status token. A previous report is not fresh evidence unless its tick matches a successful observation. The source observer deliberately has no registered worker map or capacity lease and must not dispatch. Real owner-side roster provenance, binding file, authorized registry/capacity and three resident ticks plus 24-hour execution acceptance still remain unverified. Do not confuse this observation with the separate all-R&D export or an authoritative complete denominator.
+
+### Optional historical continuity review
+
+The existing private company inventory observer may review a content-addressed historical identity packet imported under its owner-controlled authority root. The optional binding member is:
+
+```json
+{
+  "historical_recovery_review": {
+    "enabled": true,
+    "source_relpath": "collider-recovery/historical-identity-<sha256>.json",
+    "source_sha256": "<sha256>"
+  }
+}
+```
+
+Use the exact digest of the imported packet; this setting is not an example grant or activation request. The independent current expected roster and valid enabled inventory bindings remain prerequisites. Every eligible company tick re-reads the packet and checks the binding, roster, and packet hashes. The private report distinguishes historical identities inside and outside the current owner roster, reports checkpoint observations without claiming independent work, preserves duplicate historical status conflicts and founder disposition review, and rotates a bounded eight-identity review batch. The historical packet is never substituted for the current roster or a current admission, and historical status never authorizes retirement. A missing or altered packet holds the optional review without disabling the baseline observation. No scheduler or worker is added. Existing shared output stays coarse; private report rows must remain private. This source change requires separately reviewed deployment and owner-host evidence; it does not establish that an imported packet or live binding already exists.

@@ -60,3 +60,11 @@ jobs:
         run: node --test systemia/organism/goal-continuation-inventory.test.mjs
       - name: Preserve original control-plane admission bytes without execution authority
         run: node --test systemia/control-plane/admission-custody.test.mjs
+      - name: Reconcile recovered mission identities and original custody gaps
+        run: node --test systemia/organism/historical-estate-recovery.test.mjs
+      - name: Reject stale and unmatched resident receipts and join historical mission evidence
+        run: node --test systemia/organism/resident-estate-reconciliation.test.mjs systemia/organism/estate-continuity-crosswalk.test.mjs
+      - name: Verify private historical importer using isolated synthetic records
+        run: python3 -I scripts/import-nextgen-legacy-collider-identity.py --self-test
+      - name: Verify estate crosswalk against real isolated supervisor process receipts
+        run: node --test systemia/organism/estate-continuity-supervisor.test.mjs

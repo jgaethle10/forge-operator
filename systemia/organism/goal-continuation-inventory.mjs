@@ -11,6 +11,7 @@ import {createGoalStateFile} from './goal-store.mjs';
 import {selectCapabilityAdapter,createCapabilityRegistry} from './capability-runtime.mjs';
 import {runAdmittedGoalContinuation} from './goal-continuation-cycle.mjs';
 import {refreshGoal,FORCED_HUMAN_GATE_WORK_TYPES,FORCED_HUMAN_GATE_IMPACTS} from './goal-runtime.mjs';
+import {reviewHistoricalContinuity,summarizeHistoricalReviewWindow} from './historical-continuity-review.mjs';
 const id=x=>typeof x==='string'&&x.length>0&&x.length<=240;
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const hash=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
@@ -713,8 +714,33 @@ export async function runPrivateCompanyInventory({
   const motion=compareEstateMotion(previous?.value,effectiveObservation,tick);
   const artifactReview=await verifySuccessorArtifacts({authorityRoot,observation:effectiveObservation,
    records:b.records,config:b.successor_artifact_review,now,tick});
+  // Historical evidence is optional, owner-pinned and never an expected roster.
+  // A missing/invalid packet must not suppress an otherwise valid observation.
+  let historicalReview={status:'not_configured'};
+  if(b.historical_recovery_review!==undefined){
+   historicalReview={status:'held',execution_authorized:false};
+   const h=b.historical_recovery_review;
+   if(h?.enabled===true&&hash(h.source_sha256)&&typeof h.source_relpath==='string'&&
+      h.source_relpath.startsWith('collider-recovery/historical-identity-')&&
+      h.source_relpath==='collider-recovery/historical-identity-'+h.source_sha256+'.json'){
+    try{
+     const source=await readPrivate(authorityRoot,h.source_relpath);
+     if(source.sha256!==h.source_sha256)throw Error('historical digest mismatch');
+     const review=reviewHistoricalContinuity({packet:source.value,observation:effectiveObservation,tick});
+     const [bindingNow,rosterNow,sourceNow]=await Promise.all([
+      readPrivate(authorityRoot,BINDINGS),readPrivate(authorityRoot,EXPECTED),readPrivate(authorityRoot,h.source_relpath)]);
+     if(bindingNow.sha256!==bindings.sha256||rosterNow.sha256!==expected.sha256||sourceNow.sha256!==source.sha256)
+      throw Error('historical review input changed');
+     const reviewWindow=summarizeHistoricalReviewWindow({review,tick,sourceSha256:source.sha256,
+      rosterSha256:expected.sha256,bindingSha256:bindings.sha256,previous:previous?.value});
+     historicalReview={status:'private_review_prepared',source_sha256:source.sha256,...review,
+      review_window:reviewWindow};
+    }catch{/* retain current observation; never substitute historic authority */}
+   }
+  }
   const privateReport={
    ...effectiveObservation,integration_review:planEstateIntegration(effectiveObservation),repair_preparation:repairPreparation,
+   historical_recovery_review:historicalReview,
    motion_feedback:{...motion,previous_receipt_sha256:motion.previous_tick===null?null:previous.sha256},
    successor_artifact_review:artifactReview,
    observation_recovery:recovery,company_tick:tick,expected_source_ref:e.source_ref,
