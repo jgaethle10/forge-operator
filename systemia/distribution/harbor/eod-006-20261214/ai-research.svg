@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" font-family="Arial, sans-serif" role="img">
+<rect x="0" y="0" width="1080" height="1350" rx="0" fill="#101f22"/>
+<text x="64" y="75" font-size="27" fill="#73d3c5" font-weight="700">EVERCRAFT / EOD 006</text>
+<text x="64" y="116" font-size="24" fill="#b1c8c9" font-weight="700">DECEMBER 14, 2026  •  AI RESEARCH</text>
+<rect x="64" y="140" width="952" height="2" rx="0" fill="#355158"/>
+<text x="64" y="225" font-size="55" fill="#f5f5f2" font-weight="700">Breaking repetitive loops</text>
+<text x="64" y="274" font-size="29" fill="#b1c8c9" font-weight="400">Synthetic policy evaluation / 84 scripted traces</text>
+<rect x="64" y="318" width="952" height="560" rx="24" fill="#172c30"/>
+<text x="100" y="384" font-size="34" fill="#f5f5f2" font-weight="700">Pathological interactions consumed</text>
+<text x="100" y="464" font-size="30" fill="#f5f5f2" font-weight="700">Fixed turn cap</text>
+<text x="820" y="464" font-size="30" fill="#e7b981" font-weight="700">1440</text>
+<rect x="100" y="486" width="871" height="36" rx="18" fill="#2c4348"/>
+<rect x="100" y="486" width="871" height="36" rx="18" fill="#e7b981"/>
+<text x="100" y="601" font-size="30" fill="#f5f5f2" font-weight="700">Exact-repeat detection</text>
+<text x="820" y="601" font-size="30" fill="#b1c8c9" font-weight="700">612</text>
+<rect x="100" y="623" width="871" height="36" rx="18" fill="#2c4348"/>
+<rect x="100" y="623" width="370.175" height="36" rx="18" fill="#b1c8c9"/>
+<text x="100" y="738" font-size="30" fill="#f5f5f2" font-weight="700">Progress-aware detection</text>
+<text x="820" y="738" font-size="30" fill="#73d3c5" font-weight="700">192</text>
+<rect x="100" y="760" width="871" height="36" rx="18" fill="#2c4348"/>
+<rect x="100" y="760" width="116.13333333333334" height="36" rx="18" fill="#73d3c5"/>
+<text x="100" y="859" font-size="25" fill="#b1c8c9" font-weight="400">252 policy evaluations • no live model calls</text>
+<text x="64" y="987" font-size="65" fill="#73d3c5" font-weight="700">86.7% fewer</text>
+<text x="64" y="1035" font-size="33" fill="#f5f5f2" font-weight="400">pathological turns vs. the fixed cap.</text>
+<text x="64" y="1100" font-size="27" fill="#ff947e" font-weight="700">Important limitation</text>
+<text x="64" y="1145" font-size="29" fill="#f5f5f2" font-weight="400">12 of 48 normal traces were incorrectly flagged.</text>
+<text x="64" y="1187" font-size="29" fill="#f5f5f2" font-weight="400">Not ready for production containment.</text>
+<rect x="64" y="1231" width="952" height="2" rx="0" fill="#355158"/>
+<text x="64" y="1275" font-size="23" fill="#b1c8c9" font-weight="400">SOURCE / forge-operator PR #2937</text>
+<text x="64" y="1310" font-size="22" fill="#b1c8c9" font-weight="400">Experimental result • not live-model performance</text>
+</svg>
