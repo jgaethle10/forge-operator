@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import { createHmac, createHash, timingSafeEqual, randomUUID } from 'node:crypto';
 import { EvercraftInteractionLedger } from '../interaction-ledger/ledger.mjs';
 import { checkOutboundCandidate } from './gmail-reconciliation.mjs';
@@ -262,4 +264,40 @@ export function reviewSuspendedReservations({stateDir,ledger}={}){
    reason_counts:reasonCounts,provider_queue_coverage:false,
    provider_cancellations_performed:0,dispatch_authorized:false,send_performed:false,rows};
  }finally{fs.rmdirSync(lock);}
+}
+
+// Non-dispatch handoff: prove the actual reviewed bytes still match the shared
+// reservation and current relationship. No provider calls or journal writes.
+export function reviewReservedVisualPackage({stateDir,ledger,reservationId,raw,image,sender,recipient,subject,body,alt}={}){
+ if(!(ledger instanceof EvercraftInteractionLedger))throw Error('owned_interaction_ledger_required');
+ if(!Buffer.isBuffer(raw)||raw.length>4*1024*1024||!Buffer.isBuffer(image)||image.length>1048576)throw Error('visual_package_budget_hold');
+ if(!stateDir||!path.isAbsolute(stateDir)||!fs.existsSync(stateDir))throw Error('existing_private_reservation_directory_required');
+ const dir=privateDir(stateDir),lock=path.join(dir,'.reservation-lock');
+ const held=reason=>({state:'held',reason,dispatch_authorized:false,send_performed:false});
+ try{fs.mkdirSync(lock,{mode:0o700});}catch(e){if(e.code==='EEXIST')return held('reservation_lock_busy_or_stale');throw e;}
+ try{
+  const rows=readRecords(dir).filter(r=>r.reservation_id===reservationId);
+  if(rows.length!==1)return held('reservation_identity_hold');
+  const row=rows[0];
+  if(!row.mime_fingerprint||!row.visual_fingerprint)return held('legacy_visual_review_missing');
+  if(sha(raw)!==row.mime_fingerprint||sha(image)!==row.visual_fingerprint||sha(subject+'\n\n'+body)!==row.message_fingerprint)return held('reserved_visual_fingerprint_mismatch');
+  // Resolve the current private registry binding, not an arbitrary recipient
+  // passed by a caller with an otherwise valid message fingerprint.
+  try{
+   const file=ledger.organizationRegistryFile,st=fs.lstatSync(file);
+   if(!st.isFile()||st.isSymbolicLink()||(st.mode&0o077))return held('recipient_registry_hold');
+   const orgs=JSON.parse(fs.readFileSync(file,'utf8')).organizations;
+   const matches=orgs.flatMap(o=>(o.contact_bindings??[]).filter(b=>b.subject_ref===row.ledger_subject_ref).map(b=>({o,b})));
+   if(matches.length!==1||matches[0].o.state!=='clear'||typeof recipient!=='string'||matches[0].b.email.toLowerCase()!==recipient.toLowerCase())return held('recipient_registry_hold');
+  }catch{return held('recipient_registry_hold')}
+  const here=path.dirname(fileURLToPath(import.meta.url));
+  const script="import sys,json,base64; sys.path.insert(0,sys.argv[1]); from visual_message_package import verify_visual_package; d=json.load(sys.stdin); print(json.dumps(verify_visual_package(base64.b64decode(d['raw']),d['sender'],d['recipient'],d['subject'],d['body'],base64.b64decode(d['image']),d['alt'])))";
+  const p=spawnSync('python3',['-I','-c',script,here],{input:JSON.stringify({raw:raw.toString('base64'),image:image.toString('base64'),sender,recipient,subject,body,alt}),encoding:'utf8',timeout:10000,maxBuffer:16384});
+  if(p.error||p.status!==0)return held('visual_mime_verification_hold');
+  let proof;try{proof=JSON.parse(p.stdout)}catch{return held('visual_mime_verification_hold')}
+  if(proof.mime_verified!==true||proof.mime_sha256!==row.mime_fingerprint||proof.visual_sha256!==row.visual_fingerprint||proof.message_sha256!==row.message_fingerprint||proof.send_authority!==false)return held('visual_mime_verification_hold');
+  const input={subject_ref:row.ledger_subject_ref,actor_ref:row.actor_ref,channel:'email',content_fingerprint:row.message_fingerprint};
+  if(ledger.preflightContact({...input,minimum_cooldown_minutes:72*60}).decision!=='allow'||ledger.recheckContactBeforeDispatch({...input,permit_id:row.passport_permit_id}).decision!=='allow')return held('current_contact_authority_hold');
+  return {schema:'evercraft.revenue.reserved-visual-review.v1',state:'exact_package_reviewed_not_dispatched',mime_verified:true,relationship_rechecked:true,dispatch_authorized:false,send_performed:false,provider_write_performed:false};
+ }finally{fs.rmdirSync(lock)}
 }
