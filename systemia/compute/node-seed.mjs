@@ -44,6 +44,7 @@ export async function startNodeSeed({
   residentFabricCredentialProvider = null,
   residentSourceReleaseRef = null,
   residentCommercialIntakeMode = 'legacy',
+  residentFaieWriterMode = 'legacy',
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   announce = true,
@@ -73,6 +74,7 @@ export async function startNodeSeed({
     residentFabricCredentialProvider,
     residentSourceReleaseRef,
     residentCommercialIntakeMode,
+    residentFaieWriterMode,
     remoteOperatorRoots,
     remoteOperatorStateDir,
   });
