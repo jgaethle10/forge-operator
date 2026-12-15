@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" role="img">
+<title>An upload is not a verified publish.</title>
+<desc>If readback is unconfirmed, hold. | Do not blindly upload again. | Implemented source behavior. | No live provider upload demonstrated. | https://github.com/jgaethle10/forge-operator/blob/35e8562d6f9c93d5e09e937af78f16bfe1da7351/systemia/clip/youtube-publisher.mjs</desc>
+<rect width="1080" height="1350" fill="#080b0b"/>
+<rect x="60" y="187" width="8" height="48" rx="4" fill="#4fb8ff"/>
+<text x="84" y="221" font-family="Arial,sans-serif" font-size="28" fill="#b7bdc5" font-weight="700">EVERCRAFT / ENGINEERING</text>
+<text x="84" y="269" font-family="Arial,sans-serif" font-size="24" fill="#b79a56" font-weight="700">OBSERVED EVIDENCE  •  REVIEW PREVIEW</text>
+<text x="82" y="350" font-family="Arial,sans-serif" font-size="60" fill="#f5f5f2" font-weight="700">An upload is not</text>
+<text x="82" y="420" font-family="Arial,sans-serif" font-size="60" fill="#f5f5f2" font-weight="700">a verified publish.</text>
+<text x="84" y="475" font-family="Arial,sans-serif" font-size="30" fill="#b7bdc5" font-weight="400">Inside Evercraft Clip&apos;s source contract</text>
+<rect x="70" y="509" width="940" height="350" rx="24" fill="#111719"/>
+<rect x="100" y="543" width="66" height="66" rx="16" fill="#182024"/>
+<text x="120" y="587" font-family="Arial,sans-serif" font-size="31" fill="#4fb8ff" font-weight="700">1</text>
+<text x="190" y="586" font-family="Arial,sans-serif" font-size="30" fill="#f5f5f2" font-weight="700">Upload returns a video ID</text>
+<rect x="100" y="643" width="66" height="66" rx="16" fill="#182024"/>
+<text x="120" y="687" font-family="Arial,sans-serif" font-size="31" fill="#4fb8ff" font-weight="700">2</text>
+<text x="190" y="686" font-family="Arial,sans-serif" font-size="30" fill="#f5f5f2" font-weight="700">Read the video resource again</text>
+<rect x="100" y="743" width="66" height="66" rx="16" fill="#182024"/>
+<text x="120" y="787" font-family="Arial,sans-serif" font-size="31" fill="#4fb8ff" font-weight="700">3</text>
+<text x="190" y="786" font-family="Arial,sans-serif" font-size="30" fill="#f5f5f2" font-weight="700">Check channel, visibility, processing</text>
+<text x="84" y="923" font-family="Arial,sans-serif" font-size="33" fill="#f5f5f2" font-weight="700">If readback is unconfirmed, hold.</text>
+<text x="84" y="965" font-family="Arial,sans-serif" font-size="33" fill="#f5f5f2" font-weight="700">Do not blindly upload again.</text>
+<text x="84" y="1040" font-family="Arial,sans-serif" font-size="26" fill="#b7bdc5" font-weight="400">Implemented source behavior.</text>
+<text x="84" y="1074" font-family="Arial,sans-serif" font-size="26" fill="#b7bdc5" font-weight="400">No live provider upload demonstrated.</text>
+<rect x="84" y="1102" width="912" height="2" rx="0" fill="#283236"/>
+<text x="84" y="1149" font-family="Arial,sans-serif" font-size="23" fill="#b7bdc5" font-weight="400">Evercraft Clip | pinned source</text>
+</svg>
