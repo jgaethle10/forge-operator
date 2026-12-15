@@ -17,6 +17,13 @@ type ReferralInput = {
   now?: Date;
 };
 
+type ContentLineage = {
+  campaign: string;
+  creative_key: string;
+  source: string;
+  surface: string;
+};
+
 type ReferralPayload = {
   schema: 'evercraft.chum.referral.v1';
   referral_id: string;
@@ -29,6 +36,7 @@ type ReferralPayload = {
   intent_hmac_sha256: string | null;
   issued_at: string;
   expires_at: string;
+  content_lineage?: ContentLineage;
 };
 
 type PaymentEvidence = {
@@ -81,7 +89,7 @@ function requirePaymentEvidence(payment: PaymentEvidence | undefined) {
   return payment;
 }
 
-export function issueReferralToken(input: ReferralInput, secret: string) {
+function issueReferral(input: ReferralInput, secret: string, lineage?: ContentLineage) {
   requireSecret(secret);
   requireHttps(input.targetUrl);
 
@@ -104,6 +112,7 @@ export function issueReferralToken(input: ReferralInput, secret: string) {
     intent_hmac_sha256: input.intent ? fingerprintIntent(input.intent, secret) : null,
     issued_at: now.toISOString(),
     expires_at: expires.toISOString(),
+    ...(lineage ? { content_lineage: lineage } : {}),
   };
 
   if (!payload.product_key || !payload.public_id) {
@@ -115,6 +124,32 @@ export function issueReferralToken(input: ReferralInput, secret: string) {
     token: `${body}.${sign(body, secret)}`,
     payload,
   };
+}
+
+// Public issuance never binds campaign lineage, even if untyped callers supply
+// extra fields. The internal issuer is intentionally not exposed by HTTP routes.
+export function issueReferralToken(input: ReferralInput, secret: string) {
+  return issueReferral(input, secret);
+}
+
+function requireContentLabel(value: string) {
+  if (typeof value !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,99}$/.test(value) || value === 'unknown') {
+    throw new Error('Invalid CHUM content lineage label.');
+  }
+  return value;
+}
+
+// Call only from an already authorized first-party campaign dispatcher after
+// verifying the actual campaign/creative/target association. Signing a label
+// preserves custody; it does not establish provider pickup or buyer causality.
+export function issueOwnedContentReferralToken(input: ReferralInput, lineage: ContentLineage, secret: string) {
+  const normalized = {
+    campaign: requireContentLabel(lineage?.campaign),
+    creative_key: requireContentLabel(lineage?.creative_key),
+    source: requireContentLabel(lineage?.source),
+    surface: requireContentLabel(lineage?.surface),
+  };
+  return issueReferral({...input, providerClaim: normalized.source, surface: normalized.surface}, secret, normalized);
 }
 
 export function verifyReferralToken(token: string, secret: string, now = new Date()) {
@@ -137,6 +172,11 @@ export function verifyReferralToken(token: string, secret: string, now = new Dat
     throw new Error('CHUM referral token expired.');
   }
   requireHttps(payload.target_url);
+  if (payload.content_lineage) {
+    const l = payload.content_lineage;
+    for (const v of [l.campaign,l.creative_key,l.source,l.surface]) requireContentLabel(v);
+    if(l.source !== payload.provider_claim || l.surface !== payload.surface) throw new Error('CHUM content lineage mismatch.');
+  }
 
   return payload;
 }
@@ -175,6 +215,11 @@ export function createAttributionEvent(args: {
     provider_claim: payload.provider_claim,
     provider_evidence_state: payload.provider_evidence_state,
     surface: payload.surface,
+    ...(payload.content_lineage ? {
+      campaign: payload.content_lineage.campaign,
+      creative_key: payload.content_lineage.creative_key,
+      content_lineage_state: 'owned_issuer_signed' as const,
+    } : {}),
     stage: args.stage,
     occurred_at: now.toISOString(),
     target_host: new URL(payload.target_url).host,

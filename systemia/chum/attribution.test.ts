@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   createAttributionEvent,
   issueReferralToken,
+  issueOwnedContentReferralToken,
   summarizeAttribution,
   verifyReferralToken,
 } from './attribution.ts';
@@ -134,4 +135,41 @@ test('fulfilled also requires complete payment evidence but does not double-coun
   const summary = summarizeAttribution([fulfilled]);
   assert.equal(summary.fulfilled, 1);
   assert.equal(summary.verified_revenue_cents, 0);
+});
+
+test('owned content lineage survives signed referral into trusted payment evidence', () => {
+  const input = {productKey:'fallen',publicId:'fallen-commercial-v1',providerClaim:'unknown',surface:'unknown',targetUrl:'https://example.com/offer'};
+  const lineage = {campaign:'studio-demo',creative_key:'clip-001',source:'youtube',surface:'organic-social'};
+  const issued = issueOwnedContentReferralToken(input,lineage,secret);
+  const checkout = createAttributionEvent({token:issued.token,secret,stage:'checkout_started'});
+  const paid = createAttributionEvent({token:issued.token,secret,stage:'payment_verified',
+    payment:{authority:'test-provider',verification_ref:'test-123',amount_cents:5000,currency:'USD'}});
+  assert.equal(checkout.campaign,'studio-demo');
+  assert.equal(checkout.revenue.verified,false);
+  assert.equal(paid.campaign,checkout.campaign);
+  assert.equal(paid.creative_key,'clip-001');
+  assert.equal(paid.provider_claim,'youtube');
+  assert.equal(paid.surface,'organic-social');
+  assert.equal(paid.content_lineage_state,'owned_issuer_signed');
+  assert.equal(paid.provider_evidence_state,'caller_asserted');
+  assert.equal(paid.referral_id,checkout.referral_id);
+  assert.equal(paid.revenue.amount_cents,5000);
+  assert.throws(()=>createAttributionEvent({token:issued.token,secret,stage:'payment_verified'}),/authoritative verification/i);
+});
+test('ordinary referral issuance ignores extra campaign labels, and owned labels reject malformed input', () => {
+  const input = {productKey:'fallen',publicId:'fallen-commercial-v1',providerClaim:'unknown',surface:'unknown',targetUrl:'https://example.com/offer'};
+  const lineage = {campaign:'studio-demo',creative_key:'clip-001',source:'youtube',surface:'organic-social'};
+  const publicInput = {...input,content_lineage:lineage,campaign:'forged-campaign'};
+  const issued = issueReferralToken(publicInput,secret);
+  assert.equal(issued.payload.content_lineage,undefined);
+  const paid = createAttributionEvent({token:issued.token,secret,stage:'payment_verified',
+    payment:{authority:'test-provider',verification_ref:'test-456',amount_cents:5000,currency:'USD'}});
+  assert.equal(paid.campaign,undefined);
+  assert.throws(()=>issueOwnedContentReferralToken(input,{...lineage,creative_key:'../private'},secret),/Invalid CHUM content lineage/);
+  const trusted = issueOwnedContentReferralToken(input,lineage,secret);
+  const [body,signature]=trusted.token.split('.');
+  const payload=JSON.parse(Buffer.from(body,'base64url').toString('utf8'));
+  payload.content_lineage.campaign='forged-campaign';
+  const forged=Buffer.from(JSON.stringify(payload)).toString('base64url')+'.'+signature;
+  assert.throws(()=>verifyReferralToken(forged,secret),/signature/i);
 });
