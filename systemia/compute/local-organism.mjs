@@ -115,6 +115,10 @@ export async function startLocalOrganism({
   fabricEdgeCredentialsEnabled = false,
   fabricCommercialIntakeMode = 'legacy',
   fabricFaieWriterMode = 'legacy',
+  fabricVisualWriterMode = 'legacy',
+  fabricVisualStateDir = '',
+  fabricVisualOrigin = '',
+  fabricVisualExpectedFingerprint = '',
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
   placementLabels = ['opportunistic', 'private', 'outbound-only', 'personal-compute', 'persistent-storage'],
@@ -126,6 +130,7 @@ export async function startLocalOrganism({
 
   if (!['legacy','standby','exclusive'].includes(fabricCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
   if (!['legacy','standby','exclusive'].includes(fabricFaieWriterMode)) throw Error('faie_writer_mode_invalid');
+  if (!['legacy','standby','recovered_readonly'].includes(fabricVisualWriterMode)) throw Error('visual_writer_mode_invalid');
   const fabricPort = resolveFabricLoopbackPort(fabricLoopbackPort);
   const organismRoot = path.resolve(root);
   const residentFabricCredentialProvider = createResidentFabricCredentialProvider({
@@ -230,6 +235,10 @@ export async function startLocalOrganism({
     residentSourceReleaseRef: releaseRef,
     residentCommercialIntakeMode: fabricCommercialIntakeMode,
     residentFaieWriterMode: fabricFaieWriterMode,
+    residentVisualWriterMode: fabricVisualWriterMode,
+    residentVisualStateDir: fabricVisualStateDir,
+    residentVisualOrigin: fabricVisualOrigin,
+    residentVisualExpectedFingerprint: fabricVisualExpectedFingerprint,
     browserRuntimeFactory:
       nativeBrowser.ready === true &&
       typeof nativeBrowser.browserRuntimeFactory === 'function'
@@ -641,6 +650,10 @@ if (isCli) {
     fabricEdgeCredentialsEnabled: process.env.EVERCRAFT_FABRIC_MANAGED_EDGE_CREDENTIALS === 'true',
     fabricCommercialIntakeMode: process.env.EVERCRAFT_FABRIC_MANAGED_COMMERCIAL_INTAKE_MODE ?? 'legacy',
     fabricFaieWriterMode: process.env.EVERCRAFT_FABRIC_MANAGED_FAIE_WRITER_MODE ?? 'legacy',
+    fabricVisualWriterMode: process.env.EVERCRAFT_FABRIC_MANAGED_VISUAL_WRITER_MODE ?? 'legacy',
+    fabricVisualStateDir: process.env.EVERCRAFT_FABRIC_MANAGED_VISUAL_STATE_DIR ?? '',
+    fabricVisualOrigin: process.env.EVERCRAFT_FABRIC_MANAGED_VISUAL_ORIGIN ?? '',
+    fabricVisualExpectedFingerprint: process.env.EVERCRAFT_FABRIC_MANAGED_VISUAL_EXPECTED_FINGERPRINT ?? '',
     nativeBrowserBootstrap: String(
       process.env.EVERCRAFT_NATIVE_BROWSER_BOOTSTRAP ?? 'true'
     ).toLowerCase() !== 'false',
