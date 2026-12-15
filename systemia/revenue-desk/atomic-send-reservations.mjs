@@ -47,6 +47,9 @@ function readRecords(dir){
     r.units!==1||r.state!=='reserved_not_sent'||
     r.provider_confirmed!==false||r.send_performed!==false||
     typeof r.message_fingerprint!=='string'||!/^sha256:[0-9a-f]{64}$/i.test(r.message_fingerprint)||
+    (r.mime_fingerprint!==undefined&&!/^sha256:[0-9a-f]{64}$/.test(r.mime_fingerprint))||
+    (r.visual_fingerprint!==undefined&&!/^sha256:[0-9a-f]{64}$/.test(r.visual_fingerprint))||
+    ((r.mime_fingerprint===undefined)!==(r.visual_fingerprint===undefined))||
     typeof r.passport_permit_id!=='string'||!r.passport_permit_id.startsWith('permit_outreach_')||
     typeof r.ledger_subject_ref!=='string'||!/^contact:[A-Za-z0-9_.:-]{1,120}$/.test(r.ledger_subject_ref)||
     typeof r.actor_ref!=='string'||!r.actor_ref.includes(':')||r.actor_ref.includes('@'))
@@ -185,13 +188,16 @@ export function reserveColdOutreach({
    organization_ref:verifiedProspect.organization_ref,
    ledger_subject_ref:subjectRef,actor_ref:actorRef,
    message_fingerprint:sha(exactMessage),
+   mime_fingerprint:verifiedProspect.recognition_review.mime_sha256,
+   visual_fingerprint:verifiedProspect.recognition_review.visual_sha256,
    passport_permit_id:prepared.permit.permit_id,
    reserved_at:now,units:1,state:'reserved_not_sent',
    provider_confirmed:false,send_performed:false
   };
   appendRecord(dir,row);
   return {state:'reserved_not_sent',reservation_id:id,permit_id:row.passport_permit_id,
-   message_fingerprint:row.message_fingerprint,send_performed:false,
+   message_fingerprint:row.message_fingerprint,mime_fingerprint:row.mime_fingerprint,
+   visual_fingerprint:row.visual_fingerprint,send_performed:false,
    authority:'requires_second_stage_provider_and_passport_recheck'};
  }finally{fs.rmdirSync(lock);}
 }
