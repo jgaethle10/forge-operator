@@ -225,3 +225,9 @@ A correction candidate is written when a released signal:
 - rolls off its freshness window
 
 Corrections are append-only. The original release remains preserved, which makes the public record auditable instead of silently rewriting history.
+
+## Gravity editorial discovery (opt-in)
+
+Set RADAR_EDITORIAL_DISCOVERY_ENABLED=true on the admitted existing Radar resident only. The same cycle attempts NASA news releases and NASA APOD RSS; this is a narrow first source lane, not worldwide coverage. Fixed HTTPS endpoints, no redirects, bounded bodies, source publication dates, 72-hour intake window. The RSS subset parser is intentionally conservative. A headline is a reported discovery lead, not event verification, an editorial article, or permission to reuse media. No candidate is inserted into worldstate, the public Radar edition or owned archive release.
+
+The existing state directory receives editorial-discovery.json with current-cycle leads and recent previously seen leads; URL identity suppresses repeat discovery counts across restarts. Outage retains prior leads as not rechecked; all-source failure returns null new-lead count. Existing cycle receipts carry counts and source states, not headlines. This is a private discovery snapshot, not an authenticated Harbor delivery queue. Enable only after existing owner runtime commissioning, source reachability and test verification. Article verification, rights, original media, Page mapping, provider readback and signed handoff remain separate. No new scheduler or spend.
