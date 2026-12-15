@@ -104,25 +104,54 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 gate "locked baseline" baseline
 gate "locked updater check" no_shared_updater
+for UNIT in "$SERVICE" "$WATCH"; do
+  case "$UNIT" in
+    "$SERVICE") SCRIPT=local-organism.mjs ;;
+    "$WATCH") SCRIPT=local-organism-health-watch.mjs ;;
+  esac
+  [[ "$(prop "$UNIT" ExecStart)" == *"$BASE/$OLD/systemia/compute/$SCRIPT"* ]] ||
+    { echo "HOLD | existing $UNIT executable is not bound to previous release"; exit 2; }
+done
 CHECKPOINT="$(mktemp -d "$HOME/.local/state/evercraft/commissioning/collider-promotion.XXXXXXXX")"
 cp -p "$MAIN" "$CHECKPOINT/main.original"
 cp -p "$HEALTH" "$CHECKPOINT/health.original"
 sha256sum "$COMMERCIAL" > "$CHECKPOINT/commercial.sha256"
 python3 -I - "$CHECKPOINT" "$OLD" "$PIN" "$BASE" "$PID" <<'PY'
-import os,sys
+import os,re,sys
 from pathlib import Path
 root=Path(sys.argv[1]); old,new,base,pid=sys.argv[2:]
+def require(ok,label):
+    if not ok:
+        raise SystemExit("HOLD | "+label)
 env=dict(x.split(b'=',1) for x in Path('/proc/'+pid+'/environ').read_bytes().split(b'\0') if b'=' in x)
-assert env.get(b'SYSTEMIA_KAIDANCE_COMPANY_HEARTBEAT_ENABLED')==b'true'
-assert env.get(b'SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED')!=b'true'
-assert not env.get(b'SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT')
+require(env.get(b'SYSTEMIA_KAIDANCE_COMPANY_HEARTBEAT_ENABLED')==b'true','existing company heartbeat not enabled')
+require(env.get(b'SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED')!=b'true','R&D continuity already enabled')
+require(not env.get(b'SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT'),'private authority root already configured')
+require(env.get(b'EVERCRAFT_RELEASE_REF') in (None,old.encode()),'active release environment differs from baseline')
+# systemd may express the same owner home as %h instead of a literal path.
+relative=Path(base).relative_to(Path.home()).as_posix()
+prefixes=(base+'/', '%h/'+relative+'/')
 for name in ('main','health'):
     original=(root/(name+'.original')).read_text()
-    assert f'{base}/{old}' in original and f'EVERCRAFT_RELEASE_REF={old}' in original
-    assert new not in original
-    updated=original.replace(old,new)
-    assert updated.replace(new,old)==original
+    require(new not in original,name+': candidate pin already present')
+    require(any(prefix+old in original for prefix in prefixes),
+            name+': no recognized previous release path in existing drop-in')
+    updated=original
+    for prefix in prefixes:
+        updated=updated.replace(prefix+old,prefix+new)
+    # Some existing drop-ins rely on git HEAD rather than an explicit release env.
+    # Preserve everything else and add only the required release identity.
+    assignments=re.findall(r'EVERCRAFT_RELEASE_REF=([^\s"\x27]+)',original)
+    require(all(a==old for a in assignments),name+': unexpected existing release environment assignment')
+    if assignments:
+        updated=updated.replace('EVERCRAFT_RELEASE_REF='+old,'EVERCRAFT_RELEASE_REF='+new)
+        mode='existing release identity updated'
+    else:
+        updated=updated.rstrip('\n')+'\n\n[Service]\nEnvironment=EVERCRAFT_RELEASE_REF='+new+'\n'
+        mode='explicit release identity added'
+    require(old not in updated,name+': unreconciled previous pin in drop-in')
     p=root/(name+'.candidate'); p.write_text(updated); os.chmod(p,0o600)
+    print('PASS | '+name+': '+mode)
 print('RELEASE_BINDING_PREPARATION=PASS')
 PY
 BYTES="$(du -sb "$STATE" | cut -f1)"
@@ -150,6 +179,14 @@ sha256sum -c --status "$CHECKPOINT/commercial.sha256"
 systemctl --user daemon-reload
 gate "main binding" test "$(prop "$SERVICE" WorkingDirectory)" = "$TARGET"
 gate "watch binding" test "$(prop "$WATCH" WorkingDirectory)" = "$TARGET"
+for UNIT in "$SERVICE" "$WATCH"; do
+  case "$UNIT" in
+    "$SERVICE") SCRIPT=local-organism.mjs ;;
+    "$WATCH") SCRIPT=local-organism-health-watch.mjs ;;
+  esac
+  [[ "$(prop "$UNIT" ExecStart)" == *"$TARGET/systemia/compute/$SCRIPT"* ]] ||
+    { echo "HOLD | candidate $UNIT executable not aligned"; exit 2; }
+done
 STARTED="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
 systemctl --user start "$SERVICE"
 ADMITTED=0
