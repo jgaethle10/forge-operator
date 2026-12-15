@@ -26,7 +26,7 @@ export function openVisualWriteSession({stateDir,origin,storeId,prior,publicKeyP
    requiresReconciliation:phase==='reconciliation_required'});
   const check=(fingerprint=anchor.fingerprint)=>verifyVisualWriteCheckpoint({...binding,expectedFingerprint:fingerprint}).status==='checkpoint_matched';
   const session=Object.freeze({
-   status:'admitted',canWrite:true,publicationAuthority:false,
+   status:'admitted',get canWrite(){return phase==='ready'&&!busy;},publicationAuthority:false,
    state:current,
    materialize({kind,input}={}){
     if(busy||phase!=='ready')return reply('operation_not_admitted',{phase});
