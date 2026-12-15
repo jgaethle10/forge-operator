@@ -45,3 +45,38 @@ export function reviewHistoricalContinuity({packet,observation,tick}={}){
   page,pages,batch:items.slice(page*8,page*8+8),
   authoritative_roster:false,coverage_verified:false,execution_authorized:false,dispatches:0};
 }
+
+// Summarize only consecutive private review windows under identical input
+// lineage. A gap, hold, or changed roster/binding resets the review window.
+// This is review accounting, not an execution receipt or proof of completion.
+export function summarizeHistoricalReviewWindow({review,tick,sourceSha256,rosterSha256,bindingSha256,previous}={}){
+ const hash=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+ const n=review?.historical_or_program_keys,pages=review?.pages;
+ if(review?.schema!=='evercraft.systemia.historical-continuity-tick-review.v1'||
+    !Number.isSafeInteger(n)||n<1||n>4000||pages!==Math.ceil(n/8)||
+    !Number.isSafeInteger(tick)||tick<0||review.page!==tick%pages||
+    !Array.isArray(review.batch)||review.batch.length!==Math.min(8,n-review.page*8)||
+    !review.batch.every(r=>r&&id(r.mission_key))||!uniq(review.batch.map(r=>r.mission_key))||
+    ![sourceSha256,rosterSha256,bindingSha256].every(hash))
+  throw Error('invalid historical review window');
+ const p=previous?.historical_recovery_review;
+ const w=p?.review_window;
+ const same=previous?.company_tick===tick-1&&p?.status==='private_review_prepared'&&
+  p.source_sha256===sourceSha256&&previous.expected_source_sha256===rosterSha256&&
+  previous.binding_source_sha256===bindingSha256&&p.historical_or_program_keys===n&&p.pages===pages&&
+  p.page===(tick-1)%pages&&w?.schema==='evercraft.systemia.historical-review-window.v1'&&
+  w.last_tick===tick-1&&Number.isSafeInteger(w.consecutive_ticks)&&w.consecutive_ticks>=1&&
+  w.consecutive_ticks<=pages&&w.consecutive_ticks<=tick;
+ const count=same?Math.min(pages,w.consecutive_ticks+1):1;
+ let reviewed=0;
+ for(let i=0;i<count;i++){
+  const page=(tick-i)%pages;
+  reviewed+=Math.min(8,n-page*8);
+ }
+ return {schema:'evercraft.systemia.historical-review-window.v1',last_tick:tick,
+  lineage_continued:!!same,consecutive_ticks:count,required_pages:pages,
+  historical_keys_in_review_window:reviewed,historical_keys_remaining_in_window:n-reviewed,
+  historical_review_window_complete:reviewed===n,
+  independent_review_verified:false,current_estate_coverage_verified:false,
+  engineering_progress_implied:false,execution_authorized:false};
+}
