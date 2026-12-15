@@ -140,3 +140,23 @@ test('provider failures return a failed receipt without inventing a publication'
   assert.equal('remoteId' in receipt,false);
   assert.equal(receipt.boundaries.publicationStateAssertedFromProviderResponse,false);
 });
+
+test('uncertain media upload remains a non-retryable reconciliation receipt',async(t)=>{
+  const f=stagedFixture();
+  t.after(()=>fs.rmSync(f.root,{recursive:true,force:true}));
+  let calls=0;
+  const receipt=await publishClipMedia({
+    request:request(f.receiptPath),
+    adapters:[{destination:'youtube',verified:true,async publish(){
+      calls++;
+      return {state:'reconciliation_required',remoteId:null,reason:'youtube_upload_outcome_unconfirmed',sourceRefs:['provider:youtube-data-api-v3']};
+    }}],
+    policy:{allowPublishing:true,allowedDestinations:['youtube']},
+  });
+  assert.equal(calls,1);
+  assert.equal(receipt.status,'reconciliation_required');
+  assert.equal(receipt.url,null);
+  assert.equal(receipt.automaticRetryAllowed,false);
+  assert.equal(receipt.providerMayHavePublished,true);
+  assert.equal(receipt.boundaries.publicationStateAssertedFromProviderResponse,false);
+});
