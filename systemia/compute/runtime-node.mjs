@@ -559,6 +559,9 @@ export async function startEvercraftComputeNode({
   residentVisualStateDir = '',
   residentVisualOrigin = '',
   residentVisualExpectedFingerprint = '',
+  residentVisualWriteTrust = null,
+  residentVisualWritePort = 0,
+  residentVisualWriterLockOptions = undefined,
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   maxStagedBlobBytes = Number(process.env.EVERCRAFT_MAX_STAGED_BLOB_BYTES || 2147483648),
@@ -571,7 +574,11 @@ export async function startEvercraftComputeNode({
   }
   if (!['legacy','standby','exclusive'].includes(residentCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
   if (!['legacy','standby','exclusive'].includes(residentFaieWriterMode)) throw Error('faie_writer_mode_invalid');
-  if (!['legacy','standby','recovered_readonly'].includes(residentVisualWriterMode)) throw Error('visual_writer_mode_invalid');
+  if (!['legacy','standby','recovered_readonly','trusted_write'].includes(residentVisualWriterMode)) throw Error('visual_writer_mode_invalid');
+  if(residentVisualWriterMode==='trusted_write'&&(!Number.isInteger(residentVisualWritePort)||residentVisualWritePort<1||residentVisualWritePort>65535))throw Error('visual_write_port_required');
+  // Only owner-local in-process configuration. Snapshot before HTTP admission.
+  const visualWriteTrust=residentVisualWriterMode==='trusted_write'?structuredClone(residentVisualWriteTrust):null;
+  const visualWriteLockOptions=residentVisualWriterMode==='trusted_write'?structuredClone(residentVisualWriterLockOptions):undefined;
   const loopbackHost = host === '127.0.0.1' || host === '::1' || host === 'localhost';
   const allocatorTokenHash = allocatorToken ? sha(String(allocatorToken)) : null;
   if (!loopbackHost && !allocatorTokenHash) {
@@ -736,6 +743,7 @@ export async function startEvercraftComputeNode({
   const leases = new Map();
   const services = new Map();
   const pendingBrowserStarts = new Set();
+  const pendingFabricStarts = new Set();
   const releasingBrowserLeases = new Set();
   let closing = false;
   let closePromise;
@@ -2495,6 +2503,9 @@ export async function startEvercraftComputeNode({
           if (!deviceIdentity) {
             return send(res, 422, { error: 'fabric_local_device_identity_required' });
           }
+          const stillAdmitted=()=>!closing&&!releasingBrowserLeases.has(body.lease_id)&&leases.get(body.lease_id)===lease&&lease.expires_at>=Date.now();
+          if(!stillAdmitted())return send(res,410,{error:'fabric_start_admission_ended'});
+          const startup=(async()=>{
           const residentCredentials = typeof residentFabricCredentialProvider === 'function'
             ? residentFabricCredentialProvider(body.input)
             : null;
@@ -2511,7 +2522,9 @@ export async function startEvercraftComputeNode({
             // Only trusted local startup policy, never body.input.
             commercialIntakeMode: residentCommercialIntakeMode,
             faieWriterMode: residentFaieWriterMode,
-            visualWriterMode: residentVisualWriterMode,
+            visualWriterMode: residentVisualWriterMode==='trusted_write'&&Number(body.input?.port||0)!==residentVisualWritePort?'standby':residentVisualWriterMode,
+            visualWriteTrust,
+            visualWriterLockOptions:visualWriteLockOptions,
             visualStateDir: residentVisualStateDir,
             visualOrigin: residentVisualOrigin,
             visualExpectedFingerprint: residentVisualExpectedFingerprint,
@@ -2524,6 +2537,7 @@ export async function startEvercraftComputeNode({
               bootIdHash: hostBootIdHash,
             }),
           });
+          if(!stillAdmitted()){await runtime.close();return send(res,410,{error:'fabric_start_admission_ended'});}
           const serviceId = `svc_${randomBytes(8).toString('hex')}`;
           services.set(serviceId, {
             lease_id: body.lease_id,
@@ -2559,6 +2573,9 @@ export async function startEvercraftComputeNode({
             result,
             receipt,
           });
+          })();
+          pendingFabricStarts.add(startup);
+          try{return await startup;}finally{pendingFabricStarts.delete(startup);}
         }
 
         if (workloadClass === 'systemia.specialist-handoff-mcp.v1') {
@@ -4273,6 +4290,14 @@ export async function startEvercraftComputeNode({
     endpoint,
     allowed_root: allowedRoot,
     placement_labels: nodePlacementLabels,
+    // Not an HTTP operation and never serialized into receipts.
+    getVisualWriteCapability(serviceId){
+      const entry=services.get(serviceId);
+      const admitted=()=>{const active=entry&&leases.get(entry.lease_id);return !closing&&entry&&services.get(serviceId)===entry&&!entry.stopPromise&&!releasingBrowserLeases.has(entry.lease_id)&&active&&active.expires_at>=Date.now()&&entry.workload_class==='systemia.fabric-local-mcp.v1'&&entry.runtime.visualWrite;};
+      if(!admitted())return null;
+      const invoke=(method,arg)=>admitted()?entry.runtime.visualWrite[method](arg):{status:'managed_write_not_admitted',publicationAuthority:false};
+      return Object.freeze({state:()=>invoke('state'),materialize:input=>invoke('materialize',input),commit:approval=>invoke('commit',approval)});
+    },
     close: () => {
       if (closePromise) return closePromise;
       closing = true;
@@ -4280,7 +4305,7 @@ export async function startEvercraftComputeNode({
       closePromise = (async () => {
         // No new browser startups admitted after closing=true. A factory
         // already in flight must settle and relinquish its listener first.
-        await Promise.allSettled([...pendingBrowserStarts]);
+        await Promise.allSettled([...pendingBrowserStarts,...pendingFabricStarts]);
         for (const serviceId of [...services.keys()]) {
           await stopService(serviceId, 'compute_node_shutdown');
         }
