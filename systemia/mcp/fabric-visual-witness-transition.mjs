@@ -165,3 +165,44 @@ export function verifyVisualWriteCheckpoint({stateDir,origin,storeId,prior,publi
  }catch{return reply('checkpoint_read_failed');}
  finally{lease.release();}
 }
+
+// Explicitly confirm an already-renamed signed checkpoint after uncertainty.
+// Never replaces, creates or rolls back a checkpoint. The caller must retain
+// the original trusted prior and signed approval outside the mutable store.
+export function confirmRenamedVisualCheckpoint(options={}){
+ const {checkpointPath,stateDir,origin,storeId,prior,publicKeyPem,approval,lockOptions={},sessionLease,ownerUid=process.getuid(),checkpointOwnerUid=process.getuid()}=options;
+ const validated=validateApproval({origin,storeId,prior,publicKeyPem,approval});
+ if(!validated.body)return validated;
+ const lease=acquireVisualOperationLease({stateDir,origin,lockOptions,sessionLease});
+ if(!lease.acquired)return reply('standby',{authority:lease.state});
+ try{
+  const live=verifyLive({stateDir,origin,storeId,ownerUid},validated.body);
+  if(live.status!=='authorized_candidate_verified')return live;
+  const old=checkpointRead(checkpointPath,stateDir,checkpointOwnerUid);
+  if(!checkpointEqual(old.value,live.nextCheckpoint))return reply('renamed_checkpoint_mismatch');
+  const sameFile=st=>st.dev===old.stat.dev&&st.ino===old.stat.ino&&st.size===old.stat.size&&st.uid===old.stat.uid&&st.nlink===1&&st.isFile()&&(st.mode&0o7777)===0o600&&st.mtimeMs===old.stat.mtimeMs&&st.ctimeMs===old.stat.ctimeMs;
+  const parent=path.dirname(checkpointPath);
+  const dir=fs.lstatSync(parent);
+  const dirFd=fs.openSync(parent,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY|fs.constants.O_NOFOLLOW);
+  try{
+   const pinned=fs.fstatSync(dirFd);
+   if(pinned.dev!==dir.dev||pinned.ino!==dir.ino||pinned.uid!==checkpointOwnerUid||(pinned.mode&0o7777)!==0o700)return reply('checkpoint_confirmation_uncertain',{requiresReconciliation:true});
+   const fd=fs.openSync(checkpointPath,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
+   try{
+    if(!sameFile(fs.fstatSync(fd)))return reply('checkpoint_confirmation_uncertain',{requiresReconciliation:true});
+    fs.fsyncSync(fd);
+    if(!sameFile(fs.fstatSync(fd)))return reply('checkpoint_confirmation_uncertain',{requiresReconciliation:true});
+   }finally{fs.closeSync(fd);}
+   fs.fsyncSync(dirFd);
+   const currentDir=fs.lstatSync(parent);
+   if(currentDir.dev!==pinned.dev||currentDir.ino!==pinned.ino||currentDir.uid!==checkpointOwnerUid||(currentDir.mode&0o7777)!==0o700)return reply('checkpoint_confirmation_uncertain',{requiresReconciliation:true});
+   const confirmed=checkpointRead(checkpointPath,stateDir,checkpointOwnerUid);
+   if(!sameFile(confirmed.stat)||!checkpointEqual(confirmed.value,live.nextCheckpoint))return reply('checkpoint_confirmation_uncertain',{requiresReconciliation:true});
+   const recheck=verifyLive({stateDir,origin,storeId,ownerUid},validated.body);
+   if(recheck.status!=='authorized_candidate_verified')return reply('checkpoint_confirmation_uncertain',{requiresReconciliation:true});
+   return reply('renamed_checkpoint_confirmed',{checkpointPersisted:true,nextCheckpoint:live.nextCheckpoint,
+    signatureVerified:true,liveCustodyMatched:true,checkpointRewritten:false,requiresLockedCheckpointCommit:false});
+  }finally{fs.closeSync(dirFd);}
+ }catch{return reply('checkpoint_confirmation_uncertain',{requiresReconciliation:true});}
+ finally{lease.release();}
+}
