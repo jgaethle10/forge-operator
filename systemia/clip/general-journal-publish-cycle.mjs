@@ -48,7 +48,7 @@ export async function runGeneralJournalPublishCycle({
  catch{return {...result,state:'held_source_or_state_root'};}
  result.discovered=rows.length;
  for(const row of rows){
-  if(!slugValid(row?.slug)||!clean(row.story_id)||row.story_id.includes('cfb-power-rankings')||
+  if(!slugValid(row?.slug)||typeof row.story_id!=='string'||!clean(row.story_id)||row.story_id.includes('cfb-power-rankings')||
      /^college-football-power-rankings-/.test(row.slug)){result.source_holds++;continue;}
   try{
    if(claimed(root,row.slug)){result.prior_claims++;continue;}
