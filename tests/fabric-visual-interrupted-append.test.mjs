@@ -9,7 +9,7 @@ import {inspectVisualCustody} from '../systemia/mcp/fabric-visual-custody-invent
 import {visualCustodyFingerprint,openVisualRecovery} from '../systemia/mcp/fabric-visual-recovery.mjs';
 import {visualWitnessSigningBytes} from '../systemia/mcp/fabric-visual-witness-transition.mjs';
 import {acquireVisualSessionLease} from '../systemia/mcp/fabric-visual-session-lease.mjs';
-import {reconcileInterruptedVisualAppend} from '../systemia/mcp/fabric-visual-interrupted-append.mjs';
+import {reconcileInterruptedVisualAppend,confirmInterruptedVisualAppendCheckpoint} from '../systemia/mcp/fabric-visual-interrupted-append.mjs';
 const origin='https://fixture.invalid/visuals',storeId='fixture-interrupted';
 function bundle(root,slug){
  const dir=path.join(root,slug);fs.mkdirSync(dir,{mode:0o700});
@@ -107,4 +107,54 @@ test('no append and incomplete candidate both fail closed without deleting bytes
  fs.rmSync(path.join(f.stateDir,'candidate'),{recursive:true});
  assert.equal(f.reconcile({approval}).status,'no_interrupted_append');
  assert.deepEqual(f.read(),f.prior);
+}));
+
+test('explicit confirmation recovers uncertain directory fsync without rewriting checkpoint',()=>fixture(f=>{
+ const approval=f.sign();
+ const original=fs.fsyncSync;
+ fs.fsyncSync=fd=>{if(fs.fstatSync(fd).isDirectory())throw Error('fixture directory fsync failure');return original(fd);};
+ let uncertain;
+ try{uncertain=f.reconcile({approval});}finally{fs.fsyncSync=original;}
+ assert.equal(uncertain.status,'checkpoint_commit_uncertain');
+ assert.equal(uncertain.requiresReconciliation,true);
+ assert.equal(f.read().fingerprint,approval.body.nextFingerprint);
+ const st=fs.statSync(f.binding.checkpointPath),before=f.inspect().files;
+ const confirmed=confirmInterruptedVisualAppendCheckpoint({...f.binding,approval});
+ assert.equal(confirmed.status,'interrupted_append_checkpoint_confirmed',JSON.stringify(confirmed));
+ assert.equal(confirmed.checkpointPersisted,true);assert.equal(confirmed.checkpointRewritten,false);
+ assert.equal(confirmed.requiresIndependentSuccessorRetention,true);
+ const after=fs.statSync(f.binding.checkpointPath);
+ assert.equal(after.ino,st.ino);assert.equal(after.mtimeMs,st.mtimeMs);
+ assert.deepEqual(f.inspect().files,before);assert.equal(f.external(),0);
+}));
+test('confirmation cannot advance an old checkpoint or auto-adopt a new candidate',()=>fixture(f=>{
+ const approval=f.sign();
+ assert.equal(confirmInterruptedVisualAppendCheckpoint({...f.binding,approval}).status,'renamed_checkpoint_mismatch');
+ assert.deepEqual(f.read(),f.prior);assert.equal(f.external(),0);
+}));
+test('confirmation refuses forged signatures and unrelated on-disk successors',()=>fixture(f=>{
+ const approval=f.sign();
+ assert.equal(f.reconcile({approval}).status,'interrupted_append_reconciled');
+ const forged=structuredClone(approval);forged.signature=(forged.signature[0]==='A'?'B':'A')+forged.signature.slice(1);
+ assert.equal(confirmInterruptedVisualAppendCheckpoint({...f.binding,approval:forged}).status,'signature_invalid');
+ const wrong={...f.read(),sequence:10};fs.writeFileSync(f.binding.checkpointPath,JSON.stringify(wrong));
+ assert.equal(confirmInterruptedVisualAppendCheckpoint({...f.binding,approval}).status,'renamed_checkpoint_mismatch');
+ assert.deepEqual(f.read(),wrong);
+}));
+test('confirmation still requires retained prior inventory and unmodified historical bytes',()=>fixture(f=>{
+ const approval=f.sign();
+ assert.equal(f.reconcile({approval}).status,'interrupted_append_reconciled');
+ assert.equal(confirmInterruptedVisualAppendCheckpoint({...f.binding,approval,priorFiles:undefined}).status,'trusted_prior_inventory_required');
+ fs.appendFileSync(path.join(f.stateDir,'old','fixture.asset'),'changed');
+ assert.equal(confirmInterruptedVisualAppendCheckpoint({...f.binding,approval}).status,'prior_bytes_not_preserved');
+ assert.equal(f.read().fingerprint,approval.body.nextFingerprint);
+}));
+test('repeated fsync failure remains uncertain and releases temporary reconciliation authority',()=>fixture(f=>{
+ const approval=f.sign();assert.equal(f.reconcile({approval}).status,'interrupted_append_reconciled');
+ const original=fs.fsyncSync;fs.fsyncSync=()=>{throw Error('fixture fsync failure');};
+ try{
+  const result=confirmInterruptedVisualAppendCheckpoint({...f.binding,approval});
+  assert.equal(result.status,'checkpoint_confirmation_uncertain');assert.equal(result.requiresReconciliation,true);
+ }finally{fs.fsyncSync=original;}
+ assert.equal(f.read().fingerprint,approval.body.nextFingerprint);assert.equal(f.external(),0);
 }));
