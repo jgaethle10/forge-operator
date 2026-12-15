@@ -8,7 +8,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {desktopClient,readPrivateJson,writeBinding,callbackCode,refreshBinding} from './owned-gmail-binding.mjs';
 import {sendSelfCanary} from './owned-inline-self-send.mjs';
-import {readSelfCanary} from './owned-inline-readback.mjs';
+import {readSelfCanary,readCanaryManifest} from './owned-inline-readback.mjs';
 import {verifySource} from './owned-draft-review-runner.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const scopes=['https://www.googleapis.com/auth/gmail.metadata','https://www.googleapis.com/auth/gmail.send'];
@@ -32,7 +32,8 @@ export async function exchange({client,request,code,fetchImpl=fetch}){
  if(typeof t.access_token!=='string'||t.access_token.length<16||String(t.token_type).toLowerCase()!=='bearer'||!Number.isFinite(t.expires_in)||t.expires_in<60||t.refresh_token||typeof t.scope!=='string'||t.scope.trim().split(/\s+/).sort().join(' ')!==scopes.join(' '))fail('canary_grant_scope_hold');
  return t.access_token;
 }
-async function consent(client,mailbox){
+// Shared owner-operated, online-only PKCE grant; no token persistence.
+export async function consent(client,mailbox){
  let request,resolve,reject;
  const result=new Promise((a,b)=>{resolve=a;reject=b});
  const server=http.createServer((req,res)=>{
@@ -69,8 +70,23 @@ print(base64.b64encode(png).decode())`],{encoding:'utf8',timeout:10000,maxBuffer
  if(p.status!==0||p.error)fail('canary_visual_hold');
  return p.stdout.trim();
 }
+// Three visibly different frames, 700 ms each, infinite loop. No dependency on Pillow at runtime.
+export function gifVisual(){return 'R0lGODlhUAAoAIEAAA8XKh1UbhjcjOv1/yH/C05FVFNDQVBFMi4wAwEAAAAh+QQIRgAAACwAAAAAUAAoAAAI1wABCBxIsKDBgwgTKlzIsKHDhxAjSpxIsaLFixgxBtjIsaPHjyBDihxJ8iPCkihTqly58STLlzBZuoxJsyZIlwJy6txpsydKnDuD+hwqEmhQnUSTejR6VIDSpwGYHoWqVKpQqkSt8sQ6VCtSrj695gQb9uDGpl/J1hTrVO1aswHQjnVLky3dunDltr370i7fvnnl/gVs8KzgwSv9Ik6peHHJmY5tQo6MtzBlyXAHaN7M+TJJl5xDD/A8ErTozaSLwk1NuCBrmJNf/8xIu7bt27hz697N23ZAACH5BAhGAAAALAAAAABQACgAgQ8XKh1UbhjcjOv1/wjkAAEIHEiwoMGDCBMqXMiwocOHECNKnEixosWLGDEG2Mixo8ePIEOKHEnyI8KSKFOqXLnxJMuXMFm6jEmzJsiZNjkK2MmzZ06ROH/2HCrgZ8igOYn6NGryINONSnk+9YjUZtSdUztWrXm1aNaWTp92/QrW4NSxZLfSRPtVbUy2Wd3ChDtV7ku6T+2yxMtU70q+Rv2qBPxTcErCOQ2jRGxTcUnGNR2ThExTMtnKYS9r5mh5s8ywA0KLHk26tOnTAy67RM26tWnVoF3Lbg3brOfNnW+nzK27ZMbfwIMLH068uPHjwgMCACH5BAhGAAAALAAAAABQACgAgQ8XKh1UbhjcjOv1/wjxAAEIHEiwoMGDCBMqXMiwocOHECNKnEixosWLGDEG2Mixo8ePIEOKHEnyI8KSKFOqXLnxJMuXMFm6jEmzJsiZNnN+FMCzp0+TB3UK9eizqACgBocqDWD0p0ecS2027Ym0YFShU3lWJXhVZ9ajT4N2lZp168CxZKeaFYi25te1ANrSfBs2qVyYdDtCvZsyL8e9fEv6bSk2sMrBAQAbFolY8WKQjQs/JhnZ7mTKZetavYxZrWaunIU6Di1TMmmaLgeoXs26tevXsGPLjg134+zbuHPnrh1At+/fvnmfrjl6OMrixklmXM68ufPn0KNLn+48IAA7'}
+function selectedGif(file){
+ if(!path.isAbsolute(file))fail('canary_gif_absolute_path_hold');
+ const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+ try{
+  const st=fs.fstatSync(fd);
+  if(!st.isFile()||st.uid!==process.getuid()||st.size<32||st.size>1048576)fail('canary_gif_file_hold');
+  const b=fs.readFileSync(fd);
+  if(b.length!==st.size||!['GIF87a','GIF89a'].includes(b.subarray(0,6).toString('ascii')))fail('canary_gif_file_hold');
+  return b.toString('base64');
+ }finally{fs.closeSync(fd)}
+}
 async function main(){
- if(process.argv.length!==4||process.argv[2]!=='--approve-one-self-send'||process.argv[3]!=='SEND_ONE_INTERNAL_CANARY')fail('canary_owner_approval_required');
+ const gifMode=process.argv[4]==='--gif'&&process.argv.length===5;
+ const fileMode=process.argv[4]==='--gif-file'&&process.argv.length===6;
+ if((process.argv.length!==4&&!gifMode&&!fileMode)||process.argv[2]!=='--approve-one-self-send'||process.argv[3]!=='SEND_ONE_INTERNAL_CANARY')fail('canary_owner_approval_required');
  verifySource(here);
  const root=path.join(os.homedir(),'.local/state/evercraft-revenue-desk/.secrets');
  const readConfig=readPrivateJson(path.join(root,'gmail-desktop-client.json'));
@@ -83,13 +99,13 @@ async function main(){
  // Require an explicitly reported exact read-only scope, not an inferred one.
  await resident();
  console.log(JSON.stringify({state:'resident_readonly_preflight_verified',same_client_reuse:true,send_authority:false}));
- const dir=path.join(root,'inline-canary-one-shot');
+ const dir=path.join(root,fileMode?'inline-commercial-asset-one-shot':gifMode?'inline-gif-canary-one-shot':'inline-canary-one-shot');
  try{fs.mkdirSync(dir,{mode:0o700})}catch(e){if(e.code!=='EEXIST')throw e}
  const st=fs.lstatSync(dir);
  if(fs.realpathSync(dir)!==dir||!st.isDirectory()||st.uid!==process.getuid()||(st.mode&0o077))fail('canary_private_dir_hold');
  const intent=path.join(dir,'intent.json'),receipt=path.join(dir,'manifest.json');
  if(fs.existsSync(intent)||fs.existsSync(receipt))fail('canary_prior_intent_hold');
- const nonce=randomBytes(16).toString('hex'),imageBase64=visual();
+ const nonce=randomBytes(16).toString('hex'),imageBase64=fileMode?selectedGif(process.argv[5]):gifMode?gifVisual():visual();
  const token=await consent(readClient,mailbox);
  // Same-project consent can affect existing grants. Hold before POST if the
  // resident grant changed, lost its explicit readonly scope, or stopped working.
@@ -98,9 +114,9 @@ async function main(){
  await sendSelfCanary({accessToken:token,mailbox,nonce,imageBase64,approval:process.argv[3],reserve:i=>writeBinding(intent,i),record:m=>writeBinding(receipt,m)});
  console.log(JSON.stringify({state:'self_send_provider_response_saved',customer_send_authority:false,mobile_render_verified:false}));
  const readToken=await resident();
- const result=await readSelfCanary({accessToken:readToken,mailbox,manifest:readPrivateJson(receipt)});
+ const result=await readSelfCanary({accessToken:readToken,mailbox,manifest:readCanaryManifest(receipt)});
  console.log(JSON.stringify({...result,independent_readonly_binding_used:true,resident_readonly_scope_explicitly_verified:true,same_client_reuse:true,temporary_send_token_persisted:false},null,2));
- console.log('Open Gmail on your phone and inspect the latest Evercraft internal inline canary. The visible card should contain blue and green rectangles; no attachment opening required.');
+ console.log(gifMode||fileMode?'Open the latest internal canary on your phone; observe animation for at least one complete loop. No attachment opening required.':'Open the latest internal canary on your phone; look for blue and green rectangles.');
 }
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url)main().catch(e=>{
  console.error(JSON.stringify({state:'hold',reason:/^canary_[a-z_]+$/.test(e?.message??'')?e.message:'private_binding_or_transport_hold',automatic_retry:false,customer_send_authority:false}));process.exitCode=1;

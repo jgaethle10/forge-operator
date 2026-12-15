@@ -1,5 +1,6 @@
 // Exact self-canary provider readback. GET only; no enrollment or provider writes.
 import path from 'node:path';
+import fs from 'node:fs';
 import os from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
@@ -11,10 +12,24 @@ const fail=code=>{throw Error(code)};
 const idOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,256}$/.test(x);
 const nonceOk=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 const cap=6*1024*1024;
+// Bounded private manifest reader; leave the pinned OAuth credential reader untouched.
+export function readCanaryManifest(file){
+ if(typeof file!=='string'||!path.isAbsolute(file))fail('canary_manifest_path_hold');
+ const parent=path.dirname(file),dir=fs.lstatSync(parent);
+ if(fs.realpathSync(parent)!==parent||!dir.isDirectory()||dir.uid!==process.getuid()||(dir.mode&0o077))fail('canary_manifest_dir_hold');
+ const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+ try{
+  const st=fs.fstatSync(fd);
+  if(!st.isFile()||st.uid!==process.getuid()||(st.mode&0o077)||st.size>1500000)fail('canary_manifest_file_hold');
+  const bytes=fs.readFileSync(fd);
+  if(bytes.length!==st.size||bytes.length>1500000)fail('canary_manifest_file_hold');
+  return JSON.parse(bytes.toString('utf8'));
+ }finally{fs.closeSync(fd)}
+}
 function imageBytes(x){
- if(typeof x!=='string'||x.length>32000||!/^[A-Za-z0-9+/]+={0,2}$/.test(x))fail('canary_image_hold');
+ if(typeof x!=='string'||x.length>1398104||!/^[A-Za-z0-9+/]+={0,2}$/.test(x))fail('canary_image_hold');
  const b=Buffer.from(x,'base64');
- if(b.toString('base64')!==x||b.length<32||!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))fail('canary_image_hold');
+ if(b.toString('base64')!==x||b.length<32||b.length>1048576||!(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||['GIF87a','GIF89a'].includes(b.subarray(0,6).toString('ascii'))))fail('canary_image_hold');
  return b;
 }
 function manifestCheck(m,now){
@@ -42,14 +57,16 @@ export async function readSelfCanary({accessToken,mailbox,manifest,fetchImpl=glo
  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>cap)fail('canary_provider_size_hold');chunks.push(Buffer.from(value));}}finally{await reader.cancel()}
  let m;try{m=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{fail('canary_provider_json_hold')}
  const t=Number(m?.internalDate);
- if(m?.id!==manifest.message_id||!Array.isArray(m.labelIds)||!m.labelIds.includes('SENT')||m.labelIds.some(x=>['DRAFT','TRASH','SPAM'].includes(x))||!Number.isFinite(t)||t<created||t>now+60000||typeof m.raw!=='string')fail('canary_provider_identity_hold');
+ if(m?.id!==manifest.message_id||!Array.isArray(m.labelIds)||!m.labelIds.includes('SENT')||m.labelIds.some(x=>['DRAFT','TRASH','SPAM'].includes(x))||typeof m.raw!=='string')fail('canary_provider_identity_hold');
+ // Gmail may round internalDate to a whole second. Keep exact ID, nonce and digest checks.
+ if(typeof m.internalDate!=='string'||!/^\d{1,16}$/.test(m.internalDate)||!Number.isSafeInteger(t)||t<Math.floor(created/1000)*1000||t>now+60000)fail('canary_provider_identity_hold_timestamp');
  const mime=verifyMime(m.raw,mailbox,manifest.nonce,image);
  return {schema:'evercraft.revenue.owned-inline-readback.v1',gmail_response_checked:true,exact_message_id_matched:true,sent_label_verified:true,mime_verified:true,image_sha256:mime.image_sha256,provider_write_performed:false,send_authority:false,mobile_render_verified:false,delivery_verified:false};
 }
 async function main(){
  if(process.argv.length!==4||process.argv[2]!=='--manifest')fail('canary_usage_hold');
  verifySource(here);
- const manifest=readPrivateJson(process.argv[3]);
+ const manifest=readCanaryManifest(process.argv[3]);
  manifestCheck(manifest,Date.now());
  const root=path.join(os.homedir(),'.local/state/evercraft-revenue-desk/.secrets');
  const client=desktopClient(readPrivateJson(path.join(root,'gmail-desktop-client.json')));

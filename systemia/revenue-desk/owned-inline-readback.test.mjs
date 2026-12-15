@@ -25,3 +25,38 @@ test('wrong nonce rejected by actual MIME verifier',()=>assert.rejects(run({},{n
 test('invalid raw rejected',()=>assert.rejects(run({raw:'bad'}),/mime_hold/));
 test('stale manifest fails before network',()=>assert.rejects(run({},{created_at:new Date(now-86400001).toISOString()},()=>assert.fail('no fetch')),/time_hold/));
 test('provider error holds',()=>assert.rejects(run({},{},async()=>new Response('',{status:403})),/provider_hold/));
+
+test('same second Gmail timestamp accepted without loosening exact message identity',async()=>{const r=await run({internalDate:String(now-1000)},{created_at:new Date(now-877).toISOString()});assert.equal(r.mime_verified,true)});
+test('null timestamp rejected',()=>assert.rejects(run({internalDate:null}),/identity_hold/));
+
+import {gifVisual} from './owned-inline-owner-consent.mjs';
+import {buildRaw} from './owned-inline-self-send.mjs';
+test('GIF readback verifies exact original animation bytes',async()=>{const b64=gifVisual(),gif=Buffer.from(b64,'base64'),gifRaw=buildRaw(mailbox,nonce,gif);const r=await run({raw:gifRaw},{image_base64:b64});assert.equal(r.mime_verified,true);assert.equal(r.delivery_verified,false);await assert.rejects(run({raw:gifRaw}),/mime_hold/)});
+test('truncated GIF is rejected before MIME transport',()=>{const gif=Buffer.from(gifVisual(),'base64');assert.throws(()=>buildRaw(mailbox,nonce,gif.subarray(0,-1)),/build_hold/)});
+
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {readCanaryManifest} from './owned-inline-readback.mjs';
+test('commercial-size GIF round trip through bounded private manifest and real verifier',async()=>{
+ const gif=Buffer.from(gifVisual(),'base64');
+ const blocks=Array.from({length:2700},()=>Buffer.concat([Buffer.from([255]),Buffer.alloc(255,65)]));
+ const large=Buffer.concat([gif.subarray(0,-1),Buffer.from([0x21,0xfe]),...blocks,Buffer.from([0,0x3b])]);
+ assert.ok(large.length>670540&&large.length<1048576);
+ const image_base64=large.toString('base64'),raw=buildRaw(mailbox,nonce,large);
+ const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'gif-manifest-'));
+ try{
+  const file=path.join(dir,'manifest.json');
+  fs.writeFileSync(file,JSON.stringify({...manifest,image_base64}),{mode:0o600});
+  const read=readCanaryManifest(file);
+  assert.equal(read.image_base64,image_base64);
+  const result=await run({raw},read);
+  assert.equal(result.mime_verified,true);
+  fs.chmodSync(file,0o644);
+  assert.throws(()=>readCanaryManifest(file),/manifest_file_hold/);
+ }finally{fs.rmSync(dir,{recursive:true,force:true})}
+});
+test('over-budget image is rejected before provider fetch',async()=>{
+ const tooLarge=Buffer.alloc(1048577).toString('base64');
+ await assert.rejects(run({},{image_base64:tooLarge},()=>assert.fail('no fetch')),/image_hold/);
+});

@@ -127,3 +127,134 @@ The private organization registry may now include explicit `contact_bindings: [{
 ### Suspension-only queue reconciliation (#2561)
 
 `reviewSuspendedReservations({stateDir, ledger})` reviews the existing private reservation journal under the same reservation lock, with the current canonical Interaction Ledger and live Passport authority. It preserves the original 72-hour cooldown and treats every local reservation as held under the founder suspension, even if other checks pass. It produces opaque private cancellation-review candidates and reason counts; a missing journal or busy lock is unknown coverage rather than zero work. It never cancels provider work, changes a permit, modifies the journal, releases the suspension, or contacts a customer. Provider/scheduler queues must be independently enumerated, reconciled and actually quarantined by the existing authorized owner runtime. No claim of global queue completeness or provider cancellation may be derived from this report. No new scheduler or sender.
+
+
+## Recognition-first visual transport — 2026-12-14
+
+The owned self-only Gmail API path has demonstrated real iPhone inline PNG,
+animated GIF and commercial-size GIF playback. The commercial-size Magnolia
+V3 self-send was independently reconciled against the staged private draft:
+670,540 bytes, exact Base64 payload match, INBOX + SENT, nested
+multipart/related, inline disposition, no ordinary attachment. Evidence is
+recorded in PR #2939. This is not production send authorization or proof of
+automated receipt finalization.
+
+`owned-draft-visual-asset.mjs` exposes `recoverPrivateDraftAsset` for the
+existing owned Revenue Desk runtime. It reads an explicitly selected self-addressed
+private Gmail draft using the read-only binding, authenticates the mailbox,
+checks the exact message and MIME part, enforces a 1 MiB GIF budget, verifies
+length and SHA-256, and reuses the existing animated MIME validation.
+No private identifiers or assets belong in Git. The runtime supplies a private
+spec with schema `evercraft.revenue.private-draft-asset.v1`, message_id,
+filename, bytes and sha256; optional CLI output is exclusive, owner-private.
+Retrieval does not send or edit mail, grant authority, qualify a buyer, or
+create a scheduler. Do not resend the already verified test assets.
+
+`visual_message_package.py` now prepares and verifies buyer-specific MIME
+with the visual first, exact subject/plain body, escaped HTML, single
+recipient and matching inline image. Its message_sha256, mime_sha256 and
+visual_sha256 fields match the recognition review contract. It has no
+network or send authority. Preserve the exact generated raw bytes for review;
+rebuilding them can change the MIME fingerprint. Source and synthetic tests
+are not proof of a buyer's readiness or real mobile rendering.
+
+The shared reservation now persists the signed message, MIME and visual
+fingerprints. `reviewReservedVisualPackage` checks the actual package,
+canonical private registry recipient and current Passport/Interaction Ledger
+under the reservation lock. Prior head cbc711d passed all eight reported
+workflows. This review is not atomic with a subsequent network operation.
+
+`visual-provider-receipt.mjs` independently retrieves an exact provider
+message via GET only. It requires the approved package fingerprints, private
+attempt metadata, owned mailbox identity, SENT label and bounded provider
+timestamp. It rechecks the exact decoded message and visual while preserving
+both the approved raw MIME hash and the provider's raw MIME hash (Gmail may
+add transport headers). Missing provider ID, mismatches and uncertain outcomes
+hold without retry. This is evidence-only: the intent must originate from
+trusted runtime custody and the result does not establish authorization,
+recipient delivery, animation playback or permit consumption.
+
+Durable attempt custody is now implemented in the existing reservation
+module. `claimReservedVisualAttempt` reuses the exact package, current
+relationship and permit review under the existing lock and writes an
+exclusive, fsynced private attempt record. It deliberately begins in
+provider_outcome_unknown. It is not a send permit and should only be called
+by a future authorized adapter immediately before its single provider
+operation. Never clear or retry an abandoned or uncertain claim automatically.
+`recordReservedVisualProviderId` binds an observed, still-unverified provider
+ID to that attempt, rejects replacement or reuse across reservations, and
+`readReservedVisualProviderIntent` reconstructs the input for independent
+readback. No provider ID means unknown outcome. Neither custody operation
+sends, consumes a permit, releases quota or proves receipt. Existing
+reservation journal semantics remain conservative and unchanged.
+
+The previous attempt-custody head f0efb86 passed all eight reported GitHub
+workflows. `finalizeReservedVisualReceipt` now connects the existing owned
+read-only binding to the receipt verifier and canonical Interaction Ledger.
+It reconstructs the private intent, retrieves provider evidence rather than
+accepting a caller-asserted SENT flag, then rechecks custody under the shared
+lock. It persists verified evidence before consuming the permit and recording
+the outbound interaction, with stable idempotency keys and a finalization
+marker. A synthetic interruption between consumption and event recording is
+covered by regression testing. A retry reconciles the same provider ID; it
+does not send mail. Provider evidence changes, absent IDs and expired or
+mismatched authority require review. The verified provider timestamp cannot
+predate the durable attempt. No recipient-delivery claim or quota release
+is made. This is not full crash recovery across every filesystem failure;
+corrupt or incomplete records hold, and independent readback has a 24-hour
+attempt window.
+
+Prior head 934b63b passed all eight reported workflows, including the
+synthetic interrupted-finalization test.
+
+`dispatchReservedVisualOnce` now implements the single-message provider
+operation behind the existing exact reservation and durable attempt claim.
+It requires an exact recipient/MIME approval with a five-minute freshness
+window, a separate temporary send token identifying the same owned mailbox,
+a verified resident read-only binding, and fresh signed coverage, registry,
+recognition, sender, contact and quota checks. A durable claim precedes the
+sole Gmail POST; an unknown response never permits a resend. A reported
+provider ID is independently reconciled through the existing finalizer.
+The six synthetic scenarios cover success, network uncertainty, stale
+coverage, altered approval, exhausted quota and opt-out.
+
+The approval object is NOT owner authentication. The function is not an
+unattended or batch entrypoint. Remaining deployment gates: wire it only
+through an authenticated owner-operated approval and explicit scoped OAuth
+consent path, verify the exact caller and shared runtime state, review fresh
+CI and perform an authorized release. The grant must come from the existing
+temporary consent flow; merely passing a token to this function does not
+prove its scope. The fresh contact/registry checks are not an atomic lock
+across independent writers and the provider. No live customer submission
+or production activation is claimed. Reservation quota accounting remains
+conservative until separately validated reconciliation of confirmed sends. No blanket or inferred authority is
+conferred by the live self-test.
+
+
+### Local interactive owner dispatch integration
+
+The founder recognition-first standard dated 2026-12-13 remains mandatory.
+Head f43ddf8 passed all eight reported workflows, including the six
+synthetic single-message transport scenarios.
+
+`ownerDispatchReviewedVisual` in `owned-reviewed-visual-dispatch.mjs`
+connects the previously implemented transport to the existing local
+owner-operated online PKCE consent flow. It requires an interactive local
+terminal, existing owner-private read-only credentials, exact package
+review, a fresh random challenge bound to the reservation and raw MIME hash,
+and a separately scoped temporary Google send grant. It does not accept a
+caller-supplied token, approval object, or network/consent hook. Terminal
+confirmation displays the exact recipient, subject, plain body and visual
+fingerprint; the actual visual must already have been reviewed through the
+existing private recognition review. The owner-local trusted OS/runtime is
+the security boundary, not a claim of independent remote identity
+authentication. The function is a library handoff, not a deployed CLI or a
+scheduler. It reuses the same Passport, Interaction Ledger and reservation
+state; no new credentials are persisted.
+
+Remaining: validate the new CI revision; integrate on the canonical
+owner-operated runtime with genuine private coverage, current Revenue Radar,
+sender and contact authority; perform a controlled approved release.
+A stale report after interactive approval/consent must hold rather than
+silently refresh or bypass review. No actual customer contact, live
+activation, revenue, or unattended dispatch is established by this change.
