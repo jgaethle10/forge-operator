@@ -46,6 +46,7 @@ import { serveAidenLab } from './aiden-lab-public-route.mjs';
 import { serveRewardsPreview } from './rewards-public-route.mjs';
 import { createFabricFaieSurface } from './fabric-faie-runtime.mjs';
 import { createFencedFaieSurface } from './fabric-faie-writer-authority.mjs';
+import {openVisualRecovery} from './fabric-visual-recovery.mjs';
 import {gatherGitEntriesAsync,makePublicSnapshot} from '../hudson/publish-public-snapshot.mjs';
 import {createHudsonFeedCache} from '../hudson/public-feed-cache.mjs';
 import { resolveRomanContinuity } from '../domain-shield/roman-funnel.mjs';
@@ -423,12 +424,14 @@ export async function startFabricLocalRuntime(options={}){
   if(!['legacy','standby','exclusive'].includes(requested))throw Error('commercial_intake_mode_invalid');
   const faieRequested=options.faieWriterMode??'legacy';
   if(!['legacy','standby','exclusive'].includes(faieRequested))throw Error('faie_writer_mode_invalid');
+  const visualRequested=options.visualWriterMode??'legacy';
+  if(!['legacy','standby','recovered_readonly'].includes(visualRequested))throw Error('visual_writer_mode_invalid');
   // Only trusted startup callers can supply fixture lock options; the
   // Compute deployment request does not forward these fields.
   const lease=requested==='exclusive'?acquireCommercialWriter(options.commercialWriterLockOptions):null;
   const mode=lease&&!lease.acquired?'standby':requested;
   const state=lease?.state??(requested==='legacy'?'legacy_unfenced':'not_requested');
-  let runtime,faieFence;
+  let runtime,faieFence,visualRecovery;
   try{
     if(options.faieSurfaceEnabled!==false&&faieRequested==='exclusive'){
       faieFence=createFencedFaieSurface({lockOptions:options.faieWriterLockOptions,surfaceOptions:{
@@ -436,13 +439,16 @@ export async function startFabricLocalRuntime(options={}){
       }});
     }
     const faieMode=options.faieSurfaceEnabled===false?'disabled':faieFence&&!faieFence.surface?'standby':faieRequested;
+    if(visualRequested==='recovered_readonly')visualRecovery=openVisualRecovery({stateDir:options.visualStateDir,origin:options.visualOrigin,expectedFingerprint:options.visualExpectedFingerprint,lockOptions:options.visualWriterLockOptions});
+    const visualMode=visualRequested==='recovered_readonly'&&!visualRecovery?.canRecover?'standby':visualRequested;
     runtime=await startFabricLocalRuntimeInternal({...options,commercialIntakeMode:mode,commercialWriterAuthorityState:state,
+      visualWriterMode:visualMode,visualRecovery,
       faieWriterMode:faieMode,faieFence,faieWriterAuthorityState:faieFence?.state??(faieMode==='legacy'?'legacy_unfenced':'not_requested')});
   }catch(error){
     // Commercial dispatchers do not start until listen succeeds.
     // The fenced collector has not started before successful HTTP bind.
     // If cleanup fails, its adapter retains FAIE authority until process death.
-    try{await faieFence?.close();}finally{if(lease?.acquired)lease.release();}
+    try{await faieFence?.close();}finally{try{visualRecovery?.close();}finally{if(lease?.acquired)lease.release();}}
     throw error;
   }
   if(!lease?.acquired)return runtime;
@@ -473,6 +479,8 @@ async function startFabricLocalRuntimeInternal({
   faieWriterMode='legacy',
   faieFence=null,
   faieWriterAuthorityState='legacy_unfenced',
+  visualWriterMode='legacy',
+  visualRecovery=null,
   visualStateDir='',
   visualOrigin='',
   visualIngestToken='',
@@ -759,23 +767,23 @@ async function startFabricLocalRuntimeInternal({
     if(!target.startsWith(ownedPublicRoot+path.sep))return null;
     return fs.existsSync(target)&&fs.statSync(target).isFile()?target:null;
   };
-  const visualStateEphemeral=!String(visualStateDir||'').trim();
+  const visualStateEphemeral=visualWriterMode==='legacy'&&!String(visualStateDir||'').trim();
   const visualDir=path.resolve(
     visualStateDir||path.join(os.tmpdir(),'evercraft-visual-desk-'+instanceId)
   );
   const resolvedVisualOrigin=String(
     visualOrigin||process.env.EVERCRAFT_VISUAL_ORIGIN||'https://fabric.systemiacommandcenters.com/visuals'
   ).replace(/\/$/,'');
-  let visualMirror=buildVisualDeskMirror({
+  let visualMirror=visualWriterMode==='legacy'?buildVisualDeskMirror({
     moduleDir,
     outputDir:visualDir,
     origin:resolvedVisualOrigin,
-  });
+  }):{ready:false,count:0,origin:null};
   const resolvedVisualIngestToken=String(visualIngestToken||'').trim();
   if(resolvedVisualIngestToken && resolvedVisualIngestToken.length<32){
     throw new Error('visual_ingest_token_too_short');
   }
-  const visualIngestReady=()=>resolvedVisualIngestToken.length>=32;
+  const visualIngestReady=()=>visualWriterMode==='legacy'&&resolvedVisualIngestToken.length>=32;
 
   const faieSurface=faieFence?.surface??(faieSurfaceEnabled&&faieWriterMode==='legacy'
     ? createFabricFaieSurface({
@@ -887,14 +895,18 @@ async function startFabricLocalRuntimeInternal({
     owned_service_frontages_dns_cutover_verified:false,
     owned_service_custom_host_routing_source_ready:true,
     owned_service_custom_domain_tls_verified:false,
-    visual_desk_path:'/visuals/',
+    visual_writer_mode:visualWriterMode,
+    visual_writer_authority:visualRecovery?.authority??(visualWriterMode==='legacy'?'legacy_unfenced':'not_requested'),
+    visual_custody_admission:visualRecovery?.admission??'not_requested',
+    visual_recovered_bundle_count:visualRecovery?.canRecover?visualRecovery.bundleCount:0,
+    visual_desk_path:visualWriterMode==='legacy'?'/visuals/':null,
     visual_desk_ready:visualMirror.ready,
     visual_desk_story_count:visualMirror.count,
     visual_desk_origin:visualMirror.origin,
     visual_desk_motion_capable:visualMirror.count>0,
     visual_desk_ingest_path:'/api/visuals/ingest',
     visual_desk_ingest_ready:visualIngestReady(),
-    visual_desk_ingest_authority:'authenticated_materialization_only',
+    visual_desk_ingest_authority:visualWriterMode==='legacy'?'authenticated_materialization_only':'disabled',
     visual_desk_ingest_publication_authority:false,
     faie_writer_mode:faieWriterMode,
     faie_writer_authority:faieWriterAuthorityState,
@@ -1246,6 +1258,10 @@ async function startFabricLocalRuntimeInternal({
         );
       }
 
+      if(visualWriterMode!=='legacy'){
+        const visualPath=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+        if(visualPath.startsWith('/visuals')||visualPath==='/api/visuals'||visualPath.startsWith('/api/visuals/'))return sendJson(res,503,{ok:false,error:'visual_surface_not_admitted',publicationAuthority:false});
+      }
       if (req.method==='POST' && req.url==='/api/visuals/ingest') {
         if(!visualIngestReady()){
           return sendJson(res,503,{
@@ -2070,6 +2086,7 @@ async function startFabricLocalRuntimeInternal({
           faieFence?faieFence.close():faieSurface?.close(),
         ]);
         if(visualStateEphemeral)fs.rmSync(visualDir,{recursive:true,force:true});
+        visualRecovery?.close();
       })();
       return runtimeClose;
     },
@@ -2112,6 +2129,8 @@ if (direct) {
     host,port,challengeToken,nodeReceiptPath,allocatorTokenFile,
     commercialIntakeMode:process.env.EVERCRAFT_FABRIC_COMMERCIAL_INTAKE_MODE??'legacy',
     faieWriterMode:process.env.EVERCRAFT_FABRIC_FAIE_WRITER_MODE??'legacy',
+    visualWriterMode:process.env.EVERCRAFT_FABRIC_VISUAL_WRITER_MODE??'legacy',
+    visualExpectedFingerprint:process.env.EVERCRAFT_FABRIC_VISUAL_EXPECTED_FINGERPRINT??'',
     visualStateDir,visualOrigin,visualIngestToken,sabanCapacityHealthFile,releaseRefFile
   });
   process.stdout.write(JSON.stringify({
