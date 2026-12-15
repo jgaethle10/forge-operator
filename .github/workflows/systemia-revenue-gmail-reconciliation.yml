@@ -66,3 +66,6 @@ jobs:
 
       - name: Legacy commercial history offline reconciliation proof
         run: node --test systemia/migrations/base44-exit/commercial-history-review.test.mjs
+
+      - name: Private legacy archive draft transport proof
+        run: node --test systemia/revenue-desk/owned-legacy-archive-recovery.test.mjs
