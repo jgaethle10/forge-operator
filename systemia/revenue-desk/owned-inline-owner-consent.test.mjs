@@ -28,3 +28,7 @@ test('temporary consent with combined readonly scope rejected',()=>assert.reject
 import {verifySource} from './owned-draft-review-runner.mjs';
 import {fileURLToPath} from 'node:url';
 test('actual owner launcher source pin matches reviewed binding',()=>assert.doesNotThrow(()=>verifySource(fileURLToPath(new URL('.',import.meta.url)).replace(/\/$/,''))));
+
+import {gifVisual} from './owned-inline-owner-consent.mjs';
+import {buildRaw} from './owned-inline-self-send.mjs';
+test('animated GIF fixture passes the real MIME builder and verifier',()=>{const image=Buffer.from(gifVisual(),'base64');assert.equal(image.subarray(0,6).toString(),'GIF89a');const raw=Buffer.from(buildRaw('owner@example.test','a'.repeat(32),image),'base64url').toString();assert.match(raw,/Content-Type: image\/gif/);assert.match(raw,/Content-Disposition: inline/)});
