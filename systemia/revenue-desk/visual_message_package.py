@@ -68,11 +68,11 @@ def verify_visual_package(raw, sender, recipient, subject, body, image, alt):
     require(msg.get_content_type() == "multipart/alternative", "mime_alternative_missing")
     parts = list(msg.iter_parts())
     require(len(parts) == 2 and parts[0].get_content_type() == "text/plain" and parts[1].get_content_type() == "multipart/related", "mime_related_missing")
-    require(parts[0].get_content() == body + "\n", "mime_body_mismatch")
+    require(parts[0].get_content().replace("\r\n", "\n") == body + "\n", "mime_body_mismatch")
     related = list(parts[1].iter_parts())
     require(len(related) == 2 and related[0].get_content_type() == "text/html" and related[1].get_content_type() == "image/" + subtype, "mime_visual_type_hold")
     markup, picture = related
-    require(markup.get_content() == expected_html(body, alt, cid) + "\n", "mime_html_mismatch")
+    require(markup.get_content().replace("\r\n", "\n") == expected_html(body, alt, cid) + "\n", "mime_html_mismatch")
     refs = ImageRefs()
     refs.feed(markup.get_content())
     require(refs.sources == ["cid:" + cid], "mime_reference_hold")
