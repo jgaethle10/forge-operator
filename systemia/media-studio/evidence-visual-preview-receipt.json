@@ -29,5 +29,12 @@
   "preview_files_in_repository": false,
   "native_render_verified": false,
   "master_qc": false,
-  "publication_authority": false
+  "publication_authority": false,
+  "founder_review": {
+    "date": "2026-12-15",
+    "disposition": "rejected_for_publication",
+    "classification": "internal_test_fixture",
+    "reason": "Founder rejected visual quality and questioned audience purpose. Static metric cards neither explain mechanisms nor demonstrate research or engineering. Original local preview execution evidence preserved; no aesthetic or master QC acceptance.",
+    "next": "Use existing Fallen Creative Council, actual mechanism/story coverage, native render, Shot Tournament, visual observer and sequence aesthetic review, Master QC and Harbor source/rights release checks. Do not use basic fixture path as production fallback."
+  }
 }
