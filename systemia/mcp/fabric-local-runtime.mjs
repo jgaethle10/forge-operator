@@ -8,6 +8,7 @@ import {createFallenBootstrap,createHarborBootstrap} from '../wing-courier/enrol
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import {acquireCommercialWriter} from './commercial-writer-authority.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -416,7 +417,37 @@ async function readOfferInput(req,{maxBytes=8192}={}){
   throw new Error('unsupported_offer_content_type');
 }
 
-export async function startFabricLocalRuntime({
+export async function startFabricLocalRuntime(options={}){
+  const requested=options.commercialIntakeMode??'legacy';
+  if(!['legacy','standby','exclusive'].includes(requested))throw Error('commercial_intake_mode_invalid');
+  // Only trusted startup callers can supply fixture lock options; the
+  // Compute deployment request does not forward these fields.
+  const lease=requested==='exclusive'?acquireCommercialWriter(options.commercialWriterLockOptions):null;
+  const mode=lease&&!lease.acquired?'standby':requested;
+  const state=lease?.state??(requested==='legacy'?'legacy_unfenced':'not_requested');
+  let runtime;
+  try{
+    runtime=await startFabricLocalRuntimeInternal({...options,commercialIntakeMode:mode,commercialWriterAuthorityState:state});
+  }catch(error){
+    // Commercial dispatchers do not start until listen succeeds.
+    if(lease?.acquired)lease.release();
+    throw error;
+  }
+  if(!lease?.acquired)return runtime;
+  const originalClose=runtime.close;
+  let close;
+  runtime.close=()=>{
+    if(!close)close=(async()=>{
+      await originalClose();
+      // Failed shutdown deliberately keeps authority until process death.
+      lease.release();
+    })();
+    return close;
+  };
+  return runtime;
+}
+
+async function startFabricLocalRuntimeInternal({
   host='127.0.0.1',
   port=8787,
   catalog=null,
@@ -439,6 +470,7 @@ export async function startFabricLocalRuntime({
   paymentOpsUrl=process.env.EVERCRAFT_PAYMENT_OPS_OWNED_URL||'',
   // Opt-in standby is owner-local startup policy, not an allocator input.
   commercialIntakeMode='legacy',
+  commercialWriterAuthorityState='legacy_unfenced',
   studioLeadsDir='',
   websiteAuditLeadsDir=process.env.EVERCRAFT_WEBSITE_AUDIT_LEADS_DIR||'',
   signalLeadsDir=process.env.EVERCRAFT_SIGNAL_LEADS_DIR||'',
@@ -452,8 +484,7 @@ export async function startFabricLocalRuntime({
   closeoutRecipient=process.env.EVERCRAFT_STUDIO_RELAY_OWNER_PRINCIPAL||'',
   wingCourierRouteEnabled=process.env.EVERCRAFT_WING_COURIER_ROUTE_ENABLED==='1',
 }={}) {
-  if(!['legacy','standby'].includes(commercialIntakeMode))throw Error('commercial_intake_mode_invalid');
-  const commercialIntakeEnabled=commercialIntakeMode==='legacy';
+  const commercialIntakeEnabled=commercialIntakeMode==='legacy'||(commercialIntakeMode==='exclusive'&&commercialWriterAuthorityState==='held');
   const inactiveDispatcher=()=>({enabled:false,intakeAuthorized:false,start(){},stop(){},
     dispatch:async()=>({state:'STANDBY'}),quiesce:async()=>({dispatcher_drained:true,dispatcher_restart_allowed:false})});
   const commercialDispatcher=(factory,options)=>commercialIntakeEnabled?factory(options):inactiveDispatcher();
@@ -774,6 +805,7 @@ export async function startFabricLocalRuntime({
     payment_authority:'Evercraft Payments',
     website_audit_inquiry_available:auditInquiryAvailable(),
     commercial_intake_mode:commercialIntakeMode,
+    commercial_writer_authority:commercialWriterAuthorityState,
     payment_router:'Raven Nexus',
     // This legacy field covers read-only MCP connections only, not payment.
     base44_transport_enabled:false,
@@ -2054,6 +2086,7 @@ if (direct) {
   }
   const runtime=await startFabricLocalRuntime({
     host,port,challengeToken,nodeReceiptPath,allocatorTokenFile,
+    commercialIntakeMode:process.env.EVERCRAFT_FABRIC_COMMERCIAL_INTAKE_MODE??'legacy',
     visualStateDir,visualOrigin,visualIngestToken,sabanCapacityHealthFile,releaseRefFile
   });
   process.stdout.write(JSON.stringify({
