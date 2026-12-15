@@ -3,13 +3,15 @@
 const valid=v=>typeof v==='string'&&v.length>0&&v.length<=240;
 const time=v=>typeof v==='string'?Date.parse(v):NaN;
 const hash=v=>typeof v==='string'&&/^sha256:[a-f0-9]{64}$/.test(v);
+const modes=new Set(['cycle','resident']);
+const types=new Set(['cycle.started','cycle.completed','cycle.held','cycle.disabled','resident.started','resident.exited','resident.stopped','resident.held','resident.disabled','supervisor.started','supervisor.stopped','deployment.receipt.bound']);
 export function reconcileResidentEstate({services,manifests,health,receipts,startupAt,now,verifyReceipt}={}){
  const start=time(startupAt),clock=time(now);
  if(!Number.isFinite(start)||!Number.isFinite(clock)||start>clock||
     !Array.isArray(services)||services.length>500||
     !Array.isArray(manifests)||manifests.length>500||
     !Array.isArray(receipts)||receipts.length>50000||
-    !services.every(s=>s&&valid(s.service_key)&&valid(s.manifest))||
+    !services.every(s=>s&&valid(s.service_key)&&valid(s.manifest)&&modes.has(s.mode))||
     new Set(services.map(s=>s.service_key)).size!==services.length||
     !manifests.every(m=>m&&valid(m.path)&&m.schema==='evercraft.systemia.workflow-manifest.v1')||
     new Set(manifests.map(m=>m.path)).size!==manifests.length||
@@ -24,11 +26,14 @@ export function reconcileResidentEstate({services,manifests,health,receipts,star
  const source=new Map(manifests.map(m=>[m.path,m]));
  const observed=new Map(health.services.map(s=>[s.service_key,s]));
  const byHash=new Map(),ambiguous=new Set(),lastCompleted=new Map();
- let invalidReceipts=0,priorReleaseReceipts=0;
+ let invalidReceipts=0,priorReleaseReceipts=0,postSnapshotReceipts=0;
+ const observedAt=time(health.observed_at);
  for(const r of receipts){
-  if(!r||r.schema!=='evercraft.systemia.resident-supervisor-receipt.v1'||!hash(r.receipt_hash)||
-     !Number.isFinite(time(r.at))||time(r.at)>clock||!verifyReceipt(r)){invalidReceipts++;continue;}
+  let verified=false;
+  try{verified=!!r&&r.schema==='evercraft.systemia.resident-supervisor-receipt.v1'&&hash(r.receipt_hash)&&types.has(r.type)&&Number.isFinite(time(r.at))&&time(r.at)<=clock&&verifyReceipt(r)===true}catch{/* fail closed */}
+  if(!verified){invalidReceipts++;continue;}
   if(time(r.at)<start){priorReleaseReceipts++;continue;}
+  if(time(r.at)>observedAt){postSnapshotReceipts++;continue;}
   if(byHash.has(r.receipt_hash)){ambiguous.add(r.receipt_hash);continue;}
   byHash.set(r.receipt_hash,r);
   if(r.type==='cycle.completed'&&r.exit_code===0&&valid(r.service_key)){
@@ -51,9 +56,9 @@ export function reconcileResidentEstate({services,manifests,health,receipts,star
   const freshMs=(cadence+90)*1000;
   if(h.mode!==s.mode)status='resident_mode_mismatch';
   else if(matched){
-   if(h.status==='disabled'&&r.type.endsWith('.disabled'))status='observed_disabled';
-   else if(h.status==='held'&&r.type.endsWith('.held'))status='observed_held';
-   else if(h.status==='failed'&&['cycle.completed','resident.exited'].includes(r.type))status='observed_failed';
+   if(h.status==='disabled'&&r.type===s.mode+'.disabled')status='observed_disabled';
+   else if(h.status==='held'&&r.type===s.mode+'.held')status='observed_held';
+   else if(h.status==='failed'&&r.type===(s.mode==='cycle'?'cycle.completed':'resident.exited')&&r.exit_code===h.last_exit_code&&(s.mode==='resident'||r.exit_code!==0))status='observed_failed';
    else if(s.mode==='cycle'&&h.status==='idle'&&r.type==='cycle.completed'&&r.exit_code===0&&h.last_exit_code===0&&
            Number.isFinite(time(h.last_completed_at))&&Math.abs(time(r.at)-time(h.last_completed_at))<=1000){
     cycleSuccess=clock-time(r.at)<=freshMs;
@@ -77,7 +82,7 @@ export function reconcileResidentEstate({services,manifests,health,receipts,star
   source_mission_keys:[...new Set(rows.map(r=>r.mission_key).filter(Boolean))].sort(),
   unassociated_service_count:rows.filter(r=>!r.source_mission_associated).length,
   current_receipts_checked:byHash.size,invalid_receipts:invalidReceipts,
-  prior_release_receipts_ignored:priorReleaseReceipts,ambiguous_receipt_hashes:ambiguous.size,
+  prior_release_receipts_ignored:priorReleaseReceipts,post_snapshot_receipts_ignored:postSnapshotReceipts,ambiguous_receipt_hashes:ambiguous.size,
   status_counts:counts,rows,coverage_verified:false,execution_authorized:false,dispatches:0,
   new_scheduler_created:false};
 }
