@@ -1,0 +1,74 @@
+{
+  "schema": "evercraft.gravity.source-candidate-batch.v1",
+  "batch_id": "GRAVITY-20261215-002",
+  "status": "staged_for_Harbor_review",
+  "source": "Manually verified primary-source articles in current session; not output from new RSS collector",
+  "stories": [
+    {
+      "id": "gravity-magadi-20261215",
+      "beat": "earth science and global discovery",
+      "destination_hint": "Learning Network or appropriate approved Earth science property",
+      "source": "https://science.nasa.gov/earth/earth-observatory/many-shades-of-lake-magadi/",
+      "source_date": "2026-12-15",
+      "event_dates": [
+        "2026-11-19",
+        "2026-12-13"
+      ],
+      "caption": "A lake in southern Kenya can change from brilliant red to pale pink and white. NASA's comparison of Landsat images taken November 19 and December 13 shows how Lake Magadi changes as its water level and salt concentration fluctuate. Pigments from salt-loving microorganisms help color the water; when the lake becomes drier, more of its salt crust becomes visible. It's an extraordinary example of biology and geology shaping a landscape together.",
+      "video": {
+        "duration_goal_seconds": 35,
+        "narration": "Why does this lake change color? Lake Magadi in Kenya is fed by hot springs and seasonal streams. When the salinity is right, salt-loving microbes give the water vivid colors. Compare November 19 with December 13. The later satellite image shows more exposed salt crust. A changing landscape isn't always about water alone. It's also about the microscopic life and minerals within it.",
+        "shots": [
+          "Date-labeled Landsat comparison, only if exact source imagery rights checked",
+          "Original diagram: water level, salinity and microbial pigment, labeled conceptual",
+          "Source credit NASA Earth Observatory / Lauren Dauphin, Landsat USGS, actual image dates"
+        ],
+        "rights": "Link original article now; no reupload until exact asset usage verified."
+      }
+    },
+    {
+      "id": "gravity-jsn-community-20261210",
+      "beat": "sports and individual community achievement",
+      "destination_hint": "ESAN or relevant approved community property",
+      "source": "https://www.seahawks.com/news/seahawks-announce-jaxon-smith-njigba-as-2026-walter-payton-nfl-man-of-the-year-club-winner-presented-by-nationwide",
+      "source_date": "2026-12-10",
+      "event_dates": [
+        "2026-12-04"
+      ],
+      "caption": "There is more to Jaxon Smith-Njigba's season than what happens on the field. Seattle named him its 2026 Walter Payton NFL Man of the Year nominee, recognizing his community work alongside his football achievements. The Seahawks report that his foundation awarded $10,000 in local scholarships at its annual banquet and hosted a free football camp for 250 young people in his hometown of Rockwall, Texas. He is Seattle's nominee; the national award has not yet been announced.",
+      "video": {
+        "duration_goal_seconds": 30,
+        "narration": "The best sports stories aren't always about the scoreboard. Seattle selected Jaxon Smith-Njigba as its Man of the Year nominee. His foundation's work includes ten thousand dollars in local scholarships and a free camp attended by 250 young people, according to the team. The national award is still ahead. This is what using a sporting platform to serve a community can look like.",
+        "shots": [
+          "Original typography and separate unit cards: $10,000 scholarships, 250 camp participants",
+          "Label club nominee, not league winner",
+          "Source link and publication date"
+        ],
+        "rights": "No broadcast, team photography or youth imagery reuploaded without permission."
+      }
+    },
+    {
+      "id": "gravity-sun-rotation-20261215",
+      "beat": "astronomy education",
+      "destination_hint": "Learning Network or approved astronomy property",
+      "source": "https://science.nasa.gov/image-article/apod-2026-december-15-filaments-on-the-rotating-sun/",
+      "source_date": "2026-12-15",
+      "event_dates": [
+        "2026-05 (12-day composite; exact observation days not established)"
+      ],
+      "caption": "The Sun doesn't rotate as one solid object. Its equator completes a rotation in roughly 25 days, compared with about 35 days near the poles. Today's Astronomy Picture of the Day illustrates that difference through a composite made from observations in May. Unequal rotation stretches magnetic structures and helps explain the changing behavior of the solar atmosphere. The image is not live footage from today.",
+      "video": {
+        "duration_goal_seconds": 30,
+        "narration": "Imagine two points on the Sun, one near the equator and one near a pole. The equatorial point completes a rotation in about 25 days. Near the poles, it's closer to 35. Because the Sun is plasma rather than a solid sphere, those regions can rotate at different speeds. That difference helps reshape the magnetic field. Our graphic is a simplified comparison, not a live solar observation.",
+        "shots": [
+          "Original comparative rotation diagram with 25 and 35 days",
+          "Conceptual magnetic field illustration explicitly labeled",
+          "Source reference and composite date distinction"
+        ],
+        "rights": "APOD credits Alessandro Ravagnin, copyright; link original only unless permission obtained."
+      }
+    }
+  ],
+  "publication_authority": false,
+  "required": "Freshness, source and rights recheck, actual Page registry, original media QC, duplicate prevention and independent provider receipt."
+}
