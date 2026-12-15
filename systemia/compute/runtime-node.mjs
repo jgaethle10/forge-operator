@@ -553,6 +553,7 @@ export async function startEvercraftComputeNode({
   browserRuntimeFactory = null,
   residentFabricCredentialProvider = null,
   residentSourceReleaseRef = null,
+  residentCommercialIntakeMode = 'legacy',
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   maxStagedBlobBytes = Number(process.env.EVERCRAFT_MAX_STAGED_BLOB_BYTES || 2147483648),
@@ -563,6 +564,7 @@ export async function startEvercraftComputeNode({
   if (residentSourceReleaseRef !== null && (typeof residentSourceReleaseRef !== 'string' || !/^[a-f0-9]{40}$/i.test(residentSourceReleaseRef))) {
     throw new Error('invalid resident source release ref');
   }
+  if (!['legacy','standby'].includes(residentCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
   const loopbackHost = host === '127.0.0.1' || host === '::1' || host === 'localhost';
   const allocatorTokenHash = allocatorToken ? sha(String(allocatorToken)) : null;
   if (!loopbackHost && !allocatorTokenHash) {
@@ -2499,6 +2501,8 @@ export async function startEvercraftComputeNode({
             visualIngestToken: residentCredentials?.visualIngestToken ?? '',
             // Bound by the local Compute startup, not allocator request release_ref.
             residentSourceReleaseRef,
+            // Only trusted local startup policy, never body.input.
+            commercialIntakeMode: residentCommercialIntakeMode,
             nodeAttestationProvider: async (nonce) => createNodeAttestation({
               identity: deviceIdentity,
               nonce,
