@@ -229,3 +229,32 @@ across independent writers and the provider. No live customer submission
 or production activation is claimed. Reservation quota accounting remains
 conservative until separately validated reconciliation of confirmed sends. No blanket or inferred authority is
 conferred by the live self-test.
+
+
+### Local interactive owner dispatch integration
+
+The founder recognition-first standard dated 2026-12-13 remains mandatory.
+Head f43ddf8 passed all eight reported workflows, including the six
+synthetic single-message transport scenarios.
+
+`ownerDispatchReviewedVisual` in `owned-reviewed-visual-dispatch.mjs`
+connects the previously implemented transport to the existing local
+owner-operated online PKCE consent flow. It requires an interactive local
+terminal, existing owner-private read-only credentials, exact package
+review, a fresh random challenge bound to the reservation and raw MIME hash,
+and a separately scoped temporary Google send grant. It does not accept a
+caller-supplied token, approval object, or network/consent hook. Terminal
+confirmation displays the exact recipient, subject, plain body and visual
+fingerprint; the actual visual must already have been reviewed through the
+existing private recognition review. The owner-local trusted OS/runtime is
+the security boundary, not a claim of independent remote identity
+authentication. The function is a library handoff, not a deployed CLI or a
+scheduler. It reuses the same Passport, Interaction Ledger and reservation
+state; no new credentials are persisted.
+
+Remaining: validate the new CI revision; integrate on the canonical
+owner-operated runtime with genuine private coverage, current Revenue Radar,
+sender and contact authority; perform a controlled approved release.
+A stale report after interactive approval/consent must hold rather than
+silently refresh or bypass review. No actual customer contact, live
+activation, revenue, or unattended dispatch is established by this change.
