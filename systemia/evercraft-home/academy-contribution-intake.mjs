@@ -65,10 +65,11 @@ export function createAcademyContributionIntake({contextStateDir,intakeStateDir,
    const key="academy-contribution:"+hash(JSON.stringify([session.subject,draftHash])).slice(7);
    const recordId="ctx_"+hash(key).slice(7);
    const payload=JSON.stringify({contributor_ref:session.subject,review_eligibility_receipt:e.receipt_ref,consent_scope:"private_review_only",draft});
-   const contentHash=hash(payload),at=new Date().toISOString();
-   // Both underlying stores resolve duplicate IDs before checking write grants.
-   // Explicit fresh authorization above protects replay; verify exact readback.
-   const saved=context.ingestRecord({record_id:recordId,idempotency_key:key,namespace:NAMESPACE,actor_ref:ADAPTER,kind:"unreviewed_contribution",title:"Learner contribution awaiting review",text:payload,source_ref:key,source_sha256:draftHash,evidence_state:"user_supplied",content_trust_state:"untrusted_external",visibility:"restricted",required_scope:"context.read."+NAMESPACE,observed_at:at});
+   const contentHash=hash(payload);
+   // The context store owns observed_at. Omitting it preserves the original
+   // observation timestamp on a retry while checking fresh write authority.
+   // Keep payload, contributor, consent and eligibility binding exact; verify readback.
+   const saved=context.ingestRecord({record_id:recordId,idempotency_key:key,namespace:NAMESPACE,actor_ref:ADAPTER,kind:"unreviewed_contribution",title:"Learner contribution awaiting review",text:payload,source_ref:key,source_sha256:draftHash,evidence_state:"user_supplied",content_trust_state:"untrusted_external",visibility:"restricted",required_scope:"context.read."+NAMESPACE});
    const r=saved.record;
    if(r?.record_id!==recordId||r.namespace!==NAMESPACE||r.required_scope!=="context.read."+NAMESPACE||r.visibility!=="restricted"||r.text!==payload||r.content_sha256!==contentHash||r.source_sha256!==draftHash||r.content_is_instruction!==false||r.source_authority_inherited!==false)return deny("context_binding_conflict");
    if(!await active()||!writerAllowed())return deny("contribution_scope_denied");
