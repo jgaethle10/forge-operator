@@ -43,6 +43,7 @@ export async function startNodeSeed({
   browserRuntimeFactory = null,
   residentFabricCredentialProvider = null,
   residentSourceReleaseRef = null,
+  residentCommercialIntakeMode = 'legacy',
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   announce = true,
@@ -71,6 +72,7 @@ export async function startNodeSeed({
     browserRuntimeFactory,
     residentFabricCredentialProvider,
     residentSourceReleaseRef,
+    residentCommercialIntakeMode,
     remoteOperatorRoots,
     remoteOperatorStateDir,
   });
