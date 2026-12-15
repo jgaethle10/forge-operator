@@ -26,10 +26,10 @@ try{
  fs.writeFileSync(path.join(root,'.secrets','fabric-edge-credentials.json'),JSON.stringify({openai_challenge_token:challenge,visual_ingest_token:visual}),{mode:0o600});
  const allocatorToken=randomBytes(32).toString('hex');
  const provider=createResidentFabricCredentialProvider({root,port,enabled:true});
- seed=await startNodeSeed({root:path.join(root,'compute'),nodeId:'fabric-private-credential-proof-node',host:'127.0.0.1',port:0,allocatorToken,announce:false,residentFabricCredentialProvider:provider,residentSourceReleaseRef:'d'.repeat(40),residentCommercialIntakeMode:'standby'});
+ seed=await startNodeSeed({root:path.join(root,'compute'),nodeId:'fabric-private-credential-proof-node',host:'127.0.0.1',port:0,allocatorToken,announce:false,residentFabricCredentialProvider:provider,residentSourceReleaseRef:'d'.repeat(40),residentCommercialIntakeMode:'standby',residentFaieWriterMode:'standby'});
  yard=new YardOperator({stateDir:path.join(root,'yard')});
  await new Promise((resolve,reject)=>reservation.close(e=>e?reject(e):resolve()));
- const record=await yard.deployRelease({deploymentId:id,releaseRef:'c'.repeat(40),workloadClass:'systemia.fabric-local-mcp.v1',capacityEndpoint:seed.endpoint,allocatorToken,input:{port,commercial_intake_mode:'legacy',commercialIntakeMode:'legacy',residentCommercialIntakeMode:'legacy'},rollbackTarget:'proof:none',leaseTtlMs:120000});
+ const record=await yard.deployRelease({deploymentId:id,releaseRef:'c'.repeat(40),workloadClass:'systemia.fabric-local-mcp.v1',capacityEndpoint:seed.endpoint,allocatorToken,input:{port,commercial_intake_mode:'legacy',commercialIntakeMode:'legacy',residentCommercialIntakeMode:'legacy',faie_writer_mode:'legacy',faieWriterMode:'legacy',residentFaieWriterMode:'legacy'},rollbackTarget:'proof:none',leaseTtlMs:120000});
  assert.equal(record.state,'ready');
  const origin='http://127.0.0.1:'+port;
  assert.equal(record.result.local_url,origin);
@@ -40,6 +40,12 @@ try{
  const health=await read('/health').then(r=>r.json());
  assert.equal(health.visual_desk_ingest_ready,true);
  assert.equal(health.commercial_intake_mode,'standby');
+ assert.equal(health.faie_writer_mode,'standby');
+ assert.equal(health.faie_native_surface,false);
+ const faieBlocked=await read('/api/faie/health');
+ assert.equal(faieBlocked.status,503);
+ assert.equal((await faieBlocked.json()).error,'faie_writer_standby');
+ assert.equal(fs.existsSync(process.env.FAIE_EDGE_STATE_DIR),false);
  assert.equal(health.website_audit_inquiry_available,false);
  for(const route of ['/api/signal/readiness','/api/findmypart/readiness','/api/website-audit/readiness']){
    const blocked=await read(route);
@@ -61,7 +67,7 @@ try{
  const disk=fs.readFileSync(path.join(root,'yard',id+'.json'),'utf8');
  for(const data of [disk,JSON.stringify(record),JSON.stringify(health)])assert.ok(!data.includes(challenge)&&!data.includes(visual),'credential value exposed');
  await yard.stopDeployment(id,{reason:'proof_complete'});
- console.log(JSON.stringify({schema:'evercraft.fabric.private-credential-component-proof.v1',ok:true,verification_response_matched:true,visual_authentication_verified:true,unauthorized_ingest_rejected:true,invalid_envelope_rejected_before_materialization:true,credential_values_absent_from_inspected_receipts:true,one_shot_binding_consumed:true,commercial_standby_bound:true,allocator_mode_override_rejected:true,full_organism_admission_claimed:false,production_mutations:0},null,2));
+ console.log(JSON.stringify({schema:'evercraft.fabric.private-credential-component-proof.v1',ok:true,verification_response_matched:true,visual_authentication_verified:true,unauthorized_ingest_rejected:true,invalid_envelope_rejected_before_materialization:true,credential_values_absent_from_inspected_receipts:true,one_shot_binding_consumed:true,commercial_standby_bound:true,allocator_mode_override_rejected:true,faie_standby_bound:true,faie_allocator_override_rejected:true,full_organism_admission_claimed:false,production_mutations:0},null,2));
 }finally{
  if(reservation?.listening)await new Promise(resolve=>reservation.close(()=>resolve()));
  if(seed)await seed.close();
