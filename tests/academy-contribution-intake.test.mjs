@@ -32,7 +32,9 @@ test("authorized contribution enters existing restricted context and Intake exac
   assert.equal((await submit({session,request:{...request,draft:{...draft,authority:{...draft.authority,work_authorized:true}}}})).reason,"invalid_draft_or_consent");
   eligible=false;assert.equal((await submit({session,request})).reason,"review_eligibility_unverified");eligible=true;
   const first=await submit({session,request});assert.equal(first.ok,true);assert.equal(first.state,"received_for_private_review");assert.equal(first.admitted,false);assert.equal(first.commercial_use_authorized,false);
-  const again=await submit({session,request});assert.equal(again.candidate_id,first.candidate_id);assert.equal(again.duplicate,true);
+  // A replay must work across distinct wall-clock timestamps without rewriting the original observation.
+  await new Promise(resolve=>setTimeout(resolve,25));
+  const again=await submit({session,request});assert.equal(again.ok,true);assert.equal(again.candidate_id,first.candidate_id);assert.equal(again.duplicate,true);
   const other=await submit({session:{...session,subject:second,grant_id:g2.grant_id},request});assert.equal(other.ok,true);assert.notEqual(other.candidate_id,first.candidate_id);
   const raw=fs.readFileSync(path.join(dirs.intakeStateDir,"candidates.jsonl"),"utf8");assert.equal(raw.trim().split("\n").length,2);assert.ok(!raw.includes("Selected contribution only"));assert.ok(!raw.includes(subject));
   const intake=new EvercraftIntakeFabric({stateDir:dirs.intakeStateDir,passportStateDir:dirs.passportStateDir});
