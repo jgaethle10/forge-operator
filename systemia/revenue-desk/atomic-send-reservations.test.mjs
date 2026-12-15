@@ -433,3 +433,35 @@ test('missing signed recognition review or changed exact message cannot reserve 
   assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
  }finally{dispose(c);}
 });
+
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {gifVisual} from './owned-inline-owner-consent.mjs';
+import {reviewReservedVisualPackage} from './atomic-send-reservations.mjs';
+
+test('actual visual MIME is bound to signed review, reservation, registry and current permit without dispatch',()=>{
+ const c=setup(new Date().toISOString());
+ try{
+  const image=Buffer.from(gifVisual(),'base64'),recipient='buyer@firm.example',sender='owner@example.test',subject=c.kwargs.subject,body=c.kwargs.body,alt='Proposed workflow';
+  const script="import sys,json,base64; sys.path.insert(0,sys.argv[1]); from visual_message_package import build_visual_package; d=json.load(sys.stdin); raw,r=build_visual_package(d['sender'],d['recipient'],d['subject'],d['body'],base64.b64decode(d['image']),d['alt']); print(json.dumps({'raw':base64.b64encode(raw).decode(),'receipt':r}))";
+  const p=spawnSync('python3',['-I','-c',script,fileURLToPath(new URL('.',import.meta.url))],{input:JSON.stringify({sender,recipient,subject,body,alt,image:image.toString('base64')}),encoding:'utf8'});
+  assert.equal(p.status,0,p.stderr);
+  const {raw:encoded,receipt}=JSON.parse(p.stdout),raw=Buffer.from(encoded,'base64');
+  const row=c.report.prospects[0],review={...row.recognition_review,mime_sha256:receipt.mime_sha256,visual_sha256:receipt.visual_sha256};
+  const report={...c.report,prospects:[{...row,recognition_review:review}]};
+  const reserved=reserveColdOutreach({...c.kwargs,report,reportProof:c.sign(report),opportunity:{...c.kwargs.opportunity,mime_sha256:receipt.mime_sha256,visual_sha256:receipt.visual_sha256}});
+  assert.equal(reserved.state,'reserved_not_sent');
+  assert.equal(reserved.mime_fingerprint,receipt.mime_sha256);
+  const journal=path.join(c.stateDir,'reservation-events.jsonl'),before=fs.readFileSync(journal,'utf8');
+  const args={stateDir:c.stateDir,ledger:c.ledger,reservationId:reserved.reservation_id,raw,image,sender,recipient,subject,body,alt};
+  const good=reviewReservedVisualPackage(args);
+  assert.equal(good.state,'exact_package_reviewed_not_dispatched');
+  assert.equal(good.dispatch_authorized,false);
+  assert.equal(reviewReservedVisualPackage({...args,raw:Buffer.concat([raw,Buffer.from('tamper')])}).reason,'reserved_visual_fingerprint_mismatch');
+  assert.equal(reviewReservedVisualPackage({...args,recipient:'different@example.test'}).reason,'recipient_registry_hold');
+  assert.equal(reviewReservedVisualPackage({...args,sender:'different@example.test'}).reason,'visual_mime_verification_hold');
+  c.ledger.recordEvent({idempotency_key:'visual-optout',subject_ref:c.kwargs.subjectRef,channel:'email',direction:'inbound',event_type:'opt_out',occurred_at:new Date().toISOString(),evidence_ref:'fixture:optout'});
+  assert.equal(reviewReservedVisualPackage(args).reason,'current_contact_authority_hold');
+  assert.equal(fs.readFileSync(journal,'utf8'),before);
+ }finally{dispose(c)}
+});
