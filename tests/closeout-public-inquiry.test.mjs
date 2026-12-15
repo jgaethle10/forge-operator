@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { startFabricLocalRuntime } from '../systemia/mcp/fabric-local-runtime.mjs';
-import { validateCloseoutInquiry, closeoutInquiryReadiness } from '../systemia/mcp/closeout-public-inquiry.mjs';
+import { validateCloseoutInquiry, closeoutInquiryReadiness, createCloseoutInquiryAlertDispatcher } from '../systemia/mcp/closeout-public-inquiry.mjs';
 
 const origin='https://jgaethle10.github.io';
 const payload={
@@ -104,4 +104,70 @@ test('Owned Closeout captures only explicit inquiries, never an order',async()=>
     await runtime.close();
     fs.rmSync(dir,{recursive:true,force:true});
   }
+});
+
+test('Closeout quiesce fences intake and drains exactly one active notification before handoff',async()=>{
+  const dir=fresh(),folder=path.join(dir,'alert-outbox');
+  fs.mkdirSync(folder,{mode:0o700});
+  const refs=['EC-CLOSEOUT-'+'A'.repeat(20),'EC-CLOSEOUT-'+'B'.repeat(20)];
+  for(const reference of refs)fs.writeFileSync(path.join(folder,reference+'.json'),
+    JSON.stringify({schema:'evercraft.closeout.alert.v1',reference,contains_customer_pii:false}),{mode:0o600});
+  let release,entered;
+  const blocked=new Promise(resolve=>{release=resolve});
+  const started=new Promise(resolve=>{entered=resolve});
+  const calls=[];
+  const dispatcher=createCloseoutInquiryAlertDispatcher({storeDir:dir,recipient:'synthetic-owner',
+    notify:async event=>{calls.push(event);entered();await blocked;return {inboxed:1};}});
+  const active=dispatcher.dispatch();
+  try{
+    await started;
+    assert.deepEqual(await dispatcher.dispatch(),{state:'BUSY'});
+    let drained=false;
+    const drain=dispatcher.quiesce().then(result=>{drained=true;return result;});
+    assert.equal(dispatcher.enabled,false);
+    assert.equal(closeoutInquiryReadiness({storeDir:dir,notificationReady:dispatcher.enabled}).intake_available,false);
+    assert.deepEqual(await dispatcher.dispatch(),{state:'QUIESCED'});
+    assert.equal(drained,false);
+    release();
+    assert.deepEqual(await active,{accepted:1,failed:0});
+    assert.deepEqual(await drain,{dispatcher_drained:true,dispatcher_restart_allowed:false});
+    assert.equal(calls.length,1);
+    assert.equal(fs.existsSync(path.join(folder,refs[0]+'.json')),false);
+    assert.equal(fs.existsSync(path.join(folder,refs[1]+'.json')),true);
+    assert.equal(fs.existsSync(path.join(dir,'alert-receipts',refs[0]+'.json')),true);
+    dispatcher.start();
+    assert.deepEqual(await dispatcher.dispatch(),{state:'QUIESCED'});
+    // Synthetic sequential handoff: successor processes the retained alert.
+    const successor=createCloseoutInquiryAlertDispatcher({storeDir:dir,recipient:'synthetic-owner',
+      notify:async event=>{calls.push(event);return {inboxed:1};}});
+    try{
+      assert.deepEqual(await successor.dispatch(),{accepted:1,failed:0});
+      assert.equal(calls.length,2);
+      assert.notEqual(calls[0].dedupe_key,calls[1].dedupe_key);
+      assert.deepEqual(fs.readdirSync(folder),[]);
+    }finally{await successor.quiesce();}
+  }finally{
+    release();await active;await dispatcher.quiesce();
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
+});
+
+test('Closeout quiesce preserves failed in-flight delivery for later retry',async()=>{
+  const dir=fresh(),folder=path.join(dir,'alert-outbox');
+  fs.mkdirSync(folder,{mode:0o700});
+  const reference='EC-CLOSEOUT-'+'C'.repeat(20),file=path.join(folder,reference+'.json');
+  fs.writeFileSync(file,JSON.stringify({schema:'evercraft.closeout.alert.v1',reference}),{mode:0o600});
+  let release;
+  const blocked=new Promise(resolve=>{release=resolve});
+  const dispatcher=createCloseoutInquiryAlertDispatcher({storeDir:dir,recipient:'synthetic-owner',
+    notify:async()=>{await blocked;throw Error('synthetic delivery failure');}});
+  const active=dispatcher.dispatch();
+  const drain=dispatcher.quiesce();
+  try{
+    release();
+    assert.deepEqual(await active,{accepted:0,failed:1});
+    await drain;
+    assert.equal(fs.existsSync(file),true);
+    assert.deepEqual(await dispatcher.dispatch(),{state:'QUIESCED'});
+  }finally{release();await active;await drain;fs.rmSync(dir,{recursive:true,force:true});}
 });
