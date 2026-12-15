@@ -34,3 +34,15 @@ jobs:
 
       - name: Owned customer response and draft review proof
         run: node --test systemia/revenue-desk/owned-gmail-binding.test.mjs systemia/revenue-desk/owned-reply-review.test.mjs systemia/revenue-desk/customer-action-review.test.mjs systemia/revenue-desk/owned-draft-review.test.mjs systemia/revenue-desk/prepared-draft-review.test.mjs
+
+      - name: Offline self-only inline MIME canary proof
+        run: python3 -m unittest discover -s systemia/revenue-desk -p test_inline_visual_canary.py
+
+      - name: Owned inline readback synthetic proof
+        run: node --test systemia/revenue-desk/owned-inline-readback.test.mjs
+
+      - name: Owner-authorized self-only send synthetic proof
+        run: node --test systemia/revenue-desk/owned-inline-self-send.test.mjs
+
+      - name: One-shot owner consent synthetic proof
+        run: node --test systemia/revenue-desk/owned-inline-owner-consent.test.mjs

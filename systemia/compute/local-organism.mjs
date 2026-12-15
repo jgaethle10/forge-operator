@@ -6,6 +6,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { startNodeSeed } from './node-seed.mjs';
+import { createResidentFabricCredentialProvider } from './fabric-resident-credentials.mjs';
 import { YardOperator } from '../yard/operator.mjs';
 import { RemoteAdmissionKeeper } from './remote-admission-keeper.mjs';
 import { prepareNativeBrowserRuntime } from '../evercraft-web/browser-worker/native-runtime.mjs';
@@ -76,6 +77,21 @@ export function resolveLocalOrganismNodeId(cliNodeId = null, envNodeId = process
   return cliNodeId || envNodeId || nodeIdDefault();
 }
 
+// Dynamic by default; explicit stable port is owner configuration, not ingress authorization.
+export function resolveFabricLoopbackPort(value = 0) {
+  if (typeof value !== 'number' && typeof value !== 'string') {
+    throw new Error('invalid Fabric loopback port');
+  }
+  if (!/^(0|[1-9][0-9]{0,4})$/.test(String(value))) {
+    throw new Error('invalid Fabric loopback port');
+  }
+  const port = Number(value);
+  if (port !== 0 && (port < 1024 || port > 65535 || port === 8787)) {
+    throw new Error('invalid Fabric loopback port');
+  }
+  return port;
+}
+
 export async function startLocalOrganism({
   root,
   nodeId = nodeIdDefault(),
@@ -95,6 +111,8 @@ export async function startLocalOrganism({
   leilandObservatory = null,
   companyHeartbeatEnabled = false,
   zeroSpendCapacity = true,
+  fabricLoopbackPort = 0,
+  fabricEdgeCredentialsEnabled = false,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
   placementLabels = ['opportunistic', 'private', 'outbound-only', 'personal-compute', 'persistent-storage'],
@@ -104,7 +122,11 @@ export async function startLocalOrganism({
     throw new Error('releaseRef must be a 40-character immutable source reference');
   }
 
+  const fabricPort = resolveFabricLoopbackPort(fabricLoopbackPort);
   const organismRoot = path.resolve(root);
+  const residentFabricCredentialProvider = createResidentFabricCredentialProvider({
+    root: organismRoot, port: fabricPort, enabled: fabricEdgeCredentialsEnabled,
+  });
   const computeRoot = path.join(organismRoot, 'compute');
   const controlRoot = path.join(computeRoot, 'control');
   const yardState = path.join(controlRoot, 'yard');
@@ -200,6 +222,8 @@ export async function startLocalOrganism({
     allocatorToken,
     placementLabels,
     zeroCost: zeroSpendCapacity === true,
+    residentFabricCredentialProvider,
+    residentSourceReleaseRef: releaseRef,
     browserRuntimeFactory:
       nativeBrowser.ready === true &&
       typeof nativeBrowser.browserRuntimeFactory === 'function'
@@ -287,10 +311,13 @@ export async function startLocalOrganism({
       workloadClass: 'systemia.fabric-local-mcp.v1',
       capacityEndpoint: seed.endpoint,
       allocatorToken,
-      input: { port: 0 },
+      input: { port: fabricPort },
       rollbackTarget: 'local-organism:fabric-previous',
       leaseTtlMs: 3_600_000,
     });
+    if (fabricPort !== 0 && fabric.result.local_url !== 'http://127.0.0.1:' + fabricPort) {
+      throw new Error('Fabric stable loopback origin mismatch');
+    }
     yard.startLeaseKeeper('evercraft-fabric-local-resident', {
       ttlMs: 3_600_000,
       renewEveryMs: 1_800_000,
@@ -306,7 +333,42 @@ export async function startLocalOrganism({
         fabricRoute.local_health_ok === true
       );
     if (!kaidanceRoute.ok || !coreRoute.ok || !fabricLocalHealthy) {
-      throw new Error('local organism route verification failed');
+      // Redacted startup evidence: preserve the existing fail-closed gate.
+      // Never serialize full health, exception text, URLs or receipt values.
+      const states = new Set(['healthy','degraded','unreachable','missing','public_route_unbound','public_route_verified','public_route_mismatch','public_route_unreachable','local_origin_unreachable']);
+      const summarize = route => ({
+        ok: route?.ok === true,
+        state: states.has(route?.state) ? route.state : 'other',
+        health_present: Boolean(route?.health),
+      });
+      const count = value => Number.isSafeInteger(value) && value >= 0 ? value : null;
+      const evidence = {
+        schema: 'evercraft.local-organism.startup-route-failure.v1',
+        kaidance: {
+          ...summarize(kaidanceRoute),
+          coverage_receipt_valid: kaidanceRoute.health?.coverage_receipt_valid === true,
+          pulse_healthy: kaidanceRoute.health?.state === 'healthy',
+        },
+        core: {
+          ...summarize(coreRoute),
+          running: coreRoute.health?.running === true,
+          failed_count: count(coreRoute.health?.failed_count),
+          held_count: count(coreRoute.health?.held_count),
+          service_count: count(coreRoute.health?.service_count),
+          failed_service_keys: (Array.isArray(coreRoute.health?.services) ? coreRoute.health.services : [])
+            .filter(service => service?.status === 'failed' || service?.status === 'held')
+            .map(service => /^[a-z0-9-]{1,64}$/.test(String(service.service_key || '')) ? service.service_key : 'redacted')
+            .slice(0, 32),
+        },
+        fabric: {
+          ...summarize(fabricRoute),
+          local_health_ok: fabricRoute.local_health_ok === true,
+          accepted_by_gate: fabricLocalHealthy,
+          read_only: fabricRoute.health?.read_only === true,
+          edge_attestation_supported: fabricRoute.health?.edge_attestation_supported === true,
+        },
+      };
+      throw new Error('local organism route verification failed: ' + JSON.stringify(evidence));
     }
 
     const pulse = await yard.getKaidancePulse('kaidance-local-resident');
@@ -569,6 +631,8 @@ if (isCli) {
     zeroSpendCapacity: String(
       process.env.EVERCRAFT_LOCAL_ZERO_SPEND ?? 'true'
     ).toLowerCase() !== 'false',
+    fabricLoopbackPort: process.env.EVERCRAFT_FABRIC_MANAGED_LOOPBACK_PORT ?? '0',
+    fabricEdgeCredentialsEnabled: process.env.EVERCRAFT_FABRIC_MANAGED_EDGE_CREDENTIALS === 'true',
     nativeBrowserBootstrap: String(
       process.env.EVERCRAFT_NATIVE_BROWSER_BOOTSTRAP ?? 'true'
     ).toLowerCase() !== 'false',

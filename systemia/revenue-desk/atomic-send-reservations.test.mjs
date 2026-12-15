@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {createHmac} from 'node:crypto';
+import {createHmac,createHash} from 'node:crypto';
 import {EvercraftPassport} from '../passport/passport.mjs';
 import {EvercraftInteractionLedger} from '../interaction-ledger/ledger.mjs';
 import {reconcileGmailOutreach} from './gmail-reconciliation.mjs';
@@ -18,8 +18,15 @@ const sender={
  suppression_current:true,bounce_health_verified:true,hourly_owner_signoff:true
 };
 const messageBody='Hello, we saw your organization specifically request a six-page website QA check. Our offer is a fixed-scope review against six supplied design storyboards, mobile layouts, forms and links. We will send a documented issue list and retest only if agreed.\n\n'+sender.postal_address+'\n'+sender.opt_out_instructions;
+const visualHash='sha256:'+'a'.repeat(64),mimeHash='sha256:'+'b'.repeat(64);
+const recognitionReview={standard_version:'2026-12-13',offer_kind:'specialist_assessment',
+ message_sha256:'sha256:'+createHash('sha256').update('Re: Website QA proposal\n\n'+messageBody).digest('hex'),
+ mime_sha256:mimeHash,visual_sha256:visualHash,business_evidence_ref:'fixture:request',
+ scope_review_ref:'fixture:scope',inline_delivery_ref:'fixture:inline',mobile_review_ref:'fixture:mobile',
+ comprehension_review_ref:'fixture:comprehension',assessment_justification_ref:'fixture:explicit-paid-QA-request'};
 const opportunity={buyer_specific_opening:'You posted a six-page website acceptance-QA request.',
- fixed_scope_deliverables:'Six page QA and one documented report',verified_offer_ref:'evercraft:qa:pilot'};
+ fixed_scope_deliverables:'Six page QA and one documented report',verified_offer_ref:'evercraft:qa:pilot',
+ offer_kind:'specialist_assessment',mime_sha256:mimeHash,visual_sha256:visualHash};
 
 function setup(now=NOW){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-reserve-'));
@@ -37,7 +44,7 @@ function setup(now=NOW){
  const report=reconcileGmailOutreach({
   messages:[],prospects:[{
    prospect_key:'buyer-001',business_email:'buyer@firm.example',
-   source_ref:'public:buyer-request',pain_evidence_ref:'public:website-qa',
+   source_ref:'public:buyer-request',pain_evidence_ref:'public:website-qa',recognition_review:recognitionReview,
    official_contact_verified:true,provider_status_verified:true,
    legal_requirements_verified:true,delivery_scope_verified:true,
    passport_exact_message_permit_verified:true}],
@@ -346,5 +353,83 @@ test('expired or duplicate reservations cannot be treated as executable queue en
   const journal=path.join(c.stateDir,'reservation-events.jsonl');
   fs.appendFileSync(journal,fs.readFileSync(journal,'utf8'));
   assert.throws(review,/duplicate_reservation_identity/);
+ }finally{dispose(c);}
+});
+
+function alternateFixture(c){
+ const file=c.ledger.organizationRegistryFile;
+ const registry=JSON.parse(fs.readFileSync(file,'utf8')).organizations;
+ registry[0].contact_emails.push('second@firm.example');
+ registry[0].contact_subject_refs.push('contact:fixture-second');
+ registry[0].contact_bindings.push({email:'second@firm.example',subject_ref:'contact:fixture-second'});
+ fs.writeFileSync(file,JSON.stringify({organizations:registry}),{mode:0o600});
+ const candidate=(email,project)=>reconcileGmailOutreach({messages:[],prospects:[{prospect_key:project,business_email:email,source_ref:'public:buyer-request',pain_evidence_ref:'public:website-qa',recognition_review:recognitionReview,official_contact_verified:true,provider_status_verified:true,legal_requirements_verified:true,delivery_scope_verified:true,passport_exact_message_permit_verified:true}],organizationRegistry:registry,now:c.kwargs.now,hmacKey,historyComplete:true,providerDailyCap:500});
+ const args=(report,subjectRef)=>({...c.kwargs,report,reportProof:c.sign(report),prospect:report.prospects[0],opportunityRef:report.prospects[0].prospect_ref,subjectRef});
+ return [args(candidate('buyer@firm.example','buyer-001'),'contact:fixture-buyer'),args(candidate('second@firm.example','buyer-002'),'contact:fixture-second')];
+}
+test('separate signed snapshots cannot reserve different aliases and projects at the same organization',()=>{
+ const c=setup();
+ try{
+  const [first,second]=alternateFixture(c);
+  assert.notEqual(first.prospect.contact_ref,second.prospect.contact_ref);
+  assert.notEqual(first.opportunityRef,second.opportunityRef);
+  assert.equal(first.prospect.organization_ref,second.prospect.organization_ref);
+  assert.equal(reserveColdOutreach(first).state,'reserved_not_sent');
+  const r=reserveColdOutreach(second);
+  assert.equal(r.state,'held');
+  assert.deepEqual(r.reasons,['organization_already_reserved']);
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,1);
+ }finally{dispose(c);}
+});
+test('legacy reservations remain auditable and block unrelated reservation until organization mapping is reconciled',()=>{
+ const c=setup();
+ try{
+  const [first,second]=alternateFixture(c);
+  assert.equal(reserveColdOutreach(first).state,'reserved_not_sent');
+  const file=path.join(c.stateDir,'reservation-events.jsonl');
+  const row=JSON.parse(fs.readFileSync(file,'utf8'));delete row.organization_ref;
+  const legacy=JSON.stringify(row)+'\n';fs.writeFileSync(file,legacy,{mode:0o600});
+  assert.equal(inspectReservations({stateDir:c.stateDir}).legacy_organization_unresolved,1);
+  assert.deepEqual(reserveColdOutreach(second).reasons,['legacy_reservation_organization_unresolved']);
+  assert.equal(fs.readFileSync(file,'utf8'),legacy);
+  assert.ok(reviewSuspendedReservations({stateDir:c.stateDir,ledger:c.ledger}).rows[0].reasons.includes('legacy_reservation_organization_unresolved'));
+ }finally{dispose(c);}
+});
+test('signed old snapshot or explicit organization history cannot grant a reservation',()=>{
+ const c=setup();
+ try{
+  for(const value of [undefined,true]){
+   const report={...c.report,prospects:[{...c.report.prospects[0],prior_organization_contact:value}]};
+   assert.deepEqual(reserveColdOutreach({...c.kwargs,report,reportProof:c.sign(report)}).reasons,['signed_contact_preference_or_readiness_hold']);
+  }
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
+ }finally{dispose(c);}
+});
+test('invalid organization reference in persisted reservation is corruption, not free capacity',()=>{
+ const c=setup();
+ try{
+  assert.equal(reserveColdOutreach(c.kwargs).state,'reserved_not_sent');
+  const file=path.join(c.stateDir,'reservation-events.jsonl');
+  const row=JSON.parse(fs.readFileSync(file,'utf8'));
+  fs.writeFileSync(file,JSON.stringify({...row,organization_ref:'invalid'})+'\n',{mode:0o600});
+  assert.throws(()=>inspectReservations({stateDir:c.stateDir}),/corrupt_outreach_reservation_record/);
+ }finally{dispose(c);}
+});
+
+
+test('missing signed recognition review or changed exact message cannot reserve cold outreach',()=>{
+ const c=setup();
+ try{
+  const report={...c.report,prospects:[{...c.report.prospects[0],recognition_review:null}]};
+  const absent=reserveColdOutreach({...c.kwargs,report,reportProof:c.sign(report)});
+  assert.equal(absent.state,'held');
+  assert.ok(absent.reasons.includes('recognition_review_missing_or_invalid'));
+  const changed=reserveColdOutreach({...c.kwargs,subject:'Changed proposal subject'});
+  assert.equal(changed.state,'held');
+  assert.ok(changed.reasons.includes('recognition_review_message_mismatch'));
+  const changedVisual=reserveColdOutreach({...c.kwargs,opportunity:{...opportunity,visual_sha256:'sha256:'+'c'.repeat(64)}});
+  assert.equal(changedVisual.state,'held');
+  assert.ok(changedVisual.reasons.includes('recognition_review_visual_sha256_mismatch'));
+  assert.equal(inspectReservations({stateDir:c.stateDir}).count,0);
  }finally{dispose(c);}
 });

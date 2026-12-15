@@ -551,6 +551,8 @@ export async function startEvercraftComputeNode({
   failureDomain = '',
   zeroCost = false,
   browserRuntimeFactory = null,
+  residentFabricCredentialProvider = null,
+  residentSourceReleaseRef = null,
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   maxStagedBlobBytes = Number(process.env.EVERCRAFT_MAX_STAGED_BLOB_BYTES || 2147483648),
@@ -558,6 +560,9 @@ export async function startEvercraftComputeNode({
   classroomProbePort = Number(process.env.EVERCRAFT_CLASSROOM_LLAMA_PORT || 8080),
 } = {}) {
   if (!root) throw new Error('root is required');
+  if (residentSourceReleaseRef !== null && (typeof residentSourceReleaseRef !== 'string' || !/^[a-f0-9]{40}$/i.test(residentSourceReleaseRef))) {
+    throw new Error('invalid resident source release ref');
+  }
   const loopbackHost = host === '127.0.0.1' || host === '::1' || host === 'localhost';
   const allocatorTokenHash = allocatorToken ? sha(String(allocatorToken)) : null;
   if (!loopbackHost && !allocatorTokenHash) {
@@ -2481,13 +2486,19 @@ export async function startEvercraftComputeNode({
           if (!deviceIdentity) {
             return send(res, 422, { error: 'fabric_local_device_identity_required' });
           }
+          const residentCredentials = typeof residentFabricCredentialProvider === 'function'
+            ? residentFabricCredentialProvider(body.input)
+            : null;
           const runtime = await startFabricLocalRuntime({
             host: '127.0.0.1',
             port: Number(body.input?.port || 0),
             catalog: Array.isArray(body.input?.fabric_catalog)
               ? body.input.fabric_catalog
               : null,
-            challengeToken: String(body.input?.openai_challenge_token || ''),
+            challengeToken: residentCredentials?.challengeToken ?? String(body.input?.openai_challenge_token || ''),
+            visualIngestToken: residentCredentials?.visualIngestToken ?? '',
+            // Bound by the local Compute startup, not allocator request release_ref.
+            residentSourceReleaseRef,
             nodeAttestationProvider: async (nonce) => createNodeAttestation({
               identity: deviceIdentity,
               nonce,
