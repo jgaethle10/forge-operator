@@ -123,7 +123,7 @@ export async function startLocalOrganism({
     throw new Error('releaseRef must be a 40-character immutable source reference');
   }
 
-  if (!['legacy','standby'].includes(fabricCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
+  if (!['legacy','standby','exclusive'].includes(fabricCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
   const fabricPort = resolveFabricLoopbackPort(fabricLoopbackPort);
   const organismRoot = path.resolve(root);
   const residentFabricCredentialProvider = createResidentFabricCredentialProvider({
