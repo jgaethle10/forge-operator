@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
+import {createHash} from 'node:crypto';
 import {spawn,spawnSync} from 'node:child_process';
 import {once} from 'node:events';
 import {startFabricLocalRuntime} from '../systemia/mcp/fabric-local-runtime.mjs';
@@ -26,6 +27,7 @@ const send=(url,description)=>fetch(url+'/api/findmypart/inquiry',{method:'POST'
  headers:{origin:'https://fabric.systemiacommandcenters.com','content-type':'application/json'},
  body:JSON.stringify({part_description:description,equipment_context:'Synthetic equipment',email:'fixture@example.test',consent:true})});
 const encrypted=f=>fs.readdirSync(path.join(f.root,'leads')).filter(x=>x.endsWith('.enc')).sort();
+const digest=(f,name)=>createHash('sha256').update(fs.readFileSync(path.join(f.root,'leads',name))).digest('hex');
 
 test('independent Fabric process death releases authority without losing acknowledged fixture intake', {timeout:30000}, async()=>{
  const f=fixture();let child,exited,standby,successor;
@@ -51,6 +53,7 @@ test('independent Fabric process death releases authority without losing acknowl
   assert.equal(external(f),75);
   assert.equal((await send(ready.url,'Synthetic bearing before crash')).status,201);
   const before=encrypted(f);assert.equal(before.length,1);
+  const beforeDigest=digest(f,before[0]);
   standby=await startFabricLocalRuntime(options(f,'standby'));
   assert.equal((await health(standby.url)).commercial_intake_mode,'standby');
   assert.equal((await send(standby.url,'Synthetic blocked bearing')).status,503);
@@ -65,6 +68,7 @@ test('independent Fabric process death releases authority without losing acknowl
   assert.equal((await health(successor.url)).commercial_writer_authority,'held');
   assert.equal((await send(successor.url,'Synthetic bearing after crash')).status,201);
   const after=encrypted(f);assert.equal(after.length,2);assert.ok(after.includes(before[0]));
+  assert.equal(digest(f,before[0]),beforeDigest);
  }finally{
   if(child&&child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL');
   if(exited)await exited.catch(()=>{});
