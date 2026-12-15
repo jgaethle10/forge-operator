@@ -52,3 +52,6 @@ jobs:
 
       - name: Exact buyer-specific inline MIME package proof
         run: python3 -m unittest discover -s systemia/revenue-desk -p test_visual_message_package.py
+
+      - name: Independent visual provider receipt proof
+        run: node --test systemia/revenue-desk/visual-provider-receipt.test.mjs
