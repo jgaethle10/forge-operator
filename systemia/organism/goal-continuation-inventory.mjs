@@ -11,7 +11,7 @@ import {createGoalStateFile} from './goal-store.mjs';
 import {selectCapabilityAdapter,createCapabilityRegistry} from './capability-runtime.mjs';
 import {runAdmittedGoalContinuation} from './goal-continuation-cycle.mjs';
 import {refreshGoal,FORCED_HUMAN_GATE_WORK_TYPES,FORCED_HUMAN_GATE_IMPACTS} from './goal-runtime.mjs';
-import {reviewHistoricalContinuity} from './historical-continuity-review.mjs';
+import {reviewHistoricalContinuity,summarizeHistoricalReviewWindow} from './historical-continuity-review.mjs';
 const id=x=>typeof x==='string'&&x.length>0&&x.length<=240;
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const hash=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
@@ -731,7 +731,10 @@ export async function runPrivateCompanyInventory({
       readPrivate(authorityRoot,BINDINGS),readPrivate(authorityRoot,EXPECTED),readPrivate(authorityRoot,h.source_relpath)]);
      if(bindingNow.sha256!==bindings.sha256||rosterNow.sha256!==expected.sha256||sourceNow.sha256!==source.sha256)
       throw Error('historical review input changed');
-     historicalReview={status:'private_review_prepared',source_sha256:source.sha256,...review};
+     const reviewWindow=summarizeHistoricalReviewWindow({review,tick,sourceSha256:source.sha256,
+      rosterSha256:expected.sha256,bindingSha256:bindings.sha256,previous:previous?.value});
+     historicalReview={status:'private_review_prepared',source_sha256:source.sha256,...review,
+      review_window:reviewWindow};
     }catch{/* retain current observation; never substitute historic authority */}
    }
   }
