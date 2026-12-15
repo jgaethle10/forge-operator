@@ -8,7 +8,7 @@ import {spawnSync} from 'node:child_process';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {desktopClient,readPrivateJson,writeBinding,callbackCode,refreshBinding} from './owned-gmail-binding.mjs';
 import {sendSelfCanary} from './owned-inline-self-send.mjs';
-import {readSelfCanary} from './owned-inline-readback.mjs';
+import {readSelfCanary,readCanaryManifest} from './owned-inline-readback.mjs';
 import {verifySource} from './owned-draft-review-runner.mjs';
 const here=path.dirname(fileURLToPath(import.meta.url));
 const scopes=['https://www.googleapis.com/auth/gmail.metadata','https://www.googleapis.com/auth/gmail.send'];
@@ -76,7 +76,7 @@ function selectedGif(file){
  const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
  try{
   const st=fs.fstatSync(fd);
-  if(!st.isFile()||st.uid!==process.getuid()||st.size<32||st.size>22000)fail('canary_gif_file_hold');
+  if(!st.isFile()||st.uid!==process.getuid()||st.size<32||st.size>1048576)fail('canary_gif_file_hold');
   const b=fs.readFileSync(fd);
   if(b.length!==st.size||!['GIF87a','GIF89a'].includes(b.subarray(0,6).toString('ascii')))fail('canary_gif_file_hold');
   return b.toString('base64');
@@ -98,7 +98,7 @@ async function main(){
  // Require an explicitly reported exact read-only scope, not an inferred one.
  await resident();
  console.log(JSON.stringify({state:'resident_readonly_preflight_verified',same_client_reuse:true,send_authority:false}));
- const dir=path.join(root,gifMode||fileMode?'inline-gif-canary-one-shot':'inline-canary-one-shot');
+ const dir=path.join(root,fileMode?'inline-commercial-asset-one-shot':gifMode?'inline-gif-canary-one-shot':'inline-canary-one-shot');
  try{fs.mkdirSync(dir,{mode:0o700})}catch(e){if(e.code!=='EEXIST')throw e}
  const st=fs.lstatSync(dir);
  if(fs.realpathSync(dir)!==dir||!st.isDirectory()||st.uid!==process.getuid()||(st.mode&0o077))fail('canary_private_dir_hold');
@@ -113,7 +113,7 @@ async function main(){
  await sendSelfCanary({accessToken:token,mailbox,nonce,imageBase64,approval:process.argv[3],reserve:i=>writeBinding(intent,i),record:m=>writeBinding(receipt,m)});
  console.log(JSON.stringify({state:'self_send_provider_response_saved',customer_send_authority:false,mobile_render_verified:false}));
  const readToken=await resident();
- const result=await readSelfCanary({accessToken:readToken,mailbox,manifest:readPrivateJson(receipt)});
+ const result=await readSelfCanary({accessToken:readToken,mailbox,manifest:readCanaryManifest(receipt)});
  console.log(JSON.stringify({...result,independent_readonly_binding_used:true,resident_readonly_scope_explicitly_verified:true,same_client_reuse:true,temporary_send_token_persisted:false},null,2));
  console.log(gifMode||fileMode?'Open the latest internal canary on your phone; observe animation for at least one complete loop. No attachment opening required.':'Open the latest internal canary on your phone; look for blue and green rectangles.');
 }
