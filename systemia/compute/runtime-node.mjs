@@ -553,6 +553,7 @@ export async function startEvercraftComputeNode({
   browserRuntimeFactory = null,
   residentFabricCredentialProvider = null,
   residentSourceReleaseRef = null,
+  residentFabricCommercialIntakeMode = 'legacy',
   residentCommercialIntakeMode = 'legacy',
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
@@ -561,6 +562,7 @@ export async function startEvercraftComputeNode({
   classroomProbePort = Number(process.env.EVERCRAFT_CLASSROOM_LLAMA_PORT || 8080),
 } = {}) {
   if (!root) throw new Error('root is required');
+  if (!['legacy','standby'].includes(residentFabricCommercialIntakeMode)) throw Error('fabric_commercial_intake_mode_invalid');
   if (residentSourceReleaseRef !== null && (typeof residentSourceReleaseRef !== 'string' || !/^[a-f0-9]{40}$/i.test(residentSourceReleaseRef))) {
     throw new Error('invalid resident source release ref');
   }
@@ -2501,6 +2503,8 @@ export async function startEvercraftComputeNode({
             visualIngestToken: residentCredentials?.visualIngestToken ?? '',
             // Bound by the local Compute startup, not allocator request release_ref.
             residentSourceReleaseRef,
+            // The allocator request cannot select the commercial intake role.
+            commercialIntakeMode: residentFabricCommercialIntakeMode,
             // Only trusted local startup policy, never body.input.
             commercialIntakeMode: residentCommercialIntakeMode,
             nodeAttestationProvider: async (nonce) => createNodeAttestation({
