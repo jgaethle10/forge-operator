@@ -240,6 +240,11 @@ const missionSnapshot = buildSentinelMissionSnapshot(result.snapshot);
 assert.equal(missionSnapshot.schema, 'evercraft.kaidance.mission-snapshot.v1');
 assert.equal(missionSnapshot.mission_key, 'evercraft-life-safety-sentinel');
 assert.equal(missionSnapshot.workflow_key, 'sentinel-life-safety-resident');
+const residentManifest = JSON.parse(fs.readFileSync(
+  new URL('./resident.workflow.json', import.meta.url), 'utf8'
+));
+assert.equal(residentManifest.mission_key, missionSnapshot.mission_key);
+assert.equal(residentManifest.workflow_key, missionSnapshot.workflow_key);
 assert.equal(missionSnapshot.counts.held, 1);
 assert.ok(missionSnapshot.evidence_refs.includes('source-health:weather-a'));
 
