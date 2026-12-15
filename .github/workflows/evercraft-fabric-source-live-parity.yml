@@ -49,13 +49,28 @@ jobs:
         if: always()
         shell: bash
         run: |
-          if test -f "$RUNNER_TEMP/evercraft-fabric-parity.json"; then
+          if test -s "$RUNNER_TEMP/evercraft-fabric-parity.json"; then
             node -e '
-              const r=require(process.argv[1]);
-              console.log("Source:",r.source_capabilities,"Live:",r.live_mcp_capabilities,
-                "HTTP 200:",r.route_ok_count,"Missing source IDs:",r.source_only_ids.join(",")||"none",
-                "Release lineage:",r.release_lineage_state,"Findings:",r.findings.length);
+              (()=>{
+              let r;
+              try { r=require(process.argv[1]); } catch {
+                console.log("HOLD: observation receipt is invalid or incomplete; comparison unavailable.");
+                process.exitCode=1;
+                return;
+              }
+              if(r.observation_state==="unavailable"||r.comparison_available===false){
+                console.log("HOLD: live comparison unavailable; source/live counts and missing IDs unknown.",
+                  "Release lineage:",r.release_lineage_state,"Findings:",r.findings.length);
+              }else{
+                console.log("Source:",r.source_capabilities,"Live:",r.live_mcp_capabilities,
+                  "HTTP 200:",r.route_ok_count,"Missing source IDs:",r.source_only_ids.join(",")||"none",
+                  "Release lineage:",r.release_lineage_state,"Findings:",r.findings.length);
+              }
+              })();
             ' "$RUNNER_TEMP/evercraft-fabric-parity.json" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "HOLD: no observation receipt was produced; live comparison unavailable." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
           fi
       - name: Preserve evidence receipt
         if: always()
