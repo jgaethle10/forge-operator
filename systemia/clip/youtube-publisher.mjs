@@ -1,6 +1,28 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { claimJournalPublish,completeJournalPublishClaim } from '../evercraft-home/clip-journal-claim.mjs';
+
+const REPO_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+const CHANNEL_ID=/^UC[A-Za-z0-9_-]{22}$/;
+const CHANNEL_URL='https://www.googleapis.com/youtube/v3/channels?part=id&mine=true&maxResults=50';
+
+function claimStateRoot(value){
+  if(typeof value!=='string'||!path.isAbsolute(value)) throw new Error('youtube_durable_state_root_required');
+  const root=path.resolve(value);
+  const stat=fs.lstatSync(root);
+  if(!stat.isDirectory()||stat.isSymbolicLink()||fs.realpathSync(root)!==root||
+    (stat.mode&0o777)!==0o700||(typeof process.getuid==='function'&&stat.uid!==process.getuid())){
+    throw new Error('youtube_durable_state_root_not_private');
+  }
+  return root;
+}
+
+function flushDirectory(root){
+  const fd=fs.openSync(root,'r');
+  try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+}
 
 const DOCS=[
   'https://developers.google.com/youtube/v3/docs/videos/insert',
@@ -188,6 +210,39 @@ export function createYouTubePublisherAdapter(config){
         },
       };
 
+      // Confirm the token belongs to the one explicitly configured channel before
+      // acquiring a durable account/media claim. No implicit default account.
+      const accountId=String(config.expectedChannelId??'').trim();
+      if(!CHANNEL_ID.test(accountId)) throw new Error('youtube_expected_channel_required');
+      const stateRoot=claimStateRoot(config.publishStateRoot);
+      const identityResponse=await fetchImpl(CHANNEL_URL,{
+        method:'GET',redirect:'error',headers:{Authorization:'Bearer '+config.accessToken},
+      });
+      const identity=await responsePayload(identityResponse);
+      if(identityResponse.status!==200||identity?.nextPageToken||
+        !Array.isArray(identity?.items)||identity.items.length!==1||
+        identity.items[0]?.id!==accountId) throw new Error('youtube_channel_identity_mismatch');
+
+      // Reuse the existing exclusive-create claim primitive. The identity deliberately
+      // excludes request ID, title and brand so a renamed retry cannot bypass it.
+      const slug='youtube-'+crypto.createHash('sha256').update(JSON.stringify([accountId,observedDigest])).digest('hex');
+      const claim=claimJournalPublish({repoRoot:REPO_ROOT,stateRoot,slug,handoff:{
+        platform:'youtube',accountId,mediaSha256:observedDigest,
+        requestId:String(input.requestId??''),authorizationRef:String(input.authorizationRef??''),
+        metadata,
+      }});
+      const reconciliation=(remoteId=null,reason='youtube_upload_outcome_unconfirmed')=>({
+        state:'reconciliation_required',remoteId,reason,providerMayHavePublished:true,
+        automaticRetryAllowed:false,mediaSha256:observedDigest,sourceRefs:['provider:youtube-data-api-v3'],
+      });
+      if(claim.state!=='claimed') return reconciliation(claim.prior_remote_id||null,'youtube_existing_attempt_held');
+      // Persist directory entry before any network write. If this throws, the claim
+      // remains and no upload is initiated.
+      flushDirectory(stateRoot);
+
+      let result;
+      let remoteId=null;
+      try{
       const sessionResponse=await fetchImpl(base+'?uploadType=resumable&part=snippet%2Cstatus',{
         method:'POST',
         headers:{
@@ -204,32 +259,14 @@ export function createYouTubePublisherAdapter(config){
       const sessionUrl=responseHeader(sessionResponse,'Location');
       if(!sessionUrl) throw new Error('youtube_session_location_missing');
 
-      let finalPayload;
-      try{
-        finalPayload=await uploadChunks({
-          sessionUrl,
-          filePath:input.mediaPath,
-          total,
-          mimeType,
-          token:config.accessToken,
-        });
-        if(!String(finalPayload?.id??'').trim()) throw new Error('youtube_video_id_missing');
-      }catch{
-        // A final PUT may have succeeded even when its response is lost.
-        // Do not expose the resumable session URI or automatically create a new session.
-        return {
-          state:'reconciliation_required',
-          remoteId:null,
-          reason:'youtube_upload_outcome_unconfirmed',
-          providerMayHavePublished:true,
-          automaticRetryAllowed:false,
-          mediaSha256:observedDigest,
-          sourceRefs:['provider:youtube-data-api-v3'],
-        };
-      }
-      const videoId=String(finalPayload.id).trim();
+      const finalPayload=await uploadChunks({
+        sessionUrl,filePath:input.mediaPath,total,mimeType,token:config.accessToken,
+      });
+      const videoId=String(finalPayload?.id??'').trim();
+      if(!videoId) throw new Error('youtube_video_id_missing');
+      remoteId=videoId;
 
-      return {
+      result={
         state:'published',
         remoteId:videoId,
         providerRequestId:videoId,
@@ -241,6 +278,17 @@ export function createYouTubePublisherAdapter(config){
           'provider:youtube-data-api-v3',
         ],
       };
+      }catch{
+        // A provider write may have succeeded. Keep even ambiguous failures held.
+        result=reconciliation(remoteId);
+      }
+      try{
+        completeJournalPublishClaim({claim,receipt:{...result,status:result.state}});
+        flushDirectory(stateRoot);
+      }catch{
+        return reconciliation(remoteId,'youtube_claim_completion_unconfirmed');
+      }
+      return result;
     },
   };
 }
