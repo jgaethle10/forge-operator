@@ -1,8 +1,10 @@
 // Verify an independently signed custody transition against a trusted checkpoint.
-// No signing key, checkpoint persistence, automatic adoption or publication authority.
+// No signing key, automatic adoption or publication authority.
 // Trusted callers must supply the store binding, prior checkpoint and public key
 // independently of the mutable visual store. Recheck under lock before persistence.
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import {acquireCommercialWriter} from './commercial-writer-authority.mjs';
 import {VISUAL_WRITER_LOCK} from './fabric-visual-writer-admission.mjs';
 import {inspectVisualCustody} from './fabric-visual-custody-inventory.mjs';
@@ -30,7 +32,7 @@ export function visualWitnessSigningBytes(body){
 const reply=(status,extra={})=>Object.freeze({schema:'evercraft.visual-witness-verification.v1',status,
  checkpointPersisted:false,storageMutated:false,publicationAuthority:false,...extra});
 
-export function verifyVisualWitnessTransition({stateDir,origin,storeId,prior,publicKeyPem,approval,lockOptions={},ownerUid=process.getuid()}={}){
+function validateApproval({origin,storeId,prior,publicKeyPem,approval}){
  let body;
  try{
   canonicalOrigin(origin);
@@ -50,8 +52,9 @@ export function verifyVisualWitnessTransition({stateDir,origin,storeId,prior,pub
   if(signature.length!==64||signature.toString('base64')!==approval.signature||
      !crypto.verify(null,bytes,key,signature))return reply('signature_invalid');
  }catch{return reply('approval_invalid');}
- const lease=acquireCommercialWriter({lockPath:VISUAL_WRITER_LOCK,...lockOptions});
- if(!lease.acquired)return reply('standby',{authority:lease.state});
+ return {body};
+}
+function verifyLive({stateDir,origin,storeId,ownerUid},body){
  try{
   const inventory=inspectVisualCustody({stateDir,origin,ownerUid});
   if(!inventory.ok||!inventory.bundles.length)return reply('custody_rejected');
@@ -62,5 +65,79 @@ export function verifyVisualWitnessTransition({stateDir,origin,storeId,prior,pub
    signatureVerified:true,liveCustodyMatched:true,requiresLockedCheckpointCommit:true
   });
  }catch{return reply('custody_rejected');}
+}
+
+export function verifyVisualWitnessTransition(options={}){
+ const validated=validateApproval(options);
+ if(!validated.body)return validated;
+ const lease=acquireCommercialWriter({lockPath:VISUAL_WRITER_LOCK,...options.lockOptions});
+ if(!lease.acquired)return reply('standby',{authority:lease.state});
+ try{return verifyLive({...options,ownerUid:options.ownerUid??process.getuid()},validated.body);}
  finally{lease.release();}
+}
+
+// The checkpoint is externally provisioned, outside the visual root. The
+// independent expected prior is required even if the local checkpoint exists.
+// This protects against stale callers and mismatched local state, not rollback
+// of both the external anchor and local checkpoint together.
+const checkpointKeys=['storeId','origin','sequence','fingerprint'];
+function checkpointEqual(a,b){
+ return a&&b&&Object.keys(a).length===checkpointKeys.length&&checkpointKeys.every(k=>Object.hasOwn(a,k)&&a[k]===b[k]);
+}
+function checkpointRead(file,stateDir,uid){
+ const parent=path.dirname(file);
+ const visual=fs.realpathSync(stateDir);
+ if(typeof file!=='string'||!path.isAbsolute(file)||path.resolve(file)!==file||
+    fs.realpathSync(file)!==file||fs.realpathSync(parent)!==parent||
+    parent===visual||parent.startsWith(visual+path.sep)||visual.startsWith(parent+path.sep))throw Error('checkpoint_unsafe');
+ const dir=fs.lstatSync(parent),st=fs.lstatSync(file);
+ if(!dir.isDirectory()||dir.uid!==uid||(dir.mode&0o7777)!==0o700||
+    !st.isFile()||st.uid!==uid||st.nlink!==1||(st.mode&0o7777)!==0o600||st.size>4096)throw Error('checkpoint_unsafe');
+ const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);
+ try{
+  const before=fs.fstatSync(fd);
+  if(before.dev!==st.dev||before.ino!==st.ino||before.size!==st.size||
+    before.uid!==uid||before.nlink!==1||(before.mode&0o7777)!==0o600||!before.isFile())throw Error('checkpoint_changed');
+  const data=fs.readFileSync(fd);
+  const after=fs.fstatSync(fd);
+  if(data.length!==before.size||after.size!==before.size||after.mtimeMs!==before.mtimeMs||after.ctimeMs!==before.ctimeMs)throw Error('checkpoint_changed');
+  return {value:JSON.parse(data.toString('utf8')),stat:before};
+ }finally{fs.closeSync(fd);}
+}
+
+export function commitVisualWitnessTransition(options={}){
+ const {checkpointPath,stateDir,origin,storeId,prior,publicKeyPem,approval,lockOptions={},ownerUid=process.getuid(),checkpointOwnerUid=process.getuid()}=options;
+ const validated=validateApproval({origin,storeId,prior,publicKeyPem,approval});
+ if(!validated.body)return validated;
+ const lease=acquireCommercialWriter({lockPath:VISUAL_WRITER_LOCK,...lockOptions});
+ if(!lease.acquired)return reply('standby',{authority:lease.state});
+ let temp,renamed=false;
+ try{
+  const old=checkpointRead(checkpointPath,stateDir,checkpointOwnerUid);
+  if(!checkpointEqual(old.value,prior))return reply('durable_checkpoint_mismatch');
+  const live=verifyLive({stateDir,origin,storeId,ownerUid},validated.body);
+  if(live.status!=='authorized_candidate_verified')return live;
+  const parent=path.dirname(checkpointPath);
+  const candidate=path.join(parent,'.visual-checkpoint-'+crypto.randomBytes(16).toString('hex'));
+  const fd=fs.openSync(candidate,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600);
+  temp=candidate;
+  try{
+   fs.fchmodSync(fd,0o600);
+   if(fs.fstatSync(fd).uid!==checkpointOwnerUid)throw Error('checkpoint_owner_mismatch');
+   fs.writeFileSync(fd,JSON.stringify(live.nextCheckpoint)+'\n');
+   fs.fsyncSync(fd);
+  }finally{fs.closeSync(fd);}
+  const current=checkpointRead(checkpointPath,stateDir,checkpointOwnerUid);
+  if(!checkpointEqual(current.value,prior)||current.stat.ino!==old.stat.ino||current.stat.dev!==old.stat.dev)return reply('durable_checkpoint_mismatch');
+  const recheck=verifyLive({stateDir,origin,storeId,ownerUid},validated.body);
+  if(recheck.status!=='authorized_candidate_verified')return recheck;
+  fs.renameSync(temp,checkpointPath);renamed=true;temp=undefined;
+  const dirFd=fs.openSync(parent,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY|fs.constants.O_NOFOLLOW);
+  try{fs.fsyncSync(dirFd);}finally{fs.closeSync(dirFd);}
+  const confirmed=checkpointRead(checkpointPath,stateDir,checkpointOwnerUid);
+  if(!checkpointEqual(confirmed.value,live.nextCheckpoint))return reply('checkpoint_commit_uncertain',{requiresReconciliation:true});
+  return reply('checkpoint_committed',{checkpointPersisted:true,nextCheckpoint:live.nextCheckpoint,
+   signatureVerified:true,liveCustodyMatched:true,requiresLockedCheckpointCommit:false});
+ }catch{return reply(renamed?'checkpoint_commit_uncertain':'checkpoint_commit_failed',renamed?{requiresReconciliation:true}:{});}
+ finally{try{if(temp)fs.unlinkSync(temp);}finally{lease.release();}}
 }
