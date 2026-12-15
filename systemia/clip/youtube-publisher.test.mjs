@@ -117,3 +117,86 @@ test('media digest is reverified before starting a YouTube session',async()=>{
   }),/youtube_media_digest_mismatch/);
   assert.equal(called,false);
 });
+
+test('308 without Range resends from byte zero instead of skipping data',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-range-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4');
+  fs.writeFileSync(file,Buffer.alloc(300000,7));
+  const ranges=[];
+  const adapter=createYouTubePublisherAdapter({
+    accessToken:'test',verified:true,allowPublish:true,chunkSizeBytes:256*1024,retryBaseMs:0,
+    fetchImpl:async(url,init)=>{
+      if(init.method==='POST') return response(200,{headers:{Location:'https://upload.example/session'}});
+      ranges.push(init.headers['Content-Range']);
+      if(ranges.length===1) return response(308);
+      if(ranges.length===2) return response(308,{headers:{Range:'bytes=0-262143'}});
+      return response(201,{body:{id:'test-video',status:{privacyStatus:'private'}}});
+    },
+  });
+  const result=await adapter.publish({mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}});
+  assert.equal(result.state,'published');
+  assert.deepEqual(ranges,['bytes 0-262143/300000','bytes 0-262143/300000','bytes 262144-299999/300000']);
+});
+
+test('repeated missing acknowledgements stop without creating another upload session',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-stall-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4');
+  fs.writeFileSync(file,Buffer.alloc(300000,7));
+  let posts=0,puts=0;
+  const adapter=createYouTubePublisherAdapter({
+    accessToken:'test',verified:true,allowPublish:true,chunkSizeBytes:256*1024,maxRetries:2,retryBaseMs:0,
+    fetchImpl:async(url,init)=>{
+      if(init.method==='POST'){posts++;return response(200,{headers:{Location:'https://upload.example/session'}});}
+      puts++;
+      return response(308);
+    },
+  });
+  const result=await adapter.publish({mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}});
+  assert.equal(result.state,'reconciliation_required');
+  assert.equal(result.automaticRetryAllowed,false);
+  assert.equal(posts,1);
+  assert.equal(puts,3);
+});
+
+test('lost final response and unavailable status probe require reconciliation',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-lost-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4');
+  fs.writeFileSync(file,'video');
+  const calls=[];
+  const adapter=createYouTubePublisherAdapter({
+    accessToken:'test',verified:true,allowPublish:true,retryBaseMs:0,
+    fetchImpl:async(url,init)=>{
+      calls.push(init.method);
+      if(init.method==='POST')return response(200,{headers:{Location:'https://upload.example/session'}});
+      if(init.headers['Content-Range'].startsWith('bytes */'))return response(503);
+      throw Error('connection lost');
+    },
+  });
+  const result=await adapter.publish({mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}});
+  assert.equal(result.state,'reconciliation_required');
+  assert.equal(result.providerMayHavePublished,true);
+  assert.equal(result.automaticRetryAllowed,false);
+  assert.deepEqual(calls,['POST','PUT','PUT']);
+});
+
+test('invalid acknowledged range cannot skip unsubmitted data',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-invalid-range-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4');
+  fs.writeFileSync(file,Buffer.alloc(600000,7));
+  let puts=0;
+  const adapter=createYouTubePublisherAdapter({
+    accessToken:'test',verified:true,allowPublish:true,chunkSizeBytes:256*1024,retryBaseMs:0,
+    fetchImpl:async(url,init)=>{
+      if(init.method==='POST')return response(200,{headers:{Location:'https://upload.example/session'}});
+      puts++;
+      return response(308,{headers:{Range:'bytes=0-599999'}});
+    },
+  });
+  const result=await adapter.publish({mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}});
+  assert.equal(result.state,'reconciliation_required');
+  assert.equal(puts,1);
+});
