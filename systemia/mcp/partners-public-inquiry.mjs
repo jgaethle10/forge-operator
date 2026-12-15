@@ -1,6 +1,7 @@
 // Evercraft Partners founding applications. Privacy-first, independently bounded
 // intake. Applications never create partner authority, customer orders or payouts.
 import fs from 'node:fs';
+import {createDrainableAlertDispatcher} from './drainable-alert-dispatcher.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -216,12 +217,10 @@ export function createPartnerApplicationDispatcher({
  notify,intervalMs=60000,
 }={}){
  const enabled=Boolean(recipient&&(notify||(baseUrl&&token)));
- if(!enabled)return {enabled:false,dispatch:async()=>({state:'NOT_CONFIGURED'}),start:()=>{},stop:()=>{}};
+ if(!enabled)return createDrainableAlertDispatcher({enabled:false});
  const sender=notify||createNotificationClient({baseUrl,token,timeoutMs:3500}).notify;
- let busy=false,timer=null;
- async function dispatch(){
-  if(busy)return {state:'BUSY'};busy=true;
-  try{
+ return createDrainableAlertDispatcher({enabled,intervalMs,runBatch:async(canContinue)=>{
+   if(!canContinue())return {accepted:0,failed:0};
    safeFolder(folder,{create:false});
    safeFolder(path.join(folder,'alert-outbox'),{create:false});safeFolder(path.join(folder,'alert-receipts'));
    if(key)reconcilePartnerApplicationAlerts({storeDir:folder,key});
@@ -229,6 +228,7 @@ export function createPartnerApplicationDispatcher({
    const queue=fs.readdirSync(path.join(folder,'alert-outbox'))
       .filter(x=>/^EVP-[A-F0-9]{24}\.json$/.test(x)).sort().slice(0,20);
    for(const filename of queue){
+    if(!canContinue())break;
     const queued=path.join(folder,'alert-outbox',filename),receipt=path.join(folder,'alert-receipts',filename);
     try{
      const stat=fs.lstatSync(queued);
@@ -249,14 +249,13 @@ export function createPartnerApplicationDispatcher({
       dedupe_key:'partners:'+alert.reference,dedupe_window_seconds:604800,
       data:{application_reference:alert.reference,contains_customer_pii:false},
      });
-     if(Number(result?.inboxed??result?.result?.inboxed??0)<1)throw Error('no_durable_inbox_ack');
+     const inboxed=Number(result?.inboxed??result?.result?.inboxed??0);
+     if(!Number.isFinite(inboxed)||inboxed<1)throw Error('no_durable_inbox_ack');
      privateWrite(path.dirname(receipt),path.basename(receipt),JSON.stringify({
       reference:alert.reference,relay_inboxed:true,human_seen:false})+'\n');
      fs.unlinkSync(queued);accepted++;
     }catch{failed++}
    }
    return {accepted,failed};
-  }finally{busy=false}
- }
- return {enabled,dispatch,start(){if(timer)return;timer=setInterval(()=>{void dispatch().catch(()=>{})},Math.max(5000,intervalMs));timer.unref?.()},stop(){if(timer)clearInterval(timer);timer=null}};
+ }});
 }
