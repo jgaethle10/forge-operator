@@ -258,3 +258,38 @@ sender and contact authority; perform a controlled approved release.
 A stale report after interactive approval/consent must hold rather than
 silently refresh or bypass review. No actual customer contact, live
 activation, revenue, or unattended dispatch is established by this change.
+
+
+### One-body commercial continuity / Next Dollar OS
+
+The existing Kaidance company heartbeat can now project the same private
+Revenue Desk historical reconciliation receipt and 30-hour owned Gmail
+metadata snapshot into `commercial_continuity` in its existing report.
+`commercial-continuity-review.mjs` validates both sources and emits aggregate
+counts, scope, source fingerprints, freshness, explicit unknown cash and
+outreach fields, and one stable revenue review task. It does not create a
+second opportunity database, change prior-contact restrictions, infer
+complete Gmail coverage, or advance an opportunity from a metadata match.
+Historical and recent message populations can overlap and must not be added.
+
+Existing heartbeat configuration, on the single canonical owner runtime only:
+- `SYSTEMIA_KAIDANCE_COMMERCIAL_CONTINUITY_ENABLED=true`
+- `SYSTEMIA_COMMERCIAL_CONTINUITY_ROOT`: existing owned mode-0700 Revenue Desk root
+- `SYSTEMIA_COMMERCIAL_HISTORICAL_RECEIPT`: existing private historical receipt JSON
+- `SYSTEMIA_COMMERCIAL_RECENT_SNAPSHOT`: existing private owned Gmail metadata JSON
+
+No auto-discovery of secrets or selection of competing records. The owner
+runtime must explicitly bind the authoritative files. CI cannot enable this
+private adapter; missing or invalid binding results in a review hold. The
+projection is a report of supplied evidence, not cryptographic authentication
+of the receipt issuer. A read-only source match is not delivery or authorization.
+
+Next Dollar OS (#2891) and the existing Revenue Radar, daily operations
+dashboard, and research/offer views consume the same canonical review
+projection; they do not acquire send or payment authority. Deployment requires
+an authenticated private route to the existing heartbeat report, current
+source refresh through the existing runtime, and stable opportunity/organization
+mapping through Passport and Interaction Ledger. No public data publication,
+new scheduler, payment, outreach, or new CRM is implied. Inbound buyer,
+accepted-work, payment/refund and fulfillment receipts remain separate
+authoritative inputs. Missing payment evidence is unknown, never zero.
