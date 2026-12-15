@@ -2,6 +2,7 @@
 # Lifetime writer fence. No provisioning, no service changes, no credential reads.
 # Production callers must BOTH opt in before sharing mutable stores.
 set -Eeuo pipefail
+umask 077
 
 validate_lock() {
   local lock="$1" owner="$2" dir
@@ -61,14 +62,21 @@ if [[ "${1:-}" == --self-test ]]; then
   (run_locked "$lock" "$owner" /bin/true)
   echo 'SUCCESSOR_AFTER_RELEASE=PASS'
   (
-    run_locked "$lock" "$owner" /bin/bash -c '
-      printf "ready\n" > "$1/ready"
-      read -r _ < "$1/release"
-    ' bash "$tmp"
+    run_locked "$lock" "$owner" /usr/bin/node -e '
+      const fs=require("node:fs"), dir=process.argv[1];
+      fs.writeFileSync(dir+"/ready","ready\n");
+      const fd=fs.openSync(dir+"/release","r");
+      fs.readSync(fd,Buffer.alloc(1),0,1,null);
+      fs.closeSync(fd);
+    ' "$tmp"
   ) &
   holder=$!
   read -r -t 10 signal <&"$ready_fd"
   [[ "$signal" == ready ]]
+  rc=0
+  (run_locked "$lock" "$owner" /bin/true) || rc=$?
+  [[ "$rc" == 75 ]]
+  echo 'NODE_RESIDENT_LIFETIME_EXCLUSION=PASS'
   kill -KILL "$holder"
   wait "$holder" 2>/dev/null || true
   holder=''
