@@ -12,10 +12,10 @@ const requiredStory=['feed','square','story','motionStage','graphicsPlan'];
 const requiredCampaign=['feed','social','square','story','site','motion'];
 
 export function inspectVisualCustody({stateDir,origin,ownerUid=process.getuid()}={}){
- const files=[],bundles=[],issues=[];
+ const files=[],bundles=[],issues=[],indexEntries=[];
  let bytes=0;
  const result=()=>({schema:'evercraft.visual-custody-inventory.v1',ok:issues.length===0,
-  files,bundles,issues,bytes,content_authenticity_verified:false,
+  files,bundles,issues,bytes,indexEntries:issues.length?[]:indexEntries,content_authenticity_verified:false,
   publication_authority:false,storage_mutated:false});
  const fail=code=>{throw Error(code);};
  try{
@@ -99,6 +99,12 @@ export function inspectVisualCustody({stateDir,origin,ownerUid=process.getuid()}
    }
    checkAssets(assets);
    bundles.push({slug:name,kind:story?'story':'campaign',sourceDigest:digest,files:entries.length});
+   // Derived exclusively from the validated source and local asset references.
+   indexEntries.push({slug:name,title:story?String(source.title||''):String(source.product||'')+' • '+String(source.offer||''),
+    canonicalUrl:story?manifest.canonicalUrl:assets.site,socialCardUrl:assets.feed,
+    motionStageUrl:story?assets.motionStage:assets.motion,evidenceState:story?source.evidenceState:source.truthState,
+    storyDigest:digest,publishedAt:story?source.publishedAt||null:null,kind:story?'evidence_story':'commercial_campaign',
+    ...(campaign?{offerUrl:source.offerUrl}:{}),publicationAuthority:false});
   }
   if(roots.length&&(!roots.includes('index.html')||!roots.includes('index.json')))fail('root_index_missing');
  }catch(error){
