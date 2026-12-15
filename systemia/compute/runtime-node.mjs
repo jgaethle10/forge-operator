@@ -555,6 +555,10 @@ export async function startEvercraftComputeNode({
   residentSourceReleaseRef = null,
   residentCommercialIntakeMode = 'legacy',
   residentFaieWriterMode = 'legacy',
+  residentVisualWriterMode = 'legacy',
+  residentVisualStateDir = '',
+  residentVisualOrigin = '',
+  residentVisualExpectedFingerprint = '',
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   maxStagedBlobBytes = Number(process.env.EVERCRAFT_MAX_STAGED_BLOB_BYTES || 2147483648),
@@ -567,6 +571,7 @@ export async function startEvercraftComputeNode({
   }
   if (!['legacy','standby','exclusive'].includes(residentCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
   if (!['legacy','standby','exclusive'].includes(residentFaieWriterMode)) throw Error('faie_writer_mode_invalid');
+  if (!['legacy','standby','recovered_readonly'].includes(residentVisualWriterMode)) throw Error('visual_writer_mode_invalid');
   const loopbackHost = host === '127.0.0.1' || host === '::1' || host === 'localhost';
   const allocatorTokenHash = allocatorToken ? sha(String(allocatorToken)) : null;
   if (!loopbackHost && !allocatorTokenHash) {
@@ -2506,6 +2511,10 @@ export async function startEvercraftComputeNode({
             // Only trusted local startup policy, never body.input.
             commercialIntakeMode: residentCommercialIntakeMode,
             faieWriterMode: residentFaieWriterMode,
+            visualWriterMode: residentVisualWriterMode,
+            visualStateDir: residentVisualStateDir,
+            visualOrigin: residentVisualOrigin,
+            visualExpectedFingerprint: residentVisualExpectedFingerprint,
             nodeAttestationProvider: async (nonce) => createNodeAttestation({
               identity: deviceIdentity,
               nonce,
