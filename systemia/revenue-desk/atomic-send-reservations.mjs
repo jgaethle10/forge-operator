@@ -5,6 +5,8 @@ import {fileURLToPath} from 'node:url';
 import { createHmac, createHash, timingSafeEqual, randomUUID } from 'node:crypto';
 import { EvercraftInteractionLedger } from '../interaction-ledger/ledger.mjs';
 import { checkOutboundCandidate } from './gmail-reconciliation.mjs';
+import { refreshBinding } from './owned-gmail-binding.mjs';
+import { reconcileVisualProviderReceipt } from './visual-provider-receipt.mjs';
 
 // Owned PRIVATE single-filesystem reservation gate. No Gmail send action.
 // Multiple agents must share exactly one stateDir and Passport/Interaction Ledger.
@@ -383,5 +385,50 @@ export function readReservedVisualProviderIntent(input){
   const record=privateRecord(file);
   if(record.schema!=='evercraft.revenue.visual-provider-id-custody.v1'||record.reservation_id!==row.reservation_id||record.attempt_fingerprint!==sha(JSON.stringify(attempt))||typeof record.provider_message_id!=='string'||! /^[A-Za-z0-9_-]{1,256}$/.test(record.provider_message_id))throw Error('attempt_provider_custody_mismatch');
   return {schema:'evercraft.revenue.visual-provider-intent.v1',reservation_id:row.reservation_id,attempted_at:attempt.attempted_at,provider_message_id:record.provider_message_id,message_fingerprint:row.message_fingerprint,mime_fingerprint:row.mime_fingerprint,visual_fingerprint:row.visual_fingerprint};
+ });
+}
+
+// Read-only Gmail reconciliation followed by local, idempotent ledger finalization.
+// The owned runtime supplies its existing private client/binding. No external
+// send, quota release, or retry of an uncertain provider operation is performed.
+export async function finalizeReservedVisualReceipt(input={}){
+ if(input.acknowledgment!=='FINALIZE_VERIFIED_PROVIDER_RECEIPT'||!(input.ledger instanceof EvercraftInteractionLedger))throw Error('receipt_finalization_authority_hold');
+ const {stateDir,reservationId,ledger,client,binding,raw,image,sender,recipient,subject,body,alt,fetchImpl=globalThis.fetch}=input;
+ const key={stateDir,reservationId};
+ const intent=readReservedVisualProviderIntent(key);
+ if(intent.schema!=='evercraft.revenue.visual-provider-intent.v1')return {state:'held',reason:intent.reason??'provider_outcome_unknown',automatic_retry:false,dispatch_authorized:false};
+ // Never accept a caller-asserted SENT flag or prebuilt receipt.
+ const token=await refreshBinding({client,binding,expectedMailbox:sender,fetchImpl,requireExplicitScope:true});
+ const receipt=await reconcileVisualProviderReceipt({accessToken:token,mailbox:sender,intent,raw,image,sender,recipient,subject,body,alt,fetchImpl});
+ return withAttempt(key,(dir,row,attempt)=>{
+  // Recheck private custody after the network read, under the same lock.
+  const provider=privateRecord(path.join(dir,reservationId+'.provider-id.json'));
+  if(provider.schema!=='evercraft.revenue.visual-provider-id-custody.v1'||provider.reservation_id!==reservationId||provider.attempt_fingerprint!==sha(JSON.stringify(attempt))||provider.provider_message_id!==intent.provider_message_id||
+     attempt.attempted_at!==intent.attempted_at||!['message_fingerprint','mime_fingerprint','visual_fingerprint'].every(k=>intent[k]===row[k])||
+     receipt.reservation_id!==reservationId||receipt.provider_message_id!==provider.provider_message_id||receipt.message_sha256!==row.message_fingerprint||receipt.approved_mime_sha256!==row.mime_fingerprint||receipt.visual_sha256!==row.visual_fingerprint||receipt.provider_sent_verified!==true||receipt.semantic_mime_verified!==true)throw Error('receipt_finalization_custody_hold');
+  // Gmail may report a whole-second timestamp. Never predate the durable
+  // attempt or pretend a late send occurred while its permit was valid.
+  const occurredMs=Math.max(Date.parse(attempt.attempted_at),Date.parse(receipt.provider_recorded_at));
+  if(!Number.isFinite(occurredMs)||occurredMs>Date.now())throw Error('receipt_finalization_clock_hold');
+  const occurredAt=new Date(occurredMs).toISOString();
+  const record={schema:'evercraft.revenue.verified-provider-custody.v1',attempt_fingerprint:sha(JSON.stringify(attempt)),provider_id_fingerprint:sha(JSON.stringify(provider)),occurred_at:occurredAt,receipt};
+  const file=path.join(dir,reservationId+'.verified-receipt.json');
+  if(fs.existsSync(file)){
+   if(JSON.stringify(privateRecord(file))!==JSON.stringify(record))throw Error('receipt_finalization_evidence_conflict');
+  }else exclusivePrivateRecord(file,record);
+  const evidence='gmail-receipt:'+sha(JSON.stringify(record));
+  // Stable keys allow the same receipt to finish after a crash between
+  // Passport consumption and Interaction Ledger event recording.
+  const result=ledger.finalizePermittedContact({subject_ref:row.ledger_subject_ref,actor_ref:row.actor_ref,channel:'email',content_fingerprint:row.message_fingerprint,
+   provider_evidence_ref:evidence,occurred_at:occurredAt,permit_id:row.passport_permit_id,
+   permit_consumption_idempotency_key:'visual-consume:'+reservationId,interaction_idempotency_key:'visual-interaction:'+reservationId});
+  if(result.state!=='finalized'||result.outbound_recorded!==true||result.provider_evidence_ref!==evidence)throw Error('receipt_finalization_ledger_hold');
+  const marker={schema:'evercraft.revenue.visual-finalization.v1',reservation_id:reservationId,receipt_fingerprint:sha(JSON.stringify(record)),provider_evidence_ref:evidence,occurred_at:occurredAt};
+  const markerFile=path.join(dir,reservationId+'.finalized.json');
+  const duplicate=fs.existsSync(markerFile);
+  if(duplicate){
+   if(JSON.stringify(privateRecord(markerFile))!==JSON.stringify(marker))throw Error('receipt_finalization_marker_conflict');
+  }else exclusivePrivateRecord(markerFile,marker);
+  return {schema:marker.schema,state:'provider_sent_and_interaction_recorded',duplicate_finalization:duplicate,provider_sent_verified:true,permit_consumed:true,outbound_recorded:true,delivery_verified:false,mobile_render_verified:false,provider_write_performed:false,automatic_retry:false,dispatch_authorized:false,quota_released:false};
  });
 }
