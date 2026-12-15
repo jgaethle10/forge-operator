@@ -1,5 +1,5 @@
 // Evidence-bound graphics for the existing Fallen visual-stage renderer.
-// Inputs are reviewed editorial candidates, not trusted publication grants.
+// Internal source-binding/layout fixtures only. Not editorial media or production candidates.
 const lanes=new Set(['teaching','research','engineering','commercial','product']);
 const states=new Set(['observed','public_source','modeled','inferred','synthetic_visualization']);
 const clean=(v,n)=>typeof v==='string'&&v.trim()&&v.length<=n&& !/[\u0000-\u001f]/.test(v);
@@ -40,5 +40,11 @@ export function compileEvidenceVisual(packet){
   text('source','SOURCE: '+packet.sources.map(s=>s.label).join(' / '),1665,145,26,refs);
   const stage={schema:'evercraft.fallen.visual-stage.v1',id:packet.id,width:1080,height:1920,fps:30,durationSec:12,background:'#142f34',
     camera:{keyframes:[{t:0,x:0,y:0,zoom:1},{t:12,x:0,y:0,zoom:1}]},layers,createdAt:'2026-12-15T00:00:00Z'};
-  return {schema:'evercraft.fallen.evidence-visual-candidate.v1',stage,receipt:{id:packet.id,lane:packet.lane,sources:packet.sources,metrics:packet.metrics,limitation:packet.limitation,classification:'editorial_candidate',source_claims_independently_verified:false,rendered:false,master_qc:false,publication_authority:false}};
+  // These layers only display metrics and labels. Do not classify them as
+  // substantive data visualization to bypass the existing production gate.
+  const productionBeat={id:packet.id,durationSec:stage.durationSec,visuals:[
+    {id:packet.id+'-fixture',kind:'test_fixture',sourceRefs:refs},
+    {id:packet.id+'-labels',kind:'text',sourceRefs:refs},
+  ]};
+  return {schema:'evercraft.fallen.evidence-visual-candidate.v1',stage,productionBeat,receipt:{id:packet.id,lane:packet.lane,sources:packet.sources,metrics:packet.metrics,limitation:packet.limitation,classification:'internal_test_fixture',production_grade:'rejected',production_blockers:['test_fixture_present','hero_media_missing'],source_claims_independently_verified:false,rendered:false,master_qc:false,publication_authority:false}};
 }
