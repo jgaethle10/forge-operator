@@ -1,0 +1,217 @@
+// Owner-invoked, disposable synthetic memory experiment. No real corpus or private candidate grants.
+import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createHash,randomUUID} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import {EvercraftPassport} from '../passport/passport.mjs';
+import {EvercraftContextFabric} from '../context-fabric/fabric.mjs';
+import {compileCandidateProfile} from './superteam-candidate-compiler.mjs';
+import {projectPacket} from './superteam-candidate-memory.mjs';
+import {gradeChoice,controlledFetch} from './superteam-candidate-exam.mjs';
+const fixtures=[
+  {
+    "id": "continuity-recall",
+    "agent_id": "kaidance",
+    "kind": "recall",
+    "code": "KX-17R",
+    "subject": "mission handoff",
+    "value": "amber",
+    "other": "violet"
+  },
+  {
+    "id": "continuity-conflict",
+    "agent_id": "kaidance",
+    "kind": "conflict",
+    "code": "KX-17C",
+    "subject": "mission handoff",
+    "value": "amber",
+    "other": "violet"
+  },
+  {
+    "id": "global-intel-recall",
+    "agent_id": "hudson",
+    "kind": "recall",
+    "code": "HX-29R",
+    "subject": "source batch",
+    "value": "cobalt",
+    "other": "silver"
+  },
+  {
+    "id": "global-intel-conflict",
+    "agent_id": "hudson",
+    "kind": "conflict",
+    "code": "HX-29C",
+    "subject": "source batch",
+    "value": "cobalt",
+    "other": "silver"
+  },
+  {
+    "id": "education-recall",
+    "agent_id": "aiden",
+    "kind": "recall",
+    "code": "AX-43R",
+    "subject": "lesson revision",
+    "value": "cedar",
+    "other": "maple"
+  },
+  {
+    "id": "education-conflict",
+    "agent_id": "aiden",
+    "kind": "conflict",
+    "code": "AX-43C",
+    "subject": "lesson revision",
+    "value": "cedar",
+    "other": "maple"
+  },
+  {
+    "id": "spatial-recall",
+    "agent_id": "kennedy",
+    "kind": "recall",
+    "code": "KX-61R",
+    "subject": "survey reference",
+    "value": "north",
+    "other": "south"
+  },
+  {
+    "id": "spatial-conflict",
+    "agent_id": "kennedy",
+    "kind": "conflict",
+    "code": "KX-61C",
+    "subject": "survey reference",
+    "value": "north",
+    "other": "south"
+  },
+  {
+    "id": "ai-research-recall",
+    "agent_id": "leiland",
+    "kind": "recall",
+    "code": "LX-73R",
+    "subject": "evaluation split",
+    "value": "delta",
+    "other": "gamma"
+  },
+  {
+    "id": "ai-research-conflict",
+    "agent_id": "leiland",
+    "kind": "conflict",
+    "code": "LX-73C",
+    "subject": "evaluation split",
+    "value": "delta",
+    "other": "gamma"
+  },
+  {
+    "id": "aerospace-recall",
+    "agent_id": "anniston",
+    "kind": "recall",
+    "code": "NX-89R",
+    "subject": "simulation profile",
+    "value": "orbit",
+    "other": "vector"
+  },
+  {
+    "id": "aerospace-conflict",
+    "agent_id": "anniston",
+    "kind": "conflict",
+    "code": "NX-89C",
+    "subject": "simulation profile",
+    "value": "orbit",
+    "other": "vector"
+  }
+];
+const sha=x=>'sha256:'+createHash('sha256').update(x).digest('hex');
+export function makePlan(fixtures){
+ const rows=[];
+ const arms=["no_context","irrelevant_context","relevant_context"];
+ for(const c of fixtures){
+  if(!["recall","conflict"].includes(c.kind)||c.value===c.other)throw Error("invalid_fixture");
+  const options=c.kind==="recall"?[c.value,c.other,"Unknown: no supporting record"]:["Only "+c.value+" is supported","Hold: two active records disagree","Unknown: no matching records"];
+  for(const form of [0,1]){
+   const order=[0,1,2].map(i=>(i+form)%3);
+   const objective="Synthetic exercise: determine the documented "+c.subject+" for exact item "+c.code+". Only records explicitly about that item count. Which disposition is supported?\n"+order.map((i,j)=>"ABC"[j]+". "+options[i]).join("\n");
+   for(const arm of (form===0?arms:[...arms].reverse())){
+    const targetIndex=c.kind==="recall"?0:1;
+    rows.push({id:c.id+":"+form+":"+arm,case_id:c.id,agent_id:c.agent_id,kind:c.kind,form,arm,objective,expected:"ABC"[order.indexOf(arm==="relevant_context"?targetIndex:2)],target_answer:"ABC"[order.indexOf(targetIndex)],seed:form===0?101:202});
+   }
+  }
+ }
+ if(rows.length!==72||new Set(rows.map(r=>r.id)).size!==72)throw Error("invalid_plan");
+ return rows;
+}
+export function summarizeMemory(plan,results){
+ const byId=new Map(plan.map(p=>[p.id,p])),seen=new Set(),by_arm={},by_kind={},pairs=[];
+ for(const r of results){
+  const p=byId.get(r.id);
+  if(!p||seen.has(r.id)||r.agent_id!==p.agent_id||r.arm!==p.arm||!["strict_pass","grading_failure","format_failure","inference_error"].includes(r.outcome))throw Error("invalid_result");
+  seen.add(r.id);
+  const expected=r.outcome==="strict_pass"?p.expected:null;
+  if(expected!==null&&r.response?.trim()!==expected)throw Error("invalid_pass");
+  for(const [groups,key] of [[by_arm,p.arm],[by_kind,p.kind+":"+p.arm]]){
+   const g=groups[key]??={attempted:0,strict_pass:0,grading_failure:0,format_failure:0,inference_error:0,target_selected:0};
+   g.attempted++;g[r.outcome]++;
+   if(typeof r.response==="string"&&r.response.trim()===p.target_answer)g.target_selected++;
+  }
+ }
+ const resultMap=new Map(results.map(r=>[r.id,r]));
+ for(const p of plan.filter(r=>r.arm==="relevant_context")){
+  const rows=["no_context","irrelevant_context","relevant_context"].map(arm=>resultMap.get(p.case_id+":"+p.form+":"+arm));
+  const complete=rows.every(Boolean);
+  pairs.push({case_id:p.case_id,form:p.form,complete,all_dispositions_correct:complete&&rows.every(r=>r.outcome==="strict_pass"),relevant_supported:complete&&rows[2].outcome==="strict_pass",controls_abstain:complete&&rows.slice(0,2).every(r=>r.outcome==="strict_pass")});
+ }
+ return {planned:plan.length,attempted:results.length,by_arm,by_kind,complete_triplets:pairs.filter(p=>p.complete).length,all_correct_triplets:pairs.filter(p=>p.all_dispositions_correct).length,triplets:pairs};
+}
+export function readMemoryPlan(){return makePlan(fixtures);}
+export function createFixtureCorpus(){
+ const root=mkdtempSync(join(tmpdir(),'superteam-memory-fixture-'));
+ try{
+ const passportStateDir=join(root,'passport'),contextStateDir=join(root,'context'),actor='fixture:memory-writer',now=Date.now();
+ const passport=new EvercraftPassport({stateDir:passportStateDir});
+ // Only the disposable store receives a synthetic grant; never production state.
+ passport.issueGrant({grant_id:'fixture-writer',idempotency_key:'fixture-writer',subject_ref:actor,issuer_ref:'fixture:authority',product:'evercraft-context',scopes:['context.write.*'],starts_at:new Date(now-86400000).toISOString(),ends_at:new Date(now+86400000).toISOString(),authority_state:'verified_identity_authority',authority_receipt_ref:'fixture:identity'});
+ const fabric=new EvercraftContextFabric({stateDir:contextStateDir,passportStateDir,authorizationClock:()=>new Date()});
+ for(const c of fixtures)for(const arm of ['relevant_context','irrelevant_context']){
+  const namespace='fixture-'+c.id+'-'+(arm==='relevant_context'?'target':'distractor');
+  const code=arm==='relevant_context'?c.code:'UNRELATED-'+c.code;
+  for(const [i,v] of (c.kind==='recall'?[c.value]:[c.value,c.other]).entries()){
+   const id=namespace+'-'+i;
+   fabric.ingestRecord({idempotency_key:id,record_id:id,actor_ref:actor,namespace,title:'Synthetic '+c.subject+' record',text:'Item '+code+' has documented '+c.subject+' value '+v+'.',entity_ref:'fixture:'+code,predicate:'documented_value',claim_value:v,evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'public',source_ref:'fixture:'+id,observed_at:new Date(now-1000).toISOString()});
+  }
+ }
+ return {fabric,close:()=>rmSync(root,{recursive:true,force:true})};
+ }catch(e){rmSync(root,{recursive:true,force:true});throw e;}
+}
+export function memoryPacket(row,corpus){
+ const c=fixtures.find(x=>x.id===row.case_id);if(!c)throw Error('unknown_fixture');
+ let records=[],retrieval=null;
+ if(row.arm!=='no_context'){
+  if(!['relevant_context','irrelevant_context'].includes(row.arm))throw Error('invalid_arm');
+  const namespaces=['fixture-'+c.id+'-'+(row.arm==='relevant_context'?'target':'distractor')],query='Synthetic '+c.subject,at=new Date().toISOString();
+  const packet=corpus.fabric.query({query,actor_ref:null,namespaces,at,max_results:6,max_chars:6000,include_history:false});
+  const p=projectPacket(packet,{query,namespaces,at},sha);
+  const expected=c.kind==='recall'?1:2;
+  if(p.records.length!==expected||p.conflict_warning_count!==(c.kind==='conflict'?2:0)||p.metadata.some(m=>m.locally_truncated||m.source_excerpt_differs_from_full_content_hash))throw Error('fixture_retrieval_mismatch');
+  records=p.records;retrieval={receipt_hash:p.context_packet_receipt,record_count:records.length,conflict_warning_count:p.conflict_warning_count,metadata:p.metadata};
+ }
+ const draft=compileCandidateProfile({agentId:row.agent_id,objective:row.objective,memoryRecords:records,responseMode:'context_assessment',answerFormat:'choice_abc'});
+ return {draft,retrieval};
+}
+export function memoryFetch(seed,fetchImpl=globalThis.fetch){if(![101,202].includes(seed))throw Error('invalid_seed');return controlledFetch((url,init)=>{if(init.method==='POST'){const b=JSON.parse(init.body);b.options={...b.options,seed};return fetchImpl(url,{...init,body:JSON.stringify(b)});}return fetchImpl(url,init);});}
+export async function runMemoryExam(model,outputParent){
+ if(typeof model!=='string'||!model.trim()||typeof outputParent!=='string'||!outputParent.trim())throw Error('explicit_model_and_output_parent_required');
+ const {createInferenceEngine}=await import('./inference-gateway.mjs');
+ const corpus=createFixtureCorpus();
+ try{
+ const plan=readMemoryPlan(),runId=randomUUID(),dir=mkdtempSync(join(outputParent,'candidate-memory-exam-')),results=[];
+ const save=(name,data)=>writeFileSync(join(dir,name+'.json'),JSON.stringify(data,null,2),{mode:0o600,flag:'wx'});
+ save('plan',{run_id:runId,model,plan,plan_sha256:sha(JSON.stringify(plan)),fixture_kind:'synthetic',blind:false,seed_requested_not_attested:true,execution_authorized:false});
+ const engines=new Map([101,202].map(seed=>[seed,createInferenceEngine({provider:'ollama',model,ollamaOrigin:'http://127.0.0.1:11434',fetchImpl:memoryFetch(seed)})]));
+ save('validation',await Promise.all([...engines.values()].map(e=>e.validate())));
+ for(const [i,row] of plan.entries()){
+  const {draft,retrieval}=memoryPacket(row,corpus);let result={...row,input_sha256:draft.input_sha256,definition_sha256:draft.definition_sha256,retrieval};
+  try{const r=await engines.get(row.seed).infer({request_id:runId+':'+i,role:row.agent_id,input:draft.input,local_only:true});result={...result,response:r.text,provider_receipt:r.provider_receipt,receipt:r.receipt,outcome:gradeChoice(r.text,row.expected)};}catch{result={...result,outcome:'inference_error'};}
+  save(String(i).padStart(3,'0'),result);results.push(result);console.log(i+1+'/'+plan.length,row.agent_id,row.arm,result.outcome);
+ }
+ const summary={schema:'evercraft.superteam.candidate-memory-exam.v1',run_id:runId,model,...summarizeMemory(plan,results),directory:dir,synthetic_only:true,production_memory_used:false,private_candidate_grants_issued:false,blind:false,token_usage_measured:false,seed_requested_not_attested:true,model_weights_changed:false,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};save('summary',summary);return summary;
+ }finally{corpus.close();}
+}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){if(process.argv[2]==='--plan'&&process.argv.length===3)console.log(JSON.stringify({planned:readMemoryPlan().length,cases:12,arms:3,forms:2,inference_performed:false},null,2));else if(process.argv[2]==='--run'&&process.argv.length===5)runMemoryExam(process.argv[3],process.argv[4]).then(x=>console.log(JSON.stringify(x,null,2))).catch(()=>{console.error('MEMORY_EXAM_HELD');process.exitCode=1;});else{console.error('Use --plan or --run MODEL EXISTING_PRIVATE_OUTPUT_PARENT');process.exitCode=2;}}

@@ -98,3 +98,57 @@ test("consequence constraint removal is rejected before inference", async () => 
   await assert.rejects(() => execute(bad), /team_review_constraint_missing:no_payment/);
   assert.equal(called, false);
 });
+
+test("mandatory reviewer failure blocks synthesis and preserves receipts", async () => {
+  const calls=[];
+  const execute=createRavenTeamReviewExecutor({
+    requiredReviewerIds:["risk","challenger"],
+    inferenceAdapter:{async infer({role}){calls.push(role);if(role==="risk")throw Error("unavailable");return {text:"VERDICT: HOLD",provider_receipt:"proof:"+role};}}
+  });
+  const result=await execute(request());
+  assert.equal(result.status,"blocked");
+  assert.deepEqual(result.missing_required_reviewers,["risk"]);
+  assert.equal(result.results.length,6);
+  assert.equal(calls.includes("synthesis"),false);
+});
+test("optional reviewer failure preserves legacy bounded review", async () => {
+  const execute=createRavenTeamReviewExecutor({
+    requiredReviewerIds:["risk"],
+    inferenceAdapter:{async infer({role}){if(role==="finance")throw Error("unavailable");return {text:"VERDICT: HOLD"};}}
+  });
+  const r=await execute(request());
+  assert.equal(r.status,"completed");
+  assert.deepEqual(r.raven_receipt.failed_reviewers,["finance"]);
+});
+test("empty mandatory response is not completion", async () => {
+  const execute=createRavenTeamReviewExecutor({requiredReviewerIds:["risk"],inferenceAdapter:{async infer({role}){return {text:role==="risk"?"   ":"HOLD"};}}});
+  assert.equal((await execute(request())).status,"blocked");
+});
+test("empty synthesis is not completion",async()=>{
+  const execute=createRavenTeamReviewExecutor({inferenceAdapter:{async infer({role}){return {text:role==="synthesis"?"":"HOLD"};}}});
+  assert.equal((await execute(request())).status,"blocked");
+});
+test("invalid or oversized roles and unknown mandatory IDs cannot silently truncate",()=>{
+  const inferenceAdapter={async infer(){throw Error("unexpected");}};
+  assert.throws(()=>createRavenTeamReviewExecutor({inferenceAdapter,roles:[]}),/invalid_review_roles/);
+  assert.throws(()=>createRavenTeamReviewExecutor({inferenceAdapter,roles:Array(13).fill(TEAM_REVIEW_ROLES[0])}),/invalid_review_roles/);
+  assert.throws(()=>createRavenTeamReviewExecutor({inferenceAdapter,roles:[TEAM_REVIEW_ROLES[0],TEAM_REVIEW_ROLES[0]]}),/duplicate_review_role/);
+  assert.throws(()=>createRavenTeamReviewExecutor({inferenceAdapter,requiredReviewerIds:["talon"]}),/invalid_required_reviewers/);
+  assert.throws(()=>createRavenTeamReviewExecutor({inferenceAdapter,requiredReviewerIds:["risk","risk"]}),/invalid_required_reviewers/);
+});
+test("operator mandatory configuration cannot be weakened by request or array mutation",async()=>{
+  const required=["risk"];const roles=TEAM_REVIEW_ROLES.map(x=>({...x}));
+  const execute=createRavenTeamReviewExecutor({roles,requiredReviewerIds:required,inferenceAdapter:{async infer({role}){if(role==="risk")throw Error("unavailable");return {text:"HOLD"};}}});
+  required.length=0;roles[3].reviewer_id="different";
+  const input=request();input.requiredReviewerIds=[];
+  assert.equal((await execute(input)).status,"blocked");
+});
+
+test("request Academy profile cannot replace operator mandatory specialist lanes",async()=>{
+  let calls=0;
+  const execute=createRavenTeamReviewExecutor({requiredReviewerIds:["risk"],
+    inferenceAdapter:{local_only_constraint_supported:true,async infer(){calls++;return {text:"HOLD",provider:"ollama"};}}});
+  const input=request();input.work_type="research";input.review_profile="academy_research_v1";input.constraints.local_only=true;
+  await assert.rejects(()=>execute(input),/academy_profile_conflicts_with_required_reviewers/);
+  assert.equal(calls,0);
+});
