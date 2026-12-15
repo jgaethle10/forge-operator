@@ -7,7 +7,7 @@ import path from 'node:path';
 import {inspectVisualCustody} from '../systemia/mcp/fabric-visual-custody-inventory.mjs';
 import {visualCustodyFingerprint,openVisualRecovery} from '../systemia/mcp/fabric-visual-recovery.mjs';
 import {materializeVisualBundle} from '../systemia/mcp/fabric-visual-materialization.mjs';
-import {verifyVisualWitnessTransition,visualWitnessSigningBytes} from '../systemia/mcp/fabric-visual-witness-transition.mjs';
+import {verifyVisualWitnessTransition,visualWitnessSigningBytes,commitVisualWitnessTransition} from '../systemia/mcp/fabric-visual-witness-transition.mjs';
 
 const origin='https://fixture.invalid/visuals',storeId='fixture-visual-store';
 const campaign=JSON.parse(fs.readFileSync(new URL('../systemia/graphics-command/campaigns/website-audit-attention.json',import.meta.url),'utf8'));
@@ -33,7 +33,12 @@ function fixture(fn){
   const sign=(payload=body,key=keys.privateKey)=>({body:payload,signature:crypto.sign(null,visualWitnessSigningBytes(payload),key).toString('base64')});
   const approval=sign();
   const verify=overrides=>verifyVisualWitnessTransition({...opts,storeId,prior,publicKeyPem,approval,...overrides});
-  return fn({opts,inventory,before,prior,body,approval,verify,sign,publicKeyPem});
+  const trustDir=path.join(root,'trusted');fs.mkdirSync(trustDir,{mode:0o700});
+  const checkpointPath=path.join(trustDir,'checkpoint.json');
+  fs.writeFileSync(checkpointPath,JSON.stringify(prior),{mode:0o600});
+  const readCheckpoint=()=>JSON.parse(fs.readFileSync(checkpointPath,'utf8'));
+  const commit=overrides=>commitVisualWitnessTransition({...opts,storeId,prior,publicKeyPem,approval,checkpointPath,...overrides});
+  return fn({opts,inventory,before,prior,body,approval,verify,sign,publicKeyPem,trustDir,checkpointPath,readCheckpoint,commit});
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 }
 test('signed transition verifies actual candidate without changing checkpoint or storage',()=>fixture(f=>{
@@ -81,5 +86,63 @@ test('competing owner blocks witness readback and explicit release permits verif
   const r=f.verify();assert.equal(r.status,'standby');assert.equal(r.authority,'contended');
  }finally{s.close();}
  assert.equal(f.verify().status,'authorized_candidate_verified');
+ assert.deepEqual(f.inventory().files,f.before.files);
+}));
+
+test('durable signed checkpoint advances once and can be reopened without modifying visual storage',()=>fixture(f=>{
+ const r=f.commit();assert.equal(r.status,'checkpoint_committed');assert.equal(r.checkpointPersisted,true);
+ assert.deepEqual(f.readCheckpoint(),r.nextCheckpoint);assert.equal(r.nextCheckpoint.sequence,9);
+ assert.equal(fs.statSync(f.checkpointPath).mode&0o777,0o600);
+ assert.deepEqual(fs.readdirSync(f.trustDir),['checkpoint.json']);
+ assert.deepEqual(f.inventory().files,f.before.files);
+ assert.equal(f.commit().status,'durable_checkpoint_mismatch');
+ assert.equal(f.commit({prior:r.nextCheckpoint}).status,'checkpoint_mismatch');
+ const s=openVisualRecovery({...f.opts,expectedFingerprint:f.readCheckpoint().fingerprint});
+ try{assert.equal(s.canRecover,true);}finally{s.close();}
+}));
+test('checkpoint commit requires independently supplied exact prior and valid signature',()=>fixture(f=>{
+ const old=fs.readFileSync(f.checkpointPath);
+ assert.equal(f.commit({prior:undefined}).status,'trusted_checkpoint_required');
+ assert.equal(f.commit({approval:undefined}).status,'approval_invalid');
+ assert.equal(f.commit({approval:f.sign({...f.body,sequence:10})}).status,'checkpoint_mismatch');
+ fs.writeFileSync(f.checkpointPath,JSON.stringify({...f.prior,sequence:7}));
+ assert.equal(f.commit().status,'durable_checkpoint_mismatch');
+ assert.equal(f.readCheckpoint().sequence,7);
+ fs.writeFileSync(f.checkpointPath,old);assert.equal(f.commit().status,'checkpoint_committed');
+}));
+test('missing, symlinked, nonprivate and in-store checkpoint paths cannot be committed',()=>fixture(f=>{
+ const missing=path.join(f.trustDir,'missing.json');
+ assert.equal(f.commit({checkpointPath:missing}).status,'checkpoint_commit_failed');
+ assert.equal(fs.existsSync(missing),false);
+ const link=path.join(f.trustDir,'link.json');fs.symlinkSync(f.checkpointPath,link);
+ assert.equal(f.commit({checkpointPath:link}).status,'checkpoint_commit_failed');fs.unlinkSync(link);
+ fs.chmodSync(f.checkpointPath,0o644);
+ assert.equal(f.commit().status,'checkpoint_commit_failed');fs.chmodSync(f.checkpointPath,0o600);
+ assert.equal(f.commit({checkpointPath:path.join(f.opts.stateDir,'index.json')}).status,'checkpoint_commit_failed');
+ assert.deepEqual(f.readCheckpoint(),f.prior);assert.deepEqual(f.inventory().files,f.before.files);
+}));
+test('held recovery lease excludes commit and changed live custody cannot advance checkpoint',()=>fixture(f=>{
+ const s=openVisualRecovery({...f.opts,expectedFingerprint:f.body.nextFingerprint});
+ try{assert.equal(s.canRecover,true);assert.equal(f.commit().status,'standby');}
+ finally{s.close();}
+ fs.appendFileSync(path.join(f.opts.stateDir,campaign.slug,'poster-feed.svg'),'<!-- changed -->');
+ assert.equal(f.commit().status,'candidate_mismatch');assert.deepEqual(f.readCheckpoint(),f.prior);
+ assert.deepEqual(fs.readdirSync(f.trustDir),['checkpoint.json']);
+}));
+test('pre-rename checkpoint fsync failure leaves prior intact and permits explicit retry',()=>fixture(f=>{
+ const original=fs.fsyncSync;
+ fs.fsyncSync=()=>{throw Error('fixture fsync failure');};
+ let r;try{r=f.commit();}finally{fs.fsyncSync=original;}
+ assert.equal(r.status,'checkpoint_commit_failed');assert.equal(r.checkpointPersisted,false);
+ assert.deepEqual(f.readCheckpoint(),f.prior);assert.deepEqual(fs.readdirSync(f.trustDir),['checkpoint.json']);
+ assert.equal(f.commit().status,'checkpoint_committed');
+}));
+test('post-rename directory fsync failure reports uncertain commit, not success or automatic rollback',()=>fixture(f=>{
+ const original=fs.fsyncSync;
+ fs.fsyncSync=fd=>{if(fs.fstatSync(fd).isDirectory())throw Error('fixture directory fsync failure');return original(fd);};
+ let r;try{r=f.commit();}finally{fs.fsyncSync=original;}
+ assert.equal(r.status,'checkpoint_commit_uncertain');assert.equal(r.checkpointPersisted,false);
+ assert.equal(r.requiresReconciliation,true);assert.equal(f.readCheckpoint().sequence,9);
+ assert.equal(f.commit().status,'durable_checkpoint_mismatch');
  assert.deepEqual(f.inventory().files,f.before.files);
 }));
