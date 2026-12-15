@@ -86,3 +86,12 @@ jobs:
 
       - name: Verify predeclared paired local reliability experiment
         run: node --test systemia/raven/superteam-benchmark-reliability.test.mjs
+
+      - name: Verify expanded candidate roster and research boundaries
+        run: |
+          node --test \
+            systemia/raven/superteam-candidate-compiler.test.mjs \
+            systemia/raven/superteam-candidate-exam.test.mjs \
+            systemia/raven/superteam-candidate-team-exam.test.mjs \
+            systemia/raven/superteam-candidate-exchange.test.mjs \
+            systemia/raven/superteam-candidate-memory.test.mjs
