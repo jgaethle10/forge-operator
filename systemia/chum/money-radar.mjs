@@ -462,6 +462,14 @@ export async function buildMoneyRadar({
   const allBuyerSessions = new Set();
   const revenueEvents = [];
   const seenPayments = new Set();
+  // Campaign labels from public traffic cannot assign money to a campaign.
+  // Use only labels carried by accepted trusted payment records. A conflicting
+  // duplicate remains counted once globally, but loses campaign attribution.
+  const paymentLabels = new Map();
+  const label = value => {
+    const v = clean(value).toLowerCase();
+    return /^[a-z0-9][a-z0-9_-]{0,99}$/.test(v) ? v : null;
+  };
   const trafficClassCounts = {};
   const classificationCounts = {};
   const sourceBreakdown = {};
@@ -557,6 +565,20 @@ export async function buildMoneyRadar({
     if (event.stage === 'payment_verified') {
       const revenue = event.revenue;
       const paymentKey = `${clean(revenue.authority).toLowerCase()}|${clean(revenue.verification_ref)}`;
+      const labels = {
+        campaign: label(event.campaign),
+        creative: label(event.creative_key),
+        source: label(event.provider_claim),
+        surface: label(event.surface),
+        public_id: event.public_id,
+        product_key: event.product_key,
+        amount_cents: revenue.amount_cents,
+        currency: clean(revenue.currency).toUpperCase(),
+      };
+      const previous = paymentLabels.get(paymentKey);
+      if (previous) {
+        if (JSON.stringify(previous.labels) !== JSON.stringify(labels)) previous.conflict = true;
+      } else paymentLabels.set(paymentKey, { labels, conflict: false });
       if (seenPayments.has(paymentKey)) continue;
       seenPayments.add(paymentKey);
 
@@ -609,6 +631,40 @@ export async function buildMoneyRadar({
     row.raw_to_qualified_view_rate = rate(row.qualified_offer_views, row.raw_offer_views);
   }
 
+  const paidCampaigns = new Map();
+  const unattributed = { verified_payments: 0, verified_revenue_by_currency: {} };
+  let conflicting_payment_labels = 0;
+  for (const { labels, conflict } of paymentLabels.values()) {
+    if (conflict) conflicting_payment_labels += 1;
+    const attributed = !conflict && labels.campaign !== null && labels.campaign !== 'unknown';
+    const key = JSON.stringify([labels.campaign, labels.creative, labels.source, labels.surface]);
+    if (attributed && !paidCampaigns.has(key)) paidCampaigns.set(key, {
+      campaign: labels.campaign, creative_key: labels.creative,
+      source: labels.source, surface: labels.surface,
+      verified_payments: 0, verified_revenue_by_currency: {},
+    });
+    const row = attributed ? paidCampaigns.get(key) : unattributed;
+    row.verified_payments += 1;
+    row.verified_revenue_by_currency[labels.currency] =
+      (row.verified_revenue_by_currency[labels.currency] || 0) + labels.amount_cents;
+  }
+  const paid_content_attribution = {
+    state: !paymentFetched ? 'payment_source_unavailable'
+      : paymentLabels.size === 0 ? 'no_verified_payments'
+      : paidCampaigns.size === 0 ? 'verified_payments_without_campaign_labels'
+      : 'trusted_export_campaign_labels_observed',
+    campaigns: [...paidCampaigns.values()].sort((a,b) =>
+      b.verified_payments-a.verified_payments || a.campaign.localeCompare(b.campaign)),
+    unattributed,
+    conflicting_payment_labels,
+    doctrine: {
+      source: 'accepted_trusted_payment_export_only',
+      public_traffic_cannot_attribute_payment: true,
+      campaign_labels_do_not_prove_causality: true,
+      currencies_are_not_combined: true,
+      conflicting_duplicate_labels_are_unattributed: true,
+    },
+  };
   const campaign_breakdown = finalizeAttributionBreakdown(campaignBreakdown, 'campaign');
   const surface_breakdown = finalizeAttributionBreakdown(surfaceBreakdown, 'surface');
   const experiment_breakdown = finalizeAttributionBreakdown(experimentBreakdown, 'experiment_variant');
@@ -977,6 +1033,7 @@ export async function buildMoneyRadar({
     source_breakdown: Object.values(sourceBreakdown)
       .sort((a, b) => b.raw_events - a.raw_events || a.source.localeCompare(b.source)),
     campaign_breakdown,
+    paid_content_attribution,
     surface_breakdown,
     experiment_breakdown,
     journey_attribution,
