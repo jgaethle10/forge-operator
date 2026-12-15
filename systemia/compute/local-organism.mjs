@@ -119,6 +119,8 @@ export async function startLocalOrganism({
   fabricVisualStateDir = '',
   fabricVisualOrigin = '',
   fabricVisualExpectedFingerprint = '',
+  fabricVisualWriteTrust = null,
+  fabricVisualWriterLockOptions = undefined,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
   placementLabels = ['opportunistic', 'private', 'outbound-only', 'personal-compute', 'persistent-storage'],
@@ -130,7 +132,7 @@ export async function startLocalOrganism({
 
   if (!['legacy','standby','exclusive'].includes(fabricCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
   if (!['legacy','standby','exclusive'].includes(fabricFaieWriterMode)) throw Error('faie_writer_mode_invalid');
-  if (!['legacy','standby','recovered_readonly'].includes(fabricVisualWriterMode)) throw Error('visual_writer_mode_invalid');
+  if (!['legacy','standby','recovered_readonly','trusted_write'].includes(fabricVisualWriterMode)) throw Error('visual_writer_mode_invalid');
   const fabricPort = resolveFabricLoopbackPort(fabricLoopbackPort);
   const organismRoot = path.resolve(root);
   const residentFabricCredentialProvider = createResidentFabricCredentialProvider({
@@ -239,6 +241,9 @@ export async function startLocalOrganism({
     residentVisualStateDir: fabricVisualStateDir,
     residentVisualOrigin: fabricVisualOrigin,
     residentVisualExpectedFingerprint: fabricVisualExpectedFingerprint,
+    residentVisualWriteTrust: fabricVisualWriteTrust,
+    residentVisualWritePort: fabricPort,
+    residentVisualWriterLockOptions: fabricVisualWriterLockOptions,
     browserRuntimeFactory:
       nativeBrowser.ready === true &&
       typeof nativeBrowser.browserRuntimeFactory === 'function'
@@ -493,6 +498,7 @@ export async function startLocalOrganism({
       kaidance,
       core,
       fabric,
+      getVisualWriteCapability:()=>seed.compute.getVisualWriteCapability(fabric.result.service_id),
       pulse,
       receipt,
       enrollment_request: enrollmentRequest,
