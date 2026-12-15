@@ -58,3 +58,6 @@ jobs:
 
       - name: Interactive exact owner approval boundary
         run: node --test systemia/revenue-desk/owned-reviewed-visual-dispatch.test.mjs
+
+      - name: Shared commercial continuity projection proof
+        run: node --test systemia/revenue-desk/commercial-continuity-review.test.mjs
