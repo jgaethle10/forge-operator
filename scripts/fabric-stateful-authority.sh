@@ -1,0 +1,71 @@
+#!/usr/bin/env bash
+# Lifetime writer fence. No provisioning, no service changes, no credential reads.
+# Production callers must BOTH opt in before sharing mutable stores.
+set -Eeuo pipefail
+
+validate_lock() {
+  local lock="$1" owner="$2" dir
+  dir="$(dirname -- "$lock")"
+  [[ "$lock" == /* && -d "$dir" && ! -L "$dir" && -f "$lock" && ! -L "$lock" ]] || return 78
+  [[ "$(realpath -e -- "$lock")" == "$lock" ]] || return 78
+  [[ "$(stat -c '%u:%a' -- "$dir")" == "$owner:755" ]] || return 78
+  [[ "$(stat -c '%u:%a:%h' -- "$lock")" == "$owner:644:1" ]] || return 78
+}
+
+run_locked() {
+  local lock="$1" owner="$2"
+  shift 2
+  validate_lock "$lock" "$owner" || { echo 'STATEFUL_AUTHORITY_INVALID' >&2; return 78; }
+  # Root-controlled parent and pre-existing stable inode. --no-fork transfers
+  # the open file description into the exec'd resident for its lifetime.
+  exec /usr/bin/flock --exclusive --nonblock --conflict-exit-code 75 --no-fork "$lock" "$@"
+}
+
+if [[ "${1:-}" == --self-test ]]; then
+  # Only synthetic custody. Never creates or uses the production lock.
+  tmp="$(mktemp -d)"
+  trap 'rm -rf -- "$tmp"' EXIT
+  chmod 0755 "$tmp"
+  lock="$tmp/authority.lock"
+  touch "$lock"
+  chmod 0644 "$lock"
+  owner="$(id -u)"
+  validate_lock "$lock" "$owner"
+  echo 'PRIVATE_FIXTURE_METADATA=PASS'
+  # An exec'd Bash holds the lock while waiting on a FIFO; no sleeps to infer readiness.
+  mkfifo "$tmp/ready" "$tmp/release"
+  (
+    run_locked "$lock" "$owner" /bin/bash -c '
+      printf "ready\n" > "$1/ready"
+      read -r _ < "$1/release"
+    ' bash "$tmp"
+  ) &
+  holder=$!
+  read -r -t 10 signal < "$tmp/ready"
+  [[ "$signal" == ready ]]
+  rc=0
+  (run_locked "$lock" "$owner" /bin/false) || rc=$?
+  [[ "$rc" == 75 ]]
+  echo 'CONCURRENT_WRITER_EXCLUDED=PASS'
+  printf 'release\n' > "$tmp/release"
+  wait "$holder"
+  (run_locked "$lock" "$owner" /bin/true)
+  echo 'SUCCESSOR_AFTER_RELEASE=PASS'
+  ln -s "$lock" "$tmp/alias"
+  if validate_lock "$tmp/alias" "$owner"; then exit 1; fi
+  echo 'SYMLINK_REJECTED=PASS'
+  ln "$lock" "$tmp/hardlink"
+  if validate_lock "$lock" "$owner"; then exit 1; fi
+  rm "$tmp/hardlink"
+  echo 'MULTIPLE_LINKS_REJECTED=PASS'
+  chmod 0666 "$lock"
+  if validate_lock "$lock" "$owner"; then exit 1; fi
+  chmod 0644 "$lock"
+  echo 'WRITABLE_AUTHORITY_REJECTED=PASS'
+  echo 'PRODUCTION_MUTATIONS=0'
+  exit 0
+fi
+
+[[ "${1:-}" == -- && "$#" -ge 2 ]] || { echo 'Usage: fabric-stateful-authority.sh -- command [args...]' >&2; exit 64; }
+shift
+run_locked /var/lib/evercraft-release-authority/fabric-stateful-writer.lock 0 "$@"
