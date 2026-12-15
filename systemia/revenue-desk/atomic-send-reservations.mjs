@@ -299,6 +299,7 @@ function reviewVisualPackage({stateDir,ledger,reservationId,raw,image,sender,rec
   const input={subject_ref:row.ledger_subject_ref,actor_ref:row.actor_ref,channel:'email',content_fingerprint:row.message_fingerprint};
   if(ledger.preflightContact({...input,minimum_cooldown_minutes:72*60}).decision!=='allow'||ledger.recheckContactBeforeDispatch({...input,permit_id:row.passport_permit_id}).decision!=='allow')return held('current_contact_authority_hold');
   if(claim){
+   if(fs.lstatSync(dir).uid!==process.getuid())return held('attempt_directory_owner_hold');
    const attemptFile=path.join(dir,row.reservation_id+'.attempt.json');
    const responseFile=path.join(dir,row.reservation_id+'.provider-id.json');
    if(fs.existsSync(attemptFile)||fs.existsSync(responseFile))return held('prior_attempt_requires_reconciliation');
