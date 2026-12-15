@@ -85,7 +85,7 @@ export function exchangeFetch(seed,stage,fetchImpl=globalThis.fetch){
  const b=JSON.parse(init.body);if(b.stream!==false||typeof b.prompt!=='string'||!b.model)throw Error('invalid_request');
  return fetchImpl(url,{...init,redirect:'error',body:JSON.stringify({...b,options:{seed,temperature:0.2,num_predict:stage==='initial'?192:16}})});};
 }
-export function initialPacket(row){if(row.stage!=='initial')throw Error('invalid_initial_stage');return compileCandidateProfile({agentId:row.agent_id,objective:row.objective+'\\nRespond ONLY with a JSON object with exactly three keys: choice (A, B or C), finding (brief rationale), uncertainty (brief limitation). No markdown.',responseMode:'closed_book_benchmark'});}
+export function initialPacket(row){if(row.stage!=='initial')throw Error('invalid_initial_stage');return compileCandidateProfile({agentId:row.agent_id,objective:row.objective,responseMode:'closed_book_benchmark',answerFormat:'finding_json'});}
 export function finalPacket(row,plan,findings){const objective=buildFinalObjective(row,plan,findings,sha);return objective===null?null:compileCandidateProfile({agentId:row.agent_id,objective,responseMode:'closed_book_benchmark',answerFormat:'choice_abc'});}
 export async function runExchange(model,outputParent){
  if(typeof model!=='string'||!model.trim()||typeof outputParent!=='string'||!outputParent.trim())throw Error('explicit_model_and_output_parent_required');
