@@ -1,36 +1,44 @@
 <!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#f7f9fc">
+<meta name="theme-color" content="#142f34">
 <title>Evercraft Clip | Publishing desk</title>
 <meta name="description" content="Evercraft Clip: an owned publishing workbench for drafting, preparing and sharing content with transparent publication status.">
 <meta name="robots" content="index,follow">
 <link rel="canonical" href="https://jgaethle10.github.io/forge-operator/clip/">
 <link rel="alternate" href="./status.json" type="application/json" title="Clip publishing capability status">
 <style>
-:root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#182b3d;background:#f7f9fc;--ink:#14283b;--blue:#1763a5;--line:#d5e0ec;--muted:#526577}
-*{box-sizing:border-box}body{margin:0;line-height:1.55}button,input,select,textarea{font:inherit}button{cursor:pointer}
-a{color:#12578e;text-underline-offset:3px}
-header{background:#fff;border-bottom:1px solid var(--line)}.wrap{max-width:1040px;margin:auto;padding:0 22px}header .wrap{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;padding-top:17px;padding-bottom:17px}
-.brand{font-weight:850;letter-spacing:.09em;font-size:1rem;text-decoration:none;color:var(--ink)}.brand span{color:var(--blue)}nav{display:flex;gap:18px;flex-wrap:wrap}nav a{font-weight:650;font-size:.9rem;text-decoration:none}
-.hero{padding:58px 0 24px}.eyebrow{font-size:.74rem;letter-spacing:.13em;text-transform:uppercase;font-weight:850;color:var(--blue)}
-h1{font-size:clamp(2.8rem,8vw,5.6rem);line-height:1.04;letter-spacing:-.055em;margin:14px 0 20px;max-width:900px}h2{font-size:clamp(1.45rem,3.5vw,2rem);line-height:1.2;letter-spacing:-.025em;margin:.2em 0 .6em}h3{font-size:1.1rem;margin:0 0 7px}
-.lead{font-size:1.12rem;color:var(--muted);max-width:800px}.notice{border-left:4px solid var(--blue);background:#edf5fc;padding:14px 18px;color:#244c6b;border-radius:4px 12px 12px 4px;margin-top:24px;font-size:.94rem}
-.layout{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(260px,.9fr);gap:20px;margin:25px 0 38px;align-items:start}
-.panel{background:#fff;border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 8px 24px rgba(26,65,97,.035)}
-.field{margin:18px 0}.field label{display:block;font-weight:700;margin:0 0 7px;font-size:.9rem}.field .hint{color:var(--muted);font-size:.78rem;margin-top:5px}
-input[type=text],textarea,select{width:100%;border-radius:10px;border:1px solid #aabdcf;background:#fff;padding:12px;color:var(--ink)}
-textarea{min-height:190px;resize:vertical;line-height:1.55}
-input[type=file]{width:100%;font-size:.89rem}.actions{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0 6px}.btn{border:1px solid #174f82;background:#145f9d;color:white;border-radius:9px;padding:11px 16px;font-weight:750}.btn.secondary{background:#fff;color:#174f82}.btn:disabled{opacity:.55;cursor:not-allowed}.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #ef9e55;outline-offset:2px}
-.status{padding:10px 0 12px;border-bottom:1px solid var(--line);font-size:.9rem}.status:last-child{border:0}.status strong{display:block;color:var(--ink)}.status span{color:var(--muted)}.fine{font-size:.85rem;color:var(--muted)}
-#message{min-height:1.5em;font-size:.86rem;font-weight:600;color:#225781}#previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:9px}#previews img{width:100%;height:auto;aspect-ratio:4/5;object-fit:contain;background:#f1f5f9;border:1px solid var(--line);border-radius:8px}.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:60px}.steps .panel{padding:19px}
-.num{color:var(--blue);font-size:.76rem;font-weight:850;margin-bottom:7px}footer{border-top:1px solid var(--line);padding:26px 0 40px;font-size:.82rem;color:var(--muted)}
-@media(max-width:770px){.layout,.steps{grid-template-columns:1fr}.hero{padding-top:36px}.panel{padding:18px}nav{gap:12px}}
+:root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#f7e9d5;background:#142f34;--ink:#fff2df;--ember:#f28d79;--sand:#f1d8b7;--rose:#58c6bb;--sage:#98c9aa;--gold:#edb873;--twilight:#142f34;--line:#476b6b;--muted:#bdd1cd;--glass:#203e43;--turquoise:#58c6bb;--coral:#f28d79;--ivory:#fff2df;--copper:#edb873}
+*{box-sizing:border-box}
+body{margin:0;line-height:1.55;min-height:100vh;background:radial-gradient(ellipse at 85% 0%,#306b68 0,transparent 42rem),radial-gradient(ellipse at 0% 75%,#38454e 0,transparent 45rem),var(--twilight)}
+button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:var(--sand);text-underline-offset:3px}
+header{background:#142f34eb;border-bottom:1px solid var(--line)}.wrap{max-width:1160px;margin:auto;padding:0 24px}header .wrap{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:16px;padding-top:19px;padding-bottom:19px}
+.brand{display:inline-flex;align-items:center;gap:10px;font-weight:850;letter-spacing:.07em;font-size:1rem;text-decoration:none;color:var(--ink)}.brand span{color:var(--turquoise)}.brand svg{width:36px;height:30px;flex:none}nav{display:flex;gap:20px;flex-wrap:wrap}nav a{font-weight:650;font-size:.88rem;text-decoration:none}
+.hero{position:relative;isolation:isolate;overflow:hidden;padding:50px 30px 30px;margin-top:24px;border:1px solid var(--line);border-radius:24px;background:linear-gradient(100deg,#163438 15%,#214b4e 62%,#3b7771)}
+.horizon{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none;opacity:.8}.hero .lead,.hero h1{max-width:740px}
+.eyebrow{font-size:.74rem;letter-spacing:.16em;text-transform:uppercase;font-weight:800;color:var(--turquoise)}
+h1,h2{font-family:Georgia,"Times New Roman",serif;font-weight:500;color:var(--ink)}
+h1{font-size:clamp(2.7rem,7vw,5rem);line-height:1.03;letter-spacing:-.045em;margin:14px 0 20px}
+h2{font-size:clamp(1.6rem,3.5vw,2.15rem);line-height:1.15;letter-spacing:-.025em;margin:.2em 0 .65em}h3{font-size:1.08rem;margin:0 0 7px}
+.lead{font-size:1.06rem;color:#e8e6d6}.notice{border-left:3px solid var(--gold);background:#142f34ef;padding:14px 18px;color:#e8e6d6;border-radius:4px 12px 12px 4px;margin-top:24px;font-size:.94rem}
+.layout{display:grid;grid-template-columns:minmax(0,1.65fr) minmax(265px,.95fr);gap:20px;margin:24px 0 38px;align-items:start}
+.panel{min-width:0;background:linear-gradient(145deg,#25464a,#1a363c);border:1px solid var(--line);border-radius:19px;padding:24px;box-shadow:0 12px 28px #0b202840}
+.field{margin:18px 0}.field label{display:block;font-weight:700;margin:0 0 7px;font-size:.9rem}.field .hint{color:var(--muted);font-size:.8rem;margin-top:6px}
+input[type=text],textarea,select{width:100%;min-width:0;border-radius:10px;border:1px solid #6c9290;background:#10292e;padding:12px;color:var(--ink)}
+textarea{min-height:190px;resize:vertical;line-height:1.55}textarea::placeholder{color:#a6bcb9}
+input[type=file]{width:100%;font-size:.89rem;color:var(--muted)}input[type=file]::file-selector-button{background:#2b5053;border:1px solid #6c9290;border-radius:7px;color:var(--ink);padding:8px 12px;margin-right:8px}
+.actions{display:flex;flex-wrap:wrap;gap:9px;margin:18px 0 6px}.btn{border:1px solid var(--coral);background:var(--coral);color:#142f34;border-radius:9px;padding:11px 16px;font-weight:750}.btn.secondary{background:#25474b;color:var(--turquoise);border-color:#6c9290}.btn:hover:not(:disabled){filter:brightness(1.12)}.btn:disabled{opacity:.55;cursor:not-allowed}.btn:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--turquoise);outline-offset:3px}
+.status{padding:12px 0;border-bottom:1px solid var(--line);font-size:.9rem;overflow-wrap:anywhere}.status:last-child{border:0}.status strong{display:block;color:var(--ink)}.status span{color:var(--muted)}.fine{font-size:.85rem;color:var(--muted)}
+#message{min-height:1.5em;font-size:.86rem;font-weight:600;color:var(--sand)}#previews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:9px}#previews img{width:100%;height:auto;aspect-ratio:4/5;object-fit:contain;background:#112b30;border:1px solid var(--line);border-radius:8px}
+.steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-bottom:60px}.steps .panel{padding:19px;border-top:2px solid var(--turquoise)}.steps .panel:nth-child(2){border-top-color:var(--gold)}.steps .panel:nth-child(3){border-top-color:var(--coral)}
+.num{color:var(--gold);font-size:.76rem;font-weight:850;margin-bottom:7px}footer{border-top:1px solid var(--line);padding:26px 0 40px;font-size:.82rem;color:var(--muted)}
+@media(max-width:770px){.wrap{padding:0 16px}.layout,.steps{grid-template-columns:1fr}.hero{padding:32px 20px 20px;margin-top:16px}.panel{padding:18px}nav{gap:12px}.horizon{opacity:.35}.btn{min-height:44px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
 </style>
 </head><body>
-<header><div class="wrap"><a class="brand" href="./" aria-label="Evercraft Clip home">EVERCRAFT <span>CLIP</span></a><nav><a href="#compose">Prepare a post</a><a href="#status">Publishing status</a><a href="../chum/products/evercraft-clip/">Capabilities</a></nav></div></header>
+<header><div class="wrap"><a class="brand" href="./" aria-label="Evercraft Clip home"><svg viewBox="0 0 60 48" aria-hidden="true"><circle cx="39" cy="15" r="13" fill="#edb873"/><path d="M1 44 16 25 24 25 30 11 38 11 43 31 52 31 59 44Z" fill="#f28d79"/><path d="M1 44 19 33 26 37 38 27 48 36 59 44Z" fill="#58c6bb"/></svg>EVERCRAFT <span>CLIP</span></a><nav><a href="#compose">Prepare a post</a><a href="#status">Publishing status</a><a href="../chum/products/evercraft-clip/">Capabilities</a></nav></div></header>
 <main class="wrap">
-<section class="hero" aria-labelledby="heading"><div class="eyebrow">Evercraft owned publishing workbench</div><h1 id="heading">Make the work. Move the story.</h1>
+<section class="hero" aria-labelledby="heading"><svg class="horizon" viewBox="0 0 1100 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false"><defs><linearGradient id="mesaSky" x1="0" y1="0" x2="0" y2="1"><stop offset=".08" stop-color="#edb873"/><stop offset=".5" stop-color="#f28d79"/><stop offset="1" stop-color="#b66e62"/></linearGradient><linearGradient id="mesaShade"><stop stop-color="#163438"/><stop offset="0.6" stop-color="#163438" stop-opacity=".94"/><stop offset="1" stop-color="#163438" stop-opacity=".12"/></linearGradient></defs><circle cx="950" cy="98" r="69" fill="#edb873" opacity=".8"/><path d="M500 370 680 280 725 185 755 185 772 120 852 120 870 170 930 170 972 270 1100 215V420H500Z" fill="url(#mesaSky)"/><path d="M600 420 760 345 825 290 900 290 935 215 1005 215 1038 298 1100 300V420Z" fill="#b66e62"/><path d="M0 420 600 350 770 385 930 355 1100 385V420Z" fill="#36686a"/><rect width="1100" height="420" fill="url(#mesaShade)"/></svg><div class="eyebrow">Evercraft owned publishing workbench</div><h1 id="heading">Make the work. Move the story.</h1>
 <p class="lead">Prepare a company post, check the source, attach your real creative, and produce a clean publishing handoff. Simple enough to use on a phone. The same proof-first rule applies here: a prepared post is <strong>not</strong> a published post.</p>
 <div class="notice"><strong>Current capability:</strong> this page works in your browser without an account, keeps selected images local, and prepares a handoff or device share. Automatic publishing requires a separately connected, permissioned Evercraft Clip worker and a real platform receipt. No such connection is implied by this page.</div>
 </section>
