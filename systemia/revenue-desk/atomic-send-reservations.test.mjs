@@ -437,7 +437,7 @@ test('missing signed recognition review or changed exact message cannot reserve 
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {gifVisual} from './owned-inline-owner-consent.mjs';
-import {reviewReservedVisualPackage,claimReservedVisualAttempt,recordReservedVisualProviderId,readReservedVisualProviderIntent,finalizeReservedVisualReceipt} from './atomic-send-reservations.mjs';
+import {reviewReservedVisualPackage,claimReservedVisualAttempt,recordReservedVisualProviderId,readReservedVisualProviderIntent,finalizeReservedVisualReceipt,dispatchReservedVisualOnce} from './atomic-send-reservations.mjs';
 
 test('actual visual MIME is bound to signed review, reservation, registry and current permit without dispatch',async()=>{
  const c=setup(new Date().toISOString());
@@ -522,3 +522,55 @@ test('actual visual MIME is bound to signed review, reservation, registry and cu
   assert.equal(fs.readFileSync(journal,'utf8'),before);
  }finally{dispose(c)}
 });
+
+for(const mode of ['success','uncertain','stale','changed_approval','quota','optout']){
+ test('single reviewed dispatch: '+mode,async()=>{
+ const c=setup(new Date().toISOString());
+ try{
+  const image=Buffer.from(gifVisual(),'base64'),recipient='buyer@firm.example',sender='owner@example.test',subject=c.kwargs.subject,body=c.kwargs.body,alt='Proposed workflow';
+  const script="import sys,json,base64; sys.path.insert(0,sys.argv[1]); from visual_message_package import build_visual_package; d=json.load(sys.stdin); raw,r=build_visual_package(d['sender'],d['recipient'],d['subject'],d['body'],base64.b64decode(d['image']),d['alt']); print(json.dumps({'raw':base64.b64encode(raw).decode(),'receipt':r}))";
+  const p=spawnSync('python3',['-I','-c',script,fileURLToPath(new URL('.',import.meta.url))],{input:JSON.stringify({sender,recipient,subject,body,alt,image:image.toString('base64')}),encoding:'utf8'});
+  assert.equal(p.status,0,p.stderr);
+  const {raw:encoded,receipt}=JSON.parse(p.stdout),raw=Buffer.from(encoded,'base64');
+  const row=c.report.prospects[0],review={...row.recognition_review,mime_sha256:receipt.mime_sha256,visual_sha256:receipt.visual_sha256};
+  const report={...c.report,prospects:[{...row,recognition_review:review}]};
+  const reserved=reserveColdOutreach({...c.kwargs,report,reportProof:c.sign(report),opportunity:{...c.kwargs.opportunity,mime_sha256:receipt.mime_sha256,visual_sha256:receipt.visual_sha256}});
+  assert.equal(reserved.state,'reserved_not_sent');
+  assert.equal(reserved.mime_fingerprint,receipt.mime_sha256);
+
+  const scope='https://www.googleapis.com/auth/gmail.readonly';
+  const client={id:'fixture.apps.googleusercontent.com',secret:'synthetic-secret'},binding={schema:'evercraft.gmail.readonly-binding.v1',client_id:client.id,expected_mailbox:sender,scope,refresh_token:'synthetic-refresh-token'};
+  let sends=0;
+  const fetchImpl=async(url,o)=>{
+   if(String(url)==='https://oauth2.googleapis.com/token')return new Response(JSON.stringify({access_token:'synthetic-readonly-token',token_type:'Bearer',expires_in:3600,scope}));
+   if(String(url).endsWith('/profile'))return new Response(JSON.stringify({emailAddress:sender}));
+   if(String(url).endsWith('/messages/send')){
+    assert.equal(o.method,'POST');sends++;
+    assert.equal(JSON.parse(o.body).raw,raw.toString('base64url'));
+    assert.ok(fs.existsSync(path.join(c.stateDir,reserved.reservation_id+'.attempt.json')));
+    if(mode==='uncertain')throw Error('synthetic_network_loss');
+    return new Response(JSON.stringify({id:'provider_once',labelIds:['SENT']}));
+   }
+   assert.equal(o.method,'GET');
+   assert.ok(String(url).endsWith('/messages/provider_once?format=raw'));
+   const intent=readReservedVisualProviderIntent({stateDir:c.stateDir,reservationId:reserved.reservation_id});
+   return new Response(JSON.stringify({id:'provider_once',labelIds:['SENT'],internalDate:String(Math.floor(Date.parse(intent.attempted_at)/1000)*1000),raw:raw.toString('base64url')}));
+  };
+  const current={...report,generated_at:mode==='stale'?new Date(Date.now()-600000).toISOString():new Date().toISOString(),quota:{...report.quota,...(mode==='quota'?{rolling_24h_units:report.quota.provider_daily_cap}: {})}};
+  const args={stateDir:c.stateDir,ledger:c.ledger,reservationId:reserved.reservation_id,raw,image,sender,recipient,subject,body,alt,client,binding,fetchImpl,temporarySendToken:'synthetic-temporary-send-token',report:current,reportProof:c.sign(current),coverageSecretFile:c.kwargs.coverageSecretFile,senderReview:c.kwargs.sender,opportunity:{...c.kwargs.opportunity,mime_sha256:receipt.mime_sha256,visual_sha256:receipt.visual_sha256},approval:{schema:'evercraft.revenue.owner-exact-dispatch.v1',reservation_id:reserved.reservation_id,sender,recipient:mode==='changed_approval'?'other@example.test':recipient,mime_sha256:receipt.mime_sha256,approved_at:new Date().toISOString(),acknowledgment:'SEND_EXACTLY_ONE_REVIEWED_MESSAGE'}};
+  if(mode==='optout')c.ledger.recordEvent({idempotency_key:'dispatch-optout',subject_ref:c.kwargs.subjectRef,channel:'email',direction:'inbound',event_type:'opt_out',occurred_at:new Date().toISOString(),evidence_ref:'fixture:optout'});
+  if(mode==='stale'||mode==='changed_approval'){
+   await assert.rejects(dispatchReservedVisualOnce(args),mode==='stale'?/snapshot_stale/:/approval_hold/);
+  }else{
+   const result=await dispatchReservedVisualOnce(args);
+   assert.equal(result.state,mode==='success'?'provider_sent_and_interaction_recorded':mode==='uncertain'?'provider_outcome_unknown':'held');
+   if(mode==='success'||mode==='uncertain'){
+    assert.equal(sends,1);
+    const repeat=await dispatchReservedVisualOnce(args);
+    assert.equal(repeat.state,'held');
+   }
+  }
+  assert.equal(sends,['success','uncertain'].includes(mode)?1:0);
+ }finally{dispose(c)}
+ });
+}
