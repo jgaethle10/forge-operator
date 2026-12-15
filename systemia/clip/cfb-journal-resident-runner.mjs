@@ -6,6 +6,7 @@ import {
   runCfbJournalPublishCycle,
 } from './cfb-journal-resident.mjs';
 import { EvercraftPassport } from '../passport/passport.mjs';
+import {runGeneralJournalPublishCycle} from './general-journal-publish-cycle.mjs';
 import { authorizeCfbJournalResidentFromReceipt } from './cfb-journal-publish-authorize.mjs';
 
 function arg(name,fallback=null){
@@ -80,7 +81,27 @@ async function cycle(){
     state=result.state;
     atomicJson(stateFile,state);
     atomicJson(path.join(stateDir,'latest.json'),result.snapshot);
-    process.stdout.write(JSON.stringify({ok:true,authority_install:authorityInstall,...result.snapshot})+'\n');
+    // The CFB series grant never authorizes general editorial content.
+    // Separate, default-off lane shares this existing resident cadence and
+    // the Home publisher's durable per-story claim directory.
+    let general={state:'disabled',attempts:0};
+    if(process.env.SYSTEMIA_GENERAL_JOURNAL_AUTOPUBLISH_ENABLED==='true'){
+      const generalSubject=String(process.env.SYSTEMIA_GENERAL_JOURNAL_SUBJECT_REF||'').trim();
+      const cfbAttempt=result.snapshot.events.some(e=>['provider_published','attempt_failed'].includes(e.action)
+        || (e.action==='manual_reconciliation_hold'&&e.state==='reconciliation_required'));
+      if(cfbAttempt)general={state:'held_cfb_cycle_priority',attempts:0};
+      else if(!generalSubject||generalSubject===subjectRef)general={state:'held_separate_subject_required',attempts:0};
+      else general=await runGeneralJournalPublishCycle({
+        enabled:true,repoRoot,subjectRef:generalSubject,credentialStateDir,
+        stateRoot:process.env.EVERCRAFT_CLIP_JOURNAL_STATE_DIR||'',
+        expectedPageId:process.env.CLIP_FACEBOOK_JOURNAL_PAGE_ID||'',
+        publisherEnabled:process.env.CLIP_FACEBOOK_JOURNAL_PUBLISH_ENABLED==='true',
+        writePermissionVerified:process.env.CLIP_FACEBOOK_JOURNAL_WRITE_VERIFIED==='true',
+        authorizeStory:request=>passport.authorize(request),
+      });
+      atomicJson(path.join(stateDir,'general-journal-latest.json'),general);
+    }
+    process.stdout.write(JSON.stringify({ok:true,authority_install:authorityInstall,...result.snapshot,general_journal:general})+'\n');
   }catch(error){
     process.stderr.write(JSON.stringify({
       ok:false,
