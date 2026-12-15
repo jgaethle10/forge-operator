@@ -437,6 +437,8 @@ export async function startFabricLocalRuntime({
   purchaseIntentFetch=fetch,
   purchaseIntentUrl=process.env.EVERCRAFT_PURCHASE_INTENT_OWNED_URL||'',
   paymentOpsUrl=process.env.EVERCRAFT_PAYMENT_OPS_OWNED_URL||'',
+  // Opt-in standby is owner-local startup policy, not an allocator input.
+  commercialIntakeMode='legacy',
   studioLeadsDir='',
   websiteAuditLeadsDir=process.env.EVERCRAFT_WEBSITE_AUDIT_LEADS_DIR||'',
   signalLeadsDir=process.env.EVERCRAFT_SIGNAL_LEADS_DIR||'',
@@ -450,6 +452,12 @@ export async function startFabricLocalRuntime({
   closeoutRecipient=process.env.EVERCRAFT_STUDIO_RELAY_OWNER_PRINCIPAL||'',
   wingCourierRouteEnabled=process.env.EVERCRAFT_WING_COURIER_ROUTE_ENABLED==='1',
 }={}) {
+  if(!['legacy','standby'].includes(commercialIntakeMode))throw Error('commercial_intake_mode_invalid');
+  const commercialIntakeEnabled=commercialIntakeMode==='legacy';
+  const inactiveDispatcher=()=>({enabled:false,intakeAuthorized:false,start(){},stop(){},
+    dispatch:async()=>({state:'STANDBY'}),quiesce:async()=>({dispatcher_drained:true,dispatcher_restart_allowed:false})});
+  const commercialDispatcher=(factory,options)=>commercialIntakeEnabled?factory(options):inactiveDispatcher();
+  const commercialHandler=(factory,options)=>commercialIntakeEnabled?factory(options):null;
   const wingCourierProxy=createWingCourierFabricProxy({enabled:wingCourierRouteEnabled});
   // Explicit owner-local opt-in; package and signer paths never come from clients.
   const fallenBootstrap=createFallenBootstrap({
@@ -485,35 +493,35 @@ export async function startFabricLocalRuntime({
     ? readSourceReleaseRef(resolvedReleaseRefFile)
     : residentSourceReleaseRef.toLowerCase();
   let deploymentReceiptRef='';
-  const studioAlertDispatcher=createStudioAlertDispatcher({folder:studioLeadsDir||undefined});
-  const studioInquiry=createStudioInquiryHandler({storeDir:studioLeadsDir,
+  const studioAlertDispatcher=commercialDispatcher(createStudioAlertDispatcher,{folder:studioLeadsDir||undefined});
+  const studioInquiry=commercialHandler(createStudioInquiryHandler,{storeDir:studioLeadsDir,
     onAlertQueued:()=>{if(studioAlertDispatcher.enabled)void studioAlertDispatcher.dispatch().catch(()=>{});}});
-  const websiteAuditAlertDispatcher=createWebsiteAuditAlertDispatcher({storeDir:websiteAuditLeadsDir||undefined});
-  const websiteAuditInquiry=createWebsiteAuditInquiryHandler({
+  const websiteAuditAlertDispatcher=commercialDispatcher(createWebsiteAuditAlertDispatcher,{storeDir:websiteAuditLeadsDir||undefined});
+  const websiteAuditInquiry=commercialHandler(createWebsiteAuditInquiryHandler,{
     storeDir:websiteAuditLeadsDir||undefined,
     onAlertQueued:()=>{if(websiteAuditAlertDispatcher.enabled)void websiteAuditAlertDispatcher.dispatch().catch(()=>{});},
   });
-  const auditInquiryAvailable=()=>websiteAuditInquiryReadiness({storeDir:websiteAuditLeadsDir||undefined}).intake_available;
-  const signalAlertDispatcher=createSignalInquiryAlertDispatcher({folder:signalLeadsDir||undefined,key:signalIntakeKey});
-  const signalInquiry=createSignalBuyerInquiryHandler({storeDir:signalLeadsDir||undefined,key:signalIntakeKey,
+  const auditInquiryAvailable=()=>commercialIntakeEnabled&&websiteAuditInquiryReadiness({storeDir:websiteAuditLeadsDir||undefined}).intake_available;
+  const signalAlertDispatcher=commercialDispatcher(createSignalInquiryAlertDispatcher,{folder:signalLeadsDir||undefined,key:signalIntakeKey});
+  const signalInquiry=commercialHandler(createSignalBuyerInquiryHandler,{storeDir:signalLeadsDir||undefined,key:signalIntakeKey,
     onAlertQueued:()=>{if(signalAlertDispatcher.enabled)void signalAlertDispatcher.dispatch().catch(()=>{});}});
-  const findMyPartAlertDispatcher=createFindMyPartInquiryAlertDispatcher({folder:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey});
-  const findMyPartInquiry=createFindMyPartInquiryHandler({storeDir:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey,
+  const findMyPartAlertDispatcher=commercialDispatcher(createFindMyPartInquiryAlertDispatcher,{folder:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey});
+  const findMyPartInquiry=commercialHandler(createFindMyPartInquiryHandler,{storeDir:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey,
     intakeAuthorized:()=>findMyPartAlertDispatcher.intakeAuthorized,
     onAlertQueued:()=>{if(findMyPartAlertDispatcher.enabled)void findMyPartAlertDispatcher.dispatch().catch(()=>{});}});
-  const partnerAlertDispatcher=createPartnerApplicationDispatcher({
+  const partnerAlertDispatcher=commercialDispatcher(createPartnerApplicationDispatcher,{
     folder:partnersLeadsDir||undefined,key:partnersIntakeKey,
   });
-  const partnerApplication=createPartnerApplicationHandler({
+  const partnerApplication=commercialHandler(createPartnerApplicationHandler,{
     storeDir:partnersLeadsDir||undefined,key:partnersIntakeKey,
     onAlertQueued:()=>{if(partnerAlertDispatcher.enabled)void partnerAlertDispatcher.dispatch().catch(()=>{});},
   });
-  const closeoutAlertDispatcher=createCloseoutInquiryAlertDispatcher({
+  const closeoutAlertDispatcher=commercialDispatcher(createCloseoutInquiryAlertDispatcher,{
     storeDir:closeoutLeadsDir||undefined,
     recipient:closeoutRecipient,
     ...(closeoutNotify?{notify:closeoutNotify}:{})
   });
-  const closeoutInquiry=createCloseoutInquiryHandler({
+  const closeoutInquiry=commercialHandler(createCloseoutInquiryHandler,{
     storeDir:closeoutLeadsDir||undefined,
     notificationReady:()=>closeoutAlertDispatcher.enabled,
     onAlertQueued:()=>{if(closeoutAlertDispatcher.enabled)void closeoutAlertDispatcher.dispatch().catch(()=>{});}
@@ -765,6 +773,7 @@ export async function startFabricLocalRuntime({
     human_offer_checkout_handoff_mode:'explicit_evercraft_page',
     payment_authority:'Evercraft Payments',
     website_audit_inquiry_available:auditInquiryAvailable(),
+    commercial_intake_mode:commercialIntakeMode,
     payment_router:'Raven Nexus',
     // This legacy field covers read-only MCP connections only, not payment.
     base44_transport_enabled:false,
@@ -895,6 +904,16 @@ export async function startFabricLocalRuntime({
       // A source commit is not a live deployment claim; external parity is separate.
       if (serveAidenLab(req,res,{repoRoot:ownedPublicRoot})) return;
       if (serveRewardsPreview(req,res,{repoRoot:ownedPublicRoot})) return;
+
+      // Standby never enters commercial readiness/handler code. Some existing
+      // readiness helpers provision directories, so even GET must be fenced.
+      const commercialPath=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+      if(!commercialIntakeEnabled&&(
+        /^\/api\/(findmypart|partners|signal|closeout|website-audit)\/(readiness|inquiry)$/.test(commercialPath)||
+        commercialPath==='/api/commercial-studio/inquiry'
+      )){
+        return sendJson(res,503,{ok:false,error:'commercial_intake_standby',intake_available:false,payment_verified:false});
+      }
 
       // Public-safe availability signal. Hides unconfigured intake before a
       // buyer tries to submit PII. Never exposes paths, key, identity or volume.
