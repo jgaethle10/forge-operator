@@ -25,3 +25,6 @@ test('wrong nonce rejected by actual MIME verifier',()=>assert.rejects(run({},{n
 test('invalid raw rejected',()=>assert.rejects(run({raw:'bad'}),/mime_hold/));
 test('stale manifest fails before network',()=>assert.rejects(run({},{created_at:new Date(now-86400001).toISOString()},()=>assert.fail('no fetch')),/time_hold/));
 test('provider error holds',()=>assert.rejects(run({},{},async()=>new Response('',{status:403})),/provider_hold/));
+
+test('same second Gmail timestamp accepted without loosening exact message identity',async()=>{const r=await run({internalDate:String(now-1000)},{created_at:new Date(now-877).toISOString()});assert.equal(r.mime_verified,true)});
+test('null timestamp rejected',()=>assert.rejects(run({internalDate:null}),/identity_hold/));
