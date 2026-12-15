@@ -5,8 +5,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import {acquireCommercialWriter} from './commercial-writer-authority.mjs';
-import {VISUAL_WRITER_LOCK} from './fabric-visual-writer-admission.mjs';
+import {acquireVisualOperationLease} from './fabric-visual-session-lease.mjs';
 import {inspectVisualCustody} from './fabric-visual-custody-inventory.mjs';
 import {visualCustodyFingerprint} from './fabric-visual-recovery.mjs';
 
@@ -70,7 +69,7 @@ function verifyLive({stateDir,origin,storeId,ownerUid},body){
 export function verifyVisualWitnessTransition(options={}){
  const validated=validateApproval(options);
  if(!validated.body)return validated;
- const lease=acquireCommercialWriter({lockPath:VISUAL_WRITER_LOCK,...options.lockOptions});
+ const lease=acquireVisualOperationLease(options);
  if(!lease.acquired)return reply('standby',{authority:lease.state});
  try{return verifyLive({...options,ownerUid:options.ownerUid??process.getuid()},validated.body);}
  finally{lease.release();}
@@ -106,10 +105,10 @@ function checkpointRead(file,stateDir,uid){
 }
 
 export function commitVisualWitnessTransition(options={}){
- const {checkpointPath,stateDir,origin,storeId,prior,publicKeyPem,approval,lockOptions={},ownerUid=process.getuid(),checkpointOwnerUid=process.getuid()}=options;
+ const {checkpointPath,stateDir,origin,storeId,prior,publicKeyPem,approval,lockOptions={},sessionLease,ownerUid=process.getuid(),checkpointOwnerUid=process.getuid()}=options;
  const validated=validateApproval({origin,storeId,prior,publicKeyPem,approval});
  if(!validated.body)return validated;
- const lease=acquireCommercialWriter({lockPath:VISUAL_WRITER_LOCK,...lockOptions});
+ const lease=acquireVisualOperationLease({stateDir,origin,lockOptions,sessionLease});
  if(!lease.acquired)return reply('standby',{authority:lease.state});
  let temp,renamed=false;
  try{
@@ -140,4 +139,29 @@ export function commitVisualWitnessTransition(options={}){
    signatureVerified:true,liveCustodyMatched:true,requiresLockedCheckpointCommit:false});
  }catch{return reply(renamed?'checkpoint_commit_uncertain':'checkpoint_commit_failed',renamed?{requiresReconciliation:true}:{});}
  finally{try{if(temp)fs.unlinkSync(temp);}finally{lease.release();}}
+}
+
+// Check both the independently retained checkpoint and local checkpoint under
+// the same scoped lease as the upcoming write. This does not authorize a write.
+export function verifyVisualWriteCheckpoint({stateDir,origin,storeId,prior,publicKeyPem,checkpointPath,
+ lockOptions={},sessionLease,ownerUid=process.getuid(),checkpointOwnerUid=process.getuid(),expectedFingerprint=prior?.fingerprint}={}){
+ try{
+  canonicalOrigin(origin);
+  if(!store(storeId)||!prior||prior.storeId!==storeId||prior.origin!==origin||
+     !seq(prior.sequence)||prior.sequence===Number.MAX_SAFE_INTEGER||!digest(prior.fingerprint)||!digest(expectedFingerprint))return reply('trusted_checkpoint_required');
+  if(typeof publicKeyPem!=='string'||publicKeyPem.length>4096||!publicKeyPem.startsWith('-----BEGIN PUBLIC KEY-----')||
+    crypto.createPublicKey(publicKeyPem).asymmetricKeyType!=='ed25519')return reply('trusted_key_required');
+ }catch{return reply('trust_invalid');}
+ const lease=acquireVisualOperationLease({stateDir,origin,lockOptions,sessionLease});
+ if(!lease.acquired)return reply('standby',{authority:lease.state});
+ try{
+  const current=checkpointRead(checkpointPath,stateDir,checkpointOwnerUid);
+  if(!checkpointEqual(current.value,prior))return reply('durable_checkpoint_mismatch');
+  const inventory=inspectVisualCustody({stateDir,origin,ownerUid});
+  if(!inventory.ok)return reply('custody_rejected');
+  if(!inventory.files.some(f=>f.path==='index.html')||!inventory.files.some(f=>f.path==='index.json'))return reply('root_not_initialized');
+  if(visualCustodyFingerprint(inventory,origin)!==expectedFingerprint)return reply('candidate_mismatch');
+  return reply('checkpoint_matched');
+ }catch{return reply('checkpoint_read_failed');}
+ finally{lease.release();}
 }
