@@ -32,6 +32,7 @@ export function registerRadarRoutes(app, {
   ).trim();
 
   const resident = createRadarResident({
+    editorialDiscoveryEnabled: process.env.RADAR_EDITORIAL_DISCOVERY_ENABLED === 'true',
     stateDir,
     intervalMs,
     materialityThreshold,
