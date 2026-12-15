@@ -5,8 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {execFileSync} from 'node:child_process';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
 import {startFabricLocalRuntime} from '../systemia/mcp/fabric-local-runtime.mjs';
-import {validateFindMyPartInquiry,createFindMyPartInquiryAlertDispatcher,readFindMyPartPrivateInquiry,reconcileFindMyPartInquiryOutbox,findMyPartInquiryReadiness} from '../systemia/mcp/findmypart-public-inquiry.mjs';
+import {createFindMyPartInquiryHandler,validateFindMyPartInquiry,createFindMyPartInquiryAlertDispatcher,readFindMyPartPrivateInquiry,reconcileFindMyPartInquiryOutbox,findMyPartInquiryReadiness} from '../systemia/mcp/findmypart-public-inquiry.mjs';
 
 const ORIGIN='https://fabric.systemiacommandcenters.com';
 const brief={
@@ -306,4 +308,65 @@ test('operator can prepare one exact-price unsent quote without creating payment
   assert.equal(files.filter(name=>name.endsWith('.enc')).length,1);
   assert.equal(files.filter(name=>name.includes('checkout')||name.includes('payment')).length,0);
  }finally{await rt.close();fs.rmSync(dir,{recursive:true,force:true})}
+});
+
+test('FindMyPart handoff drains current notification and preserves encrypted custody and pending alerts',async()=>{
+ const dir=temp();
+ const rt=await startFabricLocalRuntime({host:'127.0.0.1',port:0,catalog:[],faieSurfaceEnabled:false,findMyPartLeadsDir:dir,findMyPartIntakeKey:key});
+ const refs=[];
+ try{
+  for(const email of ['first@example.test','second@example.test']){
+   const r=await post(rt.url,{...brief,email});assert.equal(r.status,201);refs.push((await r.json()).reference);
+  }
+ }finally{await rt.close();}
+ refs.sort();
+ let release,entered;
+ const blocked=new Promise(resolve=>{release=resolve});
+ const started=new Promise(resolve=>{entered=resolve});
+ const calls=[];
+ const d=createFindMyPartInquiryAlertDispatcher({folder:dir,key,recipient:'synthetic-owner',notify:async event=>{calls.push(event);entered();await blocked;return {inboxed:1}}});
+ const active=d.dispatch();
+ try{
+  await started;
+  const drain=d.quiesce();
+  assert.equal(d.intakeAuthorized,false);
+  assert.equal(d.enabled,false);
+  assert.deepEqual(await d.dispatch(),{state:'QUIESCED'});
+  release();
+  assert.deepEqual(await active,{accepted:1,failed:0});
+  assert.deepEqual(await drain,{dispatcher_drained:true,dispatcher_restart_allowed:false});
+  assert.equal(calls.length,1);
+  assert.equal(fs.existsSync(path.join(dir,'alert-outbox',refs[1]+'.json')),true);
+  for(const reference of refs)assert.equal(readFindMyPartPrivateInquiry({storeDir:dir,key,reference}).payment_created,false);
+  const successor=createFindMyPartInquiryAlertDispatcher({folder:dir,key,recipient:'synthetic-owner',notify:async event=>{calls.push(event);return {inboxed:1}}});
+  try{assert.deepEqual(await successor.dispatch(),{accepted:1,failed:0});assert.equal(calls.length,2);assert.notEqual(calls[0].dedupe_key,calls[1].dedupe_key);}
+  finally{await successor.quiesce();}
+ }finally{release();await active;await d.quiesce();fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('quiesced FindMyPart without notification transport rejects new intake without creating records',async()=>{
+ const dir=temp();
+ const d=createFindMyPartInquiryAlertDispatcher({folder:dir,key,recipient:''});
+ assert.equal(d.enabled,false);assert.equal(d.intakeAuthorized,true);
+ await d.quiesce();
+ const server=createServer(createFindMyPartInquiryHandler({storeDir:dir,key,intakeAuthorized:()=>d.intakeAuthorized}));
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ try{
+  const r=await post('http://127.0.0.1:'+server.address().port,brief);
+  assert.equal(r.status,503);assert.deepEqual(fs.readdirSync(dir),[]);
+  assert.deepEqual(await d.dispatch(),{state:'QUIESCED'});
+ }finally{await new Promise(resolve=>server.close(resolve));fs.rmSync(dir,{recursive:true,force:true});}
+});
+
+test('nonfinite relay acknowledgement cannot retire queued FindMyPart alert',async()=>{
+ const dir=temp(),folder=path.join(dir,'alert-outbox');
+ fs.mkdirSync(folder,{mode:0o700});
+ const reference='FMP-'+'A'.repeat(24),file=path.join(folder,reference+'.json');
+ fs.writeFileSync(file,JSON.stringify({schema:'evercraft.findmypart.private-alert.v1',reference}),{mode:0o600});
+ const d=createFindMyPartInquiryAlertDispatcher({folder:dir,recipient:'synthetic-owner',notify:async()=>({inboxed:'invalid'})});
+ try{
+  assert.deepEqual(await d.dispatch(),{accepted:0,failed:1});
+  assert.equal(fs.existsSync(file),true);
+  assert.equal(fs.existsSync(path.join(dir,'alert-receipts',reference+'.json')),false);
+ }finally{await d.quiesce();fs.rmSync(dir,{recursive:true,force:true});}
 });
