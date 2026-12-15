@@ -1,5 +1,6 @@
 // Exact self-canary provider readback. GET only; no enrollment or provider writes.
 import path from 'node:path';
+import fs from 'node:fs';
 import os from 'node:os';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
@@ -11,10 +12,24 @@ const fail=code=>{throw Error(code)};
 const idOk=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,256}$/.test(x);
 const nonceOk=x=>typeof x==='string'&&/^[a-f0-9]{32}$/.test(x);
 const cap=6*1024*1024;
+// Bounded private manifest reader; leave the pinned OAuth credential reader untouched.
+export function readCanaryManifest(file){
+ if(typeof file!=='string'||!path.isAbsolute(file))fail('canary_manifest_path_hold');
+ const parent=path.dirname(file),dir=fs.lstatSync(parent);
+ if(fs.realpathSync(parent)!==parent||!dir.isDirectory()||dir.uid!==process.getuid()||(dir.mode&0o077))fail('canary_manifest_dir_hold');
+ const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+ try{
+  const st=fs.fstatSync(fd);
+  if(!st.isFile()||st.uid!==process.getuid()||(st.mode&0o077)||st.size>1500000)fail('canary_manifest_file_hold');
+  const bytes=fs.readFileSync(fd);
+  if(bytes.length!==st.size||bytes.length>1500000)fail('canary_manifest_file_hold');
+  return JSON.parse(bytes.toString('utf8'));
+ }finally{fs.closeSync(fd)}
+}
 function imageBytes(x){
- if(typeof x!=='string'||x.length>32000||!/^[A-Za-z0-9+/]+={0,2}$/.test(x))fail('canary_image_hold');
+ if(typeof x!=='string'||x.length>1398104||!/^[A-Za-z0-9+/]+={0,2}$/.test(x))fail('canary_image_hold');
  const b=Buffer.from(x,'base64');
- if(b.toString('base64')!==x||b.length<32||!(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||['GIF87a','GIF89a'].includes(b.subarray(0,6).toString('ascii'))))fail('canary_image_hold');
+ if(b.toString('base64')!==x||b.length<32||b.length>1048576||!(b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))||['GIF87a','GIF89a'].includes(b.subarray(0,6).toString('ascii'))))fail('canary_image_hold');
  return b;
 }
 function manifestCheck(m,now){
@@ -51,7 +66,7 @@ export async function readSelfCanary({accessToken,mailbox,manifest,fetchImpl=glo
 async function main(){
  if(process.argv.length!==4||process.argv[2]!=='--manifest')fail('canary_usage_hold');
  verifySource(here);
- const manifest=readPrivateJson(process.argv[3]);
+ const manifest=readCanaryManifest(process.argv[3]);
  manifestCheck(manifest,Date.now());
  const root=path.join(os.homedir(),'.local/state/evercraft-revenue-desk/.secrets');
  const client=desktopClient(readPrivateJson(path.join(root,'gmail-desktop-client.json')));
