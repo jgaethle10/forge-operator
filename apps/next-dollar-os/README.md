@@ -30,3 +30,23 @@ Remaining: browser proof, authenticated route implementation in existing
 runtime, canonical opportunity and organization ID mapping, sender gates,
 payment/refund and fulfillment joins, CI and owned deployment. The local
 working copy is not canonical and cannot grant outreach or payment authority.
+
+
+## Canonical settlement panel
+The existing Home endpoint `/api/executive/payments` retains its independent
+`home.payments.read` scope and the existing authoritative Payments reader.
+The owner deployment sets the blank `evercraft-private-payments-route` meta
+field to the actual same-origin HTTPS path (including the approved Home prefix
+if present). The commercial route is `/api/executive/commercial-continuity`
+in #2942. Neither route is guessed or enabled by default. The seven-day
+settled gross and verified order count are displayed only for a complete,
+fresh, canonical snapshot. A missing, denied, stale, partial or malformed
+response leaves settlement unknown. This is not daily cash, net profit,
+or fulfillment; do not add it to the explicitly local working-copy scoreboard.
+
+The existing Forge checks reuse their already-installed Chromium to run
+`node scripts/probe-next-dollar-owned-browser.mjs`. The proof uses intercepted
+synthetic HTTPS routes at desktop and phone dimensions, with no real
+provider traffic. It checks default no-fetch, scope/authority failure,
+separate financial totals and horizontal layout. This is not live owner
+authentication or provider settlement proof.
