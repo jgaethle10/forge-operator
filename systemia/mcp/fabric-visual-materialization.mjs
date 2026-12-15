@@ -2,8 +2,7 @@
 // Cooperating writers only. No index rewrite, HTTP serving, publication or witness authorization.
 import fs from 'node:fs';
 import path from 'node:path';
-import {acquireCommercialWriter} from './commercial-writer-authority.mjs';
-import {VISUAL_WRITER_LOCK} from './fabric-visual-writer-admission.mjs';
+import {acquireVisualOperationLease} from './fabric-visual-session-lease.mjs';
 import {inspectVisualCustody} from './fabric-visual-custody-inventory.mjs';
 import {visualCustodyFingerprint} from './fabric-visual-recovery.mjs';
 import {buildVisualStory,normalizeVisualStory} from '../visual-desk/factory.mjs';
@@ -18,12 +17,12 @@ const exists=file=>{try{fs.lstatSync(file);return true;}catch(e){if(e.code==='EN
 const result=(status,extra={})=>({schema:'evercraft.visual-materialization.v1',status,
  publicationAuthority:false,externalSocialPublishPerformed:false,liveIndexRewritten:false,...extra});
 
-export function materializeVisualBundle({stateDir,origin,expectedFingerprint,kind,input,lockOptions={},ownerUid=process.getuid(),
+export function materializeVisualBundle({stateDir,origin,expectedFingerprint,kind,input,lockOptions={},sessionLease,ownerUid=process.getuid(),
  // Trusted in-process renderer injection for isolated fixture qualification only.
  renderer}={}){
  if(typeof expectedFingerprint!=='string'||!/^[a-f0-9]{64}$/.test(expectedFingerprint))return result('witness_required');
  if(kind!=='story'&&kind!=='campaign')return result('kind_invalid');
- const lease=acquireCommercialWriter({lockPath:VISUAL_WRITER_LOCK,...lockOptions});
+ const lease=acquireVisualOperationLease({stateDir,origin,lockOptions,sessionLease});
  if(!lease.acquired)return result('standby',{authority:lease.state});
  let stage,committed=false,slug,sourceDigest;
  try{
