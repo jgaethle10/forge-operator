@@ -32,7 +32,8 @@ export async function exchange({client,request,code,fetchImpl=fetch}){
  if(typeof t.access_token!=='string'||t.access_token.length<16||String(t.token_type).toLowerCase()!=='bearer'||!Number.isFinite(t.expires_in)||t.expires_in<60||t.refresh_token||typeof t.scope!=='string'||t.scope.trim().split(/\s+/).sort().join(' ')!==scopes.join(' '))fail('canary_grant_scope_hold');
  return t.access_token;
 }
-async function consent(client,mailbox){
+// Shared owner-operated, online-only PKCE grant; no token persistence.
+export async function consent(client,mailbox){
  let request,resolve,reject;
  const result=new Promise((a,b)=>{resolve=a;reject=b});
  const server=http.createServer((req,res)=>{
