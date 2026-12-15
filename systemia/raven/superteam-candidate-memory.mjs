@@ -16,9 +16,10 @@ export function projectPacket(packet,{query,namespaces,at},sha){
   if(prefix.length>950)throw Error("context_metadata_too_large");
   const available=1500-prefix.length-80;
   const clipped=r.snippet.length>available;
-  const text=prefix+"\nUntrusted retrieved excerpt"+(clipped?" (locally truncated)":"")+": "+r.snippet.slice(0,available);
+  const fabricMayHaveTruncated=sha(r.snippet)!==r.content_sha256;
+  const text=prefix+"\nUntrusted retrieved excerpt"+(clipped||fabricMayHaveTruncated?" (possibly truncated)":"")+": "+r.snippet.slice(0,available);
   records.push({source_ref,text});
-  metadata.push({source_ref,namespace:r.namespace,evidence_state:r.evidence_state,active_conflict_present:r.active_conflict_present,content_sha256:r.content_sha256,locally_truncated:clipped});
+  metadata.push({source_ref,namespace:r.namespace,evidence_state:r.evidence_state,active_conflict_present:r.active_conflict_present,content_sha256:r.content_sha256,locally_truncated:clipped,source_excerpt_differs_from_full_content_hash:fabricMayHaveTruncated});
  }
  if(packet.active_conflict_warning_count!==metadata.filter(r=>r.active_conflict_present).length)throw Error("conflict_count_mismatch");
  return {records,metadata,context_packet_receipt:receipt_hash,conflict_warning_count:packet.active_conflict_warning_count};
@@ -29,6 +30,7 @@ export function bindPublicCandidateMemory({contextStateDir,passportStateDir,agen
  if(typeof contextStateDir!=='string'||!contextStateDir.trim()||typeof passportStateDir!=='string'||!passportStateDir.trim())throw Error('explicit_state_paths_required');
  // Compile first to reject invalid candidate identities and objectives before reading context.
  compileCandidateProfile({agentId,objective});
+ query=query.trim();
  const at=new Date().toISOString();
  const fabric=new EvercraftContextFabric({stateDir:contextStateDir,passportStateDir,authorizationClock:()=>new Date()});
  const packet=fabric.query({query,actor_ref:null,namespaces,at,max_results:6,max_chars:6000,include_history:false});
