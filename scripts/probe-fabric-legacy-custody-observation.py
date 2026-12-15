@@ -18,7 +18,9 @@ custody = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(custody)
 
 PINS = {
-    8787: "de0493bc351bc3aa8bee9f934fe277bce66cfc43",
+    # Reviewed replacement: exact custody-related source blobs unchanged.
+    # This accepts one reported release for candidate resolution, not attestation.
+    8787: "1e206471a842fd145fea56af00aac75efa390ede",
     18787: "154796f9cc2841667a8f16fe572c18a984d960a3",
 }
 class Hold(RuntimeError):
@@ -208,6 +210,10 @@ def self_test():
     assert invalid["reported_release_ref"] is None and not invalid["legacy_health_matches"]
     assert not assess_health(8787, None)["legacy_health_matches"]
     print("8 redacted health diagnostic assertions PASS")
+    # A previous valid source reference is not a current exact pin.
+    assert not assess_health(8787, {**h, "source_release_ref": "de0493bc351bc3aa8bee9f934fe277bce66cfc43"})["legacy_health_matches"]
+    assert assess_health(8787, h)["legacy_health_matches"]
+    print("Exact reviewed release rollover assertion PASS")
 
 if __name__ == "__main__":
     try:
