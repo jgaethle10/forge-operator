@@ -27,12 +27,15 @@ async function responsePayload(response){
   try{return JSON.parse(text);}catch{return {raw:text};}
 }
 
-function nextOffsetFromRange(value){
-  if(!value) return null;
-  const match=String(value).match(/(?:bytes=)?\s*0-(\d+)/i);
-  if(!match) return null;
-  const last=Number(match[1]);
-  return Number.isFinite(last)?last+1:null;
+function nextOffsetFromRange(value,total){
+  // An absent Range on HTTP 308 means no bytes have been acknowledged.
+  if(value==null||value==='') return 0;
+  const match=String(value).match(/^(?:bytes=)?\s*0-(\d+)$/i);
+  const next=match?Number(match[1])+1:NaN;
+  if(!Number.isSafeInteger(next)||next<1||next>total){
+    throw new Error('youtube_acknowledged_range_invalid');
+  }
+  return next;
 }
 
 function contentTypeFor(filePath){
@@ -72,8 +75,8 @@ export function createYouTubePublisherAdapter(config){
       return {done:true,payload:await responsePayload(response)};
     }
     if(response.status===308){
-      const offset=nextOffsetFromRange(responseHeader(response,'Range'));
-      return {done:false,offset:offset??0};
+      const offset=nextOffsetFromRange(responseHeader(response,'Range'),total);
+      return {done:false,offset};
     }
     throw new Error('youtube_status_query_failed:'+response.status+':'+JSON.stringify(await responsePayload(response)).slice(0,500));
   }
@@ -82,6 +85,17 @@ export function createYouTubePublisherAdapter(config){
     const handle=fs.openSync(filePath,'r');
     let offset=0;
     let retry=0;
+    let stalled=0;
+    const acknowledge=(next,max)=>{
+      if(next<offset||next>max) throw new Error('youtube_acknowledged_range_inconsistent');
+      if(next===offset){
+        if(++stalled>maxRetries) throw new Error('youtube_upload_no_progress');
+      }else{
+        stalled=0;
+        retry=0;
+      }
+      offset=next;
+    };
     try{
       while(offset<total){
         const length=Math.min(chunkSizeBytes,total-offset);
@@ -109,7 +123,7 @@ export function createYouTubePublisherAdapter(config){
           retry+=1;
           const status=await queryStatus(sessionUrl,total,token);
           if(status.done) return status.payload;
-          offset=status.offset;
+          acknowledge(status.offset,end+1);
           continue;
         }
 
@@ -117,9 +131,9 @@ export function createYouTubePublisherAdapter(config){
           return await responsePayload(response);
         }
         if(response.status===308){
-          const observed=nextOffsetFromRange(responseHeader(response,'Range'));
-          offset=observed??(end+1);
-          retry=0;
+          const observed=nextOffsetFromRange(responseHeader(response,'Range'),total);
+          acknowledge(observed,end+1);
+          if(observed===0||observed<=end) await sleep(retryBaseMs);
           continue;
         }
         if(RETRIABLE.has(response.status)){
@@ -130,7 +144,7 @@ export function createYouTubePublisherAdapter(config){
           retry+=1;
           const status=await queryStatus(sessionUrl,total,token);
           if(status.done) return status.payload;
-          offset=status.offset;
+          acknowledge(status.offset,end+1);
           continue;
         }
         throw new Error('youtube_upload_failed:'+response.status+':'+JSON.stringify(await responsePayload(response)).slice(0,500));
@@ -190,15 +204,30 @@ export function createYouTubePublisherAdapter(config){
       const sessionUrl=responseHeader(sessionResponse,'Location');
       if(!sessionUrl) throw new Error('youtube_session_location_missing');
 
-      const finalPayload=await uploadChunks({
-        sessionUrl,
-        filePath:input.mediaPath,
-        total,
-        mimeType,
-        token:config.accessToken,
-      });
-      const videoId=String(finalPayload?.id??'').trim();
-      if(!videoId) throw new Error('youtube_video_id_missing');
+      let finalPayload;
+      try{
+        finalPayload=await uploadChunks({
+          sessionUrl,
+          filePath:input.mediaPath,
+          total,
+          mimeType,
+          token:config.accessToken,
+        });
+        if(!String(finalPayload?.id??'').trim()) throw new Error('youtube_video_id_missing');
+      }catch{
+        // A final PUT may have succeeded even when its response is lost.
+        // Do not expose the resumable session URI or automatically create a new session.
+        return {
+          state:'reconciliation_required',
+          remoteId:null,
+          reason:'youtube_upload_outcome_unconfirmed',
+          providerMayHavePublished:true,
+          automaticRetryAllowed:false,
+          mediaSha256:observedDigest,
+          sourceRefs:['provider:youtube-data-api-v3'],
+        };
+      }
+      const videoId=String(finalPayload.id).trim();
 
       return {
         state:'published',
