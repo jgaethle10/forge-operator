@@ -51,3 +51,28 @@ No external dependencies or upstream source copied in this stage.
    to incur cost. Preserve negative results. No benchmark results claimed.
 5. Only after successful replay and owned runtime proof may Systemia consider
    existing bounded execution adapters. Prompt quality never confers permission.
+
+## FORGE-002 | Specialist nomination (shadow)
+
+`nominateSpecialists({report,registry,now})` compiles a candidate and proposes
+only the existing registered World Engine `engine_architect` and
+`provenance_guard` roles for the bounded World Radio engineering review.
+It verifies the canonical registry contract and rejects missing, ambiguous,
+unsafe or incomplete mappings. The choice is a proposed role fit, not a
+measurement of individual agent reliability, identity, live readiness or
+adapter compatibility. The existing deterministic World Engine worker does
+not consume model prompts. No worker is called. All other task mappings hold.
+
+Replay uses the actual Kaidance next-action planner with synthetic inputs and
+the repository's canonical Saban registry. Existing Kaidance field CI now
+includes both Forge test suites, without a new schedule or runtime invocation.
+
+```bash
+node --test tests/prompt-forge.test.mjs tests/prompt-forge-specialist-handoff.test.mjs
+```
+
+Next: bind the recovered individual-agent roster and independently verified
+capability/availability receipts; resolve private context through Systemia;
+qualify a prompt-consuming owned adapter, then verify a single bounded goal
+and its durable receipt through the existing goal runtime. Do not equate
+role registration with an online individual or promote synthetic CI to live proof.
