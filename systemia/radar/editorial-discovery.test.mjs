@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {EDITORIAL_FEEDS,parseEditorialRss,collectEditorialLeads} from './editorial-discovery.mjs';
+const now='2026-12-15T19:00:00Z',f=EDITORIAL_FEEDS[0];
+const item=(title='NASA &amp; science',url='https://www.nasa.gov/news-release/example/',date='Tue, 15 Dec 2026 12:00:00 GMT')=>'<item><title>'+title+'</title><link>'+url+'</link><pubDate>'+date+'</pubDate></item>';
+const rss=(...items)=>'<rss version="2.0"><channel>'+items.join('')+'</channel></rss>';
+test('fresh source publication remains an unverified event lead',()=>{const [r]=parseEditorialRss(rss(item()),f,now);assert.equal(r.headline,'NASA & science');assert.equal(r.event_at,null);assert.equal(r.truth_state,'REPORTED');assert.equal(r.publication_authority,false);});
+test('canonical duplicate, stale, future, unzoned and foreign host excluded',()=>{const r=parseEditorialRss(rss(item(),item('Duplicate','https://www.nasa.gov/news-release/example/?x=1'),item('Old','https://www.nasa.gov/old','Mon, 1 Dec 2026 12:00:00 GMT'),item('Future','https://www.nasa.gov/future','Wed, 16 Dec 2026 12:00:00 GMT'),item('No zone','https://www.nasa.gov/none','15 Dec 2026 12:00:00'),item('Foreign','https://example.org/news')),f,now);assert.equal(r.length,1);});
+test('unsafe XML and non-feed response reject',()=>{for(const x of ['<!DOCTYPE rss [<!ENTITY x SYSTEM "file:///etc/passwd">]>'+rss(item()),'<html>error</html>','<rss><channel><item></channel></rss>'])assert.throws(()=>parseEditorialRss(x,f,now));});
+test('feed failure does not manufacture empty success or grant authority',async()=>{const r=await collectEditorialLeads({now,fetchImpl:async url=>url===f.url?new Response(rss(item())):new Response('',{status:503})});assert.equal(r.leads.length,1);assert.deepEqual(r.receipts.map(x=>x.status),['pass','failed']);assert.equal(r.receipts[1].lead_count,null);});
