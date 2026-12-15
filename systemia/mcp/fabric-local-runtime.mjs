@@ -1985,6 +1985,7 @@ export async function startFabricLocalRuntime({
   const actualPort=typeof address==='object'&&address?address.port:port;
   const url=`http://${host}:${actualPort}`;
 
+  let runtimeClose=null;
   return {
     schema:'evercraft.fabric-local-runtime.v1',
     instanceId,
@@ -1999,19 +2000,22 @@ export async function startFabricLocalRuntime({
       deploymentReceiptRef=receipt;
       return health();
     },
-    close:async()=>{
-      const closeoutDrain=closeoutAlertDispatcher.quiesce();
-      studioAlertDispatcher.stop();
-      websiteAuditAlertDispatcher.stop();
-      signalAlertDispatcher.stop();
-      const findMyPartDrain=findMyPartAlertDispatcher.quiesce();
-      partnerAlertDispatcher.stop();
-      await Promise.all([closeoutDrain,findMyPartDrain]);
-      await faieSurface?.close();
-      await new Promise((resolve,reject)=>
-        server.close((error)=>error?reject(error):resolve())
-      );
-      if(visualStateEphemeral) fs.rmSync(visualDir,{recursive:true,force:true});
+    close:()=>{
+      if(!runtimeClose)runtimeClose=(async()=>{
+        // Stop admitting HTTP work and finish accepted requests before
+        // fencing writers. Existing requests may still enqueue alerts.
+        await new Promise((resolve,reject)=>
+          server.close((error)=>error?reject(error):resolve())
+        );
+        await Promise.all([
+          closeoutAlertDispatcher.quiesce(),studioAlertDispatcher.quiesce(),
+          websiteAuditAlertDispatcher.quiesce(),signalAlertDispatcher.quiesce(),
+          findMyPartAlertDispatcher.quiesce(),partnerAlertDispatcher.quiesce(),
+          faieSurface?.close(),
+        ]);
+        if(visualStateEphemeral)fs.rmSync(visualDir,{recursive:true,force:true});
+      })();
+      return runtimeClose;
     },
   };
 }
