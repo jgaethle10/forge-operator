@@ -204,8 +204,28 @@ is made. This is not full crash recovery across every filesystem failure;
 corrupt or incomplete records hold, and independent readback has a 24-hour
 attempt window.
 
-Remaining production integration: authorized single provider operation with
-fresh signed quota and sender checks, runtime integration and deployment.
-Reservation quota accounting remains conservative until separately validated
-reconciliation of confirmed provider sends. No blanket or inferred authority is
+Prior head 934b63b passed all eight reported workflows, including the
+synthetic interrupted-finalization test.
+
+`dispatchReservedVisualOnce` now implements the single-message provider
+operation behind the existing exact reservation and durable attempt claim.
+It requires an exact recipient/MIME approval with a five-minute freshness
+window, a separate temporary send token identifying the same owned mailbox,
+a verified resident read-only binding, and fresh signed coverage, registry,
+recognition, sender, contact and quota checks. A durable claim precedes the
+sole Gmail POST; an unknown response never permits a resend. A reported
+provider ID is independently reconciled through the existing finalizer.
+The six synthetic scenarios cover success, network uncertainty, stale
+coverage, altered approval, exhausted quota and opt-out.
+
+The approval object is NOT owner authentication. The function is not an
+unattended or batch entrypoint. Remaining deployment gates: wire it only
+through an authenticated owner-operated approval and explicit scoped OAuth
+consent path, verify the exact caller and shared runtime state, review fresh
+CI and perform an authorized release. The grant must come from the existing
+temporary consent flow; merely passing a token to this function does not
+prove its scope. The fresh contact/registry checks are not an atomic lock
+across independent writers and the provider. No live customer submission
+or production activation is claimed. Reservation quota accounting remains
+conservative until separately validated reconciliation of confirmed sends. No blanket or inferred authority is
 conferred by the live self-test.
