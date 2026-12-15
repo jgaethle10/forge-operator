@@ -174,8 +174,22 @@ hold without retry. This is evidence-only: the intent must originate from
 trusted runtime custody and the result does not establish authorization,
 recipient delivery, animation playback or permit consumption.
 
-Remaining production integration: durable attempt custody before the sole
-authorized POST, independent provider receipt custody, permit consumption and
-interaction finalization with crash recovery, fresh signed quota and sender
-checks, and owner-authorized deployment. No blanket or inferred authority is
+Durable attempt custody is now implemented in the existing reservation
+module. `claimReservedVisualAttempt` reuses the exact package, current
+relationship and permit review under the existing lock and writes an
+exclusive, fsynced private attempt record. It deliberately begins in
+provider_outcome_unknown. It is not a send permit and should only be called
+by a future authorized adapter immediately before its single provider
+operation. Never clear or retry an abandoned or uncertain claim automatically.
+`recordReservedVisualProviderId` binds an observed, still-unverified provider
+ID to that attempt, rejects replacement or reuse across reservations, and
+`readReservedVisualProviderIntent` reconstructs the input for independent
+readback. No provider ID means unknown outcome. Neither custody operation
+sends, consumes a permit, releases quota or proves receipt. Existing
+reservation journal semantics remain conservative and unchanged.
+
+Remaining production integration: authorized provider operation with fresh
+signed quota and sender checks, independent receipt custody and permit
+consumption/interaction finalization with crash recovery, and owner-authorized
+deployment. No blanket or inferred authority is
 conferred by the live self-test.
