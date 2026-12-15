@@ -158,8 +158,24 @@ network or send authority. Preserve the exact generated raw bytes for review;
 rebuilding them can change the MIME fingerprint. Source and synthetic tests
 are not proof of a buyer's readiness or real mobile rendering.
 
-Remaining production integration: bind the exact bytes to the signed
-recognition review and existing Passport permit; shared reservation and
-authorized provider dispatch with receipt
-finalization; current private contact/opt-out, fulfillment and sender checks.
-No blanket or inferred authority is conferred by the live self-test.
+The shared reservation now persists the signed message, MIME and visual
+fingerprints. `reviewReservedVisualPackage` checks the actual package,
+canonical private registry recipient and current Passport/Interaction Ledger
+under the reservation lock. Prior head cbc711d passed all eight reported
+workflows. This review is not atomic with a subsequent network operation.
+
+`visual-provider-receipt.mjs` independently retrieves an exact provider
+message via GET only. It requires the approved package fingerprints, private
+attempt metadata, owned mailbox identity, SENT label and bounded provider
+timestamp. It rechecks the exact decoded message and visual while preserving
+both the approved raw MIME hash and the provider's raw MIME hash (Gmail may
+add transport headers). Missing provider ID, mismatches and uncertain outcomes
+hold without retry. This is evidence-only: the intent must originate from
+trusted runtime custody and the result does not establish authorization,
+recipient delivery, animation playback or permit consumption.
+
+Remaining production integration: durable attempt custody before the sole
+authorized POST, independent provider receipt custody, permit consumption and
+interaction finalization with crash recovery, fresh signed quota and sender
+checks, and owner-authorized deployment. No blanket or inferred authority is
+conferred by the live self-test.
