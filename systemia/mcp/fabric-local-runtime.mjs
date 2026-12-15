@@ -47,6 +47,7 @@ import { serveRewardsPreview } from './rewards-public-route.mjs';
 import { createFabricFaieSurface } from './fabric-faie-runtime.mjs';
 import { createFencedFaieSurface } from './fabric-faie-writer-authority.mjs';
 import {openVisualRecovery} from './fabric-visual-recovery.mjs';
+import {openSignedRasterDelivery} from './fabric-visual-signed-raster-delivery.mjs';
 import {gatherGitEntriesAsync,makePublicSnapshot} from '../hudson/publish-public-snapshot.mjs';
 import {createHudsonFeedCache} from '../hudson/public-feed-cache.mjs';
 import { resolveRomanContinuity } from '../domain-shield/roman-funnel.mjs';
@@ -425,13 +426,14 @@ export async function startFabricLocalRuntime(options={}){
   const faieRequested=options.faieWriterMode??'legacy';
   if(!['legacy','standby','exclusive'].includes(faieRequested))throw Error('faie_writer_mode_invalid');
   const visualRequested=options.visualWriterMode??'legacy';
-  if(!['legacy','standby','recovered_readonly'].includes(visualRequested))throw Error('visual_writer_mode_invalid');
+  if(!['legacy','standby','recovered_readonly','signed_raster'].includes(visualRequested))throw Error('visual_writer_mode_invalid');
+  if(visualRequested==='signed_raster'&&(options.host??'127.0.0.1')!=='127.0.0.1')throw Error('visual_signed_delivery_loopback_required');
   // Only trusted startup callers can supply fixture lock options; the
   // Compute deployment request does not forward these fields.
   const lease=requested==='exclusive'?acquireCommercialWriter(options.commercialWriterLockOptions):null;
   const mode=lease&&!lease.acquired?'standby':requested;
   const state=lease?.state??(requested==='legacy'?'legacy_unfenced':'not_requested');
-  let runtime,faieFence,visualRecovery;
+  let runtime,faieFence,visualRecovery,visualDelivery;
   try{
     if(options.faieSurfaceEnabled!==false&&faieRequested==='exclusive'){
       faieFence=createFencedFaieSurface({lockOptions:options.faieWriterLockOptions,surfaceOptions:{
@@ -440,15 +442,23 @@ export async function startFabricLocalRuntime(options={}){
     }
     const faieMode=options.faieSurfaceEnabled===false?'disabled':faieFence&&!faieFence.surface?'standby':faieRequested;
     if(visualRequested==='recovered_readonly')visualRecovery=openVisualRecovery({stateDir:options.visualStateDir,origin:options.visualOrigin,expectedFingerprint:options.visualExpectedFingerprint,lockOptions:options.visualWriterLockOptions});
-    const visualMode=visualRequested==='recovered_readonly'&&!visualRecovery?.canRecover?'standby':visualRequested;
+    // Deliberately in-process only: no CLI/env/allocator grant or key ingestion.
+    if(visualRequested==='signed_raster'){
+      const trust=options.visualSignedDeliveryTrust;
+      visualDelivery=openSignedRasterDelivery({stateDir:options.visualStateDir,origin:options.visualOrigin,
+        storeId:trust?.storeId,checkpoint:trust?.checkpoint,publicKeyPem:trust?.publicKeyPem,grant:trust?.grant,
+        lockOptions:options.visualWriterLockOptions});
+    }
+    const visualMode=(visualRequested==='recovered_readonly'&&!visualRecovery?.canRecover)||
+      (visualRequested==='signed_raster'&&!visualDelivery?.canDeliver)?'standby':visualRequested;
     runtime=await startFabricLocalRuntimeInternal({...options,commercialIntakeMode:mode,commercialWriterAuthorityState:state,
-      visualWriterMode:visualMode,visualRecovery,
+      visualWriterMode:visualMode,visualRecovery,visualDelivery,
       faieWriterMode:faieMode,faieFence,faieWriterAuthorityState:faieFence?.state??(faieMode==='legacy'?'legacy_unfenced':'not_requested')});
   }catch(error){
     // Commercial dispatchers do not start until listen succeeds.
     // The fenced collector has not started before successful HTTP bind.
     // If cleanup fails, its adapter retains FAIE authority until process death.
-    try{await faieFence?.close();}finally{try{visualRecovery?.close();}finally{if(lease?.acquired)lease.release();}}
+    try{await faieFence?.close();}finally{try{visualRecovery?.close();visualDelivery?.close();}finally{if(lease?.acquired)lease.release();}}
     throw error;
   }
   if(!lease?.acquired)return runtime;
@@ -481,6 +491,7 @@ async function startFabricLocalRuntimeInternal({
   faieWriterAuthorityState='legacy_unfenced',
   visualWriterMode='legacy',
   visualRecovery=null,
+  visualDelivery=null,
   visualStateDir='',
   visualOrigin='',
   visualIngestToken='',
@@ -896,7 +907,10 @@ async function startFabricLocalRuntimeInternal({
     owned_service_custom_host_routing_source_ready:true,
     owned_service_custom_domain_tls_verified:false,
     visual_writer_mode:visualWriterMode,
-    visual_writer_authority:visualRecovery?.authority??(visualWriterMode==='legacy'?'legacy_unfenced':'not_requested'),
+    visual_writer_authority:visualDelivery?.canDeliver?'held':visualRecovery?.authority??(visualWriterMode==='legacy'?'legacy_unfenced':'not_requested'),
+    visual_signed_delivery_admission:visualDelivery?.status??'not_requested',
+    visual_signed_delivery_session_admitted:visualDelivery?.canDeliver===true,
+    visual_signed_delivery_scope:'loopback_only_no_publication',
     visual_custody_admission:visualRecovery?.admission??'not_requested',
     visual_recovered_bundle_count:visualRecovery?.canRecover?visualRecovery.bundleCount:0,
     visual_desk_path:visualWriterMode==='legacy'?'/visuals/':null,
@@ -1259,6 +1273,7 @@ async function startFabricLocalRuntimeInternal({
       }
 
       if(visualWriterMode!=='legacy'){
+        if(visualWriterMode==='signed_raster'&&visualDelivery?.handle(req,res))return;
         const visualPath=new URL(String(req.url||'/'),'http://fabric.local').pathname;
         if(visualPath.startsWith('/visuals')||visualPath==='/api/visuals'||visualPath.startsWith('/api/visuals/'))return sendJson(res,503,{ok:false,error:'visual_surface_not_admitted',publicationAuthority:false});
       }
@@ -2087,6 +2102,7 @@ async function startFabricLocalRuntimeInternal({
         ]);
         if(visualStateEphemeral)fs.rmSync(visualDir,{recursive:true,force:true});
         visualRecovery?.close();
+        visualDelivery?.close();
       })();
       return runtimeClose;
     },
