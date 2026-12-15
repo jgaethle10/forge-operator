@@ -41,7 +41,24 @@ def pid_at(port):
                             capture_output=True, text=True, check=True, timeout=5)
     return listener_pid(result.stdout, port)
 
-def health(port):
+def assess_health(port, h):
+    if not isinstance(h, dict):
+        h = {}
+    ref = h.get("source_release_ref")
+    valid_ref = isinstance(ref, str) and re.fullmatch(r"[a-f0-9]{40}", ref) is not None
+    instance = h.get("instance_id")
+    checks = {
+        "healthy": h.get("ok") is True,
+        "service_matches": h.get("service") == "evercraft-fabric-local",
+        "source_bound": h.get("source_release_ref_bound") is True,
+        "legacy_release_matches": valid_ref and ref == PINS[port],
+        "legacy_instance_format_matches": isinstance(instance, str) and re.fullmatch(r"fabric_local_[a-f0-9]{20}", instance) is not None,
+    }
+    return {"reported_release_ref": ref if valid_ref else None,
+            "expected_legacy_release_ref": PINS[port], "checks": checks,
+            "legacy_health_matches": all(checks.values())}
+
+def fetch_health(port):
     class NoRedirect(urllib.request.HTTPRedirectHandler):
         def redirect_request(self, *args, **kwargs):
             return None
@@ -50,13 +67,27 @@ def health(port):
         data = response.read(2 * 1024 * 1024 + 1)
         if len(data) > 2 * 1024 * 1024:
             raise Hold("health_too_large")
-    h = json.loads(data)
-    if (h.get("ok") is not True or h.get("service") != "evercraft-fabric-local"
-        or h.get("source_release_ref_bound") is not True
-        or h.get("source_release_ref") != PINS[port]
-        or not re.fullmatch(r"fabric_local_[a-f0-9]{20}", str(h.get("instance_id", "")))):
+    return json.loads(data)
+
+def health(port):
+    h = fetch_health(port)
+    if not assess_health(port, h)["legacy_health_matches"]:
         raise Hold("legacy_source_or_instance_mismatch")
     return (h["source_release_ref"], h["instance_id"])
+
+def health_diagnostic():
+    result = {}
+    for port, role in ((8787, "standalone"), (18787, "managed")):
+        try:
+            result[role] = assess_health(port, fetch_health(port))
+        except Exception:
+            result[role] = {"legacy_health_matches": False, "reason": "health_unavailable"}
+    matched = all(v["legacy_health_matches"] for v in result.values())
+    return {"schema": "evercraft.fabric.legacy-health-diagnostic.v1",
+            "status": "LEGACY_HEALTH_MATCHED" if matched else "HOLD",
+            "residents": result, "actual_binding_verified": False,
+            "independent_release_attestation_verified": False,
+            "production_mutations": 0, "cutover_authorized": False}
 
 def visual_candidate(port, argv, env, instance):
     # Exact legacy source: managed Compute does not forward visualStateDir.
@@ -160,12 +191,37 @@ def self_test():
     else:
         raise AssertionError("unexpected_entrypoint_accepted")
     print("11 legacy custody observation assertions PASS")
+    h = {"ok": True, "service": "evercraft-fabric-local", "source_release_ref_bound": True,
+         "source_release_ref": PINS[8787], "instance_id": instance}
+    assert assess_health(8787, h)["legacy_health_matches"]
+    for field, value, reason in (
+        ("ok", False, "healthy"),
+        ("service", "other", "service_matches"),
+        ("source_release_ref_bound", False, "source_bound"),
+        ("source_release_ref", "b"*40, "legacy_release_matches"),
+        ("instance_id", "/private/sensitive-instance", "legacy_instance_format_matches"),
+    ):
+        changed = assess_health(8787, {**h, field: value})
+        assert not changed["legacy_health_matches"] and not changed["checks"][reason]
+        assert "/private/" not in json.dumps(changed)
+    invalid = assess_health(8787, {**h, "source_release_ref": "/private/path"})
+    assert invalid["reported_release_ref"] is None and not invalid["legacy_health_matches"]
+    assert not assess_health(8787, None)["legacy_health_matches"]
+    print("8 redacted health diagnostic assertions PASS")
 
 if __name__ == "__main__":
     try:
         if sys.argv[1:] == ["--self-test"]:
             self_test()
+        elif sys.argv[1:] == ["--health-only"]:
+            diagnostic = health_diagnostic()
+            print(json.dumps(diagnostic, indent=2, sort_keys=True))
+            sys.exit(0 if diagnostic["status"] == "LEGACY_HEALTH_MATCHED" else 2)
         elif not sys.argv[1:]:
+            diagnostic = health_diagnostic()
+            if diagnostic["status"] != "LEGACY_HEALTH_MATCHED":
+                print(json.dumps(diagnostic, indent=2, sort_keys=True))
+                sys.exit(2)
             print(json.dumps(observe(), indent=2, sort_keys=True))
         else:
             raise Hold("usage")
