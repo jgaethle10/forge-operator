@@ -209,7 +209,11 @@ def preserve(destination):
                   "quiesced_snapshot":False,"actual_binding_verified":False,
                   "independent_attestation_verified":False,"external_backup_verified":False,
                   "production_mutations":0,"cutover_authorized":False}
-        write_json(stage / "COMPLETE.json",result)
+        # Persist both trees and the inventory before exposing the completion marker.
+        sync_dir(stage)
+        sync_dir(destination)
+        write_json(stage / ".complete-pending.json",result)
+        os.rename(stage / ".complete-pending.json",stage / "COMPLETE.json")
         sync_dir(stage)
         sync_dir(destination)
         completed = True
