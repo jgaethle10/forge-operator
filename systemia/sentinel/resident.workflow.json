@@ -1,6 +1,7 @@
 {
   "schema": "evercraft.systemia.workflow-manifest.v1",
   "workflow_key": "sentinel-life-safety-resident",
+  "mission_key": "evercraft-life-safety-sentinel",
   "runtime": "systemia-core-resident",
   "cadence_seconds": 30,
   "entrypoint": "systemia/sentinel/resident-runner.mjs",
