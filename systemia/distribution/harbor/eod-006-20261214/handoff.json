@@ -1,0 +1,45 @@
+{
+  "schema": "evercraft.harbor.editorial-handoff.candidate.v1",
+  "package_id": "EOD-006-20261214",
+  "destination": "Evercraft company Facebook Page only",
+  "via": "Systemia",
+  "owner_intent": "explicitly requested in current ChatGPT conversation: send corrected EOD caption and graphics to Harbor and publish without manual founder relay",
+  "caption": "caption.txt",
+  "assets": [
+    {
+      "path": "ai-research.svg",
+      "format": "SVG",
+      "description": "Source-equivalent reconstruction of the prior AI graphic"
+    },
+    {
+      "path": "engineering-research.svg",
+      "format": "SVG",
+      "description": "New engineering-only graphic, omits audience metrics"
+    }
+  ],
+  "render_instruction": "Render locally to 1080x1350 PNG, inspect exact outputs for clipping, preserve evidence labels and caveats. Attach both graphics to one post.",
+  "source_refs": [
+    "https://github.com/jgaethle10/forge-operator/pull/2937",
+    "https://github.com/jgaethle10/forge-operator/pull/2938",
+    "https://github.com/jgaethle10/forge-operator/pull/2939",
+    "https://github.com/jgaethle10/forge-operator/pull/2940"
+  ],
+  "exclusions": [
+    "social media analytics",
+    "personal profile",
+    "LinkedIn",
+    "other pages",
+    "video publication"
+  ],
+  "required_gates": [
+    "verify exact company Page identity and current publishing authority",
+    "independent editorial and asset review",
+    "deduplicate EOD-006 by exact caption and asset association",
+    "verify scoped Systemia release",
+    "publish once through Harbor's approved provider route",
+    "return actual provider post ID, permalink and independent readback"
+  ],
+  "publication_authority": false,
+  "provider_posted": false,
+  "reason": "Source handoff conveys founder intent, not an independently authenticated runtime grant."
+}
