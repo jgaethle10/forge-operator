@@ -3,11 +3,13 @@ on:
   pull_request:
     paths:
       - 'systemia/revenue-desk/**'
+      - 'systemia/migrations/base44-exit/commercial-history-review*'
       - '.github/workflows/systemia-revenue-gmail-reconciliation.yml'
   push:
     branches: [main]
     paths:
       - 'systemia/revenue-desk/**'
+      - 'systemia/migrations/base44-exit/commercial-history-review*'
       - '.github/workflows/systemia-revenue-gmail-reconciliation.yml'
   workflow_dispatch:
 permissions:
@@ -61,3 +63,6 @@ jobs:
 
       - name: Shared commercial continuity projection proof
         run: node --test systemia/revenue-desk/commercial-continuity-review.test.mjs
+
+      - name: Legacy commercial history offline reconciliation proof
+        run: node --test systemia/migrations/base44-exit/commercial-history-review.test.mjs
