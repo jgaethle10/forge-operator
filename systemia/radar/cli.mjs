@@ -6,6 +6,7 @@ const args = new Set(process.argv.slice(2));
 const mode = args.has('--resident') ? 'resident' : 'once';
 
 const resident = createRadarResident({
+    editorialDiscoveryEnabled: process.env.RADAR_EDITORIAL_DISCOVERY_ENABLED === 'true',
   stateDir: process.env.RADAR_STATE_DIR || path.resolve('.runtime', 'radar'),
   intervalMs: Number(process.env.RADAR_INTERVAL_MS || 5 * 60 * 1000),
   materialityThreshold: Number(process.env.RADAR_MATERIALITY_THRESHOLD || 0.58),
