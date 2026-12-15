@@ -437,9 +437,9 @@ test('missing signed recognition review or changed exact message cannot reserve 
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {gifVisual} from './owned-inline-owner-consent.mjs';
-import {reviewReservedVisualPackage,claimReservedVisualAttempt,recordReservedVisualProviderId,readReservedVisualProviderIntent} from './atomic-send-reservations.mjs';
+import {reviewReservedVisualPackage,claimReservedVisualAttempt,recordReservedVisualProviderId,readReservedVisualProviderIntent,finalizeReservedVisualReceipt} from './atomic-send-reservations.mjs';
 
-test('actual visual MIME is bound to signed review, reservation, registry and current permit without dispatch',()=>{
+test('actual visual MIME is bound to signed review, reservation, registry and current permit without dispatch',async()=>{
  const c=setup(new Date().toISOString());
  try{
   const image=Buffer.from(gifVisual(),'base64'),recipient='buyer@firm.example',sender='owner@example.test',subject=c.kwargs.subject,body=c.kwargs.body,alt='Proposed workflow';
@@ -487,6 +487,38 @@ test('actual visual MIME is bound to signed review, reservation, registry and cu
   fs.writeFileSync(attemptFile,original);
   c.ledger.recordEvent({idempotency_key:'visual-optout',subject_ref:c.kwargs.subjectRef,channel:'email',direction:'inbound',event_type:'opt_out',occurred_at:new Date().toISOString(),evidence_ref:'fixture:optout'});
   assert.equal(reviewReservedVisualPackage(args).reason,'current_contact_authority_hold');
+  const scope='https://www.googleapis.com/auth/gmail.readonly';
+  const client={id:'fixture.apps.googleusercontent.com',secret:'synthetic-secret'},binding={schema:'evercraft.gmail.readonly-binding.v1',client_id:client.id,expected_mailbox:sender,scope,refresh_token:'synthetic-refresh-token'};
+  let mailReads=0;
+  const fetchImpl=async(url,o)=>{
+   if(String(url)==='https://oauth2.googleapis.com/token'){
+    assert.equal(o.method,'POST');return new Response(JSON.stringify({access_token:'synthetic-readonly-token',token_type:'Bearer',expires_in:3600,scope}));
+   }
+   assert.equal(o.method,'GET');
+   if(String(url).endsWith('/profile'))return new Response(JSON.stringify({emailAddress:sender}));
+   assert.ok(String(url).endsWith('/messages/provider_test?format=raw'));
+   mailReads++;
+   return new Response(JSON.stringify({id:'provider_test',labelIds:['SENT'],internalDate:String(Math.floor(Date.parse(intent.attempted_at)/1000)*1000),raw:raw.toString('base64url')}));
+  };
+  const finalArgs={...args,client,binding,fetchImpl,acknowledgment:'FINALIZE_VERIFIED_PROVIDER_RECEIPT'};
+  await assert.rejects(finalizeReservedVisualReceipt({...finalArgs,acknowledgment:'no'}),/authority_hold/);
+  await assert.rejects(finalizeReservedVisualReceipt({...finalArgs,raw:Buffer.concat([raw,Buffer.from('tampered')])}),/intent_fingerprint_hold/);
+  assert.equal(mailReads,0);
+  // Simulate interruption after Passport consumption but before event write.
+  const recordEvent=c.ledger.recordEvent.bind(c.ledger);
+  c.ledger.recordEvent=()=>{throw Error('synthetic_interruption')};
+  await assert.rejects(finalizeReservedVisualReceipt(finalArgs),/synthetic_interruption/);
+  assert.equal(c.passport.getActionPermitState(reserved.permit_id).consumed,true);
+  assert.ok(fs.existsSync(path.join(c.stateDir,reserved.reservation_id+'.verified-receipt.json')));
+  assert.equal(fs.existsSync(path.join(c.stateDir,reserved.reservation_id+'.finalized.json')),false);
+  c.ledger.recordEvent=recordEvent;
+  const finished=await finalizeReservedVisualReceipt(finalArgs);
+  assert.equal(finished.state,'provider_sent_and_interaction_recorded');
+  assert.equal(finished.delivery_verified,false);
+  assert.equal(finished.quota_released,false);
+  assert.equal(finished.duplicate_finalization,false);
+  assert.equal((await finalizeReservedVisualReceipt(finalArgs)).duplicate_finalization,true);
+  assert.equal(mailReads,3);
   assert.equal(fs.readFileSync(journal,'utf8'),before);
  }finally{dispose(c)}
 });
