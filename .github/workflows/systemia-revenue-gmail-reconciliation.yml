@@ -49,3 +49,6 @@ jobs:
 
       - name: Private draft visual asset recovery synthetic proof
         run: node --test systemia/revenue-desk/owned-draft-visual-asset.test.mjs
+
+      - name: Exact buyer-specific inline MIME package proof
+        run: python3 -m unittest discover -s systemia/revenue-desk -p test_visual_message_package.py
