@@ -14,6 +14,8 @@ import {YardOperator} from '../yard/operator.mjs';
 process.env.FAIE_OFFICIAL_COLLECTORS_ENABLED='false';
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'fabric-credential-proof-'));
 process.env.FAIE_EDGE_STATE_DIR=path.join(root,'faie');
+const visualStandby=process.argv.includes('--visual-standby');
+const visualStateDir=path.join(root,'visual-standby');
 let seed,yard,reservation;
 const id='fabric-private-credential-proof';
 const challenge=randomBytes(24).toString('hex'),visual=randomBytes(32).toString('hex');
@@ -26,10 +28,10 @@ try{
  fs.writeFileSync(path.join(root,'.secrets','fabric-edge-credentials.json'),JSON.stringify({openai_challenge_token:challenge,visual_ingest_token:visual}),{mode:0o600});
  const allocatorToken=randomBytes(32).toString('hex');
  const provider=createResidentFabricCredentialProvider({root,port,enabled:true});
- seed=await startNodeSeed({root:path.join(root,'compute'),nodeId:'fabric-private-credential-proof-node',host:'127.0.0.1',port:0,allocatorToken,announce:false,residentFabricCredentialProvider:provider,residentSourceReleaseRef:'d'.repeat(40),residentCommercialIntakeMode:'standby',residentFaieWriterMode:'standby'});
+ seed=await startNodeSeed({root:path.join(root,'compute'),nodeId:'fabric-private-credential-proof-node',host:'127.0.0.1',port:0,allocatorToken,announce:false,residentFabricCredentialProvider:provider,residentSourceReleaseRef:'d'.repeat(40),residentCommercialIntakeMode:'standby',residentFaieWriterMode:'standby',residentVisualWriterMode:visualStandby?'standby':'legacy',residentVisualStateDir:visualStandby?visualStateDir:''});
  yard=new YardOperator({stateDir:path.join(root,'yard')});
  await new Promise((resolve,reject)=>reservation.close(e=>e?reject(e):resolve()));
- const record=await yard.deployRelease({deploymentId:id,releaseRef:'c'.repeat(40),workloadClass:'systemia.fabric-local-mcp.v1',capacityEndpoint:seed.endpoint,allocatorToken,input:{port,commercial_intake_mode:'legacy',commercialIntakeMode:'legacy',residentCommercialIntakeMode:'legacy',faie_writer_mode:'legacy',faieWriterMode:'legacy',residentFaieWriterMode:'legacy'},rollbackTarget:'proof:none',leaseTtlMs:120000});
+ const record=await yard.deployRelease({deploymentId:id,releaseRef:'c'.repeat(40),workloadClass:'systemia.fabric-local-mcp.v1',capacityEndpoint:seed.endpoint,allocatorToken,input:{port,commercial_intake_mode:'legacy',commercialIntakeMode:'legacy',residentCommercialIntakeMode:'legacy',faie_writer_mode:'legacy',faieWriterMode:'legacy',residentFaieWriterMode:'legacy',visualWriterMode:'legacy',residentVisualWriterMode:'legacy',visual_writer_mode:'legacy',visualStateDir:path.join(root,'allocator-visual')},rollbackTarget:'proof:none',leaseTtlMs:120000});
  assert.equal(record.state,'ready');
  const origin='http://127.0.0.1:'+port;
  assert.equal(record.result.local_url,origin);
@@ -38,7 +40,8 @@ try{
  assert.equal(verify.status,200);
  assert.ok((await verify.text())===challenge,'verification body mismatch');
  const health=await read('/health').then(r=>r.json());
- assert.equal(health.visual_desk_ingest_ready,true);
+ assert.equal(health.visual_writer_mode,visualStandby?'standby':'legacy');
+ assert.equal(health.visual_desk_ingest_ready,!visualStandby);
  assert.equal(health.commercial_intake_mode,'standby');
  assert.equal(health.faie_writer_mode,'standby');
  assert.equal(health.faie_native_surface,false);
@@ -59,15 +62,20 @@ try{
  assert.equal(health.source_release_ref_bound,true);
  assert.equal(health.deployment_receipt_ref,record.receipt.receipt_hash);
  const invalid=await read('/api/visuals/ingest',{method:'POST',headers:{'content-type':'application/json'},body:'{}'});
- assert.equal(invalid.status,401);
+ assert.equal(invalid.status,visualStandby?503:401);
  const authenticated=await read('/api/visuals/ingest',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+visual},body:'{}'});
- assert.equal(authenticated.status,400);
- assert.equal((await authenticated.json()).error,'visual_transport_envelope_schema_invalid');
+ assert.equal(authenticated.status,visualStandby?503:400);
+ assert.equal((await authenticated.json()).error,visualStandby?'visual_surface_not_admitted':'visual_transport_envelope_schema_invalid');
+ if(visualStandby){
+  const publicVisual=await read('/visuals/index.json');assert.equal(publicVisual.status,503);
+  assert.equal(fs.existsSync(visualStateDir),false);
+  assert.equal(fs.existsSync(path.join(root,'allocator-visual')),false);
+ }
  assert.equal(provider({port}),null);
  const disk=fs.readFileSync(path.join(root,'yard',id+'.json'),'utf8');
  for(const data of [disk,JSON.stringify(record),JSON.stringify(health)])assert.ok(!data.includes(challenge)&&!data.includes(visual),'credential value exposed');
  await yard.stopDeployment(id,{reason:'proof_complete'});
- console.log(JSON.stringify({schema:'evercraft.fabric.private-credential-component-proof.v1',ok:true,verification_response_matched:true,visual_authentication_verified:true,unauthorized_ingest_rejected:true,invalid_envelope_rejected_before_materialization:true,credential_values_absent_from_inspected_receipts:true,one_shot_binding_consumed:true,commercial_standby_bound:true,allocator_mode_override_rejected:true,faie_standby_bound:true,faie_allocator_override_rejected:true,full_organism_admission_claimed:false,production_mutations:0},null,2));
+ console.log(JSON.stringify({schema:'evercraft.fabric.private-credential-component-proof.v1',ok:true,verification_response_matched:true,visual_authentication_verified:!visualStandby,unauthorized_ingest_rejected:true,invalid_envelope_rejected_before_materialization:!visualStandby,visual_standby_bound:visualStandby,visual_allocator_override_rejected:visualStandby,credential_values_absent_from_inspected_receipts:true,one_shot_binding_consumed:true,commercial_standby_bound:true,allocator_mode_override_rejected:true,faie_standby_bound:true,faie_allocator_override_rejected:true,full_organism_admission_claimed:false,production_mutations:0},null,2));
 }finally{
  if(reservation?.listening)await new Promise(resolve=>reservation.close(()=>resolve()));
  if(seed)await seed.close();
