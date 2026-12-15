@@ -1,0 +1,92 @@
+{
+  "schema": "evercraft.research.source-derived-receipt.v1",
+  "id": "EPSCI-ELWHA-HANFORD-001",
+  "date": "2026-12-15",
+  "classification": "literature synthesis and arithmetic only; no geospatial survey replay",
+  "input": "Founder-provided screen recording of public Lost Atlas Elwha before/after post; observed concerns: tide level, later retreat, downstream sediment redistribution, partial restoration; no personal commenter data retained.",
+  "sources": [
+    {
+      "id": "Perry2023",
+      "url": "https://doi.org/10.3389/fevo.2023.1233903",
+      "values": {
+        "sedimentReleasedMt": 20.5,
+        "deltaEstuaryDepositedMt": 5.4,
+        "deltaNetNewSurface2018Ha": 26.8,
+        "netSurfaceLoss2016to2018Ha": 4.5
+      }
+    },
+    {
+      "id": "Geist2008",
+      "url": "https://doi.org/10.1577/M07-074.1",
+      "values": {
+        "years": [
+          1994,
+          1995,
+          2001
+        ],
+        "reductionInOverpredictedHabitatPct": [
+          42,
+          32,
+          25
+        ]
+      }
+    },
+    {
+      "id": "NOAA",
+      "url": "https://www.fisheries.noaa.gov/west-coast/science-data/dam-removals-elwha-river",
+      "finding": "Migratory fish recolonized formerly inaccessible reaches; sediment pulse depressed downstream benthic invertebrates during removal."
+    },
+    {
+      "id": "USGS2023survey",
+      "url": "https://doi.org/10.5066/P1BGEMN5",
+      "status": "catalog identified; raw data not ingested"
+    },
+    {
+      "id": "USGS2026veg",
+      "url": "https://www.usgs.gov/data/vegetation-and-geomorphic-surfaces-elwha-river-delta-washington-after-dam-removal-derived-2022",
+      "status": "catalog identified; 2022 survey, not 2026 field observation"
+    },
+    {
+      "id": "USGS2010",
+      "url": "https://www.usgs.gov/data/bathymetry-and-topography-data-elwha-river-delta-washington-september-2010",
+      "status": "catalog identified"
+    },
+    {
+      "id": "USGSshoreline2025",
+      "url": "https://pubs.usgs.gov/publication/ofr20251054/full",
+      "status": "methods source; GNSS surveys through 2023"
+    }
+  ],
+  "derived": {
+    "deltaEstuarySedimentSharePct": 26.34146341463415,
+    "netNewSurface2016Ha": 31.3,
+    "netNewSurface2016to2018DeclinePct": 14.376996805111823,
+    "meanReportedHanfordReductionPct": 33
+  },
+  "limitations": [
+    "Approximate published inputs; arithmetic not new field measurements. Delta-estuary share is not an accounting of all sediment destinations.",
+    "New land surface area is not total delta area, shoreline distance or permanent habitat.",
+    "No causal transfer of Elwha dam removal results to Columbia River.",
+    "No wild-only adult return count or claim of full recovery."
+  ],
+  "reuse": {
+    "earthPulse": 2762,
+    "hydra": 2767,
+    "researchCensus": 2858,
+    "realityEngine": 2557,
+    "harbor": 2348
+  },
+  "nextExperiment": {
+    "question": "Do multi-date elevation and hydrologic observations improve classification of persistent habitat over static imagery?",
+    "design": "Acquire 2010/2016/2018/2022/2023 published surveys; record source hashes, CRS and vertical datum, uncertainty, coverage and tide metadata. Use common valid footprint and equal-elevation shoreline threshold, compare DEM differences only above uncertainty, separate deposition/erosion/redistribution, evaluate held-out transects against GNSS. Never interpolate missing areas as observed. Compare static vs temporal habitat models only where independent biological labels exist.",
+    "controls": [
+      "identical survey zero change",
+      "known vertical offset",
+      "no overlap mask",
+      "resampled same surface",
+      "tidal/elevation threshold sensitivity",
+      "spatial holdout"
+    ],
+    "publication": "Independent source-linked explainer first; 3D reconstruction only after actual survey QA. No provider publication authority."
+  }
+}
