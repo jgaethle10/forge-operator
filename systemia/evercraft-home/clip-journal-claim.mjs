@@ -9,6 +9,11 @@ const slugValid=s=>typeof s==='string'&&/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(s);
 const safe=v=>String(v??'').trim();
 const within=(parent,child)=>child===parent||child.startsWith(parent+path.sep);
 
+function syncClaimDirectory(root){
+  const fd=fs.openSync(root,'r');
+  try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+}
+
 export function claimJournalPublish({repoRoot,stateRoot,slug,handoff}={}){
   if(!slugValid(slug)) throw new Error('clip_journal_claim_slug_invalid');
   if(!safe(stateRoot)) throw new Error('clip_journal_durable_state_root_required');
@@ -33,6 +38,7 @@ export function claimJournalPublish({repoRoot,stateRoot,slug,handoff}={}){
     fs.writeFileSync(fd,JSON.stringify(record)+'\n');
     fs.fsyncSync(fd);
     fs.closeSync(fd);fd=undefined;
+    syncClaimDirectory(root);
     return {state:'claimed',file,record};
   }catch(error){
     if(fd!==undefined){try{fs.closeSync(fd);}catch{}}
@@ -68,6 +74,7 @@ export function completeJournalPublishClaim({claim,receipt}={}){
     try{fs.writeFileSync(fd,JSON.stringify(final)+'\n');fs.fsyncSync(fd);}
     finally{fs.closeSync(fd);}
     fs.renameSync(tmp,claim.file);
+    syncClaimDirectory(path.dirname(claim.file));
     return final;
   }catch(error){
     try{fs.unlinkSync(tmp);}catch{}

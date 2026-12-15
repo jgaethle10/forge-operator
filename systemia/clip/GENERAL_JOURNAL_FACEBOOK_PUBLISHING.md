@@ -21,3 +21,9 @@ The first-party owned route must be deployed through Systemia → Yard → Everc
 Tests use dummy credentials and simulated Meta POST and GET. They cover real source receipts and article hash, provider readback, duplicate prevention, scoped authority, page identity, expired releases, dead links and reconciliation holds.
 
 **Not claimed:** a configured company Page token, provider write permissions, deployed runtime, live provider URL, or release of the held code-vs-inference Journal candidate (PR #1934).
+
+## Optional autonomous continuation on the existing Clip resident
+
+The existing CFB resident runner now optionally consumes general Journal editions after the CFB cycle, using its existing cadence (no new timer). It is default-off. The general lane requires a different Passport subject, genuine authorization for the exact Journal story resource, the existing explicit Home Page ID and verified write settings, and the **same private owner-owned 0700 durable claim root** as Home. It inspects only the current live Journal index; archived, stale, mismatched, unapproved and already-claimed stories do not post. At most one general native publisher invocation occurs per eligible cycle; uncertain writes stay held. Configure `SYSTEMIA_GENERAL_JOURNAL_AUTOPUBLISH_ENABLED=true` and `SYSTEMIA_GENERAL_JOURNAL_SUBJECT_REF` only on an admitted owner runtime with independently established grants and permissions. The CFB grant is not reused. No new grants, signatures, editorial approvals or credentials are issued by the runner.
+
+This closes the source-level pickup of already-approved live Journal editions by Clip, not the upstream discovery-to-production or provider commissioning gaps. The current repository index is archive-only at the implementation base. CI uses synthetic provider responses and is not actual publication evidence.

@@ -186,3 +186,50 @@ test('expired Journal cannot be promoted as a fresh social story',()=>{
     }),/journal_receipt_unverified/);
   }finally{f.cleanup();}
 });
+
+import {runGeneralJournalPublishCycle} from '../clip/general-journal-publish-cycle.mjs';
+function cycleOpts(f,c,overrides={}){
+ const idx=path.join(f.repoRoot,'public','journal','index.json');
+ fs.writeFileSync(idx,JSON.stringify({schema:'evercraft.journal.index.v1',live_edition:true,
+   stories:[{slug:SLUG,story_id:STORY,title:TITLE,canonical_url:URL}],archive:[]}));
+ return {...options(f,c),enabled:true,subjectRef:'system:general-journal-test',
+   authorizeStory:req=>({schema:'evercraft.passport.authorization-decision.v1',...req,
+    decision:'allow',grant_id:'general-story-test-grant',mutation_performed:false}),...overrides};
+}
+test('existing native provider path autonomously consumes eligible live Journal edition once',async()=>{
+ const f=fixture(),c={links:0,posts:0,reads:0};
+ try{
+  const opts=cycleOpts(f,c);
+  const first=await runGeneralJournalPublishCycle(opts);
+  assert.equal(first.state,'provider_confirmed');assert.equal(first.provider_confirmed,1);
+  assert.equal(first.attempts,1);assert.equal(c.posts,1);assert.equal(c.reads,1);
+  const second=await runGeneralJournalPublishCycle(opts);
+  assert.equal(second.attempts,0);assert.equal(second.prior_claims,1);assert.equal(c.posts,1);
+ }finally{f.cleanup();}
+});
+test('autonomous cycle is default-off and rejects wrong scope, missing grant, archived edition and wrong subject',async()=>{
+ const f=fixture(),c={links:0,posts:0,reads:0};
+ try{
+  for(const o of [{enabled:false},{subjectRef:'system:cfb-clip-publisher'},{writePermissionVerified:false},
+   {authorizeStory:req=>({schema:'evercraft.passport.authorization-decision.v1',...req,decision:'allow',grant_id:'x',resource_ref:'journal-story:other',mutation_performed:false})},
+   {authorizeStory:()=>({decision:'deny'})}]){
+   const r=await runGeneralJournalPublishCycle(cycleOpts(f,c,o));assert.equal(r.attempts,0);
+  }
+  const opts=cycleOpts(f,c);fs.writeFileSync(path.join(f.repoRoot,'public','journal','index.json'),
+   JSON.stringify({schema:'evercraft.journal.index.v1',live_edition:false,stories:[],archive:[f.handoff]}));
+  assert.equal((await runGeneralJournalPublishCycle(opts)).state,'no_live_edition');
+  assert.equal(c.posts,0);assert.equal(fs.readdirSync(f.stateRoot).length,0);
+ }finally{f.cleanup();}
+});
+test('autonomous cycle preserves ambiguous provider outcome without duplicate submission',async()=>{
+ const f=fixture(),c={links:0,posts:0,reads:0};
+ try{
+  const real=successfulFetch(c);const opts=cycleOpts(f,c,{fetchImpl:async(url,init)=>{
+    if(init?.method==='GET'&&url.includes(PAGE+'_98765'))return new Response('{}',{status:403});
+    return real(url,init);
+  }});
+  assert.equal((await runGeneralJournalPublishCycle(opts)).state,'held_native_publisher');
+  assert.equal((await runGeneralJournalPublishCycle(opts)).prior_claims,1);
+  assert.equal(c.posts,1);
+ }finally{f.cleanup();}
+});
