@@ -19,3 +19,6 @@ test('exclusive reservation failure denies POST',async()=>{const f=fixture({rese
 test('unknown send outcome stays held with one POST',async()=>{let posts=0;const f=fixture({fetchImpl:async(u,o)=>{if(o.method==='GET')return new Response(JSON.stringify({emailAddress:mailbox}));posts++;throw Error('timeout')}});await assert.rejects(f.run(),/outcome_unknown/);assert.equal(posts,1);assert.deepEqual(f.events,['reserve'])});
 test('invalid image denied before profile',async()=>{const f=fixture({imageBase64:'AAAA'});await assert.rejects(f.run(),/image_hold/);assert.deepEqual(f.events,[])});
 test('missing provider SENT label holds',async()=>{const f=fixture({fetchImpl:async(u,o)=>o.method==='GET'?new Response(JSON.stringify({emailAddress:mailbox})):new Response(JSON.stringify({id:'x',labelIds:[]}))});await assert.rejects(f.run(),/outcome_unknown/);assert.deepEqual(f.events,['reserve'])});
+
+import {gifVisual} from './owned-inline-owner-consent.mjs';
+test('GIF self-send preserves one-shot flow and records exact original bytes',async()=>{const f=fixture({imageBase64:gifVisual()});const r=await f.run();assert.deepEqual(f.events,['profile','reserve','post','record']);assert.equal(f.records[1].image_base64,gifVisual());assert.equal(r.customer_send_authority,false)});
