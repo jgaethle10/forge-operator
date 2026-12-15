@@ -697,11 +697,24 @@ test('existing company heartbeat reviews pinned historical identities without ex
    assert.equal(review.authoritative_roster,false);
    assert.equal(review.coverage_verified,false);
    assert.equal(review.execution_authorized,false);
+   assert.equal(review.review_window.consecutive_ticks,i+1);
+   assert.equal(review.review_window.engineering_progress_implied,false);
+   assert.equal(review.review_window.current_estate_coverage_verified,false);
    assert.equal(out.expected_count,2);
    assert.equal(out.dispatches,0);
    for(const row of review.batch)seen.add(row.mission_key);
   }
   assert.equal(seen.size,17);
+  const complete=JSON.parse(await readFile(latest,'utf8')).historical_recovery_review.review_window;
+  assert.equal(complete.historical_review_window_complete,true);
+  assert.equal(complete.historical_keys_in_review_window,17);
+  assert.equal(complete.historical_keys_remaining_in_window,0);
+  const gapTime=new Date(+config.now+4*300000);
+  assert.deepEqual(await runPrivateCompanyInventory({...config,now:gapTime,tick:Math.floor(+gapTime/300000)}),{status:'private_observation_written'});
+  const gap=JSON.parse(await readFile(latest,'utf8')).historical_recovery_review.review_window;
+  assert.equal(gap.consecutive_ticks,1);
+  assert.equal(gap.historical_review_window_complete,false);
+  assert.equal(gap.lineage_continued,false);
   assert.equal(calls(),0);
   await writeFile(join(dir,rel),bytes+' ');
   assert.deepEqual(await runPrivateCompanyInventory(config),{status:'private_observation_written'});
