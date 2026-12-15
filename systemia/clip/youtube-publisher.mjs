@@ -1,6 +1,28 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { claimJournalPublish,completeJournalPublishClaim } from '../evercraft-home/clip-journal-claim.mjs';
+
+const REPO_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
+const CHANNEL_ID=/^UC[A-Za-z0-9_-]{22}$/;
+const CHANNEL_URL='https://www.googleapis.com/youtube/v3/channels?part=id&mine=true&maxResults=50';
+
+function claimStateRoot(value){
+  if(typeof value!=='string'||!path.isAbsolute(value)) throw new Error('youtube_durable_state_root_required');
+  const root=path.resolve(value);
+  const stat=fs.lstatSync(root);
+  if(!stat.isDirectory()||stat.isSymbolicLink()||fs.realpathSync(root)!==root||
+    (stat.mode&0o777)!==0o700||(typeof process.getuid==='function'&&stat.uid!==process.getuid())){
+    throw new Error('youtube_durable_state_root_not_private');
+  }
+  return root;
+}
+
+function flushDirectory(root){
+  const fd=fs.openSync(root,'r');
+  try{fs.fsyncSync(fd);}finally{fs.closeSync(fd);}
+}
 
 const DOCS=[
   'https://developers.google.com/youtube/v3/docs/videos/insert',
@@ -27,12 +49,15 @@ async function responsePayload(response){
   try{return JSON.parse(text);}catch{return {raw:text};}
 }
 
-function nextOffsetFromRange(value){
-  if(!value) return null;
-  const match=String(value).match(/(?:bytes=)?\s*0-(\d+)/i);
-  if(!match) return null;
-  const last=Number(match[1]);
-  return Number.isFinite(last)?last+1:null;
+function nextOffsetFromRange(value,total){
+  // An absent Range on HTTP 308 means no bytes have been acknowledged.
+  if(value==null||value==='') return 0;
+  const match=String(value).match(/^(?:bytes=)?\s*0-(\d+)$/i);
+  const next=match?Number(match[1])+1:NaN;
+  if(!Number.isSafeInteger(next)||next<1||next>total){
+    throw new Error('youtube_acknowledged_range_invalid');
+  }
+  return next;
 }
 
 function contentTypeFor(filePath){
@@ -72,8 +97,8 @@ export function createYouTubePublisherAdapter(config){
       return {done:true,payload:await responsePayload(response)};
     }
     if(response.status===308){
-      const offset=nextOffsetFromRange(responseHeader(response,'Range'));
-      return {done:false,offset:offset??0};
+      const offset=nextOffsetFromRange(responseHeader(response,'Range'),total);
+      return {done:false,offset};
     }
     throw new Error('youtube_status_query_failed:'+response.status+':'+JSON.stringify(await responsePayload(response)).slice(0,500));
   }
@@ -82,6 +107,17 @@ export function createYouTubePublisherAdapter(config){
     const handle=fs.openSync(filePath,'r');
     let offset=0;
     let retry=0;
+    let stalled=0;
+    const acknowledge=(next,max)=>{
+      if(next<offset||next>max) throw new Error('youtube_acknowledged_range_inconsistent');
+      if(next===offset){
+        if(++stalled>maxRetries) throw new Error('youtube_upload_no_progress');
+      }else{
+        stalled=0;
+        retry=0;
+      }
+      offset=next;
+    };
     try{
       while(offset<total){
         const length=Math.min(chunkSizeBytes,total-offset);
@@ -109,7 +145,7 @@ export function createYouTubePublisherAdapter(config){
           retry+=1;
           const status=await queryStatus(sessionUrl,total,token);
           if(status.done) return status.payload;
-          offset=status.offset;
+          acknowledge(status.offset,end+1);
           continue;
         }
 
@@ -117,9 +153,9 @@ export function createYouTubePublisherAdapter(config){
           return await responsePayload(response);
         }
         if(response.status===308){
-          const observed=nextOffsetFromRange(responseHeader(response,'Range'));
-          offset=observed??(end+1);
-          retry=0;
+          const observed=nextOffsetFromRange(responseHeader(response,'Range'),total);
+          acknowledge(observed,end+1);
+          if(observed===0||observed<=end) await sleep(retryBaseMs);
           continue;
         }
         if(RETRIABLE.has(response.status)){
@@ -130,7 +166,7 @@ export function createYouTubePublisherAdapter(config){
           retry+=1;
           const status=await queryStatus(sessionUrl,total,token);
           if(status.done) return status.payload;
-          offset=status.offset;
+          acknowledge(status.offset,end+1);
           continue;
         }
         throw new Error('youtube_upload_failed:'+response.status+':'+JSON.stringify(await responsePayload(response)).slice(0,500));
@@ -174,6 +210,39 @@ export function createYouTubePublisherAdapter(config){
         },
       };
 
+      // Confirm the token belongs to the one explicitly configured channel before
+      // acquiring a durable account/media claim. No implicit default account.
+      const accountId=String(config.expectedChannelId??'').trim();
+      if(!CHANNEL_ID.test(accountId)) throw new Error('youtube_expected_channel_required');
+      const stateRoot=claimStateRoot(config.publishStateRoot);
+      const identityResponse=await fetchImpl(CHANNEL_URL,{
+        method:'GET',redirect:'error',headers:{Authorization:'Bearer '+config.accessToken},
+      });
+      const identity=await responsePayload(identityResponse);
+      if(identityResponse.status!==200||identity?.nextPageToken||
+        !Array.isArray(identity?.items)||identity.items.length!==1||
+        identity.items[0]?.id!==accountId) throw new Error('youtube_channel_identity_mismatch');
+
+      // Reuse the existing exclusive-create claim primitive. The identity deliberately
+      // excludes request ID, title and brand so a renamed retry cannot bypass it.
+      const slug='youtube-'+crypto.createHash('sha256').update(JSON.stringify([accountId,observedDigest])).digest('hex');
+      const claim=claimJournalPublish({repoRoot:REPO_ROOT,stateRoot,slug,handoff:{
+        platform:'youtube',accountId,mediaSha256:observedDigest,
+        requestId:String(input.requestId??''),authorizationRef:String(input.authorizationRef??''),
+        metadata,
+      }});
+      const reconciliation=(remoteId=null,reason='youtube_upload_outcome_unconfirmed')=>({
+        state:'reconciliation_required',remoteId,reason,providerMayHavePublished:true,
+        automaticRetryAllowed:false,mediaSha256:observedDigest,sourceRefs:['provider:youtube-data-api-v3'],
+      });
+      if(claim.state!=='claimed') return reconciliation(claim.prior_remote_id||null,'youtube_existing_attempt_held');
+      // Persist directory entry before any network write. If this throws, the claim
+      // remains and no upload is initiated.
+      flushDirectory(stateRoot);
+
+      let result;
+      let remoteId=null;
+      try{
       const sessionResponse=await fetchImpl(base+'?uploadType=resumable&part=snippet%2Cstatus',{
         method:'POST',
         headers:{
@@ -191,16 +260,13 @@ export function createYouTubePublisherAdapter(config){
       if(!sessionUrl) throw new Error('youtube_session_location_missing');
 
       const finalPayload=await uploadChunks({
-        sessionUrl,
-        filePath:input.mediaPath,
-        total,
-        mimeType,
-        token:config.accessToken,
+        sessionUrl,filePath:input.mediaPath,total,mimeType,token:config.accessToken,
       });
       const videoId=String(finalPayload?.id??'').trim();
       if(!videoId) throw new Error('youtube_video_id_missing');
+      remoteId=videoId;
 
-      return {
+      result={
         state:'published',
         remoteId:videoId,
         providerRequestId:videoId,
@@ -212,6 +278,17 @@ export function createYouTubePublisherAdapter(config){
           'provider:youtube-data-api-v3',
         ],
       };
+      }catch{
+        // A provider write may have succeeded. Keep even ambiguous failures held.
+        result=reconciliation(remoteId);
+      }
+      try{
+        completeJournalPublishClaim({claim,receipt:{...result,status:result.state}});
+        flushDirectory(stateRoot);
+      }catch{
+        return reconciliation(remoteId,'youtube_claim_completion_unconfirmed');
+      }
+      return result;
     },
   };
 }
