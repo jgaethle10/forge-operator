@@ -43,3 +43,12 @@ test('retired independent publisher directories are not promoted in public Clip 
   assert.doesNotMatch(alias,/audience-sites|publisher-lab|partscout/i);
   assert.doesNotMatch(page,/base44|metricool|tinyfish/i);
 });
+
+test('Sonoran visual identity remains responsive and local-only',()=>{
+  for(const token of ['#c46b4d','#e8c49e','#b98282','#879779','#e7ad65','#29212f'])assert.ok(page.includes(token),token);
+  assert.match(page,/class="horizon"[^>]*aria-hidden="true"/);
+  assert.match(page,/@media\(max-width:770px\)/);
+  assert.match(page,/prefers-reduced-motion/);
+  assert.match(page,/:focus-visible/);
+  assert.doesNotMatch(page,/@import\s|url\(\s*https?:/i);
+});
