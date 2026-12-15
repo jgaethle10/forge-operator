@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url';
 import { createHmac, createHash, timingSafeEqual, randomUUID } from 'node:crypto';
 import { EvercraftInteractionLedger } from '../interaction-ledger/ledger.mjs';
 import { checkOutboundCandidate } from './gmail-reconciliation.mjs';
-import { refreshBinding } from './owned-gmail-binding.mjs';
+import { refreshBinding, verifyMailbox } from './owned-gmail-binding.mjs';
 import { reconcileVisualProviderReceipt } from './visual-provider-receipt.mjs';
 
 // Owned PRIVATE single-filesystem reservation gate. No Gmail send action.
@@ -270,7 +270,7 @@ export function reviewSuspendedReservations({stateDir,ledger}={}){
 
 // Non-dispatch handoff: prove the actual reviewed bytes still match the shared
 // reservation and current relationship. No provider calls or journal writes.
-function reviewVisualPackage({stateDir,ledger,reservationId,raw,image,sender,recipient,subject,body,alt}={},claim=false){
+function reviewVisualPackage({stateDir,ledger,reservationId,raw,image,sender,recipient,subject,body,alt}={},claim=false,dispatchReview=null){
  if(!(ledger instanceof EvercraftInteractionLedger))throw Error('owned_interaction_ledger_required');
  if(!Buffer.isBuffer(raw)||raw.length>4*1024*1024||!Buffer.isBuffer(image)||image.length>1048576)throw Error('visual_package_budget_hold');
  if(!stateDir||!path.isAbsolute(stateDir)||!fs.existsSync(stateDir))throw Error('existing_private_reservation_directory_required');
@@ -306,6 +306,25 @@ function reviewVisualPackage({stateDir,ledger,reservationId,raw,image,sender,rec
    const responseFile=path.join(dir,row.reservation_id+'.provider-id.json');
    if(fs.existsSync(attemptFile)||fs.existsSync(responseFile))return held('prior_attempt_requires_reconciliation');
    const at=new Date().toISOString();
+   if(dispatchReview){
+    const nowMs=Date.parse(at),{report,reportProof,coverageSecretFile,senderReview,opportunity}=dispatchReview;
+    signedSnapshot(report,reportProof,{secretFile:coverageSecretFile,nowMs});
+    const matches=Array.isArray(report.prospects)?report.prospects.filter(p=>p.contact_ref===row.contact_ref||p.prospect_ref===row.opportunity_ref):[];
+    const target=matches[0];
+    if(matches.length!==1||target.contact_ref!==row.contact_ref||target.prospect_ref!==row.opportunity_ref||target.organization_ref!==row.organization_ref||target.ledger_subject_fingerprint!==sha(row.ledger_subject_ref)||report.organization_registry_valid!==true||target.organization_contact_state!=='clear'||target.prior_organization_contact!==false||target.actionable_as_new_cold_target!==true||!Array.isArray(target.reasons)||target.reasons.length||['opted_out','bounced','blocked','do_not_contact','customer_hold','declined'].includes(target.contact_state))return held('dispatch_contact_review_hold');
+    const registry=JSON.parse(fs.readFileSync(ledger.organizationRegistryFile,'utf8')).organizations;
+    if(report.organization_registry_fingerprint!==sha(JSON.stringify(registry)))return held('dispatch_registry_revision_hold');
+    if(target.recognition_review?.message_sha256!==row.message_fingerprint||target.recognition_review?.mime_sha256!==row.mime_fingerprint||target.recognition_review?.visual_sha256!==row.visual_fingerprint)return held('dispatch_signed_package_hold');
+    if(!clean(senderReview?.postal_address)||!body.includes(clean(senderReview.postal_address))||!clean(senderReview?.opt_out_instructions)||!body.includes(clean(senderReview.opt_out_instructions)))return held('dispatch_legal_footer_hold');
+    if(checkOutboundCandidate({row:target,quota:report.quota,sender:senderReview,message:subject+'\n\n'+body,opportunity,now:at}).decision!=='candidate_passed_non_authoritative_preflight')return held('dispatch_sender_or_review_hold');
+    const q=report.quota,cap=requireInt(q.provider_daily_cap,'provider_cap'),replyReserve=requireInt(q.reply_reserve,'reply_reserve'),sent=requireInt(q.rolling_24h_units,'gmail_sent_units'),maxCold=Math.min(400,requireInt(q.cold_target,'cold_target'),cap-replyReserve);
+    const entries=readRecords(dir);
+    if(entries.some(e=>Date.parse(e.reserved_at)>nowMs))return held('dispatch_reservation_clock_hold');
+    // Count every recent reservation, including this one. No release of
+    // uncertain or confirmed units based solely on local markers.
+    const recent=entries.filter(e=>nowMs-Date.parse(e.reserved_at)<DAY_MS).reduce((n,e)=>n+e.units,0);
+    if(sent+recent>maxCold||sent+recent>cap-replyReserve)return held('dispatch_quota_hold');
+   }
    const permit=ledger.passport.getActionPermitState(row.passport_permit_id,{at});
    if(!permit.active||permit.request_fingerprint!==row.message_fingerprint)return held('current_contact_authority_hold');
    const record={schema:'evercraft.revenue.visual-attempt-custody.v1',reservation_id:row.reservation_id,attempted_at:at,
@@ -431,4 +450,42 @@ export async function finalizeReservedVisualReceipt(input={}){
   }else exclusivePrivateRecord(markerFile,marker);
   return {schema:marker.schema,state:'provider_sent_and_interaction_recorded',duplicate_finalization:duplicate,provider_sent_verified:true,permit_consumed:true,outbound_recorded:true,delivery_verified:false,mobile_render_verified:false,provider_write_performed:false,automatic_retry:false,dispatch_authorized:false,quota_released:false};
  });
+}
+
+// Single-message adapter for a trusted owner-operated runtime. The caller must
+// authenticate the owner and obtain exact recipient/package approval before
+// invoking this function. An approval object alone is not owner authentication.
+// No CLI, batch interface, resident send grant, scheduler, or retry loop.
+export async function dispatchReservedVisualOnce(input={}){
+ const {approval,temporarySendToken,client,binding,raw,image,sender,recipient,subject,body,alt,fetchImpl=globalThis.fetch}=input;
+ if(!Buffer.isBuffer(raw)||!Buffer.isBuffer(image)||typeof temporarySendToken!=='string'||temporarySendToken.length<16||!approval||approval.schema!=='evercraft.revenue.owner-exact-dispatch.v1'||approval.reservation_id!==input.reservationId||approval.sender!==sender||approval.recipient!==recipient||approval.mime_sha256!==sha(raw)||approval.acknowledgment!=='SEND_EXACTLY_ONE_REVIEWED_MESSAGE')throw Error('dispatch_exact_approval_hold');
+ const approvedAt=Date.parse(approval.approved_at);
+ if(!Number.isFinite(approvedAt)||approvedAt>Date.now()||Date.now()-approvedAt>300000)throw Error('dispatch_approval_time_hold');
+ // Freeze the caller's byte buffers before asynchronous network checks.
+ const pkg={...input,raw:Buffer.from(raw),image:Buffer.from(image)};
+ const gate=reviewReservedVisualPackage(pkg);
+ if(gate.state!=='exact_package_reviewed_not_dispatched')return gate;
+ const resident=await refreshBinding({client,binding,expectedMailbox:sender,fetchImpl,requireExplicitScope:true});
+ if(resident===temporarySendToken)throw Error('dispatch_separate_send_grant_required');
+ await verifyMailbox(temporarySendToken,sender,fetchImpl);
+ if(Date.now()-approvedAt>300000)throw Error('dispatch_approval_time_hold');
+ const claimed=reviewVisualPackage(pkg,true,{report:input.report,reportProof:input.reportProof,coverageSecretFile:input.coverageSecretFile,senderReview:input.senderReview,opportunity:input.opportunity});
+ if(claimed.attempt_claimed!==true)return claimed;
+ // Exactly one POST. Any error after the durable claim requires independent
+ // reconciliation. Never clear the attempt or resend on this path.
+ const unknown={state:'provider_outcome_unknown',automatic_retry:false,dispatch_authorized:false,delivery_verified:false};
+ let response,result;
+ try{
+  response=await fetchImpl('https://gmail.googleapis.com/gmail/v1/users/me/messages/send',{method:'POST',headers:{Authorization:'Bearer '+temporarySendToken,Accept:'application/json','Content-Type':'application/json'},body:JSON.stringify({raw:pkg.raw.toString('base64url')}),redirect:'error',signal:AbortSignal.timeout(15000)});
+  if(!response.ok||!response.body)return unknown;
+  const reader=response.body.getReader(),chunks=[];let n=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;if(n>32768)return unknown;chunks.push(Buffer.from(value));}}finally{await reader.cancel()}
+  result=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  if(typeof result?.id!=='string'||!/^[A-Za-z0-9_-]{1,256}$/.test(result.id)||!Array.isArray(result.labelIds)||!result.labelIds.includes('SENT')||result.labelIds.some(x=>['DRAFT','TRASH','SPAM'].includes(x)))return unknown;
+  const observed=recordReservedVisualProviderId({stateDir:pkg.stateDir,reservationId:pkg.reservationId,providerMessageId:result.id,acknowledgment:'RECORD_OBSERVED_PROVIDER_ID'});
+  if(observed.state!=='provider_id_recorded_unverified')return unknown;
+ }catch{return unknown}
+ try{
+  return await finalizeReservedVisualReceipt({...pkg,acknowledgment:'FINALIZE_VERIFIED_PROVIDER_RECEIPT'});
+ }catch{return {state:'provider_id_recorded_finalization_required',automatic_retry:false,dispatch_authorized:false,delivery_verified:false}}
 }
