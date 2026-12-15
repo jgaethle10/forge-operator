@@ -64,6 +64,7 @@ async function cycle(){
   if(cycleRunning) return;
   cycleRunning=true;
   try{
+    const priorCfbState=state;
     const result=await runCfbJournalPublishCycle({
       journalRoot,
       credentialStateDir,
@@ -88,7 +89,8 @@ async function cycle(){
     if(process.env.SYSTEMIA_GENERAL_JOURNAL_AUTOPUBLISH_ENABLED==='true'){
       const generalSubject=String(process.env.SYSTEMIA_GENERAL_JOURNAL_SUBJECT_REF||'').trim();
       const cfbAttempt=result.snapshot.events.some(e=>['provider_published','attempt_failed'].includes(e.action)
-        || (e.action==='manual_reconciliation_hold'&&e.state==='reconciliation_required'));
+        || (e.action==='manual_reconciliation_hold'&&e.state==='reconciliation_required'
+          &&priorCfbState?.stories?.[e.story_id]?.state!=='reconciliation_required'));
       if(cfbAttempt)general={state:'held_cfb_cycle_priority',attempts:0};
       else if(!generalSubject||generalSubject===subjectRef)general={state:'held_separate_subject_required',attempts:0};
       else general=await runGeneralJournalPublishCycle({
