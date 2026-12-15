@@ -564,7 +564,7 @@ export async function startEvercraftComputeNode({
   if (residentSourceReleaseRef !== null && (typeof residentSourceReleaseRef !== 'string' || !/^[a-f0-9]{40}$/i.test(residentSourceReleaseRef))) {
     throw new Error('invalid resident source release ref');
   }
-  if (!['legacy','standby'].includes(residentCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
+  if (!['legacy','standby','exclusive'].includes(residentCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
   const loopbackHost = host === '127.0.0.1' || host === '::1' || host === 'localhost';
   const allocatorTokenHash = allocatorToken ? sha(String(allocatorToken)) : null;
   if (!loopbackHost && !allocatorTokenHash) {
