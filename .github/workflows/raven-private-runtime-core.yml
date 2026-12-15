@@ -95,4 +95,5 @@ jobs:
             systemia/raven/superteam-candidate-team-exam.test.mjs \
             systemia/raven/superteam-candidate-exchange.test.mjs \
             systemia/raven/superteam-candidate-memory.test.mjs \
-            systemia/raven/superteam-candidate-memory-exam.test.mjs
+            systemia/raven/superteam-candidate-memory-exam.test.mjs \
+            systemia/raven/superteam-candidate-campaign.test.mjs
