@@ -499,6 +499,7 @@ export async function startFabricLocalRuntime({
     onAlertQueued:()=>{if(signalAlertDispatcher.enabled)void signalAlertDispatcher.dispatch().catch(()=>{});}});
   const findMyPartAlertDispatcher=createFindMyPartInquiryAlertDispatcher({folder:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey});
   const findMyPartInquiry=createFindMyPartInquiryHandler({storeDir:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey,
+    intakeAuthorized:()=>findMyPartAlertDispatcher.intakeAuthorized,
     onAlertQueued:()=>{if(findMyPartAlertDispatcher.enabled)void findMyPartAlertDispatcher.dispatch().catch(()=>{});}});
   const partnerAlertDispatcher=createPartnerApplicationDispatcher({
     folder:partnersLeadsDir||undefined,key:partnersIntakeKey,
@@ -900,9 +901,9 @@ export async function startFabricLocalRuntime({
       if(new URL(String(req.url||'/'),'http://fabric.local').pathname==='/api/findmypart/readiness'){
         if(req.method!=='GET')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
         return sendJson(res,200,{schema:'evercraft.findmypart.intake-readiness.v1',
-          ...findMyPartInquiryReadiness({
+          ...(findMyPartAlertDispatcher.intakeAuthorized?findMyPartInquiryReadiness({
             storeDir:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey,
-          }),payment_ready:false,payment_verified:false});
+          }):{intake_available:false}),payment_ready:false,payment_verified:false});
       }
 
       // Founding-partner inquiries are encrypted before acknowledging receipt.
@@ -1984,9 +1985,9 @@ export async function startFabricLocalRuntime({
       studioAlertDispatcher.stop();
       websiteAuditAlertDispatcher.stop();
       signalAlertDispatcher.stop();
-      findMyPartAlertDispatcher.stop();
+      const findMyPartDrain=findMyPartAlertDispatcher.quiesce();
       partnerAlertDispatcher.stop();
-      await closeoutDrain;
+      await Promise.all([closeoutDrain,findMyPartDrain]);
       await faieSurface?.close();
       await new Promise((resolve,reject)=>
         server.close((error)=>error?reject(error):resolve())
