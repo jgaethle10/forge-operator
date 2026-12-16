@@ -114,7 +114,7 @@ async function main(){
     need(head.status===200&&head.data===undefined&&head.headers['content-length']===projection.length,'catalog_head_mismatch');
     const asset=eligible[0],url='/visuals/'+asset.path;
     const image=request(url),imageHead=request(url,'HEAD');
-    need(image.status===200&&Buffer.isBuffer(image.data)&&sha(image.data)===asset.sha256&&image.data.length===asset.bytes,'raster_get_mismatch');
+    need(image.status===200&&Buffer.isBuffer(image.data)&&sha(image.data)===asset.sha256&&image.data.length===asset.bytes&&image.headers['cross-origin-resource-policy']==='same-origin','raster_get_mismatch');
     need(imageHead.status===200&&imageHead.data===undefined&&imageHead.headers['content-length']===asset.bytes,'raster_head_mismatch');
     get.data.fill(0);image.data.fill(0);
     need(request('/visuals/index.json').data.equals(projection)&&sha(request(url).data)===asset.sha256,'snapshot_buffer_exposed');
@@ -123,7 +123,7 @@ async function main(){
      const page=request(route),head=request(route,'HEAD');
      need(page.status===200&&page.data.equals(bytes)&&page.headers['content-type']==='text/html; charset=utf-8','presentation_get_mismatch');
      need(head.status===200&&head.data===undefined&&head.headers['content-length']===bytes.length,'presentation_head_mismatch');
-     need(page.headers['content-security-policy'].includes("default-src 'none'")&&page.headers['content-security-policy'].includes('sandbox')&&!page.headers['content-security-policy'].includes('allow-scripts'),'presentation_policy_mismatch');
+     need(page.headers['content-security-policy']==="default-src 'none'; script-src 'none'; img-src 'self'; sandbox allow-same-origin; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"&&page.headers['cross-origin-resource-policy']==='same-origin','presentation_policy_mismatch');
      page.data.fill(0);need(request(route).data.equals(bytes),'presentation_buffer_exposed');
      presentationRoutes++;
     }
@@ -186,7 +186,7 @@ async function main(){
   console.log(JSON.stringify({schema:'evercraft.visual-browser-delivery-proof.v1',status:'PASS',inventory_digest_matched:true,...results,
    projections_byte_identical:projections.standalone.equals(projections.managed),custody_fingerprints_distinct:fingerprints.standalone!==fingerprints.managed,
    archive_bytes_preserved:true,fixture_signer_only:true,isolated_loopback_listener_started:true,production_listener_started:false,legacy_catalog_schema_parity:false,
-   combined_delivery_verified:true,generated_presentation_verified:true,markup_escaping_fixture_verified:true,browser_rendering_verified:true,legacy_html_svg_parity:false,publication_authority:false,production_mutations:0,cutover_authorized:false},null,2));
+   combined_delivery_verified:true,generated_presentation_verified:true,markup_escaping_fixture_verified:true,browser_rendering_verified:true,generated_html_same_origin_policy_verified:true,raster_same_origin_corp_retained:true,legacy_html_svg_parity:false,publication_authority:false,production_mutations:0,cutover_authorized:false},null,2));
  }finally{fs.rmSync(workspace,{recursive:true,force:true});}
 }
 try{await main();}catch(e){const reason=String(e?.message||'');console.log(JSON.stringify({status:'HOLD',reason:/^[a-z_]+$/.test(reason)?reason:'browser_delivery_proof_failed',production_mutations:0,cutover_authorized:false}));process.exitCode=2;}
