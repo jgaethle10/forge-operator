@@ -1,0 +1,113 @@
+{
+  "renderer_pin": "eaa06255704ab20ff13d40b0fcd2046da07b565f",
+  "renderer_blob": "60dc9e9ceba6b45759323391f8e1ea1cba028da3",
+  "stories": [
+    {
+      "schema": "evercraft.visual-desk.evidence-card.v1",
+      "id": "eod007-elwha",
+      "lane": "research",
+      "state": "reported",
+      "title": [
+        "A delta changes",
+        "after dam removal"
+      ],
+      "subtitle": "Elwha | New surface area in hectares",
+      "kind": "comparison",
+      "unit": "ha",
+      "rows": [
+        {
+          "label": "2016 | derived estimate",
+          "value": 31.3
+        },
+        {
+          "label": "2018 | published estimate",
+          "value": 26.8
+        }
+      ],
+      "takeaway": [
+        "4.5 hectares less new surface",
+        "between 2016 and 2018."
+      ],
+      "limitation": [
+        "Published estimates and arithmetic only.",
+        "No independent survey reconstruction."
+      ],
+      "sourceLabel": "EOD 007 | Perry et al. (2023) / PR #2944",
+      "sourceRefs": [
+        "https://doi.org/10.3389/fevo.2023.1233903",
+        "https://github.com/jgaethle10/forge-operator/pull/2944"
+      ]
+    },
+    {
+      "schema": "evercraft.visual-desk.evidence-card.v1",
+      "id": "eod007-archive-integrity",
+      "lane": "engineering",
+      "state": "reported",
+      "title": [
+        "Verifying our",
+        "historical archives"
+      ],
+      "subtitle": "FAIE | Sampled public integrity checks",
+      "kind": "comparison",
+      "unit": "checks",
+      "rows": [
+        {
+          "label": "Payload and entry hash checks",
+          "value": 110
+        },
+        {
+          "label": "Adjacent chain link checks",
+          "value": 105
+        }
+      ],
+      "takeaway": [
+        "110 / 110 hash checks matched.",
+        "105 / 105 sampled links matched."
+      ],
+      "limitation": [
+        "Sampled public evidence only.",
+        "Complete owner-local integrity not proven."
+      ],
+      "sourceLabel": "EOD 007 | FAIE PR #2959",
+      "sourceRefs": [
+        "https://github.com/jgaethle10/forge-operator/pull/2959"
+      ]
+    },
+    {
+      "schema": "evercraft.visual-desk.evidence-card.v1",
+      "id": "eod007-publishing",
+      "lane": "engineering",
+      "state": "reported",
+      "title": [
+        "From engineering",
+        "to public evidence"
+      ],
+      "subtitle": "Harbor | December 15 publishing demonstration",
+      "kind": "sequence",
+      "rows": [
+        {
+          "label": "Pinned caption and graphics handed off"
+        },
+        {
+          "label": "Two original graphics rendered"
+        },
+        {
+          "label": "Facebook post and caption read back"
+        }
+      ],
+      "takeaway": [
+        "One actual company-page publication.",
+        "Source revision synchronization needs work."
+      ],
+      "limitation": [
+        "Harbor-reported provider readback.",
+        "Not proof of unattended daily publishing."
+      ],
+      "sourceLabel": "EOD 007 | Harbor completion receipt",
+      "sourceRefs": [
+        "https://github.com/jgaethle10/forge-operator/issues/2348#issuecomment-7745825172",
+        "https://www.facebook.com/122126541777421519/posts/122129927961421519"
+      ]
+    }
+  ]
+}
