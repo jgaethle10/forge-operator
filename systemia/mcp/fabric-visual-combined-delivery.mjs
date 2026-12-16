@@ -9,6 +9,7 @@ import {inspectVisualCustody} from './fabric-visual-custody-inventory.mjs';
 import {projectVisualCatalog,catalogGrantSigningBytes} from './fabric-visual-signed-catalog-delivery.mjs';
 import {rasterGrantSigningBytes} from './fabric-visual-signed-raster-delivery.mjs';
 import {createRecoveredRasterHandler} from './fabric-visual-recovered-raster-http.mjs';
+import {projectVisualPresentation,visualPresentationDigest,presentationGrantSigningBytes} from './fabric-visual-presentation.mjs';
 
 const MAX_RASTER_BYTES=32*1024*1024;
 const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
@@ -45,8 +46,8 @@ function snapshotRaster(stateDir,asset,file,ownerUid){
   return {data,sha256:asset.sha256,contentType:types[path.extname(asset.path)]};
  }finally{fs.closeSync(fd);}
 }
-export function openCombinedVisualDelivery({stateDir,origin,storeId,checkpoint,publicKeyPem,catalogGrant,rasterGrant,lockOptions={},ownerUid=process.getuid(),clock=Date.now}={}){
- let catalog,raster,anchor,lastNow,start,end;
+function openDelivery({stateDir,origin,storeId,checkpoint,publicKeyPem,catalogGrant,rasterGrant,presentationGrant,lockOptions={},ownerUid=process.getuid(),clock=Date.now}={},presented=false){
+ let catalog,raster,presentation,anchor,lastNow,start,end;
  try{
   anchor=structuredClone(checkpoint);
   if(!anchor||anchor.storeId!==storeId||anchor.origin!==origin||!integer(anchor.sequence)||!digest(anchor.fingerprint))return denied('trusted_checkpoint_required');
@@ -56,6 +57,10 @@ export function openCombinedVisualDelivery({stateDir,origin,storeId,checkpoint,p
   catalog=signedBody(catalogGrant,catalogGrantSigningBytes,key,anchor);
   raster=signedBody(rasterGrant,rasterGrantSigningBytes,key,anchor);
   start=Math.max(catalog.notBeforeMs,raster.notBeforeMs);end=Math.min(catalog.expiresAtMs,raster.expiresAtMs);
+  if(presented){
+   presentation=signedBody(presentationGrant,presentationGrantSigningBytes,key,anchor);
+   start=Math.max(start,presentation.notBeforeMs);end=Math.min(end,presentation.expiresAtMs);
+  }
   lastNow=clock();
   if(!integer(lastNow)||lastNow<start||lastNow>=end)return denied('grant_not_current');
  }catch(e){const status=e?.message;return denied(['signature_invalid','grant_scope_mismatch'].includes(status)?status:'grant_invalid');}
@@ -65,6 +70,8 @@ export function openCombinedVisualDelivery({stateDir,origin,storeId,checkpoint,p
  try{
   const payload=projectVisualCatalog(recovery.readIndex());
   if(sha(payload)!==catalog.catalogSha256)return denied('catalog_authorization_mismatch');
+  const pages=presented?projectVisualPresentation(payload,raster.assets):new Map();
+  if(presented&&visualPresentationDigest(pages)!==presentation.presentationSha256)return denied('presentation_authorization_mismatch');
   const inventory=inspectVisualCustody({stateDir,origin,ownerUid});
   if(!inventory.ok||visualCustodyFingerprint(inventory,origin)!==anchor.fingerprint)return denied('custody_changed');
   const files=new Map(inventory.files.map(f=>[f.path,f])),snapshots=new Map();
@@ -106,11 +113,21 @@ export function openCombinedVisualDelivery({stateDir,origin,storeId,checkpoint,p
     res.writeHead(200,{...headers,'content-type':'application/json; charset=utf-8','content-length':payload.length});
     res.end(req.method==='HEAD'?undefined:Buffer.from(payload));return true;
    }
+   if(pages.has(url)){
+    if(req.headers?.range!==undefined)return reject(res,416);
+    if(['if-match','if-none-match','if-modified-since','if-unmodified-since','if-range'].some(k=>req.headers?.[k]!==undefined))return reject(res,400);
+    const page=pages.get(url);
+    res.writeHead(200,{...headers,'content-security-policy':"default-src 'none'; img-src 'self'; sandbox; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",'content-type':'text/html; charset=utf-8','content-length':page.length});
+    res.end(req.method==='HEAD'?undefined:Buffer.from(page));return true;
+   }
    return rasterHandle(req,res);
   }
   retained=true;
-  return Object.freeze({status:'combined_delivery_admitted',canDeliver:true,snapshotOnly:true,publicationAuthority:false,
-   handle,close(){if(!closed){closed=true;snapshots.clear();recovery.close();}}});
+  return Object.freeze({status:presented?'presented_delivery_admitted':'combined_delivery_admitted',canDeliver:true,snapshotOnly:true,presentationAdmitted:presented,publicationAuthority:false,
+   handle,close(){if(!closed){closed=true;snapshots.clear();pages.clear();recovery.close();}}});
  }catch{return denied('combined_snapshot_rejected');}
  finally{if(!retained)recovery.close();}
 }
+
+export function openCombinedVisualDelivery(options={}){return openDelivery(options,false);}
+export function openPresentedVisualDelivery(options={}){return openDelivery(options,true);}
