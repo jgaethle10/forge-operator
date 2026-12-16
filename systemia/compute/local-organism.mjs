@@ -112,6 +112,34 @@ export function checkTrustedVisualWriteAdmission({route,record,capability,port}=
  }catch{return false;}
 }
 
+// Startup evidence only: ordinary health is not a current grant attestation.
+export function checkTrustedVisualPresentationAdmission({route,record,port}={}){
+ const h=route?.health;
+ return Number.isInteger(port)&&port>=1024&&port<=65535&&port!==8787&&
+  record?.result?.local_url==='http://127.0.0.1:'+port&&route?.state==='public_route_unbound'&&
+  route?.local_health_ok===true&&Boolean(record?.result?.instance_id)&&h?.instance_id===record.result.instance_id&&
+  Boolean(record?.receipt?.receipt_hash)&&h?.deployment_receipt_ref===record.receipt.receipt_hash&&
+  record?.public_route?.verified!==true&&h?.visual_writer_mode==='signed_presented'&&
+  h?.visual_writer_authority==='held'&&h?.visual_signed_delivery_admission==='presented_delivery_admitted'&&
+  h?.visual_signed_delivery_session_admitted===true&&h?.visual_signed_presentation_session_admitted===true&&
+  h?.visual_signed_delivery_scope==='loopback_only_no_publication'&&h?.visual_desk_ingest_ready===false&&
+  h?.visual_desk_ready===false&&h?.visual_write_in_process_only===false;
+}
+async function verifyPresentedCatalog(port,trust){
+ try{
+  const expected=trust?.catalogGrant?.body?.catalogSha256;
+  if(typeof expected!=='string'||!/^[a-f0-9]{64}$/.test(expected))return false;
+  const res=await fetch('http://127.0.0.1:'+port+'/visuals/index.json',{redirect:'error',signal:AbortSignal.timeout(5000)});
+  const length=Number(res.headers.get('content-length'));
+  if(res.status!==200||res.headers.get('content-type')!=='application/json; charset=utf-8'||!Number.isSafeInteger(length)||length<1||length>1024*1024){await res.body?.cancel();return false;}
+  const reader=res.body.getReader(),digest=createHash('sha256');let total=0;
+  try{
+   while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>length)return false;digest.update(value);}
+   return total===length&&digest.digest('hex')===expected;
+  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+ }catch{return false;}
+}
+
 export async function startLocalOrganism({
   root,
   nodeId = nodeIdDefault(),
@@ -139,6 +167,7 @@ export async function startLocalOrganism({
   fabricVisualStateDir = '',
   fabricVisualOrigin = '',
   fabricVisualExpectedFingerprint = '',
+  fabricVisualPresentedTrust = null,
   fabricVisualWriteTrust = null,
   fabricVisualWriterLockOptions = undefined,
   nativeBrowserBootstrap = true,
@@ -152,10 +181,13 @@ export async function startLocalOrganism({
 
   if (!['legacy','standby','exclusive'].includes(fabricCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
   if (!['legacy','standby','exclusive'].includes(fabricFaieWriterMode)) throw Error('faie_writer_mode_invalid');
-  if (!['legacy','standby','recovered_readonly','trusted_write'].includes(fabricVisualWriterMode)) throw Error('visual_writer_mode_invalid');
+  if (!['legacy','standby','recovered_readonly','trusted_write','signed_presented'].includes(fabricVisualWriterMode)) throw Error('visual_writer_mode_invalid');
   const fabricPort = resolveFabricLoopbackPort(fabricLoopbackPort);
   if(fabricVisualWriterMode==='trusted_write'&&fabricPort===0)throw Error('visual_write_port_required');
   if(fabricVisualWriterMode==='trusted_write'&&!fabricVisualWriteTrust)throw Error('visual_write_trust_required');
+  if(fabricVisualWriterMode==='signed_presented'&&fabricPort===0)throw Error('visual_presented_port_required');
+  if(fabricVisualWriterMode==='signed_presented'&&!fabricVisualPresentedTrust)throw Error('visual_presented_trust_required');
+  const presentedTrust=fabricVisualWriterMode==='signed_presented'?structuredClone(fabricVisualPresentedTrust):null;
   const organismRoot = path.resolve(root);
   const residentFabricCredentialProvider = createResidentFabricCredentialProvider({
     root: organismRoot, port: fabricPort, enabled: fabricEdgeCredentialsEnabled,
@@ -263,6 +295,8 @@ export async function startLocalOrganism({
     residentVisualStateDir: fabricVisualStateDir,
     residentVisualOrigin: fabricVisualOrigin,
     residentVisualExpectedFingerprint: fabricVisualExpectedFingerprint,
+    residentVisualPresentedTrust: presentedTrust,
+    residentVisualPresentedPort: fabricPort,
     residentVisualWriteTrust: fabricVisualWriteTrust,
     residentVisualWritePort: fabricPort,
     residentVisualWriterLockOptions: fabricVisualWriterLockOptions,
@@ -417,6 +451,10 @@ export async function startLocalOrganism({
       route:fabricRoute,record:fabric,capability:seed.compute.getVisualWriteCapability(fabric.result.service_id),port:fabricPort
     });
     if(fabricVisualWriterMode==='trusted_write'&&!visualWriteAdmitted)throw Error('local_organism_visual_write_admission_failed');
+    const visualPresentationAdmitted=fabricVisualWriterMode==='signed_presented'&&checkTrustedVisualPresentationAdmission({
+      route:fabricRoute,record:fabric,port:fabricPort
+    })&&!seed.compute.getVisualWriteCapability(fabric.result.service_id)&&await verifyPresentedCatalog(fabricPort,presentedTrust);
+    if(fabricVisualWriterMode==='signed_presented'&&!visualPresentationAdmitted)throw Error('local_organism_visual_presentation_admission_failed');
     const pulse = await yard.getKaidancePulse('kaidance-local-resident');
 
     const enrollmentRequest = {
@@ -487,6 +525,7 @@ export async function startLocalOrganism({
         service_id: fabric.result.service_id,
         state: fabricRoute.state,
         visual_write_startup_admitted:visualWriteAdmitted,
+        visual_presentation_startup_admitted:visualPresentationAdmitted,
         outbound_service_relay_supported:
           fabric.result.outbound_service_relay_supported === true,
         operator_edge_attestation_supported:
