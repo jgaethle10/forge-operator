@@ -11,7 +11,8 @@ const sha=b=>createHash('sha256').update(b).digest('hex');
 const add=(m,k,v)=>{if(k&&v){if(!m.has(k))m.set(k,new Set());m.get(k).add(v)}};
 const union=(...sets)=>new Set(sets.flatMap(s=>[...(s||[])]));
 const unique=(m,k)=>m.get(k)?.size===1?[...m.get(k)][0]:null;
-const stop=r=>['do_not_contact','declined','lost'].includes(r.status)||r.hard_stop===true||r.do_not_contact===true||['hard','soft'].includes(r.suppression_state)||['held','bounced','declined','replied'].includes(r.touch_state)||['held','blocked','declined','failed','replied'].includes(r.state);
+const stop=r=>['do_not_contact','declined','lost'].includes(r.status)||r.no_automated_followup===true||r.hard_stop===true||r.do_not_contact===true||['hard','soft'].includes(r.suppression_state)||['held','bounced','declined','replied'].includes(r.touch_state)||['held','blocked','declined','failed','replied'].includes(r.state);
+const prior=(name,r)=>['ExternalOutreachReceipt','OutboundContactLedger','RecoveryOutreachLedger','EmailThreadControl'].includes(name)||['contacted','responded'].includes(r.status)||Number(r.outreach_count)>0;
 function registryIndex(registry){
  if(!Array.isArray(registry?.organizations)||!registry.organizations.length)fail();
  const routes=new Map(),keys=new Map(),subjects=new Set();
@@ -73,6 +74,7 @@ export function buildNativeCrosswalk(snapshot,registry,{now=Date.now()}={}){
   const reasons=['historical_review_only'];
   const held=stop(r)||targets.some(t=>heldTargets.has(t))||heldThreads.has(thread);
   if(held)reasons.push('legacy_hold_or_stop_indicator');
+  if(prior(name,r))reasons.push('legacy_prior_contact_review_required');
   if(targets.some(t=>!activeTargets.has(t)))reasons.push('legacy_target_identity_missing');
   if(linkConflict)reasons.push('legacy_link_unresolved');
   const key=hits.size===1&&!linkConflict?[...hits][0]:null;
@@ -113,6 +115,40 @@ export function buildNativeCrosswalk(snapshot,registry,{now=Date.now()}={}){
  }
  const summary={schema:'evercraft.migration.legacy-native-crosswalk-review.v1',state:'owner_review_required',source_rows:results.length,registry_organizations:keys.size,source_counts:history.source_counts,by_source:counts,native_organizations_with_legacy_hold_candidates:heldOrgs.size,native_clear_organizations_with_legacy_hold_candidates:[...heldOrgs].filter(k=>keys.get(k)==='clear').length,provider_history_verified:false,registry_authority_independently_verified:false,canonical_registry_mutated:false,native_ledger_mutated:false,send_authority:false,verified_cash_usd:null};
  return {summary,review_candidates:results};
+}
+// Prepare first-registry commissioning from an independently owner-reviewed
+// proposed mapping, not from an assumed existing registry. Historical claims
+// can only make the proposed state more restrictive. Unmapped routes remain
+// denied by the native ledger. The result is not identity or contact authority.
+export function prepareNativeRegistryCommissioning(snapshot,proposedRegistry,{now=Date.now()}={}){
+ const crosswalk=buildNativeCrosswalk(snapshot,proposedRegistry,{now});
+ const restricted=new Set();
+ for(const r of crosswalk.review_candidates){
+  if(r.reasons.includes('legacy_hold_or_stop_indicator')||
+     r.reasons.includes('legacy_prior_contact_review_required')||
+     r.reasons.includes('multiple_native_organization_candidates')||
+     r.reasons.includes('legacy_link_unresolved')){
+   for(const key of r.organization_candidates)restricted.add(key);
+  }
+ }
+ // Every verified route must have an explicit subject binding. Do not
+ // invent one from a domain, alias ordering, or a historical target.
+ const organizations=proposedRegistry.organizations.map(o=>{
+  if(!Array.isArray(o.contact_bindings)||
+    o.contact_bindings.length!==o.contact_emails.length||
+    o.contact_emails.some(e=>!o.contact_bindings.some(b=>email(b.email)===email(e))))fail();
+  const state=o.state==='clear'&&restricted.has(o.organization_key)?'review_required':o.state;
+  return {...structuredClone(o),state};
+ });
+ const registry={...structuredClone(proposedRegistry),organizations};
+ const summary={schema:'evercraft.migration.native-registry-commissioning-review.v1',
+  state:'owner_review_required',organizations:organizations.length,
+  newly_held:organizations.filter((o,i)=>o.state!==proposedRegistry.organizations[i].state).length,
+  prior_or_restricted_organizations:restricted.size,
+  candidate_clear:organizations.filter(o=>o.state==='clear').length,
+  provider_history_verified:false,identity_authority_verified:false,
+  canonical_registry_mutated:false,send_authority:false};
+ return {registry,summary};
 }
 function privateRead(file,max){
  if(typeof file!=='string'||!path.isAbsolute(file)||path.normalize(file)!==file||fs.realpathSync(path.dirname(file))!==path.dirname(file))fail();
