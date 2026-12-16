@@ -157,6 +157,19 @@ function privateRead(file,max){
  try{const s=fs.fstatSync(fd);if(!s.isFile()||s.uid!==process.getuid()||(s.mode&0o077)||s.nlink!==1||s.size>max)fail();return fs.readFileSync(fd)}finally{fs.closeSync(fd)}
 }
 function main(){
+ if(process.argv[2]==='--prepare-commissioning'){
+  const [snapshotFile,expectedHash,proposedFile,expectedProposalHash]=process.argv.slice(3);
+  if(process.argv.length!==7||![expectedHash,expectedProposalHash].every(x=>/^[a-f0-9]{64}$/.test(x)))fail();
+  const raw=privateRead(snapshotFile,16000000),proposal=privateRead(proposedFile,16000000);
+  if(sha(raw)!==expectedHash||sha(proposal)!==expectedProposalHash)fail();
+  const result=prepareNativeRegistryCommissioning(JSON.parse(raw),JSON.parse(proposal));
+  const output=path.join(path.dirname(snapshotFile),'native-registry-commissioning-review.json');
+  const bytes=JSON.stringify({...result,snapshot_sha256:sha(raw),proposal_sha256:sha(proposal)},null,2);
+  const fd=fs.openSync(output,fs.constants.O_WRONLY|fs.constants.O_CREAT|fs.constants.O_EXCL|fs.constants.O_NOFOLLOW,0o600);
+  try{fs.writeFileSync(fd,bytes);fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
+  console.log(JSON.stringify({...result.summary,private_review_saved:true,review_sha256:sha(bytes)},null,2));
+  return;
+ }
  const [snapshotFile,expectedHash,registryFile]=process.argv.slice(2);
  if(process.argv.length!==5||!/^[a-f0-9]{64}$/.test(expectedHash)||path.basename(registryFile)!=='organization-registry.json')fail();
  const raw=privateRead(snapshotFile,16000000),reg=privateRead(registryFile,16000000);
