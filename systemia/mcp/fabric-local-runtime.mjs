@@ -48,6 +48,7 @@ import { createFabricFaieSurface } from './fabric-faie-runtime.mjs';
 import { createFencedFaieSurface } from './fabric-faie-writer-authority.mjs';
 import {openVisualRecovery} from './fabric-visual-recovery.mjs';
 import {openSignedRasterDelivery} from './fabric-visual-signed-raster-delivery.mjs';
+import {openPresentedVisualDelivery} from './fabric-visual-combined-delivery.mjs';
 import {openVisualWriteSession} from './fabric-visual-write-session.mjs';
 import {gatherGitEntriesAsync,makePublicSnapshot} from '../hudson/publish-public-snapshot.mjs';
 import {createHudsonFeedCache} from '../hudson/public-feed-cache.mjs';
@@ -427,8 +428,8 @@ export async function startFabricLocalRuntime(options={}){
   const faieRequested=options.faieWriterMode??'legacy';
   if(!['legacy','standby','exclusive'].includes(faieRequested))throw Error('faie_writer_mode_invalid');
   const visualRequested=options.visualWriterMode??'legacy';
-  if(!['legacy','standby','recovered_readonly','signed_raster','trusted_write'].includes(visualRequested))throw Error('visual_writer_mode_invalid');
-  if(visualRequested==='signed_raster'&&(options.host??'127.0.0.1')!=='127.0.0.1')throw Error('visual_signed_delivery_loopback_required');
+  if(!['legacy','standby','recovered_readonly','signed_raster','signed_presented','trusted_write'].includes(visualRequested))throw Error('visual_writer_mode_invalid');
+  if(['signed_raster','signed_presented'].includes(visualRequested)&&(options.host??'127.0.0.1')!=='127.0.0.1')throw Error('visual_signed_delivery_loopback_required');
   if(visualRequested==='trusted_write'&&(options.host??'127.0.0.1')!=='127.0.0.1')throw Error('visual_trusted_write_loopback_required');
   // Only trusted startup callers can supply fixture lock options; the
   // Compute deployment request does not forward these fields.
@@ -451,6 +452,13 @@ export async function startFabricLocalRuntime(options={}){
         storeId:trust?.storeId,checkpoint:trust?.checkpoint,publicKeyPem:trust?.publicKeyPem,grant:trust?.grant,
         lockOptions:options.visualWriterLockOptions});
     }
+    if(visualRequested==='signed_presented'){
+      const trust=options.visualPresentedDeliveryTrust;
+      visualDelivery=openPresentedVisualDelivery({stateDir:options.visualStateDir,origin:options.visualOrigin,
+        storeId:trust?.storeId,checkpoint:trust?.checkpoint,publicKeyPem:trust?.publicKeyPem,
+        catalogGrant:trust?.catalogGrant,rasterGrant:trust?.rasterGrant,presentationGrant:trust?.presentationGrant,
+        lockOptions:options.visualWriterLockOptions});
+    }
     // The write capability is returned only to the trusted in-process caller.
     // Neither HTTP nor allocator input can create or exercise this capability.
     if(visualRequested==='trusted_write'){
@@ -460,7 +468,7 @@ export async function startFabricLocalRuntime(options={}){
         checkpointPath:trust?.checkpointPath,lockOptions:options.visualWriterLockOptions});
     }
     const visualMode=(visualRequested==='recovered_readonly'&&!visualRecovery?.canRecover)||
-      (visualRequested==='signed_raster'&&!visualDelivery?.canDeliver)||
+      (['signed_raster','signed_presented'].includes(visualRequested)&&!visualDelivery?.canDeliver)||
       (visualRequested==='trusted_write'&&!visualWrite?.canWrite)?'standby':visualRequested;
     runtime=await startFabricLocalRuntimeInternal({...options,commercialIntakeMode:mode,commercialWriterAuthorityState:state,
       visualWriterMode:visualMode,visualRecovery,visualDelivery,visualWrite,
@@ -925,6 +933,7 @@ async function startFabricLocalRuntimeInternal({
     visual_write_in_process_only:visualWriterMode==='trusted_write',
     visual_signed_delivery_admission:visualDelivery?.status??'not_requested',
     visual_signed_delivery_session_admitted:visualDelivery?.canDeliver===true,
+    visual_signed_presentation_session_admitted:visualDelivery?.presentationAdmitted===true,
     visual_signed_delivery_scope:'loopback_only_no_publication',
     visual_custody_admission:visualRecovery?.admission??'not_requested',
     visual_recovered_bundle_count:visualRecovery?.canRecover?visualRecovery.bundleCount:0,
@@ -1288,7 +1297,7 @@ async function startFabricLocalRuntimeInternal({
       }
 
       if(visualWriterMode!=='legacy'){
-        if(visualWriterMode==='signed_raster'&&visualDelivery?.handle(req,res))return;
+        if(['signed_raster','signed_presented'].includes(visualWriterMode)&&visualDelivery?.handle(req,res))return;
         const visualPath=new URL(String(req.url||'/'),'http://fabric.local').pathname;
         if(visualPath.startsWith('/visuals')||visualPath==='/api/visuals'||visualPath.startsWith('/api/visuals/'))return sendJson(res,503,{ok:false,error:'visual_surface_not_admitted',publicationAuthority:false});
       }
