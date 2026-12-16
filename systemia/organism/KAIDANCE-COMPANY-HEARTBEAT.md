@@ -38,3 +38,9 @@ Required before enabling any new autonomous code-building adapter:
 - Product onboarding should include **unpublished research and internal projects**, not just the public 69-product index. The current coverage count is explicitly a **partial company inventory**, not proof all Evercraft work is connected.
 
 Target: a heartbeat that knows what changed, which job moved, what actually shipped and what needs a next bounded action, without an ungoverned five-minute churn machine.
+
+## Native daily EOD close
+
+Founder correction Dec 16: Systemia owns EOD, not ChatGPT tasks. The separate ChatGPT Midnight EOD task was paused. The existing 300-second company cycle can nominate the prior Pacific calendar day using exact DST-aware UTC bounds, with stable date work/dedup keys in the existing review queue and next-action planner. The cutover starts with Dec 16's report (EOD 007 for Dec 15 was already assigned). Default off; CI has no live enablement. Existing revenue priority and authority gates remain.
+
+This is the **date-close trigger and review nomination**, not a complete report generator or publisher. Before enabling on the owner runtime, wire the existing durable goal ledger to retain outstanding date keys across ticks/restarts, reconcile previous packages/Harbor receipts, admit source-evidence aggregation, actual Visual Desk/Graphics Command/Fallen production and authenticated Harbor delivery. The bounded missed-day nomination is not a durable backlog ledger; do not rely on it alone. The company Page only; no personal or LinkedIn writes. No new scheduler, provider grant or ChatGPT runtime. Prove actual rollover, duplicate/restart/outage behavior, evidence-backed caption/graphics, Harbor ACK and provider readback before claiming automatic EOD.
