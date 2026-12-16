@@ -1,0 +1,35 @@
+{
+  "package_id": "EOD-007-20261215",
+  "revision": 1,
+  "report_date": "2026-12-15",
+  "window_utc": [
+    "2026-12-15T08:00:00Z",
+    "2026-12-16T08:00:00Z"
+  ],
+  "caption": "caption.txt",
+  "assets": [
+    "eod007-elwha.svg",
+    "eod007-archive-integrity.svg",
+    "eod007-publishing.svg"
+  ],
+  "source_refs": [
+    "https://github.com/jgaethle10/forge-operator/pull/2942",
+    "https://github.com/jgaethle10/forge-operator/pull/2946",
+    "https://github.com/jgaethle10/forge-operator/pull/2948",
+    "https://github.com/jgaethle10/forge-operator/pull/2953",
+    "https://github.com/jgaethle10/forge-operator/pull/2957",
+    "https://github.com/jgaethle10/forge-operator/pull/2958",
+    "https://github.com/jgaethle10/forge-operator/pull/2959",
+    "https://github.com/jgaethle10/forge-operator/pull/2891",
+    "https://github.com/jgaethle10/forge-operator/pull/2944",
+    "https://github.com/jgaethle10/forge-operator/pull/2950",
+    "https://github.com/jgaethle10/forge-operator/pull/2955",
+    "https://github.com/jgaethle10/forge-operator/issues/1426#issuecomment-7745482009",
+    "https://github.com/jgaethle10/forge-operator/issues/2348#issuecomment-7745825172"
+  ],
+  "destination": "Evercraft company Facebook Page only",
+  "required": "Verify latest revision, exact current company Page identity, duplicates and scoped authority. Rasterize and visually inspect all SVGs; preserve caveats. Return actual post ID, permalink and independent readback. No personal profile or LinkedIn.",
+  "publication_authority": false,
+  "provider_posted": false,
+  "production_state": "Visual Desk source renderer executed in isolated JS; resident Fallen master QC and provider media transfer not verified"
+}
