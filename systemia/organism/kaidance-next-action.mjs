@@ -338,6 +338,23 @@ export function planKaidanceNextAction({
     'systemia_operator_review_required'));
   }
  }
+ // Daily close is a bounded candidate in the same Systemia decision queue.
+ // Do not turn a date rollover into publication or remote execution authority.
+ if(companyReport.eod_close?.status==='review_candidates'){
+  const rows=companyQueue.candidates?.filter(row=>
+   /^eod:202[6-9]-[0-9]{2}-[0-9]{2}$/.test(row?.work_key||'')&&
+   row.work_key==='eod:'+row.report_date&&row.dedupe_key==='evercraft-eod:'+row.report_date&&
+   row.lane_key==='systemia-core'&&row.mission_key==='evercraft-one-company-heartbeat-2026-11'&&
+   row.action==='reconcile_and_prepare_daily_eod_for_harbor'&&row.destination==='harbor'&&
+   row.publication_target==='evercraft-company-facebook-only'&&
+   row.authority==='existing_systemia_goal_review_required'&&
+   row.execution_authorized===false&&row.dispatch_authorized===false&&row.publication_authorized===false&&
+   Number.isFinite(Date.parse(row.window_start_utc))&&
+   Date.parse(row.window_end_utc)<=at.getTime())||[];
+  for(const row of rows.slice(0,7))choices.push(action(2,row.work_key,'systemia-core',
+   row.action,'company','source:systemia/organism/kaidance-company-heartbeat-eod.mjs',
+   'existing_systemia_goal_review_required'));
+ }
  const eventCandidates=companyQueue.candidates?.filter(x=>
   x?.lane_key==='events'&&x.action==='verify_event_tender_source_buyer_eligibility_and_delivery_capacity'&&
   /^event:[a-f0-9]{20}$/.test(x.work_key||'')&&x.outreach_authorized===false&&
