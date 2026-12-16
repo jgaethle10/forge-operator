@@ -117,7 +117,7 @@ function openDelivery({stateDir,origin,storeId,checkpoint,publicKeyPem,catalogGr
     if(req.headers?.range!==undefined)return reject(res,416);
     if(['if-match','if-none-match','if-modified-since','if-unmodified-since','if-range'].some(k=>req.headers?.[k]!==undefined))return reject(res,400);
     const page=pages.get(url);
-    res.writeHead(200,{...headers,'content-security-policy':"default-src 'none'; img-src 'self'; sandbox; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",'content-type':'text/html; charset=utf-8','content-length':page.length});
+    res.writeHead(200,{...headers,'content-security-policy':"default-src 'none'; script-src 'none'; img-src 'self'; sandbox allow-same-origin; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",'content-type':'text/html; charset=utf-8','content-length':page.length});
     res.end(req.method==='HEAD'?undefined:Buffer.from(page));return true;
    }
    return rasterHandle(req,res);
