@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SOURCE_ENTITIES} from './commercial-history-review.mjs';
-import {buildNativeCrosswalk} from './commercial-native-crosswalk.mjs';
+import {buildNativeCrosswalk,prepareNativeRegistryCommissioning} from './commercial-native-crosswalk.mjs';
 const at='2026-12-15T08:00:00Z',now=Date.parse(at);
 const org=(key,route,state='clear')=>({organization_key:key,state,evidence_ref:'fixture',contact_emails:[route],contact_subject_refs:['contact:'+key],contact_bindings:[{email:route,subject_ref:'contact:'+key}]});
 function fixture(){
@@ -53,4 +53,37 @@ test('malformed or ambiguous native registry is held',()=>{
  for(const mutate of [f=>f.registry.organizations[1].contact_emails.push('a@example.test'),f=>f.registry.organizations[1].contact_subject_refs.push('contact:one'),f=>f.registry.organizations[0].contact_bindings[0].subject_ref='contact:two',f=>f.registry.organizations=[]]){
   const f=fixture();mutate(f);assert.throws(()=>run(f),/crosswalk_hold/);
  }
+});
+
+test('initial commissioning review downgrades clear legacy contact and preserves other proposed holds',()=>{
+ const f=fixture(),before=JSON.stringify(f);
+ f.registry.organizations.push(org('three','fresh@example.test'));
+ const input=JSON.stringify(f),r=prepareNativeRegistryCommissioning(f.snapshot,f.registry,{now});
+ assert.equal(r.registry.organizations[0].state,'review_required');
+ assert.equal(r.registry.organizations[1].state,'review_required');
+ assert.equal(r.registry.organizations[2].state,'clear');
+ assert.equal(r.summary.newly_held,1);assert.equal(r.summary.candidate_clear,1);
+ assert.equal(r.summary.send_authority,false);assert.equal(r.summary.identity_authority_verified,false);
+ assert.equal(r.summary.provider_history_verified,false);assert.equal(r.summary.canonical_registry_mutated,false);
+ assert.equal(JSON.stringify(f),input);assert.notEqual(input,before);
+});
+test('historical prior-contact alone cannot escape commissioning review',()=>{
+ const f=fixture();
+ f.snapshot.sources.find(x=>x.entity_name==='RevenueProspect').rows[1].status='contacted';
+ f.registry.organizations.push(org('three','other@example.test'));
+ const r=prepareNativeRegistryCommissioning(f.snapshot,f.registry,{now});
+ assert.equal(r.registry.organizations[2].state,'review_required');
+ assert.ok(run(f).review_candidates.find(x=>x.source_id==='p2').reasons.includes('legacy_prior_contact_review_required'));
+});
+test('explicit no-followup flag remains held even without other stop markers',()=>{
+ const f=fixture();
+ const p=f.snapshot.sources.find(x=>x.entity_name==='RevenueProspect').rows[1];p.no_automated_followup=true;
+ f.registry.organizations.push(org('three','other@example.test'));
+ assert.equal(prepareNativeRegistryCommissioning(f.snapshot,f.registry,{now}).registry.organizations[2].state,'review_required');
+});
+test('commissioning rejects any unmapped route and preserves existing do-not-contact',()=>{
+ const f=fixture();f.registry.organizations[0].state='do_not_contact';
+ assert.equal(prepareNativeRegistryCommissioning(f.snapshot,f.registry,{now}).registry.organizations[0].state,'do_not_contact');
+ delete f.registry.organizations[1].contact_bindings;
+ assert.throws(()=>prepareNativeRegistryCommissioning(f.snapshot,f.registry,{now}),/crosswalk_hold/);
 });
