@@ -5,6 +5,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { USDM_COUNTY_PROFILES } from './usdm-source.mjs';
+import { getSentinelRegionProfile } from '../sentinel/region-profile.mjs';
 
 const OFFICIAL = new Set(['usgs-water-data-api','nws-api','nwps-api','us-drought-monitor-ndmc']);
 const HOSTS = new Set([
@@ -103,12 +105,38 @@ function validate(input){
     first_collected_at:isoTime(input.first_collected_at||new Date().toISOString(),'first_collected_at')
   };
 }
+// The official adapters put a human-readable source geography first, followed
+// by a source group and (sometimes) investigation aliases. Never slugify an
+// arbitrary label or treat a search alias alone as archival geography.
+function officialHistoryRegion(observation){
+  const keys=Array.isArray(observation.region_keys)?observation.region_keys:[];
+  const first=keys[0];
+  if(typeof first!=='string'||['global','unknown'].includes(first))return null;
+  if(/^[a-z0-9][a-z0-9._-]{1,80}$/.test(first))return first;
+  const metrics=observation.facts?.metric_metadata;
+  if(observation.source_family==='us-drought-monitor-ndmc'){
+    const fips=metrics?.county_fips;
+    const profile=typeof fips==='string'?USDM_COUNTY_PROFILES[fips]:null;
+    if(profile&&first===profile.region_key&&keys[1]===profile.region_group&&
+       observation.metadata?.adapter_receipt?.county_fips===fips)
+      return profile.region_group;
+    return null;
+  }
+  if(observation.source_family==='usgs-water-data-api'){
+    const profile=getSentinelRegionProfile('yakima-basin-wa');
+    const station=metrics?.monitoring_location_id;
+    if(profile.sources.usgs_water_locations.includes(station)&&
+       keys.includes('yakima-wa')&&keys.includes(profile.profile_id))
+      return 'yakima-wa';
+  }
+  return null;
+}
+
 export function publicHistoryFromOfficialObservation(observation,{collectedAt=new Date().toISOString()}={}){
   if(!observation||observation.source_system!=='systemia_sentinel_official'||
      !OFFICIAL.has(observation.source_family))return null;
-  const region=Array.isArray(observation.region_keys)?observation.region_keys[0]:null;
-  if(typeof region!=='string'||!/^[a-z0-9][a-z0-9._-]{1,80}$/.test(region)||
-     ['global','unknown'].includes(region))return null;
+  const region=officialHistoryRegion(observation);
+  if(!region)return null;
   const source_url=(Array.isArray(observation.provenance_refs)?observation.provenance_refs:[]).find(ref=>{
     try{officialUrl(ref);return true}catch{return false}
   });
