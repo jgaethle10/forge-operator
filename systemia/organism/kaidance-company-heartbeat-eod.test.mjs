@@ -1,0 +1,10 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {planEodClose} from './kaidance-company-heartbeat-eod.mjs';
+const p=(now,previousTick=null)=>planEodClose({now,previousTick,enabled:true});
+const tick=s=>Math.floor(Date.parse(s)/300000);
+test('native cutover never re-nominates already assigned Dec 15 EOD',()=>{assert.equal(p('2026-12-17T07:59:59Z').candidates.length,0);assert.equal(p('2026-12-17T08:00:00Z').candidates[0].report_date,'2026-12-16');});
+test('stable key across repeated ticks; exact previous Pacific day',()=>{const a=p('2026-12-17T08:00:00Z').candidates[0],b=p('2026-12-17T12:00:00Z').candidates[0];assert.deepEqual(a,b);assert.equal(a.window_start_utc,'2026-12-16T08:00:00.000Z');assert.equal(a.window_end_utc,'2026-12-17T08:00:00.000Z');assert.equal(a.dispatch_authorized,false);});
+test('DST spring and fall close windows are 23 and 25 hours',()=>{for(const [now,h] of [['2027-03-15T07:00:00Z',23],['2027-11-08T08:00:00Z',25]]){const a=p(now).candidates[0];assert.equal((Date.parse(a.window_end_utc)-Date.parse(a.window_start_utc))/3600000,h);}});
+test('missed days nominated in order and long backlog held',()=>{const a=p('2026-12-20T08:01:00Z',tick('2026-12-17T20:00:00Z'));assert.deepEqual(a.candidates.map(x=>x.report_date),['2026-12-17','2026-12-18','2026-12-19']);assert.equal(p('2027-01-01T08:00:00Z',tick('2026-12-17T20:00:00Z')).status,'held_backlog_exceeds_bound');});
+test('default off and rollback rejected',()=>{assert.equal(planEodClose({}).status,'disabled');assert.throws(()=>p('2026-12-17T08:00:00Z',tick('2026-12-18T08:00:00Z')));});
