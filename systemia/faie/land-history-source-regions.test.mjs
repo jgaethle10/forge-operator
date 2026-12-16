@@ -88,3 +88,23 @@ test('official collector cycle archives adapter-shaped observations and restart 
     assert.equal(rt.historyArchiveIntegrity().ok,true);
   }finally{rt?.close();fs.rmSync(dir,{recursive:true,force:true})}
 });
+
+test('existing adapter-shaped observation state backfills into the empty archive on reopen',()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'faie-history-region-backfill-'));
+  let rt;
+  try{
+    rt=createFaieRuntime({stateDir:dir,collectorConfig:{enabled:false}});
+    rt.ingest(water('USGS-12484500'),{now:checkedAt});
+    rt.ingest(drought('53077'),{now:checkedAt});
+    rt.ingest(drought('53005'),{now:checkedAt});
+    rt.ingest(water('USGS-99999999'),{now:checkedAt});
+    assert.equal(rt.health().land_history_archive.archived_records,0);
+    rt.close();
+    rt=createFaieRuntime({stateDir:dir,collectorConfig:{enabled:false}});
+    assert.equal(rt.health().land_history_archive.backfilled_existing_public_records,3);
+    assert.equal(rt.health().land_history_archive.archived_records,3);
+    assert.equal(rt.historyForRegion('yakima-wa').records.length,2);
+    assert.equal(rt.historyForRegion('tri-cities-wa').records.length,1);
+    assert.equal(rt.historyArchiveIntegrity().ok,true);
+  }finally{rt?.close();fs.rmSync(dir,{recursive:true,force:true})}
+});
