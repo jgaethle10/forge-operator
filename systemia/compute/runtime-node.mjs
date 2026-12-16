@@ -559,6 +559,8 @@ export async function startEvercraftComputeNode({
   residentVisualStateDir = '',
   residentVisualOrigin = '',
   residentVisualExpectedFingerprint = '',
+  residentVisualPresentedTrust = null,
+  residentVisualPresentedPort = 0,
   residentVisualWriteTrust = null,
   residentVisualWritePort = 0,
   residentVisualWriterLockOptions = undefined,
@@ -574,11 +576,13 @@ export async function startEvercraftComputeNode({
   }
   if (!['legacy','standby','exclusive'].includes(residentCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
   if (!['legacy','standby','exclusive'].includes(residentFaieWriterMode)) throw Error('faie_writer_mode_invalid');
-  if (!['legacy','standby','recovered_readonly','trusted_write'].includes(residentVisualWriterMode)) throw Error('visual_writer_mode_invalid');
+  if (!['legacy','standby','recovered_readonly','trusted_write','signed_presented'].includes(residentVisualWriterMode)) throw Error('visual_writer_mode_invalid');
   if(residentVisualWriterMode==='trusted_write'&&(!Number.isInteger(residentVisualWritePort)||residentVisualWritePort<1||residentVisualWritePort>65535))throw Error('visual_write_port_required');
+  if(residentVisualWriterMode==='signed_presented'&&(!Number.isInteger(residentVisualPresentedPort)||residentVisualPresentedPort<1024||residentVisualPresentedPort>65535||residentVisualPresentedPort===8787))throw Error('visual_presented_port_required');
   // Only owner-local in-process configuration. Snapshot before HTTP admission.
+  const visualPresentedDeliveryTrust=residentVisualWriterMode==='signed_presented'?structuredClone(residentVisualPresentedTrust):null;
   const visualWriteTrust=residentVisualWriterMode==='trusted_write'?structuredClone(residentVisualWriteTrust):null;
-  const visualWriteLockOptions=residentVisualWriterMode==='trusted_write'?structuredClone(residentVisualWriterLockOptions):undefined;
+  const visualWriteLockOptions=['trusted_write','signed_presented'].includes(residentVisualWriterMode)?structuredClone(residentVisualWriterLockOptions):undefined;
   const loopbackHost = host === '127.0.0.1' || host === '::1' || host === 'localhost';
   const allocatorTokenHash = allocatorToken ? sha(String(allocatorToken)) : null;
   if (!loopbackHost && !allocatorTokenHash) {
@@ -2522,7 +2526,8 @@ export async function startEvercraftComputeNode({
             // Only trusted local startup policy, never body.input.
             commercialIntakeMode: residentCommercialIntakeMode,
             faieWriterMode: residentFaieWriterMode,
-            visualWriterMode: residentVisualWriterMode==='trusted_write'&&Number(body.input?.port||0)!==residentVisualWritePort?'standby':residentVisualWriterMode,
+            visualWriterMode: (residentVisualWriterMode==='trusted_write'&&Number(body.input?.port||0)!==residentVisualWritePort)||(residentVisualWriterMode==='signed_presented'&&Number(body.input?.port||0)!==residentVisualPresentedPort)?'standby':residentVisualWriterMode,
+            visualPresentedDeliveryTrust,
             visualWriteTrust,
             visualWriterLockOptions:visualWriteLockOptions,
             visualStateDir: residentVisualStateDir,
