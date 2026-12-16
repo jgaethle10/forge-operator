@@ -105,3 +105,15 @@ Keep private reports out of GitHub and public UI. Explicit owner review of
 canonical bindings, historical provider outcomes and unresolved hold evidence
 is required before any authorized native migration. No competing writer or
 additional scheduler is introduced.
+
+## Initial native registry commissioning review
+
+When an existing canonical registry has not been located, an independently reviewed proposed mapping can now be checked without treating that mapping as live authority. Use the existing private snapshot and a separate mode-0600 proposal containing explicit organization keys, verified exact routes, subject bindings and evidence references; obtain both digests independently. This does not create identities from historical data.
+
+```sh
+node systemia/migrations/base44-exit/commercial-native-crosswalk.mjs \\
+  --prepare-commissioning /absolute/private/snapshot.json \\
+  <snapshot-sha256> /absolute/private/reviewed-proposal.json <proposal-sha256>
+```
+
+The exclusive private review output is `native-registry-commissioning-review.json`. Prior contact, explicit no-followup, legacy holds and ambiguous links can downgrade proposed clear entries to review-required; existing stronger restrictions are never weakened. Exact route bindings are required. A candidate clear entry remains a proposal, not proven provider history or permission. Independently verify owner approval, complete provider history, canonical runtime custody, existing ledger migration and exact Passport scope before installing any native registry. The command never installs a registry, creates a grant, sends email or prints customer data. Do not use the proposal to replace an existing registry.
