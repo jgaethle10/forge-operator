@@ -13,7 +13,8 @@ export async function openVisualBrowser({binary,profile}){
   '--disable-background-networking','--disable-sync','--disable-extensions','--disable-gpu','--disable-dev-shm-usage',
   '--user-data-dir='+profile,'about:blank'],{stdio:['ignore','ignore','ignore','pipe','pipe'],detached:true});
  let id=0,buffer=Buffer.alloc(0),dead=false,closed=false;
- const pending=new Map();
+ const pending=new Map(),requests=new Map(),failures=[];
+ let observedSession;
  const fail=()=>{
   dead=true;
   for(const p of pending.values()){clearTimeout(p.timer);p.reject(Error('browser_pipe_closed'));}
@@ -28,6 +29,11 @@ export async function openVisualBrowser({binary,profile}){
   while((i=buffer.indexOf(0))>=0){
    const raw=buffer.subarray(0,i);buffer=buffer.subarray(i+1);
    let m;try{m=JSON.parse(raw.toString('utf8'));}catch{fail();return;}
+   if(m.sessionId===observedSession&&observedSession){
+    const v=m.params||{};
+    if(m.method==='Network.requestWillBeSent'&&requests.size<512)requests.set(v.requestId,v.request?.url);
+    if(m.method==='Network.loadingFailed'&&failures.length<128)failures.push({url:requests.get(v.requestId),blockedReason:v.blockedReason||null,errorText:v.errorText||null});
+   }
    const p=pending.get(m.id);if(!p)continue;
    pending.delete(m.id);clearTimeout(p.timer);
    if(m.error)p.reject(Error('browser_protocol_failed'));else p.resolve(m.result||{});
@@ -54,6 +60,7 @@ export async function openVisualBrowser({binary,profile}){
   if(!/Chrome|Chromium/.test(info.product||''))throw Error('chromium_required');
   const {targetId}=await send('Target.createTarget',{url:'about:blank'});
   const {sessionId}=await send('Target.attachToTarget',{targetId,flatten:true});
+  observedSession=sessionId;
   const call=(method,params={})=>send(method,params,sessionId);
   await call('Page.enable');await call('Runtime.enable');await call('Network.enable');
   await call('Network.setCacheDisabled',{cacheDisabled:true});
@@ -73,6 +80,6 @@ export async function openVisualBrowser({binary,profile}){
    const result=await call('Page.navigate',{url});
    if(result.errorText)throw Error('browser_navigation_failed');
    await waitFor('location.href === '+JSON.stringify(url)+' && document.readyState === "complete"');
-  },evaluate,waitFor,close};
+  },evaluate,waitFor,close,clearNetworkObservations(){requests.clear();failures.length=0;},networkFailures(url){return failures.filter(f=>f.url===url).map(({blockedReason,errorText})=>({blockedReason,errorText}));}};
  }catch(e){await close();throw e;}
 }
