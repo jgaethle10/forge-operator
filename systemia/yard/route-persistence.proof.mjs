@@ -119,6 +119,20 @@ try {
 
   console.log('PASS: loopback route verified, persisted, and reloaded by fresh Yard');
   console.log('PASS: mismatched broker identity rejected without replacing route');
+  // Explicit supervisor hold must survive stale cached lease writes.
+  const hold = yardC.withdrawBrokerPublicRoute(deploymentId);
+  assert.equal(hold.reason,'route_health_unverified');
+  assert.equal(new YardOperator({stateDir}).deploymentStatus(deploymentId).public_route,undefined);
+  await staleYard.renewDeploymentLease(deploymentId);
+  const held = new YardOperator({stateDir}).deploymentStatus(deploymentId);
+  assert.equal(held.public_route,undefined);
+  assert.equal(held.public_route_hold.receipt_hash,hold.receipt_hash);
+  console.log('PASS: explicit route hold survives stale lease renewal');
+  healthMatches = true;
+  await new Promise(resolve=>setTimeout(resolve,5));
+  const recovery = await yardC.verifyPublicRoute(deploymentId,{origin,allowLoopbackProof:true});
+  assert.equal(new YardOperator({stateDir}).deploymentStatus(deploymentId).public_route.receipt_hash,recovery.receipt_hash);
+  console.log('PASS: new matching identity observation supersedes prior hold');
   console.log('LIMIT: simultaneous cross-process writes still require locking');
 } finally {
   server.close();
