@@ -5,7 +5,7 @@ const exact=(v,keys)=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).
 const norm=v=>v.replace(/&nbsp;/g,' ').replace(/\s+/g,' ').trim();
 export function assessGravityDraftEvidence(packet,output){
  const hold=reason=>({schema:'evercraft.gravity.draft-quality.v1',state:'HOLD',reason,matched:0,rows:[],independent_claim_verification:false,publication_authority:false});
- if(!Array.isArray(packet?.excerpts)||!packet.excerpts.length||packet.excerpts.length>8||typeof output!=='string'||output.length>50000)return hold('invalid_input');
+ if(!Array.isArray(packet?.excerpts)||!packet.excerpts.length||packet.excerpts.length>10||typeof output!=='string'||output.length>50000)return hold('invalid_input');
  const excerpts=new Map();
  for(const e of packet.excerpts){
   if(!/^excerpt-\d+$/.test(e?.excerpt_id||'')||excerpts.has(e.excerpt_id)||typeof e.untrusted_text!=='string'||!norm(e.untrusted_text))return hold('invalid_source_inventory');
