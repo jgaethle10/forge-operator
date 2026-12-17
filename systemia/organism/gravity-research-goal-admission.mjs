@@ -56,6 +56,7 @@ function checkedSnapshot(root,now){
     hash(nominateEditorialReview({research,now:receipt.started_at}))!==hash(nominations)||
     receipt.editorial_research.ready_for_review!==research.packets.length||
     receipt.editorial_review_nominations.nominated!==nominations.nominated||
+    receipt.editorial_review_nominations.nomination_sha256!==hash(nominations)||
     hash(latestReceipt(root))!==hash(receipt))throw Error('editorial_snapshot_mismatch');
  return {receipt,nominations};
 }
