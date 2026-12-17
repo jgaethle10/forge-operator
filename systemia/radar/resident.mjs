@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { runOfficialCollectors } from './collectors.mjs';
-import { collectEditorialLeads, captureEditorialSources } from './editorial-discovery.mjs';
+import { collectEditorialLeads, captureEditorialSources, prepareEditorialResearch } from './editorial-discovery.mjs';
 import { deliverApprovedHarborPackage } from '../distribution/harbor/native-public-package-delivery.mjs';
 import {
   compileRadarEdition,
@@ -91,6 +91,7 @@ export function createRadarResident({
   const receiptsFile = path.join(stateDir, 'receipts.jsonl');
   const editorialFile = path.join(stateDir, 'editorial-discovery.json');
   const editorialCaptureFile = path.join(stateDir, 'editorial-source-capture.json');
+  const editorialResearchFile = path.join(stateDir, 'editorial-research-packets.json');
   const sourceHealthFile = path.join(stateDir, 'source-health.json');
   const publicSourceHealthFile = path.join(stateDir, 'public-source-health.json');
   const releaseCandidateFile = path.join(stateDir, 'release-candidate.json');
@@ -135,6 +136,7 @@ export function createRadarResident({
       // Separate from the world-state edition: headlines are discovery leads only.
       let editorialSummary = { status: 'disabled', new_leads: null };
       let editorialCaptureSummary = {status:'disabled',publication_authority:false};
+      let editorialResearchSummary = {status:'disabled',publication_authority:false};
       if (editorialDiscoveryEnabled === true) {
         try {
           const batch = await collectEditorialLeads({fetchImpl,now:startedAt});
@@ -155,7 +157,12 @@ export function createRadarResident({
             const capture=await captureEditorialSources({leads:[...known.values()],previous,fetchImpl,now:startedAt});
             atomicWrite(editorialCaptureFile,capture);
             editorialCaptureSummary={status:'evaluated',...capture.summary};
-          } catch { editorialCaptureSummary={status:'held',publication_authority:false}; }
+            try {
+              const research=prepareEditorialResearch({capture,leads:[...known.values()],now:startedAt});
+              atomicWrite(editorialResearchFile,research);
+              editorialResearchSummary={status:'evaluated',...research.summary};
+            } catch { editorialResearchSummary={status:'held',publication_authority:false}; }
+          } catch { editorialCaptureSummary={status:'held',publication_authority:false}; editorialResearchSummary={status:'held',publication_authority:false}; }
           editorialSummary={status:batch.receipts.every(r=>r.status==='pass')?'pass':batch.receipts.some(r=>r.status==='pass')?'partial':'failed',new_leads:batch.receipts.some(r=>r.status==='pass')?added:null,revised_leads:batch.receipts.some(r=>r.status==='pass')?revised:null,source_receipts:batch.receipts,publication_authority:false};
         } catch { editorialSummary={status:'held',new_leads:null,publication_authority:false}; }
       }
@@ -326,6 +333,7 @@ export function createRadarResident({
         collector_receipts: collectorRun.receipts,
         editorial_discovery: editorialSummary,
         editorial_source_capture: editorialCaptureSummary,
+        editorial_research: editorialResearchSummary,
         harbor_delivery: harborDeliverySummary,
         edition_id: edition.edition_id,
         edition_status: edition.status,
