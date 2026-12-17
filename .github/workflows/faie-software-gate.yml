@@ -8,6 +8,7 @@ on:
       - 'scripts/faie-soil-live-acceptance.mjs'
       - 'scripts/faie-land-history-readonly-audit.mjs'
       - 'scripts/faie-land-history-private-backup.mjs'
+      - 'scripts/faie-land-history-recovery-drill.mjs'
       - 'systemia/mcp/fabric-faie-runtime.mjs'
       - 'systemia/mcp/fabric-faie-soil-preview.test.mjs'
       - 'systemia/mcp/fabric-faie-site-scan.test.mjs'
@@ -31,6 +32,7 @@ on:
       - 'scripts/faie-soil-live-acceptance.mjs'
       - 'scripts/faie-land-history-readonly-audit.mjs'
       - 'scripts/faie-land-history-private-backup.mjs'
+      - 'scripts/faie-land-history-recovery-drill.mjs'
       - 'systemia/mcp/fabric-faie-runtime.mjs'
       - 'systemia/mcp/fabric-faie-soil-preview.test.mjs'
       - 'systemia/mcp/fabric-faie-site-scan.test.mjs'
@@ -100,6 +102,7 @@ jobs:
           node --check scripts/faie-land-history-live-acceptance.mjs
           node scripts/faie-land-history-readonly-audit.mjs --self-test
           node scripts/faie-land-history-private-backup.mjs --self-test
+          node scripts/faie-land-history-recovery-drill.mjs --self-test
 
       - name: FAIE official FEMA hazard and panel source privacy tests
         run: node --test systemia/faie/fema-flood-point.test.mjs systemia/mcp/fabric-faie-flood-preview.test.mjs
