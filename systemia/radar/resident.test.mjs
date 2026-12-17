@@ -205,8 +205,9 @@ test('editorial leads use existing resident cycle, persist across restart, and n
  const now=()=>new Date('2026-09-30T20:00:00Z');
  const headline='Unique editorial lead not a verified event';
  const xml='<rss version="2.0"><channel><item><title>'+headline+'</title><link>https://www.nasa.gov/news-release/example/</link><pubDate>Wed, 30 Sep 2026 19:00:00 GMT</pubDate></item></channel></rss>';
- let outage=false, calls=0;
+ let outage=false, calls=0, articleCalls=0;
  const fetchImpl=async url=>{
+  if(url==='https://www.nasa.gov/news-release/example/') { articleCalls++; return new Response('<html><body>Untrusted article evidence</body></html>',{headers:{'content-type':'text/html'}}); }
   if(url.includes('/news-release/feed/')||url.includes('/feed/apod-rss/')){
    calls++;
    if(outage)return new Response('',{status:503});
@@ -219,12 +220,17 @@ test('editorial leads use existing resident cycle, persist across restart, and n
   let first=await resident.runOnce();
   assert.equal(first.status,'pass');assert.equal(first.editorial_discovery.new_leads,1);
   assert.equal(calls,2);assert.equal(first.collected_observations,3);
+  assert.equal(first.editorial_source_capture.captured,1);assert.equal(articleCalls,1);
+  const capture=JSON.parse(fs.readFileSync(path.join(root,'editorial-source-capture.json'),'utf8'));
+  assert.equal(capture.records[0].status,'captured_unreviewed');assert.equal(capture.records[0].rights_state,'UNKNOWN');
+  assert.equal(capture.records[0].decoded_utf8_sha256,createHash('sha256').update(capture.records[0].untrusted_html).digest('hex'));
+  assert.ok(!JSON.stringify(resident.health()).includes('Untrusted article evidence'));
   assert.ok(!JSON.stringify(resident.latest()).includes(headline));
   assert.ok(!fs.readFileSync(path.join(root,'journal-editorial-packet.json'),'utf8').includes(headline));
   resident=createRadarResident({stateDir:root,fetchImpl,clock:now,editorialDiscoveryEnabled:true});
-  const second=await resident.runOnce();assert.equal(second.editorial_discovery.new_leads,0);
+  const second=await resident.runOnce();assert.equal(second.editorial_discovery.new_leads,0);assert.equal(second.editorial_source_capture.attempted,0);assert.equal(articleCalls,1);
   outage=true;const third=await resident.runOnce();assert.equal(third.status,'pass');
-  assert.equal(third.editorial_discovery.status,'failed');assert.equal(third.editorial_discovery.new_leads,null);
+  assert.equal(third.editorial_discovery.status,'failed');assert.equal(third.editorial_discovery.new_leads,null);assert.equal(third.editorial_source_capture.attempted,0);assert.equal(articleCalls,1);
   const saved=JSON.parse(fs.readFileSync(path.join(root,'editorial-discovery.json'),'utf8'));
   assert.equal(saved.leads.length,1);assert.equal(saved.leads[0].current_cycle,false);
   assert.equal(saved.publication_authority,false);
