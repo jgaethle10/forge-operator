@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {startNodeSeed} from '../systemia/compute/node-seed.mjs';
 import {
-  startPrivateBroker,loopbackFromReceipt,verifyCapacity,verifyBrokerHealth,assertFreshBrokerTrustState,
+  startPrivateBroker,loopbackFromReceipt,verifyCapacity,verifyBrokerHealth,assertFreshBrokerTrustState,approvedResidentOrigin,refreshResidentRoute,
 } from '../systemia/yard/remote-broker-resident.mjs';
 
 const fingerprint='sha256:'+'a'.repeat(64);
@@ -113,4 +113,35 @@ test('cold trust guard refuses historical records, malformed files and symlinks'
       fs.unlinkSync(file);
     }
   }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('resident public binding is explicitly approved and remains on the lease-owning Yard instance',async()=>{
+  const origin='https://broker.example.invalid';
+  assert.equal(approvedResidentOrigin(),null);
+  assert.throws(()=>approvedResidentOrigin(origin,''),/approval_required/);
+  for(const bad of ['http://broker.example.invalid','https://user:pass@broker.example.invalid','https://broker.example.invalid/path','https://broker.example.invalid/?x=y'])
+    assert.throws(()=>approvedResidentOrigin(bad,'owner:test'),/https_origin_required/);
+  assert.equal(approvedResidentOrigin(origin,'owner:test'),origin);
+  const record={result:{instance_id:'test-instance'},receipt:{receipt_hash:'test-receipt'}};
+  const health={ok:true,service:'remote-capacity-broker',runtime:'Evercraft Compute',
+    instance_id:'test-instance',deployment_receipt_bound:true, deployment_receipt_ref:'test-receipt',
+    secure_envelope_schema:'evercraft.secure-envelope.v1'};
+  let writes=0;
+  const yard={async verifyPublicRoute(id,opts){
+    assert.equal(id,'evercraft-remote-broker-resident');
+    assert.deepEqual(opts,{origin,allowLoopbackProof:false});
+    writes++;
+    return record.public_route={verified:true,scope:'public_https',origin,
+      instance_id:record.result.instance_id,deployment_receipt_hash:record.receipt.receipt_hash};
+  }};
+  const fetchHealth=async url=>{assert.equal(url,origin+'/v1/remote/health');return health;};
+  assert.equal((await refreshResidentRoute({yard,record,origin:null,fetchHealth})).public_https_verified,false);
+  assert.equal(writes,0);
+  assert.equal((await refreshResidentRoute({yard,record,origin,fetchHealth})).public_https_verified,true);
+  assert.equal(record.public_route.origin,origin);
+  assert.equal(writes,1);
+  assert.equal((await refreshResidentRoute({yard,record,origin,fetchHealth:async()=>({...health,instance_id:'wrong'})})).public_https_verified,false);
+  assert.equal(writes,1);
+  assert.equal((await refreshResidentRoute({yard,record,origin,fetchHealth:async()=>{throw Error('offline')}})).public_route_state,'hold');
+  assert.equal(writes,1);
 });
