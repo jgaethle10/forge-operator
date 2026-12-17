@@ -111,6 +111,21 @@ export class YardOperator {
         current.deployment_id === record.deployment_id &&
         current.receipt?.receipt_hash === record.receipt?.receipt_hash &&
         current.result?.instance_id === record.result?.instance_id;
+      // A newer explicit broker route hold wins over any cached route.
+      if (sameAuthority && current.public_route_hold) {
+        const hold = current.public_route_hold;
+        const { receipt_hash: holdHash, ...holdBody } = hold;
+        const validHold = holdHash === sha(holdBody) &&
+          hold.deployment_id === record.deployment_id &&
+          hold.instance_id === record.result?.instance_id &&
+          hold.deployment_receipt_hash === record.receipt?.receipt_hash;
+        if (validHold && Date.parse(hold.held_at) >=
+            Math.max(Date.parse(record.public_route?.verified_at || '') || 0,
+                     Date.parse(record.public_route_hold?.held_at || '') || 0)) {
+          record.public_route_hold = hold;
+          delete record.public_route;
+        }
+      }
       if (sameAuthority && route) {
         const { receipt_hash: routeHash, ...routeBody } = route;
         const validRoute =
@@ -123,7 +138,8 @@ export class YardOperator {
           route.verification === 'instance_and_deployment_receipt_match';
         const incomingTime = Date.parse(record.public_route?.verified_at || '') || 0;
         const storedTime = Date.parse(route.verified_at || '') || 0;
-        if (validRoute && (!record.public_route || storedTime > incomingTime)) {
+        if (validRoute && storedTime > (Date.parse(record.public_route_hold?.held_at || '') || 0) &&
+            (!record.public_route || storedTime > incomingTime)) {
           record.public_route = route;
         }
       }
@@ -1899,6 +1915,26 @@ export class YardOperator {
     return publicRoute;
   }
 
+  withdrawBrokerPublicRoute(deploymentId) {
+    const record = this.deploymentStatus(deploymentId);
+    if (!record || record.state !== 'ready' ||
+        record.receipt?.workload_class !== 'systemia.remote-capacity-broker.v1')
+      throw new Error('ready remote capacity broker required');
+    const body = {
+      schema: 'evercraft.yard.broker-route-hold.v1',
+      deployment_id: deploymentId,
+      deployment_receipt_hash: record.receipt.receipt_hash,
+      instance_id: record.result.instance_id,
+      held_at: new Date().toISOString(),
+      reason: 'route_health_unverified',
+    };
+    record.public_route_hold = {...body, receipt_hash: sha(body)};
+    delete record.public_route;
+    record.updated_at = body.held_at;
+    this.#persist(record);
+    return record.public_route_hold;
+  }
+
   async #remoteDeviceAuthorization(deploymentId, {
     action,
     deviceFingerprint,
@@ -2217,6 +2253,35 @@ export class YardOperator {
 
     if (!routeAllowed && !loopbackAllowed) {
       throw new Error('verified public HTTPS broker route is required');
+    }
+
+    if (routeAllowed) {
+      // Never return a control token based solely on a cached route receipt.
+      // Check the current disk record and perform a fresh, no-redirect HTTPS
+      // identity check before contacting the private management endpoint.
+      const current = JSON.parse(fs.readFileSync(
+        path.join(this.stateDir, this.#safeId(deploymentId) + '.json'), 'utf8'));
+      const {receipt_hash: routeHash, ...routeBody} = route;
+      if (current.state !== 'ready' ||
+          current.receipt?.receipt_hash !== record.receipt?.receipt_hash ||
+          current.result?.instance_id !== record.result?.instance_id ||
+          current.public_route?.receipt_hash !== routeHash ||
+          routeHash !== sha(routeBody) ||
+          route.deployment_receipt_hash !== record.receipt.receipt_hash ||
+          route.instance_id !== record.result.instance_id ||
+          (Date.parse(current.public_route_hold?.held_at || '') || 0) >= Date.parse(route.verified_at))
+        throw new Error('remote broker route authority stale');
+      const normalized = normalizePublicRouteOrigin(route.origin);
+      const health = await request(normalized.origin + '/v1/remote/health', {
+        redirect: 'error', signal: AbortSignal.timeout(4000),
+      });
+      if (health.ok !== true || health.service !== 'remote-capacity-broker' ||
+          health.runtime !== 'Evercraft Compute' ||
+          health.instance_id !== record.result.instance_id ||
+          health.deployment_receipt_bound !== true ||
+          health.deployment_receipt_ref !== record.receipt.receipt_hash ||
+          health.secure_envelope_schema !== 'evercraft.secure-envelope.v1')
+        throw new Error('remote broker live route identity mismatch');
     }
 
     const grant = await request(
