@@ -36,3 +36,22 @@ test('missing presentation port or owner-local trust prevents organism initializ
  assert.equal(fs.existsSync(root),false);
  }finally{fs.rmSync(parent,{recursive:true,force:true});}
 });
+
+test('explicit gallery requirement cannot be satisfied by ordinary presentation health',()=>{
+ const f=fixture();
+ assert.equal(checkTrustedVisualPresentationAdmission({...f,galleryRequired:true}),false);
+ f.route.health.visual_signed_derivative_gallery_session_admitted=false;
+ assert.equal(checkTrustedVisualPresentationAdmission({...f,galleryRequired:true}),false);
+ f.route.health.visual_signed_derivative_gallery_session_admitted=true;
+ assert.equal(checkTrustedVisualPresentationAdmission({...f,galleryRequired:true}),true);
+ f.route.health.deployment_receipt_ref='wrong';
+ assert.equal(checkTrustedVisualPresentationAdmission({...f,galleryRequired:true}),false);
+});
+test('explicit incomplete gallery trust is rejected before organism initialization',async()=>{
+ const parent=fs.mkdtempSync(path.join(os.tmpdir(),'visual-gallery-organism-'));
+ try{
+  const root=path.join(parent,'not-created');
+  await assert.rejects(startLocalOrganism({root,releaseRef:'a'.repeat(40),fabricVisualWriterMode:'signed_presented',fabricLoopbackPort:18787,fabricVisualPresentedTrust:{derivativeGalleryTrust:{}}}),/visual_gallery_trust_required/);
+  assert.equal(fs.existsSync(root),false);
+ }finally{fs.rmSync(parent,{recursive:true,force:true});}
+});
