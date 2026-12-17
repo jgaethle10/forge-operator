@@ -20,6 +20,7 @@ on:
       - "systemia/network/remote-operator.proof.mjs"
       - "systemia/network/REMOTE_OPERATOR.md"
       - "systemia/remote-operator/**"
+      - "systemia/mcp/fabric-local-runtime.mjs"
       - "plugins/evercraft-remote-operator/**"
       - "server.ts"
       - ".github/workflows/evercraft-remote-operator.yml"
@@ -43,6 +44,7 @@ on:
       - "systemia/network/remote-operator.proof.mjs"
       - "systemia/network/REMOTE_OPERATOR.md"
       - "systemia/remote-operator/**"
+      - "systemia/mcp/fabric-local-runtime.mjs"
       - "plugins/evercraft-remote-operator/**"
       - "server.ts"
       - ".github/workflows/evercraft-remote-operator.yml"
@@ -68,6 +70,8 @@ jobs:
         run: node systemia/compute/remote-operator.test.mjs
       - name: Prove outbound remote operator
         run: node systemia/network/remote-operator.proof.mjs
+      - name: Prove resident operator status boundary
+        run: node --test systemia/remote-operator/resident-status-surface.test.mjs
       - name: Prove MCP gateway boundary
         run: node systemia/remote-operator/mcp-gateway.test.mjs
       - name: Prove Chromebook edge resident wiring
