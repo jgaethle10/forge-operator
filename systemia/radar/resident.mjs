@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {createHash} from 'node:crypto';
 import path from 'node:path';
 import { runOfficialCollectors } from './collectors.mjs';
 import { collectEditorialLeads, captureEditorialSources, prepareEditorialResearch, nominateEditorialReview } from './editorial-discovery.mjs';
@@ -166,7 +167,7 @@ export function createRadarResident({
               try {
                 const nominations=nominateEditorialReview({research,now:startedAt});
                 atomicWrite(editorialNominationFile,nominations);
-                editorialNominationSummary={status:'evaluated',nominated:nominations.nominated,admitted:0,dispatched:0,publication_authority:false};
+                editorialNominationSummary={status:'evaluated',nominated:nominations.nominated,nomination_sha256:createHash('sha256').update(JSON.stringify(nominations)).digest('hex'),admitted:0,dispatched:0,publication_authority:false};
               } catch { editorialNominationSummary={status:'held',publication_authority:false}; }
             } catch { editorialResearchSummary={status:'held',publication_authority:false}; }
           } catch { editorialCaptureSummary={status:'held',publication_authority:false}; editorialResearchSummary={status:'held',publication_authority:false}; }
