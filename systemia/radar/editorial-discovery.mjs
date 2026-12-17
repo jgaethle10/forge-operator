@@ -143,3 +143,37 @@ export function prepareEditorialResearch({capture,leads=[],now}={}){
  }
  return {schema:'evercraft.gravity.research-packets.v1',observed_at:now,packets,holds,summary:{ready_for_review:packets.length,held:holds.length,verified_claims:0,publication_authority:false},publication_authority:false};
 }
+
+
+// Nominate work for the existing Systemia goal authority, never dispatch it.
+// Stable identity is derived from the immutable research revision, not a tick.
+export function nominateEditorialReview({research,now}={}){
+ const at=Date.parse(now);
+ if(!Number.isFinite(at)||research?.schema!=='evercraft.gravity.research-packets.v1'||
+    research.observed_at!==now||research.publication_authority!==false||
+    !Array.isArray(research.packets)||research.packets.length>24||
+    research.summary?.ready_for_review!==research.packets.length)throw Error('research_nomination_input_invalid');
+ const rows=[],seen=new Set();
+ for(const p of research.packets){
+  if(!/^research-[a-f0-9]{64}$/.test(p.packet_id||'')||seen.has(p.packet_id)||
+     !/^[a-f0-9]{64}$/.test(p.source_capture_sha256||'')||
+     p.stage!=='AWAITING_INDEPENDENT_CLAIM_REVIEW'||p.truth_state!=='REPORTED'||
+     p.publication_authority!==false||p.rights_state!=='UNKNOWN'||p.event_at!==null||
+     !Array.isArray(p.verified_claims)||p.verified_claims.length!==0||
+     !Array.isArray(p.excerpts)||p.excerpts.length<1||p.excerpts.length>8)throw Error('research_packet_not_admitted');
+  seen.add(p.packet_id);
+  const published=Date.parse(p.source_published_at),captured=Date.parse(p.source_capture_at);
+  if(!Number.isFinite(published)||!Number.isFinite(captured)||published>at||captured>at||
+     at-published>72*3600000||captured<published)continue;
+  const mission='gravity-'+p.packet_id;
+  rows.push({mission_key:mission,goal_key:mission,work_key:'independent-claim-review',
+   dedupe_key:mission+':independent-claim-review',
+   packet_id:p.packet_id,packet_sha256:createHash('sha256').update(JSON.stringify(p)).digest('hex'),
+   source_capture_sha256:p.source_capture_sha256,source_published_at:p.source_published_at,
+   requested_lane:'towi-systemia-research',status:'NOMINATED_REQUIRES_ADMISSION',
+   required_result:'independently reviewed exact claims, evidence references, contradictions, event date and explicit uncertainty',
+   dispatch_authorized:false,publication_authority:false});
+ }
+ return {schema:'evercraft.gravity.review-nominations.v1',observed_at:now,nominations:rows,
+  nominated:rows.length,admitted:0,dispatched:0,publication_authority:false};
+}
