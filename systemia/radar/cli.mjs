@@ -7,6 +7,10 @@ const mode = args.has('--resident') ? 'resident' : 'once';
 
 const resident = createRadarResident({
     editorialDiscoveryEnabled: process.env.RADAR_EDITORIAL_DISCOVERY_ENABLED === 'true',
+    harborDelivery: process.env.RADAR_HARBOR_DELIVERY_ENABLED === 'true' ? {
+      enabled:true, approvalFile:process.env.RADAR_HARBOR_APPROVAL_FILE || '',
+      tokenFile:process.env.RADAR_HARBOR_TOKEN_FILE || '', stateDir:process.env.RADAR_HARBOR_STATE_DIR || ''
+    } : null,
   stateDir: process.env.RADAR_STATE_DIR || path.resolve('.runtime', 'radar'),
   intervalMs: Number(process.env.RADAR_INTERVAL_MS || 5 * 60 * 1000),
   materialityThreshold: Number(process.env.RADAR_MATERIALITY_THRESHOLD || 0.58),
