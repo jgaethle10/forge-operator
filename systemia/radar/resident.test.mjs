@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
+import {createHash} from 'node:crypto';
 import { createRadarResident } from './resident.mjs';
 
 function jsonResponse(payload) {
@@ -228,4 +229,34 @@ test('editorial leads use existing resident cycle, persist across restart, and n
   assert.equal(saved.leads.length,1);assert.equal(saved.leads[0].current_cycle,false);
   assert.equal(saved.publication_authority,false);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('existing Radar cycle delivers one approved Harbor package, not an unreviewed feed lead',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'radar-harbor-'));
+ fs.chmodSync(root,0o700);
+ const now=()=>new Date('2026-09-30T20:00:00Z');
+ const approvalFile=path.join(root,'approval.json'),tokenFile=path.join(root,'token');
+ const manifest=Buffer.from(JSON.stringify({batch_id:'GRAVITY-20260930-001',publication_authority:false}));
+ const approval={schema:'evercraft.harbor.public-package-delivery-approval.v1',package_id:'GRAVITY-20260930-001',revision:1,commit:'a'.repeat(40),manifest_path:'systemia/distribution/harbor/gravity-example.json',
+ manifest_sha256:createHash('sha256').update(manifest).digest('hex'),approved_at:'2026-09-30T19:00:00Z',expires_at:'2026-09-30T21:00:00Z',github_actor_id:123,destination:'harbor-issue-2348',public_projection_reviewed:true,delivery_approved:true};
+ fs.writeFileSync(approvalFile,JSON.stringify(approval),{mode:0o600});fs.writeFileSync(tokenFile,'test-token',{mode:0o600});
+ const response=v=>new Response(JSON.stringify(v));let posts=0,copy='';
+ const harborDeliveryFetch=async(url,opts)=>{
+  if(url.endsWith('/user'))return response({id:123});
+  if(url.includes('/contents/'))return response({encoding:'base64',content:manifest.toString('base64')});
+  if(url.includes('/issues/2348/comments?'))return response([]);
+  if(url.endsWith('/issues/2348/comments')&&opts.method==='POST'){posts++;copy=JSON.parse(opts.body).body;return response({id:99});}
+  if(url.endsWith('/issues/comments/99'))return response({id:99,user:{id:123},body:copy});
+  throw Error('unexpected network request');
+ };
+ try{
+ const settings={stateDir:root,fetchImpl:fakeFetch,clock:now,harborDelivery:{enabled:true,approvalFile,tokenFile,stateDir:root},harborDeliveryFetch};
+ const first=await createRadarResident(settings).runOnce();
+ assert.equal(first.status,'pass');assert.equal(first.harbor_delivery.state,'issue_handoff_verified');assert.equal(first.harbor_delivery.comment_id,99);
+ const second=await createRadarResident(settings).runOnce();
+ assert.equal(second.harbor_delivery.replayed,true);assert.equal(posts,1);
+ assert.equal(second.harbor_delivery.publication_authority,false);
+ const disabled=await createRadarResident({...settings,harborDelivery:null}).runOnce();
+ assert.equal(disabled.harbor_delivery.state,'disabled');assert.equal(posts,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
