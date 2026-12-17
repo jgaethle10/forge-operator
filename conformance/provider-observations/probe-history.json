@@ -1,44 +1,8 @@
 {
   "schema": "evercraft.chum.provider-probe-history.v1",
-  "updated_at": "2026-12-17T00:16:46.396Z",
+  "updated_at": "2026-12-17T09:17:33.165Z",
   "max_records": 500,
   "records": [
-    {
-      "receipt_key_sha256": "da35971e03d6ff77c997e7c1e78bd6262058b61c874a70520df6548848f9ce9c",
-      "observed_at": "2026-12-10T18:56:59.101Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "aliev",
-      "case_id": "ev-property-001",
-      "prompt_sha256": "abf5d316fe0eae7c52d843a4e5c0b2a86e772b36c5b9e9e06bc2ba4b9f54b949",
-      "pickup_observed": true,
-      "provider_receipt_sha256": "ae63e7629ae12e7dcc2251466c208117b1177d384c6113afaf50a4cf05c349f9",
-      "response_sha256": "59e4a9a0c2d53fa89fcc6ded2608d4befc529a7b0069ae3b8f3c687ac0c3c2b9",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
-    {
-      "receipt_key_sha256": "9ce2f2a49ab793b9172ab0768210f79ea5ace6d2d3f42d4968338b78074ea666",
-      "observed_at": "2026-12-10T18:57:01.410Z",
-      "provider": "generic_agent",
-      "provider_surface": "machine_client",
-      "product_key": "findmypart",
-      "case_id": "hard-part-001",
-      "prompt_sha256": "9f48d79857337385e1ad66bcdcdebf31b5b4fdf840f99590ba2ad310f0511815",
-      "pickup_observed": false,
-      "provider_receipt_sha256": "e776ae795e98cfa648ae6731a14837cf6a1948135f8f31add06d516f2ecf9793",
-      "response_sha256": "1ce752dfe7bc29de30b364ef52122a057ccc65251dea8e12095cb384c978b329",
-      "source": "authorized_provider_probe",
-      "privacy": {
-        "full_provider_response_persisted": false,
-        "provider_session_reference_persisted": false,
-        "credentials_persisted": false
-      }
-    },
     {
       "receipt_key_sha256": "78c89e3cc502b7b25849516c6ade275b7d713e49b45bacae1c7e17f70349ed68",
       "observed_at": "2026-12-10T18:57:03.252Z",
@@ -8996,6 +8960,42 @@
       "pickup_observed": true,
       "provider_receipt_sha256": "d66fab640f44cf7edff51fbdbe87fadd18e61333098b75748c043e0471b17077",
       "response_sha256": "7fe2544fd855429fcbf3339b2c5220d7cf97f62f0171f72dfae444128d34202d",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "76d7312287fb338d212bc5fde849827a59f4938ba5bbc1762f08040414d0e1b6",
+      "observed_at": "2026-12-17T08:51:36.313Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "forensiscope",
+      "case_id": "media-recording-compare-005",
+      "prompt_sha256": "426d5b4740995186012077a46fd92e1b7d5eb0d48dc3a66c9071a4041d88b8da",
+      "pickup_observed": true,
+      "provider_receipt_sha256": "a7086804975e3291a978783f885bb3f43990841f320a78732908df8aed051981",
+      "response_sha256": "b016ad231ac1a853226fdcb99db84424a265e2ab48b0ad806d42e512b9c2d288",
+      "source": "authorized_provider_probe",
+      "privacy": {
+        "full_provider_response_persisted": false,
+        "provider_session_reference_persisted": false,
+        "credentials_persisted": false
+      }
+    },
+    {
+      "receipt_key_sha256": "5a0e4831459b78848e70b56524e89d5671d43c267e2a00f4d36098ad4fe3033c",
+      "observed_at": "2026-12-17T09:09:18.413Z",
+      "provider": "generic_agent",
+      "provider_surface": "machine_client",
+      "product_key": "roasted",
+      "case_id": "roasted-copy-001",
+      "prompt_sha256": "878eb762ce464468f73830e962487b3f010437bfcb72f06fdb509cd6156af9cd",
+      "pickup_observed": false,
+      "provider_receipt_sha256": "a05c4ec6a3f168379ee77df7b0fbe5ccc4119b819a0a28d6bbe590fd6978c777",
+      "response_sha256": "c1932b012ebcbd4d36b9e705ea1cc600b49863ec2c54732f48cd48402b6bef77",
       "source": "authorized_provider_probe",
       "privacy": {
         "full_provider_response_persisted": false,
