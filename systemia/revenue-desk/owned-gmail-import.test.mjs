@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {fetchOwnedGmailMetadata,savePrivateGmailSnapshot,parseGmailMetadata} from './owned-gmail-import.mjs';
+import {fetchOwnedGmailMetadata,savePrivateGmailSnapshot,parseGmailMetadata,collectOwnedGmailArchiveSlice} from './owned-gmail-import.mjs';
 const at='2026-11-19T21:12:00-08:00';
 const header=(name,value)=>({name,value});
 const sent=(id,to)=>({id,threadId:'thread-'+id,labelIds:['SENT'],
@@ -131,4 +131,59 @@ test('metadata identity mismatch or newly drafted message does not count as comp
  for(const msg of [inbound('different'),{...inbound('a'),labelIds:['DRAFT']}]){
   await assert.rejects(fetchOwnedGmailMetadata({accessToken:token,now:at,fetchImpl:async url=>new URL(url).pathname.endsWith('/messages')?{ok:true,json:async()=>({messages:[{id:'a'}]})}:{ok:true,json:async()=>msg}}),/gmail_metadata_identity_or_draft_hold/);
  }
+});
+
+test('archive slices resume saved listing and metadata without re-reading prior pages or IDs',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-gmail-archive-')),calls=[];
+ try{
+  const fetchImpl=async url=>{
+   const u=new URL(url);
+   if(u.pathname.endsWith('/messages')){
+    assert.equal(u.searchParams.get('q'),'in:anywhere -in:drafts in:sent');
+    const next=u.searchParams.get('pageToken');calls.push(next||'first');
+    return {ok:true,json:async()=>next?{messages:[{id:'b'}]}:{messages:[{id:'a'}],nextPageToken:'next'}};
+   }
+   const id=u.pathname.split('/').pop();calls.push(id);
+   return {ok:true,json:async()=>sent(id,'buyer@example.test')};
+  };
+  const args={accessToken:token,checkpointDir:root,mailboxBindingRef:'a'.repeat(64),fetchImpl,sleep:async()=>{},maxRequests:1};
+  for(let i=0;i<3;i++)assert.equal((await collectOwnedGmailArchiveSlice(args)).state,'checkpoint_saved');
+  const r=await collectOwnedGmailArchiveSlice(args);
+  assert.equal(r.state,'listed_archive_collected');assert.equal(r.metadata_saved,2);
+  assert.equal(r.full_history_confirmed,false);assert.equal(r.coverage_verified,false);assert.equal(r.send_authority,false);
+  assert.deepEqual(calls,['first','next','a','b']);
+  assert.equal((await collectOwnedGmailArchiveSlice(args)).requests_this_slice,0);
+  for(const f of ['listing.json','metadata.jsonl'])assert.equal(fs.statSync(path.join(root,f)).mode&0o077,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
+test('archive retains successful rows at provider hold and rejects mismatched mailbox or scope',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-gmail-archive-'));
+ try{
+  const args={accessToken:token,checkpointDir:root,mailboxBindingRef:'a'.repeat(64),sleep:async()=>{},maxRequests:10};
+  const fetchImpl=async url=>{
+   const u=new URL(url);
+   if(u.pathname.endsWith('/messages'))return {ok:true,json:async()=>({messages:[{id:'a'},{id:'b'}]})};
+   return u.pathname.endsWith('/a')?{ok:true,json:async()=>sent('a','buyer@example.test')}:failure(403,'userRateLimitExceeded');
+  };
+  const r=await collectOwnedGmailArchiveSlice({...args,fetchImpl});
+  assert.equal(r.state,'held');assert.equal(r.reason,'gmail_metadata_rate_limited_hold');assert.equal(r.metadata_saved,1);assert.equal(r.requests_this_slice,3);
+  await assert.rejects(collectOwnedGmailArchiveSlice({...args,mailboxBindingRef:'b'.repeat(64),fetchImpl}),/gmail_archive_manifest_hold/);
+  await assert.rejects(collectOwnedGmailArchiveSlice({...args,scope:'all',fetchImpl}),/gmail_archive_manifest_hold/);
+  const done=await collectOwnedGmailArchiveSlice({...args,fetchImpl:async url=>{
+   assert.ok(new URL(url).pathname.endsWith('/b'));return {ok:true,json:async()=>sent('b','buyer@example.test')};
+  }});
+  assert.equal(done.metadata_saved,2);assert.equal(done.requests_this_slice,1);assert.equal(done.coverage_verified,false);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
+test('archive refuses a busy lock, truncated journal, or changed sent label',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-gmail-archive-'));
+ try{
+  const args={accessToken:token,checkpointDir:root,mailboxBindingRef:'a'.repeat(64),sleep:async()=>{},fetchImpl:async url=>new URL(url).pathname.endsWith('/messages')?{ok:true,json:async()=>({messages:[{id:'a'}]})}:{ok:true,json:async()=>inbound('a')}};
+  fs.mkdirSync(path.join(root,'.archive-lock'),{mode:0o700});
+  await assert.rejects(collectOwnedGmailArchiveSlice(args),/gmail_archive_lock_hold/);
+  fs.rmdirSync(path.join(root,'.archive-lock'));
+  assert.equal((await collectOwnedGmailArchiveSlice(args)).reason,'gmail_archive_sent_label_changed_hold');
+  fs.writeFileSync(path.join(root,'metadata.jsonl'),'{',{mode:0o600});
+  await assert.rejects(collectOwnedGmailArchiveSlice(args),/gmail_archive_journal_truncated_hold/);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
