@@ -82,7 +82,8 @@ async function main(){
   delivery.close();
   if(server?.listening){server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
  }
- need(request(delivery,route(hashes[0])).status===503,'close_failed');
+ const closed=open({});need(closed.canDeliver&&request(closed,route(hashes[0])).status===200,'close_fixture_not_admitted');
+ closed.close();need(request(closed,route(hashes[0])).status===503,'close_failed');
  const rollback=open({});
  try{
   now=999;need(request(rollback,route(hashes[0])).status===503,'rollback_failed');
