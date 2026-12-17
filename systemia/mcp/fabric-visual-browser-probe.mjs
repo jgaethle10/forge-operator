@@ -80,6 +80,15 @@ export async function openVisualBrowser({binary,profile}){
    const result=await call('Page.navigate',{url});
    if(result.errorText)throw Error('browser_navigation_failed');
    await waitFor('location.href === '+JSON.stringify(url)+' && document.readyState === "complete"');
-  },evaluate,waitFor,close,clearNetworkObservations(){requests.clear();failures.length=0;},networkFailures(url){return failures.filter(f=>f.url===url).map(({blockedReason,errorText})=>({blockedReason,errorText}));}};
+  },evaluate,waitFor,close,
+  async configureMotionViewport(){await call('Emulation.setDeviceMetricsOverride',{width:1080,height:1920,deviceScaleFactor:1,mobile:false});},
+  async captureMotionFrame(){
+   const r=await call('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false,clip:{x:0,y:0,width:1080,height:1920,scale:0.5}});
+   if(typeof r.data!=='string'||r.data.length>3500000)throw Error('frame_capture_budget');
+   const b=Buffer.from(r.data,'base64');
+   if(b.toString('base64')!==r.data||b.length<33||!b.subarray(0,8).equals(Buffer.from('89504e470d0a1a0a','hex'))||b.toString('ascii',12,16)!=='IHDR'||b.readUInt32BE(16)!==540||b.readUInt32BE(20)!==960)throw Error('frame_capture_invalid');
+   return b;
+  },
+  clearNetworkObservations(){requests.clear();failures.length=0;},networkFailures(url){return failures.filter(f=>f.url===url).map(({blockedReason,errorText})=>({blockedReason,errorText}));}};
  }catch(e){await close();throw e;}
 }
