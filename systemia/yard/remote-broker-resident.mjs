@@ -128,6 +128,8 @@ export function approvedResidentOrigin(origin='',approvalRef=''){
 }
 export async function refreshResidentRoute({yard,record,origin,fetchHealth=getJson}){
   if(!origin)return {public_https_verified:false,public_route_state:'not_requested'};
+  if(typeof yard.withdrawBrokerPublicRoute!=='function')
+    throw Error('resident_route_hold_contract_required');
   try{
     verifyBrokerHealth(await fetchHealth(origin+'/v1/remote/health'),record);
     const receipt=await yard.verifyPublicRoute(DEPLOYMENT,{origin,allowLoopbackProof:false});
@@ -139,6 +141,7 @@ export async function refreshResidentRoute({yard,record,origin,fetchHealth=getJs
   }catch{
     // External ingress failure is not a reason to stop a healthy local broker.
     // A failed observation never constitutes remote admission.
+    await yard.withdrawBrokerPublicRoute(DEPLOYMENT);
     return {public_https_verified:false,public_route_state:'hold'};
   }
 }
