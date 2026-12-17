@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { runOfficialCollectors } from './collectors.mjs';
 import { collectEditorialLeads } from './editorial-discovery.mjs';
+import { deliverApprovedHarborPackage } from '../distribution/harbor/native-public-package-delivery.mjs';
 import {
   compileRadarEdition,
   emptyRadarState,
@@ -77,6 +78,8 @@ export function createRadarResident({
   journalUrl = '',
   autoReleaseOwned = false,
   editorialDiscoveryEnabled = false,
+  harborDelivery = null,
+  harborDeliveryFetch = globalThis.fetch,
   clock = () => new Date()
 } = {}) {
   const stateFile = path.join(stateDir, 'state.json');
@@ -148,6 +151,15 @@ export function createRadarResident({
         } catch { editorialSummary={status:'held',new_leads:null,publication_authority:false}; }
       }
 
+      // Use the already running cycle, only for an owner-approved immutable public package.
+      // Discovery leads cannot enter this adapter directly.
+      let harborDeliverySummary={state:'disabled',publication_authority:false};
+      if(harborDelivery?.enabled===true){
+        try {
+          const delivered=await deliverApprovedHarborPackage({approvalFile:harborDelivery.approvalFile,tokenFile:harborDelivery.tokenFile,stateDir:harborDelivery.stateDir,now:startedAt,fetchImpl:harborDeliveryFetch});
+          harborDeliverySummary={state:delivered.state,package_id:delivered.package_id,comment_id:delivered.comment_id??null,replayed:delivered.replayed===true,publication_authority:false};
+        } catch { harborDeliverySummary={state:'held_binding_or_preflight',publication_authority:false}; }
+      }
       const observations = [
         ...(collectorRun.observations || []),
         ...(Array.isArray(externalObservations) ? externalObservations : [])
@@ -304,6 +316,7 @@ export function createRadarResident({
         admitted_observations: ingestReceipts.length,
         collector_receipts: collectorRun.receipts,
         editorial_discovery: editorialSummary,
+        harbor_delivery: harborDeliverySummary,
         edition_id: edition.edition_id,
         edition_status: edition.status,
         signal_count: edition.signal_count,
