@@ -52,3 +52,28 @@ test('research nomination is revision stable, private and cannot authorize dispa
  const bad=structuredClone(research);bad.packets[0].verified_claims=['invented'];
  assert.throws(()=>nominateEditorialReview({research:bad,now}));
 });
+
+test('date-bearing article captions survive the paragraph cap without asserting an event date',async()=>{
+ const leads=parseEditorialRss(rss(item()),f,now).map(x=>({...x,current_cycle:true}));
+ const body=Array.from({length:8},(_,i)=>'<p>Fixture paragraph '+i+' about the reported scientific engineering project.</p>').join('');
+ const caption='Participants pictured with their awards on Nov. 30, 2026.';
+ const html='<article>'+body+'<figure><figcaption>'+caption+'</figcaption></figure></article>';
+ const capture=await captureEditorialSources({leads,now,fetchImpl:async()=>new Response(html,{headers:{'content-type':'text/html'}})});
+ const research=prepareEditorialResearch({capture,leads,now}),p=research.packets[0];
+ assert.equal(p.excerpts.length,9);assert.equal(p.event_at,null);assert.deepEqual(p.verified_claims,[]);
+ const e=p.excerpts[8];assert.equal(e.excerpt_id,'excerpt-8');assert.equal(e.evidence_kind,'article_caption_date_candidate');
+ assert.equal(html.slice(e.raw_utf16_start,e.raw_utf16_start+e.raw_utf16_length),caption);
+ assert.equal(e.untrusted_text,caption);
+ assert.equal(nominateEditorialReview({research,now}).nominated,1);
+ const oldId='research-'+(await import('node:crypto')).createHash('sha256').update(JSON.stringify([capture.records[0].source_url,capture.records[0].source_published_at,capture.records[0].headline,capture.records[0].decoded_utf8_sha256])).digest('hex');
+ assert.notEqual(p.packet_id,oldId);
+ assert.equal(prepareEditorialResearch({capture,leads,now}).packets[0].packet_id,p.packet_id);
+ assert.equal(p.publication_authority,false);
+});
+test('unsupported caption markup and dates outside the article do not become event evidence',async()=>{
+ const leads=parseEditorialRss(rss(item()),f,now).map(x=>({...x,current_cycle:true}));
+ const html='<figcaption>Unrelated event Dec. 10, 2026.</figcaption><article><p>Fixture paragraph about a research concept with no event date.</p><figcaption><span>Reported event Dec. 12, 2026.</span></figcaption></article>';
+ const capture=await captureEditorialSources({leads,now,fetchImpl:async()=>new Response(html,{headers:{'content-type':'text/html'}})});
+ const p=prepareEditorialResearch({capture,leads,now}).packets[0];
+ assert.equal(p.excerpts.length,1);assert.equal(p.event_at,null);
+});
