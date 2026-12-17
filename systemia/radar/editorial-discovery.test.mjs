@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {EDITORIAL_FEEDS,parseEditorialRss,collectEditorialLeads,captureEditorialSources,prepareEditorialResearch} from './editorial-discovery.mjs';
+import {EDITORIAL_FEEDS,parseEditorialRss,collectEditorialLeads,captureEditorialSources,prepareEditorialResearch,nominateEditorialReview} from './editorial-discovery.mjs';
 const now='2026-12-15T19:00:00Z',f=EDITORIAL_FEEDS[0];
 const item=(title='NASA &amp; science',url='https://www.nasa.gov/news-release/example/',date='Tue, 15 Dec 2026 12:00:00 GMT')=>'<item><title>'+title+'</title><link>'+url+'</link><pubDate>'+date+'</pubDate></item>';
 const rss=(...items)=>'<rss version="2.0"><channel>'+items.join('')+'</channel></rss>';
@@ -33,4 +33,22 @@ test('ambiguous or scripted article containers hold instead of making evidence',
   const p=prepareEditorialResearch({capture,leads,now});
   assert.equal(p.packets.length,0);assert.equal(p.holds[0].reason,'article_extraction_requires_review');
  }
+});
+
+test('research nomination is revision stable, private and cannot authorize dispatch',async()=>{
+ const leads=parseEditorialRss(rss(item()),f,now).map(x=>({...x,current_cycle:true}));
+ const capture=await captureEditorialSources({leads,now,fetchImpl:async()=>new Response('<article><p>'+ 'A'.repeat(80)+'</p></article>',{headers:{'content-type':'text/html'}})});
+ const research=prepareEditorialResearch({capture,leads,now});
+ const n=nominateEditorialReview({research,now});
+ assert.equal(n.nominated,1);assert.equal(n.admitted,0);assert.equal(n.dispatched,0);
+ assert.equal(n.nominations[0].dispatch_authorized,false);
+ assert.equal(n.nominations[0].publication_authority,false);
+ assert.ok(!JSON.stringify(n).includes('A'.repeat(80)));
+ const next='2026-12-15T19:05:00Z';
+ const again=nominateEditorialReview({research:prepareEditorialResearch({capture,leads,now:next}),now:next});
+ assert.equal(again.nominations[0].dedupe_key,n.nominations[0].dedupe_key);
+ assert.equal(again.nominations[0].packet_sha256,n.nominations[0].packet_sha256);
+ assert.throws(()=>nominateEditorialReview({research,now:next}));
+ const bad=structuredClone(research);bad.packets[0].verified_claims=['invented'];
+ assert.throws(()=>nominateEditorialReview({research:bad,now}));
 });
