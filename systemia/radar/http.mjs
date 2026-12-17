@@ -33,6 +33,10 @@ export function registerRadarRoutes(app, {
 
   const resident = createRadarResident({
     editorialDiscoveryEnabled: process.env.RADAR_EDITORIAL_DISCOVERY_ENABLED === 'true',
+    harborDelivery: process.env.RADAR_HARBOR_DELIVERY_ENABLED === 'true' ? {
+      enabled:true, approvalFile:process.env.RADAR_HARBOR_APPROVAL_FILE || '',
+      tokenFile:process.env.RADAR_HARBOR_TOKEN_FILE || '', stateDir:process.env.RADAR_HARBOR_STATE_DIR || ''
+    } : null,
     stateDir,
     intervalMs,
     materialityThreshold,
