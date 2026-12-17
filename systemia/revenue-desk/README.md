@@ -293,3 +293,11 @@ mapping through Passport and Interaction Ledger. No public data publication,
 new scheduler, payment, outreach, or new CRM is implied. Inbound buyer,
 accepted-work, payment/refund and fulfillment receipts remain separate
 authoritative inputs. Missing payment evidence is unknown, never zero.
+
+### Resumable owned Gmail historical archive (Dec 16)
+
+NextGen enumerated 55,481 distinct message IDs across 111 pages; a later metadata 403 rate-limit hold occurred after 500 completed metadata reads were reported. The earlier all-or-nothing importer did not save a completed snapshot. Do not repeat that full scan as a blocking commercial preflight.
+
+The existing importer now exports `collectOwnedGmailArchiveSlice`. The owned caller must first authenticate the existing read-only binding and independently verify the provider mailbox, then supply an owner-private pre-existing checkpoint directory, a SHA-256 binding reference for the verified client/mailbox pair, and scope `sent` (default) or `all`. Use distinct checkpoint directories for different scopes. The collector writes the private listing checkpoint after each page and durably appends each validated metadata row. It resumes only the next unsaved page/row; a concurrent or stale lock, malformed journal, binding mismatch or changed message identity/label holds. No automatic retry on provider failure, 150 requests by default (max 500), sequential pacing with minimum 1 second between starts. A rate-limit hold is a stop signal; do not loop on it, switch credentials, or restart until the provider restriction has cleared.
+
+This is an archive/recovery lane, not the fresh signed coverage report. Even if all initially listed IDs have been collected, `full_history_confirmed`, `coverage_verified`, `provider_quota_verified` and `send_authority` remain false. Sent-only scope is not inbox/bounce/suppression coverage. Fresh deltas, changes during collection, other senders, aliases, provider limits and verified native authority remain separate gates. The archive does not initiate a new scheduler or send action and does not make any registry changes. Never commit checkpoint contents or OAuth credentials. Prefer scoped commercial evidence and current buyer replies over collecting unrelated mail. Existing read-only credential and source verification remain in effect.
