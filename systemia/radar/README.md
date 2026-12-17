@@ -296,3 +296,10 @@ Commissioning checklist (not completed by source changes):
 6. Reconcile the seven previously assigned Gravity stories and Harbor redundant radar/intake state from actual receipts; no duplicate assignments or stale reposts.
 
 The new source reader is an explicit owner-side operation, not a scheduled consumer. Test fixtures are synthetic; no live deployment, TOWI execution, Saban capacity lease, Harbor pickup or publication is established here.
+
+
+### Gravity editorial production bridge
+
+The explicit owner-side `systemia/organism/gravity-editorial-production.mjs` operation runs fresh source readback from a signed independent review and invokes the existing Journal `runEditorialClaimPreflight` / Claim Reactor. Missing event dates, insufficient declared source families, contested/unsupported claims, stale source readback and canonical preflight blockers hold. All reviewer text remains reported evidence; no synthetic observational, statistical or causal evidence is invented.
+
+A passing candidate contains a private claim-bound original-writing brief and a Fallen production seed. It preserves exact reviewed claims, source identifiers, uncertainty, required story sections and meaningful original/rights-cleared visual requirements. No geographic coordinates, charts, footage, copy approval or media rights are fabricated. Actual editorial writing, independent 10/10 review, semantic source independence, production, destination authorization, Systemia release and provider verification remain separate gates. This adapter does not render or publish, enroll a reviewer, or run on a new clock. The integrated fixture is synthetic and no resident activation is implied.
