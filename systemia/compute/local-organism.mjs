@@ -113,7 +113,7 @@ export function checkTrustedVisualWriteAdmission({route,record,capability,port}=
 }
 
 // Startup evidence only: ordinary health is not a current grant attestation.
-export function checkTrustedVisualPresentationAdmission({route,record,port}={}){
+export function checkTrustedVisualPresentationAdmission({route,record,port,galleryRequired=false}={}){
  const h=route?.health;
  return Number.isInteger(port)&&port>=1024&&port<=65535&&port!==8787&&
   record?.result?.local_url==='http://127.0.0.1:'+port&&route?.state==='public_route_unbound'&&
@@ -123,7 +123,8 @@ export function checkTrustedVisualPresentationAdmission({route,record,port}={}){
   h?.visual_writer_authority==='held'&&h?.visual_signed_delivery_admission==='presented_delivery_admitted'&&
   h?.visual_signed_delivery_session_admitted===true&&h?.visual_signed_presentation_session_admitted===true&&
   h?.visual_signed_delivery_scope==='loopback_only_no_publication'&&h?.visual_desk_ingest_ready===false&&
-  h?.visual_desk_ready===false&&h?.visual_write_in_process_only===false;
+  h?.visual_desk_ready===false&&h?.visual_write_in_process_only===false&&
+  (!galleryRequired||h?.visual_signed_derivative_gallery_session_admitted===true);
 }
 async function verifyPresentedCatalog(port,trust){
  try{
@@ -137,6 +138,30 @@ async function verifyPresentedCatalog(port,trust){
    while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>length)return false;digest.update(value);}
    return total===length&&digest.digest('hex')===expected;
   }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+ }catch{return false;}
+}
+
+// Read back the fixed generated gallery routes, without relying on health alone.
+async function verifyPresentedGallery(port,trust){
+ try{
+  const expected=trust?.derivativeGalleryTrust?.galleryGrant?.body?.gallerySha256;
+  if(typeof expected!=='string'||!/^[a-f0-9]{64}$/.test(expected))return false;
+  const routes=['/visuals/derivatives/gallery/','/visuals/derivatives/gallery/managed/','/visuals/derivatives/gallery/standalone/'];
+  const entries=[];
+  for(const route of routes){
+   const res=await fetch('http://127.0.0.1:'+port+route,{redirect:'error',signal:AbortSignal.timeout(5000)});
+   const length=Number(res.headers.get('content-length'));
+   if(res.status!==200||res.headers.get('content-type')!=='text/html; charset=utf-8'||res.headers.get('cross-origin-resource-policy')!=='same-origin'||
+    res.headers.get('content-security-policy')!=="default-src 'none'; script-src 'none'; img-src 'self'; sandbox allow-same-origin; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"||
+    !Number.isSafeInteger(length)||length<1||length>1024*1024){await res.body?.cancel();return false;}
+   const reader=res.body.getReader(),digest=createHash('sha256');let total=0;
+   try{
+    while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>length)return false;digest.update(value);}
+    if(total!==length)return false;
+    entries.push({route,bytes:total,sha256:digest.digest('hex')});
+   }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  }
+  return createHash('sha256').update(JSON.stringify({schema:'evercraft.visual-derivative-gallery-manifest.v1',entries})).digest('hex')===expected;
  }catch{return false;}
 }
 
@@ -188,6 +213,8 @@ export async function startLocalOrganism({
   if(fabricVisualWriterMode==='signed_presented'&&fabricPort===0)throw Error('visual_presented_port_required');
   if(fabricVisualWriterMode==='signed_presented'&&!fabricVisualPresentedTrust)throw Error('visual_presented_trust_required');
   const presentedTrust=fabricVisualWriterMode==='signed_presented'?structuredClone(fabricVisualPresentedTrust):null;
+  const galleryRequired=Boolean(presentedTrust&&Object.hasOwn(presentedTrust,'derivativeGalleryTrust'));
+  if(galleryRequired&&!presentedTrust.derivativeGalleryTrust?.galleryGrant)throw Error('visual_gallery_trust_required');
   const organismRoot = path.resolve(root);
   const residentFabricCredentialProvider = createResidentFabricCredentialProvider({
     root: organismRoot, port: fabricPort, enabled: fabricEdgeCredentialsEnabled,
@@ -452,9 +479,11 @@ export async function startLocalOrganism({
     });
     if(fabricVisualWriterMode==='trusted_write'&&!visualWriteAdmitted)throw Error('local_organism_visual_write_admission_failed');
     const visualPresentationAdmitted=fabricVisualWriterMode==='signed_presented'&&checkTrustedVisualPresentationAdmission({
-      route:fabricRoute,record:fabric,port:fabricPort
+      route:fabricRoute,record:fabric,port:fabricPort,galleryRequired
     })&&!seed.compute.getVisualWriteCapability(fabric.result.service_id)&&await verifyPresentedCatalog(fabricPort,presentedTrust);
     if(fabricVisualWriterMode==='signed_presented'&&!visualPresentationAdmitted)throw Error('local_organism_visual_presentation_admission_failed');
+    const visualGalleryAdmitted=galleryRequired&&visualPresentationAdmitted&&await verifyPresentedGallery(fabricPort,presentedTrust);
+    if(galleryRequired&&!visualGalleryAdmitted)throw Error('local_organism_visual_gallery_admission_failed');
     const pulse = await yard.getKaidancePulse('kaidance-local-resident');
 
     const enrollmentRequest = {
@@ -526,6 +555,7 @@ export async function startLocalOrganism({
         state: fabricRoute.state,
         visual_write_startup_admitted:visualWriteAdmitted,
         visual_presentation_startup_admitted:visualPresentationAdmitted,
+        visual_derivative_gallery_startup_admitted:visualGalleryAdmitted,
         outbound_service_relay_supported:
           fabric.result.outbound_service_relay_supported === true,
         operator_edge_attestation_supported:
