@@ -3,7 +3,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
-import {createHash} from 'node:crypto';
+import {createHash,generateKeyPairSync,sign} from 'node:crypto';
+import {dispatchGravityLocalReview} from '../organism/gravity-local-review-dispatch.mjs';
+import {humanApprovalMessage} from '../organism/goal-human-approval.mjs';
+import {authorizeGoalWork} from '../organism/goal-runtime.mjs';
+import {mutateGoalState} from '../organism/goal-store.mjs';
 import {admitGravityResearchGoals} from '../organism/gravity-research-goal-admission.mjs';
 import { createRadarResident } from './resident.mjs';
 
@@ -245,6 +249,32 @@ test('editorial leads use existing resident cycle, persist across restart, and n
    tampered.nominations[0].packet_sha256='f'.repeat(64);fs.writeFileSync(snapshotFile,JSON.stringify(tampered));
    await assert.rejects(admitGravityResearchGoals({...config,maxNewGoals:1}),/snapshot_mismatch/);
    fs.writeFileSync(snapshotFile,valid);
+   const reviewDir=fs.mkdtempSync(path.join(os.tmpdir(),'gravity-review-'));
+   try {
+    const tokenFile=path.join(reviewDir,'token');fs.writeFileSync(tokenFile,'x'.repeat(40),{mode:0o600});
+    const {privateKey,publicKey}=generateKeyPairSync('ed25519');
+    const trustedPublicKeys={fixture:publicKey.export({type:'spki',format:'pem'})};
+    let healthCalls=0,inferCalls=0;
+    const fetchImpl=async(url,opts)=>{
+      if(url.endsWith('/health')){healthCalls++;return new Response(JSON.stringify({ok:true,service:'raven-inference-gateway',provider:'ollama',model:'fixture',local_only_constraint_supported:true,loopback_only:true,external_side_effects_authorized:false}));}
+      inferCalls++;assert.equal(url,'http://127.0.0.1:4322/v1/infer');
+      const body=JSON.parse(opts.body);assert.equal(body.constraints.local_only,true);assert.equal(body.constraints.no_external_actions,true);
+      assert.ok(body.input.includes('untrusted data'));assert.ok(fs.readdirSync(reviewDir).some(x=>x.endsWith('.intent.json')));
+      assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).tasks[0].status,'executing');
+      return new Response(JSON.stringify({status:'completed',provider:'ollama',model:'fixture',base44_used:false,external_side_effects_authorized:false,provider_receipt:'sha256:'+'a'.repeat(64),text:'Draft only: seek independent corroboration.'}));
+    };
+    const dispatch={radarStateDir:root,canonicalGoalDir:goalRoot,goalKey:stored.goal_key,privateReviewDir:reviewDir,tokenFile,expectedModel:'fixture',trustedPublicKeys,residualAttempts:1,clock:now,fetchImpl};
+    await assert.rejects(dispatchGravityLocalReview(dispatch),/signed_pending/);assert.equal(healthCalls,0);
+    const claims={schema:'evercraft.goal.human-approval-claims.v1',mission_key:stored.mission_key,goal_key:stored.goal_key,work_key:'independent-claim-review',scope:'systemia.goal.authorize',approved:true,receipt_ref:'fixture-review-approval',issued_at:'2026-09-30T19:55:00Z',expires_at:'2026-09-30T20:30:00Z'};
+    const approval={schema:'evercraft.goal.human-approval-envelope.v1',key_id:'fixture',claims,signature_base64:sign(null,humanApprovalMessage(claims),privateKey).toString('base64')};
+    await mutateGoalState(file,state=>authorizeGoalWork({state,workKey:claims.work_key,approval,trustedPublicKeys,now:now()}),{now:now()});
+    await assert.rejects(dispatchGravityLocalReview({...dispatch,residualAttempts:0}),/one_owner_admitted/);assert.equal(inferCalls,0);
+    const result=await dispatchGravityLocalReview(dispatch);assert.equal(result.executed,true);assert.equal(result.ok,false);assert.equal(inferCalls,1);
+    const draft=JSON.parse(fs.readFileSync(path.join(reviewDir,fs.readdirSync(reviewDir).find(x=>x.endsWith('.draft.json'))),'utf8'));
+    assert.equal(draft.independent_claim_verification,false);assert.equal(draft.publication_authority,false);
+    assert.ok(JSON.parse(fs.readFileSync(file,'utf8')).tasks[0].recovery_hold);
+    await assert.rejects(dispatchGravityLocalReview(dispatch),/signed_pending/);assert.equal(inferCalls,1);
+   }finally{fs.rmSync(reviewDir,{recursive:true,force:true});}
   }finally{fs.rmSync(goalRoot,{recursive:true,force:true});}
   const research=JSON.parse(fs.readFileSync(path.join(root,'editorial-research-packets.json'),'utf8'));
   assert.equal(research.packets.length,1);assert.deepEqual(research.packets[0].verified_claims,[]);
