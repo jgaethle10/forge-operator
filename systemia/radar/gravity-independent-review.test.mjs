@@ -8,6 +8,7 @@ import {captureEditorialSources,prepareEditorialResearch,nominateEditorialReview
 import {admitGravityResearchGoals} from '../organism/gravity-research-goal-admission.mjs';
 import {dispatchGravityLocalReview} from '../organism/gravity-local-review-dispatch.mjs';
 import {assessGravityIndependentReview} from '../organism/gravity-independent-review.mjs';
+import {readBackGravitySources} from '../organism/gravity-source-readback.mjs';
 import {authorizeGoalWork} from '../organism/goal-runtime.mjs';
 import {humanApprovalMessage} from '../organism/goal-human-approval.mjs';
 import {mutateGoalState} from '../organism/goal-store.mjs';
@@ -50,6 +51,28 @@ test('independent review binds exact held attempt, draft, sources and distinct r
   const accepted=assessGravityIndependentReview(input);
   assert.equal(accepted.reviewer_signature_verified,true);assert.equal(accepted.independent_source_refetch_performed,false);assert.equal(accepted.publication_authority,false);
   assert.equal(fs.readFileSync(file,'utf8'),JSON.stringify(state,null,2)+'\n');
+  const secondBody='<article><p>Independent fixture source, not factual corroboration of a real event.</p></article>';
+  const multi=structuredClone(review);
+  multi.claims[0].disposition='corroborated_by_reviewer';
+  multi.claims[0].sources.push({url:'https://www.esa.int/fixture/',independence_family:'esa',capture_sha256:sha(secondBody),checked_at:now});
+  const multiInput={...input,review:multi,attestation:signReview(multi)};
+  const scope=multi.claims[0].sources.map(({url,independence_family})=>({url,independence_family}));
+  let calls=0;
+  const fetchSources=async(url,opts)=>{
+   calls++;assert.equal(opts.redirect,'error');assert.equal(opts.headers.authorization,undefined);
+   return new Response(url===lead.source_url?capture.records[0].untrusted_html:secondBody,{headers:{'content-type':'text/html'}});
+  };
+  const readback={reviewInput:multiInput,approvedSources:scope,maxRequests:2,fetchImpl:fetchSources,clock:()=>new Date(now)};
+  const denied=await readBackGravitySources({...readback,approvedSources:scope.slice(0,1)});
+  assert.equal(denied.requests,0);assert.equal(calls,0);
+  assert.equal((await readBackGravitySources({...readback,maxRequests:0})).requests,0);
+  const matched=await readBackGravitySources(readback);
+  assert.equal(matched.source_bytes_match,true);assert.equal(matched.requests,2);
+  assert.equal(matched.claim_truth_verified,false);assert.equal(matched.independence_semantically_verified,false);assert.equal(matched.publication_authority,false);
+  const changedSource=await readBackGravitySources({...readback,fetchImpl:async()=>new Response('changed source',{headers:{'content-type':'text/plain'}})});
+  assert.equal(changedSource.source_bytes_match,false);assert.equal(changedSource.rows[0].status,'source_changed');
+  const oversized=await readBackGravitySources({...readback,fetchImpl:async()=>new Response('x'.repeat(1024*1024+1),{headers:{'content-type':'text/plain'}})});
+  assert.equal(oversized.source_bytes_match,false);assert.equal(oversized.rows[0].status,'fetch_failed');
   const inflated=structuredClone(review);inflated.claims[0].disposition='corroborated_by_reviewer';
   assert.throws(()=>assessGravityIndependentReview({...input,review:inflated,attestation:signReview(inflated)}),/independent_sources_required/);
   const changed=structuredClone(review);changed.claims[0].text='Changed copy';
