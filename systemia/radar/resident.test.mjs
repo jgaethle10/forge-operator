@@ -4,6 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import {createHash} from 'node:crypto';
+import {admitGravityResearchGoals} from '../organism/gravity-research-goal-admission.mjs';
 import { createRadarResident } from './resident.mjs';
 
 function jsonResponse(payload) {
@@ -225,6 +226,26 @@ test('editorial leads use existing resident cycle, persist across restart, and n
   assert.equal(first.editorial_review_nominations.nominated,1);
   const nominated=JSON.parse(fs.readFileSync(path.join(root,'editorial-review-nominations.json'),'utf8'));
   assert.equal(nominated.admitted,0);assert.equal(nominated.dispatched,0);
+  const goalRoot=fs.mkdtempSync(path.join(os.tmpdir(),'gravity-goals-'));
+  try{
+   const config={radarStateDir:root,canonicalGoalDir:goalRoot,now:now().toISOString()};
+   assert.equal((await admitGravityResearchGoals(config)).deferred,1);
+   const admission=await admitGravityResearchGoals({...config,maxNewGoals:1});
+   assert.equal(admission.created,1);assert.equal(admission.workers_dispatched,0);
+   const file=path.join(goalRoot,admission.rows[0].goal_key+'.goal.json');
+   const original=fs.readFileSync(file,'utf8');const stored=JSON.parse(original);
+   assert.equal(stored.status,'waiting');assert.equal(stored.tasks[0].human_gate_required,true);
+   assert.equal(stored.tasks[0].attempt,0);assert.equal(stored.next_work_keys.length,0);
+   const replay=await admitGravityResearchGoals({...config,maxNewGoals:1});
+   assert.equal(replay.existing,1);assert.equal(replay.created,0);
+   assert.equal(fs.readFileSync(file,'utf8'),original);
+   await assert.rejects(admitGravityResearchGoals({...config,maxNewGoals:1,now:'2026-09-30T20:16:00Z'}),/no_current_completed/);
+   const snapshotFile=path.join(root,'editorial-review-nominations.json');
+   const valid=fs.readFileSync(snapshotFile,'utf8');const tampered=JSON.parse(valid);
+   tampered.nominations[0].packet_sha256='f'.repeat(64);fs.writeFileSync(snapshotFile,JSON.stringify(tampered));
+   await assert.rejects(admitGravityResearchGoals({...config,maxNewGoals:1}),/snapshot_mismatch/);
+   fs.writeFileSync(snapshotFile,valid);
+  }finally{fs.rmSync(goalRoot,{recursive:true,force:true});}
   const research=JSON.parse(fs.readFileSync(path.join(root,'editorial-research-packets.json'),'utf8'));
   assert.equal(research.packets.length,1);assert.deepEqual(research.packets[0].verified_claims,[]);
   const capture=JSON.parse(fs.readFileSync(path.join(root,'editorial-source-capture.json'),'utf8'));
