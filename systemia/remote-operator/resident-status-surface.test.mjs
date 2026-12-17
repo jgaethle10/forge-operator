@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createResidentOperatorStatus} from './resident-status-surface.mjs';
+const origin='https://broker.example.invalid';
+const nodeId='test-owned-node';
+const instanceId='remote_broker_'+'a'.repeat(24);
+const receiptHash='sha256:'+'b'.repeat(64);
+const clientToken='c'.repeat(40),controlToken='d'.repeat(40);
+const call=(name,args={})=>({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:args}});
+const health={ok:true,service:'remote-capacity-broker',runtime:'Evercraft Compute',instance_id:instanceId,deployment_receipt_bound:true,deployment_receipt_ref:receiptHash,secure_envelope_schema:'evercraft.secure-envelope.v1'};
+test('disabled by default; invalid or shared credentials fail',()=>{
+  assert.equal(createResidentOperatorStatus(),null);
+  assert.throws(()=>createResidentOperatorStatus({enabled:true,origin,nodeId,instanceId,receiptHash,clientToken,controlToken:clientToken}));
+  assert.throws(()=>createResidentOperatorStatus({enabled:true,origin:'http://broker.example.invalid',nodeId,instanceId,receiptHash,clientToken,controlToken}));
+});
+test('authenticated status-only canary requires exact broker identity and uses distinct upstream credential',async()=>{
+  let calls=[],observed=health;
+  const surface=createResidentOperatorStatus({enabled:true,origin,nodeId,instanceId,receiptHash,clientToken,controlToken,fetchImpl:async(url,opts)=>{
+    calls.push({url,opts});
+    return {ok:true,json:async()=>url.endsWith('/health')?observed:{ok:true,schema:'evercraft.remote-operator.status.v1',roots:['private'],unexpected:'secret'}};
+  }});
+  assert.equal(surface.authenticate('Bearer wrong'),false);
+  assert.equal(surface.authenticate('Bearer '+controlToken),false);
+  assert.equal(surface.authenticate('Bearer '+clientToken),true);
+  assert.deepEqual((await surface.rpc({method:'tools/list',id:2})).result.tools.map(x=>x.name),['remote_operator_status']);
+  assert.ok((await surface.rpc(call('remote_exec'))).error);
+  assert.ok((await surface.rpc(call('remote_write_file'))).error);
+  assert.ok((await surface.rpc(call('remote_operator_status',{node_id:'other'}))).error);
+  assert.equal(calls.length,0);
+  const result=await surface.rpc(call('remote_operator_status'));
+  assert.equal(result.result.structuredContent.operator_status_observed,true);
+  assert.equal(result.result.structuredContent.execution_authorized,false);
+  assert.equal(JSON.stringify(result).includes('secret'),false);
+  assert.equal(calls.length,2);
+  assert.equal(calls[0].opts.headers,undefined);
+  assert.equal(calls[1].opts.redirect,'error');
+  assert.equal(calls[1].opts.headers.authorization,'Bearer '+controlToken);
+  assert.equal(calls[1].url,origin+'/nodes/'+nodeId+'/v1/operator/status');
+  observed={...health,instance_id:'wrong'};
+  assert.ok((await surface.rpc(call('remote_operator_status'))).error);
+  assert.equal(calls.length,3,'mismatched broker must not receive control credential');
+});
