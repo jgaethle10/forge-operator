@@ -3118,6 +3118,10 @@ export async function startEvercraftComputeNode({
             configPath: path.join(CODE_ROOT, 'systemia', 'core', 'resident-services.json'),
             stateDir: path.join(stateRoot, 'supervisor'),
             env: serviceEnv,
+            // Archive admission is owner-local only, not a remote input or a new service.
+            privateRevenueArchive: companyHeartbeat.enabled && kaidanceDeploymentId === 'kaidance-local-resident' ? {
+              enabled: process.env.SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED === 'true',
+            } : null,
             // Only local owner configuration, never remote request input.
             privateResearch: companyHeartbeat.enabled ? {
               enabled: process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED === 'true',

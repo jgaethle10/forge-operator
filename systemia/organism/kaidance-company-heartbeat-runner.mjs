@@ -683,7 +683,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     enabled:process.env.SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED==='true',
     githubActions:process.env.GITHUB_ACTIONS==='true',
     companyDuplicate:result.duplicate,tick:result.tick,now:new Date(),
-    root:process.env.SYSTEMIA_COMMERCIAL_CONTINUITY_ROOT||''
+    root:process.env.SYSTEMIA_GMAIL_ARCHIVE_ROOT||''
    });
   }catch{gmailArchive={status:'archive_sub_lane_hold',send_authority:false}}
   // Private estate observation on the existing committed tick, after the
