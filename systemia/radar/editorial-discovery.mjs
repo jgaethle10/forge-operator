@@ -135,7 +135,27 @@ export function prepareEditorialResearch({capture,leads=[],now}={}){
    if(excerpts.length>=8)break;
   }
   if(!excerpts.length){holds.push({source_url:row.source_url,reason:'no_plain_article_paragraphs'});continue;}
-  const packet_id='research-'+createHash('sha256').update(JSON.stringify([row.source_url,row.source_published_at,row.headline,row.decoded_utf8_sha256])).digest('hex');
+  // Preserve the original paragraph IDs. Admit at most two additional
+  // article-local figcaptions with date-like text; do not infer event dates.
+  // This narrow subset deliberately holds unsupported markup for manual review.
+  const captions=[];
+  for(const m of articles[0][1].matchAll(/<figcaption(?:\s[^>]*)?>([\s\S]{1,4000}?)<\/figcaption\s*>/gi)){
+   const raw=m[1];
+   if(/<[^>]*>/.test(raw))continue;
+   const text=decode(raw);
+   if(text.length<20||text.length>2000||/[<>]/.test(text)||
+      !/\b(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)\.?\s+\d{1,2},?\s+\d{4}\b|\b\d{4}-\d{2}-\d{2}\b/i.test(text))continue;
+   const start=articles[0].index+articles[0][0].indexOf('>')+1+m.index+m[0].indexOf('>')+1;
+   if(excerpts.some(e=>e.raw_utf16_start>=start&&e.raw_utf16_start<start+raw.length))continue;
+   captions.push({excerpt_id:'excerpt-'+(excerpts.length+captions.length),untrusted_text:text,raw_utf16_start:start,raw_utf16_length:raw.length,evidence_kind:'article_caption_date_candidate'});
+   if(captions.length>=2)break;
+  }
+  excerpts.push(...captions);
+  // An extraction revision must not alias an earlier signed goal. No change
+  // to identities for captures without newly admitted caption evidence.
+  const identity=[row.source_url,row.source_published_at,row.headline,row.decoded_utf8_sha256];
+  if(captions.length)identity.push('caption-evidence-v1',captions);
+  const packet_id='research-'+createHash('sha256').update(JSON.stringify(identity)).digest('hex');
   packets.push({packet_id,source_url:row.source_url,source_published_at:row.source_published_at,source_capture_sha256:row.decoded_utf8_sha256,source_capture_at:row.attempted_at,
    stage:'AWAITING_INDEPENDENT_CLAIM_REVIEW',truth_state:'REPORTED',event_at:null,excerpts,verified_claims:[],rights_state:'UNKNOWN',
    required_review:['confirm_article_identity_and_event_date','check_exact_claims_against_source_and_independent_evidence','record_uncertainty','confirm_media_rights','select_current_approved_destination'],
@@ -160,7 +180,7 @@ export function nominateEditorialReview({research,now}={}){
      p.stage!=='AWAITING_INDEPENDENT_CLAIM_REVIEW'||p.truth_state!=='REPORTED'||
      p.publication_authority!==false||p.rights_state!=='UNKNOWN'||p.event_at!==null||
      !Array.isArray(p.verified_claims)||p.verified_claims.length!==0||
-     !Array.isArray(p.excerpts)||p.excerpts.length<1||p.excerpts.length>8)throw Error('research_packet_not_admitted');
+     !Array.isArray(p.excerpts)||p.excerpts.length<1||p.excerpts.length>10)throw Error('research_packet_not_admitted');
   seen.add(p.packet_id);
   const published=Date.parse(p.source_published_at),captured=Date.parse(p.source_capture_at);
   if(!Number.isFinite(published)||!Number.isFinite(captured)||published>at||captured>at||
