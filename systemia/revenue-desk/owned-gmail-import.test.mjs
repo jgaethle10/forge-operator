@@ -58,7 +58,7 @@ test('pagination cap, failed Gmail auth and rate limit stop without partial proo
  const page=async()=>({ok:true,json:async()=>({messages:[{id:'a'}],nextPageToken:'another'})});
  await assert.rejects(fetchOwnedGmailMetadata({accessToken:token,now:at,maxPages:1,fetchImpl:page}),/page_limit_incomplete/);
  for(const [status,pattern] of [[401,/authorization_or_scope/],[429,/rate_limited/]]){
-  await assert.rejects(fetchOwnedGmailMetadata({accessToken:token,now:at,fetchImpl:async()=>({ok:false,status})}),pattern);
+  await assert.rejects(fetchOwnedGmailMetadata({accessToken:token,now:at,maxRetries:0,fetchImpl:async()=>({ok:false,status})}),pattern);
  }
 });
 test('mode-0600 private snapshots persist without overwriting',()=>{
@@ -80,4 +80,55 @@ test('detached failure notice preserves explicit failed recipient separately fro
  assert.equal(r.is_bounce,true);
  assert.deepEqual(r.failed_recipient_addresses,['orders@buyer.example']);
  assert.deepEqual(r.to_addresses,['outreach@evercraft.example']);
+});
+
+const failure=(status,reason,retryAfter)=>({ok:false,status,headers:{get:()=>retryAfter??null},json:async()=>({error:{errors:[{reason}]}})});
+test('full history explicitly includes spam/trash and reports bounded aggregate progress',async()=>{
+ const progress=[],waits=[];
+ const fetchImpl=async url=>{
+  const u=new URL(url);
+  if(u.pathname.endsWith('/messages')){
+   assert.equal(u.searchParams.get('includeSpamTrash'),'true');
+   assert.equal(u.searchParams.get('q'),'in:anywhere -in:drafts');
+   return {ok:true,json:async()=>({messages:[{id:'a'}]})};
+  }
+  return {ok:true,json:async()=>inbound('a')};
+ };
+ const r=await fetchOwnedGmailMetadata({accessToken:token,now:at,lookbackHours:null,fetchImpl,sleep:async ms=>waits.push(ms),onProgress:p=>progress.push(p)});
+ assert.equal(r.full_history_confirmed,true);
+ assert.deepEqual(progress,[{stage:'listing',pages:1,distinct_ids:1,listing_exhausted:true},{stage:'metadata',completed:1,total:1}]);
+ assert.ok(waits.length>0);assert.ok(!JSON.stringify(progress).includes('buyer@'));
+});
+test('explicit rate-limited 403 recovers with bounded backoff and stage-only progress',async()=>{
+ const progress=[],waits=[];let calls=0;
+ const fetchImpl=async url=>{
+  if(new URL(url).pathname.endsWith('/messages')){
+   if(++calls===1)return failure(403,'userRateLimitExceeded','2');
+   return {ok:true,json:async()=>({messages:[{id:'a'}]})};
+  }
+  return {ok:true,json:async()=>inbound('a')};
+ };
+ const r=await fetchOwnedGmailMetadata({accessToken:token,now:at,fetchImpl,sleep:async ms=>waits.push(ms),onProgress:p=>progress.push(p)});
+ assert.equal(r.messages.length,1);assert.equal(calls,2);assert.deepEqual(waits,[2000]);
+ assert.deepEqual(progress[0],{stage:'retry',request_stage:'list',http_status:403,attempt:1,wait_ms:2000});
+});
+test('auth and daily quota failures do not retry; metadata failure is distinct from list failure',async()=>{
+ for(const [status,reason] of [[401,'authError'],[403,'insufficientPermissions'],[403,'dailyLimitExceeded'],[403,'domainPolicy']]){
+  let calls=0;
+  await assert.rejects(fetchOwnedGmailMetadata({accessToken:token,now:at,fetchImpl:async()=>{calls++;return failure(status,reason)},sleep:async()=>assert.fail('must not retry')}),/gmail_list_authorization_or_scope_hold/);
+  assert.equal(calls,1);
+ }
+ await assert.rejects(fetchOwnedGmailMetadata({accessToken:token,now:at,fetchImpl:async url=>new URL(url).pathname.endsWith('/messages')?{ok:true,json:async()=>({messages:[{id:'a'}]})}:failure(403,'insufficientPermissions')}),/gmail_metadata_authorization_or_scope_hold/);
+});
+test('long retry-after and exhausted retries hold instead of claiming partial history',async()=>{
+ let calls=0;
+ await assert.rejects(fetchOwnedGmailMetadata({accessToken:token,now:at,fetchImpl:async()=>{calls++;return failure(429,'userRateLimitExceeded','120')},sleep:async()=>assert.fail('long provider delay must hold')}),/gmail_list_rate_limited_hold/);
+ assert.equal(calls,1);calls=0;const waits=[];
+ await assert.rejects(fetchOwnedGmailMetadata({accessToken:token,now:at,fetchImpl:async()=>{calls++;return failure(403,'rateLimitExceeded')},sleep:async ms=>waits.push(ms)}),/gmail_list_rate_limited_hold/);
+ assert.equal(calls,3);assert.deepEqual(waits,[1000,2000]);
+});
+test('metadata identity mismatch or newly drafted message does not count as complete',async()=>{
+ for(const msg of [inbound('different'),{...inbound('a'),labelIds:['DRAFT']}]){
+  await assert.rejects(fetchOwnedGmailMetadata({accessToken:token,now:at,fetchImpl:async url=>new URL(url).pathname.endsWith('/messages')?{ok:true,json:async()=>({messages:[{id:'a'}]})}:{ok:true,json:async()=>msg}}),/gmail_metadata_identity_or_draft_hold/);
+ }
 });
