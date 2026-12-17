@@ -44,22 +44,58 @@ export function parseGmailMetadata(m){
   from_address:from,to_addresses:to,is_auto_reply:auto,is_bounce:bounced,
   failed_recipient_addresses:!outbound&&bounced?addresses(h['x-failed-recipients']):[]};
 }
-async function getJson(url,token,fetchImpl){
- const response=await fetchImpl(url,{
-  method:'GET',headers:{Authorization:'Bearer '+token,Accept:'application/json'}
- });
- if(!response?.ok){
-  if(response?.status===429)throw Error('gmail_rate_limited_hold');
-  if(response?.status===401||response?.status===403)throw Error('gmail_authorization_or_scope_hold');
-  throw Error('gmail_api_fetch_failed');
+const sleepDefault=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+const transientReasons=new Set(['rateLimitExceeded','userRateLimitExceeded','RATE_LIMIT_EXCEEDED','USER_RATE_LIMIT_EXCEEDED','backendError']);
+async function classifyFailure(response){
+ let data;try{data=await response.json()}catch{}
+ const reasons=[...(Array.isArray(data?.error?.errors)?data.error.errors:[]),...(Array.isArray(data?.error?.details)?data.error.details:[])].map(x=>x?.reason).filter(x=>typeof x==='string');
+ const status=response?.status;
+ const retryable=status===429||[500,502,503,504].includes(status)||(status===403&&reasons.length>0&&reasons.every(x=>transientReasons.has(x)));
+ const code=retryable?(status===403||status===429?'rate_limited_hold':'transient_provider_hold'):
+  status===401||status===403?'authorization_or_scope_hold':status===404?'message_missing_hold':'api_fetch_failed';
+ return {retryable,code};
+}
+function retryAfterMs(response){
+ const raw=response?.headers?.get?.('retry-after');
+ if(!raw)return 0;
+ const seconds=Number(raw);
+ if(Number.isFinite(seconds)&&seconds>=0)return seconds*1000;
+ const date=Date.parse(raw);
+ return Number.isFinite(date)?Math.max(0,date-Date.now()):0;
+}
+// Request starts share one pacing queue, including retries. Do not retry
+// permission errors or explicit long provider delays, or print provider text.
+function reader({accessToken,fetchImpl,requestIntervalMs,maxRetries,sleep,onProgress}){
+ let queue=Promise.resolve(),lastStart=0;
+ async function pace(){
+  const turn=queue.then(async()=>{
+   const wait=Math.max(0,lastStart+requestIntervalMs-Date.now());
+   if(wait)await sleep(wait);
+   lastStart=Date.now();
+  });
+  queue=turn.catch(()=>{});await turn;
  }
- return response.json();
+ return async function getJson(url,stage){
+  for(let attempt=0;;attempt++){
+   await pace();
+   let response;
+   try{response=await fetchImpl(url,{method:'GET',headers:{Authorization:'Bearer '+accessToken,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(30000)});}
+   catch{throw Error('gmail_'+stage+'_transport_hold')}
+   if(response?.ok)return response.json();
+   const failure=await classifyFailure(response);
+   const delay=Math.max(1000*2**attempt,retryAfterMs(response));
+   if(!failure.retryable||attempt>=maxRetries||delay>30000)throw Error('gmail_'+stage+'_'+failure.code);
+   onProgress?.({stage:'retry',request_stage:stage,http_status:response.status,attempt:attempt+1,wait_ms:delay});
+   await sleep(delay);
+  }
+ };
 }
 // Full pagination for this query, not necessarily complete historical coverage.
 // A short rolling query cannot establish historical contact freshness.
 export async function fetchOwnedGmailMetadata({
  accessToken,now=new Date().toISOString(),lookbackHours=30,
- maxPages=200,fetchImpl=globalThis.fetch,concurrency=6
+ maxPages=200,fetchImpl=globalThis.fetch,concurrency=lookbackHours===null?1:6,
+ requestIntervalMs=lookbackHours===null?150:0,maxRetries=2,sleep=sleepDefault,onProgress
 }={}){
  if(typeof accessToken!=='string'||accessToken.length<16)throw Error('gmail_owned_access_token_required');
  const at=Date.parse(now);
@@ -67,6 +103,10 @@ export async function fetchOwnedGmailMetadata({
  if(!Number.isInteger(maxPages)||maxPages<1||maxPages>500||
     !Number.isInteger(concurrency)||concurrency<1||concurrency>12)
    throw Error('gmail_pagination_limits_invalid');
+ if(!Number.isInteger(requestIntervalMs)||requestIntervalMs<0||requestIntervalMs>10000||
+    !Number.isInteger(maxRetries)||maxRetries<0||maxRetries>3||typeof sleep!=='function'||
+    (onProgress!==undefined&&typeof onProgress!=='function'))throw Error('gmail_request_policy_invalid');
+ const getJson=reader({accessToken,fetchImpl,requestIntervalMs,maxRetries,sleep,onProgress});
  if(lookbackHours!==null&&(!Number.isInteger(lookbackHours)||lookbackHours<25||lookbackHours>24*365))
    throw Error('gmail_lookback_window_invalid');
  let q='in:anywhere -in:drafts';
@@ -75,9 +115,9 @@ export async function fetchOwnedGmailMetadata({
  const ids=new Set();
  do{
   if(page>=maxPages)throw Error('gmail_history_page_limit_incomplete');
-  const params=new URLSearchParams({q,maxResults:'500'});
+  const params=new URLSearchParams({q,maxResults:'500',includeSpamTrash:'true'});
   if(nextPage)params.set('pageToken',nextPage);
-  const result=await getJson(BASE+'?'+params.toString(),accessToken,fetchImpl);
+  const result=await getJson(BASE+'?'+params.toString(),'list');
   if(!Array.isArray(result.messages)&&result.messages!==undefined)
     throw Error('gmail_message_list_invalid');
   for(const x of result.messages||[]){
@@ -86,6 +126,7 @@ export async function fetchOwnedGmailMetadata({
   }
   nextPage=result.nextPageToken||null;
   page++;
+  onProgress?.({stage:'listing',pages:page,distinct_ids:ids.size,listing_exhausted:!nextPage});
  }while(nextPage);
  const uniqueIds=[...ids];
  const rows=[];
@@ -94,10 +135,12 @@ export async function fetchOwnedGmailMetadata({
   const found=await Promise.all(batch.map(async id=>{
    const qs=new URLSearchParams({format:'metadata'});
    for(const h of HEADERS)qs.append('metadataHeaders',h);
-   const data=await getJson(BASE+'/'+encodeURIComponent(id)+'?'+qs.toString(),accessToken,fetchImpl);
+   const data=await getJson(BASE+'/'+encodeURIComponent(id)+'?'+qs.toString(),'metadata');
+   if(data?.id!==id||data.labelIds?.includes('DRAFT'))throw Error('gmail_metadata_identity_or_draft_hold');
    return parseGmailMetadata(data);
   }));
   rows.push(...found);
+  if(rows.length===uniqueIds.length||Math.floor(rows.length/100)>Math.floor(i/100))onProgress?.({stage:'metadata',completed:rows.length,total:uniqueIds.length});
  }
  if(rows.length!==uniqueIds.length)throw Error('gmail_history_metadata_incomplete');
  return {schema:'evercraft.systemia.gmail-owned-metadata-snapshot.v1',
