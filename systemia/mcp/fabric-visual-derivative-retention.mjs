@@ -81,3 +81,20 @@ export function retainDerivatives({source,parent,archiveDigest,manifestDigest}){
   return {...final,archive_id:path.basename(root)};
  }finally{if(!complete){fs.rmSync(root,{recursive:true,force:true});syncDir(parent);}}
 }
+
+// Snapshot only explicitly selected objects from a completed private archive.
+// Manifest and object digests are independently checked before copying bytes.
+export function snapshotDerivativeObjects({root,archiveDigest,manifestDigest,hashes}){
+ const receipt=verifyDerivativeRetention(root,archiveDigest,manifestDigest);
+ need(Array.isArray(hashes)&&hashes.length>0&&hashes.length<=36&&new Set(hashes).size===hashes.length&&hashes.every(hex),'object_selection_invalid');
+ const {objects}=parse(read(path.join(root,'manifest.json'),1024*1024),archiveDigest,manifestDigest);
+ const snapshots=new Map();let bytes=0;
+ for(const hash of hashes){
+  const e=objects.get(hash);need(e,'object_not_in_manifest');
+  const b=read(path.join(root,'objects',hash+'.png'),16*1024*1024);checkPng(b,e);
+  bytes+=b.length;need(bytes<=32*1024*1024,'snapshot_budget');
+  snapshots.set(hash,{data:b,width:e.width,height:e.height});
+ }
+ need(JSON.stringify(verifyDerivativeRetention(root,archiveDigest,manifestDigest))===JSON.stringify(receipt),'retention_changed');
+ return snapshots;
+}
