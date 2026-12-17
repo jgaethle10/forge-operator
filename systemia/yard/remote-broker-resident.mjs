@@ -77,7 +77,7 @@ function sourceDigest(){
 }
 async function getJson(url){
   const response=await fetch(url,{
-    headers:{accept:'application/json'},signal:AbortSignal.timeout(4000),
+    headers:{accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(4000),
   });
   if(!response.ok)throw Error('local_http_'+response.status);
   return response.json();
@@ -117,13 +117,42 @@ export function assertFreshBrokerTrustState(stateRoot){
   return true;
 }
 
+// Route binding belongs to the same Yard instance that renews the lease.
+export function approvedResidentOrigin(origin='',approvalRef=''){
+  if(!origin&&!approvalRef)return null;
+  if(!origin||!String(approvalRef).trim())throw Error('resident_route_explicit_approval_required');
+  const u=new URL(origin);
+  if(u.protocol!=='https:'||u.username||u.password||u.pathname!=='/'||u.search||u.hash)
+    throw Error('resident_route_https_origin_required');
+  return u.origin;
+}
+export async function refreshResidentRoute({yard,record,origin,fetchHealth=getJson}){
+  if(!origin)return {public_https_verified:false,public_route_state:'not_requested'};
+  try{
+    verifyBrokerHealth(await fetchHealth(origin+'/v1/remote/health'),record);
+    const receipt=await yard.verifyPublicRoute(DEPLOYMENT,{origin,allowLoopbackProof:false});
+    if(receipt.verified!==true||receipt.scope!=='public_https'||receipt.origin!==origin||
+       receipt.instance_id!==record.result.instance_id||
+       receipt.deployment_receipt_hash!==record.receipt.receipt_hash)
+      throw Error('resident_route_receipt_mismatch');
+    return {public_https_verified:true,public_route_state:'verified'};
+  }catch{
+    // External ingress failure is not a reason to stop a healthy local broker.
+    // A failed observation never constitutes remote admission.
+    return {public_https_verified:false,public_route_state:'hold'};
+  }
+}
+
 export async function startPrivateBroker({
   root=DEFAULT_ROOT,
   allocatorToken=process.env.EVERCRAFT_ALLOCATOR_TOKEN||'',
   port=PORT,
   requirePhysical=true,
   releaseRef=null,
+  publicOrigin='',
+  routeApprovalRef='',
 }={}){
+  const origin=approvedResidentOrigin(publicOrigin,routeApprovalRef);
   const nodeRoot=path.resolve(root);
   if(requirePhysical&&nodeRoot!==DEFAULT_ROOT)throw Error('physical_nodeseed_root_required');
   if(!allocatorToken)throw Error('existing_nodeseed_allocator_authority_required');
@@ -184,11 +213,9 @@ export async function startPrivateBroker({
   if(mode==='deployed'&&health.authorized_devices!==0){
     throw Error('fresh_broker_unexpected_authorized_devices');
   }
-  const route=await yard.verifyRoute(DEPLOYMENT);
-  if(route.ok!==false||route.state!=='public_route_unbound'||
-     route.local_health_ok!==true){
-    throw Error('private_broker_route_boundary_invalid');
-  }
+  if(!origin&&record.public_route?.verified===true)
+    throw Error('resident_existing_public_route_requires_explicit_approval');
+  let routeStatus=await refreshResidentRoute({yard,record,origin});
   function writeStatus(state,extra={}){
     const status={
       schema:'evercraft.remote-capacity.private-resident-status.v1',
@@ -198,7 +225,7 @@ export async function startPrivateBroker({
       source_ref:record.receipt.release_ref,
       observed_at:new Date().toISOString(),
       local_broker_health_verified:state==='healthy',
-      public_https_verified:false,
+      ...routeStatus,
       production_remote_device_authorized_by_this_runner:false,
       remote_agent_enabled_by_this_runner:false,
       public_edge_changed:false,
@@ -208,7 +235,10 @@ export async function startPrivateBroker({
     return status;
   }
   writeStatus('healthy',{lease_expires_at:record.lease?.expires_at||null});
-  return {yard,record,localUrl,mode,writeStatus};
+  return {yard,record,localUrl,mode,writeStatus,async refreshRoute(){
+    routeStatus=await refreshResidentRoute({yard,record,origin});
+    return routeStatus;
+  }};
 }
 
 export async function supervisePrivateBroker(options={}){
@@ -231,12 +261,10 @@ export async function supervisePrivateBroker(options={}){
     try{
       const renewed=await broker.yard.renewDeploymentLease(DEPLOYMENT,{ttlMs:LEASE_TTL});
       if(renewed.ok!==true)throw Error('lease_renewal_not_ok');
-      const route=await broker.yard.verifyRoute(DEPLOYMENT);
-      if(route.ok!==false||route.state!=='public_route_unbound'||
-         route.local_health_ok!==true)throw Error('broker_local_route_not_healthy');
       verifyBrokerHealth(
         await getJson(broker.localUrl+'/v1/remote/health'),broker.record
       );
+      await broker.refreshRoute();
       broker.writeStatus('healthy',{lease_expires_at:renewed.expires_at});
     }catch(e){
       broker.writeStatus('degraded',{
@@ -263,7 +291,10 @@ if(direct){
         {state:'not_deployed',public_https_verified:false},null,2
     ));
   }else{
-    supervisePrivateBroker().catch(e=>{
+    supervisePrivateBroker({
+      publicOrigin:process.env.EVERCRAFT_RESIDENT_BROKER_PUBLIC_ORIGIN||'',
+      routeApprovalRef:process.env.EVERCRAFT_RESIDENT_BROKER_ROUTE_APPROVAL_REF||'',
+    }).catch(e=>{
       console.error(JSON.stringify({
         state:'failed_closed',reason:String(e?.message||e).slice(0,120),
         public_https_verified:false,
