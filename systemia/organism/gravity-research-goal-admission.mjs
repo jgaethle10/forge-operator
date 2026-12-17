@@ -58,7 +58,7 @@ function checkedSnapshot(root,now){
     receipt.editorial_review_nominations.nominated!==nominations.nominated||
     receipt.editorial_review_nominations.nomination_sha256!==hash(nominations)||
     hash(latestReceipt(root))!==hash(receipt))throw Error('editorial_snapshot_mismatch');
- return {receipt,nominations};
+ return {receipt,nominations,research};
 }
 function candidate(n,now){
  const state=createGoalState({goalKey:n.goal_key,missionKey:n.mission_key,objective:'Independently review one exact Gravity research revision.',
@@ -103,4 +103,21 @@ export async function admitGravityResearchGoals({radarStateDir,canonicalGoalDir,
  }
  return {schema:'evercraft.gravity.goal-admission-receipt.v1',observed_at:now,created,existing,held,deferred,rows,
   workers_dispatched:0,execution_authorized:false,publication_authority:false,new_scheduler:false};
+}
+
+
+// Owner-runtime readback for the exact currently admitted research revision.
+// This is a data integrity check, not claim verification.
+export function readCurrentGravityResearch({radarStateDir,canonicalGoalDir,goalKey,now=new Date().toISOString()}={}){
+ if(!/^gravity-research-[a-f0-9]{64}$/.test(goalKey||''))throw Error('gravity_goal_key_invalid');
+ const root=privateRoot(radarStateDir),goals=privateRoot(canonicalGoalDir);
+ if(root===goals||root.startsWith(goals+path.sep)||goals.startsWith(root+path.sep))throw Error('separate_canonical_goal_root_required');
+ const {receipt,nominations,research}=checkedSnapshot(root,now);
+ const n=nominations.nominations.find(x=>x.goal_key===goalKey);
+ if(!n)throw Error('goal_source_not_current');
+ const packet=research.packets.find(x=>x.packet_id===n.packet_id);
+ const file=path.join(goals,goalKey+'.goal.json');
+ const state=readJson(file,256*1024);
+ if(!sameGoal(state,candidate(n,now))||!packet||hash(packet)!==n.packet_sha256)throw Error('goal_source_binding_mismatch');
+ return {file,state,packet,nomination:n,cycle_started_at:receipt.started_at};
 }
