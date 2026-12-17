@@ -106,3 +106,40 @@ export async function captureEditorialSources({leads=[],previous=null,fetchImpl=
  return {schema:'evercraft.gravity.source-capture.v1',observed_at:now,records:[...records.values()],
   summary:{attempted,captured,failed,held,retained:records.size,publication_authority:false},publication_authority:false};
 }
+
+
+// Prepare inert evidence for an independent researcher. Never execute HTML,
+// issue instructions from its text, assert event facts, or grant reuse rights.
+export function prepareEditorialResearch({capture,leads=[],now}={}){
+ const at=Date.parse(now);
+ if(!Number.isFinite(at)||capture?.schema!=='evercraft.gravity.source-capture.v1'||!Array.isArray(capture.records)||capture.records.length>24)throw Error('research_input_invalid');
+ const current=new Map(leads.filter(x=>x.current_cycle===true).map(x=>[x.source_url,x]));
+ const packets=[],holds=[];
+ for(const row of capture.records){
+  const lead=current.get(row.source_url);
+  const published=Date.parse(row.source_published_at);
+  if(!lead||lead.headline!==row.headline||lead.source_published_at!==row.source_published_at||!Number.isFinite(published)||published>at||at-published>72*3600000){holds.push({source_url:row.source_url,reason:'not_current_source_revision'});continue;}
+  const html=row.untrusted_html;
+  if(row.status!=='captured_unreviewed'||typeof html!=='string'||Buffer.byteLength(html)>MAX||Buffer.byteLength(html)!==row.decoded_utf8_bytes||createHash('sha256').update(html,'utf8').digest('hex')!==row.decoded_utf8_sha256){holds.push({source_url:row.source_url,reason:'capture_missing_or_digest_mismatch'});continue;}
+  // Conservative subset: one article element, plain paragraphs only.
+  // Nested markup, scripts, styles, comments and ambiguous containers are
+  // deliberately not parsed as article evidence. This is not an HTML sanitizer.
+  const articles=[...html.matchAll(/<article(?:\s[^>]*)?>([\s\S]*?)<\/article\s*>/gi)];
+  if(articles.length!==1||/<(?:article|script|style|template|noscript|iframe)\b|<!--/i.test(articles[0][1])){holds.push({source_url:row.source_url,reason:'article_extraction_requires_review'});continue;}
+  const excerpts=[];
+  for(const m of articles[0][1].matchAll(/<p(?:\s[^>]*)?>([^<>]{40,2000})<\/p\s*>/gi)){
+   const text=decode(m[1]);
+   if(text.length<40||text.length>2000||/[<>]/.test(text))continue;
+   const start=articles[0].index+articles[0][0].indexOf('>')+1+m.index+m[0].indexOf('>')+1;
+   excerpts.push({excerpt_id:'excerpt-'+excerpts.length,untrusted_text:text,raw_utf16_start:start,raw_utf16_length:m[1].length});
+   if(excerpts.length>=8)break;
+  }
+  if(!excerpts.length){holds.push({source_url:row.source_url,reason:'no_plain_article_paragraphs'});continue;}
+  const packet_id='research-'+createHash('sha256').update(JSON.stringify([row.source_url,row.source_published_at,row.headline,row.decoded_utf8_sha256])).digest('hex');
+  packets.push({packet_id,source_url:row.source_url,source_published_at:row.source_published_at,source_capture_sha256:row.decoded_utf8_sha256,source_capture_at:row.attempted_at,
+   stage:'AWAITING_INDEPENDENT_CLAIM_REVIEW',truth_state:'REPORTED',event_at:null,excerpts,verified_claims:[],rights_state:'UNKNOWN',
+   required_review:['confirm_article_identity_and_event_date','check_exact_claims_against_source_and_independent_evidence','record_uncertainty','confirm_media_rights','select_current_approved_destination'],
+   publication_authority:false});
+ }
+ return {schema:'evercraft.gravity.research-packets.v1',observed_at:now,packets,holds,summary:{ready_for_review:packets.length,held:holds.length,verified_claims:0,publication_authority:false},publication_authority:false};
+}
