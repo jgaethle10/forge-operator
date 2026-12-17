@@ -114,3 +114,61 @@ test('the current public site scan does not create land-history entries',async()
     fs.rmSync(dir,{recursive:true,force:true});
   }
 });
+
+test('collector ownership fence drains active work and rejects subsequent cycles',async()=>{
+  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'faie-collector-drain-'));
+  const runtime=createFaieRuntime({stateDir:dir,collectorConfig:{enabled:false}});
+  let reopened;
+  try{
+    const active=runtime.runOnce({externalObservations:[obs]});
+    const drain=runtime.quiesceCollectors();
+    assert.equal((await runtime.runOnce()).reason,'collector_authority_quiesced');
+    const receipt=await active;
+    assert.equal(receipt.admitted,1);
+    assert.deepEqual(await drain,{collector_cycles_drained:true,collector_restart_allowed:false});
+    runtime.start();
+    assert.equal((await runtime.runOnce()).reason,'collector_authority_quiesced');
+    runtime.close();
+    reopened=createFaieRuntime({stateDir:dir,collectorConfig:{enabled:false}});
+    assert.equal(reopened.health().land_history_archive.archived_records,1);
+    assert.equal(reopened.historyArchiveIntegrity().ok,true);
+  }finally{
+    if(reopened)reopened.close();
+    else runtime.close();
+    fs.rmSync(dir,{recursive:true,force:true});
+  }
+});
+
+test('surface binds durable claim to selected startup root and preserves archive across reopen',async()=>{
+  const parent=fs.mkdtempSync(path.join(os.tmpdir(),'faie-boot-binding-'));
+  const root=path.join(parent,'owner-store');
+  const other=path.join(parent,'alternate-store');
+  const previous=process.env.FAIE_EDGE_STATE_DIR;
+  let surface;
+  try{
+    process.env.FAIE_EDGE_STATE_DIR=root;
+    const seed=createFaieRuntime({stateDir:root,collectorConfig:{enabled:false}});
+    seed.ingest(obs,{now:'2026-11-19T16:05:00Z'});
+    seed.close();
+    surface=createFabricFaieSurface({startResident:false,collectorConfig:{enabled:false}});
+    assert.equal(surface.health().edge_state_persistence,'configured_persistent_or_operator_managed');
+    assert.equal(surface.health().land_history_archive.archived_records,1);
+    process.env.FAIE_EDGE_STATE_DIR=other;
+    assert.equal(surface.health().edge_state_persistence,'configured_persistent_or_operator_managed');
+    await surface.close();surface=null;
+    process.env.FAIE_EDGE_STATE_DIR=root;
+    surface=createFabricFaieSurface({stateDir:other,startResident:false,collectorConfig:{enabled:false}});
+    assert.equal(surface.health().edge_state_persistence,'explicit_state_binding_unverified');
+    assert.equal(surface.health().land_history_archive.archived_records,0);
+    await surface.close();surface=null;
+    surface=createFabricFaieSurface({startResident:false,collectorConfig:{enabled:false}});
+    assert.equal(surface.health().land_history_archive.archived_records,1);
+    assert.equal(surface.runtime.historyArchiveIntegrity().ok,true);
+    assert.equal(surface.health().public_preview_persists_queries,false);
+  }finally{
+    if(surface)await surface.close();
+    if(previous===undefined)delete process.env.FAIE_EDGE_STATE_DIR;
+    else process.env.FAIE_EDGE_STATE_DIR=previous;
+    fs.rmSync(parent,{recursive:true,force:true});
+  }
+});

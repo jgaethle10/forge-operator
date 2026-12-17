@@ -1,6 +1,7 @@
 // The $49 Website Audit remains payment-held until owned Evercraft Payments
 // is independently verified. This route accepts a consented REVIEW REQUEST only.
 import fs from 'node:fs';
+import {createDrainableAlertDispatcher} from './drainable-alert-dispatcher.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
@@ -147,20 +148,18 @@ export function createWebsiteAuditAlertDispatcher({
   intervalMs=60000,
 }={}){
   const enabled=Boolean(recipient&&(notify||baseUrl&&token));
-  if(!enabled)return {enabled:false,dispatch:async()=>({state:'NOT_CONFIGURED'}),start:()=>{},stop:()=>{}};
+  if(!enabled)return createDrainableAlertDispatcher({enabled:false});
   const send=notify||createNotificationClient({baseUrl,token,timeoutMs:3500}).notify;
-  let busy=false,timer=null;
-  const dispatch=async()=>{
-    if(busy)return {state:'BUSY'};
-    busy=true;
+  return createDrainableAlertDispatcher({enabled,intervalMs,runBatch:async(canContinue)=>{
+    if(!canContinue())return {accepted:0,failed:0};
     let accepted=0,failed=0;
-    try{
       const outbox=path.join(storeDir,'alert-outbox');
       if(!fs.existsSync(outbox))return {accepted:0,failed:0};
       privateDirectory(outbox);
       const receipts=path.join(storeDir,'alert-receipts');
       privateDirectory(receipts);
       for(const filename of fs.readdirSync(outbox).filter(x=>/^EC-AUDIT-[A-F0-9]{20}\.json$/.test(x)).sort().slice(0,15)){
+        if(!canContinue())break;
         const file=path.join(outbox,filename);
         try{
           const st=fs.lstatSync(file);
@@ -187,10 +186,5 @@ export function createWebsiteAuditAlertDispatcher({
         }catch{failed++}
       }
       return {accepted,failed};
-    }finally{busy=false}
-  };
-  return {enabled,dispatch,
-    start(){if(timer)return;timer=setInterval(()=>{void dispatch().catch(()=>{})},Math.max(5000,intervalMs));timer.unref?.()},
-    stop(){if(timer){clearInterval(timer);timer=null}},
-  };
+  }});
 }

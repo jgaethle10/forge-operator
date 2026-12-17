@@ -97,7 +97,7 @@ export function findMyPartInquiryReadiness({
 export function createFindMyPartInquiryHandler({
  storeDir=process.env.EVERCRAFT_FINDMYPART_LEADS_DIR||path.join(os.homedir(),'.local','state','evercraft','findmypart-leads'),
  key=process.env.EVERCRAFT_FINDMYPART_INTAKE_KEY_B64||'',
- now=Date.now,onAlertQueued=()=>{},
+ now=Date.now,onAlertQueued=()=>{},intakeAuthorized=()=>true,
 }={}){
  const recent=new Map();
  return async function handle(req,res){
@@ -112,6 +112,7 @@ export function createFindMyPartInquiryHandler({
   const checked=validateFindMyPartInquiry(input);
   if(checked.honeypot)return send(res,202,{ok:true,received:false});
   if(checked.error)return send(res,422,{ok:false,error:checked.error});
+  if(intakeAuthorized()!==true)return send(res,503,{ok:false,error:'intake_unavailable'});
   // No buyer IP, cookies, card numbers, or URL parameters are stored.
   const hash=crypto.createHash('sha256').update(checked.value.email).digest('hex');
   const seen=(recent.get(hash)||[]).filter(time=>now()-time<3600000);
@@ -180,11 +181,16 @@ export function createFindMyPartInquiryAlertDispatcher({
  intervalMs=60000,
 }={}){
  const enabled=Boolean(recipient&&(notify||baseUrl&&token));
- if(!enabled)return {enabled:false,dispatch:async()=>({state:'NOT_CONFIGURED'}),start:()=>{},stop:()=>{}};
+ if(!enabled){
+  let quiesced=false;
+  return {enabled:false,get intakeAuthorized(){return !quiesced;},dispatch:async()=>({state:quiesced?'QUIESCED':'NOT_CONFIGURED'}),start:()=>{},stop:()=>{},quiesce:async()=>{quiesced=true;return {dispatcher_drained:true,dispatcher_restart_allowed:false};}};
+ }
  const sendNotification=notify||createNotificationClient({baseUrl,token,timeoutMs:3500}).notify;
- let ongoing=false,timer=null;
+ let ongoing=false,timer=null,quiesced=false,activeDone=null;
  async function dispatch(){
+  if(quiesced)return {state:'QUIESCED'};
   if(ongoing)return {state:'BUSY'};ongoing=true;
+  let resolveDone;activeDone=new Promise(resolve=>{resolveDone=resolve});
   try{
    const alerts=path.join(folder,'alert-outbox'),receipts=path.join(folder,'alert-receipts');
    safeFolder(folder);safeFolder(alerts);safeFolder(receipts);
@@ -192,6 +198,7 @@ export function createFindMyPartInquiryAlertDispatcher({
    let accepted=0,failed=0;
    const entries=fs.readdirSync(alerts).filter(name=>/^FMP-[A-F0-9]{24}\.json$/.test(name)).sort().slice(0,15);
    for(const filename of entries){
+    if(quiesced)break;
     const target=path.join(alerts,filename);
     try{
      const stat=fs.lstatSync(target);
@@ -215,13 +222,16 @@ export function createFindMyPartInquiryAlertDispatcher({
       dedupe_key:'findmypart:'+data.reference,dedupe_window_seconds:604800,
       data:{inquiry_reference:data.reference,contains_customer_pii:false},
      });
-     if(Number(response?.inboxed??response?.result?.inboxed??0)<1)throw Error('no_inbox_ack');
+     const inboxed=Number(response?.inboxed??response?.result?.inboxed??0);
+     if(!Number.isFinite(inboxed)||inboxed<1)throw Error('no_inbox_ack');
      createFile(receipts,filename,JSON.stringify({reference:data.reference,relay_inboxed:true,human_seen:false})+'\n');
      fs.unlinkSync(target);accepted++;
     }catch{failed++}
    }
    return {accepted,failed};
-  }finally{ongoing=false}
+  }finally{ongoing=false;activeDone=null;resolveDone()}
  }
- return {enabled,dispatch,start(){if(timer)return;timer=setInterval(()=>{void dispatch().catch(()=>{})},Math.max(5000,intervalMs));timer.unref?.()},stop(){if(timer)clearInterval(timer);timer=null}};
+ const stop=()=>{if(timer)clearInterval(timer);timer=null};
+ async function quiesce(){quiesced=true;stop();await activeDone;return {dispatcher_drained:true,dispatcher_restart_allowed:false};}
+ return {get enabled(){return !quiesced;},get intakeAuthorized(){return !quiesced;},dispatch,start(){if(timer||quiesced)return;timer=setInterval(()=>{void dispatch().catch(()=>{})},Math.max(5000,intervalMs));timer.unref?.()},stop,quiesce};
 }

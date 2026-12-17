@@ -118,12 +118,15 @@ export function createCloseoutInquiryAlertDispatcher({
   notify,intervalMs=60000
 }={}){
   const enabled=Boolean(recipient&&(notify||(baseUrl&&token)));
-  if(!enabled)return {enabled:false,dispatch:async()=>({state:'NOT_CONFIGURED'}),start:()=>{},stop:()=>{}};
+  if(!enabled)return {enabled:false,dispatch:async()=>({state:'NOT_CONFIGURED'}),start:()=>{},stop:()=>{},quiesce:async()=>({dispatcher_drained:true,dispatcher_restart_allowed:false})};
   const send=notify||createNotificationClient({baseUrl,token,timeoutMs:3500}).notify;
-  let busy=false,timer=null;
+  let busy=false,timer=null,quiesced=false,activeDone=null;
   const dispatch=async()=>{
+    if(quiesced)return {state:'QUIESCED'};
     if(busy)return {state:'BUSY'};
     busy=true;
+    let resolveDone;
+    activeDone=new Promise(resolve=>{resolveDone=resolve});
     let accepted=0,failed=0;
     try{
       const folder=path.join(storeDir,'alert-outbox');
@@ -132,6 +135,7 @@ export function createCloseoutInquiryAlertDispatcher({
       const receipts=path.join(storeDir,'alert-receipts');
       ensurePrivateDirectory(receipts);
       for(const name of fs.readdirSync(folder).filter(n=>/^EC-CLOSEOUT-[A-F0-9]{20}\.json$/.test(n)).sort().slice(0,15)){
+        if(quiesced)break;
         try{
           const file=path.join(folder,name),st=fs.lstatSync(file);
           if(!st.isFile()||st.isSymbolicLink()||(st.mode&0o077)!==0)throw Error('unsafe_alert');
@@ -159,11 +163,20 @@ export function createCloseoutInquiryAlertDispatcher({
         }catch{failed++;}
       }
       return {accepted,failed};
-    }finally{busy=false;}
+    }finally{busy=false;activeDone=null;resolveDone();}
   };
-  return {enabled,dispatch,start(){
-    if(timer)return;
+  const stop=()=>{if(timer){clearInterval(timer);timer=null;}};
+  // Fence new intake (via enabled getter) and dispatch; let only the current
+  // send/receipt operation settle. Remaining queued alerts stay in custody.
+  async function quiesce(){
+    quiesced=true;
+    stop();
+    await activeDone;
+    return {dispatcher_drained:true,dispatcher_restart_allowed:false};
+  }
+  return {get enabled(){return !quiesced;},dispatch,start(){
+    if(timer||quiesced)return;
     timer=setInterval(()=>{void dispatch().catch(()=>{});},Math.max(5000,intervalMs));
     timer.unref?.();
-  },stop(){if(timer){clearInterval(timer);timer=null;}}};
+  },stop,quiesce};
 }

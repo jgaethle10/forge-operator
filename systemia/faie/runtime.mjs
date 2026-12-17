@@ -178,6 +178,8 @@ export function createFaieRuntime({
   }
   let timer = null;
   let running = false;
+  let collectorsQuiesced = false;
+  let activeCycleDone = null;
 
   function persist() {
     writeJson(stateFile, state);
@@ -321,6 +323,10 @@ export function createFaieRuntime({
   }
 
   async function runOnce({ externalObservations = [] } = {}) {
+    if (collectorsQuiesced) return {
+      schema: 'evercraft.faie.cycle-receipt.v1', status:'skipped',
+      reason:'collector_authority_quiesced', created_at:new Date().toISOString()
+    };
     if (running) {
       return {
         schema: 'evercraft.faie.cycle-receipt.v1',
@@ -331,6 +337,8 @@ export function createFaieRuntime({
     }
 
     running = true;
+    let resolveCycle;
+    activeCycleDone = new Promise(resolve=>{resolveCycle=resolve});
     const startedAt = new Date().toISOString();
     let admitted = 0;
     let deduped = 0;
@@ -421,11 +429,13 @@ export function createFaieRuntime({
       return receipt;
     } finally {
       running = false;
+      activeCycleDone = null;
+      resolveCycle();
     }
   }
 
   function start() {
-    if (timer) return;
+    if (timer || collectorsQuiesced) return;
     runOnce().catch(() => {});
     timer = setInterval(() => {
       runOnce().catch(() => {});
@@ -437,6 +447,15 @@ export function createFaieRuntime({
     if (!timer) return;
     clearInterval(timer);
     timer = null;
+  }
+
+  // One-way collector fence for shutdown/handoff. Does not transfer filesystem
+  // ownership or fence other runtime writers; caller must separately do that.
+  async function quiesceCollectors() {
+    collectorsQuiesced = true;
+    stop();
+    await activeCycleDone;
+    return {collector_cycles_drained:true,collector_restart_allowed:false};
   }
 
   persist();
@@ -456,6 +475,7 @@ export function createFaieRuntime({
     runOnce,
     start,
     stop,
+    quiesceCollectors,
     historyForRegion,
     historyPublicRegions,
     historyArchiveIntegrity,

@@ -8,6 +8,7 @@ import {createFallenBootstrap,createHarborBootstrap} from '../wing-courier/enrol
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import {acquireCommercialWriter} from './commercial-writer-authority.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +45,12 @@ import { renderEarthWorksSimulator } from './earthworks-simulator-page.mjs';
 import { serveAidenLab } from './aiden-lab-public-route.mjs';
 import { serveRewardsPreview } from './rewards-public-route.mjs';
 import { createFabricFaieSurface } from './fabric-faie-runtime.mjs';
+import { createFencedFaieSurface } from './fabric-faie-writer-authority.mjs';
+import {openVisualRecovery} from './fabric-visual-recovery.mjs';
+import {openSignedRasterDelivery} from './fabric-visual-signed-raster-delivery.mjs';
+import {openPresentedVisualDelivery} from './fabric-visual-combined-delivery.mjs';
+import {openUnifiedVisualDelivery} from './fabric-visual-unified-delivery.mjs';
+import {openVisualWriteSession} from './fabric-visual-write-session.mjs';
 import {gatherGitEntriesAsync,makePublicSnapshot} from '../hudson/publish-public-snapshot.mjs';
 import {createHudsonFeedCache} from '../hudson/public-feed-cache.mjs';
 import { resolveRomanContinuity } from '../domain-shield/roman-funnel.mjs';
@@ -416,7 +423,81 @@ async function readOfferInput(req,{maxBytes=8192}={}){
   throw new Error('unsupported_offer_content_type');
 }
 
-export async function startFabricLocalRuntime({
+export async function startFabricLocalRuntime(options={}){
+  const requested=options.commercialIntakeMode??'legacy';
+  if(!['legacy','standby','exclusive'].includes(requested))throw Error('commercial_intake_mode_invalid');
+  const faieRequested=options.faieWriterMode??'legacy';
+  if(!['legacy','standby','exclusive'].includes(faieRequested))throw Error('faie_writer_mode_invalid');
+  const visualRequested=options.visualWriterMode??'legacy';
+  if(!['legacy','standby','recovered_readonly','signed_raster','signed_presented','trusted_write'].includes(visualRequested))throw Error('visual_writer_mode_invalid');
+  if(['signed_raster','signed_presented'].includes(visualRequested)&&(options.host??'127.0.0.1')!=='127.0.0.1')throw Error('visual_signed_delivery_loopback_required');
+  if(visualRequested==='trusted_write'&&(options.host??'127.0.0.1')!=='127.0.0.1')throw Error('visual_trusted_write_loopback_required');
+  // Only trusted startup callers can supply fixture lock options; the
+  // Compute deployment request does not forward these fields.
+  const lease=requested==='exclusive'?acquireCommercialWriter(options.commercialWriterLockOptions):null;
+  const mode=lease&&!lease.acquired?'standby':requested;
+  const state=lease?.state??(requested==='legacy'?'legacy_unfenced':'not_requested');
+  let runtime,faieFence,visualRecovery,visualDelivery,visualWrite;
+  try{
+    if(options.faieSurfaceEnabled!==false&&faieRequested==='exclusive'){
+      faieFence=createFencedFaieSurface({lockOptions:options.faieWriterLockOptions,surfaceOptions:{
+        stateDir:options.faieStateDir||undefined,collectorConfig:options.faieCollectorConfig||undefined,
+      }});
+    }
+    const faieMode=options.faieSurfaceEnabled===false?'disabled':faieFence&&!faieFence.surface?'standby':faieRequested;
+    if(visualRequested==='recovered_readonly')visualRecovery=openVisualRecovery({stateDir:options.visualStateDir,origin:options.visualOrigin,expectedFingerprint:options.visualExpectedFingerprint,lockOptions:options.visualWriterLockOptions});
+    // Deliberately in-process only: no CLI/env/allocator grant or key ingestion.
+    if(visualRequested==='signed_raster'){
+      const trust=options.visualSignedDeliveryTrust;
+      visualDelivery=openSignedRasterDelivery({stateDir:options.visualStateDir,origin:options.visualOrigin,
+        storeId:trust?.storeId,checkpoint:trust?.checkpoint,publicKeyPem:trust?.publicKeyPem,grant:trust?.grant,
+        lockOptions:options.visualWriterLockOptions});
+    }
+    if(visualRequested==='signed_presented'){
+      const trust=options.visualPresentedDeliveryTrust;
+      const open=trust&&Object.hasOwn(trust,'derivativeGalleryTrust')?openUnifiedVisualDelivery:openPresentedVisualDelivery;
+      visualDelivery=open({stateDir:options.visualStateDir,origin:options.visualOrigin,
+        derivativeGalleryTrust:trust?.derivativeGalleryTrust,
+        storeId:trust?.storeId,checkpoint:trust?.checkpoint,publicKeyPem:trust?.publicKeyPem,
+        catalogGrant:trust?.catalogGrant,rasterGrant:trust?.rasterGrant,presentationGrant:trust?.presentationGrant,
+        lockOptions:options.visualWriterLockOptions});
+    }
+    // The write capability is returned only to the trusted in-process caller.
+    // Neither HTTP nor allocator input can create or exercise this capability.
+    if(visualRequested==='trusted_write'){
+      const trust=options.visualWriteTrust;
+      visualWrite=openVisualWriteSession({stateDir:options.visualStateDir,origin:options.visualOrigin,
+        storeId:trust?.storeId,prior:trust?.prior,publicKeyPem:trust?.publicKeyPem,
+        checkpointPath:trust?.checkpointPath,lockOptions:options.visualWriterLockOptions});
+    }
+    const visualMode=(visualRequested==='recovered_readonly'&&!visualRecovery?.canRecover)||
+      (['signed_raster','signed_presented'].includes(visualRequested)&&!visualDelivery?.canDeliver)||
+      (visualRequested==='trusted_write'&&!visualWrite?.canWrite)?'standby':visualRequested;
+    runtime=await startFabricLocalRuntimeInternal({...options,commercialIntakeMode:mode,commercialWriterAuthorityState:state,
+      visualWriterMode:visualMode,visualRecovery,visualDelivery,visualWrite,
+      faieWriterMode:faieMode,faieFence,faieWriterAuthorityState:faieFence?.state??(faieMode==='legacy'?'legacy_unfenced':'not_requested')});
+  }catch(error){
+    // Commercial dispatchers do not start until listen succeeds.
+    // The fenced collector has not started before successful HTTP bind.
+    // If cleanup fails, its adapter retains FAIE authority until process death.
+    try{await faieFence?.close();}finally{try{visualRecovery?.close();visualDelivery?.close();visualWrite?.close();}finally{if(lease?.acquired)lease.release();}}
+    throw error;
+  }
+  if(!lease?.acquired)return runtime;
+  const originalClose=runtime.close;
+  let close;
+  runtime.close=()=>{
+    if(!close)close=(async()=>{
+      await originalClose();
+      // Failed shutdown deliberately keeps authority until process death.
+      lease.release();
+    })();
+    return close;
+  };
+  return runtime;
+}
+
+async function startFabricLocalRuntimeInternal({
   host='127.0.0.1',
   port=8787,
   catalog=null,
@@ -427,6 +508,13 @@ export async function startFabricLocalRuntime({
   faieStateDir='',
   faieCollectorConfig=null,
   faieSurfaceEnabled=true,
+  faieWriterMode='legacy',
+  faieFence=null,
+  faieWriterAuthorityState='legacy_unfenced',
+  visualWriterMode='legacy',
+  visualRecovery=null,
+  visualDelivery=null,
+  visualWrite=null,
   visualStateDir='',
   visualOrigin='',
   visualIngestToken='',
@@ -437,6 +525,9 @@ export async function startFabricLocalRuntime({
   purchaseIntentFetch=fetch,
   purchaseIntentUrl=process.env.EVERCRAFT_PURCHASE_INTENT_OWNED_URL||'',
   paymentOpsUrl=process.env.EVERCRAFT_PAYMENT_OPS_OWNED_URL||'',
+  // Opt-in standby is owner-local startup policy, not an allocator input.
+  commercialIntakeMode='legacy',
+  commercialWriterAuthorityState='legacy_unfenced',
   studioLeadsDir='',
   websiteAuditLeadsDir=process.env.EVERCRAFT_WEBSITE_AUDIT_LEADS_DIR||'',
   signalLeadsDir=process.env.EVERCRAFT_SIGNAL_LEADS_DIR||'',
@@ -450,6 +541,11 @@ export async function startFabricLocalRuntime({
   closeoutRecipient=process.env.EVERCRAFT_STUDIO_RELAY_OWNER_PRINCIPAL||'',
   wingCourierRouteEnabled=process.env.EVERCRAFT_WING_COURIER_ROUTE_ENABLED==='1',
 }={}) {
+  const commercialIntakeEnabled=commercialIntakeMode==='legacy'||(commercialIntakeMode==='exclusive'&&commercialWriterAuthorityState==='held');
+  const inactiveDispatcher=()=>({enabled:false,intakeAuthorized:false,start(){},stop(){},
+    dispatch:async()=>({state:'STANDBY'}),quiesce:async()=>({dispatcher_drained:true,dispatcher_restart_allowed:false})});
+  const commercialDispatcher=(factory,options)=>commercialIntakeEnabled?factory(options):inactiveDispatcher();
+  const commercialHandler=(factory,options)=>commercialIntakeEnabled?factory(options):null;
   const wingCourierProxy=createWingCourierFabricProxy({enabled:wingCourierRouteEnabled});
   // Explicit owner-local opt-in; package and signer paths never come from clients.
   const fallenBootstrap=createFallenBootstrap({
@@ -485,34 +581,35 @@ export async function startFabricLocalRuntime({
     ? readSourceReleaseRef(resolvedReleaseRefFile)
     : residentSourceReleaseRef.toLowerCase();
   let deploymentReceiptRef='';
-  const studioAlertDispatcher=createStudioAlertDispatcher({folder:studioLeadsDir||undefined});
-  const studioInquiry=createStudioInquiryHandler({storeDir:studioLeadsDir,
+  const studioAlertDispatcher=commercialDispatcher(createStudioAlertDispatcher,{folder:studioLeadsDir||undefined});
+  const studioInquiry=commercialHandler(createStudioInquiryHandler,{storeDir:studioLeadsDir,
     onAlertQueued:()=>{if(studioAlertDispatcher.enabled)void studioAlertDispatcher.dispatch().catch(()=>{});}});
-  const websiteAuditAlertDispatcher=createWebsiteAuditAlertDispatcher({storeDir:websiteAuditLeadsDir||undefined});
-  const websiteAuditInquiry=createWebsiteAuditInquiryHandler({
+  const websiteAuditAlertDispatcher=commercialDispatcher(createWebsiteAuditAlertDispatcher,{storeDir:websiteAuditLeadsDir||undefined});
+  const websiteAuditInquiry=commercialHandler(createWebsiteAuditInquiryHandler,{
     storeDir:websiteAuditLeadsDir||undefined,
     onAlertQueued:()=>{if(websiteAuditAlertDispatcher.enabled)void websiteAuditAlertDispatcher.dispatch().catch(()=>{});},
   });
-  const auditInquiryAvailable=()=>websiteAuditInquiryReadiness({storeDir:websiteAuditLeadsDir||undefined}).intake_available;
-  const signalAlertDispatcher=createSignalInquiryAlertDispatcher({folder:signalLeadsDir||undefined,key:signalIntakeKey});
-  const signalInquiry=createSignalBuyerInquiryHandler({storeDir:signalLeadsDir||undefined,key:signalIntakeKey,
+  const auditInquiryAvailable=()=>commercialIntakeEnabled&&websiteAuditInquiryReadiness({storeDir:websiteAuditLeadsDir||undefined}).intake_available;
+  const signalAlertDispatcher=commercialDispatcher(createSignalInquiryAlertDispatcher,{folder:signalLeadsDir||undefined,key:signalIntakeKey});
+  const signalInquiry=commercialHandler(createSignalBuyerInquiryHandler,{storeDir:signalLeadsDir||undefined,key:signalIntakeKey,
     onAlertQueued:()=>{if(signalAlertDispatcher.enabled)void signalAlertDispatcher.dispatch().catch(()=>{});}});
-  const findMyPartAlertDispatcher=createFindMyPartInquiryAlertDispatcher({folder:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey});
-  const findMyPartInquiry=createFindMyPartInquiryHandler({storeDir:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey,
+  const findMyPartAlertDispatcher=commercialDispatcher(createFindMyPartInquiryAlertDispatcher,{folder:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey});
+  const findMyPartInquiry=commercialHandler(createFindMyPartInquiryHandler,{storeDir:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey,
+    intakeAuthorized:()=>findMyPartAlertDispatcher.intakeAuthorized,
     onAlertQueued:()=>{if(findMyPartAlertDispatcher.enabled)void findMyPartAlertDispatcher.dispatch().catch(()=>{});}});
-  const partnerAlertDispatcher=createPartnerApplicationDispatcher({
+  const partnerAlertDispatcher=commercialDispatcher(createPartnerApplicationDispatcher,{
     folder:partnersLeadsDir||undefined,key:partnersIntakeKey,
   });
-  const partnerApplication=createPartnerApplicationHandler({
+  const partnerApplication=commercialHandler(createPartnerApplicationHandler,{
     storeDir:partnersLeadsDir||undefined,key:partnersIntakeKey,
     onAlertQueued:()=>{if(partnerAlertDispatcher.enabled)void partnerAlertDispatcher.dispatch().catch(()=>{});},
   });
-  const closeoutAlertDispatcher=createCloseoutInquiryAlertDispatcher({
+  const closeoutAlertDispatcher=commercialDispatcher(createCloseoutInquiryAlertDispatcher,{
     storeDir:closeoutLeadsDir||undefined,
     recipient:closeoutRecipient,
     ...(closeoutNotify?{notify:closeoutNotify}:{})
   });
-  const closeoutInquiry=createCloseoutInquiryHandler({
+  const closeoutInquiry=commercialHandler(createCloseoutInquiryHandler,{
     storeDir:closeoutLeadsDir||undefined,
     notificationReady:()=>closeoutAlertDispatcher.enabled,
     onAlertQueued:()=>{if(closeoutAlertDispatcher.enabled)void closeoutAlertDispatcher.dispatch().catch(()=>{});}
@@ -704,30 +801,30 @@ export async function startFabricLocalRuntime({
     if(!target.startsWith(ownedPublicRoot+path.sep))return null;
     return fs.existsSync(target)&&fs.statSync(target).isFile()?target:null;
   };
-  const visualStateEphemeral=!String(visualStateDir||'').trim();
+  const visualStateEphemeral=visualWriterMode==='legacy'&&!String(visualStateDir||'').trim();
   const visualDir=path.resolve(
     visualStateDir||path.join(os.tmpdir(),'evercraft-visual-desk-'+instanceId)
   );
   const resolvedVisualOrigin=String(
     visualOrigin||process.env.EVERCRAFT_VISUAL_ORIGIN||'https://fabric.systemiacommandcenters.com/visuals'
   ).replace(/\/$/,'');
-  let visualMirror=buildVisualDeskMirror({
+  let visualMirror=visualWriterMode==='legacy'?buildVisualDeskMirror({
     moduleDir,
     outputDir:visualDir,
     origin:resolvedVisualOrigin,
-  });
+  }):{ready:false,count:0,origin:null};
   const resolvedVisualIngestToken=String(visualIngestToken||'').trim();
   if(resolvedVisualIngestToken && resolvedVisualIngestToken.length<32){
     throw new Error('visual_ingest_token_too_short');
   }
-  const visualIngestReady=()=>resolvedVisualIngestToken.length>=32;
+  const visualIngestReady=()=>visualWriterMode==='legacy'&&resolvedVisualIngestToken.length>=32;
 
-  const faieSurface=faieSurfaceEnabled
+  const faieSurface=faieFence?.surface??(faieSurfaceEnabled&&faieWriterMode==='legacy'
     ? createFabricFaieSurface({
         stateDir:faieStateDir||undefined,
         collectorConfig:faieCollectorConfig||undefined,
       })
-    : null;
+    : null);
   const docs={
     privacy:fs.readFileSync(path.join(pluginDir,'PRIVACY.md'),'utf8'),
     terms:fs.readFileSync(path.join(pluginDir,'TERMS.md'),'utf8'),
@@ -764,6 +861,8 @@ export async function startFabricLocalRuntime({
     human_offer_checkout_handoff_mode:'explicit_evercraft_page',
     payment_authority:'Evercraft Payments',
     website_audit_inquiry_available:auditInquiryAvailable(),
+    commercial_intake_mode:commercialIntakeMode,
+    commercial_writer_authority:commercialWriterAuthorityState,
     payment_router:'Raven Nexus',
     // This legacy field covers read-only MCP connections only, not payment.
     base44_transport_enabled:false,
@@ -830,15 +929,29 @@ export async function startFabricLocalRuntime({
     owned_service_frontages_dns_cutover_verified:false,
     owned_service_custom_host_routing_source_ready:true,
     owned_service_custom_domain_tls_verified:false,
-    visual_desk_path:'/visuals/',
+    visual_writer_mode:visualWriterMode,
+    visual_writer_authority:visualWriterMode==='trusted_write'?(visualWrite?.state().authority??'not_requested'):visualDelivery?.canDeliver?'held':visualRecovery?.authority??visualWrite?.authority??(visualWriterMode==='legacy'?'legacy_unfenced':'not_requested'),
+    visual_write_admission:visualWrite?.status??'not_requested',
+    visual_write_phase:visualWriterMode==='trusted_write'?visualWrite.state().status:null,
+    visual_write_in_process_only:visualWriterMode==='trusted_write',
+    visual_signed_delivery_admission:visualDelivery?.status??'not_requested',
+    visual_signed_delivery_session_admitted:visualDelivery?.canDeliver===true,
+    visual_signed_presentation_session_admitted:visualDelivery?.presentationAdmitted===true,
+    visual_signed_derivative_gallery_session_admitted:visualDelivery?.derivativeGalleryAdmitted===true,
+    visual_signed_delivery_scope:'loopback_only_no_publication',
+    visual_custody_admission:visualRecovery?.admission??'not_requested',
+    visual_recovered_bundle_count:visualRecovery?.canRecover?visualRecovery.bundleCount:0,
+    visual_desk_path:visualWriterMode==='legacy'?'/visuals/':null,
     visual_desk_ready:visualMirror.ready,
     visual_desk_story_count:visualMirror.count,
     visual_desk_origin:visualMirror.origin,
     visual_desk_motion_capable:visualMirror.count>0,
     visual_desk_ingest_path:'/api/visuals/ingest',
     visual_desk_ingest_ready:visualIngestReady(),
-    visual_desk_ingest_authority:'authenticated_materialization_only',
+    visual_desk_ingest_authority:visualWriterMode==='legacy'?'authenticated_materialization_only':'disabled',
     visual_desk_ingest_publication_authority:false,
+    faie_writer_mode:faieWriterMode,
+    faie_writer_authority:faieWriterAuthorityState,
     faie_native_surface:Boolean(faieSurface),
     faie_public_path:faieSurface?'/faie/':null,
     faie_public_api:faieSurface?'/api/faie':null,
@@ -895,14 +1008,24 @@ export async function startFabricLocalRuntime({
       if (serveAidenLab(req,res,{repoRoot:ownedPublicRoot})) return;
       if (serveRewardsPreview(req,res,{repoRoot:ownedPublicRoot})) return;
 
+      // Standby never enters commercial readiness/handler code. Some existing
+      // readiness helpers provision directories, so even GET must be fenced.
+      const commercialPath=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+      if(!commercialIntakeEnabled&&(
+        /^\/api\/(findmypart|partners|signal|closeout|website-audit)\/(readiness|inquiry)$/.test(commercialPath)||
+        commercialPath==='/api/commercial-studio/inquiry'
+      )){
+        return sendJson(res,503,{ok:false,error:'commercial_intake_standby',intake_available:false,payment_verified:false});
+      }
+
       // Public-safe availability signal. Hides unconfigured intake before a
       // buyer tries to submit PII. Never exposes paths, key, identity or volume.
       if(new URL(String(req.url||'/'),'http://fabric.local').pathname==='/api/findmypart/readiness'){
         if(req.method!=='GET')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
         return sendJson(res,200,{schema:'evercraft.findmypart.intake-readiness.v1',
-          ...findMyPartInquiryReadiness({
+          ...(findMyPartAlertDispatcher.intakeAuthorized?findMyPartInquiryReadiness({
             storeDir:findMyPartLeadsDir||undefined,key:findMyPartIntakeKey,
-          }),payment_ready:false,payment_verified:false});
+          }):{intake_available:false}),payment_ready:false,payment_verified:false});
       }
 
       // Founding-partner inquiries are encrypted before acknowledging receipt.
@@ -993,6 +1116,12 @@ export async function startFabricLocalRuntime({
         return res.end();
       }
 
+      if(faieWriterMode==='standby'){
+        const pathname=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+        if(pathname==='/faie'||pathname.startsWith('/faie/')||pathname==='/api/faie'||pathname.startsWith('/api/faie/')||pathname==='/mcp/faie'){
+          return sendJson(res,503,{ok:false,error:'faie_writer_standby'});
+        }
+      }
       if (faieSurface && await faieSurface.handle(req,res)) {
         return;
       }
@@ -1171,6 +1300,11 @@ export async function startFabricLocalRuntime({
         );
       }
 
+      if(visualWriterMode!=='legacy'){
+        if(['signed_raster','signed_presented'].includes(visualWriterMode)&&visualDelivery?.handle(req,res))return;
+        const visualPath=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+        if(visualPath.startsWith('/visuals')||visualPath==='/api/visuals'||visualPath.startsWith('/api/visuals/'))return sendJson(res,503,{ok:false,error:'visual_surface_not_admitted',publicationAuthority:false});
+      }
       if (req.method==='POST' && req.url==='/api/visuals/ingest') {
         if(!visualIngestReady()){
           return sendJson(res,503,{
@@ -1936,6 +2070,7 @@ export async function startFabricLocalRuntime({
     server.listen(port,host,resolve);
   });
 
+  faieFence?.surface?.start();
   if(closeoutAlertDispatcher.enabled){
     closeoutAlertDispatcher.start();
     void closeoutAlertDispatcher.dispatch().catch(()=>{});
@@ -1965,12 +2100,19 @@ export async function startFabricLocalRuntime({
   const actualPort=typeof address==='object'&&address?address.port:port;
   const url=`http://${host}:${actualPort}`;
 
+  let runtimeClose=null,writeClosing=false;
   return {
     schema:'evercraft.fabric-local-runtime.v1',
     instanceId,
     url,
     mcpUrl:url+'/mcp',
     health,
+    // Deliberately absent for legacy, standby and read-only residents.
+    ...(visualWriterMode==='trusted_write'?{visualWrite:Object.freeze({
+      state:()=>visualWrite.state(),
+      materialize:input=>writeClosing?{status:'runtime_closing',publicationAuthority:false}:visualWrite.materialize(input),
+      commit:approval=>writeClosing?{status:'runtime_closing',publicationAuthority:false}:visualWrite.commit(approval),
+    })}:{}),
     setDeploymentReceipt(value){
       const receipt=String(value||'').trim();
       if(!/^(?:sha256:)?[a-f0-9]{64}$/i.test(receipt)){
@@ -1979,18 +2121,26 @@ export async function startFabricLocalRuntime({
       deploymentReceiptRef=receipt;
       return health();
     },
-    close:async()=>{
-      closeoutAlertDispatcher.stop();
-      studioAlertDispatcher.stop();
-      websiteAuditAlertDispatcher.stop();
-      signalAlertDispatcher.stop();
-      findMyPartAlertDispatcher.stop();
-      partnerAlertDispatcher.stop();
-      await faieSurface?.close();
-      await new Promise((resolve,reject)=>
-        server.close((error)=>error?reject(error):resolve())
-      );
-      if(visualStateEphemeral) fs.rmSync(visualDir,{recursive:true,force:true});
+    close:()=>{
+      writeClosing=true;
+      if(!runtimeClose)runtimeClose=(async()=>{
+        // Stop admitting HTTP work and finish accepted requests before
+        // fencing writers. Existing requests may still enqueue alerts.
+        await new Promise((resolve,reject)=>
+          server.close((error)=>error?reject(error):resolve())
+        );
+        await Promise.all([
+          closeoutAlertDispatcher.quiesce(),studioAlertDispatcher.quiesce(),
+          websiteAuditAlertDispatcher.quiesce(),signalAlertDispatcher.quiesce(),
+          findMyPartAlertDispatcher.quiesce(),partnerAlertDispatcher.quiesce(),
+          faieFence?faieFence.close():faieSurface?.close(),
+        ]);
+        if(visualStateEphemeral)fs.rmSync(visualDir,{recursive:true,force:true});
+        visualRecovery?.close();
+        visualDelivery?.close();
+        visualWrite?.close();
+      })();
+      return runtimeClose;
     },
   };
 }
@@ -2029,6 +2179,10 @@ if (direct) {
   }
   const runtime=await startFabricLocalRuntime({
     host,port,challengeToken,nodeReceiptPath,allocatorTokenFile,
+    commercialIntakeMode:process.env.EVERCRAFT_FABRIC_COMMERCIAL_INTAKE_MODE??'legacy',
+    faieWriterMode:process.env.EVERCRAFT_FABRIC_FAIE_WRITER_MODE??'legacy',
+    visualWriterMode:process.env.EVERCRAFT_FABRIC_VISUAL_WRITER_MODE??'legacy',
+    visualExpectedFingerprint:process.env.EVERCRAFT_FABRIC_VISUAL_EXPECTED_FINGERPRINT??'',
     visualStateDir,visualOrigin,visualIngestToken,sabanCapacityHealthFile,releaseRefFile
   });
   process.stdout.write(JSON.stringify({

@@ -92,6 +92,79 @@ export function resolveFabricLoopbackPort(value = 0) {
   return port;
 }
 
+// General MCP health is deliberately insufficient for explicitly requested
+// Visual write admission. Do not serialize the capability or its fingerprints.
+export function checkTrustedVisualWriteAdmission({route,record,capability,port}={}){
+ try{
+  const h=route?.health;
+  if(!Number.isInteger(port)||port<1024||port>65535||port===8787||
+     record?.result?.local_url!=='http://127.0.0.1:'+port||
+     route?.state!=='public_route_unbound'||route?.local_health_ok!==true||
+     !record?.result?.instance_id||h?.instance_id!==record.result.instance_id||
+     !record?.receipt?.receipt_hash||h?.deployment_receipt_ref!==record.receipt.receipt_hash||
+     h?.visual_writer_mode!=='trusted_write'||h?.visual_writer_authority!=='held'||
+     h?.visual_write_admission!=='admitted'||h?.visual_write_phase!=='ready'||
+     h?.visual_write_in_process_only!==true||h?.visual_desk_ingest_ready!==false||
+     h?.visual_desk_ready!==false||record?.public_route?.verified===true||
+     typeof capability?.state!=='function'||typeof capability?.materialize!=='function'||typeof capability?.commit!=='function')return false;
+  const state=capability.state();
+  return state?.status==='ready'&&state?.canWrite===true&&state?.authority==='held'&&state?.publicationAuthority===false;
+ }catch{return false;}
+}
+
+// Startup evidence only: ordinary health is not a current grant attestation.
+export function checkTrustedVisualPresentationAdmission({route,record,port,galleryRequired=false}={}){
+ const h=route?.health;
+ return Number.isInteger(port)&&port>=1024&&port<=65535&&port!==8787&&
+  record?.result?.local_url==='http://127.0.0.1:'+port&&route?.state==='public_route_unbound'&&
+  route?.local_health_ok===true&&Boolean(record?.result?.instance_id)&&h?.instance_id===record.result.instance_id&&
+  Boolean(record?.receipt?.receipt_hash)&&h?.deployment_receipt_ref===record.receipt.receipt_hash&&
+  record?.public_route?.verified!==true&&h?.visual_writer_mode==='signed_presented'&&
+  h?.visual_writer_authority==='held'&&h?.visual_signed_delivery_admission==='presented_delivery_admitted'&&
+  h?.visual_signed_delivery_session_admitted===true&&h?.visual_signed_presentation_session_admitted===true&&
+  h?.visual_signed_delivery_scope==='loopback_only_no_publication'&&h?.visual_desk_ingest_ready===false&&
+  h?.visual_desk_ready===false&&h?.visual_write_in_process_only===false&&
+  (!galleryRequired||h?.visual_signed_derivative_gallery_session_admitted===true);
+}
+async function verifyPresentedCatalog(port,trust){
+ try{
+  const expected=trust?.catalogGrant?.body?.catalogSha256;
+  if(typeof expected!=='string'||!/^[a-f0-9]{64}$/.test(expected))return false;
+  const res=await fetch('http://127.0.0.1:'+port+'/visuals/index.json',{redirect:'error',signal:AbortSignal.timeout(5000)});
+  const length=Number(res.headers.get('content-length'));
+  if(res.status!==200||res.headers.get('content-type')!=='application/json; charset=utf-8'||!Number.isSafeInteger(length)||length<1||length>1024*1024){await res.body?.cancel();return false;}
+  const reader=res.body.getReader(),digest=createHash('sha256');let total=0;
+  try{
+   while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>length)return false;digest.update(value);}
+   return total===length&&digest.digest('hex')===expected;
+  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+ }catch{return false;}
+}
+
+// Read back the fixed generated gallery routes, without relying on health alone.
+async function verifyPresentedGallery(port,trust){
+ try{
+  const expected=trust?.derivativeGalleryTrust?.galleryGrant?.body?.gallerySha256;
+  if(typeof expected!=='string'||!/^[a-f0-9]{64}$/.test(expected))return false;
+  const routes=['/visuals/derivatives/gallery/','/visuals/derivatives/gallery/managed/','/visuals/derivatives/gallery/standalone/'];
+  const entries=[];
+  for(const route of routes){
+   const res=await fetch('http://127.0.0.1:'+port+route,{redirect:'error',signal:AbortSignal.timeout(5000)});
+   const length=Number(res.headers.get('content-length'));
+   if(res.status!==200||res.headers.get('content-type')!=='text/html; charset=utf-8'||res.headers.get('cross-origin-resource-policy')!=='same-origin'||
+    res.headers.get('content-security-policy')!=="default-src 'none'; script-src 'none'; img-src 'self'; sandbox allow-same-origin; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"||
+    !Number.isSafeInteger(length)||length<1||length>1024*1024){await res.body?.cancel();return false;}
+   const reader=res.body.getReader(),digest=createHash('sha256');let total=0;
+   try{
+    while(true){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>length)return false;digest.update(value);}
+    if(total!==length)return false;
+    entries.push({route,bytes:total,sha256:digest.digest('hex')});
+   }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  }
+  return createHash('sha256').update(JSON.stringify({schema:'evercraft.visual-derivative-gallery-manifest.v1',entries})).digest('hex')===expected;
+ }catch{return false;}
+}
+
 export async function startLocalOrganism({
   root,
   nodeId = nodeIdDefault(),
@@ -113,6 +186,15 @@ export async function startLocalOrganism({
   zeroSpendCapacity = true,
   fabricLoopbackPort = 0,
   fabricEdgeCredentialsEnabled = false,
+  fabricCommercialIntakeMode = 'legacy',
+  fabricFaieWriterMode = 'legacy',
+  fabricVisualWriterMode = 'legacy',
+  fabricVisualStateDir = '',
+  fabricVisualOrigin = '',
+  fabricVisualExpectedFingerprint = '',
+  fabricVisualPresentedTrust = null,
+  fabricVisualWriteTrust = null,
+  fabricVisualWriterLockOptions = undefined,
   nativeBrowserBootstrap = true,
   nativeBrowserPreparer = prepareNativeBrowserRuntime,
   placementLabels = ['opportunistic', 'private', 'outbound-only', 'personal-compute', 'persistent-storage'],
@@ -122,7 +204,17 @@ export async function startLocalOrganism({
     throw new Error('releaseRef must be a 40-character immutable source reference');
   }
 
+  if (!['legacy','standby','exclusive'].includes(fabricCommercialIntakeMode)) throw Error('commercial_intake_mode_invalid');
+  if (!['legacy','standby','exclusive'].includes(fabricFaieWriterMode)) throw Error('faie_writer_mode_invalid');
+  if (!['legacy','standby','recovered_readonly','trusted_write','signed_presented'].includes(fabricVisualWriterMode)) throw Error('visual_writer_mode_invalid');
   const fabricPort = resolveFabricLoopbackPort(fabricLoopbackPort);
+  if(fabricVisualWriterMode==='trusted_write'&&fabricPort===0)throw Error('visual_write_port_required');
+  if(fabricVisualWriterMode==='trusted_write'&&!fabricVisualWriteTrust)throw Error('visual_write_trust_required');
+  if(fabricVisualWriterMode==='signed_presented'&&fabricPort===0)throw Error('visual_presented_port_required');
+  if(fabricVisualWriterMode==='signed_presented'&&!fabricVisualPresentedTrust)throw Error('visual_presented_trust_required');
+  const presentedTrust=fabricVisualWriterMode==='signed_presented'?structuredClone(fabricVisualPresentedTrust):null;
+  const galleryRequired=Boolean(presentedTrust&&Object.hasOwn(presentedTrust,'derivativeGalleryTrust'));
+  if(galleryRequired&&!presentedTrust.derivativeGalleryTrust?.galleryGrant)throw Error('visual_gallery_trust_required');
   const organismRoot = path.resolve(root);
   const residentFabricCredentialProvider = createResidentFabricCredentialProvider({
     root: organismRoot, port: fabricPort, enabled: fabricEdgeCredentialsEnabled,
@@ -224,6 +316,17 @@ export async function startLocalOrganism({
     zeroCost: zeroSpendCapacity === true,
     residentFabricCredentialProvider,
     residentSourceReleaseRef: releaseRef,
+    residentCommercialIntakeMode: fabricCommercialIntakeMode,
+    residentFaieWriterMode: fabricFaieWriterMode,
+    residentVisualWriterMode: fabricVisualWriterMode,
+    residentVisualStateDir: fabricVisualStateDir,
+    residentVisualOrigin: fabricVisualOrigin,
+    residentVisualExpectedFingerprint: fabricVisualExpectedFingerprint,
+    residentVisualPresentedTrust: presentedTrust,
+    residentVisualPresentedPort: fabricPort,
+    residentVisualWriteTrust: fabricVisualWriteTrust,
+    residentVisualWritePort: fabricPort,
+    residentVisualWriterLockOptions: fabricVisualWriterLockOptions,
     browserRuntimeFactory:
       nativeBrowser.ready === true &&
       typeof nativeBrowser.browserRuntimeFactory === 'function'
@@ -371,6 +474,16 @@ export async function startLocalOrganism({
       throw new Error('local organism route verification failed: ' + JSON.stringify(evidence));
     }
 
+    const visualWriteAdmitted=fabricVisualWriterMode==='trusted_write'&&checkTrustedVisualWriteAdmission({
+      route:fabricRoute,record:fabric,capability:seed.compute.getVisualWriteCapability(fabric.result.service_id),port:fabricPort
+    });
+    if(fabricVisualWriterMode==='trusted_write'&&!visualWriteAdmitted)throw Error('local_organism_visual_write_admission_failed');
+    const visualPresentationAdmitted=fabricVisualWriterMode==='signed_presented'&&checkTrustedVisualPresentationAdmission({
+      route:fabricRoute,record:fabric,port:fabricPort,galleryRequired
+    })&&!seed.compute.getVisualWriteCapability(fabric.result.service_id)&&await verifyPresentedCatalog(fabricPort,presentedTrust);
+    if(fabricVisualWriterMode==='signed_presented'&&!visualPresentationAdmitted)throw Error('local_organism_visual_presentation_admission_failed');
+    const visualGalleryAdmitted=galleryRequired&&visualPresentationAdmitted&&await verifyPresentedGallery(fabricPort,presentedTrust);
+    if(galleryRequired&&!visualGalleryAdmitted)throw Error('local_organism_visual_gallery_admission_failed');
     const pulse = await yard.getKaidancePulse('kaidance-local-resident');
 
     const enrollmentRequest = {
@@ -440,6 +553,9 @@ export async function startLocalOrganism({
         deployment_receipt: fabric.receipt.receipt_hash,
         service_id: fabric.result.service_id,
         state: fabricRoute.state,
+        visual_write_startup_admitted:visualWriteAdmitted,
+        visual_presentation_startup_admitted:visualPresentationAdmitted,
+        visual_derivative_gallery_startup_admitted:visualGalleryAdmitted,
         outbound_service_relay_supported:
           fabric.result.outbound_service_relay_supported === true,
         operator_edge_attestation_supported:
@@ -478,6 +594,7 @@ export async function startLocalOrganism({
       kaidance,
       core,
       fabric,
+      getVisualWriteCapability:()=>seed.compute.getVisualWriteCapability(fabric.result.service_id),
       pulse,
       receipt,
       enrollment_request: enrollmentRequest,
@@ -557,6 +674,9 @@ export async function startLocalOrganism({
       },
     };
   } catch (error) {
+    yard.stopLeaseKeeper('evercraft-fabric-local-resident');
+    yard.stopLeaseKeeper('systemia-core-local-resident');
+    yard.stopContinuityKeeper('kaidance-local-resident');
     if (remoteAdmission) {
       try { await remoteAdmission.close(); } catch {}
     }
@@ -633,6 +753,12 @@ if (isCli) {
     ).toLowerCase() !== 'false',
     fabricLoopbackPort: process.env.EVERCRAFT_FABRIC_MANAGED_LOOPBACK_PORT ?? '0',
     fabricEdgeCredentialsEnabled: process.env.EVERCRAFT_FABRIC_MANAGED_EDGE_CREDENTIALS === 'true',
+    fabricCommercialIntakeMode: process.env.EVERCRAFT_FABRIC_MANAGED_COMMERCIAL_INTAKE_MODE ?? 'legacy',
+    fabricFaieWriterMode: process.env.EVERCRAFT_FABRIC_MANAGED_FAIE_WRITER_MODE ?? 'legacy',
+    fabricVisualWriterMode: process.env.EVERCRAFT_FABRIC_MANAGED_VISUAL_WRITER_MODE ?? 'legacy',
+    fabricVisualStateDir: process.env.EVERCRAFT_FABRIC_MANAGED_VISUAL_STATE_DIR ?? '',
+    fabricVisualOrigin: process.env.EVERCRAFT_FABRIC_MANAGED_VISUAL_ORIGIN ?? '',
+    fabricVisualExpectedFingerprint: process.env.EVERCRAFT_FABRIC_MANAGED_VISUAL_EXPECTED_FINGERPRINT ?? '',
     nativeBrowserBootstrap: String(
       process.env.EVERCRAFT_NATIVE_BROWSER_BOOTSTRAP ?? 'true'
     ).toLowerCase() !== 'false',

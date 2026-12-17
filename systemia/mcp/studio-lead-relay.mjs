@@ -1,6 +1,7 @@
 // Commercial Studio -> Systemia Relay: private durable operational alert outbox.
 // Public buyer text never becomes instructions to agents or a public push payload.
 import fs from 'node:fs';
+import {createDrainableAlertDispatcher} from './drainable-alert-dispatcher.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import {createNotificationClient} from '../notification-fabric/client.mjs';
@@ -103,7 +104,7 @@ export function alertIntent(entry,recipient){
     data:{inquiry_reference:entry.reference,source:'studio_lead_form',contains_customer_pii:false},
   };
 }
-export async function deliverStudioAlerts({folder=baseDir(),recipient,notify,limit=15}){
+export async function deliverStudioAlerts({folder=baseDir(),recipient,notify,limit=15,canContinue=()=>true}){
   if(typeof notify!=='function'||!recipient)throw Error('studio_relay_not_configured');
   const outbox=path.join(folder,'alert-outbox'),receipts=path.join(folder,'alert-receipts');
   if(!fs.existsSync(outbox))return {queued:0,accepted:0,failed:0};
@@ -111,6 +112,7 @@ export async function deliverStudioAlerts({folder=baseDir(),recipient,notify,lim
   const files=fs.readdirSync(outbox).filter(f=>/^EC-STUDIO-[A-F0-9]{20}\.json$/.test(f)).sort().slice(0,limit);
   let accepted=0,failed=0;
   for(const file of files){
+    if(!canContinue())break;
     const filePath=path.join(outbox,file);
     try{
       if(!fs.lstatSync(filePath).isFile()||fs.lstatSync(filePath).isSymbolicLink())throw Error('unsafe_alert');
@@ -133,21 +135,11 @@ export function createStudioAlertDispatcher({folder=baseDir(),recipient=process.
   baseUrl=process.env.EVERCRAFT_NOTIFICATION_BASE_URL,token=process.env.EVERCRAFT_NOTIFICATION_INGEST_TOKEN,
   notify,intervalMs=60000}={}){
   const enabled=Boolean(recipient&&(notify||baseUrl&&token));
-  if(!enabled)return {enabled:false,dispatch:async()=>({state:'NOT_CONFIGURED'}),start:()=>{},stop:()=>{}};
+  if(!enabled)return createDrainableAlertDispatcher({enabled:false});
   const sender=notify||createNotificationClient({baseUrl,token,timeoutMs:3500}).notify;
-  let ongoing=false;
-  const dispatch=async()=>{
-    if(ongoing)return {state:'BUSY'};
-    ongoing=true;
-    try{
-      const recovery=recoverStudioAlerts({folder});
-      return {...await deliverStudioAlerts({folder,recipient,notify:sender}),recovery};
-    }
-    finally{ongoing=false;}
-  };
-  let timer=null;
-  return {enabled:true,dispatch,
-    start(){if(timer)return;timer=setInterval(()=>{void dispatch().catch(()=>{});},Math.max(5000,intervalMs));timer.unref?.();},
-    stop(){if(timer){clearInterval(timer);timer=null;}}
-  };
+  return createDrainableAlertDispatcher({enabled,intervalMs,runBatch:async(canContinue)=>{
+    if(!canContinue())return {queued:0,accepted:0,failed:0};
+    const recovery=recoverStudioAlerts({folder});
+    return {...await deliverStudioAlerts({folder,recipient,notify:sender,canContinue}),recovery};
+  }});
 }

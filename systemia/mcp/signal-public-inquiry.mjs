@@ -1,6 +1,7 @@
 // Evercraft Signal: consented, private incident-brief buyer intake.
 // Untrusted requests never become payment orders, missions, emergency alerts or entitlement.
 import fs from 'node:fs';
+import {createDrainableAlertDispatcher} from './drainable-alert-dispatcher.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -196,18 +197,16 @@ export function createSignalInquiryAlertDispatcher({
   notify,intervalMs=60000
 }={}){
   const enabled=Boolean(recipient&&(notify||baseUrl&&token));
-  if(!enabled)return {enabled:false,dispatch:async()=>({state:'NOT_CONFIGURED'}),start:()=>{},stop:()=>{}};
+  if(!enabled)return createDrainableAlertDispatcher({enabled:false});
   const sendNotification=notify||createNotificationClient({baseUrl,token,timeoutMs:3500}).notify;
-  let running=false,timer=null;
-  async function dispatch(){
-    if(running)return {state:'BUSY'};
-    running=true;
-    try{
+  return createDrainableAlertDispatcher({enabled,intervalMs,runBatch:async(canContinue)=>{
+    if(!canContinue())return {accepted:0,failed:0};
       const outbox=path.join(folder,'alert-outbox'),receipts=path.join(folder,'alert-receipts');
       safeFolder(folder);safeFolder(outbox);safeFolder(receipts);
       reconcileSignalAlertOutbox({storeDir:folder,key});
       let accepted=0,failed=0;
       for(const name of fs.readdirSync(outbox).filter(n=>/^ECS-[A-F0-9]{24}\.json$/.test(n)).sort().slice(0,15)){
+        if(!canContinue())break;
         const reference=name.slice(0,-5),file=path.join(outbox,name);
         try{
           const st=fs.lstatSync(file);
@@ -228,17 +227,12 @@ export function createSignalInquiryAlertDispatcher({
             dedupe_key:'signal:'+reference,dedupe_window_seconds:604800,
             data:{inquiry_reference:reference,contains_customer_pii:false}
           });
-          if(Number(response?.inboxed??response?.result?.inboxed??0)<1)throw Error('no_inbox_ack');
+          const inboxed=Number(response?.inboxed??response?.result?.inboxed??0);
+          if(!Number.isFinite(inboxed)||inboxed<1)throw Error('no_inbox_ack');
           privateWrite(receipts,name,JSON.stringify({reference,inboxed:true,human_seen:false})+'\n');
           fs.unlinkSync(file);accepted++;
         }catch{failed++}
       }
       return {accepted,failed};
-    }finally{running=false}
-  }
-  return {enabled,dispatch,start(){
-    if(timer)return;
-    timer=setInterval(()=>{void dispatch().catch(()=>{})},Math.max(5000,intervalMs));
-    timer.unref?.();
-  },stop(){if(timer)clearInterval(timer);timer=null}};
+  }});
 }

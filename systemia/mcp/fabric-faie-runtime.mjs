@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveFaieStateBinding } from './fabric-faie-state-binding.mjs';
 import { createFaieRuntime } from '../faie/runtime.mjs';
 import { faieCollectorConfigFromEnv } from '../faie/collectors.mjs';
 import { collectUsdaSoilAtPoint } from '../faie/soil-source.mjs';
@@ -111,7 +112,7 @@ function normalizedInvestigationInput(body={}){
 
 export function createFabricFaieSurface({
   runtime=null,
-  stateDir=process.env.FAIE_EDGE_STATE_DIR || path.join(os.tmpdir(),'evercraft-fabric-faIE'),
+  stateDir=undefined,
   intervalMs=Number(process.env.FAIE_INTERVAL_MS || 5*60*1000),
   fetchImpl=globalThis.fetch,
   collectorConfig=null,
@@ -121,12 +122,15 @@ export function createFabricFaieSurface({
   const moduleDir=path.dirname(fileURLToPath(import.meta.url));
   const pagePath=path.resolve(moduleDir,'../../public/faie/index.html');
   const ownsRuntime=!runtime;
+  // Capture the actual state binding at boot. An ambient variable introduced
+  // later, or an explicit different stateDir, must not claim durable custody.
+  const stateBinding=resolveFaieStateBinding({stateDir,configuredDir:process.env.FAIE_EDGE_STATE_DIR,externalRuntime:!ownsRuntime});
   const effectiveCollectorConfig=collectorConfig||faieCollectorConfigFromEnv({
     ...process.env,
     FAIE_REGION_PROFILE:process.env.FAIE_REGION_PROFILE||'yakima-basin-wa'
   });
   const faieRuntime=runtime||createFaieRuntime({
-    stateDir,
+    stateDir:stateBinding.stateDir,
     intervalMs,
     fetchImpl,
     collectorConfig:effectiveCollectorConfig
@@ -165,7 +169,7 @@ export function createFabricFaieSurface({
       base44_transport_enabled:false,
       public_preview_persists_queries:false,
       deployment_region_profile:runtimeHealth.official_collectors?.region_profile_id||null,
-      edge_state_persistence:process.env.FAIE_EDGE_STATE_DIR?'configured_persistent_or_operator_managed':'private_tmp_rebuildable'
+      edge_state_persistence:stateBinding.persistence
     };
   }
 
@@ -610,6 +614,7 @@ export function createFabricFaieSurface({
 
   async function close(){
     if(ownsRuntime){
+      if(typeof faieRuntime.quiesceCollectors==='function')await faieRuntime.quiesceCollectors();
       if(typeof faieRuntime.close==='function')faieRuntime.close();
       else faieRuntime.stop();
     }
