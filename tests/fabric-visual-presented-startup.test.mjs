@@ -13,6 +13,10 @@ import {materializeVisualBundle} from '../systemia/mcp/fabric-visual-materializa
 import {rasterGrantSigningBytes} from '../systemia/mcp/fabric-visual-signed-raster-delivery.mjs';
 import {projectVisualCatalog,catalogGrantSigningBytes} from '../systemia/mcp/fabric-visual-signed-catalog-delivery.mjs';
 import {projectVisualPresentation,visualPresentationDigest,presentationGrantSigningBytes} from '../systemia/mcp/fabric-visual-presentation.mjs';
+import {retainDerivatives} from '../systemia/mcp/fabric-visual-derivative-retention.mjs';
+import {derivativeGrantSigningBytes} from '../systemia/mcp/fabric-visual-signed-derivative-delivery.mjs';
+import {projectDerivativeGallery,derivativeGalleryDigest,derivativeGallerySigningBytes} from '../systemia/mcp/fabric-visual-derivative-gallery.mjs';
+import {openUnifiedVisualDelivery} from '../systemia/mcp/fabric-visual-unified-delivery.mjs';
 const origin='https://fixture.invalid/visuals';
 const campaign=JSON.parse(fs.readFileSync(new URL('../systemia/graphics-command/campaigns/website-audit-attention.json',import.meta.url),'utf8'));
 const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jf2sAAAAASUVORK5CYII=','base64');
@@ -52,7 +56,7 @@ async function fixture(fn){
    visualWriterMode:'signed_presented',visualStateDir:stateDir,visualOrigin:origin,visualWriterLockOptions:lockOptions,
    visualPresentedDeliveryTrust:trust,visualIngestToken:'x'.repeat(40)};
   const start=async overrides=>{const s=await startFabricLocalRuntime({...options,...overrides});sessions.push(s);return s;};
-  return await fn({root,stateDir,inventory,before,file,url,trust,options,start,projection,pages});
+  return await fn({root,stateDir,inventory,before,file,url,trust,options,start,projection,pages,sign,sha,now});
  }finally{try{await Promise.all(sessions.map(s=>s.close()));}finally{fs.rmSync(root,{recursive:true,force:true});}}
 }
 const health=async s=>(await fetch(s.url+'/health')).json();
@@ -109,4 +113,58 @@ test('failed signed Fabric HTTP bind releases custody for an explicit successor'
   const a=await f.start();assert.equal((await request(a,f.url)).status,200);
   assert.deepEqual(f.inventory().files,f.before.files);
  }finally{if(server.listening)await new Promise(resolve=>server.close(resolve));}
+}));
+
+function makeGallery(f){
+ const source=path.join(f.root,'derivative-source'),parent=path.join(f.root,'retention');
+ fs.mkdirSync(source,{mode:0o700});fs.mkdirSync(parent,{mode:0o700});
+ const hash=f.sha(png),archiveDigest='a'.repeat(64),entries=[];
+ for(const role of ['standalone','managed'])for(let i=0;i<18;i++){
+  const derivativePath=role+'-'+String(i).padStart(2,'0')+'.png';
+  fs.writeFileSync(path.join(source,derivativePath),png,{mode:0o600});
+  entries.push({role,sourcePath:'fixture/art-'+i+'.svg',sourceSha256:'b'.repeat(64),derivativePath,derivativeSha256:hash,bytes:png.length,width:1,height:1});
+ }
+ const manifest=Buffer.from(JSON.stringify({schema:'evercraft.visual-private-derivatives.v1',inventorySha256:archiveDigest,method:'chromium-svg-image-canvas-png-v1',maxDimension:1600,entries}));
+ fs.writeFileSync(path.join(source,'manifest.json'),manifest,{mode:0o600});
+ const manifestDigest=f.sha(manifest),receipt=retainDerivatives({source,parent,archiveDigest,manifestDigest});
+ const root=path.join(parent,receipt.archive_id),anchor={storeId:'fixture-artwork',origin,sequence:1,archiveDigest,manifestDigest};
+ const body={schema:'evercraft.visual-derivative-delivery-grant.v1',...anchor,notBeforeMs:f.now-1000,expiresAtMs:f.now+30000,hashes:[hash]};
+ const projection=projectDerivativeGallery({root,archiveDigest,manifestDigest,hashes:[hash]});
+ const galleryBody={schema:'evercraft.visual-derivative-gallery-grant.v1',derivativeGrantBody:body,gallerySha256:derivativeGalleryDigest(projection.pages)};
+ return {root,anchor,grant:f.sign(body,derivativeGrantSigningBytes),galleryGrant:f.sign(galleryBody,derivativeGallerySigningBytes),projection,hash};
+}
+test('explicit unified Fabric startup delivers unchanged catalog and signed historical gallery; incomplete gallery fails closed and releases custody',{timeout:20000},()=>fixture(async f=>{
+ const g=makeGallery(f),trust={...f.trust,derivativeGalleryTrust:{root:g.root,anchor:g.anchor,grant:g.grant,galleryGrant:g.galleryGrant}};
+ const missing=await f.start({visualPresentedDeliveryTrust:{...trust,derivativeGalleryTrust:{...trust.derivativeGalleryTrust,galleryGrant:undefined}}});
+ assert.equal((await health(missing)).visual_writer_mode,'standby');
+ assert.equal((await request(missing,'/visuals/index.json')).status,503);
+ const a=await f.start({visualPresentedDeliveryTrust:trust}),h=await health(a);
+ assert.equal(h.visual_writer_mode,'signed_presented');assert.equal(h.visual_signed_derivative_gallery_session_admitted,true);
+ assert.deepEqual(Buffer.from(await (await request(a,'/visuals/index.json')).arrayBuffer()),f.projection);
+ for(const [route,bytes] of g.projection.pages){
+  const r=await request(a,route);assert.equal(r.status,200);assert.deepEqual(Buffer.from(await r.arrayBuffer()),bytes);
+ }
+ const image='/visuals/derivatives/'+g.hash+'.png';
+ assert.deepEqual(Buffer.from(await (await request(a,image)).arrayBuffer()),png);
+ assert.equal((await request(a,'/visuals/derivatives/manifest.json')).status,404);
+ assert.equal((await request(a,'/api/visuals/ingest',{method:'POST'})).status,405);
+ for(const secret of [g.root,g.anchor.manifestDigest,g.grant.signature,g.galleryGrant.signature])assert.ok(!JSON.stringify(h).includes(secret));
+ await a.close();
+ const normal=await f.start();assert.equal((await health(normal)).visual_signed_derivative_gallery_session_admitted,false);
+ assert.equal((await request(normal,image)).status,404);
+ assert.deepEqual(f.inventory().files,f.before.files);
+}));
+test('unified catalog and gallery share earliest grant expiry and rollback revocation',{timeout:20000},()=>fixture(async f=>{
+ const g=makeGallery(f);let now=f.now;
+ const open=()=>openUnifiedVisualDelivery({stateDir:f.stateDir,origin,...f.trust,lockOptions:f.options.visualWriterLockOptions,derivativeGalleryTrust:{root:g.root,anchor:g.anchor,grant:g.grant,galleryGrant:g.galleryGrant},clock:()=>now});
+ const status=(s,url)=>{let code;assert.equal(s.handle({url,method:'GET',headers:{}},{writeHead(c){code=c;},end(){}}),true);return code;};
+ const cat='/visuals/index.json',art='/visuals/derivatives/gallery/';
+ const s=open();try{
+  assert.equal(s.canDeliver,true);assert.equal(status(s,cat),200);assert.equal(status(s,art),200);
+  now=g.grant.body.expiresAtMs;assert.equal(status(s,cat),503);now=f.now;assert.equal(status(s,art),503);
+ }finally{s.close();}
+ const rollback=open();try{
+  assert.equal(rollback.canDeliver,true);now=f.now-1;assert.equal(status(rollback,art),503);now=f.now;assert.equal(status(rollback,cat),503);
+ }finally{rollback.close();}
+ const next=open();try{assert.equal(next.canDeliver,true);next.close();assert.equal(status(next,cat),503);assert.equal(status(next,art),503);}finally{next.close();}
 }));
