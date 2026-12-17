@@ -9,7 +9,7 @@ import {reviewOwnedDrafts} from './owned-draft-review.mjs';
 
 const PINNED={
  'owned-gmail-binding.mjs':'f4648fb2dd41493ea0580afbbac33b656010a4b6',
- 'owned-gmail-import.mjs':'d864bdaae8a05d207c74711cd86cf311d6781b1d'
+ 'owned-gmail-import.mjs':'a81226baa6fe39db1f268fe63a5a08bc56904cd6'
 };
 export function verifySource(directory){
  if(!path.isAbsolute(directory)||fs.realpathSync(directory)!==directory)throw Error('gmail_binding_source_hold');
