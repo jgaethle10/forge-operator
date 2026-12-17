@@ -5,6 +5,8 @@ on:
     paths:
       - "systemia/compute/remote-operator.mjs"
       - "systemia/yard/remote-broker-resident.mjs"
+      - "systemia/yard/operator.mjs"
+      - "systemia/yard/route-persistence.proof.mjs"
       - "tests/remote-broker-resident.test.mjs"
       - "systemia/compute/network-observer.mjs"
       - "systemia/compute/remote-operator.test.mjs"
@@ -26,6 +28,8 @@ on:
     paths:
       - "systemia/compute/remote-operator.mjs"
       - "systemia/yard/remote-broker-resident.mjs"
+      - "systemia/yard/operator.mjs"
+      - "systemia/yard/route-persistence.proof.mjs"
       - "tests/remote-broker-resident.test.mjs"
       - "systemia/compute/network-observer.mjs"
       - "systemia/compute/remote-operator.test.mjs"
@@ -58,6 +62,8 @@ jobs:
           node-version: 22
       - name: Prove isolated resident broker and cold trust guard
         run: node --test tests/remote-broker-resident.test.mjs
+      - name: Prove route hold persistence
+        run: node systemia/yard/route-persistence.proof.mjs
       - name: Prove operator core
         run: node systemia/compute/remote-operator.test.mjs
       - name: Prove outbound remote operator
