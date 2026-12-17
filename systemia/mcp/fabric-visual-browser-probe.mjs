@@ -82,6 +82,13 @@ export async function openVisualBrowser({binary,profile}){
    await waitFor('location.href === '+JSON.stringify(url)+' && document.readyState === "complete"');
   },evaluate,waitFor,close,
   async configureMotionViewport(){await call('Emulation.setDeviceMetricsOverride',{width:1080,height:1920,deviceScaleFactor:1,mobile:false});},
+  async synchronizeMotionPaint(){
+   // Fixed layout flush and two animation-frame opportunities, not an assertion
+   // that a compositor surface is current. The capture gate verifies that separately.
+   await call('Page.bringToFront');
+   const r=await call('Runtime.evaluate',{expression:"(async()=>{await document.fonts.ready; document.getElementById('stage').getBoundingClientRect(); await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))); return true;})()",awaitPromise:true,returnByValue:true});
+   if(r.exceptionDetails||r.result?.value!==true)throw Error('paint_barrier_failed');
+  },
   async captureMotionFrame(){
    const r=await call('Page.captureScreenshot',{format:'png',fromSurface:true,captureBeyondViewport:false,clip:{x:0,y:0,width:1080,height:1920,scale:0.5}});
    if(typeof r.data!=='string'||r.data.length>3500000)throw Error('frame_capture_budget');
