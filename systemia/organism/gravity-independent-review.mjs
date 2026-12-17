@@ -26,7 +26,7 @@ function readPrivate(dir,name,max){
 function publicUrl(v){
  try{const u=new URL(v);return typeof v==='string'&&v.length<=2048&&u.protocol==='https:'&&!u.username&&!u.password&&!u.port&&!u.hash&&/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(u.hostname)&&!/\.(local|internal|localhost|test|invalid|example)$/i.test(u.hostname);}catch{return false;}
 }
-export function assessGravityIndependentReview({radarStateDir,canonicalGoalDir,goalKey,privateReviewDir,review,attestation,reviewerTrust,now=new Date().toISOString()}={}){
+export function assessGravityIndependentReview({radarStateDir,canonicalGoalDir,goalKey,privateReviewDir,review,attestation,reviewerTrust,trustedApprovalKeys={},now=new Date().toISOString()}={}){
  const at=Date.parse(now);
  if(!Number.isFinite(at))fail('invalid_review_clock');
  const current=readCurrentGravityResearch({radarStateDir,canonicalGoalDir,goalKey,now});
@@ -76,6 +76,10 @@ export function assessGravityIndependentReview({radarStateDir,canonicalGoalDir,g
     entry.key_id===task.authorization_proof?.key_id||typeof entry.public_key_pem!=='string')fail('independent_reviewer_required');
  const key=createPublicKey(entry.public_key_pem);
  if(key.asymmetricKeyType!=='ed25519')fail('reviewer_key_invalid');
+ const approvalKeyId=task.authorization_proof?.key_id;
+ if(!approvalKeyId||!Object.hasOwn(trustedApprovalKeys,approvalKeyId))fail('original_approval_trust_anchor_required');
+ const approvalKey=createPublicKey(trustedApprovalKeys[approvalKeyId]);
+ if(approvalKey.asymmetricKeyType!=='ed25519'||key.export({type:'spki',format:'der'}).equals(approvalKey.export({type:'spki',format:'der'})))fail('independent_reviewer_key_required');
  const claims=payload.claims,issued=Date.parse(payload.issued_at),expiry=Date.parse(claims?.expires_at);
  if(!exact(claims,['scope','review_sha256','expires_at'])||claims.scope!=='gravity.independent-claim-review'||
     claims.review_sha256!==digest(review)||!Number.isFinite(issued)||issued<reviewed||issued>at||
