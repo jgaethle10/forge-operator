@@ -126,8 +126,12 @@ test('resident public binding is explicitly approved and remains on the lease-ow
   const health={ok:true,service:'remote-capacity-broker',runtime:'Evercraft Compute',
     instance_id:'test-instance',deployment_receipt_bound:true, deployment_receipt_ref:'test-receipt',
     secure_envelope_schema:'evercraft.secure-envelope.v1'};
-  let writes=0;
-  const yard={async verifyPublicRoute(id,opts){
+  let writes=0, holds=0;
+  const yard={withdrawBrokerPublicRoute(id){
+    assert.equal(id,'evercraft-remote-broker-resident');
+    holds++;
+    delete record.public_route;
+  },async verifyPublicRoute(id,opts){
     assert.equal(id,'evercraft-remote-broker-resident');
     assert.deepEqual(opts,{origin,allowLoopbackProof:false});
     writes++;
@@ -142,6 +146,9 @@ test('resident public binding is explicitly approved and remains on the lease-ow
   assert.equal(writes,1);
   assert.equal((await refreshResidentRoute({yard,record,origin,fetchHealth:async()=>({...health,instance_id:'wrong'})})).public_https_verified,false);
   assert.equal(writes,1);
+  assert.equal(holds,1);
+  assert.equal(record.public_route,undefined);
   assert.equal((await refreshResidentRoute({yard,record,origin,fetchHealth:async()=>{throw Error('offline')}})).public_route_state,'hold');
   assert.equal(writes,1);
+  assert.equal(holds,2);
 });
