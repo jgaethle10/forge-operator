@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - "systemia/compute/remote-operator.mjs"
+      - "systemia/yard/remote-broker-resident.mjs"
+      - "tests/remote-broker-resident.test.mjs"
       - "systemia/compute/network-observer.mjs"
       - "systemia/compute/remote-operator.test.mjs"
       - "systemia/compute/runtime-node.mjs"
@@ -23,6 +25,8 @@ on:
     branches: [main]
     paths:
       - "systemia/compute/remote-operator.mjs"
+      - "systemia/yard/remote-broker-resident.mjs"
+      - "tests/remote-broker-resident.test.mjs"
       - "systemia/compute/network-observer.mjs"
       - "systemia/compute/remote-operator.test.mjs"
       - "systemia/compute/runtime-node.mjs"
@@ -52,6 +56,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Prove isolated resident broker and cold trust guard
+        run: node --test tests/remote-broker-resident.test.mjs
       - name: Prove operator core
         run: node systemia/compute/remote-operator.test.mjs
       - name: Prove outbound remote operator
