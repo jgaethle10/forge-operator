@@ -49,6 +49,7 @@ import { createFencedFaieSurface } from './fabric-faie-writer-authority.mjs';
 import {openVisualRecovery} from './fabric-visual-recovery.mjs';
 import {openSignedRasterDelivery} from './fabric-visual-signed-raster-delivery.mjs';
 import {openPresentedVisualDelivery} from './fabric-visual-combined-delivery.mjs';
+import {openUnifiedVisualDelivery} from './fabric-visual-unified-delivery.mjs';
 import {openVisualWriteSession} from './fabric-visual-write-session.mjs';
 import {gatherGitEntriesAsync,makePublicSnapshot} from '../hudson/publish-public-snapshot.mjs';
 import {createHudsonFeedCache} from '../hudson/public-feed-cache.mjs';
@@ -454,7 +455,9 @@ export async function startFabricLocalRuntime(options={}){
     }
     if(visualRequested==='signed_presented'){
       const trust=options.visualPresentedDeliveryTrust;
-      visualDelivery=openPresentedVisualDelivery({stateDir:options.visualStateDir,origin:options.visualOrigin,
+      const open=trust&&Object.hasOwn(trust,'derivativeGalleryTrust')?openUnifiedVisualDelivery:openPresentedVisualDelivery;
+      visualDelivery=open({stateDir:options.visualStateDir,origin:options.visualOrigin,
+        derivativeGalleryTrust:trust?.derivativeGalleryTrust,
         storeId:trust?.storeId,checkpoint:trust?.checkpoint,publicKeyPem:trust?.publicKeyPem,
         catalogGrant:trust?.catalogGrant,rasterGrant:trust?.rasterGrant,presentationGrant:trust?.presentationGrant,
         lockOptions:options.visualWriterLockOptions});
@@ -934,6 +937,7 @@ async function startFabricLocalRuntimeInternal({
     visual_signed_delivery_admission:visualDelivery?.status??'not_requested',
     visual_signed_delivery_session_admitted:visualDelivery?.canDeliver===true,
     visual_signed_presentation_session_admitted:visualDelivery?.presentationAdmitted===true,
+    visual_signed_derivative_gallery_session_admitted:visualDelivery?.derivativeGalleryAdmitted===true,
     visual_signed_delivery_scope:'loopback_only_no_publication',
     visual_custody_admission:visualRecovery?.admission??'not_requested',
     visual_recovered_bundle_count:visualRecovery?.canRecover?visualRecovery.bundleCount:0,
