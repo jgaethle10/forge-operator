@@ -13,6 +13,7 @@ import {classifyNext} from '../evermaps/cemetery/source-classification.mjs';
 import {writeKaidanceNextAction} from './kaidance-next-action.mjs';
 import {runRevenuePulse} from '../proof-first-sales/kaidance-revenue-pulse.mjs';
 import {commercialContinuityPulse} from '../revenue-desk/commercial-continuity-review.mjs';
+import {runGmailArchiveHeartbeat} from '../revenue-desk/owned-gmail-archive-heartbeat.mjs';
 import {runGlobalOpportunityScout} from './kaidance-global-opportunity-scout.mjs';
 import {runKaidanceCreativeDevelopment} from './kaidance-creative-development.mjs';
 import {runLearningCommunityCycle} from './kaidance-learning-community-cycle.mjs';
@@ -675,6 +676,16 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     commercialContinuityRoot:process.env.SYSTEMIA_COMMERCIAL_CONTINUITY_ROOT||'',
     commercialHistoricalFile:process.env.SYSTEMIA_COMMERCIAL_HISTORICAL_RECEIPT||'',
     commercialRecentFile:process.env.SYSTEMIA_COMMERCIAL_RECENT_SNAPSHOT||''});
+  // Existing company tick only; archive failures must never block other lanes.
+  let gmailArchive={status:'held',send_authority:false};
+  try{
+   gmailArchive=await runGmailArchiveHeartbeat({
+    enabled:process.env.SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED==='true',
+    githubActions:process.env.GITHUB_ACTIONS==='true',
+    companyDuplicate:result.duplicate,tick:result.tick,now:new Date(),
+    root:process.env.SYSTEMIA_COMMERCIAL_CONTINUITY_ROOT||''
+   });
+  }catch{gmailArchive={status:'archive_sub_lane_hold',send_authority:false}}
   // Private estate observation on the existing committed tick, after the
   // company/revenue cycle. A separate owner binding file is mandatory.
   const companyInventory=await runPrivateCompanyInventory({
@@ -749,6 +760,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    aircore_verified_cadr_cfm:null,aircore_prototype_built:false,
    next_action_execution_authorized:false,
    company_inventory_observation:companyInventory.status,
+   gmail_archive:gmailArchive,
    creative_development:creative,
    nextgen_handoff:handoff,
    research_courier:researchCourier,
