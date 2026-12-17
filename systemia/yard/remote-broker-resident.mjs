@@ -226,6 +226,7 @@ export async function startPrivateBroker({
       observed_at:new Date().toISOString(),
       local_broker_health_verified:state==='healthy',
       ...routeStatus,
+      public_https_verified:state==='healthy'&&routeStatus.public_https_verified,
       production_remote_device_authorized_by_this_runner:false,
       remote_agent_enabled_by_this_runner:false,
       public_edge_changed:false,
