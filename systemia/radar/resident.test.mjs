@@ -222,6 +222,9 @@ test('editorial leads use existing resident cycle, persist across restart, and n
   assert.equal(calls,2);assert.equal(first.collected_observations,3);
   assert.equal(first.editorial_source_capture.captured,1);assert.equal(articleCalls,1);
   assert.equal(first.editorial_research.ready_for_review,1);
+  assert.equal(first.editorial_review_nominations.nominated,1);
+  const nominated=JSON.parse(fs.readFileSync(path.join(root,'editorial-review-nominations.json'),'utf8'));
+  assert.equal(nominated.admitted,0);assert.equal(nominated.dispatched,0);
   const research=JSON.parse(fs.readFileSync(path.join(root,'editorial-research-packets.json'),'utf8'));
   assert.equal(research.packets.length,1);assert.deepEqual(research.packets[0].verified_claims,[]);
   const capture=JSON.parse(fs.readFileSync(path.join(root,'editorial-source-capture.json'),'utf8'));
@@ -231,10 +234,13 @@ test('editorial leads use existing resident cycle, persist across restart, and n
   assert.ok(!JSON.stringify(resident.latest()).includes(headline));
   assert.ok(!fs.readFileSync(path.join(root,'journal-editorial-packet.json'),'utf8').includes(headline));
   resident=createRadarResident({stateDir:root,fetchImpl,clock:now,editorialDiscoveryEnabled:true});
-  const second=await resident.runOnce();assert.equal(second.editorial_discovery.new_leads,0);assert.equal(second.editorial_source_capture.attempted,0);assert.equal(articleCalls,1);
+  const second=await resident.runOnce();assert.equal(second.editorial_discovery.new_leads,0);assert.equal(second.editorial_source_capture.attempted,0);
+  assert.equal(second.editorial_review_nominations.nominated,1);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(root,'editorial-review-nominations.json'),'utf8')).nominations[0].dedupe_key,nominated.nominations[0].dedupe_key);assert.equal(articleCalls,1);
   outage=true;const third=await resident.runOnce();assert.equal(third.status,'pass');
   assert.equal(third.editorial_discovery.status,'failed');assert.equal(third.editorial_discovery.new_leads,null);assert.equal(third.editorial_source_capture.attempted,0);assert.equal(articleCalls,1);
   assert.equal(third.editorial_research.ready_for_review,0);assert.equal(third.editorial_research.held,1);
+  assert.equal(third.editorial_review_nominations.nominated,0);
   const saved=JSON.parse(fs.readFileSync(path.join(root,'editorial-discovery.json'),'utf8'));
   assert.equal(saved.leads.length,1);assert.equal(saved.leads[0].current_cycle,false);
   assert.equal(saved.publication_authority,false);
