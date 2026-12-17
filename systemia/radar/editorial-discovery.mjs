@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 // Editorial discovery only. Fixed public endpoints, bounded RSS subset.
 // Feed headlines are leads, not verified event claims or media rights.
 export const EDITORIAL_FEEDS=Object.freeze([
@@ -64,4 +65,44 @@ export async function collectEditorialLeads({fetchImpl=globalThis.fetch,now=new 
   }catch{receipts.push({source:feed.id,status:'failed',lead_count:null});}
  }
  return {schema:'evercraft.gravity.editorial-discovery.v1',observed_at:now,leads:[...rows.values()],receipts,publication_authority:false};
+}
+
+
+// Private source capture only: article HTML is untrusted evidence, never a prompt,
+// renderable asset, verified claim, or publication grant. Bounded by count and bytes.
+export async function captureEditorialSources({leads=[],previous=null,fetchImpl=globalThis.fetch,now}={}){
+ const at=Date.parse(now);
+ if(!Number.isFinite(at))throw Error('invalid_clock');
+ if(previous!==null&&(previous.schema!=='evercraft.gravity.source-capture.v1'||!Array.isArray(previous.records)||previous.records.length>24))throw Error('invalid_capture_state');
+ const fresh=x=>Number.isFinite(Date.parse(x.source_published_at))&&Date.parse(x.source_published_at)<=at&&at-Date.parse(x.source_published_at)<=72*3600000;
+ const records=new Map((previous?.records||[]).filter(fresh).map(x=>[x.source_url,x]));
+ let attempted=0,captured=0,failed=0,held=0;
+ const eligible=leads.filter(x=>x.current_cycle===true&&fresh(x)).sort((a,b)=>Date.parse(a.source_published_at)-Date.parse(b.source_published_at)||a.source_url.localeCompare(b.source_url));
+ for(const lead of eligible){
+  if(attempted>=3)break;
+  const feed=EDITORIAL_FEEDS.find(x=>x.id===lead.source_feed);
+  let url;try{url=new URL(lead.source_url);}catch{held++;continue;}
+  if(!feed||url.protocol!=='https:'||url.username||url.password||url.port||url.search||url.hash||!feed.hosts.includes(url.hostname)||url.href!==lead.source_url){held++;continue;}
+  const prior=records.get(url.href);
+  const same=prior?.source_published_at===lead.source_published_at&&prior?.headline===lead.headline;
+  if(same&&prior.status==='captured_unreviewed')continue;
+  if(same&&at-Date.parse(prior.attempted_at)<30*60000)continue;
+  if(!prior&&records.size>=24){held++;continue;}
+  attempted++;
+  const row={source_url:url.href,source_feed:feed.id,source_published_at:lead.source_published_at,headline:lead.headline,attempted_at:now,
+   status:'capture_failed',truth_state:'REPORTED',rights_state:'UNKNOWN',publication_authority:false};
+  try{
+   const response=await fetchImpl(url.href,{redirect:'error',signal:AbortSignal.timeout(12000),headers:{accept:'text/html, application/xhtml+xml','user-agent':'Evercraft-Systemia-Radar/1.0'}});
+   if(!response.ok||!/^\s*(?:text\/html|application\/xhtml\+xml)(?:\s*;|\s*$)/i.test(response.headers.get('content-type')||''))throw Error('article_response_not_admitted');
+   const html=await readBounded(response);
+   if(!html.trim()||Buffer.byteLength(html)>MAX)throw Error('article_body_not_admitted');
+   records.set(url.href,{...row,status:'captured_unreviewed',decoded_utf8_sha256:createHash('sha256').update(html,'utf8').digest('hex'),decoded_utf8_bytes:Buffer.byteLength(html),untrusted_html:html,
+    next_action:'independent_article_claim_review_and_rights_check'});
+   captured++;
+  }catch{
+   records.set(url.href,{...row,next_action:'retry_source_capture_after_backoff'});failed++;
+  }
+ }
+ return {schema:'evercraft.gravity.source-capture.v1',observed_at:now,records:[...records.values()],
+  summary:{attempted,captured,failed,held,retained:records.size,publication_authority:false},publication_authority:false};
 }
