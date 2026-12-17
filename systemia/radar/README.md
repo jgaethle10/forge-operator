@@ -281,3 +281,18 @@ The existing durable goal dispatcher persists the attempt before the callback. T
 The owner-side `systemia/organism/gravity-independent-review.mjs` reader binds a signed human research review to the exact current Radar packet, retained local draft, intent and held goal attempt. The reviewer key must be independently owner-pinned and cryptographically distinct from the original approval key. Claimed corroboration requires at least two declared independent source families and URLs, including the exact primary capture. Changed draft bytes, changed review text, missing source lineage, stale inputs and reused keys hold. The review is read-only and leaves the existing recovery hold untouched.
 
 An accepted reviewer attestation establishes accountability and integrity, not independent retrieval or factual truth. Source independence and capture receipts must be independently verified before editorial qualification; the function neither fetches secondary sources nor grants rights, publication, completion or replay authority. The current tests exercise synthetic source captures, local inference and keys only. No live reviewer enrollment, private host activation or new scheduler is included.
+
+
+### Independent source readback and commissioning checkpoint
+
+`systemia/organism/gravity-source-readback.mjs` independently retrieves the exact HTTPS URLs in a current authenticated review, but only after every URL and declared independence family matches the owner-supplied approved source registry. Default budget is zero; maximum six requests per invocation, each with a ten-second timeout, one MiB body cap, no redirects, no credentials and no paid model inference. The owner runtime must provide trustworthy public-source DNS/egress controls and never enroll internal destinations. The signed review and held goal are rechecked after retrieval. Any missing source, changed decoded UTF-8 digest, stale cycle or unapproved scope holds; matching bytes do not verify a source's claims, semantic independence or media rights. Dynamic HTML may legitimately change and require fresh review. No raw fetched content is returned or published.
+
+Commissioning checklist (not completed by source changes):
+1. Verify all workflows against the exact PR head, then integrate the reviewed release through the existing owned deployment route.
+2. Read the real Radar resident's installed revision, private state root, discovery flag and latest successful cycle receipt. Never start a duplicate clock.
+3. Bind the canonical Systemia goal directory and owner-approved residual capacity; obtain an actual admission receipt and a distinct signed local-review attempt with the existing Raven/Ollama gateway.
+4. Enroll the independent reviewer and public-source registry through owner authority; verify the fresh source readback and independent claim review.
+5. Connect the existing company editorial and original media production gates, then accept a specific approved immutable Harbor package through the existing delivery adapter. Obtain Harbor pickup and independently confirmed provider readback. No personal profile authorization, public metrics or internal receipts.
+6. Reconcile the seven previously assigned Gravity stories and Harbor redundant radar/intake state from actual receipts; no duplicate assignments or stale reposts.
+
+The new source reader is an explicit owner-side operation, not a scheduled consumer. Test fixtures are synthetic; no live deployment, TOWI execution, Saban capacity lease, Harbor pickup or publication is established here.
