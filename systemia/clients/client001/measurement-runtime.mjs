@@ -12,6 +12,14 @@ const STAGES=new Set(['page_visit','cta_intent']);
 const SAFE=/^[a-z0-9][a-z0-9_-]{0,39}$/;
 const MONTH=/^\d{4}-(0[1-9]|1[0-2])$/;
 const DAY=/^\d{4}-\d{2}-\d{2}$/;
+const INQUIRY_CAMPAIGN_SOURCES=Object.freeze({
+ 'fb-post':['evercraft_social','client_social'],
+ 'fb-reel':['evercraft_social','client_social'],
+ 'ig-reel':['evercraft_social','client_social'],
+ 'qr':['offline','referral'],
+ 'partner':['referral']
+});
+
 const HOST=/^[a-z0-9](?:[a-z0-9.-]{1,251}[a-z0-9])?$/;
 const err=message=>{throw Error(message)};
 const validDay=d=>DAY.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
@@ -40,7 +48,17 @@ export function draftCampaignLink({baseUrl,approvedHost,source,campaign,medium='
  url.searchParams.set('utm_source',source);
  url.searchParams.set('utm_medium',medium);
  url.searchParams.set('utm_campaign',campaign);
+ // Optional fixed, nonpersonal token carries through only to the customer's
+ // own prepared email, with no beacon or Evercraft inbox access. The browser
+ // cannot prove that any mail was sent, received or converted.
+ const eligible=Object.hasOwn(INQUIRY_CAMPAIGN_SOURCES,campaign);
+ if(eligible&&!INQUIRY_CAMPAIGN_SOURCES[campaign].includes(source))
+  err('campaign_source_mismatch');
+ if(eligible)url.searchParams.set('otg_source',campaign);
+ const reference=eligible?'OTG-'+campaign.toUpperCase():null;
  return {state:'DRAFT_DO_NOT_PUBLISH',url:url.toString(),
+  prepared_email_reference:reference,
+  prepared_email_reference_is_not_a_sent_inquiry:true,
   source_asserted_not_proven:true,customer_action_observed:false};
 }
 export function validateBeacon(value,approvedCampaigns=[]){
