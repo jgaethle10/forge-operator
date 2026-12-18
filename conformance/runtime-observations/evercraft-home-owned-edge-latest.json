@@ -7,8 +7,8 @@
   "service": "evercraft-home",
   "authority": "evercraft",
   "auth_mode": "passport",
-  "instance_id": "home_3e06b2bd-3cec-47dc-9c8d-aa8faf7c7af7",
-  "source_release_ref": "682ee7c52e7a02676117aa3bdd8210053848af1b",
+  "instance_id": "home_88b97a62-1dbd-4f9e-b940-8217e66eb6ce",
+  "source_release_ref": "e87380595643e699c285d8d235d8e5fc516cf2de",
   "clip_connection_ui_verified": true,
   "clip_diagnostic_anonymous_access_denied": true,
   "clip_auto_publishing_verified": false,
@@ -23,15 +23,15 @@
   "external_identity_provider_required": false,
   "external_ai_required": false,
   "base44_required": false,
-  "observed_at": "2026-12-17T22:55:41Z",
+  "observed_at": "2026-12-18T02:20:10Z",
   "academy_research_observation": {
     "schema": "evercraft.academy.readiness-observation.v1",
     "mode": "public",
-    "observed_at": "2026-12-17T22:55:42.213Z",
+    "observed_at": "2026-12-18T02:20:10.763Z",
     "home": {
       "state": "workspace_disabled",
       "home_verified": true,
-      "source_release_ref": "682ee7c52e7a02676117aa3bdd8210053848af1b",
+      "source_release_ref": "e87380595643e699c285d8d235d8e5fc516cf2de",
       "workspace_status": 503,
       "session_status": 503,
       "workspace_configured": false,
@@ -50,6 +50,6 @@
     "credentials_used": false,
     "inference_requested": false,
     "mutation_performed": false,
-    "receipt_hash": "sha256:3dc6bc40202024223898638179c9d7edf4ff016b9d368c166027ea9fa2df35aa"
+    "receipt_hash": "sha256:8e27420f801e703f77d99a64facceffbf190b09927feef70cb86184057f2b21e"
   }
 }
