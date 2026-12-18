@@ -1,0 +1,35 @@
+@prefix ex: <https://example.org/evercraft/temporal-draft#> .
+@prefix owl: <http://www.w3.org/2002/07/owl#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov: <http://www.w3.org/ns/prov#> .
+@prefix time: <http://www.w3.org/2006/time#> .
+
+ex:Draft a owl:Ontology ; rdfs:comment "Draft design, not verified biomedical alignment. Interval arithmetic requires a separate executable validator." .
+ex:Assertion a owl:Class ; rdfs:subClassOf prov:Entity ,
+  [ a owl:Restriction ; owl:onProperty ex:availableAt ; owl:someValuesFrom xsd:dateTime ] ,
+  [ a owl:Restriction ; owl:onProperty ex:validDuring ; owl:someValuesFrom ex:BoundedInterval ] ,
+  [ a owl:Restriction ; owl:onProperty prov:wasDerivedFrom ; owl:someValuesFrom ex:EvidenceVersion ] .
+ex:EvidenceVersion a owl:Class ; rdfs:subClassOf prov:Entity .
+ex:PositiveAssertion a owl:Class ; rdfs:subClassOf ex:Assertion ; owl:disjointWith ex:NegativeAssertion .
+ex:NegativeAssertion a owl:Class ; rdfs:subClassOf ex:Assertion .
+ex:BoundedInterval a owl:Class ; rdfs:subClassOf time:Interval ,
+  [ a owl:Restriction ; owl:onProperty ex:earliestStart ; owl:someValuesFrom xsd:dateTime ] ,
+  [ a owl:Restriction ; owl:onProperty ex:latestStart ; owl:someValuesFrom xsd:dateTime ] .
+ex:validDuring a owl:ObjectProperty ; rdfs:domain ex:Assertion ; rdfs:range ex:BoundedInterval .
+ex:availableAt a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ex:Assertion ; rdfs:range xsd:dateTime .
+ex:ingestedAt a owl:DatatypeProperty ; rdfs:domain ex:Assertion ; rdfs:range xsd:dateTime .
+ex:earliestStart a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ex:BoundedInterval ; rdfs:range xsd:dateTime .
+ex:latestStart a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ex:BoundedInterval ; rdfs:range xsd:dateTime .
+ex:earliestEnd a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ex:BoundedInterval ; rdfs:range xsd:dateTime .
+ex:latestEnd a owl:DatatypeProperty, owl:FunctionalProperty ; rdfs:domain ex:BoundedInterval ; rdfs:range xsd:dateTime .
+ex:UnboundedEndInterval a owl:Class ; rdfs:subClassOf ex:BoundedInterval ,
+  [ a owl:Restriction ; owl:onProperty ex:earliestEnd ; owl:maxCardinality "0"^^xsd:nonNegativeInteger ] ,
+  [ a owl:Restriction ; owl:onProperty ex:latestEnd ; owl:maxCardinality "0"^^xsd:nonNegativeInteger ] .
+ex:FiniteEndInterval a owl:Class ; rdfs:subClassOf ex:BoundedInterval ,
+  [ a owl:Restriction ; owl:onProperty ex:earliestEnd ; owl:someValuesFrom xsd:dateTime ] ,
+  [ a owl:Restriction ; owl:onProperty ex:latestEnd ; owl:someValuesFrom xsd:dateTime ] ;
+  owl:disjointWith ex:UnboundedEndInterval .
+ex:supersedes a owl:ObjectProperty, owl:IrreflexiveProperty, owl:AsymmetricProperty ; rdfs:domain ex:Assertion ; rdfs:range ex:Assertion .
+ex:context a owl:ObjectProperty ; rdfs:domain ex:Assertion .
+ex:sourceDigest a owl:DatatypeProperty ; rdfs:domain ex:EvidenceVersion ; rdfs:range xsd:string .
