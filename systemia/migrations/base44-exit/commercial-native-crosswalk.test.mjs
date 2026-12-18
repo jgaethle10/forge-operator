@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SOURCE_ENTITIES} from './commercial-history-review.mjs';
-import {buildNativeCrosswalk,prepareNativeRegistryCommissioning} from './commercial-native-crosswalk.mjs';
+import {buildNativeCrosswalk,prepareNativeRegistryCommissioning,prepareCombinedNativeRegistryCommissioning} from './commercial-native-crosswalk.mjs';
 const at='2026-12-15T08:00:00Z',now=Date.parse(at);
 const org=(key,route,state='clear')=>({organization_key:key,state,evidence_ref:'fixture',contact_emails:[route],contact_subject_refs:['contact:'+key],contact_bindings:[{email:route,subject_ref:'contact:'+key}]});
 function fixture(){
@@ -86,4 +86,42 @@ test('commissioning rejects any unmapped route and preserves existing do-not-con
  assert.equal(prepareNativeRegistryCommissioning(f.snapshot,f.registry,{now}).registry.organizations[0].state,'do_not_contact');
  delete f.registry.organizations[1].contact_bindings;
  assert.throws(()=>prepareNativeRegistryCommissioning(f.snapshot,f.registry,{now}),/crosswalk_hold/);
+});
+
+function archiveFixture(){
+ const time='2026-12-15T07:55:00Z';
+ return {listing:{schema:'evercraft.systemia.gmail-history-checkpoint.v1',scope:'sent',
+ query:'in:anywhere -in:drafts in:sent',listing_exhausted:true,next_page:null,pages:1,
+ mailbox_binding_ref:'a'.repeat(64),started_at:'2026-12-15T07:00:00Z',ids:['m1','m2']},
+ rows:[{message_id:'m1',thread_id:'t1',direction:'outbound',occurred_at:'2026-12-14T00:00:00Z',
+ from_address:'owner@example.test',to_addresses:['alternate@provider.test']}],
+ receipt:{schema:'evercraft.systemia.gmail-archive-heartbeat.v1',status:'checkpoint_saved',
+ provider_requests:1,send_authority:false,coverage_verified:false,provider_send_performed:false,
+ tick:Math.floor(Date.parse(time)/300000),at:time,reason:null,listed_ids:2,metadata_saved:1,
+ listing_exhausted:true,checkpoint_saved:true,full_history_confirmed:false,provider_quota_verified:false}};
+}
+test('provider-positive relationship missing from legacy still held, including explicit alternate route',()=>{
+ const f=fixture();f.registry.organizations.push(org('three','fresh@provider.test'),org('four','unseen@example.test'));
+ const three=f.registry.organizations[2];three.contact_emails.push('alternate@provider.test');
+ three.contact_bindings.push({email:'alternate@provider.test',subject_ref:'contact:three'});
+ const a=archiveFixture(),before=JSON.stringify([f,a]);
+ const r=prepareCombinedNativeRegistryCommissioning(f.snapshot,f.registry,a,{now});
+ assert.equal(r.summary.provider_prior_contact_organizations,1);
+ assert.equal(r.summary.provider_prior_contact_with_legacy_candidate_clear,1);
+ assert.equal(r.review[2].provider_prior_contact_observed,true);
+ assert.equal(r.review[3].provider_prior_contact_observed,false);
+ assert.equal(r.summary.candidate_clear,0);
+ assert.ok(r.registry.organizations.every(o=>o.state!=='clear'));
+ assert.equal(r.summary.send_authority,false);
+ assert.equal(r.summary.canonical_registry_mutated,false);
+ assert.equal(JSON.stringify([f,a]),before);
+ assert.ok(!JSON.stringify(r.summary).includes('provider.test'));
+});
+test('combined review retains stronger suppression and fails closed on mismatched checkpoint',()=>{
+ const f=fixture();f.registry.organizations[0].state='do_not_contact';f.registry.organizations[1].state='customer_hold';
+ const a=archiveFixture(),r=prepareCombinedNativeRegistryCommissioning(f.snapshot,f.registry,a,{now});
+ assert.equal(r.registry.organizations[0].state,'do_not_contact');
+ assert.equal(r.registry.organizations[1].state,'customer_hold');
+ a.receipt.metadata_saved=0;
+ assert.throws(()=>prepareCombinedNativeRegistryCommissioning(f.snapshot,f.registry,a,{now}),/review_hold/);
 });
