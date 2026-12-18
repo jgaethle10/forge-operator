@@ -23,10 +23,11 @@ test('Client001 source labels are bounded bilingual and never generated from arb
  assert.equal(emailTag(''),'OTG-WEB');
  assert.equal(emailTag('?otg_source=arbitrary'), 'OTG-WEB');
  assert.equal(emailTag('?otg_source=%0A%3Cscript%3E'), 'OTG-WEB');
- assert.match(html,/emailSourceLabel:'Inquiry reference:'/);
- assert.match(html,/emailSourceLabel:'Referencia de consulta:'/);
- assert.match(html,/t\.emailSourceLabel\+' '\+ref/);
+ assert.doesNotMatch(html,/emailSourceLabel|emailRef|refCode/);
+ assert.match(html,/const subject=ref==='OTG-WEB'\?t\.emailSubject/);
  assert.match(html,/t\.emailSubject\+' \['\+ref\+'\]'/);
+ assert.match(html,/const body=\[t\.emailBody/);
+ assert.doesNotMatch(html,/t\.emailSourceLabel\+' '\+ref/);
  assert.doesNotMatch(html,/<script[^>]*\bsrc=/);
  assert.doesNotMatch(html,/navigator\.sendBeacon|gtag\(|fbq\(|localStorage\.setItem|document\.cookie\s*=/);
 });
@@ -66,6 +67,11 @@ test('incompatible source/campaign combinations cannot receive a misleading mail
  assert.equal(emailTag(new URL(partner.url).search),'OTG-PARTNER');
 });
 
+test('direct service inquiry retains plain subject and no referral jargon',()=>{
+ assert.match(html,/const subject=ref==='OTG-WEB'\?t\.emailSubject/);
+ assert.doesNotMatch(html,/emailSourceLabel|emailRef|refCode/);
+ assert.equal(emailTag(''),'OTG-WEB');
+});
 test('preview stays nonbooking and no analytics event collection or client financial workflow is added',()=>{
  assert.match(html,/NOT YET LIVE FOR CUSTOMERS/);
  assert.match(html,/No complicated forms/);
