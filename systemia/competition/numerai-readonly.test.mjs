@@ -4,7 +4,7 @@ import {inspectNumerai} from "./numerai-readonly.mjs";
 
 const env={RAVEN_NUMERAI_PUBLIC_ID:"fixture-public",RAVEN_NUMERAI_SECRET_KEY:"fixture-secret"};
 const model_id="12345678-1234-1234-1234-123456789abc";
-const row={round_number:1413,models:[{model_id,model_name:"fixture",stake_reported:"0",round_submission_count:0,history_observed:true}]};
+const row={round_number:1413,upload_scope_observed:true,models:[{model_id,model_name:"fixture",stake_reported:"0",round_submission_count:0,history_observed:true}]};
 test("missing credentials cannot invoke provider",async()=>{
   const receipt=await inspectNumerai({env:{},runCommandImpl:async()=>{throw Error("unexpected call")}});
   assert.equal(receipt.state,"held_missing_credentials");
@@ -16,11 +16,13 @@ test("owned model discovery uses private binding and does not claim upload autho
     assert.equal(options.env.NUMERAI_SECRET_KEY,"fixture-secret");
     assert.ok(args[1].includes("get_models(tournament=8)"));
     assert.ok(!args[1].includes("upload_predictions"));
-    return {code:0,stdout:JSON.stringify(row)};
+    return {code:0,stdout:"sdk diagnostic\n"+JSON.stringify(row)+"\n"};
   }});
   assert.equal(receipt.state,"authenticated_model_listing_observed");
   assert.equal(receipt.models[0].model_id,model_id);
   assert.equal(receipt.round_number,1413);
+  assert.equal(receipt.models[0].stake_reported,"0");
+  assert.equal(receipt.upload_scope_observed,true);
   assert.equal(receipt.upload_authorized,false);
   assert.equal(JSON.stringify(receipt).includes("fixture-secret"),false);
 });
