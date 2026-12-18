@@ -9,6 +9,7 @@ import {randomBytes,createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {planCompanyHeartbeat,validateCompanyLanes,projectCompanyMissionReviewCounts} from './kaidance-company-heartbeat.mjs';
 import {planEodClose} from './kaidance-company-heartbeat-eod.mjs';
+import {runEodAdmissionTick} from './eod-goal-admission.mjs';
 import {researchCycle} from '../evermaps/cemetery/research-cycle.mjs';
 import {classifyNext} from '../evermaps/cemetery/source-classification.mjs';
 import {writeKaidanceNextAction} from './kaidance-next-action.mjs';
@@ -679,6 +680,14 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     commercialContinuityRoot:process.env.SYSTEMIA_COMMERCIAL_CONTINUITY_ROOT||'',
     commercialHistoricalFile:process.env.SYSTEMIA_COMMERCIAL_HISTORICAL_RECEIPT||'',
     commercialRecentFile:process.env.SYSTEMIA_COMMERCIAL_RECENT_SNAPSHOT||''});
+  // Native EOD admission is a gated sub-lane of the existing committed tick.
+  // No worker launch, provider mutation, or permission is implied by admission.
+  const eodAdmission=await runEodAdmissionTick({
+   enabled:process.env.SYSTEMIA_KAIDANCE_EOD_CLOSE_ENABLED==='true'&&process.env.SYSTEMIA_KAIDANCE_EOD_ADMISSION_ENABLED==='true',
+   githubActions:process.env.GITHUB_ACTIONS==='true',companyTick:result.tick,companyOutDir:outDir,
+   canonicalGoalDir:process.env.SYSTEMIA_KAIDANCE_EOD_GOAL_DIR||'',
+   maxNewGoals:Number(process.env.SYSTEMIA_KAIDANCE_EOD_ADMISSION_MAX_NEW||'0')
+  });
   // Private estate observation on the existing committed tick, after the
   // company/revenue cycle. A separate owner binding file is mandatory.
   const companyInventory=await runPrivateCompanyInventory({
@@ -746,6 +755,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    global_opportunity_outreach_authorized:false,
    next_action_key:result.next_action?.current_next_action?.work_key||null,
    eod_close:result.report?.eod_close??null,
+   eod_admission:eodAdmission,
    learning_community_state:result.report?.learning_community?.state||null,
    learning_source_proofs_run:result.report?.learning_community?.source_proofs_run||0,
    aircore_source_status:result.report?.aircore_development?.source_status||null,
