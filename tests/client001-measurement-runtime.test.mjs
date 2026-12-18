@@ -157,7 +157,7 @@ test('monthly impact report reconciles coded first paid outcomes without inventi
  const txt=renderMonthlyImpact({month:'2026-12',ownerRows:[owner]});
  assert.match(txt,/Owner-supported FIRST paid visits: 2/);
  assert.match(txt,/ASSOCIATED with coded campaigns: 2/);
- assert.match(txt,/Owner-supported associated gross sales: \\$190\\.00/);
+ assert.match(txt,/Owner-supported associated gross sales: \$190\.00/);
  assert.match(txt,/Evercraft verified incremental revenue: NOT ESTABLISHED/);
  assert.match(txt,/Evercraft performance-based fee: NOT ESTABLISHED/);
  const blank=renderMonthlyImpact({month:'2026-12'});
