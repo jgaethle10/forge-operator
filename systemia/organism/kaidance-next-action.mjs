@@ -5,6 +5,7 @@ import path from 'node:path';
 import {createHash,randomBytes} from 'node:crypto';
 import {readHostedOfferRegistry} from '../payments/hosted-link-settlement-bridge.mjs';
 import {fileURLToPath} from 'node:url';
+import {projectContributionQueue} from '../contribution-engine/review-queue.mjs';
 
 const HASH=/^sha256:[a-f0-9]{64}$/;
 const safeKey=/^[a-z0-9][a-z0-9-]{1,90}$/;
@@ -42,7 +43,7 @@ function readSource(base,entry,now){
   if(data?.schema!==entry.schema)return {status:STATUS.invalid,reason:'schema_mismatch'};
   if(entry.timestamp_required!==false){
    const age=new Date(now).getTime()-Date.parse(data[entry.timestamp_field||'observed_at']);
-   if(!Number.isFinite(age)||age< -60000||age>MAX_AGE_MS)
+   if(!Number.isFinite(age)||age< -60000||age>(entry.max_age_ms??MAX_AGE_MS))
     return {status:STATUS.stale,reason:'receipt_not_current'};
   }
   return {status:STATUS.fresh,data};
@@ -469,6 +470,26 @@ export function writeKaidanceNextAction({
  for(const [name,entry] of Object.entries(SOURCE)){
   sources[name]=expectedLayout?readSource(parent,entry,now):
    {status:STATUS.missing,reason:'canonical_sibling_layout_not_configured'};
+ }
+ // The same beat can project a bounded, private radar intake batch. The batch
+ // is a local observation, not independent provider attestation. It cannot
+ // refresh its own source verification timestamps or authorize execution.
+ if(expectedLayout){
+  const input=readSource(parent,{file:'contribution-engine/qualified-input.json',
+   schema:'evercraft.contribution.qualified-input.v1',max_age_ms:2*3600000},now);
+  if(input.status==='fresh'){
+   try{
+    const {receipt_hash,...body}=input.data;
+    if(!HASH.test(receipt_hash||'')||hash(body)!==receipt_hash||
+       body.execution_authorized!==false||!Array.isArray(body.rows)||body.rows.length>200||
+       Date.parse(body.observed_at)>+new Date(now)||
+       !body.rows.every(row=>row&&Number.isFinite(Date.parse(row.checkedAt))&&Date.parse(row.checkedAt)<=Date.parse(body.observed_at)))
+     throw Error('contribution_input_invalid');
+    sources.contribution={status:'fresh',data:projectContributionQueue(body.rows,{now:+new Date(now)})};
+   }catch{sources.contribution={status:'invalid',reason:'contribution_input_invalid'};}
+  }else if(input.status!=='missing'){
+   sources.contribution={status:input.status,reason:input.reason};
+  }
  }
  const stateFile=path.join(dir,'next-action-state.json');
  let previous=null;
