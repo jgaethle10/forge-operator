@@ -12,7 +12,7 @@ test('default off and rollback rejected',()=>{assert.equal(planEodClose({}).stat
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import {admitEodGoals} from './eod-goal-admission.mjs';
+import {admitEodGoals,runEodAdmissionTick} from './eod-goal-admission.mjs';
 import {readGoalState,writeGoalState} from './goal-store.mjs';
 async function withGoalDir(fn){
  const dir=await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(),'eod-goal-')));
@@ -66,4 +66,35 @@ test('date binding preserves daylight saving close duration',()=>withGoalDir(asy
   const {eod_date_binding:b}=await readGoalState(path.join(dir,'evercraft-eod-'+date+'.goal.json'));
   assert.equal((Date.parse(b.window_end_utc)-Date.parse(b.window_start_utc))/3600000,hours);
  }
+}));
+
+test('committed heartbeat recovers missed dates with bounded capacity across same-tick replay',()=>withGoalDir(async dir=>{
+ const goals=path.join(dir,'goals'),out=path.join(dir,'company');
+ await fs.mkdir(goals,{mode:0o700});await fs.mkdir(out,{mode:0o700});
+ const companyTick=tick(now);
+ await fs.writeFile(path.join(out,'state.json'),JSON.stringify({tick:companyTick}),{mode:0o600});
+ const opts={enabled:true,canonicalGoalDir:goals,companyOutDir:out,companyTick,maxNewGoals:1,now};
+ const a=await runEodAdmissionTick(opts);
+ assert.equal(a.status,'reconciled');assert.equal(a.created,1);assert.equal(a.deferred,3);
+ const file=path.join(goals,'evercraft-eod-2026-12-16.goal.json'),original=await fs.readFile(file);
+ const b=await runEodAdmissionTick(opts);
+ assert.equal(b.existing,1);assert.equal(b.created,1);assert.equal(b.deferred,2);
+ assert.deepEqual(await fs.readFile(file),original);
+ assert.equal(b.publication_authority,false);assert.equal(b.workers_dispatched,0);
+}));
+test('disabled, CI, missing watermark, overlapping roots and excessive backlog remain held or inert',()=>withGoalDir(async dir=>{
+ const goals=path.join(dir,'goals'),out=path.join(dir,'company');
+ await fs.mkdir(goals,{mode:0o700});await fs.mkdir(out,{mode:0o700});
+ const companyTick=tick(now);
+ const opts={enabled:true,canonicalGoalDir:goals,companyOutDir:out,companyTick,maxNewGoals:1,now};
+ assert.equal((await runEodAdmissionTick({...opts,enabled:false})).status,'not_admitted');
+ assert.equal((await runEodAdmissionTick({...opts,githubActions:true})).status,'not_admitted');
+ assert.equal((await runEodAdmissionTick(opts)).status,'held_private_binding_or_state');
+ await fs.writeFile(path.join(out,'state.json'),JSON.stringify({tick:companyTick}),{mode:0o600});
+ assert.equal((await runEodAdmissionTick({...opts,canonicalGoalDir:out})).status,'held_private_binding_or_state');
+ assert.equal((await runEodAdmissionTick({...opts,companyTick:companyTick-1})).status,'held_tick_or_capacity');
+ const late='2028-01-01T08:00:00Z',lateTick=tick(late);
+ await fs.writeFile(path.join(out,'state.json'),JSON.stringify({tick:lateTick}),{mode:0o600});
+ assert.equal((await runEodAdmissionTick({...opts,now:late,companyTick:lateTick})).status,'held_backlog_scan_bound');
+ assert.deepEqual(await fs.readdir(goals),[]);
 }));
