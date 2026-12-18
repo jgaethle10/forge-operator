@@ -232,19 +232,10 @@ export function renderMonthlyImpact({month,webRows=[],ownerRows=[],distributionR
   'Owner-supported associated gross sales: '+
    (summary.owner_supported_campaign_associated_customer_gross_cents===null?
     'Not evidenced':
-    '
-   (gross===null?'Not evidenced':'$'+(gross/100).toFixed(2)+' (not independently attributable)'),
-  'Evercraft verified incremental revenue: NOT ESTABLISHED',
-  'Evercraft performance-based fee: NOT ESTABLISHED (separate agreement required)',
-  'Limitations: signals may include bots/reloads; source tags are self-asserted; no unique visitors, completed calls, confirmed bookings or sales can be inferred from web events.',
-  'No personal details, call records, customer financial access or owner daily reporting requested.'
- ];
- return lines.join('\n')+'\n';
-}
-+(summary.owner_supported_campaign_associated_customer_gross_cents/100).toFixed(2)+
+    'USD '+(summary.owner_supported_campaign_associated_customer_gross_cents/100).toFixed(2)+
     ' (owner-supported; association is NOT incremental lift)'),
   'Customer gross associated with provided outcome records: '+
-   (gross===null?'Not evidenced':'$'+(gross/100).toFixed(2)+' (not independently attributable)'),
+   (gross===null?'Not evidenced':'USD '+(gross/100).toFixed(2)+' (not independently attributable)'),
   'Evercraft verified incremental revenue: NOT ESTABLISHED',
   'Evercraft performance-based fee: NOT ESTABLISHED (separate agreement required)',
   'Limitations: signals may include bots/reloads; source tags are self-asserted; no unique visitors, completed calls, confirmed bookings or sales can be inferred from web events.',
