@@ -1,0 +1,187 @@
+{
+  "schema": "evercraft.research-visual-packet.v1",
+  "date": "2026-12-17",
+  "publicationAuthority": false,
+  "transportVerified": false,
+  "reviewState": "candidate",
+  "route": [
+    "Earth Pulse #2762",
+    "Visual Desk",
+    "Harbor #2348"
+  ],
+  "cards": [
+    {
+      "id": "01-spawning-estimates",
+      "title": "Spawning estimates",
+      "hero": "61,793",
+      "subtitle": "Estimated fall Chinook escapement in 2021",
+      "labels": [
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "values": [
+        73759,
+        42277,
+        65991,
+        74717,
+        61793
+      ],
+      "unit": "fish",
+      "evidenceState": "reported",
+      "source": "Grant PUD 2021–22 Table 54 p.68",
+      "sourceRefs": [
+        "https://www.grantpud.org/templates/galaxy/images/images/Downloads/ResourceCommittees/OtherDocuments/2022_12_15_Grant_-_Priest_Rapids_Hatchery_Monitoring_and_Evaluation_Annual_Report_for_2021-2022_Final.pdf"
+      ],
+      "note": "Single-report series; 2018 origin-count discrepancy unresolved. Do not merge with adult-only series."
+    },
+    {
+      "id": "02-natural-influence",
+      "title": "Natural influence below target",
+      "hero": "0.407",
+      "subtitle": "2021 proportionate natural influence",
+      "labels": [
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "values": [
+        0.599,
+        0.463,
+        0.775,
+        0.762,
+        0.7,
+        0.835,
+        0.891,
+        0.852,
+        0.546,
+        0.407
+      ],
+      "target": 0.67,
+      "unit": "PNI",
+      "evidenceState": "modeled",
+      "source": "Grant PUD Table 57",
+      "sourceRefs": [
+        "https://www.grantpud.org/templates/galaxy/images/images/Downloads/ResourceCommittees/OtherDocuments/2022_12_15_Grant_-_Priest_Rapids_Hatchery_Monitoring_and_Evaluation_Annual_Report_for_2021-2022_Final.pdf"
+      ],
+      "note": "Modeled selection indicator, not direct genetic loss."
+    },
+    {
+      "id": "03-effective-breeders",
+      "title": "More fish ≠ more effective breeders",
+      "hero": "36.5%",
+      "subtitle": "Hood River steelhead: combined vs wild-only",
+      "labels": [
+        "Wild only",
+        "Combined"
+      ],
+      "values": [
+        100,
+        36.5
+      ],
+      "unit": "percent",
+      "evidenceState": "modeled",
+      "source": "Christie et al. 2012 Table 3",
+      "sourceRefs": [
+        "https://pmc.ncbi.nlm.nih.gov/articles/PMC3464026/"
+      ],
+      "note": "Assumes equal relative reproductive success; Oregon steelhead, not Hanford Chinook."
+    },
+    {
+      "id": "04-adult-escapement",
+      "title": "Adult spawning escapement",
+      "hero": "20,181",
+      "subtitle": "2025 adults: 73.3% below prior ten-year average",
+      "labels": [
+        "10-year avg",
+        "2025"
+      ],
+      "values": [
+        75656,
+        20181
+      ],
+      "unit": "adults",
+      "evidenceState": "reported",
+      "source": "2026 WA/OR Fall Joint Staff Report p.11",
+      "sourceRefs": [
+        "https://wdfw.wa.gov/sites/default/files/2026-07/2026-or-wa-fall-joint-staff-report.pdf#page=89"
+      ],
+      "note": "Both origins; decline does not identify cause."
+    },
+    {
+      "id": "05-redd-counts",
+      "title": "Salmon nests are a separate measure",
+      "hero": "6,297",
+      "subtitle": "2025 visual aerial redd count",
+      "labels": [
+        2021,
+        2022,
+        2023,
+        2024,
+        2025
+      ],
+      "values": [
+        9639,
+        8054,
+        9129,
+        14327,
+        6297
+      ],
+      "unit": "visual redds",
+      "evidenceState": "reported",
+      "source": "DOE HNF-72388; DOE/HFO-2026-02",
+      "sourceRefs": [
+        "https://www.hanford.gov/files.cfm/HNF-72388_-_Rev_00_final.pdf#page=15",
+        "https://hmis.hanford.gov/files.cfm/10_0_Resource_Protection.pdf#page=3"
+      ],
+      "note": "Historical values require source review before publication; not adult or origin counts.",
+      "reviewState": "held"
+    },
+    {
+      "id": "06-hatchery-share",
+      "title": "Who is spawning in the Reach?",
+      "hero": "34.1%",
+      "subtitle": "Estimated hatchery-origin share in 2021",
+      "labels": [
+        2012,
+        2013,
+        2014,
+        2015,
+        2016,
+        2017,
+        2018,
+        2019,
+        2020,
+        2021
+      ],
+      "values": [
+        13.5,
+        27.5,
+        9.6,
+        9.7,
+        11.5,
+        8.1,
+        7.1,
+        10.5,
+        26.8,
+        34.1
+      ],
+      "unit": "percent",
+      "evidenceState": "reported",
+      "source": "Grant PUD Table 54",
+      "sourceRefs": [
+        "https://www.grantpud.org/templates/galaxy/images/images/Downloads/ResourceCommittees/OtherDocuments/2022_12_15_Grant_-_Priest_Rapids_Hatchery_Monitoring_and_Evaluation_Annual_Report_for_2021-2022_Final.pdf"
+      ],
+      "note": "Higher share does not establish displacement or competitive harm."
+    }
+  ]
+}
