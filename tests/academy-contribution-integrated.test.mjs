@@ -1,4 +1,5 @@
 import test from "node:test";
+import {createAcademyOwnerReviewProjection} from "../systemia/evercraft-home/academy-owner-review-projection.mjs";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -61,6 +62,27 @@ test("real Home HTTP, Identity, Passport, restricted context and intake compose 
   assert.equal(record.content_sha256,candidate.content_fingerprint);
   assert.equal(JSON.parse(record.text).draft.practice.observation,draft.practice.observation);
   assert.equal(JSON.parse(record.text).contributor_ref,subject);
+  // Synthetic trusted operator session, NOT a new authentication mechanism.
+  let active=true;
+  const reviewerSession={subject:reviewer};
+  const project=createAcademyOwnerReviewProjection({intake,context,assertReviewer:async s=>active&&s===reviewerSession});
+  const q=await project({session:reviewerSession,candidateIds:[first.candidate_id,first.candidate_id]});
+  assert.equal(q.ok,true);assert.equal(q.rows.length,1);
+  assert.equal(q.rows[0].review_state,"private_review_candidate_only");
+  assert.equal(q.rows[0].verified,false);assert.equal(q.rows[0].payout_authorized,false);
+  assert.equal(q.verified_work,null);assert.equal(q.paid,null);
+  assert.ok(!JSON.stringify(q).includes(subject)&&!JSON.stringify(q).includes(draft.practice.observation));
+  assert.equal((await project({session:{subject},candidateIds:[first.candidate_id]})).ok,false);
+  const noContext=createAcademyOwnerReviewProjection({intake,context:{getRecord:()=>null},assertReviewer:async()=>true});
+  assert.deepEqual((await noContext({session:reviewerSession,candidateIds:[first.candidate_id]})).rows,[]);
+  const corrupt=createAcademyOwnerReviewProjection({intake,context:{getRecord:()=>({...record,text:record.text+" "})},assertReviewer:async()=>true});
+  assert.deepEqual((await corrupt({session:reviewerSession,candidateIds:[first.candidate_id]})).rows,[]);
+  let calls=0;
+  const revoked=createAcademyOwnerReviewProjection({intake,context,assertReviewer:async()=>++calls<3});
+  const held=await revoked({session:reviewerSession,candidateIds:[first.candidate_id]});
+  assert.equal(held.ok,false);assert.deepEqual(held.rows,[]);
+  active=false;assert.equal((await project({session:reviewerSession,candidateIds:[first.candidate_id]})).ok,false);
+
   revokeDuringEligibility=true;
   const changed=structuredClone(body);changed.draft.practice.observation="Must not be recorded after revocation";
   assert.equal((await call(endpoint,{cookie,data:changed})).status,401);
