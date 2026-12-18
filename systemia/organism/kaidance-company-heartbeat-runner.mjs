@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {randomBytes,createHash} from 'node:crypto';
 import {spawnSync} from 'node:child_process';
 import {planCompanyHeartbeat,validateCompanyLanes,projectCompanyMissionReviewCounts} from './kaidance-company-heartbeat.mjs';
+import {planEodClose} from './kaidance-company-heartbeat-eod.mjs';
 import {researchCycle} from '../evermaps/cemetery/research-cycle.mjs';
 import {classifyNext} from '../evermaps/cemetery/source-classification.mjs';
 import {writeKaidanceNextAction} from './kaidance-next-action.mjs';
@@ -423,7 +424,7 @@ export function runCompanyHeartbeat({
  spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,
  worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,rdAuthorityRoot='',
  revenuePulseEnabled=false,buyerDiscoveryDirectory='',commercialContinuityEnabled=false,
- commercialContinuityRoot='',commercialHistoricalFile='',commercialRecentFile=''
+ commercialContinuityRoot='',commercialHistoricalFile='',commercialRecentFile='',eodCloseEnabled=false
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -526,7 +527,8 @@ export function runCompanyHeartbeat({
    any_buyer_contact:false,any_sponsor_commitment:false};
  const commercial=runRevenuePulse({enabled:revenuePulseEnabled,directory:buyerDiscoveryDirectory,root:repo,now});
  const continuity=commercialContinuityPulse({enabled:commercialContinuityEnabled,root:commercialContinuityRoot,historicalFile:commercialHistoricalFile,recentFile:commercialRecentFile,now});
- const report={...planned.report,proof,commercial_continuity:continuity.summary,commercial_demand:commercial.summary,event_discovery:eventDiscovery,infrastructure_watch:aiw,
+ const eod=planEodClose({now,previousTick:previous?.tick??null,enabled:eodCloseEnabled});
+ const report={...planned.report,proof,eod_close:{status:eod.status,closed_through:eod.closed_through??null,candidate_count:eod.candidates.length,publication_authorized:false},commercial_continuity:continuity.summary,commercial_demand:commercial.summary,event_discovery:eventDiscovery,infrastructure_watch:aiw,
   research_continuity:researchContinuity,gems_research:gemsResearch,
   hackathon_opportunities:{...hackathons,candidates:undefined},
   findmypart_p0:findmypart,earth_pulse:earthPulse,
@@ -536,6 +538,7 @@ export function runCompanyHeartbeat({
   execution_authorized:false,
   candidates:[
    findMyPartRevenueReviewCandidate(findmypart),
+   ...eod.candidates,
    ...hackathons.candidates,
    ...(proof.status==='failed'?[{work_key:'worlds:source-proof-failure',lane_key:'worlds',priority:1,action:'investigate_failed_source_tests',authority:'review_required'}]:[]),
    ...(proof.status==='due_not_executed'?[{work_key:'worlds:source-proof-due',lane_key:'worlds',priority:2,action:'run_bounded_source_proof',authority:'existing_allowlisted_local_only'}]:[]),
@@ -668,6 +671,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
+    eodCloseEnabled:process.env.SYSTEMIA_KAIDANCE_EOD_CLOSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
     rdAuthorityRoot:process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT||'',
     revenuePulseEnabled:process.env.SYSTEMIA_KAIDANCE_REVENUE_PULSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
@@ -752,6 +756,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    world_radio_development_receipt:result.report?.world_radio_development?.status||null,
    global_opportunity_outreach_authorized:false,
    next_action_key:result.next_action?.current_next_action?.work_key||null,
+   eod_close:result.report?.eod_close??null,
    learning_community_state:result.report?.learning_community?.state||null,
    learning_source_proofs_run:result.report?.learning_community?.source_proofs_run||0,
    aircore_source_status:result.report?.aircore_development?.source_status||null,
