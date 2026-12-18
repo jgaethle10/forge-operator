@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {STATIONS,stationCandidates,reviewStationRoutes} from "./yakima-stations.mjs";
+const receipt=(id,d=1609.344)=>({station_id:id,property_point_ref:"synthetic:house",station_point_ref:"synthetic:"+id,method:"road_route",direction:"station_to_property",distance_meters:d,source_ref:"synthetic:router",retrieved_at:"2026-12-18T00:00:00Z"});
+const run=(department,receipts)=>reviewStationRoutes({department,property_point_ref:"synthetic:house",receipts});
+test("19 unique sourced station entries",()=>{assert.equal(STATIONS.length,19);assert.equal(new Set(STATIONS.map(s=>s.id)).size,19);assert.ok(STATIONS.every(s=>s.source_ref.startsWith("https://")))});
+test("shared city station candidates",()=>assert.equal(stationCandidates("Granger Fire Department")[0].id,"ycfd5-11"));
+test("city and district remain distinct",()=>{assert.equal(stationCandidates("Yakima Fire Department").length,5);assert.equal(stationCandidates("Yakima County Fire District 5").length,14)});
+test("distance conversion and no dispatch assertion",()=>{const r=run("Granger Fire Department",[receipt("ycfd5-11")]);assert.equal(r.nearest_listed_route_candidate.distance_miles,1);assert.equal(r.responding_station,null);assert.equal(r.station_road_miles,null)});
+test("reject other jurisdiction and straight line",()=>{const r=run("Granger Fire Department",[receipt("yfd-91"),{...receipt("ycfd5-11"),method:"straight_line"}]);assert.equal(r.rejected.length,2);assert.equal(r.nearest_listed_route_candidate,null)});
+test("incomplete candidate coverage cannot declare nearest",()=>assert.equal(run("Yakima Fire Department",[receipt("yfd-91")]).nearest_listed_route_candidate,null));
+test("duplicate receipts remain ambiguous",()=>assert.equal(run("Granger Fire Department",[receipt("ycfd5-11"),receipt("ycfd5-11",2000)]).nearest_listed_route_candidate,null));
+test("wrong point and reversed direction rejected",()=>{const r=run("Granger Fire Department",[{...receipt("ycfd5-11"),property_point_ref:"wrong"},{...receipt("ycfd5-11"),direction:"property_to_station"}]);assert.equal(r.rejected.length,2)});
+test("complete listed comparison ranks routes only",()=>{const r=run("Yakima Fire Department",stationCandidates("Yakima Fire Department").map((s,i)=>receipt(s.id,5000-i*1000)));assert.equal(r.nearest_listed_route_candidate.station_id,"yfd-95");assert.equal(r.protection_class,null)});
