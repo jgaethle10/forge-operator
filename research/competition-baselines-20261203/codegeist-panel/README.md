@@ -1,11 +1,38 @@
-# Evidence Review — isolated Codegeist prototype
+# Evercraft Evidence Review — Codegeist 2026
 
-Source-only Forge UI Kit scaffold. Current-user Jira bridge, no asApp resolver, writes, external storage or data export. Recursive graph review passed 17/17 constructed mock assertions in the authoring JS runtime. UI rendering, dependency installation, Forge registration, lint, deployment and actual Jira integration are NOT verified.
+Evidence Review is a read-only Forge UI Kit issue panel for Jira. It recursively reviews visible upstream `blocks` relationships and subtasks, then presents direct and transitive unresolved work, dependency cycles, inaccessible or malformed references, and traversal-budget uncertainty.
 
-Use a separate authorized development site only. Before installing any dependencies, verify free-tier and usage limits. Follow official Forge setup: https://developer.atlassian.com/platform/forge/getting-started/ and https://developer.atlassian.com/platform/forge/cli-reference/register/. Run npm test locally without dependencies. Install compatible official React, @forge/react and @forge/bridge versions based on the current UI Kit setup guide, pin the resolved versions and lockfile. Copy manifest.yml.template to manifest.yml, then forge register to acquire the actual app ID. Never invent an ID; never commit tokens. Verify manifest, UI component compatibility, forge lint and installation before a permitted development deploy. No production deploy.
+The panel calls Jira through `requestJira` as the current user. It has no resolver, storage, trigger, write scope, external API, export, or production dependency. A clear result means only that no blockers were visible in the bounded snapshot; it is never a release authorization.
 
-Direct and indirect upstream blockers/subtasks, cycles, request/depth/relationship budgets and unknown/inaccessible issue states. The panel uses current-user bridge requestJira (https://developer.atlassian.com/platform/forge/apis-reference/ui-api-bridge/requestJira/) and the issuePanel module. This prototype maps default English blocks link names only; custom/localized links require explicit mapping. Jira may omit hidden links, and multiple reads are not an atomic snapshot. No visible blockers is not approval or cryptographic evidence. Next: actual dev tenant synthetic issues, permissions, refresh after changes, request-budget UX, independent comparison and judge install link.
+## Verified engineering state
 
-No paid usage, no actual customer data, no submission, no canonical product replacement. Keep isolated from proprietary Evercraft services.
+- Registered Forge application: `evercraft-evidence-review`.
+- Development deployment reported at version 2.0.0.
+- Jira development installation reported current at app version 2.
+- Official `forge lint` reported clean.
+- Local graph and presentation suite: run `npm test` and require every assertion to pass.
+- Live Jira UI behavior and judge-sharing URL remain gated on authenticated tenant validation.
 
-Dec 5 source hardening: invalid or ambiguous link references and exhausted edge budgets cannot yield a clear review. Default 250 relationship visits, configurable up to 1,000 in the pure graph module. Six new adversarial tests; exact committed graph blob read back and 17/17 mock assertions rerun in JS authoring runtime. No real Jira tenant or Forge deploy verified.
+The source keeps `manifest.yml` private because it contains the registered application ID. `manifest.yml.template` is the canonical public shape. Do not invent or commit an app ID or credentials.
+
+## Local test
+
+```bash
+npm test
+```
+
+The tests exercise transitive blockers, cycles, permission failures, duplicate references, depth/request/relationship budgets, malformed relationships, and the user-facing state model.
+
+## Development-only deployment guardrail
+
+Use only the dedicated Codegeist development site. Verify the account, destination URL, environment, usage, and installation list before any deploy or install. Do not deploy to production, start paid services, share a judge link, publish a video, or submit to Devpost without founder approval.
+
+## Known boundaries
+
+- The graph recognizes Jira's default English `blocks` / `is blocked by` relationship labels. Custom or localized equivalents fail closed as an incomplete review.
+- Jira may omit relationships the current user cannot see.
+- Multiple Jira reads are not an atomic snapshot.
+- Default limits are 30 issue reads, depth 5, and 250 relationship visits.
+- Evidence Review is decision support. It does not verify cryptographic receipts or authorize release.
+
+See `SUBMISSION_DRAFT.md` for the private competition description, judge testing instructions, and demo plan.
