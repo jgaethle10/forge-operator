@@ -76,3 +76,20 @@ authoritative.
 record zero. Preserve the last valid measurement and mark the missing
 interval. When measurements resume, compare them to the actual previous
 baseline rather than inventing progress.
+
+
+## Consumer impact (explicit source references)
+
+For each reviewed contribution, Sentinel compares its exact changed paths with
+the already-rendered Capability Mesh's lane evidence and Kaidance's existing
+company-lane source/proof references and product memberships. Owner-declared
+recipients remain visible. The result includes stable per-contribution/per-
+recipient review keys, matching evidence paths, and unmapped paths, in
+`inventory.advancement_feedback.consumer_impact`.
+
+This is bounded candidate discovery, not a complete dependency graph. A shared
+contract reference can indicate a review obligation without proving behavioral
+impact. Unmapped files require further dependency analysis. Missing or malformed
+inputs hold the mapping. No downstream execution, acknowledgment, release,
+publication, or deployment is inferred. Consumer keys can support later
+deduplication in existing Systemia admission; this slice only reports them.
