@@ -77,7 +77,11 @@ test('committed heartbeat recovers missed dates with bounded capacity across sam
  const a=await runEodAdmissionTick(opts);
  assert.equal(a.status,'reconciled');assert.equal(a.created,1);assert.equal(a.deferred,3);
  const file=path.join(goals,'evercraft-eod-2026-12-16.goal.json'),original=await fs.readFile(file);
- const b=await runEodAdmissionTick(opts);
+ const replay=await runEodAdmissionTick({...opts,companyDuplicate:true});
+ assert.equal(replay.status,'duplicate_tick_deferred');assert.equal(replay.created,0);
+ const nextNow='2026-12-20T08:06:00Z',nextTick=tick(nextNow);
+ await fs.writeFile(path.join(out,'state.json'),JSON.stringify({tick:nextTick}),{mode:0o600});
+ const b=await runEodAdmissionTick({...opts,now:nextNow,companyTick:nextTick});
  assert.equal(b.existing,1);assert.equal(b.created,1);assert.equal(b.deferred,2);
  assert.deepEqual(await fs.readFile(file),original);
  assert.equal(b.publication_authority,false);assert.equal(b.workers_dispatched,0);
