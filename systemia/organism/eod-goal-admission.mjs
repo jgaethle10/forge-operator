@@ -83,9 +83,10 @@ export async function admitEodGoals({canonicalGoalDir,reportDates=[],maxNewGoals
 // canonical store itself, never from the previous tick's transient queue.
 // Bounded to one year from the native cutover; longer history needs an
 // explicit owner reconciliation rather than silently forgetting old dates.
-export async function runEodAdmissionTick({enabled=false,githubActions=false,canonicalGoalDir='',companyOutDir='',companyTick,maxNewGoals=0,now=new Date().toISOString()}={}){
+export async function runEodAdmissionTick({enabled=false,githubActions=false,canonicalGoalDir='',companyOutDir='',companyTick,companyDuplicate=false,maxNewGoals=0,now=new Date().toISOString()}={}){
  const base={schema:'evercraft.eod.admission-tick.v1',created:0,existing:0,held:0,deferred:0,workers_dispatched:0,publication_authority:false,new_scheduler:false};
  if(enabled!==true||githubActions===true)return {...base,status:'not_admitted'};
+ if(companyDuplicate===true)return {...base,status:'duplicate_tick_deferred'};
  const at=Date.parse(now);
  if(!Number.isFinite(at)||!Number.isSafeInteger(companyTick)||companyTick!==Math.floor(at/300000)||
     !Number.isSafeInteger(maxNewGoals)||maxNewGoals<0||maxNewGoals>7)return {...base,status:'held_tick_or_capacity'};
@@ -94,8 +95,8 @@ export async function runEodAdmissionTick({enabled=false,githubActions=false,can
   if(typeof companyOutDir!=='string'||!companyOutDir)throw Error('company_output_required');
   const out=fs.realpathSync(path.resolve(companyOutDir));
   if(root===out||root.startsWith(out+path.sep)||out.startsWith(root+path.sep))throw Error('separate_canonical_goal_root_required');
-  // Require the already committed company watermark. A same-tick retry is
-  // safe because goal creation uses the existing exclusive storage fence.
+  // Require the already committed company watermark. A duplicate tick does
+  // not allocate additional capacity; missing dates reconcile on the next tick.
   const watermark=readPrivate(path.join(out,'state.json'));
   if(watermark.tick!==companyTick)throw Error('company_watermark_mismatch');
   const latest=planEodClose({now,enabled:true}).closed_through;
