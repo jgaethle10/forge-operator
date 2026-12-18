@@ -115,7 +115,13 @@ export async function probeKaggle({
     });
   }
 
-  const rows = Array.isArray(result.body) ? result.body : [];
+  if (!Array.isArray(result.body) || result.body.some(row => !row || typeof row.ref !== "string" || !row.ref.trim())) {
+    return providerReceipt({
+      provider: "kaggle", state: "provider_response_invalid",
+      httpStatus: result.status, endpoint, detail: "invalid_listing_shape",
+    });
+  }
+  const rows = result.body;
   return providerReceipt({
     provider: "kaggle",
     state: "authenticated_listing_verified",
@@ -187,8 +193,15 @@ export async function probeNumerai({
     });
   }
 
-  const accountObserved = Boolean(result.body?.data?.account?.username);
-  const rounds = Array.isArray(result.body?.data?.rounds) ? result.body.data.rounds : [];
+  const username = result.body?.data?.account?.username;
+  const accountObserved = typeof username === "string" && username.trim().length > 0;
+  const rounds = result.body?.data?.rounds;
+  if (!Array.isArray(rounds) || rounds.some(row => !row || !Number.isSafeInteger(row.number) || row.number < 1)) {
+    return providerReceipt({
+      provider: "numerai", state: "provider_response_invalid",
+      httpStatus: result.status, accountObserved, endpoint, detail: "invalid_round_listing_shape",
+    });
+  }
   return providerReceipt({
     provider: "numerai",
     state: accountObserved ? "authenticated_listing_verified" : "authenticated_account_unverified",
