@@ -70,15 +70,15 @@ do not deploy its separate JSONL ledger in parallel with the merged
 
 ## Source-to-paid reconciliation (December 17, source-only)
 
-The existing **single** \`growth-ledger.mjs\` now handles a stricter kind of
+The existing **single** `growth-ledger.mjs` now handles a stricter kind of
 aggregate outcome, without a second tracker or customer workload:
 
-- \`stage:"completed_paid"\`, \`source_type:"owner_aggregate"\` with
-  \`first_time_only:true\` requires evidence of an **owner-supported first
+- `stage:"completed_paid"`, `source_type:"owner_aggregate"` with
+  `first_time_only:true` requires evidence of an **owner-supported first
   completed paid service**, not a click, sent-email assumption, or appointment.
-- A matching \`source_signal:"owner_reported_campaign"\` or
-  \`source_signal:"coded_email_and_owner"\` plus a previously allowlisted
-  \`campaign:"fb-reel"\` (for example) allows the result to be classified
+- A matching `source_signal:"owner_reported_campaign"` or
+  `source_signal:"coded_email_and_owner"` plus a previously allowlisted
+  `campaign:"fb-reel"` (for example) allows the result to be classified
   as **source-associated**. The reported source must match the campaign
   allowlist. It is not proof Evercraft caused the job.
 - Owner-reported first-time paid jobs without a supported campaign remain
@@ -95,7 +95,7 @@ aggregate outcome, without a second tracker or customer workload:
 
 The following is **synthetic test-format JSON, not a real Juan outcome**:
 
-\`\`\`json
+```json
 [
   {
     "day":"2026-12-17",
@@ -112,13 +112,13 @@ The following is **synthetic test-format JSON, not a real Juan outcome**:
     "currency":"USD"
   }
 ]
-\`\`\`
+```
 
 A *real* private aggregate file must be prepared only from an
 owner-volunteered aggregate and reviewed by an authorized Evercraft operator,
 with no customer identity, bank record, VIN, customer email, phone, IP address,
 or claim of causal uplift. The existing read-only reporting script accepts
-such a file with \`--owner-aggregates /absolute/private/file.json\`; it
+such a file with `--owner-aggregates /absolute/private/file.json`; it
 never contacts Juan, sends a message, edits the website or charges anyone.
 The example above must NEVER be entered as business evidence.
 
