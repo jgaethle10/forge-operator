@@ -9,6 +9,7 @@ on:
       - 'tests/findmypart-recovery-engine.test.mjs'
       - 'tests/findmypart-resolution-intelligence.test.mjs'
       - 'tests/findmypart-advisory-memory.test.mjs'
+      - 'tests/findmypart-memory-paired-benchmark.test.mjs'
       - 'tests/findmypart-recovery-links.test.mjs'
       - 'tests/findmypart-saban-recovery-gauntlet.test.mjs'
       - 'tests/findmypart-saban-scorecard.test.mjs'
@@ -51,7 +52,13 @@ jobs:
         with:
           node-version: '22'
       - name: Recovered functional resolution intelligence
-        run: node --test tests/findmypart-resolution-intelligence.test.mjs tests/findmypart-advisory-memory.test.mjs
+        run: node --test tests/findmypart-resolution-intelligence.test.mjs tests/findmypart-advisory-memory.test.mjs tests/findmypart-memory-paired-benchmark.test.mjs
+      - name: Record paired synthetic memory benchmark
+        run: node --input-type=module -e 'import {runMemoryBenchmark} from "./systemia/findmypart/memory-paired-benchmark.mjs"; console.log(JSON.stringify(runMemoryBenchmark(),null,2))' > findmypart-memory-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: findmypart-memory-paired-benchmark
+          path: findmypart-memory-benchmark.json
       - name: Brand and owned first-party route acceptance
         run: node --test tests/findmypart-launch-system.test.mjs
       - name: Check frontend module and private lead handler syntax
