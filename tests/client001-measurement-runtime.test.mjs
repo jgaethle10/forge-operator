@@ -147,3 +147,20 @@ test('monthly report preserves unknown outcomes and prohibits fabricated commiss
  assert.match(txt,/Evercraft verified incremental revenue: NOT ESTABLISHED/);
  assert.doesNotMatch(txt,/confirmed incremental|proved sales lift/i);
 });
+
+test('monthly impact report reconciles coded first paid outcomes without inventing commission',()=>{
+ const owner={day:'2026-12-17',source:'evercraft_social',
+  source_type:'owner_aggregate',stage:'completed_paid',
+  first_time_only:true,source_signal:'owner_reported_campaign',
+  campaign:'fb-reel',count:2,amount_cents:19000,currency:'USD',
+  evidence:'client_reported',evidence_ref:'synthetic-owner-summary'};
+ const txt=renderMonthlyImpact({month:'2026-12',ownerRows:[owner]});
+ assert.match(txt,/Owner-supported FIRST paid visits: 2/);
+ assert.match(txt,/ASSOCIATED with coded campaigns: 2/);
+ assert.match(txt,/Owner-supported associated gross sales: \\$190\\.00/);
+ assert.match(txt,/Evercraft verified incremental revenue: NOT ESTABLISHED/);
+ assert.match(txt,/Evercraft performance-based fee: NOT ESTABLISHED/);
+ const blank=renderMonthlyImpact({month:'2026-12'});
+ assert.match(blank,/Owner-supported FIRST paid visits: Not evidenced/);
+ assert.match(blank,/ASSOCIATED with coded campaigns: Not evidenced/);
+});
