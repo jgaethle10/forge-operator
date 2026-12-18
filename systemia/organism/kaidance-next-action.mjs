@@ -10,6 +10,8 @@ const HASH=/^sha256:[a-f0-9]{64}$/;
 const safeKey=/^[a-z0-9][a-z0-9-]{1,90}$/;
 const hash=v=>'sha256:'+createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const SOURCE={
+ contribution:{file:'contribution-engine/review-queue.json',
+  schema:'evercraft.contribution.review-queue.v1'},
  paymentReview:{file:'payments/systemia-review-inbox.json',
   schema:'evercraft.systemia.hosted-payment-review-inbox.v1',timestamp_field:'generated_at'},
  worlds:{file:'kaidance-worlds-saban-review/latest.json',
@@ -130,6 +132,36 @@ export function planKaidanceNextAction({
   if(value.status==='invalid'){
    choices.push(action(0,'receipts:'+key+':investigate','systemia-core',
     'reconcile_untrusted_source_receipt',key,null,'existing_systemia_operator_review'));
+  }
+ }
+ // Contribution candidates are local review receipts, never payment or admission.
+ const contribution=verified.contribution;
+ if(contribution.status==='fresh'){
+  const {receipt_hash,...body}=contribution.data;
+  const age=+at-Date.parse(body.observed_at);
+  const rows=body.candidates;
+  const seen=new Set();
+  const valid=Number.isFinite(age)&&age>=0&&age<=MAX_AGE_MS&&
+   body.execution_authorized===false&&HASH.test(receipt_hash||'')&&hash(body)===receipt_hash&&
+   Array.isArray(rows)&&rows.length<=200&&Array.isArray(body.held)&&body.held.length+rows.length<=200&&
+   Number.isSafeInteger(body.rejected)&&body.rejected>=0&&body.rejected+body.held.length+rows.length<=200&&
+   rows.every(r=>{
+    const m=typeof r?.source_url==='string'&&/^https:\/\/github\.com\/([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)\/issues\/([1-9][0-9]*)\/?$/.exec(r.source_url);
+    if(!m||r.work_key!=='contribution:github:'+m[1].toLowerCase()+'/'+m[2].toLowerCase()+'#'+m[3]||
+       seen.has(r.work_key)||!HASH.test(r.evidence_ref||'')||!Number.isSafeInteger(r.amount_minor)||r.amount_minor<=0||
+       !/^[A-Z]{3}$/.test(r.currency||'')||r.next_action!=='verify_authoritative_evidence_and_review_scope'||
+       r.authority!=='systemia_operator_review_required'||r.dispatch_authorized!==false||
+       r.outreach_authorized!==false||r.payment_verified!==false)return false;
+    seen.add(r.work_key);return true;
+   })&&body.held.every(r=>r&&typeof r.work_key==='string'&&!seen.has(r.work_key));
+  if(!valid){
+   sourceStatus.contribution='invalid';
+   choices.push(action(0,'receipts:contribution:investigate','systemia-core',
+    'reconcile_untrusted_contribution_receipt','contribution',null,'existing_systemia_operator_review'));
+  }else{
+   for(const row of [...rows].sort((a,b)=>a.work_key.localeCompare(b.work_key)).slice(0,4))
+    choices.push(action(3,row.work_key,'revenue','verify_authoritative_evidence_and_review_scope',
+     'contribution',row.evidence_ref,'systemia_operator_review_required'));
   }
  }
  const paid=verified.paymentReview;
