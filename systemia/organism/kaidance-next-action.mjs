@@ -232,7 +232,7 @@ export function planKaidanceNextAction({
   const rows=(companyQueue.candidates||[]).filter(row=>{
    if(row?.lane_key!=='atmosphere-001'||row.authority!=='systemia_operator_review_required'||
       row.execution_authorized!==false||row.dispatch_authorized!==false||row.publication_authorized!==false||
-      !/^\\d{4}-\\d{2}-\\d{2}$/.test(row.edition||'')||row.work_key!=='atmosphere-001:friday-research:'+row.edition)return false;
+      !/^\d{4}-\d{2}-\d{2}$/.test(row.edition||'')||row.work_key!=='atmosphere-001:friday-research:'+row.edition)return false;
    const e=atmosphere.editions.find(e=>e.edition===row.edition&&e.status===row.source_state);
    if(!e)return false;
    return row.action==='complete_friday_scientific_review_and_verify_journal_delivery'?
