@@ -145,3 +145,42 @@ test("provider suite distinguishes rejected auth from missing credentials", asyn
   assert.equal(serialized.includes("bad-token"), false);
   assert.equal(serialized.includes("bad-secret"), false);
 });
+
+test("Kaggle rejects successful HTTP responses without a valid listing", async () => {
+  for (const body of [null, {}, { message: "login required" }, [null], [{ ref: "" }], [{ ref: 42 }]]) {
+    const receipt = await probeKaggle({ env: { RAVEN_KAGGLE_ACCESS_TOKEN: "fixture" }, fetchImpl: async () => jsonResponse(200, body) });
+    assert.equal(receipt.state, "provider_response_invalid");
+    assert.equal(receipt.account_observed, false);
+    assert.equal(receipt.item_count, null);
+  }
+  const receipt = await probeKaggle({ env: { RAVEN_KAGGLE_ACCESS_TOKEN: "fixture" }, fetchImpl: async () => new Response("<html>login</html>", {status: 200}) });
+  assert.equal(receipt.state, "provider_response_invalid");
+});
+
+test("Numerai requires valid account and round listing shapes", async () => {
+  const env = { RAVEN_NUMERAI_PUBLIC_ID: "fixture-id", RAVEN_NUMERAI_SECRET_KEY: "fixture-secret" };
+  for (const rounds of [undefined, null, {}, [null], [{number: "42"}], [{number: 0}]]) {
+    const receipt = await probeNumerai({env, fetchImpl: async () => jsonResponse(200, {data:{account:{username:"fixture"}, rounds}})});
+    assert.equal(receipt.state, "provider_response_invalid");
+    assert.equal(receipt.item_count, null);
+  }
+  for (const username of [undefined, "", " ", 42, {}]) {
+    const receipt = await probeNumerai({env, fetchImpl: async () => jsonResponse(200, {data:{account:{username}, rounds:[]}})});
+    assert.equal(receipt.state, "authenticated_account_unverified");
+  }
+  const receipt = await probeNumerai({env, fetchImpl: async () => jsonResponse(200, {data:{account:{username:"fixture"}, rounds:[]}})});
+  assert.equal(receipt.state, "authenticated_listing_verified");
+  assert.equal(receipt.item_count, 0);
+});
+
+test("malformed HTTP 200 responses cannot make the provider suite ready", async () => {
+  const result = await runCompetitionProviderProbes({
+    env: {RAVEN_KAGGLE_ACCESS_TOKEN:"fixture", RAVEN_NUMERAI_PUBLIC_ID:"fixture-id", RAVEN_NUMERAI_SECRET_KEY:"fixture-secret"},
+    fetchImpl: async () => jsonResponse(200, {}),
+  });
+  assert.equal(result.summary.state, "degraded");
+  assert.equal(result.summary.verified_count, 0);
+  assert.equal(result.summary.failed_count, 2);
+  assert.equal(result.submission_authority_enabled, false);
+  assert.equal(result.staking_authority_enabled, false);
+});
