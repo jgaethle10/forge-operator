@@ -22,6 +22,7 @@ import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
 import {runPrivateCompanyInventory} from './goal-continuation-inventory.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
 import {runNextgenHandoff} from './kaidance-nextgen-handoff.mjs';
+import {runFridayAtmosphere,atmosphereReviewCandidates,editionBacklog} from './kaidance-atmosphere-friday.mjs';
 import {runResearchCourierTick} from '../wing-courier/kaidance-research-custody.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
@@ -423,7 +424,7 @@ export function runCompanyHeartbeat({
  spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,
  worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,rdAuthorityRoot='',
  revenuePulseEnabled=false,buyerDiscoveryDirectory='',commercialContinuityEnabled=false,
- commercialContinuityRoot='',commercialHistoricalFile='',commercialRecentFile=''
+ commercialContinuityRoot='',commercialHistoricalFile='',commercialRecentFile='',atmosphereFriday={status:'not_observed',editions:[],publication_authorized:false}
 }={}){
  const repo=path.resolve(root),out=path.resolve(outDir);
  const manifest=readJson(path.join(repo,'registry/kaidance-company-lanes.v1.json'));
@@ -529,7 +530,7 @@ export function runCompanyHeartbeat({
  const report={...planned.report,proof,commercial_continuity:continuity.summary,commercial_demand:commercial.summary,event_discovery:eventDiscovery,infrastructure_watch:aiw,
   research_continuity:researchContinuity,gems_research:gemsResearch,
   hackathon_opportunities:{...hackathons,candidates:undefined},
-  findmypart_p0:findmypart,earth_pulse:earthPulse,
+  findmypart_p0:findmypart,earth_pulse:earthPulse,atmosphere_friday:atmosphereFriday,
   global_opportunities:global,network_development:network,world_radio_development:radio,
   learning_community:learningSummary,aircore_development:aircoreSummary};
  const queue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:report.observed_at,
@@ -589,6 +590,7 @@ export function runCompanyHeartbeat({
    })),
    ...gemsResearch.review_candidates,
    earthPulseReviewCandidate(earthPulse),
+   ...atmosphereReviewCandidates(atmosphereFriday),
    ...report.company_portfolio.products_not_yet_named.slice(0,12).map(key=>({
     work_key:'product:'+key+':adapter-admission',lane_key:null,priority:3,
     action:'bind_existing_systemia_capability_or_admit_bounded_new_adapter',authority:'source_review_required'
@@ -664,7 +666,11 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   });
   if(eventSourcePulse.status!=='not_admitted')
    console.log(JSON.stringify({schema:'evercraft.events.resident-source-pulse.v1',...eventSourcePulse}));
-  const result=runCompanyHeartbeat({outDir,proveWorlds:process.argv.includes('--prove-worlds'),
+  const atmosphereNow=new Date();
+  let atmosphereFriday;
+  try{atmosphereFriday=await runFridayAtmosphere({enabled:process.env.SYSTEMIA_ATMOSPHERE_FRIDAY_ENABLED==='true',githubActions:process.env.GITHUB_ACTIONS==='true',companyOutDir:outDir,now:atmosphereNow});}
+  catch{atmosphereFriday={status:'held_private_runtime',publication_authorized:false,editions:process.env.GITHUB_ACTIONS==='true'?[]:editionBacklog(atmosphereNow).dates.map(edition=>({edition,status:'private_receipt_hold'}))};}
+  const result=runCompanyHeartbeat({outDir,atmosphereFriday,proveWorlds:process.argv.includes('--prove-worlds'),
     proveLearning:process.argv.includes('--prove-learning')||process.env.SYSTEMIA_KAIDANCE_LEARNING_SOURCE_PROOFS==='true',
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
@@ -756,6 +762,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    learning_source_proofs_run:result.report?.learning_community?.source_proofs_run||0,
    aircore_source_status:result.report?.aircore_development?.source_status||null,
    gems_research_source_status:result.report?.gems_research?.status||null,
+   atmosphere_friday_status:atmosphereFriday.status,atmosphere_friday_pending_editions:atmosphereFriday.editions?.length||0,atmosphere_friday_journal_delivery_verified:false,
    gems_scientific_validation_verified:false,gems_capture_retried:false,
    aircore_verified_cadr_cfm:null,aircore_prototype_built:false,
    next_action_execution_authorized:false,
