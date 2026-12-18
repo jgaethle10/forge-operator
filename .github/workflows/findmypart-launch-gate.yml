@@ -7,6 +7,7 @@ on:
       - 'tests/findmypart-self-service-search.test.mjs'
       - 'tests/findmypart-candidate-shortlist.test.mjs'
       - 'tests/findmypart-recovery-engine.test.mjs'
+      - 'tests/findmypart-resolution-intelligence.test.mjs'
       - 'tests/findmypart-recovery-links.test.mjs'
       - 'tests/findmypart-saban-recovery-gauntlet.test.mjs'
       - 'tests/findmypart-saban-scorecard.test.mjs'
@@ -48,6 +49,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Recovered functional resolution intelligence
+        run: node --test tests/findmypart-resolution-intelligence.test.mjs
       - name: Brand and owned first-party route acceptance
         run: node --test tests/findmypart-launch-system.test.mjs
       - name: Check frontend module and private lead handler syntax
