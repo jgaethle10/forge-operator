@@ -68,6 +68,66 @@ historical #2778 source-to-paid records remain available for reconciliation;
 do not deploy its separate JSONL ledger in parallel with the merged
 `growth-ledger.mjs` unless a reviewed integration explicitly requires it.
 
+## Source-to-paid reconciliation (December 17, source-only)
+
+The existing **single** `growth-ledger.mjs` now handles a stricter kind of
+aggregate outcome, without a second tracker or customer workload:
+
+- `stage:"completed_paid"`, `source_type:"owner_aggregate"` with
+  `first_time_only:true` requires evidence of an **owner-supported first
+  completed paid service**, not a click, sent-email assumption, or appointment.
+- A matching `source_signal:"owner_reported_campaign"` or
+  `source_signal:"coded_email_and_owner"` plus a previously allowlisted
+  `campaign:"fb-reel"` (for example) allows the result to be classified
+  as **source-associated**. The reported source must match the campaign
+  allowlist. It is not proof Evercraft caused the job.
+- Owner-reported first-time paid jobs without a supported campaign remain
+  **unattributed**. Missing outcomes and missing sales amounts remain unknown.
+  A source code by itself never creates a sale.
+- Each owner paid-outcome evidence reference can be credited **once** in a
+  consolidated report, regardless of whether the same reference is repeated
+  against different campaigns or dates. This checks reused references, not
+  hidden overlap between independently reported aggregates.
+- The monthly report separately lists owner-supported first paid jobs,
+  campaign-associated first paid jobs, and associated gross customer sales.
+  It never asserts independently verified incremental revenue, an Evercraft
+  commission, or invoice authority.
+
+The following is **synthetic test-format JSON, not a real Juan outcome**:
+
+```json
+[
+  {
+    "day":"2026-12-17",
+    "source":"evercraft_social",
+    "source_type":"owner_aggregate",
+    "stage":"completed_paid",
+    "campaign":"fb-reel",
+    "source_signal":"owner_reported_campaign",
+    "first_time_only":true,
+    "count":2,
+    "evidence":"client_reported",
+    "evidence_ref":"synthetic-owner-summary",
+    "amount_cents":19000,
+    "currency":"USD"
+  }
+]
+```
+
+A *real* private aggregate file must be prepared only from an
+owner-volunteered aggregate and reviewed by an authorized Evercraft operator,
+with no customer identity, bank record, VIN, customer email, phone, IP address,
+or claim of causal uplift. The existing read-only reporting script accepts
+such a file with `--owner-aggregates /absolute/private/file.json`; it
+never contacts Juan, sends a message, edits the website or charges anyone.
+The example above must NEVER be entered as business evidence.
+
+If Juan does not volunteer results, the report states **Not evidenced**.
+The existing page's email campaign marker improves source communication,
+but is not itself a record of an email being sent. The disabled aggregate
+web collector is still not activated; customer domain, DNS, TLS, privacy,
+analytics permission and production rollback remain independent release gates.
+
 ## Safety/limitations
 
 The handler is NOT wired into `fabric-local-runtime.mjs`, Caddy, the

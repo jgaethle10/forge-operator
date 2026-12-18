@@ -50,3 +50,84 @@ test('reject personal details, duplicates, and unsupported attribution',()=>{
  assert.throws(()=>normalizeGrowthRow({...row,count:-1}),/count_must_be_nonnegative_integer/);
  assert.throws(()=>normalizeGrowthRow({...row,day:'2026-13-44'}),/invalid_day/);
 });
+
+test('coded campaign + voluntary owner first paid confirmation is source-associated, not incrementality',()=>{
+ const rows=[{day:'2026-12-17',source:'evercraft_social',
+  source_type:'owner_aggregate',stage:'completed_paid',
+  campaign:'fb-reel',source_signal:'owner_reported_campaign',
+  first_time_only:true,count:2,amount_cents:21000,currency:'USD',
+  evidence:'client_reported',evidence_ref:'aggregate-dec-17'}];
+ const x=summarizeGrowth(rows);
+ assert.equal(x.owner_supported_first_time_paid_jobs,2);
+ assert.equal(x.owner_supported_campaign_associated_first_time_paid_jobs,2);
+ assert.equal(x.owner_supported_campaign_associated_customer_gross_cents,21000);
+ assert.equal(x.verified_incremental_revenue_cents,null);
+ assert.equal(x.evercraft_fee_or_commission_cents,null);
+ assert.equal(x.campaign_association_not_causal_lift,true);
+ assert.equal(x.owner_outcome_confirmation_not_independent_payment_verification,true);
+});
+
+test('owner-supported first paid work without a source is NOT campaign-credited',()=>{
+ const rows=[{day:'2026-12-17',source:'unknown',source_type:'owner_aggregate',
+  stage:'completed_paid',first_time_only:true,count:1,evidence:'client_reported',
+  evidence_ref:'general-monthly-summary'}];
+ const x=summarizeGrowth(rows);
+ assert.equal(x.owner_supported_first_time_paid_jobs,1);
+ assert.equal(x.owner_supported_campaign_associated_first_time_paid_jobs,null);
+ assert.equal(x.owner_supported_campaign_associated_customer_gross_cents,null);
+});
+
+test('missing amounts stay unknown even when first paid job counts are known',()=>{
+ const example={day:'2026-12-17',source:'evercraft_social',
+  source_type:'owner_aggregate',stage:'completed_paid',campaign:'fb-reel',
+  source_signal:'coded_email_and_owner',first_time_only:true,
+  count:1,evidence:'client_reported',evidence_ref:'aggregate-a'};
+ const x=summarizeGrowth([example,{...example,evidence_ref:'aggregate-b',
+  amount_cents:13000,currency:'USD'}]);
+ assert.equal(x.owner_supported_campaign_associated_first_time_paid_jobs,2);
+ assert.equal(x.owner_supported_campaign_associated_customer_gross_cents,null);
+});
+
+test('a coded link, click or email draft cannot manufacture a completed paid outcome',()=>{
+ const base={day:'2026-12-17',source:'evercraft_social',
+  source_type:'owner_aggregate',stage:'completed_paid',campaign:'fb-reel',
+  first_time_only:true,source_signal:'owner_reported_campaign',
+  count:1,evidence:'client_reported',evidence_ref:'owner-report-a'};
+ for(const invalid of [
+  {...base,evidence:'technical'},
+  {...base,source_type:'web'},
+  {...base,first_time_only:false},
+  {...base,count:0},
+  {...base,source_signal:null},
+  {...base,source_signal:'click_only'},
+  {...base,campaign:'winter-service'},
+  {...base,source:'search'},
+  {...base,customer_name:'private'},
+  {...base,phone:'555-0000'}
+ ])assert.throws(()=>summarizeGrowth([invalid]));
+ const onlyClick=summarizeGrowth([{day:'2026-12-17',source:'evercraft_social',
+  source_type:'web',stage:'cta_intent',count:50,
+  evidence:'technical',campaign:'fb-reel',evidence_ref:'aggregated-cta'}]);
+ assert.equal(onlyClick.owner_supported_first_time_paid_jobs,null);
+ assert.equal(onlyClick.owner_supported_campaign_associated_first_time_paid_jobs,null);
+});
+
+test('the same owner paid-outcome evidence cannot be claimed for two campaigns or days',()=>{
+ const base={day:'2026-12-16',source:'evercraft_social',
+  source_type:'owner_aggregate',stage:'completed_paid',campaign:'fb-reel',
+  source_signal:'coded_email_and_owner',first_time_only:true,
+  count:2,evidence:'client_reported',evidence_ref:'owner-aggr-001'};
+ assert.throws(()=>summarizeGrowth([base,{...base,day:'2026-12-17',
+  campaign:'fb-post'}]),/duplicate_owner_paid_outcome_evidence/);
+});
+
+test('only paid aggregate outcomes may include first-time or source assertions',()=>{
+ const base={day:'2026-12-17',source:'evercraft_social',
+  source_type:'web',stage:'page_visit',count:1,
+  evidence:'technical',evidence_ref:'web-summary'};
+ assert.throws(()=>normalizeGrowthRow({...base,first_time_only:true}),/first_paid_requires_owner_outcome/);
+ assert.throws(()=>normalizeGrowthRow({...base,source_signal:'coded_email_and_owner'}),/source_signal_requires_owner_first_paid_and_matching_campaign/);
+ const normal=normalizeGrowthRow(base);
+ assert.equal(normal.first_time_only,null);
+ assert.equal(normal.source_signal,null);
+});
