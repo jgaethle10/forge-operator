@@ -27,6 +27,13 @@ function privateDir(dir){
  if(!st.isDirectory()||st.isSymbolicLink()||fs.realpathSync(dir)!==dir||
     st.uid!==process.getuid()||(st.mode&0o077)!==0)throw Error('private_dir_hold');
 }
+function appendPrivate(file,value){
+ const fd=fs.openSync(file,'wx',0o600);
+ try{fs.writeFileSync(fd,JSON.stringify(value)+'\n');fs.fsyncSync(fd)}
+ finally{fs.closeSync(fd)}
+ const parent=fs.openSync(path.dirname(file),'r');
+ try{fs.fsyncSync(parent)}finally{fs.closeSync(parent)}
+}
 function readPolicy(home){
  const file=path.join(home,'.config/evercraft/phone-bridge-canary.json');
  const p=JSON.parse(privateFile(file,4096));
@@ -61,7 +68,7 @@ export async function runResidentPhoneCanary({githubActions=false,companyDuplica
  if(githubActions||companyDuplicate||!Number.isSafeInteger(tick)||tick<0)return status('not_admitted');
  let claim;
  try{
-  if(process.platform!=='linux'||!path.isAbsolute(home)||!path.isAbsolute(companyOutDir||'')||
+  if(process.platform!=='linux'||process.getuid()===0||!path.isAbsolute(home)||!path.isAbsolute(companyOutDir||'')||
      path.basename(companyOutDir)!=='kaidance-company-heartbeat')return status('root_hold');
   const policyFile=path.join(home,'.config/evercraft/phone-bridge-canary.json');
   if(!fs.existsSync(policyFile))return status('not_admitted');
@@ -99,7 +106,7 @@ export async function runResidentPhoneCanary({githubActions=false,companyDuplica
    heartbeat_observed:true,local_device_binding_verified:true,
    execution_authorized:false,observed_at:now.toISOString()};
   const receipt={...body,receipt_sha256:sha(body)};
-  fs.writeFileSync(claim,JSON.stringify({state:'post_started',receipt})+'\n',{mode:0o600,flag:'wx'});
+  appendPrivate(claim,{state:'post_started',receipt});
   const message=JSON.stringify(receipt);
   const posted=await call(INBOX,'POST',{body:message});
   if(!validId(posted.id)||posted.user?.id!==p.receipt_actor_id||posted.body!==message)
@@ -108,9 +115,9 @@ export async function runResidentPhoneCanary({githubActions=false,companyDuplica
   if(readback.id!==posted.id||readback.user?.id!==p.receipt_actor_id||readback.body!==message)
    return status('receipt_outcome_requires_reconciliation');
   // Separate completion record; never overwrite the pre-POST claim.
-  fs.writeFileSync(path.join(dir,r.nonce+'.verified.json'),JSON.stringify({
+  appendPrivate(path.join(dir,r.nonce+'.verified.json'),{
    state:'github_receipt_readback',receipt_comment_id:posted.id,receipt_sha256:receipt.receipt_sha256
-  })+'\n',{mode:0o600,flag:'wx'});
+  });
   return status('receipt_readback_verified');
  }catch{return status(claim?'receipt_outcome_requires_reconciliation':'canary_held')}
 }
