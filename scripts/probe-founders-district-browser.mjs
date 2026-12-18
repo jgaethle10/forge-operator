@@ -31,6 +31,22 @@ try{
  assert.equal(await page.locator('[data-plot="6"]').isDisabled(),true);
  await page.locator('#token').fill(invite.token);await page.locator('#connect').click();
  await page.waitForFunction(()=>!document.querySelector('[data-plot="6"]').disabled);
+ const p=store.player(invite.token).civilization;
+ const resource=await page.locator('#settlementResources').innerText();
+ assert.match(resource,new RegExp('Gold\\s+'+p.gold));
+ assert.match(resource,new RegExp('Population\\s+'+p.civic.population));
+ const revBefore=store.inspect().revision;
+ await page.locator('[data-scene-tab="council"]').click();
+ assert.match(await page.locator('#settlementPane').innerText(),/not autonomous agents/);
+ await page.locator('[data-scene-tab="market"]').click();
+ assert.match(await page.locator('#settlementPane').innerText(),/No active listings/);
+ await page.locator('[data-scene-tab="goals"]').click();
+ assert.match(await page.locator('#settlementPane').innerText(),/Connect a settlement/);
+ await page.locator('[data-scene-tab="chronicle"]').click();
+ assert.match(await page.locator('#settlementPane').innerText(),/Tick/);
+ assert.equal(store.inspect().revision,revBefore);
+ await page.locator('[data-scene-tab="district"]').click();
+ results.serverBackedTabs='read-only inspection passed';
  // Click the rendered ground center of vacant plot six, not the fallback grid.
  await canvas.scrollIntoViewIfNeeded();const b=await canvas.boundingBox();
  await canvas.click({position:{x:b.width*(600+0.5*113.333)/1200,y:b.height*(760*.57+0.5*53.333)/760}});
@@ -39,6 +55,10 @@ try{
  await page.waitForFunction(()=>document.querySelector('#district3d').dataset.assets==='4');
  const road=store.inspect().tiles.find(t=>t.q===-18&&t.r===4).district.find(a=>a.kind==='road');
  assert.equal(road.plot,6);results.placedRoad=road;
+ await page.locator('[data-scene-tab="goals"]').click();
+ const completed=page.locator('#settlementPane [data-done="true"]').filter({hasText:'Connect a settlement'});
+ assert.equal(await completed.count(),1);
+ results.goalReadback='persisted road recognized';
  await canvas.screenshot({path:join(out,'founders-district.png')});
  await page.reload();await page.waitForFunction(()=>document.querySelector('#district3d').dataset.assets==='4');
  assert.ok((await pixels()).count>1000);assert.deepEqual(errors,[]);
