@@ -2,6 +2,7 @@
 // Public read-only acceptance for the Evercraft-owned historical preservation
 // ledger. Never writes anonymous location data or assumes regional history is
 // a complete parcel history.
+import {projectLandHistoryHealth} from '../systemia/faie/land-history-health-diagnostics.mjs';
 const origin='https://fabric.systemiacommandcenters.com';
 const receipt={
   schema:'evercraft.faie.public-land-history-live-acceptance.v1',
@@ -28,6 +29,7 @@ try{
   receipt.stage='history_health';
   const before=await request('/api/faie/health');
   const h=before.land_history_archive;
+  receipt.archive_health_evidence=projectLandHistoryHealth(before);
   check(before.ok===true&&before.fabric_native===true,'owned_faie_runtime_not_ready');
   check(before.public_preview_persists_queries===false,'public_preview_privacy_failure');
   check(before.edge_state_persistence==='configured_persistent_or_operator_managed','history_owner_managed_state_root_not_configured');

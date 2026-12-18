@@ -1,6 +1,9 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import { inspectAdvancementInput, inspectOwnedSourceDrift, reconcileAdoptionObservation } from './one-body-advancement.mjs';
+import { renderCapabilityMesh } from '../capability-mesh/mesh.mjs';
+import { inspectPeerRejoinInput } from './one-body-peer-rejoin.mjs';
 import {
   PORTFOLIO_SENTINEL,
   buildPortfolioDelta,
@@ -322,14 +325,27 @@ async function main() {
   const previous = loadJson(stateFile, { schema: 'evercraft.portfolio-sentinel.state.v1', active_findings: [] });
   const observedAt = new Date();
 
-  const local = inspectLocalPortfolio({ rootDir });
+  let capabilityMesh = null;
+  try { capabilityMesh = renderCapabilityMesh(rootDir); } catch { /* existing scan retains failure reporting */ }
+  const local = inspectLocalPortfolio({ rootDir, capabilityMesh });
+  const adoption = reconcileAdoptionObservation({
+    mesh: capabilityMesh,
+    previous: previous.schema === 'evercraft.portfolio-sentinel.state.v1' ? previous.adoption_baseline : null,
+    observedAt
+  });
   const humanExperience = loadHumanExperienceFindings(rootDir);
   const estateConvergence = loadJson(
     path.join(rootDir, 'artifacts/portfolio-sentinel/estate-convergence.json'),
     null
   );
-  const findings = [...local.findings, ...humanExperience.findings];
+  const advancement = inspectAdvancementInput({root:rootDir,outDir});
+  const findings = [...local.findings, ...humanExperience.findings, ...advancement.findings];
   const network = { url_probes: [], github: null, journal_freshness: null };
+  let sourceDrift={status:'not_configured',live_deployment_verified:false};
+  const peerRejoin=!process.env.CI&&!process.env.GITHUB_ACTIONS&&process.env.PORTFOLIO_SENTINEL_OWNER_SOURCE_DRIFT==='true'
+    ?inspectPeerRejoinInput({root:rootDir,outDir,node:process.env.PORTFOLIO_SENTINEL_OWNER_PEER_NODE})
+    :{status:'not_configured',findings:[],live_deployment_verified:false};
+  findings.push(...peerRejoin.findings);
   let scanned = local.scanned + Number(humanExperience.receipt?.summary?.surfaces || 0);
 
   if (!args.offline) {
@@ -412,6 +428,20 @@ async function main() {
     findings.push(...githubScan.findings);
     scanned += githubScan.scanned;
     network.github = githubScan.inventory;
+    // Owner runtime only; never inspect or transmit an unpublished local revision in CI.
+    if (process.env.PORTFOLIO_SENTINEL_OWNER_SOURCE_DRIFT === 'true' && !process.env.CI && !process.env.GITHUB_ACTIONS) {
+      let upstreamRevision=null;
+      try {
+        if (args.githubRepo === 'jgaethle10/forge-operator') {
+          const response=await githubJson('https://api.github.com/repos/jgaethle10/forge-operator/git/ref/heads/main',process.env.GITHUB_TOKEN||'');
+          if(response.ok && response.payload?.ref==='refs/heads/main' && response.payload?.object?.type==='commit')
+            upstreamRevision=response.payload.object.sha;
+        }
+      } catch {}
+      sourceDrift=inspectOwnedSourceDrift({root:rootDir,upstreamRevision});
+      findings.push(...sourceDrift.findings);
+      scanned+=1;
+    }
   }
 
   const recipeRegistryResult = loadRepairRecipeRegistry(rootDir);
@@ -511,9 +541,11 @@ async function main() {
     },
     inventory: {
       ...local.inventory,
+      adoption_feedback: adoption.report,
       github: network.github,
       human_experience: humanExperience.receipt?.summary || null,
-      estate_convergence: estateConvergence?.summary || null
+      estate_convergence: estateConvergence?.summary || null,
+      advancement_feedback: {status:advancement.status,coverage_complete:false,reviews:advancement.reviews,source_drift:sourceDrift,peer_rejoin:peerRejoin}
     },
     local_checks: local.checks,
     network,
@@ -563,7 +595,10 @@ async function main() {
       }))
   });
   atomicJson(path.join(outDir, 'admission.json'), admission || { schema: 'evercraft.portfolio-sentinel.admission.v1', admitted: false, reason: 'no_active_material_repairs', observed_at: report.observed_at });
-  atomicJson(stateFile, buildSentinelState({ findings: activeFindings, observedAt }));
+  atomicJson(stateFile, {
+    ...buildSentinelState({ findings: activeFindings, observedAt }),
+    adoption_baseline: adoption.next_baseline
+  });
 
   const blockingFindings = activeFindings.filter((row) => ['critical', 'high'].includes(row.severity));
   const healthy = blockingFindings.length === 0;

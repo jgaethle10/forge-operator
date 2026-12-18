@@ -41,6 +41,8 @@ export async function startNodeSeed({
   failureDomain = '',
   zeroCost = false,
   browserRuntimeFactory = null,
+  residentFabricCredentialProvider = null,
+  residentSourceReleaseRef = null,
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   announce = true,
@@ -67,6 +69,8 @@ export async function startNodeSeed({
     failureDomain,
     zeroCost,
     browserRuntimeFactory,
+    residentFabricCredentialProvider,
+    residentSourceReleaseRef,
     remoteOperatorRoots,
     remoteOperatorStateDir,
   });

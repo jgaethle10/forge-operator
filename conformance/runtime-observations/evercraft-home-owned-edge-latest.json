@@ -7,8 +7,8 @@
   "service": "evercraft-home",
   "authority": "evercraft",
   "auth_mode": "passport",
-  "instance_id": "home_c1602654-c56a-45ce-9d07-21abe1f8538b",
-  "source_release_ref": "8af59cf10daa941baafe8ea22e5a011b2cd568b2",
+  "instance_id": "home_88b97a62-1dbd-4f9e-b940-8217e66eb6ce",
+  "source_release_ref": "e87380595643e699c285d8d235d8e5fc516cf2de",
   "clip_connection_ui_verified": true,
   "clip_diagnostic_anonymous_access_denied": true,
   "clip_auto_publishing_verified": false,
@@ -23,5 +23,33 @@
   "external_identity_provider_required": false,
   "external_ai_required": false,
   "base44_required": false,
-  "observed_at": "2026-12-02T09:10:47Z"
+  "observed_at": "2026-12-18T02:20:10Z",
+  "academy_research_observation": {
+    "schema": "evercraft.academy.readiness-observation.v1",
+    "mode": "public",
+    "observed_at": "2026-12-18T02:20:10.763Z",
+    "home": {
+      "state": "workspace_disabled",
+      "home_verified": true,
+      "source_release_ref": "e87380595643e699c285d8d235d8e5fc516cf2de",
+      "workspace_status": 503,
+      "session_status": 503,
+      "workspace_configured": false,
+      "anonymous_access_denied": false,
+      "participant_access_verified": false,
+      "live_inference_verified": false
+    },
+    "resident": null,
+    "blockers": [
+      "workspace_disabled",
+      "physical_allocation_and_isolation_not_verified",
+      "authenticated_participant_session_not_verified",
+      "live_research_inference_not_verified"
+    ],
+    "production_ready": false,
+    "credentials_used": false,
+    "inference_requested": false,
+    "mutation_performed": false,
+    "receipt_hash": "sha256:8e27420f801e703f77d99a64facceffbf190b09927feef70cb86184057f2b21e"
+  }
 }

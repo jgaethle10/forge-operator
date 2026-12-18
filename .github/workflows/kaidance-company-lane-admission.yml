@@ -1,0 +1,41 @@
+name: Kaidance company lane admission
+
+on:
+  pull_request:
+    paths:
+      - 'registry/kaidance-company-lanes.v1.json'
+      - 'registry/public-products.json'
+      - 'systemia/core/resident-services.json'
+      - 'systemia/organism/kaidance-company-heartbeat.mjs'
+      - 'systemia/organism/kaidance-company-heartbeat-runner.mjs'
+      - 'tests/kaidance-company-heartbeat.test.mjs'
+      - 'tests/kaidance-findmypart-demand-evidence.test.mjs'
+      - 'systemia/organism/kaidance-findmypart-demand-evidence.mjs'
+      - '.github/workflows/kaidance-company-lane-admission.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'registry/kaidance-company-lanes.v1.json'
+      - 'registry/public-products.json'
+      - 'systemia/core/resident-services.json'
+      - 'systemia/organism/kaidance-company-heartbeat.mjs'
+      - 'systemia/organism/kaidance-company-heartbeat-runner.mjs'
+      - 'tests/kaidance-company-heartbeat.test.mjs'
+      - 'tests/kaidance-findmypart-demand-evidence.test.mjs'
+      - 'systemia/organism/kaidance-findmypart-demand-evidence.mjs'
+      - '.github/workflows/kaidance-company-lane-admission.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  validate-existing-clock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prove canonical company lanes and FindMyPart P0 non-execution boundary
+        run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-findmypart-demand-evidence.test.mjs tests/kaidance-hackathon-intake.test.mjs

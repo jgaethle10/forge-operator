@@ -127,7 +127,7 @@ try{
     if(!await page.getByRole('button',{name:'Save my path'}).isVisible())throw Error('portable path missing');
     await page.getByRole('button',{name:'Start again'}).click();await answer('education');await answer('school');await answer('other');
     if(await page.getByRole('link',{name:'Yakima Valley College workforce education'}).count())throw Error('wrong-region school link');
-    await page.locator('#directory-extra summary').click();
+    await page.locator('#directory-extra > summary').click();
     await page.locator('#business-open').click();
     if(!await page.locator('#business-prepare').isDisabled())throw Error('empty resource inquiry enabled');
     await page.locator('#business-need').selectOption('payroll');
@@ -188,7 +188,7 @@ try{
    if(overflow)throw Error('horizontal overflow');
    shot=path.join(targetDir,scenario.name+'.png');
    await page.screenshot({path:shot,fullPage:true,animations:'disabled'});
-  }catch(e){errors.push(String(e?.message||e).slice(0,250))}
+  }catch(e){const message=String(e?.message||e).slice(0,500);errors.push(message);console.error('SABAN_BROWSER_CASE_FAILURE '+scenario.name+' '+message)}
   receipt.tests.push({name:scenario.name,http_status:status,overflow,caption:caption.slice(0,200),
    screenshot:shot?path.basename(shot):null,screenshot_sha256:shot&&fs.existsSync(shot)?digest(shot):null,
    errors});

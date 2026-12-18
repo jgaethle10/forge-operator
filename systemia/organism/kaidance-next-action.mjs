@@ -226,6 +226,23 @@ export function planKaidanceNextAction({
     'existing_systemia_operator_review'));
   }
  }
+ // Existing commercial demand receipt, not contact or bidding authority.
+ const commercial=companyReport.commercial_demand;
+ if(commercial?.state==='checkpoint_reconciled'&&commercial.send_authority===false&&commercial.payment_verified===false){
+  const rows=(companyQueue.candidates||[]).filter(r=>
+   r?.lane_key==='revenue'&&/^commercial-demand:[a-f0-9]{24}$/.test(r.work_key||'')&&
+   ['verify_original_demand_and_prepare_scoped_offer','capture_original_notice_and_extract_scope'].includes(r.action)&&
+   r.authority==='systemia_operator_review_required'&&r.execution_authorized===false&&
+   r.outreach_authorized===false&&r.application_authorized===false&&r.payment_verified===false&&
+   Date.parse(r.deadline)>+at&&r.original_deadline_verified===false&&
+   ['source_explicit_offset','canadabuys_documented_csv_utc_minus_05'].includes(r.deadline_basis)&&
+   Array.isArray(r.offer_keys)&&(r.action==='capture_original_notice_and_extract_scope'?r.offer_keys.length===0:r.offer_keys.length>0)&&
+   (()=>{try{const u=new URL(r.evidence_ref);return u.protocol==='https:'&&!u.username&&!u.password&&!u.hash}catch{return false}})());
+  for(const row of rows.slice(0,4)){
+   choices.push(action(row.findmypart_priority===true?1:2,row.work_key,'revenue',
+    row.action,'company',row.evidence_ref,'systemia_operator_review_required'));
+  }
+ }
  // Kaidance's existing revenue lane can nominate a sourced global notice.
  // This is research triage only. The final buyer/deadline/eligibility and
  // existing private Interaction Ledger / Passport permit stay separate.
@@ -280,7 +297,11 @@ export function planKaidanceNextAction({
   const rows=companyQueue.candidates?.filter(row=>
    row?.lane_key==='worlds'&&
    /^world-radio:(ci_failed|ci_pending|ci_green_development_queued|merged_release_held):[a-f0-9]{12}$/.test(row.work_key||'')&&
-   phases.some((phase,i)=>row.work_key.startsWith('world-radio:'+phase+':')&&row.action===allowed[i])&&
+   phases.some((phase,i)=>row.work_key.startsWith('world-radio:'+phase+':')&&
+    (row.action===allowed[i]||
+     phase==='ci_green_development_queued'&&
+     ['reconcile_current_world_radio_source_review',
+      'review_radio_vote_patch_candidate_for_sandbox_proof'].includes(row.action)))&&
    row.mission_key==='evercraft-worlds-live-radio-development'&&
    row.goal_key==='world-radio-continuous-improvement'&&
    row.authority==='existing_systemia_saban_review_required'&&
@@ -290,7 +311,8 @@ export function planKaidanceNextAction({
    row.release_authorized===false)||[];
   if(rows.length){
    const row=rows[0];
-   choices.push(action(row.action==='investigate_current_world_radio_ci_failure'?1:3,
+   choices.push(action(['investigate_current_world_radio_ci_failure',
+    'reconcile_current_world_radio_source_review'].includes(row.action)?1:3,
     row.work_key,'worlds',row.action,'company',row.evidence_ref,
     'existing_systemia_saban_review_required'));
   }
