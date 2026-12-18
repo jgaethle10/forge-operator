@@ -110,3 +110,6 @@ test("submission authority defaults fail closed", async () => {
   assert.equal(calls, 0);
   assert.equal(receipt.state, "held_submission_authority_missing");
 });
+
+// Keep the Meridian read-only gate in the established competition CI suite.
+import "./numerai-readonly.test.mjs";
