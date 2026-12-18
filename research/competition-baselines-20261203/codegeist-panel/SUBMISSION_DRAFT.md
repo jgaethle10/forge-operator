@@ -1,6 +1,6 @@
 # Codegeist 2026 private submission draft
 
-**Status:** Prepared for founder review. Not approved for public distribution or submission.
+**Status:** Live development-tenant behavior verified; final source redeploy and founder review remain. Not approved for public distribution or submission.
 
 **Deadline:** December 22, 2026 at 12:00 p.m. Pacific.
 
@@ -40,14 +40,25 @@ The Codegeist work is a new isolated prototype: the Jira issue panel, bounded gr
 
 **App ID:** `[PENDING — copy from the authenticated Developer Console; do not place it in source code]`
 
+### Verified development fixture
+
+The dedicated Jira development tenant contains the isolated **Evidence Review Lab** (`ERL`) space and exposes **Ask Rovo**, consistent with the organizer-provisioned Rovo-enabled environment.
+
+- `ERL-1` — Release review — synthetic Evidence Review test — **In Progress**
+- `ERL-2` — Build package — synthetic dependency — **Done**
+- `ERL-3` — Security check — synthetic transitive blocker — **To Do**
+- Relationships: `ERL-3 blocks ERL-2`; `ERL-2 blocks ERL-1`
+
+The installed development 2.0.0 panel read all three issues and returned **Blockers found / ERL-3**. Moving ERL-3 to Done changed the result to **Open; no visible blockers** with three issue reads. Restoring ERL-3 to To Do restored the blocked result. No app runtime failure was observed. A deployed-source Forge warning about the deprecated `Heading as` prop is already corrected in the pending source with `Heading size="medium"`.
+
 ### Primary test path
 
 1. Open the approved Forge installation link and install the app into a Jira Cloud test site. Approve only the requested `read:jira-work` scope.
 2. Confirm the tester can edit the target issue; Jira exposes issue-panel controls only to users with edit permission.
-3. In a test project, create three synthetic issues:
-   - `Release review` — status **In Progress**.
-   - `Build package` — status **Done**.
-   - `Security check` — status **To Do**.
+3. In a test project, create three synthetic issues (or use the verified ERL fixture):
+   - `Release review — synthetic Evidence Review test` — status **In Progress**.
+   - `Build package — synthetic dependency` — status **Done**.
+   - `Security check — synthetic transitive blocker` — status **To Do**.
 4. Configure `Build package` to block `Release review`, then configure `Security check` to block `Build package`.
 5. Open `Release review`, add/open the **Evidence Review** issue panel, and select **Run evidence review**.
 6. Expected result: **BLOCKED**; the panel names `Security check`'s issue key as an unresolved transitive dependency and shows the issue-read and relationship counts.
@@ -80,11 +91,11 @@ The final video must be under five minutes, publicly viewable on YouTube, and ap
 
 ## Evidence to capture before approval
 
-- Dedicated development-site URL and proof it is the organizer-provided environment.
-- Installed application name and development version.
-- Screenshots or recording of the panel on each synthetic test state.
-- Synthetic issue keys and exact relationship/status setup.
-- Browser console errors, if any.
+- [Verified] Dedicated development-site URL, Rovo availability, and isolated ERL test space.
+- [Verified] Installed application name and development version 2.0.0.
+- [Pending final recording] Panel on blocked and clear synthetic test states.
+- [Verified] Synthetic issue keys and exact relationship/status setup.
+- [Verified] Browser diagnostics; no app runtime failure, with the pending source already correcting the Forge Heading deprecation warning.
 - Fresh `npm test` and `forge lint` output after the final source change.
 - Development deploy/install version after the final source change.
 - Forge sharing URL tested in an independent test site or judge-equivalent account.
