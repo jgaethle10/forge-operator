@@ -1,11 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {guardAliEvPublicCommerce} from './aliev-commerce-catalog-guard.mjs';
 
 const CONFIGURED_CATALOG_URL = String(process.env.EVERCRAFT_MACHINE_CATALOG_URL || '').trim();
 const CONFIGURED_GATEWAY_URL = String(process.env.EVERCRAFT_MACHINE_COMMERCE_GATEWAY_URL || '').trim();
 const OUTPUT = 'public/.well-known/evercraft-machine-catalog.json';
 const TIMEOUT_MS = 20000;
 const CONFORMANCE_PATH = 'conformance/products.json';
+const ALIEV_DIRECTION_PATH = 'governance/aliev-current-commercial-direction.v1.json';
+const aliEvDirection=fs.existsSync(ALIEV_DIRECTION_PATH)
+  ? JSON.parse(fs.readFileSync(ALIEV_DIRECTION_PATH,'utf8')) : {};
 
 const conformance = fs.existsSync(CONFORMANCE_PATH)
   ? JSON.parse(fs.readFileSync(CONFORMANCE_PATH, 'utf8'))
@@ -132,6 +136,7 @@ if (!Array.isArray(sourceOffers)) throw new Error('No safe catalog snapshot is a
 
 const offers = sourceOffers
   .map(publicOffer)
+  .map(offer=>guardAliEvPublicCommerce(offer,aliEvDirection))
   .filter((x) => x.public_id && x.name)
   .sort((a,b) => a.public_id.localeCompare(b.public_id));
 
