@@ -1,0 +1,9 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {assessCandidate,heartbeatProjection,pilotPolicy} from "../systemia/human-mission-exchange/preflight.mjs";
+const valid={mode:"adult_paid_pilot",missionId:"fixture-1",lane:"mobile_qa",minutes:20,reservedCents:1000,maxPayCents:1000,reviewedMinimumCents:800,prohibitedActions:[...pilotPolicy.forbidden],outboundEnabled:false,educationOnly:false,...Object.fromEntries(pilotPolicy.required.map(k=>[k,true]))};
+test("default is held",()=>assert.equal(assessCandidate(null).state,"held"));
+test("fully specified hypothetical candidate remains non-authorizing",()=>{const r=assessCandidate(valid);assert.equal(r.state,"candidate_review_ready");for(const k of ["dispatchAuthorized","realWorkAssigned","paymentAuthorized","authorityVerified"])assert.equal(r[k],false);});
+for(const key of pilotPolicy.required)test("requires "+key,()=>assert.ok(assessCandidate({...valid,[key]:false}).blockers.includes(key)));
+for(const [name,change] of Object.entries({underfunded:{reservedCents:1},underpaid:{reviewedMinimumCents:1001},negative:{maxPayCents:-1},outreach:{outboundEnabled:true},scope:{prohibitedActions:[]},minorOrLearning:{mode:"explorer"},education:{educationOnly:true},unknownLane:{lane:"production"},invalidId:{missionId:"private data!"},time:{minutes:61}}))test("holds "+name,()=>assert.equal(assessCandidate({...valid,...change}).state,"held"));
+test("projection deduplicates and holds conflicts",()=>{const a=assessCandidate(valid),b=assessCandidate({...valid,scopeApproved:false}),c=assessCandidate({...valid,missionId:"fixture-2"});const p=heartbeatProjection([a,a,b,c,{...a,missionId:"fixture-3",dispatchAuthorized:true}]);assert.equal(p.held,1);assert.equal(p.reviewReady,1);assert.equal(p.verifiedWork,0);assert.equal(p.paidWork,0);assert.equal(p.schedulerCreated,false);});
