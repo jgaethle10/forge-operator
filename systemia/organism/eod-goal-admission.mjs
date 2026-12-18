@@ -78,3 +78,43 @@ export async function admitEodGoals({canonicalGoalDir,reportDates=[],maxNewGoals
  }
  return {schema:'evercraft.eod.goal-admission-receipt.v1',observed_at:now,created,existing,held,deferred,rows,workers_dispatched:0,execution_authorized:false,publication_authority:false,new_scheduler:false};
 }
+
+// Existing heartbeat sub-lane. Reconstruct missing closed dates from the
+// canonical store itself, never from the previous tick's transient queue.
+// Bounded to one year from the native cutover; longer history needs an
+// explicit owner reconciliation rather than silently forgetting old dates.
+export async function runEodAdmissionTick({enabled=false,githubActions=false,canonicalGoalDir='',companyOutDir='',companyTick,maxNewGoals=0,now=new Date().toISOString()}={}){
+ const base={schema:'evercraft.eod.admission-tick.v1',created:0,existing:0,held:0,deferred:0,workers_dispatched:0,publication_authority:false,new_scheduler:false};
+ if(enabled!==true||githubActions===true)return {...base,status:'not_admitted'};
+ const at=Date.parse(now);
+ if(!Number.isFinite(at)||!Number.isSafeInteger(companyTick)||companyTick!==Math.floor(at/300000)||
+    !Number.isSafeInteger(maxNewGoals)||maxNewGoals<0||maxNewGoals>7)return {...base,status:'held_tick_or_capacity'};
+ try{
+  const root=privateRoot(canonicalGoalDir);
+  if(typeof companyOutDir!=='string'||!companyOutDir)throw Error('company_output_required');
+  const out=fs.realpathSync(path.resolve(companyOutDir));
+  if(root===out||root.startsWith(out+path.sep)||out.startsWith(root+path.sep))throw Error('separate_canonical_goal_root_required');
+  // Require the already committed company watermark. A same-tick retry is
+  // safe because goal creation uses the existing exclusive storage fence.
+  const watermark=readPrivate(path.join(out,'state.json'));
+  if(watermark.tick!==companyTick)throw Error('company_watermark_mismatch');
+  const latest=planEodClose({now,enabled:true}).closed_through;
+  if(!latest)return {...base,status:'before_native_cutover'};
+  const first='2026-12-16', start=Date.parse(first+'T00:00:00Z'), end=Date.parse(latest+'T00:00:00Z');
+  const count=Math.floor((end-start)/86400000)+1;
+  if(count<1||count>366)return {...base,status:'held_backlog_scan_bound'};
+  let existing=0,held=0;
+  const missing=[];
+  for(let i=0;i<count;i++){
+   const date=new Date(start+i*86400000).toISOString().slice(0,10);
+   const goal=build(closedDate(date,now),now);
+   try{
+    const old=readPrivate(path.join(root,goal.goal_key+'.goal.json'));
+    if(!matches(old,goal))throw Error('goal_identity_conflict');
+    existing++;
+   }catch(e){if(e.code==='ENOENT')missing.push(date);else held++;}
+  }
+  const result=await admitEodGoals({canonicalGoalDir:root,reportDates:missing.slice(0,7),maxNewGoals,now});
+  return {...base,status:'reconciled',closed_through:latest,scanned:count,created:result.created,existing:existing+result.existing,held:held+result.held,deferred:result.deferred+Math.max(0,missing.length-7)};
+ }catch{return {...base,status:'held_private_binding_or_state'};}
+}
