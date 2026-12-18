@@ -10,8 +10,9 @@ The panel calls Jira through `requestJira` as the current user. It has no resolv
 - Development deployment reported at version 2.0.0.
 - Jira development installation reported current at app version 2.
 - Official `forge lint` reported clean.
-- Local graph and presentation suite: run `npm test` and require every assertion to pass.
-- Live Jira UI behavior and judge-sharing URL remain gated on authenticated tenant validation.
+- Local graph and presentation suite: 22/22 assertions pass at source head `26530fc42fd5f73e2ec1f02ba68e6c23cc802ff3`.
+- Live development-tenant validation passed on the synthetic ERL-1 → ERL-2 → ERL-3 chain: the installed app found ERL-3 while it was To Do, cleared after it moved to Done, and found it again after the blocked fixture was restored.
+- The improved source still requires a fresh authenticated `forge lint`, development-only deploy, and repeat of the live tenant test. The judge-sharing URL remains gated on founder approval.
 
 The source keeps `manifest.yml` private because it contains the registered application ID. `manifest.yml.template` is the canonical public shape. Do not invent or commit an app ID or credentials.
 
