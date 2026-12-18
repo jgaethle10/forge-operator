@@ -166,7 +166,7 @@ async function discoverEdition({companyOutDir,now,fetchImpl,w}){
   if(!Array.isArray(report?.editions)||report.publication_authorized!==false)return [];
   const out=[];
   for(const row of report.editions.slice(0,104)){
-   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(row.edition||''))continue;
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(row.edition||''))continue;
    const editorial=row.status==='editorial_delivery_unverified'&&/^sha256:[a-f0-9]{64}$/.test(row.receipt_sha256||'');
    const hold=['activation_required','discovery_missing','lease_held','retry_exhausted','invalid_existing_receipt','invalid_attempt_receipt','private_receipt_hold','retry_wait'].includes(row.status);
    if(!editorial&&!hold)continue;
