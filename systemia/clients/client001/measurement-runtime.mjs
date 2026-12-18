@@ -225,6 +225,24 @@ export function renderMonthlyImpact({month,webRows=[],ownerRows=[],distributionR
   'Documented/owner-reported inquiries: '+out(observed('inquiry')),
   'Documented/owner-reported bookings: '+out(observed('booked')),
   'Documented/owner-reported paid services: '+out(observed('completed_paid')),
+  'Owner-supported FIRST paid visits: '+
+   out(summary.owner_supported_first_time_paid_jobs),
+  'Owner-supported first paid visits ASSOCIATED with coded campaigns: '+
+   out(summary.owner_supported_campaign_associated_first_time_paid_jobs),
+  'Owner-supported associated gross sales: '+
+   (summary.owner_supported_campaign_associated_customer_gross_cents===null?
+    'Not evidenced':
+    '
+   (gross===null?'Not evidenced':'$'+(gross/100).toFixed(2)+' (not independently attributable)'),
+  'Evercraft verified incremental revenue: NOT ESTABLISHED',
+  'Evercraft performance-based fee: NOT ESTABLISHED (separate agreement required)',
+  'Limitations: signals may include bots/reloads; source tags are self-asserted; no unique visitors, completed calls, confirmed bookings or sales can be inferred from web events.',
+  'No personal details, call records, customer financial access or owner daily reporting requested.'
+ ];
+ return lines.join('\n')+'\n';
+}
++(summary.owner_supported_campaign_associated_customer_gross_cents/100).toFixed(2)+
+    ' (owner-supported; association is NOT incremental lift)'),
   'Customer gross associated with provided outcome records: '+
    (gross===null?'Not evidenced':'$'+(gross/100).toFixed(2)+' (not independently attributable)'),
   'Evercraft verified incremental revenue: NOT ESTABLISHED',
