@@ -206,3 +206,16 @@ test('actual canonical payment sibling is optional, private, and stale snapshots
   assert.equal(read().report.current_next_action.work_key,'product:aliev:adapter-admission');
  }finally{fs.rmSync(base,{recursive:true,force:true})}
 });
+
+test('Friday missed edition and digest-bound editorial review enter arbitration without dispatch',()=>{
+ const editions=[{edition:'2026-12-18',status:'editorial_delivery_unverified',receipt_sha256:digest},{edition:'2026-12-11',status:'activation_required'}];
+ const base={lane_key:'atmosphere-001',authority:'systemia_operator_review_required',execution_authorized:false,dispatch_authorized:false,publication_authorized:false};
+ const rows=[{...base,edition:editions[0].edition,work_key:'atmosphere-001:friday-research:2026-12-18',source_state:editions[0].status,action:'complete_friday_scientific_review_and_verify_journal_delivery',evidence_ref:digest},{...base,edition:editions[1].edition,work_key:'atmosphere-001:friday-research:2026-12-11',source_state:editions[1].status,action:'reconcile_friday_atmosphere_missing_or_held_edition',evidence_ref:'source:github:issue:2705'}];
+ const run=candidates=>planKaidanceNextAction({now,companyReport:{...companyReport,atmosphere_friday:{publication_authorized:false,editions}},companyQueue:{...companyQueue,candidates}});
+ const {report}=run(rows);
+ assert.equal(report.current_next_action.work_key,rows[1].work_key);
+ assert.ok(report.candidates.some(x=>x.work_key===rows[0].work_key));
+ assert.ok(report.candidates.every(x=>x.dispatch_authorized===false));
+ const forged=run([{...rows[0],evidence_ref:'sha256:'+'b'.repeat(64)},{...rows[1],execution_authorized:true}]);
+ assert.ok(!forged.report.candidates.some(x=>x.lane_key==='atmosphere-001'));
+});
