@@ -2,6 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { inspectAdvancementInput, inspectOwnedSourceDrift, reconcileAdoptionObservation } from './one-body-advancement.mjs';
+import { mapAdvancementConsumers } from './one-body-consumer-impact.mjs';
 import { renderCapabilityMesh } from '../capability-mesh/mesh.mjs';
 import { inspectPeerRejoinInput } from './one-body-peer-rejoin.mjs';
 import {
@@ -339,6 +340,10 @@ async function main() {
     null
   );
   const advancement = inspectAdvancementInput({root:rootDir,outDir});
+  const impactRegistry=loadJson(path.join(rootDir,'registry/kaidance-company-lanes.v1.json'),null);
+  const consumerImpact=advancement.reviews.map(review=>mapAdvancementConsumers({
+    review,mesh:capabilityMesh,registry:impactRegistry
+  }));
   const findings = [...local.findings, ...humanExperience.findings, ...advancement.findings];
   const network = { url_probes: [], github: null, journal_freshness: null };
   let sourceDrift={status:'not_configured',live_deployment_verified:false};
@@ -545,7 +550,7 @@ async function main() {
       github: network.github,
       human_experience: humanExperience.receipt?.summary || null,
       estate_convergence: estateConvergence?.summary || null,
-      advancement_feedback: {status:advancement.status,coverage_complete:false,reviews:advancement.reviews,source_drift:sourceDrift,peer_rejoin:peerRejoin}
+      advancement_feedback: {status:advancement.status,coverage_complete:false,reviews:advancement.reviews,source_drift:sourceDrift,peer_rejoin:peerRejoin,consumer_impact:consumerImpact}
     },
     local_checks: local.checks,
     network,
