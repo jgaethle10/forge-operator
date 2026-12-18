@@ -31,8 +31,8 @@ customer publication is a different release gate.
 
 We reconciled the existing unmerged source-to-paid proposal #2778 with this
 already-merged growth measurement system instead of activating a second ledger.
-The reviewed bilingual site code now adds a **bounded, human-readable source
-code** to the *prepared email subject and body*, based on a strict allowlist
+The reviewed bilingual site code now adds a **bounded source code** to the
+*prepared email subject only for explicitly tagged campaign visits*, based on a strict allowlist
 of `?otg_source=...` campaign tags:
 
 | Web link query | Prepared email source code |
@@ -42,7 +42,7 @@ of `?otg_source=...` campaign tags:
 | `?otg_source=ig-reel` | `OTG-IG-REEL` |
 | `?otg_source=qr` | `OTG-QR` |
 | `?otg_source=partner` | `OTG-PARTNER` |
-| Omitted/invalid | `OTG-WEB` |
+| Omitted/invalid | No visible source code in the prepared email |
 
 `draftCampaignLink` now emits the matching `otg_source` parameter **only**
 for a compatible predeclared campaign/source pairing and still labels every
@@ -50,8 +50,10 @@ link `DRAFT_DO_NOT_PUBLISH`. Existing UTM source/campaign tags are preserved
 for later aggregate reporting. Generic unrecognized campaigns correctly
 provide no claimable email-specific source code.
 
-The customer can edit, cancel, copy, or forward an email. An automatically
-prepared source label does **not** establish a sent email, an inquiry,
+The ordinary direct/untagged inquiry subject and bilingual body remain
+unchanged. No tracking jargon is inserted into an email body. The customer
+can edit, cancel, copy, or forward an email. An optional campaign-specific
+subject marker does **not** establish a sent email, an inquiry,
 a booked service, a paid visit, reliable attribution, or Evercraft revenue.
 The customer still sends to Juan's existing business email and can phone
 him directly. The phone path is not source-attributed. Evercraft neither
