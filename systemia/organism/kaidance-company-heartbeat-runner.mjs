@@ -684,7 +684,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   // No worker launch, provider mutation, or permission is implied by admission.
   const eodAdmission=await runEodAdmissionTick({
    enabled:process.env.SYSTEMIA_KAIDANCE_EOD_CLOSE_ENABLED==='true'&&process.env.SYSTEMIA_KAIDANCE_EOD_ADMISSION_ENABLED==='true',
-   githubActions:process.env.GITHUB_ACTIONS==='true',companyTick:result.tick,companyOutDir:outDir,
+   githubActions:process.env.GITHUB_ACTIONS==='true',companyTick:result.tick,companyDuplicate:result.duplicate,companyOutDir:outDir,
    canonicalGoalDir:process.env.SYSTEMIA_KAIDANCE_EOD_GOAL_DIR||'',
    maxNewGoals:Number(process.env.SYSTEMIA_KAIDANCE_EOD_ADMISSION_MAX_NEW||'0')
   });
