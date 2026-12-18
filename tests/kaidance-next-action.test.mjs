@@ -255,3 +255,55 @@ test('existing canonical private sibling reader ingests contribution review rece
   assert.equal(snapshot.counts.admitted,0);
  }finally{fs.rmSync(base,{recursive:true,force:true})}
 });
+
+
+function contributionInput(patch={},rowPatch={}){
+ const row={sourceUrl:'https://github.com/example/project/issues/1',policyUrl:'https://example.org/policy',
+  checkedAt:stamp,open:true,unclaimed:true,noCompetingPR:true,eligible:true,noFee:true,rightsCleared:true,
+  deliveryVerified:true,isolatedWorkspace:true,aiPolicy:'assisted_allowed',maintainerApproved:true,
+  fundingVerified:true,amountMinor:10000,currency:'USD',fundingUrl:'https://example.org/funding',
+  payoutTermsVerified:true,evidenceRef:digest,...rowPatch};
+ const body={schema:'evercraft.contribution.qualified-input.v1',observed_at:stamp,execution_authorized:false,rows:[row],...patch};
+ return {...body,receipt_hash:'sha256:'+createHash('sha256').update(JSON.stringify(body)).digest('hex')};
+}
+test('private radar intake is qualified by same heartbeat without a second writer',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-contribution-input-'));
+ try{
+  privateWrite(path.join(base,'contribution-engine','qualified-input.json'),contributionInput());
+  const result=writeKaidanceNextAction({outDir:path.join(base,'kaidance-company-heartbeat'),companyReport,companyQueue,now});
+  assert.equal(result.report.current_next_action.work_key,'contribution:github:example/project#1');
+  assert.equal(result.snapshot.counts.admitted,0);
+  assert.equal(fs.existsSync(path.join(base,'contribution-engine','review-queue.json')),false);
+ }finally{fs.rmSync(base,{recursive:true,force:true})}
+});
+test('unfunded radar input cannot nominate paid engineering work',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-contribution-unfunded-'));
+ try{
+  privateWrite(path.join(base,'contribution-engine','qualified-input.json'),contributionInput({},{fundingVerified:false}));
+  const result=writeKaidanceNextAction({outDir:path.join(base,'kaidance-company-heartbeat'),companyReport,companyQueue,now});
+  assert.equal(result.report.candidates.some(x=>x.work_key.startsWith('contribution:github:')),false);
+ }finally{fs.rmSync(base,{recursive:true,force:true})}
+});
+test('stale or tampered radar batch suppresses even a fresh legacy queue',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-contribution-stale-'));
+ try{
+  const file=path.join(base,'contribution-engine','qualified-input.json');
+  privateWrite(path.join(base,'contribution-engine','review-queue.json'),contributionFixture());
+  privateWrite(file,contributionInput({observed_at:'2026-11-22T20:00:00Z'}));
+  let result=writeKaidanceNextAction({outDir:path.join(base,'kaidance-company-heartbeat'),companyReport,companyQueue,now});
+  assert.equal(result.report.source_status.contribution,'stale');
+  assert.equal(result.report.candidates.some(x=>x.work_key.startsWith('contribution:github:')),false);
+  privateWrite(file,{...contributionInput(),receipt_hash:digest});
+  result=writeKaidanceNextAction({outDir:path.join(base,'kaidance-company-heartbeat'),companyReport,companyQueue,now});
+  assert.equal(result.report.source_status.contribution,'invalid');
+  assert.equal(result.report.current_next_action.work_key,'receipts:contribution:investigate');
+ }finally{fs.rmSync(base,{recursive:true,force:true})}
+});
+test('batch cannot claim a future source verification',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-contribution-future-'));
+ try{
+  privateWrite(path.join(base,'contribution-engine','qualified-input.json'),contributionInput({},{checkedAt:'2026-11-22T23:01:00Z'}));
+  const result=writeKaidanceNextAction({outDir:path.join(base,'kaidance-company-heartbeat'),companyReport,companyQueue,now});
+  assert.equal(result.report.source_status.contribution,'invalid');
+ }finally{fs.rmSync(base,{recursive:true,force:true})}
+});
