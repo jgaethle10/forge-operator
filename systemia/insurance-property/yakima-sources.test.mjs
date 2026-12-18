@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {YAKIMA_SOURCES,parcelTableUrl,parseParcelTable,fireDistrictUrl,parseFireDistrict} from "./yakima-sources.mjs";
+const id="12345678901";
+test("property query limits fields and exact parcel",()=>{const p=new URL(parcelTableUrl("property",id)).searchParams;assert.equal(p.get("where"),"ASSESSOR_N='"+id+"'");assert.doesNotMatch(p.get("outFields"),/owner|\*/i)});
+test("reject unapproved table and injection",()=>{assert.throws(()=>parcelTableUrl("party",id));assert.throws(()=>parcelTableUrl("sales",id+"'"))});
+test("construction record separates floors and basement",()=>{const r=parseParcelTable("characteristics",id,{features:[{attributes:{ASSESSOR_N:id,MAIN_SQFT:"1000",BSMT_SQFT:"500",owner:"discard"}}]});assert.equal(r.records[0].MAIN_SQFT,"1000");assert.equal(r.records[0].BSMT_SQFT,"500");assert.equal(r.records[0].owner,undefined)});
+test("sales are candidates not confirmed purchase dates",()=>{assert.equal(parseParcelTable("sales",id,{features:[{attributes:{ASSESSOR_N:id,DOCUMENT_D:"2024-01-01"}}]}).status,"recorded_transfer_candidates")});
+test("wrong parcel and truncated responses fail",()=>{assert.equal(parseParcelTable("property",id,{features:[{attributes:{ASSESSOR_N:"wrong"}}]}).status,"identity_mismatch");assert.equal(parseParcelTable("property",id,{features:[],exceededTransferLimit:true}).status,"incomplete_or_invalid")});
+test("district query bounded to regional point",()=>{assert.equal(new URL(fireDistrictUrl({latitude:46.3,longitude:-120.3})).searchParams.get("inSR"),"4326");assert.throws(()=>fireDistrictUrl({latitude:0,longitude:0}))});
+test("district never implies department or protection class",()=>{const r=parseFireDistrict({features:[{attributes:{DIST:5,FIRE:"Synthetic district"}}]});assert.equal(r.status,"district_candidate");assert.equal(r.responding_department,null);assert.equal(r.protection_class,null)});
+test("district overlap requires review",()=>{assert.equal(parseFireDistrict({features:[{},{}]}).status,"ambiguous")});
+test("nine municipal hydrant service references",()=>{assert.equal(Object.keys(YAKIMA_SOURCES.hydrant_services).length,9);assert.ok(YAKIMA_SOURCES.hydrant_services.toppenish.endsWith("Water_Hydrants_Toppenish/FeatureServer"))});
