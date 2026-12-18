@@ -1,0 +1,27 @@
+{
+  "schema": "evercraft.aliev.owner-commercial-authority.v1",
+  "owner_clarification_date": "2026-12-05",
+  "commercial_sales_authorized": true,
+  "current_legal_hold": false,
+  "historical_october_exclusion_status": "superseded_by_direct_founder_clarification",
+  "product_public_id": "aliev-site-opportunity-snapshot-v1",
+  "payment_status": {
+    "seller_account": "Systemia Forge",
+    "known_existing_product": "AliEV Qualified Opportunity Pack · Pilot",
+    "advertised_price_usd": 250,
+    "verified_hosted_checkout": false,
+    "provider_settled_revenue_unverified": true,
+    "verified_human_offer_url": null,
+    "last_readback_date": "2026-12-17",
+    "stripe_tax_settings": "pending_missing_head_office"
+  },
+  "rules": [
+    "Do not invent an AliEV legal hold from archived October records.",
+    "AliEV sales, lawful outreach, and first-party independent public research may proceed.",
+    "Do not confuse an existing product and price with an existing checkout link or paid sale.",
+    "Buyer contact must be relevant, deduplicated, and compliant with consent and do-not-contact restrictions.",
+    "Keep AliEV opportunity intelligence distinct from professional engineering and RIVET contracted scopes.",
+    "Use existing Systemia, Kaidance, and Stripe products; no duplicate scheduler or checkout platform.",
+    "Provider-verified payment and documented delivery are required before revenue is counted."
+  ]
+}

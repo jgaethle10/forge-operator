@@ -95,7 +95,7 @@
       "inputs": "Street address for public site screening. Paid-depth site reports use the same address context. Opportunity packs and territory feeds use an agreed market/territory.",
       "outputs": "Free source-backed address screen with nearby mapped charging context, evidence-state labels and source provenance; paid preliminary/full site reports; qualified opportunity packs; recurring territory opportunity intelligence.",
       "commercial_state": "sell_now",
-      "machine_state": "payment_ready_human_confirmation",
+      "machine_state": "human_offer_checkout_not_verified",
       "pricing": "$299 Preliminary Site Opportunity Report; $750 Full Site Opportunity Report; $250 Qualified Opportunity Pack pilot; $2,500/month Territory Opportunity Feed.",
       "offers": [
         {
@@ -124,11 +124,11 @@
         }
       ],
       "human_ui_required": true,
-      "confirmation": "Agents may discover AliEV, run the free screen, inspect offers and prepare a paid handoff. The handoff creates only a human review URL. Checkout creation requires an explicit human action, and paid entitlement requires authoritative provider verification.",
+      "confirmation": "AliEV commercial sales are allowed by current founder direction. Free discovery and paid-scope inquiries are not orders. The existing $250 Stripe product has no independently verified checkout link. An explicitly confirmed buyer checkout, provider settlement, and evidence delivery are separate stages.",
       "public_url": "https://fabric.systemiacommandcenters.com/capabilities/aliev-site-opportunity-snapshot-v1",
       "public_url_source": "source_catalog",
       "payment_authority": "Evercraft Payments / provider-verified payment authority. MCP and Agent Gateway have no silent payment authority.",
-      "invocation_status": "LIVE: AliEV HTTP agent gateway + official-registry MCP. Free address screening and offer discovery are live. $299 Preliminary and $750 Full Site Reports now support direct secure checkout preparation after explicit human confirmation, buyer email, and address; checkout creation is not payment proof and paid state/fulfillment require Evercraft Payments provider verification. $250 opportunity pack and $2,500/month territory feed remain human review/handoff flows.",
+      "invocation_status": "DISCOVERY ONLY: no independently verified AliEV buyer checkout URL. The $250 pilot is an existing Stripe product, not a working checkout or paid order.",
       "live_canary_evidence": null,
       "catalog_version": "2026-09-26.18"
     },
