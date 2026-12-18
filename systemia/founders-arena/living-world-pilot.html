@@ -46,7 +46,7 @@ function render(){if(!w)return;const earth=!!w.geography,ctx=$('map').getContext
  $('districtScene').hidden=!t||t.terrain==='water';const plots=$('plots');plots.replaceChildren();
  if(t&&t.terrain!=='water'){for(let i=0;i<12;i++){const a=assets.find(x=>x.plot===i),b=document.createElement('button'),label=document.createElement('small');b.type='button';b.dataset.plot=String(i);b.dataset.built=String(!!a);b.dataset.state=a?.state||'empty';b.setAttribute('aria-pressed',String(chosenPlot===i));b.textContent=a?a.kind.replace(/^./,x=>x.toUpperCase()):i===0?'Settlement reserve':'Vacant';label.textContent='Plot '+i+(a?.state==='constructing'?' · building':'');b.append(label);b.disabled=!!a||!p||t.owner!==p.name||busy;b.onclick=()=>{inspectedPlot=i;chosenPlot=i;sceneTab='district';render()};plots.append(b)}}
  if(t&&t.terrain!=='water'){try{const drawn=scene?.update(t,inspectedPlot??chosenPlot);$('districtRenderStatus').textContent=drawn?assets.length+' recorded infrastructure assets · scenic landscape is illustrative':'3D unavailable; use construction grid below';if(!drawn)$('districtGrid').open=true}catch{$('districtRenderStatus').textContent='3D unavailable; use construction grid below';$('districtGrid').open=true}}
- $('plotStatus').textContent=chosenPlot===null?'Automatic placement': 'Selected plot '+chosenPlot+' · choose a compatible build action';$('autoPlot').disabled=chosenPlot===null;
+ $('plotStatus').textContent=chosenPlot===null?'Automatic placement': 'Selected plot '+chosenPlot+' · choose a compatible build action';$('autoPlot').disabled=chosenPlot===null&&inspectedPlot===null;
  $('road').disabled=busy||!p?.civic||!t||t.owner!==p.name||!t.settlement||!!t.road||p.gold<3||(p.timber??0)<1;
  $('town').disabled=busy||!p?.civic||!t||t.owner!==p.name||!!t.settlement||!!t.construction||!['plains','forest'].includes(t.terrain)||p.gold<10||(p.timber??0)<5||p.food<4||w.tiles.some(n=>n.owner===p.name&&n.construction)||!w.tiles.some(n=>{const q=n.q-t.q,r=n.r-t.r;return n.owner===p.name&&n.settlement&&Math.max(Math.abs(q),Math.abs(r),Math.abs(q+r))<=2});
  $('found').disabled=busy||!credential||!!p||(earth&&(!t||!!t.owner||!['forest','plains'].includes(t.terrain)));
@@ -60,6 +60,7 @@ function render(){if(!w)return;const earth=!!w.geography,ctx=$('map').getContext
  $('rail').disabled=busy||!p||!t||t.owner!==p.name||!!t.rail||t.settlement||t.terrain==='water'||p.gold<4||(p.timber??0)<1||(p.iron??0)<2;
  $('smelter').disabled=busy||!p||!t||t.owner!==p.name||!!t.facility||t.terrain!=='plains'||p.gold<8||(p.timber??0)<3;
  if(chosenPlot!==null){if(chosenPlot===0)for(const id of ['mine','smelter','rail','port','farm','housing','road'])$(id).disabled=true;else $('town').disabled=true;}
+ if(inspectedPlot!==null&&occupied.has(inspectedPlot))for(const id of ['town','mine','smelter','rail','port','farm','housing','road'])$(id).disabled=true;
  for(const b of $('sceneActions').querySelectorAll('[data-build-action]')){const source=$(b.dataset.buildAction);b.disabled=source.disabled;b.textContent=source.textContent;b.title=source.textContent;}
  renderSettlementPane(t,p,assets);
 }
@@ -72,7 +73,7 @@ function renderSettlementPane(t,p,assets){
  for(const b of document.querySelectorAll('[data-scene-tab]'))b.setAttribute('aria-pressed',String(b.dataset.sceneTab===sceneTab));
  if(sceneTab==='district'){
   const i=inspectedPlot??chosenPlot,a=assets.find(x=>x.plot===i);
-  if(a) add('p','Inspecting an existing asset; choose a vacant plot before explicit placement.');
+  if(a) add('p','Inspecting an existing asset; select a vacant plot or reset to automatic placement before building.');
   add('h3',i===null?'District plan':'Plot '+i+' · '+(a?.kind||'Vacant'));
   add('p',a?(a.state==='constructing'?'Construction underway · completes tick '+(t?.construction?.complete??'?'):'Recorded built asset.'):i===null?'Select a plot on the landscape or use the construction grid.':'Choose a compatible construction action. The server validates placement and resources.');
   add('p','One construction/claim action per world tick. '+(p?'Authenticated civilization: '+p.name:'Observer: connect an invite to build.'));
