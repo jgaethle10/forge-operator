@@ -219,3 +219,39 @@ test('Friday missed edition and digest-bound editorial review enter arbitration 
  const forged=run([{...rows[0],evidence_ref:'sha256:'+'b'.repeat(64)},{...rows[1],execution_authorized:true}]);
  assert.ok(!forged.report.candidates.some(x=>x.lane_key==='atmosphere-001'));
 });
+
+
+function contributionFixture(patch={},rowPatch={}){
+ const row={work_key:'contribution:github:example/project#1',source_url:'https://github.com/example/project/issues/1',
+  evidence_ref:digest,amount_minor:10000,currency:'USD',next_action:'verify_authoritative_evidence_and_review_scope',
+  authority:'systemia_operator_review_required',dispatch_authorized:false,outreach_authorized:false,payment_verified:false,...rowPatch};
+ const body={schema:'evercraft.contribution.review-queue.v1',observed_at:stamp,execution_authorized:false,candidates:[row],held:[],rejected:0,...patch};
+ return {...body,receipt_hash:'sha256:'+createHash('sha256').update(JSON.stringify(body)).digest('hex')};
+}
+test('contribution queue becomes an existing revenue review action only',()=>{
+ const {report,snapshot}=plan({contribution:fresh(contributionFixture())});
+ assert.equal(report.current_next_action.work_key,'contribution:github:example/project#1');
+ assert.equal(report.current_next_action.dispatch_authorized,false);
+ assert.equal(report.execution_performed,false);
+ assert.equal(snapshot.counts.admitted,0);
+});
+test('contribution receipt tampering and asserted authorization fail closed',()=>{
+ for(const receipt of [{...contributionFixture(),receipt_hash:digest},contributionFixture({},{dispatch_authorized:true}),contributionFixture({},{payment_verified:true}),contributionFixture({},{work_key:'contribution:github:other/project#1'}),contributionFixture({observed_at:'2026-11-22T22:00:00Z'})]){
+  const {report}=plan({contribution:fresh(receipt)});
+  assert.equal(report.source_status.contribution,'invalid');
+  assert.equal(report.current_next_action.work_key,'receipts:contribution:investigate');
+ }
+});
+test('contribution queue does not outrank verified checkout',()=>{
+ const {report}=plan({contribution:fresh(contributionFixture()),checkout:fresh(checkout),checkoutActions:fresh(checkoutActions)});
+ assert.equal(report.current_next_action.work_key,'checkout:verified-candidates');
+});
+test('existing canonical private sibling reader ingests contribution review receipt',()=>{
+ const base=fs.mkdtempSync(path.join(os.tmpdir(),'evercraft-contribution-review-'));
+ try{
+  privateWrite(path.join(base,'contribution-engine','review-queue.json'),contributionFixture());
+  const {report,snapshot}=writeKaidanceNextAction({outDir:path.join(base,'kaidance-company-heartbeat'),companyReport,companyQueue,now});
+  assert.equal(report.current_next_action.work_key,'contribution:github:example/project#1');
+  assert.equal(snapshot.counts.admitted,0);
+ }finally{fs.rmSync(base,{recursive:true,force:true})}
+});
