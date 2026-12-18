@@ -4,6 +4,7 @@ import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {reviewLegacyCommercialHistory} from './commercial-history-review.mjs';
+import {projectSentArchiveReview} from '../../revenue-desk/owned-sent-archive-review.mjs';
 const fail=()=>{throw Error('legacy_native_crosswalk_hold')};
 const str=x=>typeof x==='string'?x.trim():'';
 const email=x=>{const v=str(x).toLowerCase().replace(/^mailto:/,'');return v.length<=254&&/^[^\s<>@]+@[a-z0-9.-]+\.[a-z]{2,}$/.test(v)?v:''};
@@ -149,6 +150,41 @@ export function prepareNativeRegistryCommissioning(snapshot,proposedRegistry,{no
   provider_history_verified:false,identity_authority_verified:false,
   canonical_registry_mutated:false,send_authority:false};
  return {registry,summary};
+}
+// Combine the already validated legacy review and SENT archive evidence.
+// A provider-positive observation can only add a hold. Absence of evidence
+// from either source cannot clear a proposed registry. No runtime mutation.
+export function prepareCombinedNativeRegistryCommissioning(snapshot,proposedRegistry,archive,{now=Date.now()}={}){
+ const legacy=prepareNativeRegistryCommissioning(snapshot,proposedRegistry,{now});
+ const orgs=legacy.registry.organizations;
+ if(orgs.length>400||orgs.reduce((n,o)=>n+o.contact_emails.length,0)>400||
+    !archive||!Number.isFinite(now))fail();
+ const review=orgs.map(o=>{
+  const r=projectSentArchiveReview({
+   listing:archive.listing,rows:archive.rows,receipt:archive.receipt,
+   prospects:[{prospect_key:o.organization_key,business_email:o.contact_emails[0]}],
+   organizationRegistry:orgs,now:new Date(now)
+  });
+  if(r.organization_registry_valid!==true||r.candidate_rows!==1||
+     r.invalid_rows!==0||r.send_authority!==false||r.contact_clearance!==false)fail();
+  return {organization_key:o.organization_key,
+    provider_prior_contact_observed:r.observed_prior_contact_rows>0||r.observed_prior_organization_rows>0,
+    legacy_review_state:o.state,
+    proposed_state:o.state==='clear'?'review_required':o.state,
+    contact_clearance:false};
+ });
+ const organizations=orgs.map((o,i)=>({...o,state:review[i].proposed_state}));
+ return {registry:{...legacy.registry,organizations},review,
+  summary:{schema:'evercraft.migration.combined-native-registry-review.v1',
+   state:'owner_review_required',organizations:orgs.length,
+   legacy_newly_held:legacy.summary.newly_held,
+   provider_prior_contact_organizations:review.filter(r=>r.provider_prior_contact_observed).length,
+   provider_prior_contact_with_legacy_candidate_clear:review.filter(r=>r.provider_prior_contact_observed&&r.legacy_review_state==='clear').length,
+   unresolved_provider_history_organizations:review.filter(r=>!r.provider_prior_contact_observed).length,
+   archive_rows:archive.rows.length,archive_observed_at:archive.receipt.at,
+   candidate_clear:0,provider_history_verified:false,identity_authority_verified:false,
+   provider_quota_verified:false,canonical_registry_mutated:false,
+   native_ledger_mutated:false,send_authority:false,verified_cash_usd:null}};
 }
 function privateRead(file,max){
  if(typeof file!=='string'||!path.isAbsolute(file)||path.normalize(file)!==file||fs.realpathSync(path.dirname(file))!==path.dirname(file))fail();
