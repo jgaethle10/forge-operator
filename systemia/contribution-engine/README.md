@@ -1,0 +1,8 @@
+# Contribution intake (review-only)
+Refs #2117 and #2573; existing Revenue & Deadline Radar and Kaidance next-action planner only.
+
+The approved private radar producer may publish a bounded batch to the canonical sibling path `contribution-engine/qualified-input.json` beside `kaidance-company-heartbeat`. This is not a GitHub/public artifact. Use an existing owner-authorized writer and atomic 0600 file replacement; no new scheduler. Do not place tokens, transcripts or private client records in this input.
+
+Envelope: schema `evercraft.contribution.qualified-input.v1`, observed_at (ISO instant), execution_authorized false, rows (max 200), receipt_hash (sha256: + SHA-256 of JSON.stringify of envelope before adding receipt_hash). Rows follow qualification.mjs, retain genuine checkedAt and evidenceRef; an evidence digest is a local integrity reference, not independent proof. Missing or unknown approval, funding, eligibility, policy or competitor status remains a hold. No default-true assertions. Input is held after two hours; row verification expires after 24 hours; refreshing an envelope does not refresh source evidence.
+
+Existing next-action writer projects the batch in memory and sends review-only candidates to the existing revenue decision. No duplicate review queue writer, dispatch or payment. A stale/invalid batch overrides a legacy queue. If the batch is absent, the existing private review-queue.json contract remains available. Review priority 3 preserves verified checkout and priority 1/2 commercial actions. No provider or owned runtime access established by this source. Before operation obtain real owner-writer and heartbeat readback receipts, then verify any candidate against official sources and existing Systemia authorization.
