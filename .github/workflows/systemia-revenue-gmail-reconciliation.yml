@@ -66,6 +66,9 @@ jobs:
       - name: Owned Gmail archive heartbeat admission and durable hold proof
         run: node --test systemia/revenue-desk/owned-gmail-archive-heartbeat.test.mjs
 
+      - name: Partial sent archive commercial evidence proof
+        run: node --test systemia/revenue-desk/owned-sent-archive-review.test.mjs
+
       - name: Shared commercial continuity projection proof
         run: node --test systemia/revenue-desk/commercial-continuity-review.test.mjs
 
