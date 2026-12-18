@@ -7,7 +7,7 @@
 /* DISTRICT_SCENE_SOURCE */
 const $=id=>document.getElementById(id);let credential='',w=null,me=null,selection=null,points=[],busy=false,focus=null,chosenPlot=null,plotCell=null;
 let sceneTab='district',inspectedPlot=null;
-let scene=null;try{scene=districtScene($('district3d'),i=>{inspectedPlot=i;sceneTab='district';const b=$('plots').querySelector('[data-plot="'+i+'"]');if(b&&!b.disabled)b.click();else render()})}catch{};
+let scene=null;try{scene=districtScene($('district3d'),i=>{inspectedPlot=i;sceneTab='district';const b=$('plots').querySelector('[data-plot="'+i+'"]');if(b&&!b.disabled)b.click();else{chosenPlot=null;render()}})}catch{};
 const color={water:'#325e76',mountain:'#817d79',forest:'#355e48',plains:'#9a9d62'};
 const status=t=>{$('status').textContent=t;$('sceneNotice').textContent=t};
 async function api(path,options={}){const headers={...(options.headers||{})};if(credential&&path!='/api/world')headers.Authorization='Bearer '+credential;const r=await fetch(path,{...options,headers,cache:'no-store'});const data=await r.json();if(!r.ok)throw Error(data.error||'request_failed');return data}
@@ -72,6 +72,7 @@ function renderSettlementPane(t,p,assets){
  for(const b of document.querySelectorAll('[data-scene-tab]'))b.setAttribute('aria-pressed',String(b.dataset.sceneTab===sceneTab));
  if(sceneTab==='district'){
   const i=inspectedPlot??chosenPlot,a=assets.find(x=>x.plot===i);
+  if(a) add('p','Inspecting an existing asset; choose a vacant plot before explicit placement.');
   add('h3',i===null?'District plan':'Plot '+i+' · '+(a?.kind||'Vacant'));
   add('p',a?(a.state==='constructing'?'Construction underway · completes tick '+(t?.construction?.complete??'?'):'Recorded built asset.'):i===null?'Select a plot on the landscape or use the construction grid.':'Choose a compatible construction action. The server validates placement and resources.');
   add('p','One construction/claim action per world tick. '+(p?'Authenticated civilization: '+p.name:'Observer: connect an invite to build.'));
