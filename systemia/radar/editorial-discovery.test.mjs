@@ -77,3 +77,18 @@ test('unsupported caption markup and dates outside the article do not become eve
  const p=prepareEditorialResearch({capture,leads,now}).packets[0];
  assert.equal(p.excerpts.length,1);assert.equal(p.event_at,null);
 });
+
+test('NASA-style nested caption leaf is not consumed by its outer caption wrapper',async()=>{
+ const leads=parseEditorialRss(rss(item()),f,now).map(x=>({...x,current_cycle:true}));
+ const caption='The fictional award recipients pose with their awards on Nov. 30, 2026.';
+ const html='<article><section><div class="hero"><figcaption class="hds-caption"><div class="hds-caption-text"><div><figcaption>'+caption+'</figcaption></div></div></figcaption></div></section><p>Fixture paragraph about a reported engineering project with no event date.</p></article>';
+ const capture=await captureEditorialSources({leads,now,fetchImpl:async()=>new Response(html,{headers:{'content-type':'text/html'}})});
+ const research=prepareEditorialResearch({capture,leads,now}),p=research.packets[0];
+ assert.equal(p.excerpts.length,2);
+ assert.equal(p.excerpts[0].excerpt_id,'excerpt-0');
+ assert.equal(p.excerpts[1].evidence_kind,'article_caption_date_candidate');
+ assert.equal(p.excerpts[1].untrusted_text,caption);
+ assert.equal(html.slice(p.excerpts[1].raw_utf16_start,p.excerpts[1].raw_utf16_start+p.excerpts[1].raw_utf16_length),caption);
+ assert.equal(p.event_at,null);assert.deepEqual(p.verified_claims,[]);
+ assert.equal(nominateEditorialReview({research,now}).nominated,1);
+});
