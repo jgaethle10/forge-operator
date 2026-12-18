@@ -138,8 +138,10 @@ export function prepareEditorialResearch({capture,leads=[],now}={}){
   // Preserve the original paragraph IDs. Admit at most two additional
   // article-local figcaptions with date-like text; do not infer event dates.
   // This narrow subset deliberately holds unsupported markup for manual review.
+  // Match plain-text leaves directly: an outer wrapper must not consume
+  // an inner caption before it can be examined (observed on NASA Johnson).
   const captions=[];
-  for(const m of articles[0][1].matchAll(/<figcaption(?:\s[^>]*)?>([\s\S]{1,4000}?)<\/figcaption\s*>/gi)){
+  for(const m of articles[0][1].matchAll(/<figcaption(?:\s[^>]*)?>([^<>]{1,4000})<\/figcaption\s*>/gi)){
    const raw=m[1];
    if(/<[^>]*>/.test(raw))continue;
    const text=decode(raw);
