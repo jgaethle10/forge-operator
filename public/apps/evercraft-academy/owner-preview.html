@@ -1,0 +1,80 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"><title>Evercraft Academy | Apprentice Mission Desk</title><style>
+*{box-sizing:border-box}body{margin:0;background:#eef4f0;color:#163429;font:16px/1.5 system-ui,sans-serif}header{background:#122b24;color:#fff;padding:28px max(16px,calc((100vw - 1060px)/2))}header h1{font-size:clamp(28px,5vw,46px);line-height:1.1;margin:8px 0}header p{max-width:750px;margin:8px 0;color:#c6ded3}.eyebrow{font-size:12px;letter-spacing:.17em;text-transform:uppercase;color:#a6e3b7;font-weight:700}main{max-width:1100px;margin:auto;padding:16px}.notice{background:#fff1d4;border:1px solid #e2bc69;padding:14px;border-radius:14px;color:#604411}.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:10px;margin:16px 0}.stat,.card,form{background:white;border:1px solid #cbdad2;border-radius:16px;padding:16px;min-width:0;overflow-wrap:anywhere}.stat strong{font-size:30px;display:block;color:#14543a}nav{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}button,select,input,textarea{font:inherit}button{cursor:pointer;min-height:44px;border:1px solid #799888;border-radius:10px;background:white;color:#163429;padding:9px 13px}button[aria-pressed=true],button.primary{background:#235e45;color:#fff;border-color:#235e45}button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid #a87000;outline-offset:2px}.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:16px}.cards{display:grid;gap:10px}.card h3{margin:4px 0 10px}.badge{font-size:12px;font-weight:700;color:#315e4e;text-transform:uppercase;letter-spacing:.06em}.card p{margin:6px 0;white-space:pre-wrap}.card button{margin-top:8px}label{display:block;font-weight:650;margin:12px 0 5px}input,select,textarea{width:100%;padding:10px;border:1px solid #aabdb4;border-radius:8px;background:white;color:#163429}textarea{min-height:72px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.next{background:#e0eee5;padding:12px;border-radius:10px;margin-top:10px}small{color:#48665a}footer{padding:18px 0;color:#48665a}h2{margin-top:0}@media(max-width:700px){.grid{grid-template-columns:1fr}header{padding:24px 16px}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style></head><body><header><div class="eyebrow">Evercraft Academy · Owner preview</div><h1>Learn. Build. Contribute.</h1><p>Turn real engineering knowledge into bite-sized lessons, reusable skills, supervised practice and a clear path to independently verified contributions.</p></header><main><div class="notice"><b>Fictional planning sandbox.</b> No account, private API, actual dispatch, verification or payment. Do not enter real learner names, private evidence or financial details. Changes stay in this tab; export fictional drafts only.</div><div id="stats" class="stats"></div><nav id="nav" aria-label="Desk views"></nav><div class="grid"><section><h2 id="heading"></h2><div id="cards" class="cards"></div></section><section><form id="form"><h2 id="formtitle">Add a draft</h2><label for="type">Record type</label><select id="type"></select><div id="inputs"></div><div class="actions"><button class="primary" type="submit">Save draft</button><button type="button" id="cancel">New draft</button></div><p id="status" role="status"></p></form><div class="actions"><button id="export">Export fictional plan</button><button id="reset">Reset sandbox</button></div></section></div><footer>Canonical ownership: Infinite Classroom #1873 · Academy #2695 · University evidence review · Human Mission Exchange · Revenue Desk and Evercraft Payments · Systemia/Kaidance existing heartbeat. No new scheduler or runtime.</footer></main><script>
+'use strict';
+
+const fields={
+ source:[["title","Engineering artifact"],["category","Source code / experiment / research / workflow"],["project","Canonical project ID"],["ref","Source revision or receipt reference"],["summary","What we learned"],["limitations","Limitations / redaction needs"],["skill","Skill to teach"]],
+ project:[["title","Project title"],["canonical","Canonical work reference"],["lane","Existing responsible lane"],["scope","Current scope"],["action","Next action"]],
+ lesson:[['title','Lesson title'],['version','Version'],['source','Engineering source ID'],['project','Canonical project ID'],['hook','Why this is fun/useful'],['media','Approved Fallen/Clip media reference'],['skills','Skills taught'],['device','Required device/tools'],['minutes','Minutes'],['instructions','Simple instructions'],['rubric','Evidence / self-check']],
+ learner:[['title','Fictional learner alias'],['track','Explorer or adult practice'],['skills','Demonstrated skills (self-reported)'],['device','Available devices/tools'],['minutes','Available minutes'],['progress','Lesson progress'],['questions','Questions']],
+ assignment:[['title','Assignment title'],['learner','Learner alias'],['lesson','Lesson/version'],['project','Canonical project ID'],['mission','Canonical work-item ID'],['skills','Required skills'],['device','Required tools'],['minutes','Timebox'],['scope','Scope and exclusions'],['rubric','Acceptance rubric'],['terms','Proposed compensation terms'],['blocker','Blocker / conflict']],
+ review:[['title','Submission title'],['assignment','Assignment ID'],['evidence','Redacted evidence reference'],['reviewer','Proposed reviewer role'],['notes','Review question or feedback']],
+ contribution:[['title','Contribution title'],['assignment','Assignment ID'],['receipt','University/project receipt reference to reconcile'],['notes','Claim to verify']],
+ outcome:[['title','Commercial result title'],['contribution','Contribution ID'],['receipt','Revenue Desk settlement reference to reconcile'],['terms','Agreed terms reference'],['amount','Proposed amount / currency'],['pay','Payment receipt reference to reconcile']],
+ blocker:[['title','Blocker'],['project','Project ID'],['notes','What prevents progress'],['action','Next action']]
+};
+const labels={source:'Engineering library',project:'Project links',lesson:'Curriculum',learner:'Learners',assignment:'Active assignments (drafts)',review:'Awaiting review (drafts)',contribution:'Contribution reconciliation',outcome:'Commercial reconciliation',blocker:'Blockers'};
+const seed=[
+{id:'P-101',type:'project',title:'Engineer with Evercraft',canonical:'https://github.com/jgaethle10/forge-operator/pull/2695',lane:'Academy / Infinite Classroom',scope:'Learner practice and curriculum; no production dispatch',action:'Reconcile with owner desk and workspace review'},
+{id:'P-102',type:'project',title:'Immersive engineering workspace',canonical:'https://github.com/jgaethle10/forge-operator/pull/2720',lane:'Academy / University',scope:'Research notebook and contribution attribution',action:'Reconcile sibling branch before promotion'},
+{id:'P-103',type:'project',title:'Commercial course',canonical:'https://github.com/jgaethle10/forge-operator/issues/2712',lane:'Academy commercial training',scope:'Approved packaging and course delivery, not work eligibility',action:'Record and approve one real module'},
+{id:'S-101',type:'source',title:'Phone-first apprentice practice',category:'Source code',project:'P-101',ref:'PR #2695',summary:'Bound a small task and produce a practice evidence receipt.',limitations:'Source preview only; practice is not verified work.',skill:'Evidence review'},
+{id:'S-102',type:'source',title:'Research notebook and attribution',category:'Research method',project:'P-102',ref:'PR #2720',summary:'Record a hypothesis, test, result and limitation; keep contribution claims separate.',limitations:'Review pending; no live AI or verified participant result claimed.',skill:'Research'},
+{id:'S-103',type:'source',title:'Build with What You Have',category:'Commercial workflow',project:'P-103',ref:'Issue #2712',summary:'Inventory resources, define a mission, verify a small artifact and explain what failed.',limitations:'Proposed course; recording, demand and delivery not verified.',skill:'Mission planning'},
+{id:'L-101',type:'lesson',title:'Spot the evidence',version:'1',skills:'Source verification',device:'phone / browser',minutes:'10',instructions:'Choose a public manufacturer manual. Find a part ID, its model and one uncertainty. No buying or contact.',rubric:'Two source links, model and uncertainty.'},
+{id:'L-102',type:'lesson',title:'Find the mobile bug',version:'1',skills:'Mobile QA',device:'phone / browser',minutes:'10',instructions:'Inspect a fictional sample page. Record expected and actual behavior.',rubric:'Device category, steps and one improvement.'},
+{id:'L-103',type:'lesson',title:'Build a tiny research question',version:'1',skills:'Research',device:'phone / browser',minutes:'15',instructions:'Choose an observation and write one testable question. No physical experiments.',rubric:'Question, evidence and limitation.'},
+{id:'U-101',type:'learner',title:'Demo learner',track:'Adult practice',skills:'Source verification',device:'phone / browser',minutes:'20',progress:'L-101 practice started',questions:'How do I check a model number?'},
+{id:'B-101',type:'blocker',title:'Private Systemia authority not connected',project:'Academy #2695',notes:'Authenticated learner, mission and receipts must come from existing private sources.',action:'Reconcile source and role permissions before real enrollment.'}
+];
+function record(type,values,id){
+ if(!Object.hasOwn(fields,type))throw Error('Unknown record type');
+ const out={id,type};
+ for(const [key] of fields[type])out[key]=String(values[key]??'').trim().slice(0,2000);
+ if(!out.title)throw Error('Title is required');
+ return out;
+}
+function nextAction(a,l,rows){
+ if(a.blocker)return 'Resolve blocker: '+a.blocker;
+ if(!l)return 'Select a learner and review eligibility';
+ if(!a.project||!a.mission)return 'Find existing canonical work item; check for overlapping work';
+ if(!rows.some(x=>x.type==='project'&&x.id===a.project&&x.canonical&&x.lane))return 'Link a project with a canonical reference and responsible lane';
+ if(rows.some(x=>x.type==='assignment'&&x.id!==a.id&&x.mission&&x.mission===a.mission))return 'HOLD: duplicate work-item reference';
+ const tokens=s=>String(s||'').toLowerCase().split(/[,;]+/).map(x=>x.trim()).filter(Boolean);
+ if(tokens(a.skills).some(s=>!tokens(l.skills).includes(s)))return 'Teach or review missing skills';
+ if(Number(a.minutes)>Number(l.minutes)||!(Number(a.minutes)>0))return 'Check available time';
+ if(!a.device||!l.device||!l.device.toLowerCase().includes(a.device.toLowerCase()))return 'Check hardware and tool fit';
+ if(!a.scope||!a.rubric||!a.terms)return 'Complete scope, evidence rubric and pay terms';
+ return 'Draft fit only: Systemia must reconcile ownership, leases, consent, funded scope and receipts before Mission Exchange review; no dispatch';
+}
+function exportDraft(rows){return {schema:'evercraft.academy.owner-preview.v2',status:'fictional_planning_only',authoritative:false,authorization:{dispatch:false,spend:false,device_access:false,verification:false},records:rows};}
+
+const $=id=>document.getElementById(id), el=(tag,t)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;return n};
+let rows=seed.map(x=>({...x})),view='lesson',editing=null,seq=200;
+const views={...labels,reusable:'Reusable lessons',verified:'Verified contributions',commercial:'Verified commercial results',next:'Next actions'};
+function render(){
+ $('stats').replaceChildren();
+ for(const [label,n] of [['Engineering sources',rows.filter(x=>x.type==='source').length],['Lessons',rows.filter(x=>x.type==='lesson').length],['Learner drafts',rows.filter(x=>x.type==='learner').length],['Work drafts',rows.filter(x=>x.type==='assignment').length],['Verified work',0],['Verified paid',0]]){let d=el('div');d.className='stat';d.append(el('strong',n),el('span',label));$('stats').append(d)}
+ $('nav').replaceChildren();for(const [k,label] of Object.entries(views)){let b=el('button',label);b.setAttribute('aria-pressed',String(view===k));b.onclick=()=>{view=k;render()};$('nav').append(b)}
+ $('heading').textContent=views[view];$('cards').replaceChildren();
+ if(view==='verified'||view==='commercial'){let p=el('p','No trusted receipts connected. Zero verified in this preview; actual company totals unknown.');$('cards').append(p);return}
+ let visible=rows.filter(r=>view==='next'?['assignment','blocker','project'].includes(r.type):view==='reusable'?r.type==='lesson'&&Boolean(r.source&&r.version&&r.rubric):r.type===view);
+ if(!visible.length)$('cards').append(el('p','Nothing in this view yet. Add a fictional draft or select another view.'));
+ for(const r of visible){let c=el('article');c.className='card';let badge=el('div',r.id+' · '+(r.type==='lesson'?'training draft':'unverified draft'));badge.className='badge';c.append(badge,el('h3',r.title));
+ for(const [k,label] of fields[r.type])if(k!=='title'&&r[k]){let p=el('p');p.append(el('b',label+': '),document.createTextNode(r[k]));c.append(p)}
+ if(r.type==='source'){let convert=el('button','Turn into a lesson');convert.onclick=()=>{clear();$('type').value='lesson';formFields({title:'Learn: '+r.title,version:'1',source:r.id,project:r.project,skills:r.skill,device:'phone / browser',minutes:'5',hook:'Try one real engineering idea',instructions:'Explain: '+r.summary+'\nTry: write a small practice exercise.\nCheck: describe the result and one limitation.',rubric:'State the result, evidence and uncertainty. Redact private material. '+r.limitations});$('form').scrollIntoView({block:'start'})};c.append(convert)}
+ if(r.type==='project'&&/^https:\/\/github\.com\/jgaethle10\/forge-operator\/(pull|issues)\/\d+$/.test(r.canonical)){let link=el('a','Open canonical work item');link.href=r.canonical;link.target='_blank';link.rel='noopener noreferrer';c.append(link)}
+ if(r.type==='assignment'){let p=el('p',nextAction(r,rows.find(l=>l.type==='learner'&&l.title===r.learner),rows));p.className='next';c.append(p)}
+ let b=el('button','Edit draft');b.onclick=()=>edit(r);c.append(b);$('cards').append(c)}
+}
+function formFields(values={}){$('inputs').replaceChildren();for(const [k,label] of fields[$('type').value]){let l=el('label',label);l.htmlFor='f-'+k;let input=el(['instructions','scope','rubric','notes','questions','terms','action','summary','limitations','hook'].includes(k)?'textarea':'input');input.id='f-'+k;input.maxLength=2000;input.value=values[k]||'';input.required=k==='title';$('inputs').append(l,input)}}
+function edit(r){editing=r.id;$('type').value=r.type;$('type').disabled=true;$('formtitle').textContent='Edit '+r.id;formFields(r);$('status').textContent='';$('form').scrollIntoView({block:'start'})}
+function clear(){editing=null;$('type').disabled=false;$('formtitle').textContent='Add a draft';formFields();$('status').textContent=''}
+for(const [k,label] of Object.entries(labels)){let o=el('option',label);o.value=k;$('type').append(o)}
+$('type').onchange=clear;$('cancel').onclick=clear;
+$('form').onsubmit=e=>{e.preventDefault();let t=$('type').value;try{let r=record(t,Object.fromEntries(fields[t].map(([k])=>[k,$('f-'+k).value])),editing||'D-'+(++seq));if(editing)rows=rows.map(x=>x.id===editing?r:x);else rows.push(r);view=t;clear();$('status').textContent='Fictional draft saved in this tab.';render()}catch(err){$('status').textContent=err.message}};
+$('export').onclick=()=>{let u=URL.createObjectURL(new Blob([JSON.stringify(exportDraft(rows),null,2)],{type:'application/json'}));let a=el('a');a.href=u;a.download='evercraft-academy-fictional-plan.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)};
+$('reset').onclick=()=>{if(confirm('Reset all fictional drafts?')){rows=seed.map(x=>({...x}));seq=200;view='lesson';clear();render()}};
+clear();render();
+</script></body></html>
