@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {EvercraftPassport} from '../../passport/passport.mjs';
-import {stageOwnedPlanningReview,readOwnedPlanningReview,reconcileOwnedPlanningReview,readOwnedKaidancePlanningHandoff} from './owned-planning-intake.mjs';
+import {stageOwnedPlanningReview,readOwnedPlanningReview,reconcileOwnedPlanningReview,readOwnedKaidancePlanningHandoff,readOwnedPlanningFeedback} from './owned-planning-intake.mjs';
 const at='2026-12-19T19:01:00Z';
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'one-body-intake-'));fs.chmodSync(root,0o700);
@@ -155,4 +155,42 @@ test('reconciled selected decision satisfies the actual Prompt Forge planning co
  assert.equal(r.planning_session_created,false);
  assert.equal(r.inference_authorized,false);
  assert.equal(fs.existsSync(path.join(path.dirname(f.reportFile),'prompt-forge')),false);
+});
+
+import {runPromptForgeTick} from '../../prompt-forge/durable-planning.mjs';
+test('synthetic phone proposal to durable two-turn planning and redacted feedback, no mission execution',async t=>{
+ const f=priorityFixture(t),companyOutDir=path.dirname(f.reportFile);
+ const feedback=()=>readOwnedPlanningFeedback({...f.opts,companyOutDir});
+ const initial=await feedback();assert.equal(initial.status,'NOT_STARTED');
+ const home=path.join(f.opts.authorityRoot,'synthetic-home'),config=path.join(home,'.config','evercraft');
+ fs.mkdirSync(config,{recursive:true,mode:0o700});
+ const token_file=path.join(config,'token');fs.writeFileSync(token_file,'x'.repeat(40),{mode:0o600});
+ const policy={schema:'evercraft.prompt-forge.local-planning-policy.v1',enabled:true,decision_ref:f.original.report.decision_ref,expected_model:'local-test',token_file,expires_at:'2026-12-19T20:00:00Z'};
+ f.put(path.join(config,'prompt-forge-local-planning.json'),policy);
+ const calls=[],draft={summary:'Synthetic private planning prose',next_questions:['Is the parts evidence current?'],acceptance_criteria:['Read an independently verified receipt']};
+ const mock=async(url,opts)=>{
+  calls.push(url);assert.equal(opts.headers.authorization,'Bearer '+'x'.repeat(40));
+  if(url==='http://127.0.0.1:4322/health')return Response.json({ok:true,service:'raven-inference-gateway',provider:'ollama',model:'local-test',loopback_only:true,local_only_constraint_supported:true,external_side_effects_authorized:false});
+  assert.equal(url,'http://127.0.0.1:4322/v1/infer');
+  const request=JSON.parse(opts.body);assert.equal(request.constraints.local_only,true);assert.equal(request.constraints.no_external_actions,true);
+  return Response.json({status:'completed',provider:'ollama',model:'local-test',base44_used:false,external_side_effects_authorized:false,provider_receipt:'sha256:'+'a'.repeat(64),text:JSON.stringify(draft)});
+ };
+ const tick=n=>runPromptForgeTick({home,companyOutDir,report:f.original.report,now:f.opts.now,tick:n,fetchImpl:mock});
+ const before=fs.readFileSync(f.goal,'utf8');
+ assert.equal((await tick(1)).status,'session_created');
+ assert.equal((await feedback()).status,'PLANNING_IN_PROGRESS');
+ assert.equal((await tick(2)).status,'draft_recorded');
+ assert.equal((await tick(2)).status,'tick_already_claimed');
+ const midway=await feedback();assert.equal(midway.status,'PLANNING_IN_PROGRESS');assert.equal(midway.turns[0].status,'complete');
+ assert.equal((await tick(3)).status,'draft_recorded');
+ const done=await feedback();assert.equal(done.status,'PLANNING_DRAFTS_RECORDED_REVIEW_REQUIRED');
+ assert.equal(done.turns.length,2);assert.ok(done.turns.every(x=>x.status==='complete'&&x.attempt===1));
+ assert.ok(done.planning_revision>midway.planning_revision);
+ for(const k of ['independent_verification','mission_completed','execution_authorized','inference_authorized'])assert.equal(done[k],false);
+ assert.equal(JSON.stringify(done).includes(draft.summary),false);assert.equal(JSON.stringify(done).includes(token_file),false);
+ assert.equal(calls.filter(x=>x.endsWith('/infer')).length,2);
+ assert.equal(fs.readFileSync(f.goal,'utf8'),before);
+ const receipt=path.join(companyOutDir,'prompt-forge',done.decision_ref.slice(7),'draft-plan.json');
+ const corrupted=JSON.parse(fs.readFileSync(receipt,'utf8'));corrupted.draft.summary='altered';f.put(receipt,corrupted);
+ assert.equal((await feedback()).status,'HOLD');
 });
