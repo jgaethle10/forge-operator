@@ -52,6 +52,8 @@ jobs:
         run: node --test systemia/participation-economy/organic-creator-pool.test.mjs
       - name: Verify Clip creator workspace boundaries
         run: node --test systemia/participation-economy/clip-creator-workspace.test.mjs
+      - name: Verify Clip headquarters preview interactions
+        run: node --test systemia/participation-economy/clip-headquarters-preview.test.mjs
       - name: Prove demo remains read-only
         run: |
           node systemia/participation-economy/pilot.mjs > /tmp/home-participation-pilot.json
