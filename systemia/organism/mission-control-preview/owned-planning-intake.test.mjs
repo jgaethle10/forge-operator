@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {EvercraftPassport} from '../../passport/passport.mjs';
-import {stageOwnedPlanningReview,readOwnedPlanningReview,reconcileOwnedPlanningReview} from './owned-planning-intake.mjs';
+import {stageOwnedPlanningReview,readOwnedPlanningReview,reconcileOwnedPlanningReview,readOwnedKaidancePlanningHandoff} from './owned-planning-intake.mjs';
 const at='2026-12-19T19:01:00Z';
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'one-body-intake-'));fs.chmodSync(root,0o700);
@@ -106,4 +106,43 @@ test('wrong or disabled inventory and stale roster are held',async t=>{
 test('same revision goal digest drift or incorrect expected revision is held',async t=>{
  const f=canonicalFixture(t);f.put(f.mappingFile,{...f.m,goal_revision:f.m.goal_revision+1});assert.equal((await reconcileOwnedPlanningReview(f.opts)).reason,'canonical_checkpoint_hold');
  f.put(f.mappingFile,f.m);f.put(f.goal,{...f.plan.goal,objective:'changed'});assert.equal((await reconcileOwnedPlanningReview(f.opts)).reason,'canonical_checkpoint_hold');
+});
+
+import {planKaidanceNextAction} from '../kaidance-next-action.mjs';
+function priorityFixture(t){
+ const f=canonicalFixture(t),out=path.join(f.opts.authorityRoot,'kaidance-company-heartbeat');
+ fs.mkdirSync(out,{mode:0o700});
+ const companyReport={schema:'evercraft.kaidance.company-heartbeat.v1',observed_at:at,heartbeat_seconds:300};
+ const companyQueue={schema:'evercraft.kaidance.company-heartbeat.queue.v1',observed_at:at,execution_authorized:false,candidates:[{action:'bind_existing_systemia_capability_or_admit_bounded_new_adapter',work_key:'product:findmypart:adapter-admission',authority:'source_review_required'}]};
+ const plan=(sources={})=>planKaidanceNextAction({now:f.opts.now,companyReport,companyQueue,sources});
+ const reportFile=path.join(out,'next-action.json'),stateFile=path.join(out,'next-action-state.json');
+ const write=p=>{f.put(reportFile,p.report);f.put(stateFile,p.state)};
+ const original=plan();write(original);
+ const bound={...f.m,kaidance_decision_ref:original.report.decision_ref};f.put(f.mappingFile,bound);
+ return {...f,original,bound,plan,write,reportFile,stateFile,read:overrides=>readOwnedKaidancePlanningHandoff({...f.opts,companyOutDir:out,...overrides})};
+}
+test('existing selected action matches owner-bound review without dispatch or inference',async t=>{
+ const f=priorityFixture(t);
+ const before=fs.readFileSync(f.reportFile,'utf8'),r=await f.read();
+ assert.equal(r.status,'CURRENT_KAIDANCE_DECISION_MATCHED_REVIEW_ONLY');assert.equal(r.decision_ref,f.original.report.decision_ref);
+ assert.equal(r.priority_policy,'existing_kaidance_selection_unchanged');assert.equal(r.execution_authorized,false);assert.equal(r.inference_authorized,false);
+ assert.equal(r.unverified_claims,undefined);assert.equal(fs.readFileSync(f.reportFile,'utf8'),before);
+});
+test('urgent existing checkout wins and a lower-priority owner review cannot override it',async t=>{
+ const f=priorityFixture(t);
+ const checkout={schema:'evercraft.kaidance.offer-checkout-heartbeat.v1',observed_at:at,readiness:'exact_link_candidates_verified',changes_to_stripe_tax_settings:0,sensitive_provider_data_exported:false};
+ const actions={schema:'evercraft.payments.kaidance.offer-checkout-actions.v1',observed_at:at,candidate_count:1,actions:[{action:'review'}],proposed_checkout_placements:[{offer_key:'owned-product'}],provider_write_authorized:false,publisher_write_authorized:false};
+ // Schema comes from the original selector, not an alternative priority rule.
+ actions.schema='evercraft.payments.kaidance-heartbeat-actions.v1';
+ const p=f.plan({checkout:{status:'fresh',data:checkout},checkoutActions:{status:'fresh',data:actions}});
+ assert.equal(p.report.current_next_action.work_key,'checkout:verified-candidates');
+ f.write(p);assert.equal((await f.read()).reason,'different_or_unbound_current_priority');
+});
+test('unbound review, stale selection, mismatched state and forged action hold',async t=>{
+ const f=priorityFixture(t);
+ f.put(f.mappingFile,f.m);assert.equal((await f.read()).reason,'different_or_unbound_current_priority');f.put(f.mappingFile,f.bound);
+ assert.equal((await f.read({now:new Date(+f.opts.now+120001)})).reason,'current_kaidance_decision_hold');
+ f.put(f.stateFile,{...f.original.state,decision_ref:'sha256:'+'0'.repeat(64)});assert.equal((await f.read()).reason,'current_kaidance_decision_hold');
+ f.write(f.original);f.put(f.reportFile,{...f.original.report,current_next_action:{...f.original.report.current_next_action,dispatch_authorized:true}});
+ assert.equal((await f.read()).reason,'current_kaidance_decision_hold');
 });
