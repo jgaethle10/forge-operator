@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {EvercraftPassport} from '../../passport/passport.mjs';
-import {stageOwnedPlanningReview} from './owned-planning-intake.mjs';
+import {stageOwnedPlanningReview,readOwnedPlanningReview} from './owned-planning-intake.mjs';
 const at='2026-12-19T19:01:00Z';
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'one-body-intake-'));fs.chmodSync(root,0o700);
@@ -29,3 +29,36 @@ test('same event with changed contributor requires reconciliation',t=>{const f=f
 test('corrupt canonical bytes block subsequent intake',t=>{const f=fixture(t);f.grant();const a=f.stage();assert.equal(a.status,'STAGED_FOR_REVIEW');fs.writeFileSync(path.join(f.opts.custodyDir,a.content_fingerprint.slice(7)+'.json'),'tamper');assert.equal(f.stage().reason,'proposal_or_custody_hold')});
 test('insecure input or directory and symlinks fail closed',t=>{const f=fixture(t);f.grant();fs.chmodSync(f.opts.envelopeFile,0o644);assert.equal(f.stage().reason,'proposal_or_custody_hold');fs.chmodSync(f.opts.envelopeFile,0o600);const alias=path.join(f.root,'alias.json');fs.symlinkSync(f.opts.envelopeFile,alias);assert.equal(f.stage({envelopeFile:alias}).reason,'proposal_or_custody_hold');fs.chmodSync(f.opts.custodyDir,0o755);assert.equal(f.stage().reason,'owner_private_context_required');assert.deepEqual(fs.readdirSync(f.opts.intakeStateDir),[])});
 test('forged authority does not stage a candidate',t=>{const f=fixture(t);f.grant();f.e.dispatch_authorized=true;f.write();assert.equal(f.stage().reason,'proposal_or_custody_hold');assert.deepEqual(fs.readdirSync(f.opts.intakeStateDir),[])});
+
+function reader(f,r,{grant=true}={}){
+ const readerActorRef='adapter:systemia-review';
+ if(grant)new EvercraftPassport({stateDir:f.opts.passportStateDir}).issueGrant({
+ grant_id:'grant-review-reader',idempotency_key:'grant-review-reader',subject_ref:readerActorRef,issuer_ref:'evercraft:identity-authority',product:'evercraft-intake',scopes:['intake.read'],resource_refs:[r.candidate_id],starts_at:'2026-01-01T00:00:00Z',ends_at:'2027-01-01T00:00:00Z',authority_state:'verified_identity_authority',authority_receipt_ref:'identity:synthetic-reader'});
+ const opts={custodyDir:f.opts.custodyDir,intakeStateDir:f.opts.intakeStateDir,passportStateDir:f.opts.passportStateDir,readerActorRef,candidateId:r.candidate_id,expectedFingerprint:r.content_fingerprint,at};
+ return (overrides={})=>readOwnedPlanningReview({...opts,...overrides});
+}
+test('write authority is not read authority; no claims returned on hold',t=>{
+ const f=fixture(t);f.grant();const r=f.stage();assert.equal(r.status,'STAGED_FOR_REVIEW');
+ const read=reader(f,r,{grant:false});const a=read({readerActorRef:f.opts.adapterActorRef});
+ assert.equal(a.reason,'passport_read_denied');assert.equal(a.unverified_claims,undefined);
+});
+test('separate exact-resource reader recovers private synthetic FindMyPart proposal only',t=>{
+ const f=fixture(t);f.grant();const r=f.stage(),read=reader(f,r);
+ const a=read();assert.equal(a.status,'READY_FOR_CANONICAL_MISSION_RECONCILIATION');
+ assert.equal(a.unverified_claims.initiative_id,'gh:2709');assert.equal(a.unverified_claims.requested_action,'Review parts inquiry evidence');
+ assert.equal(a.canonical_mission_verified,false);assert.equal(a.admission_granted,false);assert.equal(a.execution_authorized,false);assert.equal(a.inference_authorized,false);
+ assert.equal(read({at:'2028-01-01T00:00:00Z'}).reason,'passport_read_denied');
+ assert.equal(read({expectedFingerprint:'sha256:'+'f'.repeat(64)}).status,'HOLD');
+ assert.equal(read({candidateId:'candidate_00000000-0000-0000-0000-000000000000'}).reason,'passport_read_denied');
+});
+test('private byte corruption prevents review readback',t=>{
+ const f=fixture(t);f.grant();const r=f.stage(),read=reader(f,r);
+ fs.writeFileSync(path.join(f.opts.custodyDir,r.content_fingerprint.slice(7)+'.json'),'tamper');
+ const a=read();assert.equal(a.reason,'custody_digest_hold');assert.equal(a.unverified_claims,undefined);
+});
+test('candidate ledger tampering fails receipt integrity',t=>{
+ const f=fixture(t);f.grant();const r=f.stage(),read=reader(f,r);
+ const file=path.join(f.opts.intakeStateDir,'candidates.jsonl'),c=JSON.parse(fs.readFileSync(file,'utf8'));
+ c.claimed_priority='urgent';fs.writeFileSync(file,JSON.stringify(c)+'\n');
+ const a=read();assert.equal(a.reason,'candidate_receipt_integrity_hold');assert.equal(a.unverified_claims,undefined);
+});
