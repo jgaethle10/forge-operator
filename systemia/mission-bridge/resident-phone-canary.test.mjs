@@ -20,7 +20,7 @@ function fixture(t){
  };
  const token=write('.config/evercraft/fixture-token','ghp_'+'t'.repeat(40));
  const policy={schema:'evercraft.phone-bridge.owner-canary-policy.v1',enabled:true,request_actor_id:42,
- receipt_actor_id:43,node_id:'chromebook-penguin',device_fingerprint:fp,token_file:token,expires_at:'2026-12-17T21:00:00Z'};
+ receipt_actor_id:43,node_id:'evercraft-node002-nextgen',device_fingerprint:fp,token_file:token,expires_at:'2026-12-17T21:00:00Z'};
  const policyFile=write('.config/evercraft/phone-bridge-canary.json',policy);
  write('.local/state/evercraft/organism/compute/nodeseed-receipt.json',{node_id:policy.node_id,device_fingerprint:fp});
  const calls=[];let post;
@@ -34,7 +34,7 @@ function fixture(t){
    post={id:99,user:{id:43},body:JSON.parse(opts.body).body};
    const receipt=JSON.parse(post.body);
    assert.equal(receipt.nonce,nonce);assert.equal(receipt.execution_authorized,false);
-   assert.equal(receipt.heartbeat_observed,true);
+   assert.equal(receipt.heartbeat_observed,true);assert.equal(receipt.heartbeat_tick,1);
    assert.ok(!post.body.includes(fp)&&!post.body.includes('ghp_')&&!post.body.includes(home));
    return Response.json(post);
   }
@@ -85,5 +85,11 @@ test('uncertain write is held and not retried',async t=>{
 test('wrong physical binding prevents any network call',async t=>{
  const f=fixture(t);fs.writeFileSync(f.policyFile,JSON.stringify({...f.policy,device_fingerprint:'sha256:'+'c'.repeat(64)}));
  assert.equal((await runResidentPhoneCanary(f.args)).status,'device_hold');
+ assert.equal(f.calls.length,0);
+});
+
+test('Penguin policy cannot activate a competing company clock',async t=>{
+ const f=fixture(t);fs.writeFileSync(f.policyFile,JSON.stringify({...f.policy,node_id:'chromebook-penguin'}));
+ assert.equal((await runResidentPhoneCanary(f.args)).status,'canary_held');
  assert.equal(f.calls.length,0);
 });
