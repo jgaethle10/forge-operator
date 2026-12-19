@@ -6,6 +6,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {EvercraftPassport} from '../../passport/passport.mjs';
 import {EvercraftIntakeFabric} from '../../intake-fabric/intake.mjs';
 import {reconcileContinuationInventory} from '../goal-continuation-inventory.mjs';
+import {projectNextAction,makePlanningGoal} from '../../prompt-forge/durable-planning.mjs';
 import {normalizePlanningReview,prepareIntakeCandidate} from './planning-intake-preflight.mjs';
 const hash=v=>'sha256:'+createHash('sha256').update(v).digest('hex');
 const MAX=128*1024;
@@ -225,6 +226,12 @@ export async function readOwnedKaidancePlanningHandoff({companyOutDir,now=new Da
   const review=await reconcileOwnedPlanningReview({...reconcileOptions,now});
   if(review.status!=='CANONICAL_CHECKPOINT_RECONCILED_REVIEW_ONLY')return hold('canonical_review_hold');
   if(review.owner_bound_decision_ref!==report.decision_ref)return hold('different_or_unbound_current_priority');
+  // Reuse the actual Prompt Forge projection and goal constructor. This is
+  // in-memory compatibility preflight only; never create a session or policy.
+  const projected=projectNextAction(report,new Date(clock));
+  const draftGoal=makePlanningGoal(projected,new Date(clock));
+  if(projected.decision_ref!==report.decision_ref||draftGoal.tasks.length!==2||
+     draftGoal.tasks.some(t=>t.attempt!==0||t.status!=='pending'))return hold('prompt_forge_contract_hold');
   // A replaced report or owner binding is not the same reviewed observation.
   const fresh=await reconcileOwnedPlanningReview({...reconcileOptions,now});
   if(JSON.stringify(fresh)!==JSON.stringify(review)||!readPrivate(reportFile).equals(rb)||!readPrivate(stateFile).equals(sb))
@@ -234,6 +241,8 @@ export async function readOwnedKaidancePlanningHandoff({companyOutDir,now=new Da
    mission_key:review.mission_key,goal_key:review.goal_key,goal_revision:review.goal_revision,
    goal_state_sha256:review.goal_state_sha256,owner_mapping_sha256:review.owner_mapping_sha256,
    decision_ref:report.decision_ref,observed_at:report.observed_at,
+   planning_goal_key:draftGoal.goal_key,planning_goal_revision:draftGoal.revision,
+   prompt_forge_contract_matched:true,planning_session_created:false,
    priority_policy:'existing_kaidance_selection_unchanged',
    next_action:'existing_prompt_forge_owner_policy_and_resident_readback_required'};
  }catch{return hold('private_kaidance_readback_hold')}
