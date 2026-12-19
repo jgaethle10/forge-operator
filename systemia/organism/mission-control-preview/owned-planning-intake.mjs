@@ -144,7 +144,9 @@ export async function reconcileOwnedPlanningReview({readOptions,authorityRoot,ma
     path.basename(mappingFile)!=='one-body-review-'+review.content_fingerprint.slice(7)+'.json')return deny('owner_mapping_path_hold');
   const raw=readPrivate(mappingFile),m=JSON.parse(raw.toString('utf8'));
   const keys=['schema','candidate_id','content_fingerprint','github_ref','mission_key','goal_key','goal_revision','admission_sha256','goal_state_sha256','expires_at'];
+  if(m&&Object.hasOwn(m,'kaidance_decision_ref'))keys.push('kaidance_decision_ref');
   if(!m||Object.keys(m).sort().join('|')!==keys.sort().join('|')||
+   (Object.hasOwn(m,'kaidance_decision_ref')&&!/^sha256:[a-f0-9]{64}$/.test(m.kaidance_decision_ref||''))||
    m.schema!=='evercraft.one-body.owner-mission-review-binding.v1'||m.candidate_id!==review.candidate_id||
    m.content_fingerprint!==review.content_fingerprint||m.github_ref!==review.unverified_claims.github_ref||
    ![m.mission_key,m.goal_key].every(v=>typeof v==='string'&&v.trim()&&v.length<=240)||
@@ -181,6 +183,58 @@ export async function reconcileOwnedPlanningReview({readOptions,authorityRoot,ma
    mission_key:m.mission_key,goal_key:m.goal_key,goal_revision:m.goal_revision,
    goal_state_sha256:m.goal_state_sha256,admission_sha256:m.admission_sha256,
    owner_mapping_sha256:hash(raw),canonical_checkpoint_matched:true,
+   owner_bound_decision_ref:m.kaidance_decision_ref||null,
    next_action:'existing_kaidance_priority_and_systemia_operator_review_required'};
  }catch{return deny('canonical_reconciliation_hold')}
+}
+
+// Reuse the EXISTING arbitration output. No new candidate, priority or decision
+// is added; a different selected action always wins. Owner-local read only.
+export async function readOwnedKaidancePlanningHandoff({companyOutDir,now=new Date(),...reconcileOptions}={}){
+ const base={schema:'evercraft.one-body.kaidance-planning-handoff.v1',admission_granted:false,
+  inference_authorized:false,execution_authorized:false,independent_verification:false};
+ const hold=reason=>({...base,status:'HOLD',reason});
+ const clock=+new Date(now);
+ if(!Number.isFinite(clock))return hold('clock_hold');
+ try{
+  const out=privateDir(companyOutDir);
+  if(path.basename(out)!=='kaidance-company-heartbeat')return hold('company_output_hold');
+  const reportFile=path.join(out,'next-action.json'),stateFile=path.join(out,'next-action-state.json');
+  const rb=readPrivate(reportFile),sb=readPrivate(stateFile);
+  const report=JSON.parse(rb.toString('utf8')),state=JSON.parse(sb.toString('utf8')),a=report.current_next_action;
+  const age=clock-Date.parse(report.observed_at);
+  const hashRef=/^sha256:[a-f0-9]{64}$/;
+  const key=v=>typeof v==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,200}$/.test(v);
+  const evidence=v=>v===null||(typeof v==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_./:-]{0,240}$/.test(v));
+  if(report.schema!=='evercraft.kaidance.next-action.v1'||!['handoff_candidate','requires_reconciliation'].includes(report.status)||
+   !Number.isFinite(age)||age<0||age>120000||report.execution_performed!==false||report.adapter_dispatched!==false||
+   ['checkout_mutations','publication_actions','customer_contacts','code_changes'].some(k=>report[k]!==0)||
+   !a||a.dispatch_authorized!==false||!['work_key','lane_key','action_key','authority'].every(k=>key(a[k]))||
+   !evidence(a.evidence_ref)||!Number.isFinite(a.priority)||a.priority<0||
+   report.status!==(a.priority===0?'requires_reconciliation':'handoff_candidate')||
+   !Number.isSafeInteger(report.candidate_count)||report.candidate_count<1||
+   !Array.isArray(report.candidates)||report.candidates.length!==Math.min(10,report.candidate_count)||
+   JSON.stringify(report.candidates[0])!==JSON.stringify(a)||
+   report.candidates.some((c,i)=>!c||!Number.isFinite(c.priority)||!key(c.work_key)||c.dispatch_authorized!==false||
+    (i>0&&(c.priority<report.candidates[i-1].priority||
+      (c.priority===report.candidates[i-1].priority&&c.work_key.localeCompare(report.candidates[i-1].work_key)<0))))||
+   !hashRef.test(report.decision_ref||'')||
+   hash(JSON.stringify({action:a.work_key,action_key:a.action_key,evidence:a.evidence_ref,authority:a.authority}))!==report.decision_ref||
+   state.schema!=='evercraft.kaidance.next-action-state.v1'||state.decision_ref!==report.decision_ref||
+   state.observed_at!==report.observed_at)return hold('current_kaidance_decision_hold');
+  const review=await reconcileOwnedPlanningReview({...reconcileOptions,now});
+  if(review.status!=='CANONICAL_CHECKPOINT_RECONCILED_REVIEW_ONLY')return hold('canonical_review_hold');
+  if(review.owner_bound_decision_ref!==report.decision_ref)return hold('different_or_unbound_current_priority');
+  // A replaced report or owner binding is not the same reviewed observation.
+  const fresh=await reconcileOwnedPlanningReview({...reconcileOptions,now});
+  if(JSON.stringify(fresh)!==JSON.stringify(review)||!readPrivate(reportFile).equals(rb)||!readPrivate(stateFile).equals(sb))
+   return hold('review_or_decision_changed');
+  return {...base,status:'CURRENT_KAIDANCE_DECISION_MATCHED_REVIEW_ONLY',
+   candidate_id:review.candidate_id,content_fingerprint:review.content_fingerprint,
+   mission_key:review.mission_key,goal_key:review.goal_key,goal_revision:review.goal_revision,
+   goal_state_sha256:review.goal_state_sha256,owner_mapping_sha256:review.owner_mapping_sha256,
+   decision_ref:report.decision_ref,observed_at:report.observed_at,
+   priority_policy:'existing_kaidance_selection_unchanged',
+   next_action:'existing_prompt_forge_owner_policy_and_resident_readback_required'};
+ }catch{return hold('private_kaidance_readback_hold')}
 }
