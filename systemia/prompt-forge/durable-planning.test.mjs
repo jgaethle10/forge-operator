@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {createHash} from 'node:crypto';
+import {projectNextAction,makePlanningGoal,runPromptForgeTick} from './durable-planning.mjs';
+const hash=x=>'sha256:'+createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const now=new Date('2026-12-19T03:00:00Z');
+const action={work_key:'codegeist:review',lane_key:'engineering',action_key:'inspect_source',authority:'source_review_required',evidence_ref:'source:github:issue:2738',dispatch_authorized:false};
+const report={schema:'evercraft.kaidance.next-action.v1',status:'handoff_candidate',observed_at:now.toISOString(),current_next_action:action,decision_ref:hash({action:action.work_key,action_key:action.action_key,evidence:action.evidence_ref,authority:action.authority}),execution_performed:false,adapter_dispatched:false,checkout_mutations:0,publication_actions:0,customer_contacts:0,code_changes:0};
+const draft={summary:'Review source evidence only.',next_questions:['Which test failed?'],acceptance_criteria:['Record actual test receipt.']};
+function fixture(t){
+ const home=fs.mkdtempSync(path.join(os.tmpdir(),'pf-plan-'));t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
+ const config=path.join(home,'.config/evercraft'),out=path.join(home,'kaidance-company-heartbeat');
+ fs.mkdirSync(config,{recursive:true,mode:0o700});fs.mkdirSync(out,{mode:0o700});
+ const tokenFile=path.join(config,'token');fs.writeFileSync(tokenFile,'x'.repeat(40),{mode:0o600});
+ const policy=path.join(config,'prompt-forge-local-planning.json');
+ const p={schema:'evercraft.prompt-forge.local-planning-policy.v1',enabled:true,decision_ref:report.decision_ref,expected_model:'local-test',token_file:tokenFile,expires_at:'2026-12-19T04:00:00Z'};
+ fs.writeFileSync(policy,JSON.stringify(p),{mode:0o600});
+ const calls=[];
+ const mock=async(url,opts)=>{
+  calls.push({url,opts});assert.equal(opts.redirect,'error');assert.equal(opts.headers.authorization,'Bearer '+'x'.repeat(40));
+  if(url.endsWith('/health'))return Response.json({ok:true,service:'raven-inference-gateway',provider:'ollama',model:'local-test',loopback_only:true,local_only_constraint_supported:true,external_side_effects_authorized:false});
+  assert.equal(url,'http://127.0.0.1:4322/v1/infer');
+  const request=JSON.parse(opts.body);assert.equal(request.constraints.local_only,true);assert.equal(request.constraints.no_external_actions,true);
+  return Response.json({status:'completed',provider:'ollama',model:'local-test',base44_used:false,external_side_effects_authorized:false,provider_receipt:'sha256:'+'a'.repeat(64),text:JSON.stringify(draft)});
+ };
+ const args={home,companyOutDir:out,report,now,tick:1,fetchImpl:mock};
+ const dir=path.join(out,'prompt-forge',report.decision_ref.slice(7));
+ return {args,p,policy,calls,dir};
+}
+test('bind only current non-executing review projection; no authority from draft',()=>{
+ const c=projectNextAction(report,now);const g=makePlanningGoal(c,now);
+ assert.equal(g.tasks.length,2);assert.deepEqual(g.tasks[1].dependency_keys,['draft-plan']);
+ assert.throws(()=>projectNextAction({...report,decision_ref:'sha256:'+'0'.repeat(64)},now));
+ assert.throws(()=>projectNextAction({...report,adapter_dispatched:true},now));
+ assert.throws(()=>projectNextAction(report,new Date('2026-12-19T03:10:00Z')));
+ assert.throws(()=>projectNextAction({...report,current_next_action:{...action,dispatch_authorized:true}},now));
+});
+test('default-off, CI and duplicate tick never call model',async t=>{
+ const f=fixture(t);assert.equal((await runPromptForgeTick({...f.args,githubActions:true})).status,'not_admitted');
+ assert.equal((await runPromptForgeTick({...f.args,companyDuplicate:true})).status,'not_admitted');
+ fs.unlinkSync(f.policy);assert.equal((await runPromptForgeTick(f.args)).status,'not_admitted');assert.equal(f.calls.length,0);
+});
+test('durable two-turn planning resumes from private goal across ticks; no replay',async t=>{
+ const f=fixture(t);
+ assert.equal((await runPromptForgeTick(f.args)).status,'session_created');assert.equal(f.calls.length,0);
+ assert.equal((await runPromptForgeTick({...f.args,tick:2})).status,'draft_recorded');
+ assert.equal((await runPromptForgeTick({...f.args,tick:2})).status,'tick_already_claimed');
+ assert.equal((await runPromptForgeTick({...f.args,tick:3})).status,'draft_recorded');
+ assert.equal((await runPromptForgeTick({...f.args,tick:4})).status,'planning_complete');
+ const requests=f.calls.filter(x=>x.url.endsWith('/infer'));assert.equal(requests.length,2);
+ assert.match(JSON.parse(requests[1].opts.body).input,/Review source evidence only/);
+ const goal=JSON.parse(fs.readFileSync(path.join(f.dir,'goal.json'),'utf8'));
+ assert.equal(goal.status,'complete');assert.deepEqual(goal.tasks.map(x=>x.attempt),[1,1]);
+ const result=JSON.parse(fs.readFileSync(path.join(f.dir,'critique-plan.json'),'utf8'));
+ assert.equal(result.execution_authorized,false);assert.equal(result.independent_verification,false);
+});
+test('uncertain inference holds instead of retry; hosted provider denied',async t=>{
+ const f=fixture(t);
+ assert.equal((await runPromptForgeTick(f.args)).status,'session_created');
+ const fail=async(url,opts)=>{if(url.endsWith('/infer'))throw Error('ambiguous');return f.args.fetchImpl(url,opts)};
+ assert.equal((await runPromptForgeTick({...f.args,tick:2,fetchImpl:fail})).status,'reconciliation_required');
+ assert.equal((await runPromptForgeTick({...f.args,tick:3})).status,'reconciliation_required');
+ const goal=JSON.parse(fs.readFileSync(path.join(f.dir,'goal.json'),'utf8'));
+ assert.equal(goal.tasks[0].recovery_hold.auto_replay_allowed,false);
+});
+test('owner can pause by disabling policy, with no state reset or calls',async t=>{
+ const f=fixture(t);await runPromptForgeTick(f.args);
+ fs.writeFileSync(f.policy,JSON.stringify({...f.p,enabled:false}));
+ assert.equal((await runPromptForgeTick({...f.args,tick:2})).status,'policy_hold');assert.equal(f.calls.length,0);
+ fs.writeFileSync(f.policy,JSON.stringify(f.p));
+ assert.equal((await runPromptForgeTick({...f.args,tick:3})).status,'draft_recorded');
+});
+test('hosted health never permits an inference request',async t=>{
+ const f=fixture(t);await runPromptForgeTick(f.args);let calls=0;
+ const hosted=async()=>{calls++;return Response.json({ok:true,service:'raven-inference-gateway',provider:'openai',model:'local-test',loopback_only:true,local_only_constraint_supported:true,external_side_effects_authorized:false})};
+ assert.equal((await runPromptForgeTick({...f.args,tick:2,fetchImpl:hosted})).status,'reconciliation_required');assert.equal(calls,1);
+});
