@@ -1,0 +1,198 @@
+{
+  "scope": "mock_jira_api_constructed_cases",
+  "passed": 17,
+  "total": 17,
+  "baselineFalseClear": 10,
+  "candidateFalseClear": 0,
+  "rows": [
+    {
+      "name": "done with no visible blockers",
+      "expected": "status_done_no_visible_blockers",
+      "actual": "status_done_no_visible_blockers",
+      "pass": true,
+      "reads": 1,
+      "baselineDone": true,
+      "expectedDone": true,
+      "baselineFalseClear": false,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "open root",
+      "expected": "in_progress_no_visible_blockers",
+      "actual": "in_progress_no_visible_blockers",
+      "pass": true,
+      "reads": 1,
+      "baselineDone": false,
+      "expectedDone": false,
+      "baselineFalseClear": false,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "open subtask",
+      "expected": "blocked",
+      "actual": "blocked",
+      "pass": true,
+      "reads": 2,
+      "baselineDone": true,
+      "expectedDone": false,
+      "baselineFalseClear": true,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "open dependency",
+      "expected": "blocked",
+      "actual": "blocked",
+      "pass": true,
+      "reads": 2,
+      "baselineDone": true,
+      "expectedDone": false,
+      "baselineFalseClear": true,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "resolved dependency",
+      "expected": "status_done_no_visible_blockers",
+      "actual": "status_done_no_visible_blockers",
+      "pass": true,
+      "reads": 2,
+      "baselineDone": true,
+      "expectedDone": true,
+      "baselineFalseClear": false,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "hidden dependency",
+      "expected": "incomplete",
+      "actual": "incomplete",
+      "pass": true,
+      "reads": 2,
+      "baselineDone": true,
+      "expectedDone": false,
+      "baselineFalseClear": true,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "unknown dependency status",
+      "expected": "incomplete",
+      "actual": "incomplete",
+      "pass": true,
+      "reads": 2,
+      "baselineDone": true,
+      "expectedDone": false,
+      "baselineFalseClear": true,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "wrong issue identity",
+      "expected": "incomplete",
+      "actual": "incomplete",
+      "pass": true,
+      "reads": 2,
+      "baselineDone": true,
+      "expectedDone": false,
+      "baselineFalseClear": true,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "unrecognized relationship",
+      "expected": "incomplete",
+      "actual": "incomplete",
+      "pass": true,
+      "reads": 1,
+      "baselineDone": true,
+      "expectedDone": false,
+      "baselineFalseClear": true,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "missing links",
+      "expected": "incomplete",
+      "actual": "incomplete",
+      "pass": true,
+      "reads": 1,
+      "baselineDone": true,
+      "expectedDone": false,
+      "baselineFalseClear": true,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "unauthorized root",
+      "expected": "unavailable",
+      "actual": "unavailable",
+      "pass": true,
+      "reads": 1,
+      "baselineDone": false,
+      "expectedDone": false,
+      "baselineFalseClear": false,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "wrong root identity",
+      "expected": "unavailable",
+      "actual": "unavailable",
+      "pass": true,
+      "reads": 1,
+      "baselineDone": true,
+      "expectedDone": false,
+      "baselineFalseClear": true,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "self dependency",
+      "expected": "incomplete",
+      "actual": "incomplete",
+      "pass": true,
+      "reads": 1,
+      "baselineDone": true,
+      "expectedDone": false,
+      "baselineFalseClear": true,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "duplicate references",
+      "expected": "status_done_no_visible_blockers",
+      "actual": "status_done_no_visible_blockers",
+      "pass": true,
+      "reads": 2,
+      "baselineDone": true,
+      "expectedDone": true,
+      "baselineFalseClear": false,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "outward blocks other",
+      "expected": "status_done_no_visible_blockers",
+      "actual": "status_done_no_visible_blockers",
+      "pass": true,
+      "reads": 1,
+      "baselineDone": true,
+      "expectedDone": true,
+      "baselineFalseClear": false,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "mixed open and hidden",
+      "expected": "blocked",
+      "actual": "blocked",
+      "pass": true,
+      "reads": 3,
+      "baselineDone": true,
+      "expectedDone": false,
+      "baselineFalseClear": true,
+      "candidateFalseClear": false
+    },
+    {
+      "name": "invalid key rejected",
+      "expected": "unavailable",
+      "actual": "unavailable",
+      "pass": true
+    }
+  ],
+  "source_commit": "b14855a725eadaf0c5769ea1ee36e45f07fee016",
+  "limits": [
+    "Mock responses only; no live Jira calls or deployment.",
+    "Constructed scenarios not independent population benchmark.",
+    "No visible blockers does not mean release approval; permissions can hide links, and custom/localized link labels need tenant configuration.",
+    "Only direct dependencies; no graph traversal."
+  ]
+}
