@@ -146,3 +146,13 @@ test('unbound review, stale selection, mismatched state and forged action hold',
  f.write(f.original);f.put(f.reportFile,{...f.original.report,current_next_action:{...f.original.report.current_next_action,dispatch_authorized:true}});
  assert.equal((await f.read()).reason,'current_kaidance_decision_hold');
 });
+
+test('reconciled selected decision satisfies the actual Prompt Forge planning contract without creating a session',async t=>{
+ const f=priorityFixture(t),r=await f.read();
+ assert.equal(r.status,'CURRENT_KAIDANCE_DECISION_MATCHED_REVIEW_ONLY');
+ assert.equal(r.prompt_forge_contract_matched,true);
+ assert.equal(r.planning_goal_key,'prompt-forge-'+r.decision_ref.slice(7));
+ assert.equal(r.planning_session_created,false);
+ assert.equal(r.inference_authorized,false);
+ assert.equal(fs.existsSync(path.join(path.dirname(f.reportFile),'prompt-forge')),false);
+});
