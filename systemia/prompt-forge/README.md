@@ -18,6 +18,10 @@ schema=evercraft.prompt-forge.local-planning-policy.v1, enabled=true, decision_r
 
 First admitted tick creates the private goal. Each subsequent newly committed tick can make at most one local inference call, with a 45-second request timeout, exact durable attempt fencing, and a private append-only intent and output record. Second turn consumes the first draft only after verifying its hash against the goal receipt. If the nominated decision changes or expires, the previous session remains preserved and no further calls are made; re-admission is required. Disabling the policy prevents new turns, not guaranteed cancellation of already-in-flight inference. No automatic retries of uncertain outcomes. One approved decision and two turns only, not yet unrestricted continuous planning.
 
+## Shared session readback
+
+The owner-local readPromptForgeSession function returns a revision-bound projection of the existing persisted goal and both private draft receipts. It validates the immutable decision projection, goal binding, draft hashes and receipt references, and refuses a concurrent revision change. Reading never starts work or calls a model. A future Home/Prompt Forge/ChatGPT transport must independently authenticate and authorize the read, and render all draft text as untrusted content. No public endpoint or browser authentication is supplied. The policy and token are rechecked just before inference; a changed policy holds the precommitted attempt for reconciliation rather than replaying it. Closing an interface is separate from pausing the policy or reconciling an in-flight attempt.
+
 ## Acceptance and next increments
 
 1. Synthetic contract tests and existing heartbeat CI. Verify no new schedules, no external execution, no provider spending.
