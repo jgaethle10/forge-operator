@@ -39,7 +39,7 @@ function readPolicy(home){
  const p=JSON.parse(privateFile(file,4096));
  if(!exact(p,['schema','enabled','request_actor_id','receipt_actor_id','node_id','device_fingerprint','token_file','expires_at'])||
     p.schema!==POLICY||p.enabled!==true||!validId(p.request_actor_id)||!validId(p.receipt_actor_id)||
-    p.node_id!=='chromebook-penguin'||!/^sha256:[a-f0-9]{64}$/.test(p.device_fingerprint||'')||
+    p.node_id!=='evercraft-node002-nextgen'||!/^sha256:[a-f0-9]{64}$/.test(p.device_fingerprint||'')||
     typeof p.token_file!=='string'||!p.token_file.startsWith(home+'/')||path.resolve(p.token_file)!==p.token_file||
     !Number.isFinite(Date.parse(p.expires_at)))throw Error('policy_hold');
  return p;
@@ -103,7 +103,7 @@ export async function runResidentPhoneCanary({githubActions=false,companyDuplica
   claim=path.join(dir,r.nonce+'.json');
   const body={schema:RESPONSE,nonce:r.nonce,request_comment_id:r.comment_id,
    request_sha256:r.request_sha256,operation:'resident-heartbeat-canary',
-   heartbeat_observed:true,local_device_binding_verified:true,
+   heartbeat_observed:true,heartbeat_tick:tick,local_device_binding_verified:true,
    execution_authorized:false,observed_at:now.toISOString()};
   const receipt={...body,receipt_sha256:sha(body)};
   appendPrivate(claim,{state:'post_started',receipt});
