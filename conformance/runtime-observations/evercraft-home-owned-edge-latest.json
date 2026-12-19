@@ -23,11 +23,11 @@
   "external_identity_provider_required": false,
   "external_ai_required": false,
   "base44_required": false,
-  "observed_at": "2026-12-19T18:56:16Z",
+  "observed_at": "2026-12-19T22:09:22Z",
   "academy_research_observation": {
     "schema": "evercraft.academy.readiness-observation.v1",
     "mode": "public",
-    "observed_at": "2026-12-19T18:56:17.054Z",
+    "observed_at": "2026-12-19T22:09:23.444Z",
     "home": {
       "state": "workspace_disabled",
       "home_verified": true,
@@ -50,6 +50,6 @@
     "credentials_used": false,
     "inference_requested": false,
     "mutation_performed": false,
-    "receipt_hash": "sha256:c285ed139b221bdc4276c6a4b97858804bc25ac57b66ef555a662f34c901ae73"
+    "receipt_hash": "sha256:f8c697d86a17b213b35374330a42a8f1680f9dc85607726a0e600917dfc2aae9"
   }
 }
