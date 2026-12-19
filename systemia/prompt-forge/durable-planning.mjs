@@ -109,6 +109,7 @@ export async function runPromptForgeTick({githubActions=false,companyDuplicate=f
   const dir=path.join(root,candidate.decision_ref.slice(7));
   fs.mkdirSync(dir,{mode:0o700}); // exclusive creation on first tick
   // A directory without a goal after a crash is deliberately held.
+  append(dir,'candidate.json',candidate);
   await createGoalStateFile(path.join(dir,'goal.json'),makePlanningGoal(candidate,now),{now});
   return state('session_created');
  }catch(e){
@@ -129,6 +130,8 @@ export async function runPromptForgeTick({githubActions=false,companyDuplicate=f
   privateDir(companyOutDir);privateDir(path.dirname(dir));privateDir(dir);privateDir(path.dirname(p.token_file));
   const token=readPrivate(p.token_file,4096).trim();
   if(!/^[A-Za-z0-9._~-]{32,512}$/.test(token))return state('credential_hold');
+  const storedCandidate=JSON.parse(readPrivate(path.join(dir,'candidate.json')));
+  if(hash(storedCandidate)!==hash(candidate))return state('candidate_binding_hold');
   readPrivate(goalFile);const g=await readGoalState(goalFile);checkGoal(g,candidate);
   if(g.status==='complete')return state('planning_complete');
   if(g.tasks.some(t=>t.recovery_hold||t.status==='executing'||t.status==='blocked'))return state('reconciliation_required');
@@ -171,4 +174,43 @@ export async function runPromptForgeTick({githubActions=false,companyDuplicate=f
    expectedContinuation:{revision:g.revision,state_sha256:digest(JSON.stringify(g)),mission_key:g.mission_key,goal_key:g.goal_key,dedupe_key:task.dedupe_key,capability_key:CAP}});
   return {...state(receipt.ok?'draft_recorded':'reconciliation_required'),turn:task.work_key,decision_ref:candidate.decision_ref};
  }catch{return state('planning_hold')}
+}
+
+// Owner-local projection for future authenticated UI and external adapters.
+// It never starts a turn, accesses a provider, or grants a session credential.
+// A transport MUST separately authenticate the founder and authorize this read.
+export function readPromptForgeSession({companyOutDir,decisionRef}={}){
+ if(!HASH.test(decisionRef||'')||path.basename(companyOutDir||'')!=='kaidance-company-heartbeat')throw Error('session_reference_hold');
+ privateDir(companyOutDir);
+ const root=path.join(companyOutDir,'prompt-forge'),dir=path.join(root,decisionRef.slice(7));
+ privateDir(root);privateDir(dir);
+ const candidate=JSON.parse(readPrivate(path.join(dir,'candidate.json')));
+ if(!exact(candidate,['decision_ref','work_key','lane_key','action_key','evidence_ref','authority'])||
+    candidate.decision_ref!==decisionRef||
+    hash({action:candidate.work_key,action_key:candidate.action_key,evidence:candidate.evidence_ref,authority:candidate.authority})!==decisionRef)
+  throw Error('session_candidate_hold');
+ const file=path.join(dir,'goal.json');
+ const first=readPrivate(file),goal=JSON.parse(first);
+ if(goal.schema!=='evercraft.goal.state.v1'||!Number.isSafeInteger(goal.revision)||goal.revision<2)
+  throw Error('session_goal_hold');
+ checkGoal(goal,candidate);
+ const turns=goal.tasks.map(t=>{
+  const row={turn:t.work_key,status:t.status,attempt:t.attempt,reconciliation_required:Boolean(t.recovery_hold),draft:null,receipt_ref:null};
+  if(t.status!=='complete')return row;
+  const record=JSON.parse(readPrivate(path.join(dir,t.work_key+'.json')));
+  if(record.schema!=='evercraft.prompt-forge.private-draft.v1'||record.decision_ref!==decisionRef||
+     record.work_key!==t.work_key||record.execution_authorized!==false||record.independent_verification!==false||
+     !HASH.test(record.provider_receipt||'')||!/^([a-f0-9]{64})$/.test(record.prompt_sha256||'')||
+     record.request_id!=='prompt-forge:'+digest(t.attempt_key||'')||hash(record.draft)!==record.draft_hash||
+     !Array.isArray(t.receipt_refs)||!t.receipt_refs.includes('prompt-forge:'+hash(record)))
+   throw Error('session_draft_receipt_hold');
+  return {...row,draft:validateDraft(JSON.stringify(record.draft)),receipt_ref:'prompt-forge:'+hash(record)};
+ });
+ // Do not splice a snapshot from two concurrent goal revisions.
+ if(readPrivate(file)!==first)throw Error('session_revision_changed');
+ if(goal.status==='complete'&&turns.some(t=>t.status!=='complete'))throw Error('session_completion_hold');
+ return {schema:'evercraft.prompt-forge.session-view.v1',decision_ref:decisionRef,revision:goal.revision,
+  session_status:goal.status,updated_at:goal.updated_at,candidate,turns,
+  planning_only:true,independent_verification:false,execution_authorized:false,
+  transport_authentication_required:true};
 }
