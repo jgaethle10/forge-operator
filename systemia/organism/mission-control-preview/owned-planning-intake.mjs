@@ -6,7 +6,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {EvercraftPassport} from '../../passport/passport.mjs';
 import {EvercraftIntakeFabric} from '../../intake-fabric/intake.mjs';
 import {reconcileContinuationInventory} from '../goal-continuation-inventory.mjs';
-import {projectNextAction,makePlanningGoal} from '../../prompt-forge/durable-planning.mjs';
+import {projectNextAction,makePlanningGoal,readPromptForgeSession} from '../../prompt-forge/durable-planning.mjs';
 import {normalizePlanningReview,prepareIntakeCandidate} from './planning-intake-preflight.mjs';
 const hash=v=>'sha256:'+createHash('sha256').update(v).digest('hex');
 const MAX=128*1024;
@@ -246,4 +246,42 @@ export async function readOwnedKaidancePlanningHandoff({companyOutDir,now=new Da
    priority_policy:'existing_kaidance_selection_unchanged',
    next_action:'existing_prompt_forge_owner_policy_and_resident_readback_required'};
  }catch{return hold('private_kaidance_readback_hold')}
+}
+
+// Owner-local result projection. No raw drafts or private credentials leave this
+// function. A future authenticated phone transport must independently authorize
+// access to the specific candidate and recheck this projection.
+export async function readOwnedPlanningFeedback({companyOutDir,now=new Date(),...options}={}){
+ const base={schema:'evercraft.one-body.planning-feedback.v1',planning_only:true,
+  independent_verification:false,mission_completed:false,execution_authorized:false,inference_authorized:false};
+ const hold=reason=>({...base,status:'HOLD',reason});
+ try{
+  const args={...options,companyOutDir,now};
+  const handoff=await readOwnedKaidancePlanningHandoff(args);
+  if(handoff.status!=='CURRENT_KAIDANCE_DECISION_MATCHED_REVIEW_ONLY'||handoff.prompt_forge_contract_matched!==true)
+   return hold('current_review_or_priority_hold');
+  const root=path.join(companyOutDir,'prompt-forge'),dir=path.join(root,handoff.decision_ref.slice(7));
+  // Absence is not a failed plan. A corrupt or incomplete existing directory is a hold.
+  try{fs.lstatSync(dir)}catch(e){if(e.code==='ENOENT')return {...base,status:'NOT_STARTED',decision_ref:handoff.decision_ref};throw e}
+  const ref={companyOutDir,decisionRef:handoff.decision_ref};
+  const first=readPromptForgeSession(ref);
+  if(first.planning_only!==true||first.independent_verification!==false||first.execution_authorized!==false||
+   first.decision_ref!==handoff.decision_ref||first.transport_authentication_required!==true||
+   first.turns.length!==2||first.turns.map(x=>x.turn).join('|')!=='draft-plan|critique-plan')
+   return hold('planning_session_binding_hold');
+  const fresh=await readOwnedKaidancePlanningHandoff(args),second=readPromptForgeSession(ref);
+  if(JSON.stringify(fresh)!==JSON.stringify(handoff)||JSON.stringify(first)!==JSON.stringify(second))
+   return hold('planning_feedback_changed');
+  const turns=first.turns.map(t=>({turn:t.turn,status:t.status,attempt:t.attempt,
+   reconciliation_required:t.reconciliation_required,receipt_ref:t.receipt_ref}));
+  const done=first.session_status==='complete'&&turns.every(t=>t.status==='complete'&&t.attempt===1&&
+   typeof t.receipt_ref==='string'&&/^prompt-forge:sha256:[a-f0-9]{64}$/.test(t.receipt_ref));
+  if(first.session_status==='complete'&&!done)return hold('planning_completion_hold');
+  return {...base,status:done?'PLANNING_DRAFTS_RECORDED_REVIEW_REQUIRED':
+   turns.some(t=>t.reconciliation_required||t.status==='blocked')?'PLANNING_RECONCILIATION_REQUIRED':'PLANNING_IN_PROGRESS',
+   candidate_id:handoff.candidate_id,decision_ref:handoff.decision_ref,content_fingerprint:handoff.content_fingerprint,
+   goal_revision:handoff.goal_revision,goal_state_sha256:handoff.goal_state_sha256,
+   planning_revision:first.revision,turns,transport_authentication_required:true,
+   next_action:'independent_systemia_review_required'};
+ }catch{return hold('private_planning_feedback_hold')}
 }
