@@ -108,3 +108,20 @@ test('private projection rejects a tampered draft or unbound session key',async 
  fs.writeFileSync(file,JSON.stringify(saved));
  assert.throws(()=>readPromptForgeSession(ref),/session_draft_receipt_hold/);
 });
+
+test('policy revocation during gateway preflight prevents new inference',async t=>{
+ const f=fixture(t);
+ await runPromptForgeTick(f.args);
+ const pause=async(url,opts)=>{
+  if(url.endsWith('/health')){
+   fs.writeFileSync(f.policy,JSON.stringify({...f.p,enabled:false}));
+   return f.args.fetchImpl(url,opts);
+  }
+  assert.fail('inference must not start after policy changes');
+ };
+ assert.equal((await runPromptForgeTick({...f.args,tick:2,fetchImpl:pause})).status,'reconciliation_required');
+ assert.equal(fs.existsSync(path.join(f.dir,'draft-plan.intent.json')),false);
+ assert.equal(f.calls.filter(x=>x.url.endsWith('/infer')).length,0);
+ const view=readPromptForgeSession({companyOutDir:f.args.companyOutDir,decisionRef:report.decision_ref});
+ assert.equal(view.turns[0].reconciliation_required,true);
+});
