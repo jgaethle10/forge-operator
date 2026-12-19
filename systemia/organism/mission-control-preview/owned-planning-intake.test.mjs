@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {EvercraftPassport} from '../../passport/passport.mjs';
-import {stageOwnedPlanningReview,readOwnedPlanningReview} from './owned-planning-intake.mjs';
+import {stageOwnedPlanningReview,readOwnedPlanningReview,reconcileOwnedPlanningReview} from './owned-planning-intake.mjs';
 const at='2026-12-19T19:01:00Z';
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'one-body-intake-'));fs.chmodSync(root,0o700);
@@ -61,4 +61,49 @@ test('candidate ledger tampering fails receipt integrity',t=>{
  const file=path.join(f.opts.intakeStateDir,'candidates.jsonl'),c=JSON.parse(fs.readFileSync(file,'utf8'));
  c.claimed_priority='urgent';fs.writeFileSync(file,JSON.stringify(c)+'\n');
  const a=read();assert.equal(a.reason,'candidate_receipt_integrity_hold');assert.equal(a.unverified_claims,undefined);
+});
+
+import {createHash} from 'node:crypto';
+import {admitMission} from '../../control-plane/control-plane.mjs';
+const sha=v=>createHash('sha256').update(v).digest('hex');
+function canonicalFixture(t){
+ const f=fixture(t);f.grant();const staged=f.stage();assert.equal(staged.status,'STAGED_FOR_REVIEW');reader(f,staged);
+ const root=path.join(f.root,'authority');fs.mkdirSync(root,{mode:0o700});
+ const inventory=path.join(root,'kaidance-rd-continuity');fs.mkdirSync(inventory,{mode:0o700});
+ const now=new Date(at),mission='synthetic-findmypart-review';
+ const plan=admitMission({request:{mission_key:mission,objective:'Review synthetic parts evidence',tasks:[{work_key:'review',title:'Read evidence',work_type:'research'}]},now});
+ const put=(file,v)=>fs.writeFileSync(file,JSON.stringify(v),{mode:0o600});
+ const admission=path.join(root,'admission.json'),goal=path.join(root,'goal.json');
+ put(admission,plan);put(goal,plan.goal);
+ const roster={schema:'evercraft.systemia.expected-mission-set.v1',source_ref:'fixture:roster',observed_at:at,mission_keys:[mission]};
+ const rosterFile=path.join(inventory,'company-expected-missions.json');put(rosterFile,roster);
+ const bindings={schema:'evercraft.systemia.company-inventory-bindings.v1',scope:'all_estate_observation',enabled:true,expected_sha256:sha(fs.readFileSync(rosterFile)),records:[{mission_key:mission,admission_relpath:'admission.json',goal_relpath:'goal.json',admission_sha256:sha(fs.readFileSync(admission))}]};
+ const bindingFile=path.join(inventory,'company-inventory-bindings.json');put(bindingFile,bindings);
+ const m={schema:'evercraft.one-body.owner-mission-review-binding.v1',candidate_id:staged.candidate_id,content_fingerprint:staged.content_fingerprint,github_ref:f.e.source.github_ref,mission_key:mission,goal_key:plan.goal.goal_key,goal_revision:plan.goal.revision,admission_sha256:bindings.records[0].admission_sha256,goal_state_sha256:sha(JSON.stringify(plan.goal)),expires_at:'2026-12-19T20:00:00Z'};
+ const mappingFile=path.join(root,'one-body-review-'+staged.content_fingerprint.slice(7)+'.json');put(mappingFile,m);
+ const opts={readOptions:{custodyDir:f.opts.custodyDir,intakeStateDir:f.opts.intakeStateDir,passportStateDir:f.opts.passportStateDir,readerActorRef:'adapter:systemia-review',candidateId:staged.candidate_id,expectedFingerprint:staged.content_fingerprint},authorityRoot:root,mappingFile,now};
+ return {opts,m,put,goal,plan,roster,rosterFile,bindings,bindingFile,mappingFile};
+}
+test('owner mapping resolves existing synthetic mission admission and exact checkpoint, never dispatches',async t=>{
+ const f=canonicalFixture(t),before=fs.readFileSync(f.goal,'utf8');
+ const r=await reconcileOwnedPlanningReview(f.opts);
+ assert.equal(r.status,'CANONICAL_CHECKPOINT_RECONCILED_REVIEW_ONLY');assert.equal(r.mission_key,f.m.mission_key);
+ assert.equal(r.goal_revision,f.m.goal_revision);assert.equal(r.canonical_checkpoint_matched,true);
+ for(const k of ['admission_granted','execution_authorized','inference_authorized','independent_verification','coverage_verified'])assert.equal(r[k],false);
+ assert.equal(r.unverified_claims,undefined);assert.equal(fs.readFileSync(f.goal,'utf8'),before);
+});
+test('missing, expired or mismatched owner mapping is held',async t=>{
+ const f=canonicalFixture(t);
+ for(const patch of [{candidate_id:'wrong'},{github_ref:'https://github.com/jgaethle10/forge-operator/issues/1'},{expires_at:at}]){
+  f.put(f.mappingFile,{...f.m,...patch});assert.equal((await reconcileOwnedPlanningReview(f.opts)).reason,'owner_mapping_hold');
+ }
+ fs.unlinkSync(f.mappingFile);assert.equal((await reconcileOwnedPlanningReview(f.opts)).status,'HOLD');
+});
+test('wrong or disabled inventory and stale roster are held',async t=>{
+ const f=canonicalFixture(t);f.put(f.bindingFile,{...f.bindings,enabled:false});assert.equal((await reconcileOwnedPlanningReview(f.opts)).reason,'existing_inventory_binding_hold');
+ f.put(f.bindingFile,{...f.bindings,expected_sha256:'0'.repeat(64)});assert.equal((await reconcileOwnedPlanningReview(f.opts)).reason,'existing_inventory_binding_hold');
+});
+test('same revision goal digest drift or incorrect expected revision is held',async t=>{
+ const f=canonicalFixture(t);f.put(f.mappingFile,{...f.m,goal_revision:f.m.goal_revision+1});assert.equal((await reconcileOwnedPlanningReview(f.opts)).reason,'canonical_checkpoint_hold');
+ f.put(f.mappingFile,f.m);f.put(f.goal,{...f.plan.goal,objective:'changed'});assert.equal((await reconcileOwnedPlanningReview(f.opts)).reason,'canonical_checkpoint_hold');
 });
