@@ -73,3 +73,54 @@ export function stageOwnedPlanningReview({envelopeFile,custodyDir,intakeStateDir
    private_custody_readback:true,next_action:'authorized_systemia_intake_read_and_canonical_mission_reconciliation'};
  }catch{return hold('existing_intake_rejected')}
 }
+
+// Separate read path: write permission does not grant read permission.
+// Returns private untrusted claims to a trusted local reviewer, never a browser.
+export function readOwnedPlanningReview({candidateId,expectedFingerprint,custodyDir,intakeStateDir,passportStateDir,readerActorRef,at=new Date().toISOString()}={}){
+ const base={schema:'evercraft.one-body.owned-review-readback.v1',admission_granted:false,execution_authorized:false,inference_authorized:false,independent_verification:false};
+ const deny=reason=>({...base,status:'HOLD',reason});
+ let custody,intakeDir,passportDir,observedAt;
+ try{
+  custody=privateDir(custodyDir);intakeDir=privateDir(intakeStateDir);passportDir=privateDir(passportStateDir);
+  if(new Set([custody,intakeDir,passportDir]).size!==3||!ACTOR.test(readerActorRef||'')||
+   !/^candidate_[a-f0-9-]{36}$/i.test(candidateId||'')||!/^sha256:[a-f0-9]{64}$/.test(expectedFingerprint||''))throw Error('context');
+  observedAt=new Date(at).toISOString();
+ }catch{return deny('owner_private_read_context_required')}
+ try{
+  const passport=new EvercraftPassport({stateDir:passportDir});
+  const auth=()=>passport.authorize({subject_ref:readerActorRef,product:'evercraft-intake',scope:'intake.read',resource_ref:candidateId,at:observedAt});
+  if(auth().decision!=='allow')return deny('passport_read_denied');
+  const intake=new EvercraftIntakeFabric({stateDir:intakeDir,passportStateDir:passportDir});
+  const c=intake.getCandidate(candidateId,{actor_ref:readerActorRef,at:observedAt});
+  if(!c)return deny('candidate_missing_or_denied');
+  if(c.schema!=='evercraft.intake.mission-candidate.v1'||c.candidate_id!==candidateId||
+   c.content_fingerprint!==expectedFingerprint||c.content_ref!=='one-body-private:'+expectedFingerprint||
+   c.source_ref!=='systemia:one-body:planning-review'||c.source_type!=='form'||c.source_trust_state!=='untrusted_external'||
+   c.execution_authority_granted!==false||c.external_side_effects_authorized!==false||c.payload_authority_claims_ignored!==true||
+   c.admission_state!=='candidate_only'||c.quarantine_required!==false||c.quarantine_released!==false||
+   c.latest_admission_decision!==null||!Array.isArray(c.attachments)||c.attachments.length!==0)
+   return deny('candidate_identity_or_state_hold');
+  const {receipt_hash,latest_admission_decision,...body}=c;
+  if(hash(JSON.stringify(body))!==receipt_hash)return deny('candidate_receipt_integrity_hold');
+  const bytes=readPrivate(path.join(custody,expectedFingerprint.slice(7)+'.json'));
+  if(hash(bytes)!==expectedFingerprint)return deny('custody_digest_hold');
+  const r=JSON.parse(bytes.toString('utf8'));
+  // Reconstruct the original envelope using only normalized, retained fields.
+  // This does not adopt requirements supplied by the original client.
+  const envelope={schema:'evercraft.one-body.planning-review.v1',authority:'review_only',
+   dispatch_authorized:false,inference_authorized:false,independent_verification:false,
+   source:{initiative_id:r.initiative_id,github_ref:r.github_ref,proposal_key:r.proposal_key,proposal_created_at:r.proposal_created_at},
+   unverified_claims:{contributor:r.contributor,proposed_owner:r.proposed_owner,proposed_status:r.proposed_status,requested_action:r.requested_action,blocker:r.blocker,evidence_candidate:r.evidence_candidate,claimed_outcome:r.claimed_outcome},
+   review_requirements:[],next_step:'systemia_operator_reconciliation_required'};
+  const prepared=prepareIntakeCandidate({envelope,adapterActorRef:c.adapter_actor_ref,privateContentRef:c.content_ref,receivedAt:c.received_at});
+  if(!Buffer.from(prepared.canonicalContent,'utf8').equals(bytes)||
+    Object.keys(prepared.candidate).some(k=>JSON.stringify(prepared.candidate[k])!==JSON.stringify(c[k])))return deny('proposal_candidate_binding_hold');
+  if(auth().decision!=='allow')return deny('passport_read_denied');
+  const current=intake.getCandidate(candidateId,{actor_ref:readerActorRef,at:observedAt});
+  if(JSON.stringify(current)!==JSON.stringify(c))return deny('candidate_revision_changed');
+  return {...base,status:'READY_FOR_CANONICAL_MISSION_RECONCILIATION',candidate_id:candidateId,
+   content_fingerprint:expectedFingerprint,candidate_receipt_hash:receipt_hash,
+   unverified_claims:r,private_custody_readback:true,canonical_mission_verified:false,
+   next_action:'resolve_existing_systemia_mission_and_revision'};
+ }catch{return deny('private_review_readback_hold')}
+}
