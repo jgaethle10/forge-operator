@@ -1,0 +1,31 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {EvercraftPassport} from '../../passport/passport.mjs';
+import {stageOwnedPlanningReview} from './owned-planning-intake.mjs';
+const at='2026-12-19T19:01:00Z';
+function fixture(t){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'one-body-intake-'));fs.chmodSync(root,0o700);
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const [custodyDir,intakeStateDir,passportStateDir]=['custody','intake','passport'].map(n=>{const d=path.join(root,n);fs.mkdirSync(d,{mode:0o700});return d});
+ const envelopeFile=path.join(root,'review.json'),adapterActorRef='adapter:one-body';
+ const e={schema:'evercraft.one-body.planning-review.v1',authority:'review_only',dispatch_authorized:false,inference_authorized:false,independent_verification:false,source:{initiative_id:'gh:2709',github_ref:'https://github.com/jgaethle10/forge-operator/issues/2709',proposal_key:JSON.stringify(['gh:2709','active','reviewer','review parts inquiry evidence','','','']),proposal_created_at:'2026-12-19T19:00:00Z'},unverified_claims:{contributor:'synthetic',proposed_owner:'reviewer',proposed_status:'active',requested_action:'Review parts inquiry evidence',blocker:'',evidence_candidate:null,claimed_outcome:null},review_requirements:['untrusted'],next_step:'systemia_operator_reconciliation_required'};
+ const write=()=>fs.writeFileSync(envelopeFile,JSON.stringify(e),{mode:0o600});write();
+ const grant=()=>new EvercraftPassport({stateDir:passportStateDir}).issueGrant({
+ grant_id:'grant-one-body-test',idempotency_key:'grant-one-body-test',subject_ref:adapterActorRef,issuer_ref:'evercraft:identity-authority',product:'evercraft-intake',scopes:['intake.write.form'],starts_at:'2026-01-01T00:00:00Z',ends_at:'2027-01-01T00:00:00Z',authority_state:'verified_identity_authority',authority_receipt_ref:'identity:synthetic-test'});
+ const opts={custodyDir,intakeStateDir,passportStateDir,envelopeFile,adapterActorRef,at};
+ return {root,e,write,grant,opts,stage:(overrides={})=>stageOwnedPlanningReview({...opts,...overrides})};
+}
+test('no Passport grant means no custody or candidate write',t=>{const f=fixture(t);assert.equal(f.stage().reason,'passport_write_denied');assert.deepEqual(fs.readdirSync(f.opts.custodyDir),[]);assert.deepEqual(fs.readdirSync(f.opts.intakeStateDir),[])});
+test('synthetic FindMyPart proposal stages inert metadata after private readback',t=>{
+ const f=fixture(t);f.grant();const r=f.stage();assert.equal(r.status,'STAGED_FOR_REVIEW');assert.equal(r.private_custody_readback,true);assert.equal(r.admission_granted,false);assert.equal(r.execution_authorized,false);assert.equal(r.inference_authorized,false);
+ const raw=fs.readFileSync(path.join(f.opts.intakeStateDir,'candidates.jsonl'),'utf8');assert.ok(!raw.includes('Review parts inquiry evidence'));const c=JSON.parse(raw.trim());assert.equal(c.source_trust_state,'untrusted_external');assert.equal(c.execution_authority_granted,false);
+ const file=path.join(f.opts.custodyDir,r.content_fingerprint.slice(7)+'.json');assert.equal(fs.statSync(file).mode&0o777,0o600);assert.equal(JSON.parse(fs.readFileSync(file,'utf8')).requested_action,'Review parts inquiry evidence');
+});
+test('exact replay deduplicates and expired grant cannot replay',t=>{const f=fixture(t);f.grant();const a=f.stage(),b=f.stage();assert.equal(b.status,'DUPLICATE_REVIEW_CANDIDATE');assert.equal(b.candidate_id,a.candidate_id);assert.equal(f.stage({at:'2028-01-01T00:00:00Z'}).reason,'passport_write_denied');assert.equal(fs.readFileSync(path.join(f.opts.intakeStateDir,'candidates.jsonl'),'utf8').trim().split('\n').length,1)});
+test('same event with changed contributor requires reconciliation',t=>{const f=fixture(t);f.grant();assert.equal(f.stage().status,'STAGED_FOR_REVIEW');f.e.unverified_claims.contributor='changed';f.write();assert.equal(f.stage().status,'HOLD')});
+test('corrupt canonical bytes block subsequent intake',t=>{const f=fixture(t);f.grant();const a=f.stage();assert.equal(a.status,'STAGED_FOR_REVIEW');fs.writeFileSync(path.join(f.opts.custodyDir,a.content_fingerprint.slice(7)+'.json'),'tamper');assert.equal(f.stage().reason,'proposal_or_custody_hold')});
+test('insecure input or directory and symlinks fail closed',t=>{const f=fixture(t);f.grant();fs.chmodSync(f.opts.envelopeFile,0o644);assert.equal(f.stage().reason,'proposal_or_custody_hold');fs.chmodSync(f.opts.envelopeFile,0o600);const alias=path.join(f.root,'alias.json');fs.symlinkSync(f.opts.envelopeFile,alias);assert.equal(f.stage({envelopeFile:alias}).reason,'proposal_or_custody_hold');fs.chmodSync(f.opts.custodyDir,0o755);assert.equal(f.stage().reason,'owner_private_context_required');assert.deepEqual(fs.readdirSync(f.opts.intakeStateDir),[])});
+test('forged authority does not stage a candidate',t=>{const f=fixture(t);f.grant();f.e.dispatch_authorized=true;f.write();assert.equal(f.stage().reason,'proposal_or_custody_hold');assert.deepEqual(fs.readdirSync(f.opts.intakeStateDir),[])});
