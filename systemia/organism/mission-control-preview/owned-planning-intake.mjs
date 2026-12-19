@@ -5,6 +5,7 @@ import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {EvercraftPassport} from '../../passport/passport.mjs';
 import {EvercraftIntakeFabric} from '../../intake-fabric/intake.mjs';
+import {reconcileContinuationInventory} from '../goal-continuation-inventory.mjs';
 import {normalizePlanningReview,prepareIntakeCandidate} from './planning-intake-preflight.mjs';
 const hash=v=>'sha256:'+createHash('sha256').update(v).digest('hex');
 const MAX=128*1024;
@@ -123,4 +124,63 @@ export function readOwnedPlanningReview({candidateId,expectedFingerprint,custody
    unverified_claims:r,private_custody_readback:true,canonical_mission_verified:false,
    next_action:'resolve_existing_systemia_mission_and_revision'};
  }catch{return deny('private_review_readback_hold')}
+}
+
+// Resolve one proposal against the existing owner-private company inventory.
+// The mapping is supplied by a trusted local operator, never by the proposal.
+// No admission, planning invocation, goal write, capacity grant or dispatch.
+export async function reconcileOwnedPlanningReview({readOptions,authorityRoot,mappingFile,now=new Date()}={}){
+ const base={schema:'evercraft.one-body.canonical-review.v1',admission_granted:false,
+ execution_authorized:false,inference_authorized:false,independent_verification:false,coverage_verified:false};
+ const deny=reason=>({...base,status:'HOLD',reason});
+ const instant=new Date(now),clock=+instant;
+ if(!Number.isFinite(clock))return deny('clock_hold');
+ const review=readOwnedPlanningReview({...readOptions,at:instant.toISOString()});
+ if(review.status!=='READY_FOR_CANONICAL_MISSION_RECONCILIATION')return deny('private_review_hold');
+ try{
+  const root=privateDir(authorityRoot);
+  if(root===path.parse(root).root||typeof mappingFile!=='string'||path.dirname(mappingFile)!==root||
+    !/^one-body-review-[a-f0-9]{64}\.json$/.test(path.basename(mappingFile))||
+    path.basename(mappingFile)!=='one-body-review-'+review.content_fingerprint.slice(7)+'.json')return deny('owner_mapping_path_hold');
+  const raw=readPrivate(mappingFile),m=JSON.parse(raw.toString('utf8'));
+  const keys=['schema','candidate_id','content_fingerprint','github_ref','mission_key','goal_key','goal_revision','admission_sha256','goal_state_sha256','expires_at'];
+  if(!m||Object.keys(m).sort().join('|')!==keys.sort().join('|')||
+   m.schema!=='evercraft.one-body.owner-mission-review-binding.v1'||m.candidate_id!==review.candidate_id||
+   m.content_fingerprint!==review.content_fingerprint||m.github_ref!==review.unverified_claims.github_ref||
+   ![m.mission_key,m.goal_key].every(v=>typeof v==='string'&&v.trim()&&v.length<=240)||
+   !Number.isSafeInteger(m.goal_revision)||m.goal_revision<2||
+   ![m.admission_sha256,m.goal_state_sha256].every(v=>typeof v==='string'&&/^[a-f0-9]{64}$/.test(v))||
+   !Number.isFinite(Date.parse(m.expires_at))||Date.parse(m.expires_at)<=clock)return deny('owner_mapping_hold');
+  const inventory=privateDir(path.join(root,'kaidance-rd-continuity'));
+  const rosterFile=path.join(inventory,'company-expected-missions.json'),bindingsFile=path.join(inventory,'company-inventory-bindings.json');
+  const rosterBytes=readPrivate(rosterFile),bindingBytes=readPrivate(bindingsFile);
+  const roster=JSON.parse(rosterBytes.toString('utf8')),bindings=JSON.parse(bindingBytes.toString('utf8'));
+  const age=clock-Date.parse(roster.observed_at);
+  if(roster.schema!=='evercraft.systemia.expected-mission-set.v1'||!Number.isFinite(age)||age<0||age>86400000||
+   !Array.isArray(roster.mission_keys)||!roster.mission_keys.includes(m.mission_key)||
+   bindings.schema!=='evercraft.systemia.company-inventory-bindings.v1'||bindings.enabled!==true||bindings.scope!=='all_estate_observation'||
+   bindings.expected_sha256!==hash(rosterBytes).slice(7)||!Array.isArray(bindings.records)||
+   bindings.records.filter(x=>x?.mission_key===m.mission_key).length!==1)return deny('existing_inventory_binding_hold');
+  const record=bindings.records.find(x=>x.mission_key===m.mission_key);
+  if(record.admission_sha256!==m.admission_sha256)return deny('admission_binding_hold');
+  const options={authorityRoot:root,expectedMissionKeys:[m.mission_key],records:[record],registry:null,now:instant};
+  const observation=await reconcileContinuationInventory(options);
+  const row=observation.rows[0];
+  if(observation.execution_authorized!==false||observation.dispatches!==0||row?.expected!==true||
+    !['admission_checkpoint_reconciled_registry_unbound','completed_goal_successor_review_required'].includes(row.status)||
+    row.goal_key!==m.goal_key||row.goal_revision!==m.goal_revision||row.admission_sha256!==m.admission_sha256||
+    row.goal_state_sha256!==m.goal_state_sha256)return deny('canonical_checkpoint_hold');
+  // Re-read all source bindings and the checkpoint; no stale snapshot promotion.
+  if(!readPrivate(mappingFile).equals(raw)||!readPrivate(rosterFile).equals(rosterBytes)||!readPrivate(bindingsFile).equals(bindingBytes))return deny('owner_binding_changed');
+  const current=await reconcileContinuationInventory(options);
+  if(JSON.stringify(current)!==JSON.stringify(observation))return deny('canonical_checkpoint_changed');
+  const fresh=readOwnedPlanningReview({...readOptions,at:instant.toISOString()});
+  if(fresh.status!==review.status||fresh.candidate_receipt_hash!==review.candidate_receipt_hash||fresh.content_fingerprint!==review.content_fingerprint)return deny('private_review_changed');
+  return {...base,status:'CANONICAL_CHECKPOINT_RECONCILED_REVIEW_ONLY',
+   candidate_id:review.candidate_id,content_fingerprint:review.content_fingerprint,
+   mission_key:m.mission_key,goal_key:m.goal_key,goal_revision:m.goal_revision,
+   goal_state_sha256:m.goal_state_sha256,admission_sha256:m.admission_sha256,
+   owner_mapping_sha256:hash(raw),canonical_checkpoint_matched:true,
+   next_action:'existing_kaidance_priority_and_systemia_operator_review_required'};
+ }catch{return deny('canonical_reconciliation_hold')}
 }
