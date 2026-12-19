@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
-import {projectNextAction,makePlanningGoal,runPromptForgeTick} from './durable-planning.mjs';
+import {projectNextAction,makePlanningGoal,runPromptForgeTick,readPromptForgeSession} from './durable-planning.mjs';
 const hash=x=>'sha256:'+createHash('sha256').update(JSON.stringify(x)).digest('hex');
 const now=new Date('2026-12-19T03:00:00Z');
 const action={work_key:'codegeist:review',lane_key:'engineering',action_key:'inspect_source',authority:'source_review_required',evidence_ref:'source:github:issue:2738',dispatch_authorized:false};
@@ -77,4 +77,34 @@ test('hosted health never permits an inference request',async t=>{
  const f=fixture(t);await runPromptForgeTick(f.args);let calls=0;
  const hosted=async()=>{calls++;return Response.json({ok:true,service:'raven-inference-gateway',provider:'openai',model:'local-test',loopback_only:true,local_only_constraint_supported:true,external_side_effects_authorized:false})};
  assert.equal((await runPromptForgeTick({...f.args,tick:2,fetchImpl:hosted})).status,'reconciliation_required');assert.equal(calls,1);
+});
+
+test('multiple interfaces read one stable private session without starting work',async t=>{
+ const f=fixture(t),ref={companyOutDir:f.args.companyOutDir,decisionRef:report.decision_ref};
+ await runPromptForgeTick(f.args);
+ const initial=readPromptForgeSession(ref);
+ assert.equal(initial.session_status,'ready');
+ assert.equal(initial.turns.every(x=>x.draft===null),true);
+ await runPromptForgeTick({...f.args,tick:2});
+ const a=readPromptForgeSession(ref),b=readPromptForgeSession(ref);
+ assert.deepEqual(a,b);assert.equal(a.turns[0].draft.summary,draft.summary);
+ assert.equal(a.turns[1].draft,null);
+ assert.equal(a.execution_authorized,false);
+ assert.equal(a.transport_authentication_required,true);
+ assert.equal(f.calls.filter(x=>x.url.endsWith('/infer')).length,1);
+ await runPromptForgeTick({...f.args,tick:3});
+ const done=readPromptForgeSession(ref);
+ assert.equal(done.session_status,'complete');assert.ok(done.revision>a.revision);
+ assert.equal(done.turns.every(x=>x.status==='complete'&&x.draft!==null),true);
+ assert.equal(done.planning_only,true);
+ assert.equal(JSON.stringify(done).includes(f.p.token_file),false);
+});
+test('private projection rejects a tampered draft or unbound session key',async t=>{
+ const f=fixture(t),ref={companyOutDir:f.args.companyOutDir,decisionRef:report.decision_ref};
+ await runPromptForgeTick(f.args);await runPromptForgeTick({...f.args,tick:2});
+ assert.throws(()=>readPromptForgeSession({...ref,decisionRef:'../../outside'}));
+ const file=path.join(f.dir,'draft-plan.json');
+ const saved=JSON.parse(fs.readFileSync(file,'utf8'));saved.draft.summary='altered';
+ fs.writeFileSync(file,JSON.stringify(saved));
+ assert.throws(()=>readPromptForgeSession(ref),/session_draft_receipt_hold/);
 });
