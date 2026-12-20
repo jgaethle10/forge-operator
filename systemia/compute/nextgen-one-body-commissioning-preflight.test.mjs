@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {classifyCommissioning} from './nextgen-one-body-commissioning-preflight.mjs';
+import {classifyCommissioning,resolveCurrentCommissioningInputs} from './nextgen-one-body-commissioning-preflight.mjs';
 const active='a'.repeat(40),candidate='b'.repeat(40),main='c'.repeat(40),now='2026-12-20T03:02:00Z',stamp='2026-12-20T03:00:00Z';
 const tick=Math.floor(Date.parse(stamp)/300000);
 const admission={schema:'evercraft.nextgen.release-admission-observation.v1',status:'release_binding_observed',activation_authorized:false,
@@ -37,4 +37,14 @@ test('recovered watchdog must have fresh matching after evidence',()=>{
  const recovered={schema:watch.schema,state:'recovered',observed_at:stamp,after:watch};
  assert.equal(classifyCommissioning({...input,watch:recovered}).status,'READONLY_PREFLIGHT_PASSED_REVIEW_REQUIRED');
  assert.equal(classifyCommissioning({...input,watch:{...recovered,after:{...watch,release_current:false}}}).status,'HOLD');
+});
+
+test('derive exact active pin and existing Core output from systemd binding without scanning',()=>{
+ const home='/home/coach',workingDirectory=home+'/.local/share/evercraft/releases/forge-operator/'+active;
+ const request={home,workingDirectory,startEpochSeconds:Math.floor(Date.parse(stamp)/1000),candidate,main};
+ assert.deepEqual(resolveCurrentCommissioningInputs(request),{active,candidate,main,notBefore:new Date(stamp).toISOString(),
+  companyOutDir:home+'/.local/state/evercraft/organism/compute/services/systemia-core/workspace/kaidance-company-heartbeat'});
+ for(const change of [{workingDirectory:home+'/scratch/'+active},{workingDirectory:home+'/.local/share/evercraft/releases/forge-operator/../'+active},
+  {candidate:active},{startEpochSeconds:NaN},{home:'relative'}])
+ assert.throws(()=>resolveCurrentCommissioningInputs({...request,...change}));
 });

@@ -7,8 +7,10 @@ import os from 'node:os';
 import {execFileSync} from 'node:child_process';
 import {pathToFileURL} from 'node:url';
 import {observeReleaseAdmission} from './local-organism-release-admission.mjs';
+import {planOwnedCompanyHeartbeat} from './kaidance-company-resident-admission.mjs';
 const PIN=/^[a-f0-9]{40}$/;
 const NODE='evercraft-node002-nextgen';
+const SERVICE='evercraft-local-organism.service';
 const WATCH='evercraft-local-organism-health.service';
 const TIMER='evercraft-local-organism-health.timer';
 const clock=x=>new Date(x).getTime();
@@ -64,6 +66,37 @@ function readPrivate(file){
 }
 const command=(name,args)=>execFileSync(name,args,{encoding:'utf8',timeout:10000,maxBuffer:256*1024,
  env:{...process.env,GIT_OPTIONAL_LOCKS:'0',GIT_TERMINAL_PROMPT:'0'}}).trim();
+// Use the exact existing local-organism -> Core workspace contract, not
+// a directory discovered by scanning or supplied by a browser.
+export function resolveCurrentCommissioningInputs({home,workingDirectory,startEpochSeconds,candidate,main}={}){
+ if(typeof home!=='string'||!path.isAbsolute(home)||path.resolve(home)!==home||
+  ![candidate,main].every(x=>PIN.test(x||''))||!Number.isSafeInteger(startEpochSeconds)||startEpochSeconds<=0)
+  throw Error('commissioning_inputs');
+ const releases=path.join(home,'.local/share/evercraft/releases/forge-operator');
+ const active=path.basename(workingDirectory||'');
+ if(!PIN.test(active)||workingDirectory!==path.join(releases,active)||active===candidate)
+  throw Error('active_release_binding');
+ const companyOutDir=planOwnedCompanyHeartbeat({enabled:true,workspaceRoot:path.join(home,
+  '.local/state/evercraft/organism/compute/services/systemia-core/workspace')}).out_dir;
+ return {active,candidate,main,notBefore:new Date(startEpochSeconds*1000).toISOString(),companyOutDir};
+}
+export function observeCurrentCommissioning({candidate,main}={}){
+ try{
+  if(process.platform!=='linux'||process.getuid()===0)throw Error('host');
+  const prop=k=>command('systemctl',['--user','show',SERVICE,'-p',k,'--value']);
+  const workingDirectory=prop('WorkingDirectory'),started=prop('ExecMainStartTimestamp');
+  if(!started||started==='n/a')throw Error('startup_time');
+  // GNU date parses systemd's timezone-bearing timestamp without shell evaluation.
+  const seconds=command('date',['--date',started,'+%s']);
+  if(!/^\d+$/.test(seconds))throw Error('startup_time');
+  const input=resolveCurrentCommissioningInputs({home:os.userInfo().homedir,workingDirectory,
+   startEpochSeconds:Number(seconds),candidate,main});
+  const result=observeCommissioning(input);
+  if(prop('WorkingDirectory')!==workingDirectory||prop('ExecMainStartTimestamp')!==started)
+   return {...base,status:'HOLD',reason:'active_service_changed'};
+  return result;
+ }catch{return {...base,status:'HOLD',reason:'current_release_discovery_unavailable'};}
+}
 export function observeCommissioning({active,candidate,main,notBefore,companyOutDir}={}){
  try{
   if(process.platform!=='linux'||process.getuid()===0||![active,candidate,main].every(x=>PIN.test(x||''))||
@@ -71,8 +104,9 @@ export function observeCommissioning({active,candidate,main,notBefore,companyOut
   const home=os.userInfo().homedir,root=privateDir(path.join(home,'.local/state/evercraft/organism'));
   const releases=path.join(home,'.local/share/evercraft/releases/forge-operator');
   const target=path.join(releases,candidate),running=path.join(releases,active);
-  if(fs.realpathSync(target)!==target||fs.realpathSync(running)!==running||
-   path.basename(companyOutDir||'')!=='kaidance-company-heartbeat'||!companyOutDir.startsWith(root+path.sep))throw Error('paths');
+  const expectedOut=planOwnedCompanyHeartbeat({enabled:true,workspaceRoot:path.join(root,'compute/services/systemia-core/workspace')}).out_dir;
+  if(fs.realpathSync(target)!==target||fs.realpathSync(running)!==running||companyOutDir!==expectedOut)
+   throw Error('paths');
   privateDir(companyOutDir);
   const git=(...args)=>command('git',['-C',target,...args]);
   const ancestor=pin=>{try{git('merge-base','--is-ancestor',pin,candidate);return true}catch{return false}};
@@ -93,7 +127,9 @@ export function observeCommissioning({active,candidate,main,notBefore,companyOut
 if(process.argv[1]&&pathToFileURL(path.resolve(process.argv[1])).href===import.meta.url){
  const a=process.argv.slice(2),names=['--active','--candidate','--main','--not-before','--company-out'];
  const valid=a.length===10&&names.every((n,i)=>a[i*2]===n);
- const result=valid?observeCommissioning({active:a[1],candidate:a[3],main:a[5],notBefore:a[7],companyOutDir:a[9]}):
+ const automatic=a.length===4&&a[0]==='--candidate'&&a[2]==='--main';
+ const result=automatic?observeCurrentCommissioning({candidate:a[1],main:a[3]}):
+  valid?observeCommissioning({active:a[1],candidate:a[3],main:a[5],notBefore:a[7],companyOutDir:a[9]}):
   {...base,status:'HOLD',reason:'explicit_owner_inputs_required'};
  console.log(JSON.stringify(result));process.exitCode=result.status==='READONLY_PREFLIGHT_PASSED_REVIEW_REQUIRED'?0:2;
 }
