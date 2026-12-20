@@ -266,6 +266,9 @@ jobs:
       - name: Prove inert NextGen handoff custody contracts
         run: node --test systemia/organism/kaidance-nextgen-handoff.test.mjs
 
+      - name: Prove Academy local-only research and informed challenger contracts
+        run: node --test tests/academy-local-inference-boundary.test.mjs
+
       - name: Verify durable Prompt Forge planning contract
         run: node --test systemia/prompt-forge/durable-planning.test.mjs
 
