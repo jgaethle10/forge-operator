@@ -54,6 +54,7 @@ import { createSignalBuyerInquiryHandler,signalBuyerIntakeReadiness,createSignal
 import { createFindMyPartInquiryHandler, createFindMyPartInquiryAlertDispatcher, findMyPartInquiryReadiness } from './findmypart-public-inquiry.mjs';
 import { createStudioAlertDispatcher } from './studio-lead-relay.mjs';
 import {createPartnerApplicationHandler,createPartnerApplicationDispatcher} from './partners-public-inquiry.mjs';
+import {createCirclesInterestHandler,createCirclesAlertDispatcher} from '../circles/founding-intake.mjs';
 import {createCloseoutInquiryHandler,createCloseoutInquiryAlertDispatcher,closeoutInquiryReadiness} from './closeout-public-inquiry.mjs';
 import { buildVisualStory, normalizeVisualStory } from '../visual-desk/factory.mjs';
 import { buildCommercialCampaign } from '../graphics-command/commercial-renderer.mjs';
@@ -445,6 +446,8 @@ export async function startFabricLocalRuntime({
   findMyPartIntakeKey=process.env.EVERCRAFT_FINDMYPART_INTAKE_KEY_B64||'',
   partnersLeadsDir=process.env.EVERCRAFT_PARTNERS_LEADS_DIR||'',
   partnersIntakeKey=process.env.EVERCRAFT_PARTNERS_INTAKE_KEY_B64||'',
+  circlesLeadsDir=process.env.EVERCRAFT_CIRCLES_LEADS_DIR||'',
+  circlesIntakeKey=process.env.EVERCRAFT_CIRCLES_INTAKE_KEY_B64||'',
   closeoutLeadsDir=process.env.EVERCRAFT_CLOSEOUT_LEADS_DIR||'',
   closeoutNotify=null,
   closeoutRecipient=process.env.EVERCRAFT_STUDIO_RELAY_OWNER_PRINCIPAL||'',
@@ -506,6 +509,11 @@ export async function startFabricLocalRuntime({
   const partnerApplication=createPartnerApplicationHandler({
     storeDir:partnersLeadsDir||undefined,key:partnersIntakeKey,
     onAlertQueued:()=>{if(partnerAlertDispatcher.enabled)void partnerAlertDispatcher.dispatch().catch(()=>{});},
+  });
+  const circlesAlertDispatcher=createCirclesAlertDispatcher({folder:circlesLeadsDir||undefined});
+  const circlesInterest=createCirclesInterestHandler({storeDir:circlesLeadsDir||undefined,
+    key:circlesIntakeKey,
+    onAlertQueued:()=>{if(circlesAlertDispatcher.enabled)void circlesAlertDispatcher.dispatch().catch(()=>{});},
   });
   const closeoutAlertDispatcher=createCloseoutInquiryAlertDispatcher({
     storeDir:closeoutLeadsDir||undefined,
@@ -915,6 +923,18 @@ export async function startFabricLocalRuntime({
       if(partnersRoute==='/api/partners/inquiry'){
         if(req.method==='GET')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
         return await partnerApplication(req,res);
+      }
+
+      // Circles founding-interest intake is separate from partner applications and commerce.
+      // No applicant is automatically enrolled, billed or sent an invitation.
+      const circlesRoute=new URL(String(req.url||'/'),'http://fabric.local').pathname;
+      if(circlesRoute==='/api/circles/readiness'){
+        if(req.method!=='GET'&&req.method!=='OPTIONS')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
+        return await circlesInterest(req,res);
+      }
+      if(circlesRoute==='/api/circles/inquiry'){
+        if(req.method!=='POST'&&req.method!=='OPTIONS')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
+        return await circlesInterest(req,res);
       }
 
       // Signal buyer requests are encrypted intake receipts, NOT payment orders.
@@ -1960,6 +1980,10 @@ export async function startFabricLocalRuntime({
     partnerAlertDispatcher.start();
     void partnerAlertDispatcher.dispatch().catch(()=>{});
   }
+  if(circlesAlertDispatcher.enabled){
+    circlesAlertDispatcher.start();
+    void circlesAlertDispatcher.dispatch().catch(()=>{});
+  }
 
   const address=server.address();
   const actualPort=typeof address==='object'&&address?address.port:port;
@@ -1986,6 +2010,7 @@ export async function startFabricLocalRuntime({
       signalAlertDispatcher.stop();
       findMyPartAlertDispatcher.stop();
       partnerAlertDispatcher.stop();
+      circlesAlertDispatcher.stop();
       await faieSurface?.close();
       await new Promise((resolve,reject)=>
         server.close((error)=>error?reject(error):resolve())
