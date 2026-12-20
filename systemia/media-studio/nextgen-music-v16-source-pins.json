@@ -1,0 +1,22 @@
+{
+  "schema": "evercraft.music.nextgen.v16-source-pins.v1",
+  "original_workflow_run": 44029146998,
+  "original_piano_sha256": "630efc0e8206ec7a6f4f0dac41634ab2a34da7f518f9f90be0b339b4e5a2015e",
+  "qa_receipt_sha256": "34b72f3e3427b59fc54fe4b6764248001688d463287d780b4f98224618def3ad",
+  "archive_sha256": "5206eb0e69e72676b874f110f8d020382f31c79fd1ceb64bef77a47e560f535f",
+  "output_sha256": {
+    "V16_violin_I_REGISTER_QA_UNAPPROVED.wav": "6412a7dcd64f13b010c836933fad569a6f8dabbd2c5da4eca806c80d750fdcce",
+    "V16_violin_II_REGISTER_QA_UNAPPROVED.wav": "603ac0ff9e5df69ad4e34d8f3487d29eefc330438e520b1d55ea4f9afa9f40bb",
+    "V16_viola_REGISTER_QA_UNAPPROVED.wav": "a8a8a9f26aabbe68b1be0257efc85c94615f72db85c766093c95d5939c44d01d",
+    "V16_cello_REGISTER_QA_UNAPPROVED.wav": "d641f1b6bc93be20f8edd7ec114d53868494f49fa3569cfbebef5ee117e3a03d",
+    "V16_double_bass_REGISTER_QA_UNAPPROVED.wav": "3832bf89a254db617375cde897e041eac752b8dc177ee91ed4c9be0af9a33065",
+    "V16_flute_REGISTER_QA_UNAPPROVED.wav": "4d763d8016f78d7ced1e35f4756c17eb50d21af826c94a88545268816c19ece0",
+    "V16_bassoon_REGISTER_QA_UNAPPROVED.wav": "b4362493e8612f2b144587f9b6ec70ab202b0fa899e69273dd8dc52451a14c10",
+    "V16_harp_REGISTER_QA_UNAPPROVED.wav": "748039f39b2aaf2cab918b5f763d0f620e3297976a123902f1869829a255c927",
+    "V16_five_registered_strings_UNAPPROVED.wav": "31fd230f0c69b1df09488e551b04e7214ffd2522dd0e9e132686b56691c42cb2",
+    "V16_seven_strings_and_winds_UNAPPROVED.wav": "ebd5d25eff5b1ccbe4baed1de6817ea700f04d34435314b26df471c1fc84950c",
+    "V16_eight_section_registered_UNAPPROVED.wav": "1edd78229b9faf4ae0854a42da855d919fb83b02286b0cbba32193d57f251581"
+  },
+  "release_status": "UNAPPROVED",
+  "source_assets_exclusively_owned_by_evercraft": false
+}

@@ -1,0 +1,97 @@
+name: NextGen Music Engineering Heartbeat Proof
+on:
+  pull_request:
+    paths:
+      - 'systemia/media-studio/nextgen-music-heartbeat.mjs'
+      - 'systemia/media-studio/nextgen-music-heartbeat.workflow.json'
+      - 'systemia/core/resident-services.json'
+      - 'systemia/media-studio/nextgen-music-stage.sh'
+      - 'systemia/media-studio/stage-unified-music-integration.sh'
+      - 'systemia/media-studio/nextgen-music-v16-source-pins.json'
+      - 'tests/nextgen-music-heartbeat.test.mjs'
+      - 'tests/nextgen-music-unified-stage.sh'
+      - 'systemia/media-studio/nextgen-music-release-readback.py'
+      - 'tests/test_nextgen_music_release_readback.py'
+      - '.github/workflows/nextgen-music-heartbeat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  read-only-music-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Music safety and heartbeat idempotency
+        run: node --test tests/nextgen-music-heartbeat.test.mjs
+      - name: Registry and scheduler non-duplication
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const services=JSON.parse(fs.readFileSync('systemia/core/resident-services.json'));
+          const key='kaidance-music-nextgen-review';
+          const entries=services.services.filter(x=>x.service_key===key);
+          assert.equal(entries.length,1);
+          const entry=entries[0];
+          assert.equal(entry.mode,'cycle');
+          assert.equal(entry.cadence_seconds,300);
+          assert.equal(entry.optional_when_unconfigured,true);
+          assert.equal(entry.executable,'systemia/media-studio/nextgen-music-heartbeat.mjs');
+          assert.equal(entry.env_args['--heartbeat'],'SYSTEMIA_MUSIC_COMPANY_HEARTBEAT_FILE');
+          assert.equal(entry.env_args['--qa'],'SYSTEMIA_MUSIC_V16_QA_FILE');
+          assert.equal(entry.env_args['--out'],'SYSTEMIA_MUSIC_NEXTGEN_OUT_DIR');
+          const workflow=JSON.parse(fs.readFileSync(entry.manifest));
+          assert.equal(workflow.cadence_seconds,300);
+          assert.equal(workflow.authority.new_scheduler,false);
+          assert.equal(workflow.authority.automatic_audio_render,false);
+          assert.equal(workflow.authority.automatic_publishing,false);
+          assert.equal(workflow.authority.execution_authorized,false);
+          assert.equal(fs.existsSync(entry.executable),true);
+          const set=new Set(services.services.map(x=>x.service_key));
+          assert.equal(set.size,services.services.length);
+          console.log('REGISTERED AS OPTIONAL, NOT A SECOND HEARTBEAT');
+          JS
+      - name: Pinned V16 manifest has custody and release holds
+        run: |
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          import assert from 'node:assert/strict';
+          const p=JSON.parse(fs.readFileSync('systemia/media-studio/nextgen-music-v16-source-pins.json'));
+          assert.equal(p.schema,'evercraft.music.nextgen.v16-source-pins.v1');
+          assert.equal(p.release_status,'UNAPPROVED');
+          assert.equal(p.source_assets_exclusively_owned_by_evercraft,false);
+          assert.equal(Object.keys(p.output_sha256).length,11);
+          assert.ok(Object.entries(p.output_sha256).every(([name,h])=>name.startsWith('V16_')&&name.endsWith('.wav')&&/^[a-f0-9]{64}$/.test(h)));
+          assert.match(p.qa_receipt_sha256,/^[a-f0-9]{64}$/);
+          console.log('V16 PINNED AUTHENTIC WAV SET BOUND, NOT ARTISTICALLY APPROVED');
+          JS
+      - name: Fake audio ZIP must fail closed during NextGen staging
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          with zipfile.ZipFile('/tmp/fake-v16.zip','w') as z:z.writestr('V16_REGISTER_QA_RECEIPT.json','{}')
+          PY
+          if bash systemia/media-studio/nextgen-music-stage.sh --v16-zip /tmp/fake-v16.zip; then
+            echo 'ERROR: UNVERIFIED AUDIO ZIP WAS ADMITTED' >&2
+            exit 1
+          fi
+          echo 'EXPECTED: SPOOFED OR INCOMPLETE SOURCE ZIP DENIED'
+      - name: Validate isolated staging shell syntax (local One Body base is not in GitHub)
+        run: |
+          bash -n systemia/media-studio/stage-unified-music-integration.sh
+          bash -n systemia/media-studio/nextgen-music-stage.sh
+          bash -n tests/nextgen-music-unified-stage.sh
+          echo 'LOCAL_RECOVERY_COMMIT_NOT_AVAILABLE_IN_CI=TRUE'
+          echo 'ACTUAL_35_TO_36_INTEGRATION_REQUIRES_NEXTGEN_READBACK=TRUE'
+      - name: Synthetic dirty-worktree 35-to-36 integration proof
+        run: bash tests/nextgen-music-unified-stage.sh
+      - name: Owner-host music release-readback synthetic tests
+        run: |
+          python3 -m unittest discover -s tests -p 'test_nextgen_music_release_readback.py' -v
+          python3 -m py_compile systemia/media-studio/nextgen-music-release-readback.py
+      - name: Company heartbeat continuity
+        run: node --test tests/kaidance-company-heartbeat.test.mjs
