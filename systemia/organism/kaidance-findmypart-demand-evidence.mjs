@@ -21,10 +21,12 @@ function privateSubdir(folder){
 }
 // Metadata only: no decryption and no notification body is read. A local
 // artifact is never an independently verified Relay or buyer receipt.
-function metadata(file){
+// Three normalized 512 KiB photos, inner base64 and outer ciphertext base64
+// fit within 3 MiB including bounded inquiry fields. Notification metadata keeps its 1 MiB cap.
+function metadata(file,maxBytes=1048576n){
  const st=fs.lstatSync(file,{bigint:true});
  if(!st.isFile()||st.isSymbolicLink()||st.uid!==BigInt(process.getuid())||
-   (st.mode&0o077n)!==0n||st.nlink!==1n||st.size<1n||st.size>1048576n)return null;
+   (st.mode&0o077n)!==0n||st.nlink!==1n||st.size<1n||st.size>maxBytes)return null;
  return [st.dev,st.ino,st.size,st.mtimeNs,st.ctimeNs].map(String).join(':');
 }
 function listArtifacts(folder,extension){
@@ -49,7 +51,7 @@ function snapshot(root){
  for(const e of entries.filter(x=>x.name.endsWith('.enc'))){
   const ref=e.name.slice(0,-4);
   if(!FMP.test(ref)||!e.isFile())throw Error('unsafe_or_unrecognized_encrypted_record');
-  const m=metadata(path.join(root,e.name));
+  const m=metadata(path.join(root,e.name),3n*1024n*1024n);
   if(!m)throw Error('unsafe_or_unrecognized_encrypted_record');
   records.set(ref,m);
  }

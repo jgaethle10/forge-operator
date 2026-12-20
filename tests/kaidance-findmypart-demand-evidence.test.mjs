@@ -149,3 +149,19 @@ test('interrupted inquiry without notification stays P0 recovery review',()=>{
   assert.equal(findMyPartRevenueReviewCandidate(x).action,'reconcile_private_inquiry_notification_artifacts_before_buyer_review');
  }finally{close(a)}
 });
+
+test('metadata capacity accommodates bounded photo ciphertext but still rejects oversized records and alerts',()=>{
+ const a=fixture();
+ try{
+  const record=path.join(a.directory,ref+'.enc');
+  fs.truncateSync(record,Math.ceil(3*512*1024*16/9)+8192);
+  const observed=inspectFindMyPartDemand({directory:a.directory});
+  assert.equal(observed.encrypted_record_files_observed,1);
+  assert.equal(observed.qualified_buyer_count_verified,null);
+  fs.truncateSync(record,3*1024*1024+1);
+  assert.equal(inspectFindMyPartDemand({directory:a.directory}).source_status,'held_unsafe_or_unrecognized_encrypted_record');
+  fs.truncateSync(record,1024);
+  const alert=path.join(a.out,ref+'.json');fs.writeFileSync(alert,'{}',{mode:0o600});fs.truncateSync(alert,1024*1024+1);
+  assert.equal(inspectFindMyPartDemand({directory:a.directory}).private_inbox_bound,false);
+ }finally{close(a)}
+});

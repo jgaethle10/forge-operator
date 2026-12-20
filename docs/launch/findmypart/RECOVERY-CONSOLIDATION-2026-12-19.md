@@ -35,3 +35,20 @@ Review-only. Reuse before rebuild. Pinned main aca65f8007c26f0cc61171abbad8338d4
 ## Holds
 
 This commit does not replace Fabric routes, private inquiry handler, owner inbox, photo pilot or payments. #2749 passed its product gate but two other workflows failed; no claim of complete compatibility. Current recovery-path assessment, resolution intelligence and economics are co-located, not yet a proven unified end-to-end execution pipeline. Existing tests restored in current workflow; verify fresh CI and integration before any launch. Base44 read-only sandbox blocked by credits; no retries, new paid dependencies or live customer data. Preserve original archives, review private custody and existing #2747 mission before accessing anything. No new scheduler, no source claim beyond exact blobs.
+
+## Photo pilot compatibility increment
+
+The previous hold is narrowed to deployment and real owner authorization. Exact #2749 source blobs for the two pilot browser assets, photo normalizer, normalization tests, pilot intake helper and owner inbox script are now reused. Existing main owner-inbox and inquiry blobs matched the old branch base exactly; the Fabric runtime's five pilot hunks and six newer-main hunks had no overlap. Kept newer runtime changes. Fixed an escaped newline defect in pilot notification JSON, and raised only the encrypted inquiry metadata limit to 3 MiB (three 512 KiB normalized images with two base64 layers); notification artifact limit remains 1 MiB. Existing test now parses the alert, observes pending metadata, invokes the existing dispatcher with a synthetic in-process acknowledgment, verifies no duplicate notification and checks owner acknowledgment is still not qualified buyer or revenue evidence. Added metadata boundary regression. Pilot token remains default-off; no secret, host configuration, contact, payment, external notification or scheduler introduced. Hosted CI must validate this exact candidate; physical iPhone, real authorized pilot, owner-side retention and rollback remain held.
+
+Source blobs and integration results:
+- `public/findmypart/pilot/app.mjs`: `6a6a5d58aea9548d00dbea4fd06cb37de4840da7`
+- `public/findmypart/pilot/index.html`: `bc3f8d1f7c6a2f93b3f79edcbb1319790a7a3855`
+- `systemia/findmypart/normalize_photo.py`: `1fc79c41340ec4754f4e525ccf152f67f03b262e`
+- `systemia/findmypart/pilot-photo-intake.mjs`: `c930ca3bbfdb48a18d661f3ef4b3b192d9bbaf08`
+- `systemia/findmypart/test_normalize_photo.py`: `bc080ec95f0577ba14ec27b4132792bb8c4bdc8b`
+- `scripts/findmypart-owner-inbox.mjs`: `8699e202d4962798e90f543a658578934f588f51`
+- `systemia/mcp/fabric-local-runtime.mjs`: `a085cc4a19f9ccda9108330b66493a2924e3392b`
+- `systemia/mcp/findmypart-public-inquiry.mjs`: `534dd857282899505f6bc10e08958e432f02d866`
+- `systemia/organism/kaidance-findmypart-demand-evidence.mjs`: `9788910e0a111b0e04ad34b96595aed307d22880`
+- `tests/findmypart-pilot-photo-intake.test.mjs`: `ebe8f9520de64c0f5e5200ca26e03b8c27e42708`
+- `tests/kaidance-findmypart-demand-evidence.test.mjs`: `a23179ed17b8d51369fbe94a8d147bdc3ede5366`
