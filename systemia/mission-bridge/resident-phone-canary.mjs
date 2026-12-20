@@ -73,11 +73,14 @@ export async function runResidentPhoneCanary({githubActions=false,companyDuplica
   const policyFile=path.join(home,'.config/evercraft/phone-bridge-canary.json');
   if(!fs.existsSync(policyFile))return status('not_admitted');
   privateDir(companyOutDir);
-  const p=readPolicy(home),at=now.getTime();
+  const policyBytes=privateFile(policyFile,4096);
+  const p=readPolicy(home),at=now.getTime(),started=performance.now();
+  if(privateFile(policyFile,4096)!==policyBytes||JSON.stringify(p)!==JSON.stringify(JSON.parse(policyBytes)))return status('policy_changed');
   if(!Number.isFinite(at)||Date.parse(p.expires_at)<=at)return status('policy_expired');
-  const seed=JSON.parse(privateFile(path.join(home,'.local/state/evercraft/organism/compute/nodeseed-receipt.json'),65536));
+  const seedFile=path.join(home,'.local/state/evercraft/organism/compute/nodeseed-receipt.json');
+  const seedBytes=privateFile(seedFile,65536),seed=JSON.parse(seedBytes);
   if(seed.node_id!==p.node_id||seed.device_fingerprint!==p.device_fingerprint)return status('device_hold');
-  const token=privateFile(p.token_file,4096).trim();
+  const tokenBytes=privateFile(p.token_file,4096),token=tokenBytes.trim();
   if(!/^(?:ghp_|ghs_|github_pat_)[A-Za-z0-9_]{20,}$/.test(token))return status('credential_hold');
   const call=async(route,method='GET',body)=>{
    const r=await fetchImpl(BASE+route,{method,redirect:'error',cache:'no-store',
@@ -100,6 +103,10 @@ export async function runResidentPhoneCanary({githubActions=false,companyDuplica
    .filter(Boolean).filter(r=>!fs.existsSync(path.join(dir,r.nonce+'.json')));
   if(eligible.length!==1)return status(eligible.length?'multiple_requests_hold':'no_new_request');
   const r=eligible[0];
+  const stillAdmitted=()=>privateFile(policyFile,4096)===policyBytes&&
+   privateFile(seedFile,65536)===seedBytes&&privateFile(p.token_file,4096)===tokenBytes&&
+   Date.parse(p.expires_at)>at+Math.max(0,performance.now()-started);
+  if(!stillAdmitted())return status('policy_or_binding_changed');
   claim=path.join(dir,r.nonce+'.json');
   const body={schema:RESPONSE,nonce:r.nonce,request_comment_id:r.comment_id,
    request_sha256:r.request_sha256,operation:'resident-heartbeat-canary',
@@ -108,6 +115,7 @@ export async function runResidentPhoneCanary({githubActions=false,companyDuplica
   const receipt={...body,receipt_sha256:sha(body)};
   appendPrivate(claim,{state:'post_started',receipt});
   const message=JSON.stringify(receipt);
+  if(!stillAdmitted())return status('claim_held_before_post');
   const posted=await call(INBOX,'POST',{body:message});
   if(!validId(posted.id)||posted.user?.id!==p.receipt_actor_id||posted.body!==message)
    return status('receipt_outcome_requires_reconciliation');
@@ -120,4 +128,42 @@ export async function runResidentPhoneCanary({githubActions=false,companyDuplica
   });
   return status('receipt_readback_verified');
  }catch{return status(claim?'receipt_outcome_requires_reconciliation':'canary_held')}
+}
+
+// Independent caller-side verification: use trusted commissioning anchors,
+// never identity or nonce values inferred from the response being checked.
+export function verifyResidentPhoneCanaryReceipt({requestComment,receiptComment,
+ expectedNonce,requestActorId,receiptActorId,notBefore,minimumTick,now=new Date()}={}){
+ const hold=reason=>({status:'HOLD',reason,execution_authorized:false,hardware_attestation_verified:false});
+ const clock=+new Date(now),threshold=Date.parse(notBefore);
+ if(!nonce(expectedNonce)||!validId(requestActorId)||!validId(receiptActorId)||
+    !Number.isSafeInteger(minimumTick)||minimumTick<0||!Number.isFinite(clock)||
+    !Number.isFinite(threshold)||threshold>clock)return hold('independent_anchor_required');
+ const issue=BASE+REPO+'/issues/1332';
+ if(requestComment?.issue_url!==issue||receiptComment?.issue_url!==issue||
+    !validId(receiptComment?.id)||receiptComment.id===requestComment?.id||
+    receiptComment.user?.id!==receiptActorId||receiptComment.created_at!==receiptComment.updated_at||
+    typeof receiptComment.body!=='string'||receiptComment.body.length>2048)return hold('receipt_identity_hold');
+ const sent=Date.parse(requestComment.created_at),posted=Date.parse(receiptComment.created_at);
+ if(!Number.isFinite(sent)||!Number.isFinite(posted)||sent<threshold||posted<sent||
+    posted>clock||clock-posted>900000)return hold('receipt_time_hold');
+ let v;try{v=JSON.parse(receiptComment.body)}catch{return hold('receipt_schema_hold')}
+ if(!exact(v,['schema','nonce','request_comment_id','request_sha256','operation','heartbeat_observed','heartbeat_tick',
+   'local_device_binding_verified','execution_authorized','observed_at','receipt_sha256'])||
+   v.schema!==RESPONSE||v.nonce!==expectedNonce||v.operation!=='resident-heartbeat-canary'||
+   v.heartbeat_observed!==true||v.local_device_binding_verified!==true||v.execution_authorized!==false||
+   !Number.isSafeInteger(v.heartbeat_tick)||v.heartbeat_tick<minimumTick)return hold('receipt_schema_hold');
+ const observed=Date.parse(v.observed_at);
+ if(!Number.isFinite(observed)||observed<sent||observed>posted+999||posted-observed>120000)return hold('observation_time_hold');
+ const request=parseCanaryComment(requestComment,{actorId:requestActorId,now:observed});
+ if(!request||request.nonce!==expectedNonce||v.request_comment_id!==request.comment_id||
+    v.request_sha256!==request.request_sha256)return hold('request_binding_hold');
+ const body={schema:RESPONSE,nonce:request.nonce,request_comment_id:request.comment_id,
+  request_sha256:request.request_sha256,operation:'resident-heartbeat-canary',
+  heartbeat_observed:true,heartbeat_tick:v.heartbeat_tick,local_device_binding_verified:true,
+  execution_authorized:false,observed_at:v.observed_at};
+ if(sha(body)!==v.receipt_sha256)return hold('receipt_digest_hold');
+ return {status:'CARRIER_RECEIPT_VERIFIED',request_comment_id:request.comment_id,
+  receipt_comment_id:receiptComment.id,heartbeat_tick:v.heartbeat_tick,receipt_sha256:v.receipt_sha256,
+  execution_authorized:false,hardware_attestation_verified:false,independent_host_readback_required:true};
 }
