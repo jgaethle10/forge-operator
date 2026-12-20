@@ -44,3 +44,20 @@ Source-only review. Main pin aca65f8007c26f0cc61171abbad8338d4852aaca. Prior #16
 
 ## Authority and holds
 Separate public Home social experience from private operator Home. Original content, consent, rights, revocation, review, and moderation precede publication. All financial allocations are simulation-only, no sponsor prerequisite, no guaranteed income, no payable or custody, no payout/purchase authority. No publisher, provider, ad-account, production, customer data or money movement. Existing payment and shipping rails must independently verify funding, rights, settlement and authorized fulfillment. No newly created provider account, Base44 calls or credit purchase. Test exact candidate on current main; do not merge overlapping #1687 independently. The institutional archive links are source-linked candidates, not fresh source verification or authorization to copy images. Fresh integration and real owner-authorized commissioning remain held.
+
+## Community Fabric and merchant preview reconciliation
+
+Previous consolidated head 237e8c642ff0302da8293aafba63b4ed949e4e90 passed 8/8 workflows. Reconcile six newer main commits at f53cf90fb251b7554c194acc67b333652ec2c1be; all 13 changed main files are exact current blobs and disjoint from the original candidate. Native two-parent ancestry preserves both. Retain the ten independently fetched exact blobs from #2682 head 97e280c457b0430aa7c8c5a9e0bd2e7d575ad835 (14/14 previous workflows); all were absent on the new main pin. Do not re-create the already existing Seasonally discovery records or the existing seasonal-household bridge. Seasonally remains discovery-only for live retailer pricing. Household plan-composer #454 and price-book #455 are separate, not yet reconciled.
+
+- .github/workflows/rewards-community-fabric.yml — 06e0b4f03fe775b5f464f0139a8ad71621886ebc
+- systemia/rewards/community-activity.mjs — 7de4b32f65c397732c1c22c5ca0914dc42de39d7
+- systemia/rewards/community-activity.test.mjs — 2177f7e923d3db76e4b0381a8712e7ff5b2f66a0
+- systemia/rewards/heartbeat-proof.mjs — 1b4866f937bd686989d47813e39bb9898f8e328a
+- systemia/rewards/heartbeat-proof.test.mjs — 8a8963d93356cb59eabd92aa859c3d2184597cec
+- systemia/rewards/merchant-intake.mjs — 1c11b1ca812a32028b4aa091a0934a8ee9a91cd2
+- systemia/rewards/merchant-intake.test.mjs — 1b1f067785ecf6d838173a629d0d6e333a28fe86
+- systemia/rewards/preview/index.html — 6d210c2296f1d23b3224e5370681fb823133f6f9
+- systemia/rewards/preview/model.mjs — f7fc8e4c2f5223174e264fe9bd4061fc23229664
+- systemia/rewards/preview/model.test.mjs — 11c99a37f7c8fa2daffcc714b1c280723ff6af75
+
+The existing optional heartbeat proof helper is preserved but not wired into the runner in this candidate. Its old runner edits must be reconciled with the single unified Systemia release (#2992) and #2997. No competing runner, new runtime schedule, real activity producer, merchant enrollment, wallet, points, creator earning, payout, external contact or live publication is authorized. Preview and synthetic ledger only. Existing CI is restored, not a new scheduler. Separate funding, commerce, customer privacy and rights remain held; signed sandbox events are not independently verified financial receipts. Fresh combined CI required.
