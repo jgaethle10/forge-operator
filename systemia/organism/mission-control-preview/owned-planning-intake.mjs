@@ -5,7 +5,7 @@ import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
 import {EvercraftPassport} from '../../passport/passport.mjs';
 import {EvercraftIntakeFabric} from '../../intake-fabric/intake.mjs';
-import {reconcileContinuationInventory} from '../goal-continuation-inventory.mjs';
+import {reconcileContinuationInventory,prepareScopedContinuationWork} from '../goal-continuation-inventory.mjs';
 import {projectNextAction,makePlanningGoal,readPromptForgeSession} from '../../prompt-forge/durable-planning.mjs';
 import {normalizePlanningReview,prepareIntakeCandidate} from './planning-intake-preflight.mjs';
 const hash=v=>'sha256:'+createHash('sha256').update(v).digest('hex');
@@ -284,4 +284,65 @@ export async function readOwnedPlanningFeedback({companyOutDir,now=new Date(),..
    planning_revision:first.revision,turns,transport_authentication_required:true,
    next_action:'independent_systemia_review_required'};
  }catch{return hold('private_planning_feedback_hold')}
+}
+
+// Prepare only an already-admitted, read-only work binding after a trusted
+// local operator independently reviews the planning receipts. Neither a model
+// draft nor this function grants a capacity lease or executes the binding.
+export async function prepareOwnedReviewedContinuation({reviewDecisionFile,registry,authorityRoot,companyOutDir,now=new Date(),...options}={}){
+ const base={schema:'evercraft.one-body.reviewed-continuation.v1',execution_authorized:false,
+  capacity_lease_verified:false,independent_outcome_verified:false,mission_completed:false};
+ const hold=reason=>({...base,status:'HOLD',reason,bindings:[]});
+ const clock=+new Date(now);
+ if(!Number.isFinite(clock))return hold('clock_hold');
+ try{
+  const args={...options,authorityRoot,companyOutDir,now};
+  const feedback=await readOwnedPlanningFeedback(args);
+  if(feedback.status!=='PLANNING_DRAFTS_RECORDED_REVIEW_REQUIRED')return hold('completed_planning_receipts_required');
+  const canonical=await reconcileOwnedPlanningReview({...options,authorityRoot,now});
+  if(canonical.status!=='CANONICAL_CHECKPOINT_RECONCILED_REVIEW_ONLY'||
+   canonical.candidate_id!==feedback.candidate_id||canonical.goal_revision!==feedback.goal_revision||
+   canonical.goal_state_sha256!==feedback.goal_state_sha256||canonical.owner_bound_decision_ref!==feedback.decision_ref)
+   return hold('canonical_review_hold');
+  const root=privateDir(authorityRoot);
+  if(typeof reviewDecisionFile!=='string'||reviewDecisionFile!==path.join(root,'one-body-continuation-'+feedback.content_fingerprint.slice(7)+'.json'))
+   return hold('owner_review_decision_path_hold');
+  const raw=readPrivate(reviewDecisionFile),v=JSON.parse(raw.toString('utf8'));
+  const exact=['schema','decision','candidate_id','content_fingerprint','feedback_sha256','owner_mapping_sha256','mission_key','goal_key','goal_revision','goal_state_sha256','admission_sha256','work_key','capability_key','expires_at'];
+  if(!v||Object.keys(v).sort().join('|')!==exact.sort().join('|')||
+   v.schema!=='evercraft.one-body.owner-continuation-review.v1'||v.decision!=='prepare_readonly_work'||
+   v.candidate_id!==feedback.candidate_id||v.content_fingerprint!==feedback.content_fingerprint||
+   v.feedback_sha256!==hash(JSON.stringify(feedback))||v.owner_mapping_sha256!==canonical.owner_mapping_sha256||
+   ['mission_key','goal_key','goal_revision','goal_state_sha256','admission_sha256'].some(k=>v[k]!==canonical[k])||
+   ![v.work_key,v.capability_key].every(x=>typeof x==='string'&&x.trim()&&x.length<=240)||
+   !Number.isFinite(Date.parse(v.expires_at))||Date.parse(v.expires_at)<=clock)
+   return hold('owner_review_decision_hold');
+  const inventory=privateDir(path.join(root,'kaidance-rd-continuity'));
+  const bindingFile=path.join(inventory,'company-inventory-bindings.json');
+  const rosterFile=path.join(inventory,'company-expected-missions.json');
+  const bindingBytes=readPrivate(bindingFile),rosterBytes=readPrivate(rosterFile);
+  const b=JSON.parse(bindingBytes.toString('utf8')),roster=JSON.parse(rosterBytes.toString('utf8'));
+  if(b.schema!=='evercraft.systemia.company-inventory-bindings.v1'||b.enabled!==true||b.scope!=='all_estate_observation'||
+   b.expected_sha256!==hash(rosterBytes).slice(7)||roster.schema!=='evercraft.systemia.expected-mission-set.v1'||
+   !Array.isArray(roster.mission_keys)||!roster.mission_keys.includes(v.mission_key)||
+   !Array.isArray(b.records)||b.records.filter(x=>x?.mission_key===v.mission_key).length!==1)
+   return hold('existing_inventory_binding_hold');
+  const record=b.records.find(x=>x.mission_key===v.mission_key);
+  const prepared=await prepareScopedContinuationWork({authorityRoot:root,expectedMissionKeys:[v.mission_key],
+   records:[record],permits:[{mission_key:v.mission_key,goal_key:v.goal_key,admission_sha256:v.admission_sha256,
+   work:[{work_key:v.work_key,capability_key:v.capability_key}]}],registry,now});
+  const binding=prepared.bindings[0];
+  if(prepared.execution_authorized!==false||prepared.capacity_lease_verified!==false||prepared.bindings.length!==1||
+   binding.expected_goal_revision!==v.goal_revision||binding.expected_state_sha256!==v.goal_state_sha256||
+   binding.work.length!==1||binding.work[0].work_key!==v.work_key||binding.work[0].capability_key!==v.capability_key)
+   return hold('existing_continuation_scope_hold');
+  const fresh=await readOwnedPlanningFeedback(args),freshCanonical=await reconcileOwnedPlanningReview({...options,authorityRoot,now});
+  if(JSON.stringify(fresh)!==JSON.stringify(feedback)||JSON.stringify(freshCanonical)!==JSON.stringify(canonical)||
+   !readPrivate(reviewDecisionFile).equals(raw)||!readPrivate(bindingFile).equals(bindingBytes)||!readPrivate(rosterFile).equals(rosterBytes))
+   return hold('review_or_checkpoint_changed');
+  return {...base,status:'READONLY_CONTINUATION_PREPARED_REVIEW_ONLY',candidate_id:v.candidate_id,
+   decision_ref:feedback.decision_ref,owner_review_decision_sha256:hash(raw),
+   feedback_sha256:v.feedback_sha256,bindings:prepared.bindings,
+   next_action:'existing_systemia_capacity_and_authorized_continuation_required'};
+ }catch{return hold('private_continuation_review_hold')}
 }
