@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createRecoveryCase,addRecoveryEvidence,summarizeRecovery,recordRecoveryTrackReview,buildRecoveryReviewMatrix} from '../systemia/findmypart/recovery-engine.mjs';
+import {createRecoveryCase,addRecoveryEvidence,summarizeRecovery,recordRecoveryTrackReview,buildRecoveryReviewMatrix,buildRecoveryReportDraft} from '../systemia/findmypart/recovery-engine.mjs';
 test('universal recovery case can be created from descriptions or evidence',()=>{
  const caseA=createRecoveryCase({description:'Broken gear',equipment:'1994 washing machine'});
  assert.equal(caseA.tracks.length,6);assert.equal(caseA.source_count,0);
@@ -68,4 +68,62 @@ test('private reference, unsafe fabrication claims and incompatible disposition 
  assert.throws(()=>recordRecoveryTrackReview(r,{...review,disposition:'leads_for_review',searchSources:[]}));
  const matrix=buildRecoveryReviewMatrix(r);
  assert.equal(matrix.tracks.find(x=>x.type==='cad_fabrication').requires_qualified_review,true);
+});
+
+function economicsFixture(){
+ const url='https://example.org/part/1',scope='Restore the same documented fixture function';
+ let r=createRecoveryCase({description:'Private fixture notes customer@example.test',equipment:'Unidentified shower fixture'});
+ r=addRecoveryEvidence(r,{track:'original',url,claim:'Possible original replacement'});
+ r=recordRecoveryTrackReview(r,{track:'original',disposition:'leads_for_review',scope:'Manufacturer catalog review',reviewedAt:date,nextAction:'Confirm part fitment'});
+ const range=(low,high)=>({low,high});
+ const components={part_or_service:range(10000,15000),shipping:range(1000,2000),labor:range(5000,8000),
+  materials_and_adaptation:range(0,1000),tax_and_fees:range(1000,2000),removal_and_disposal:range(0,0)};
+ const estimate={candidate_url:url,source_url:url,currency:'USD',basis:'operator_modeled',scope,
+  observed_at:date,valid_until:'2026-12-27T05:00:00Z',components,downtime_hours:range(1,3)};
+ const replacement={...estimate,source_url:'https://example.org/installer',components:{...components,part_or_service:range(50000,65000)},downtime_hours:range(4,8)};
+ delete replacement.candidate_url;
+ return {r,url,scope,estimate,replacement,range};
+}
+test('report compares complete same-scope reported installed cost ranges, not verified savings',()=>{
+ const f=economicsFixture(),report=buildRecoveryReportDraft(f.r,{now:date,estimates:[{track:'original',candidate_url:f.url,estimate:f.estimate}],replacement:f.replacement,comparisonScope:f.scope});
+ const row=report.tracks[0];
+ assert.equal(report.tracks.length,6);
+ assert.deepEqual(row.estimate.installed_total_minor,{low:17000,high:28000});
+ assert.deepEqual(row.economics.conditional_difference_minor,{low:29000,high:61000});
+ assert.deepEqual(row.economics.downtime_difference_hours,{low:1,high:7});
+ assert.equal(row.economics.savings_verified,false);
+ assert.equal(report.selected_solution,null);
+ assert.equal(report.customer_delivery_authorized,false);
+ assert.ok(!JSON.stringify(report).includes('customer@example.test'));
+});
+test('missing, stale, different currency or scope cost estimates never create a comparison',()=>{
+ const f=economicsFixture();
+ for(const [change,reason] of [
+  [{components:{...f.estimate.components,labor:null}},'incomplete_installed_cost'],
+  [{valid_until:date},'stale_estimate'],
+  [{currency:'CAD'},'currency_mismatch'],
+  [{scope:'Different installation assumptions'},'scope_not_matched']
+ ]){
+  const report=buildRecoveryReportDraft(f.r,{now:'2026-12-20T06:00:00Z',estimates:[{track:'original',candidate_url:f.url,estimate:{...f.estimate,...change}}],replacement:f.replacement,comparisonScope:f.scope});
+  assert.equal(report.tracks[0].economics.reason,reason);
+  assert.equal(report.tracks[0].economics.conditional_difference_minor,null);
+  if(reason==='incomplete_installed_cost')assert.equal(report.tracks[0].estimate.installed_total_minor,null);
+ }
+});
+test('no lead review, unbound candidate, invalid money and duplicate track are rejected',()=>{
+ const f=economicsFixture(),entry={track:'original',candidate_url:f.url,estimate:f.estimate};
+ assert.throws(()=>buildRecoveryReportDraft(f.r,{now:date,estimates:[entry,entry]}));
+ assert.throws(()=>buildRecoveryReportDraft(f.r,{now:date,estimates:[{...entry,candidate_url:'https://example.org/other'}]}));
+ assert.throws(()=>buildRecoveryReportDraft(f.r,{now:date,estimates:[{...entry,estimate:{...f.estimate,components:{...f.estimate.components,labor:{low:1.5,high:3}}}}]}));
+ const revised=addRecoveryEvidence(f.r,{track:'original',url:'https://example.org/part/2',claim:'Another possible candidate'});
+ assert.throws(()=>buildRecoveryReportDraft(revised,{now:date,estimates:[entry]}));
+});
+test('missing or entirely unknown costs are not represented as a free repair',()=>{
+ const f=economicsFixture();
+ const report=buildRecoveryReportDraft(f.r,{now:date,estimates:[{track:'original',candidate_url:f.url,estimate:{...f.estimate,components:{}}}]});
+ assert.equal(report.tracks[0].estimate.known_subtotal_minor,null);
+ assert.equal(report.tracks[0].estimate.installed_total_minor,null);
+ assert.equal(report.tracks[0].estimate.missing_components.length,6);
+ assert.equal(report.tracks[0].economics.status,'not_comparable');
+ assert.equal(report.fabrication_authorized,false);
 });

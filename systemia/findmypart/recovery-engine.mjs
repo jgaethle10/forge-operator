@@ -138,3 +138,98 @@ export function summarizeRecovery(recovery){
   outcome:recovery.source_count?'unverified_leads_for_review':'no_search_completed',
   recommendation:'Confirm identity, dimensions, compatibility and safety before ordering, printing or adapting.'};
 }
+
+// Private review draft only. These are operator-supplied estimates, not
+// verified quotes. Unknown cost components remain null, never free.
+const COST_KEYS=['part_or_service','shipping','labor','materials_and_adaptation','tax_and_fees','removal_and_disposal'];
+const MAX_MINOR=100000000;
+function amountRange(v,max){
+ if(v===null||v===undefined)return null;
+ if(!v||typeof v!=='object'||Array.isArray(v)||Object.keys(v).length!==2||
+  !Number.isSafeInteger(v.low)||!Number.isSafeInteger(v.high)||v.low<0||v.high<v.low||v.high>max)
+  throw Error('invalid_report_range');
+ return {low:v.low,high:v.high};
+}
+function costEstimate(input,{now,candidateUrl=null}){
+ if(!input||typeof input!=='object'||Array.isArray(input))throw Error('estimate_required');
+ const allowed=['source_url','observed_at','valid_until','currency','basis','scope','components','downtime_hours','candidate_url'];
+ if(Object.keys(input).some(k=>!allowed.includes(k)))throw Error('unexpected_estimate_field');
+ if(!['USD','CAD','EUR','GBP','AUD','NZD'].includes(input.currency))throw Error('unsupported_estimate_currency');
+ const source=searchSource(input.source_url);
+ const observed=Date.parse(input.observed_at),expiry=Date.parse(input.valid_until);
+ if(!Number.isFinite(observed)||observed>now||!Number.isFinite(expiry)||expiry<observed)
+  throw Error('estimate_time_required');
+ if(!['supplier_reported','installer_reported','operator_modeled'].includes(input.basis))
+  throw Error('estimate_basis_required');
+ const scope=text(input.scope,500);
+ if(scope.length<8)throw Error('estimate_scope_required');
+ if(candidateUrl){
+  if(searchSource(input.candidate_url)!==candidateUrl)throw Error('estimate_candidate_mismatch');
+ }else if(input.candidate_url!==undefined)throw Error('replacement_baseline_not_candidate');
+ const supplied=input.components;
+ if(!supplied||typeof supplied!=='object'||Array.isArray(supplied)||
+  Object.keys(supplied).some(k=>!COST_KEYS.includes(k)))throw Error('invalid_cost_components');
+ const components=Object.fromEntries(COST_KEYS.map(k=>[k,amountRange(supplied[k],MAX_MINOR)]));
+ const missing=COST_KEYS.filter(k=>components[k]===null);
+ const subtotal=Object.values(components).filter(Boolean).reduce((a,v)=>({low:a.low+v.low,high:a.high+v.high}),{low:0,high:0});
+ // Subtotal is not a total; an empty estimate does not imply zero cost.
+ const fresh=expiry>=now&&now-observed<=30*86400000;
+ return {candidate_url:candidateUrl,source_url:source,observed_at:new Date(observed).toISOString(),
+  valid_until:new Date(expiry).toISOString(),currency:input.currency,basis:input.basis,scope,
+  components,missing_components:missing,known_subtotal_minor:missing.length===COST_KEYS.length?null:subtotal,
+  installed_total_minor:missing.length?null:subtotal,downtime_hours:amountRange(input.downtime_hours,87600),
+  fresh,independently_verified:false,quote_authorized:false};
+}
+export function buildRecoveryReportDraft(recovery,{now,estimates=[],replacement=null,comparisonScope=null}={}){
+ const clock=+new Date(now);
+ if(now===null||now===undefined||!Number.isFinite(clock)||!Array.isArray(estimates)||estimates.length>6)
+  throw Error('report_time_and_bounded_estimates_required');
+ const matrix=buildRecoveryReviewMatrix(recovery),options=new Map();
+ for(const entry of estimates){
+  if(!entry||Object.keys(entry).some(k=>!['track','candidate_url','estimate'].includes(k))||options.has(entry.track))
+   throw Error('duplicate_or_invalid_estimate_track');
+  const track=reviewTrack(recovery,entry.track),url=searchSource(entry.candidate_url);
+  if(!track.candidates.some(x=>x.url===url))throw Error('estimate_requires_recorded_candidate');
+  // A newly added lead clears the prior review. Estimates cannot outrun it.
+  if(track.research_review?.disposition!=='leads_for_review')
+   throw Error('current_lead_review_required');
+  options.set(entry.track,costEstimate(entry.estimate,{now:clock,candidateUrl:url}));
+ }
+ const baseline=replacement===null?null:costEstimate(replacement,{now:clock});
+ const scope=comparisonScope===null?null:text(comparisonScope,500);
+ if(scope!==null&&scope.length<12)throw Error('comparison_scope_required');
+ const tracks=matrix.tracks.map(row=>{
+  const track=reviewTrack(recovery,row.type),review=track.research_review,estimate=options.get(row.type)||null;
+  let economics={status:'not_comparable',reason:'missing_estimate_or_replacement_baseline',conditional_difference_minor:null};
+  if(estimate&&baseline){
+   const a=estimate,b=baseline;
+   const reason=!a.fresh||!b.fresh?'stale_estimate':
+    a.currency!==b.currency?'currency_mismatch':
+    !a.installed_total_minor||!b.installed_total_minor?'incomplete_installed_cost':
+    !scope||a.scope!==scope||b.scope!==scope?'scope_not_matched':null;
+   if(reason)economics={...economics,reason};
+   else economics={status:'conditional_reported_cost_comparison',reason:null,
+    currency:a.currency,conditional_difference_minor:{
+     low:b.installed_total_minor.low-a.installed_total_minor.high,
+     high:b.installed_total_minor.high-a.installed_total_minor.low},
+    downtime_difference_hours:a.downtime_hours&&b.downtime_hours?{
+     low:b.downtime_hours.low-a.downtime_hours.high,high:b.downtime_hours.high-a.downtime_hours.low}:null,
+    savings_verified:false,technical_feasibility_verified:false};
+  }
+  return {...row,research_scope:review?.scope||null,reviewed_at:review?.reviewed_at||null,
+   source_references:review?.search_sources||[],
+   candidate_references:track.candidates.map(c=>({url:searchSource(c.url),reported_claim:text(c.claim,800)})),
+   evidence_notes:review?.checks?.map(x=>({key:x.key,state:x.state,candidate_url:x.candidate_url,note:x.note}))||[],
+   next_action:review?.next_action||'Complete scoped research and establish candidate evidence.',
+   estimate,economics};
+ });
+ return {schema:'evercraft.findmypart.private-recovery-report-draft.v1',generated_at:new Date(clock).toISOString(),
+  status:'PRIVATE_REVIEW_REQUIRED',tracks,replacement_baseline:baseline,comparison_scope:scope,
+  all_tracks_have_reported_dispositions:matrix.all_tracks_have_reported_dispositions,
+  safety_review_required:matrix.safety_review_required,selected_solution:null,
+  independent_verification:false,customer_delivery_authorized:false,ordering_authorized:false,
+  fabrication_authorized:false,fulfillment_authorized:false,
+  limitations:['Reported source references are not independently verified.','Costs and downtime are estimates, not binding quotes or guaranteed savings.',
+   'Compatibility, condition, availability, safety and manufacturability require independent confirmation.',
+   'Review all free text and URLs for private data before any separately authorized customer delivery.']};
+}
