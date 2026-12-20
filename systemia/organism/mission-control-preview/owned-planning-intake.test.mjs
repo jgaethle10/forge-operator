@@ -158,7 +158,7 @@ test('reconciled selected decision satisfies the actual Prompt Forge planning co
 });
 
 import {runPromptForgeTick} from '../../prompt-forge/durable-planning.mjs';
-test('synthetic phone proposal to durable two-turn planning and redacted feedback, no mission execution',async t=>{
+test('synthetic phone proposal through durable planning, reviewed read-only execution and checkpoint readback',async t=>{
  const f=priorityFixture(t),companyOutDir=path.dirname(f.reportFile);
  const feedback=()=>readOwnedPlanningFeedback({...f.opts,companyOutDir});
  const initial=await feedback();assert.equal(initial.status,'NOT_STARTED');
@@ -192,10 +192,24 @@ test('synthetic phone proposal to durable two-turn planning and redacted feedbac
  assert.equal(fs.readFileSync(f.goal,'utf8'),before);
 
  // Independently installed owner decision and real scoped continuation selection.
- // Synthetic owner approval is restricted to this fixture; no adapter is called.
+ // All inputs, approvals, capacity and specialist effects in this test are synthetic.
  const reviewDecisionFile=path.join(f.opts.authorityRoot,'one-body-continuation-'+done.content_fingerprint.slice(7)+'.json');
+ const sourceFile=path.join(f.opts.authorityRoot,'synthetic-specialist-source.json');
+ f.put(sourceFile,{schema:'fixture.parts-evidence.v1',part:'SYNTHETIC-PART',available:true});
  let specialistCalls=0;
- const registry=createCapabilityRegistry([{capability_key:'probe',work_types:['research'],authority:'read-only',execute:async()=>{specialistCalls++;throw Error('preparation must not execute')}}]);
+ const registry=createCapabilityRegistry([{capability_key:'probe',work_types:['research'],authority:'read-only',execute:async({work})=>{
+  specialistCalls++;
+  const checkpoint=JSON.parse(fs.readFileSync(f.goal,'utf8'));
+  const current=checkpoint.tasks.find(x=>x.work_key==='review');
+  assert.equal(work.work_key,'review');
+  assert.equal(current.status,'executing');
+  assert.equal(current.attempt,1);
+  assert.equal(current.attempt_key,work.attempt_key);
+  assert.ok(checkpoint.revision>f.m.goal_revision);
+  const raw=fs.readFileSync(sourceFile);
+  assert.equal(JSON.parse(raw).part,'SYNTHETIC-PART');
+  return {result:'complete',receipt_ref:'fixture:sha256:'+sha(raw)};
+ }}]);
  const prepare=(overrides={})=>prepareOwnedReviewedContinuation({...f.opts,companyOutDir,reviewDecisionFile,registry,...overrides});
  assert.equal((await prepare()).status,'HOLD');
  const canonical=await reconcileOwnedPlanningReview(f.opts);
@@ -222,9 +236,52 @@ test('synthetic phone proposal to durable two-turn planning and redacted feedbac
  assert.equal(specialistCalls,0);assert.equal(fs.readFileSync(f.goal,'utf8'),before);
 
  const receipt=path.join(companyOutDir,'prompt-forge',done.decision_ref.slice(7),'draft-plan.json');
- const corrupted=JSON.parse(fs.readFileSync(receipt,'utf8'));corrupted.draft.summary='altered';f.put(receipt,corrupted);
+ const originalDraft=fs.readFileSync(receipt,'utf8');
+ const corrupted=JSON.parse(originalDraft);corrupted.draft.summary='altered';f.put(receipt,corrupted);
  assert.equal((await feedback()).status,'HOLD');
  assert.equal((await prepare()).reason,'completed_planning_receipts_required');
+ fs.writeFileSync(receipt,originalDraft);
+ const restored=await prepare();
+ assert.deepEqual(restored,prepared);
+ // Capacity is allocated here only by the test harness, never by planning.
+ const continuation={authorityRoot:f.opts.authorityRoot,bindings:restored.bindings,registry,now:f.opts.now};
+ const deferred=await runAdmittedGoalContinuation({...continuation,maxDispatches:0});
+ assert.equal(deferred.attempted,0);
+ assert.equal(deferred.rows[0].status,'capacity_deferred');
+ assert.equal(specialistCalls,0);
+ assert.equal(fs.readFileSync(f.goal,'utf8'),before);
+ const outcome=await runAdmittedGoalContinuation({...continuation,maxDispatches:1});
+ assert.equal(outcome.attempted,1);
+ assert.equal(outcome.completed,1);
+ assert.equal(outcome.rows[0].status,'local_readonly_completed');
+ assert.equal(outcome.external_effect_verified,false);
+ assert.equal(outcome.new_scheduler,false);
+ assert.equal(specialistCalls,1);
+ const completed=JSON.parse(fs.readFileSync(f.goal,'utf8'));
+ assert.ok(completed.revision>f.m.goal_revision);
+ assert.equal(completed.tasks[0].status,'complete');
+ assert.equal(completed.tasks[0].attempt,1);
+ // Independent fixture readback, not a self-reported specialist success flag.
+ const expectedReceipt='fixture:sha256:'+sha(fs.readFileSync(sourceFile));
+ assert.ok(completed.tasks[0].receipt_refs.includes(expectedReceipt));
+ const completedAt=new Date(Math.max(Date.now(),Date.parse(completed.updated_at),+f.opts.now));
+ const inventory=await reconcileContinuationInventory({authorityRoot:f.opts.authorityRoot,
+  expectedMissionKeys:[f.m.mission_key],records:f.bindings.records,registry,now:completedAt});
+ const row=inventory.rows[0];
+ assert.equal(row.status,'completed_goal_successor_review_required');
+ assert.equal(row.goal_revision,completed.revision);
+ assert.equal(row.goal_state_sha256,sha(JSON.stringify(completed)));
+ assert.equal(inventory.execution_authorized,false);
+ assert.equal(inventory.dispatches,0);
+ // Old owner binding cannot replay a completed task or invent its successor.
+ const replay=await runAdmittedGoalContinuation({...continuation,now:completedAt,maxDispatches:1});
+ assert.equal(replay.attempted,0);
+ assert.equal(replay.rows[0].status,'reviewed_checkpoint_changed');
+ assert.equal(specialistCalls,1);
+ assert.equal((await prepare()).status,'HOLD');
 });
 
 import {createCapabilityRegistry} from '../capability-runtime.mjs';
+
+import {runAdmittedGoalContinuation} from '../goal-continuation-cycle.mjs';
+import {reconcileContinuationInventory} from '../goal-continuation-inventory.mjs';
