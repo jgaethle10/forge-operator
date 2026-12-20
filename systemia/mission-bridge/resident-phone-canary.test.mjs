@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {parseCanaryComment,runResidentPhoneCanary} from './resident-phone-canary.mjs';
+import {parseCanaryComment,runResidentPhoneCanary,verifyResidentPhoneCanaryReceipt} from './resident-phone-canary.mjs';
 const now=new Date('2026-12-17T20:00:00Z');
 const nonce='a'.repeat(32);
 const fp='sha256:'+'b'.repeat(64);
@@ -92,4 +92,37 @@ test('Penguin policy cannot activate a competing company clock',async t=>{
  const f=fixture(t);fs.writeFileSync(f.policyFile,JSON.stringify({...f.policy,node_id:'chromebook-penguin'}));
  assert.equal((await runResidentPhoneCanary(f.args)).status,'canary_held');
  assert.equal(f.calls.length,0);
+});
+
+import {createHash} from 'node:crypto';
+test('owner pause during inbox poll prevents claim and post',async t=>{
+ const f=fixture(t),original=f.args.fetchImpl;
+ f.args.fetchImpl=async(url,opts)=>{
+  const response=await original(url,opts);
+  if(url.includes('/issues/1332/comments?'))fs.writeFileSync(f.policyFile,JSON.stringify({...f.policy,enabled:false}));
+  return response;
+ };
+ assert.equal((await runResidentPhoneCanary(f.args)).status,'policy_or_binding_changed');
+ assert.equal(f.calls.filter(c=>c.method==='POST').length,0);
+ assert.deepEqual(fs.readdirSync(path.join(f.out,'phone-bridge-canary')),[]);
+});
+test('independent receipt verification binds issue, actors, nonce, tick and digest',()=>{
+ const sha=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+ const issue_url='https://api.github.com/repos/jgaethle10/forge-operator/issues/1332';
+ const requestComment={...row,issue_url};
+ const body={schema:'evercraft.phone-bridge.canary-receipt.v1',nonce,request_comment_id:row.id,request_sha256:sha(request),
+ operation:'resident-heartbeat-canary',heartbeat_observed:true,heartbeat_tick:123,local_device_binding_verified:true,
+ execution_authorized:false,observed_at:'2026-12-17T20:00:00Z'};
+ const receiptComment={id:99,user:{id:43},issue_url,created_at:'2026-12-17T20:00:01Z',updated_at:'2026-12-17T20:00:01Z',body:JSON.stringify({...body,receipt_sha256:sha(body)})};
+ const input={requestComment,receiptComment,expectedNonce:nonce,requestActorId:42,receiptActorId:43,
+  notBefore:'2026-12-17T19:58:00Z',minimumTick:123,now:new Date('2026-12-17T20:00:02Z')};
+ const ok=verifyResidentPhoneCanaryReceipt(input);
+ assert.equal(ok.status,'CARRIER_RECEIPT_VERIFIED');assert.equal(ok.execution_authorized,false);assert.equal(ok.hardware_attestation_verified,false);
+ for(const change of [{expectedNonce:'f'.repeat(32)},{minimumTick:124},{receiptActorId:44},{requestActorId:44},
+  {notBefore:'2026-12-17T19:59:30Z'},{now:new Date('2026-12-17T21:00:00Z')},
+  {receiptComment:{...receiptComment,issue_url:issue_url.replace('1332','1426')}},
+  {receiptComment:{...receiptComment,updated_at:'2026-12-17T20:00:02Z'}},
+  {receiptComment:{...receiptComment,body:JSON.stringify({...body,receipt_sha256:'0'.repeat(64)})}},
+  {receiptComment:{...receiptComment,body:JSON.stringify({...body,execution_authorized:true,receipt_sha256:sha(body)})}},
+ ])assert.equal(verifyResidentPhoneCanaryReceipt({...input,...change}).status,'HOLD');
 });
