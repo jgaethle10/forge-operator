@@ -15,5 +15,18 @@
     "credential_vault_required": true,
     "canonical_identity_preflight_required": true,
     "canonical_identity_postflight_required": true
+  },
+  "optional_general_journal_lane": {
+    "enabled_env": "SYSTEMIA_GENERAL_JOURNAL_AUTOPUBLISH_ENABLED",
+    "default": "disabled",
+    "subject_env": "SYSTEMIA_GENERAL_JOURNAL_SUBJECT_REF",
+    "separate_subject_and_story_grant_required": true,
+    "shared_home_claim_root_env": "EVERCRAFT_CLIP_JOURNAL_STATE_DIR",
+    "scope": "home.clip.publish",
+    "resource": "journal-story:<exact-slug>",
+    "max_native_invocations_per_cycle": 1,
+    "cfb_authority_reuse": false,
+    "source": "current_live_owned_journal_index",
+    "publication_approval_generated_by_cycle": false
   }
 }
