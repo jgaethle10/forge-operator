@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {renderCommercialPoster, renderCommercialMotion} from './commercial-renderer.mjs';
 import {fileURLToPath} from 'node:url';
+import {planFloor} from '../../scripts/visual-floor/visual-floor.mjs';
 
 const sha256 = (value) => crypto.createHash('sha256').update(value).digest('hex');
 const hashJson = (value) => sha256(JSON.stringify(value));
@@ -95,6 +96,9 @@ export function assembleGraphicsProductionMesh({dir, campaign, plan, report, man
     'systemia/graphics-command/commercial-director.mjs',
     'systemia/graphics-command/commercial-renderer.mjs',
     'systemia/graphics-command/production-mesh.mjs',
+    'scripts/visual-floor/visual-floor.mjs',
+    'scripts/visual-floor/frame-audit.py',
+    'scripts/visual-floor/shot-dailies.py',
     'systemia/media-studio/creative-council-saban-adapter.mjs',
     'systemia/media-studio/visual-observer.ts',
     'systemia/media-studio/shot-tournament.ts',
@@ -169,16 +173,30 @@ export function assembleGraphicsProductionMesh({dir, campaign, plan, report, man
   });
   assert(Math.abs(framesAllocated / fps - plan.motion.targetDurationSec) <= 1/fps, 'duration_frame_mismatch');
 
+  // This is a mandatory design work order, not an aesthetic approval or rendered movie.
+  // A deliverable requires independent decoded-media proof + human/owner signoff later.
+  const visualFloorWorkOrder=planFloor({
+    assetId:campaign.id,
+    profile:'product_commercial',
+    truth:campaign.truthState,
+    target:{width:1080,height:1920,fps,durationSec:plan.motion.targetDurationSec},
+    beats:shots.map(shot=>({
+      id:shot.id,intent:shot.intent,visualProof:shot.screenText||shot.beat
+    }))
+  });
+
   const jobpack = {
     schema:'evercraft.graphics-command.production-jobpack.v1',
     campaignId:campaign.id, campaignDigest:campaign.digest, planDigest:plan.digest,
     fps, frameCount:framesAllocated, resolution:{width:1080,height:1920},
     sourceRefs:campaign.sourceRefs, truthState:campaign.truthState,
     shots,
+    visualFloor:{status:'awaiting_real_render_and_independent_review',workOrder:visualFloorWorkOrder,
+      publicationAuthority:false,customerApproved:false},
     capabilityRegistry:{
       status:'scoped_source_identity_only_runtime_unverified',
       sourceModuleDigest,scopedSourceModules,
-      relatedBranchesNotImported:['graphics-megazord-production-mesh','visual-floor-shot-dailies','world-engine-data-constellation','voice-foundry'],
+      relatedBranchesNotImported:['graphics-megazord-production-mesh','world-engine-data-constellation','voice-foundry'],
       externalSurfacesPendingVerification:[
         'private_render_workers','actual_gpu_performance','approved_voice_rights',
         'visual_model_provider_credentials_and_spend_authorization','original_production_footage',
@@ -199,7 +217,7 @@ export function assembleGraphicsProductionMesh({dir, campaign, plan, report, man
       evercraftClip:{state:'handoff_only',requestedOutput:'authorized_media_intake_and_destination_receipts'}
     },
     delivery:{customerReady:false,publishReady:false,publicationAuthority:false,
-      missing:['rendered_video','voice_music_sfx_master','frame_and_visual_review','master_qc','deployed_visual_desk_receipt','clip_media_intake']},
+      missing:['rendered_video','voice_music_sfx_master','frame_and_visual_review','master_qc','deployed_visual_desk_receipt','clip_media_intake','visual_floor_independent_review']},
   };
   const core = {
     schema:'evercraft.graphics-command.production-mesh.v1',
@@ -210,6 +228,7 @@ export function assembleGraphicsProductionMesh({dir, campaign, plan, report, man
     councilStatus:reconciliation.status, councilShotCount:shotIds.length,
     sourceModuleDigest,scopedSourceModuleCount:scopedSourceModules.length,
     jobpackSha256:hashJson(jobpack),
+    visualFloorWorkOrderDigest:visualFloorWorkOrder.digest,
     status:'preproduction_verified_downstream_blocked',
     publicationAuthority:false, customerReady:false,
     proofBoundary:'Local assets and creative planning verified. No actual World Engine frame, voiced soundtrack, MP4 master, published page or customer delivery attested.'

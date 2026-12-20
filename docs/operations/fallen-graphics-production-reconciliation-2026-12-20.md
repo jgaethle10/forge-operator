@@ -17,3 +17,21 @@ Review-only current-main candidate at f20708c259d9449b0f3eb0914dfef846bfabbf46. 
 - #2947 systemia/media-studio/evidence-visual-preview-receipt.json — 600bd42b9a303f3f8ad79f93935b5f3a1d4e49d0
 
 Commercial jobpack produces preproduction evidence, not customer-ready media. Final-master Signature review gates technical acceptance, not actual publication or delivery; caller-supplied human-review evidence is not independently authenticated here. Evidence visual examples and preview receipts are historical candidates, not new research or independently verified claims. No customer assets, actual master rendering, voice generation, provider calls, spending, dispatch or production activation. Combined CI and integration proof required. Preserve #2922 native World Forge (35/35 prior CI) separately; it is already a reconciliation, not another editor to build. #1569 Visual Floor dailies has overlapping jobpack changes and a prior plumbing failure; preserve it for semantic review, not a wholesale merge. Do not separately merge overlapping predecessors.
+
+## Visual Floor and shot dailies reconciliation
+
+Prior #1569 38ed408f2cea62c9fdb7d49bcccca9db3f9c3d2a: six of seven historical workflows passed; plumbing gate failed. Preserve eleven absent original blobs including the existing PR/manual-only CI, no timer. Reapply the original planFloor work order and missing human-review gate to the current 14-role council and scoped source identity registry; do not import the stale ten-role council, global module inventory or family/cartoon changes. Current jobpack tests and specimen CI assert the shared work-order digest and shot IDs; actual dailies require a separately rendered matching MP4. No artistic approval or release authority; review IDs and input frame evidence are caller asserted, not authenticated. No real media decoded during this edit; synthetic decoding is queued in hosted CI. The original local file evaluation still needs independent input/receipt authority review before any operational release.
+
+- .github/workflows/evercraft-visual-floor.yml — d86d7bbe7b2c7d8126b34f0d979c1ddd1163a682
+- .github/workflows/visual-floor-shot-dailies.yml — 729b8a6a15d8dd086b55dc0997daa5fa563c36c0
+- scripts/visual-floor/README.md — 4a59a1b04ef7b628d5ecd4fd1f1f1cf5f72c92ac
+- scripts/visual-floor/SHOT-DAILIES.md — ab4c7249d701772d9a1790c6884ece3f83eaf64a
+- scripts/visual-floor/frame-audit.py — dfa3c6835940ce683dfbd80b7ccf496105356ccf
+- scripts/visual-floor/requirements-shot-dailies.txt — 5c975b03b8db83d5b1f8f7a8065746fbfa86d21b
+- scripts/visual-floor/requirements.txt — d1f7213a33dde88c9586321b615f20c09eb0c506
+- scripts/visual-floor/shot-dailies.py — 60f0059546ccaa67456ebfc06a7def998a750492
+- scripts/visual-floor/test_shot_dailies.py — 8fcea3c25eb2ca34deabeefde361aae18f62232c
+- scripts/visual-floor/visual-floor.mjs — db526abfe40429395cca87df419e05868892200e
+- scripts/visual-floor/visual-floor.test.mjs — 8bb694d406e5fcb4f67e7252f882dbb81b57d2d6
+
+Music #2666 head d12ae2f8b64339a6d9db8e363453391309974635 has prior recorded owner-host integration: two Dec 2 isolated 36-service candidates, 16/16 music and 11/11 company tests, 11 source WAV custody checks; not verified live. Its later branch has 23/25 CI with supervisor and observatory failures. Do not restage those assets or duplicate the existing optional worker. Reconcile the actual current unified release #2992 and private heartbeat transport before activation. Old fixed 35-service staging assumption is historical, not a current admission rule.

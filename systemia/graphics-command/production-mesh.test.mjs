@@ -47,6 +47,14 @@ test('Megazord verifies physical graphics assets, council, timeline and honest d
   assert.equal(jobpack.departments.fallenVisualStage.state,'html_stage_only');
   assert.equal(jobpack.departments.voiceFoundryAndScore.state,'not_executed');
   assert.equal(jobpack.departments.evercraftClip.state,'handoff_only');
+  assert.equal(jobpack.visualFloor.status,'awaiting_real_render_and_independent_review');
+  assert.equal(jobpack.visualFloor.workOrder.profile,'product_commercial');
+  assert.deepEqual(jobpack.visualFloor.workOrder.beats.map(x=>x.id),jobpack.shots.map(x=>x.id));
+  assert.equal(jobpack.visualFloor.workOrder.publicationAuthority,false);
+  assert.equal(jobpack.visualFloor.customerApproved,false);
+  assert.equal(jobpack.delivery.missing.includes('visual_floor_independent_review'),true);
+  assert.equal(receipt.visualFloorWorkOrderDigest,jobpack.visualFloor.workOrder.digest);
+  assert.ok(jobpack.capabilityRegistry.scopedSourceModules.some(x=>x.path==='scripts/visual-floor/shot-dailies.py'));
   assert.equal(jobpack.frameCount,360);
   assert.equal(jobpack.shots.length,4);
   assert.equal(jobpack.shots[0].startFrame,0);

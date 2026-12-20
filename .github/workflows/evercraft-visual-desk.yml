@@ -5,6 +5,7 @@ on:
     paths:
       - 'systemia/visual-desk/**'
       - 'systemia/graphics-command/**'
+      - 'scripts/visual-floor/**'
       - 'systemia/media-studio/visual-stage.ts'
       - 'systemia/media-studio/visual-stage-html.ts'
       - 'systemia/media-studio/world-intel-stage.ts'
@@ -22,6 +23,7 @@ on:
       - 'systemia/distribution/harbor/native-public-package-delivery*.mjs'
       - 'systemia/visual-desk/**'
       - 'systemia/graphics-command/**'
+      - 'scripts/visual-floor/**'
       - 'systemia/media-studio/visual-stage.ts'
       - 'systemia/media-studio/visual-stage-html.ts'
       - 'systemia/media-studio/world-intel-stage.ts'
@@ -112,7 +114,7 @@ jobs:
           test -f _visual_desk_release/website-audit-attention/commercial-build-receipt.json
           test -f _visual_desk_release/website-audit-attention/production-jobpack.json
           test -f _visual_desk_release/website-audit-attention/production-mesh-receipt.json
-          node --input-type=module -e "import fs from 'node:fs'; const d='_visual_desk_release/website-audit-attention/'; const m=JSON.parse(fs.readFileSync(d+'production-mesh-receipt.json')); const p=JSON.parse(fs.readFileSync(d+'production-jobpack.json')); if(m.status!=='preproduction_verified_downstream_blocked'||m.publicationAuthority!==false||m.customerReady!==false||p.frameCount!==360||p.departments.voiceFoundryAndScore.state!=='not_executed'||p.capabilityRegistry.status!=='scoped_source_identity_only_runtime_unverified') process.exit(31);"
+          node --input-type=module -e "import fs from 'node:fs'; const d='_visual_desk_release/website-audit-attention/'; const m=JSON.parse(fs.readFileSync(d+'production-mesh-receipt.json')); const p=JSON.parse(fs.readFileSync(d+'production-jobpack.json')); if(m.visualFloorWorkOrderDigest!==p.visualFloor?.workOrder?.digest||p.visualFloor?.publicationAuthority!==false||!p.delivery?.missing?.includes('visual_floor_independent_review')||m.status!=='preproduction_verified_downstream_blocked'||m.publicationAuthority!==false||m.customerReady!==false||p.frameCount!==360||p.departments.voiceFoundryAndScore.state!=='not_executed'||p.capabilityRegistry.status!=='scoped_source_identity_only_runtime_unverified') process.exit(31);"
           grep -q '__evercraftRenderAt' _visual_desk_release/washington-active-volcanoes/motion.html
           grep -q '__evercraftRenderAt' _visual_desk_release/website-audit-attention/motion.html
           grep -q 'TRAFFIC UP' _visual_desk_release/website-audit-attention/poster-feed.svg
