@@ -33,3 +33,5 @@ jobs:
         run: npm run proof:beast-mode
       - name: Prove Football pack throw catch unpack
         run: npm run proof:beast-football
+      - name: Adaptive delivery planner (synthetic, no delivery)
+        run: node --test systemia/beast-mode/adaptive-delivery-planner.test.mjs
