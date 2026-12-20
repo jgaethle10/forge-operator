@@ -22,6 +22,7 @@ on:
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/mission-bridge/resident-phone-canary*.mjs'
       - 'systemia/prompt-forge/**'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/compute/local-organism-release-admission*.mjs'
@@ -126,6 +127,7 @@ on:
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/mission-bridge/resident-phone-canary*.mjs'
       - 'systemia/prompt-forge/**'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/compute/local-organism-release-admission*.mjs'
@@ -266,6 +268,9 @@ jobs:
 
       - name: Verify durable Prompt Forge planning contract
         run: node --test systemia/prompt-forge/durable-planning.test.mjs
+
+      - name: Verify resident phone bridge canary contract
+        run: node --test systemia/mission-bridge/resident-phone-canary.test.mjs
 
       - name: Prove read-only NextGen release identity and receipt freshness
         run: node --test systemia/compute/local-organism-release-admission.test.mjs
