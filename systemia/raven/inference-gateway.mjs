@@ -396,6 +396,7 @@ export function createInferenceEngine({
 
       const training = roleKey === TRAINING_ROLE;
       if(training && (!local_only || providerKey !== "ollama")) throw new Error("university_training_local_only_required");
+      if(roleKey === "prompt-forge-planning" && (!local_only || providerKey !== "ollama")) throw new Error("prompt_forge_local_only_required");
       const startedAt = now().toISOString();
       const result = providerKey === "ollama"
         ? await inferOllama(prompt, training)
