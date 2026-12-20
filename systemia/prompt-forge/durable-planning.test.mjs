@@ -125,3 +125,52 @@ test('policy revocation during gateway preflight prevents new inference',async t
  const view=readPromptForgeSession({companyOutDir:f.args.companyOutDir,decisionRef:report.decision_ref});
  assert.equal(view.turns[0].reconciliation_required,true);
 });
+
+import {startRavenInferenceGateway,createInferenceEngine} from '../raven/inference-gateway.mjs';
+test('actual Raven HTTP gateway and durable planning interoperate with simulated local Ollama only',async t=>{
+ const f=fixture(t),providerCalls=[];
+ const gateway=await startRavenInferenceGateway({port:0,controlToken:'x'.repeat(40),provider:'ollama',model:'local-test',
+  fetchImpl:async(url,init)=>{
+   assert.equal(url,'http://127.0.0.1:11434/api/generate');
+   const request=JSON.parse(init.body);
+   assert.equal(request.model,'local-test');assert.equal(request.stream,false);
+   providerCalls.push(request.prompt);
+   return Response.json({model:'local-test',response:JSON.stringify(draft),done:true,done_reason:'stop'});
+  }});
+ try{
+  const calls=[];
+  // Only the synthetic harness substitutes an ephemeral loopback port.
+  // Production still uses its existing fixed 4322 endpoint.
+  const fetchImpl=async(url,init)=>{
+   assert.ok(url.startsWith('http://127.0.0.1:4322/'));
+   calls.push(url);
+   return fetch(gateway.url+new URL(url).pathname,init);
+  };
+  const tick=n=>runPromptForgeTick({...f.args,tick:n,fetchImpl});
+  assert.equal((await tick(1)).status,'session_created');
+  assert.equal((await tick(2)).status,'draft_recorded');
+  assert.equal((await tick(3)).status,'draft_recorded');
+  assert.equal((await tick(4)).status,'planning_complete');
+  assert.equal(calls.filter(x=>x.endsWith('/infer')).length,2);
+  assert.equal(providerCalls.length,2);
+  assert.match(providerCalls[1],/Review source evidence only/);
+  const result=readPromptForgeSession({companyOutDir:f.args.companyOutDir,decisionRef:report.decision_ref});
+  assert.equal(result.session_status,'complete');
+  assert.equal(result.execution_authorized,false);
+  assert.ok(result.turns.every(x=>x.status==='complete'&&x.receipt_ref.startsWith('prompt-forge:sha256:')));
+  const rejected=await fetch(gateway.url+'/v1/infer',{method:'POST',headers:{authorization:'Bearer '+'x'.repeat(40),'content-type':'application/json'},
+   body:JSON.stringify({schema:'evercraft.raven.inference.request.v1',request_id:'fixture-denied',role:'prompt-forge-planning',input:'fixture',constraints:{internal_analysis_only:true,no_external_actions:true,no_credential_return:true}})});
+  assert.equal(rejected.status,409);
+  assert.equal((await rejected.json()).blocked_reason,'prompt_forge_local_only_required');
+  assert.equal(providerCalls.length,2);
+ }finally{await gateway.close();}
+});
+test('Raven independently denies Prompt Forge hosted inference even without a client guard',async()=>{
+ let calls=0;
+ for(const provider of ['openai','gemini']){
+  const engine=createInferenceEngine({provider,model:'fixture-model',fetchImpl:async()=>{calls++;throw Error('must not reach provider')}});
+  await assert.rejects(engine.infer({request_id:'fixture',role:'prompt-forge-planning',input:'fixture'}),/prompt_forge_local_only_required/);
+  await assert.rejects(engine.infer({request_id:'fixture',role:'prompt-forge-planning',input:'fixture',local_only:true}),/inference_local_provider_required/);
+ }
+ assert.equal(calls,0);
+});
