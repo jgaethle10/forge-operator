@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import {validateOpportunityContext} from '../../public/opportunity-directory/interest-context.mjs';
 import {createNotificationClient} from '../notification-fabric/client.mjs';
 
 export const PARTNERS_ORIGINS=Object.freeze([
@@ -76,7 +77,9 @@ export function validatePartnerApplication(input){
    return {error:'profile_must_be_https_url'};
  if(input.consent!==true)return {error:'consent_required'};
  // No request headers, cookies, IP address or query-string click data are saved.
- return {value:{name,email,audience,region,profile,request_id,consent:true}};
+ const context=input.opportunity_context===undefined?undefined:validateOpportunityContext(input.opportunity_context);
+ if(context===null)return {error:'invalid_opportunity_context'};
+ return {value:{name,email,audience,region,profile,request_id,consent:true,...(context?{opportunity_context:context}:{})}};
 }
 function emit(res,status,body,origin){
  const payload=Buffer.from(JSON.stringify(body));
@@ -102,7 +105,7 @@ export function partnerIntakeReadiness({
  try{
   keyBytes(key);safeFolder(storeDir,{create:false});
   safeFolder(path.join(storeDir,'alert-outbox'),{create:false});
-  return {intake_available:true};
+  return {intake_available:true,opportunity_context_v1:true};
  }catch{return {intake_available:false}}
 }
 export function createPartnerApplicationHandler({
@@ -143,10 +146,10 @@ export function createPartnerApplicationHandler({
     const prior=readRecord({dir:storeDir,key:secret,reference});
     if(prior.email!==email||prior.request_id!==request_id||
        prior.name!==checked.value.name||prior.audience!==checked.value.audience||
-       prior.region!==checked.value.region||prior.profile!==checked.value.profile)
+       prior.region!==checked.value.region||prior.profile!==checked.value.profile||JSON.stringify(prior.opportunity_context)!==JSON.stringify(checked.value.opportunity_context))
        return emit(res,409,{ok:false,error:'request_conflict'},origin);
     ensurePartnerAlert(storeDir,reference,prior.received_at);
-    return emit(res,200,{ok:true,received:true,reference,duplicate:true,
+    return emit(res,200,{ok:true,received:true,reference,duplicate:true,...(prior.opportunity_context?{opportunity_context_recorded:true}:{}),
       message:'Your application is already recorded. No account or payment was created.'},origin);
    }catch{return emit(res,503,{ok:false,error:'intake_reconciliation_required'},origin)}
   }
@@ -169,9 +172,9 @@ export function createPartnerApplicationHandler({
      const prior=readRecord({dir:storeDir,key:secret,reference});
      if(prior.email===email&&prior.request_id===request_id&&
          prior.name===checked.value.name&&prior.audience===checked.value.audience&&
-         prior.region===checked.value.region&&prior.profile===checked.value.profile){
+         prior.region===checked.value.region&&prior.profile===checked.value.profile&&JSON.stringify(prior.opportunity_context)===JSON.stringify(checked.value.opportunity_context)){
       ensurePartnerAlert(storeDir,reference,prior.received_at);
-      return emit(res,200,{ok:true,received:true,reference,duplicate:true},origin);
+      return emit(res,200,{ok:true,received:true,reference,duplicate:true,...(prior.opportunity_context?{opportunity_context_recorded:true}:{})},origin);
      }
     }catch{}
    }
@@ -179,7 +182,7 @@ export function createPartnerApplicationHandler({
   }
   recent.set(limitKey,[...times,now()]);recentGlobal.push(now());
   try{onAlertQueued()}catch{}
-  return emit(res,201,{ok:true,received:true,reference,
+  return emit(res,201,{ok:true,received:true,reference,...(application.opportunity_context?{opportunity_context_recorded:true}:{}),
     message:'Application received for human review. No partner account or payment has been created.'},origin);
  };
 }
