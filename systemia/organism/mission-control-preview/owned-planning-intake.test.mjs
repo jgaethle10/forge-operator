@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {EvercraftPassport} from '../../passport/passport.mjs';
-import {stageOwnedPlanningReview,readOwnedPlanningReview,reconcileOwnedPlanningReview,readOwnedKaidancePlanningHandoff,readOwnedPlanningFeedback} from './owned-planning-intake.mjs';
+import {stageOwnedPlanningReview,readOwnedPlanningReview,reconcileOwnedPlanningReview,readOwnedKaidancePlanningHandoff,readOwnedPlanningFeedback,prepareOwnedReviewedContinuation} from './owned-planning-intake.mjs';
 const at='2026-12-19T19:01:00Z';
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'one-body-intake-'));fs.chmodSync(root,0o700);
@@ -190,7 +190,41 @@ test('synthetic phone proposal to durable two-turn planning and redacted feedbac
  assert.equal(JSON.stringify(done).includes(draft.summary),false);assert.equal(JSON.stringify(done).includes(token_file),false);
  assert.equal(calls.filter(x=>x.endsWith('/infer')).length,2);
  assert.equal(fs.readFileSync(f.goal,'utf8'),before);
+
+ // Independently installed owner decision and real scoped continuation selection.
+ // Synthetic owner approval is restricted to this fixture; no adapter is called.
+ const reviewDecisionFile=path.join(f.opts.authorityRoot,'one-body-continuation-'+done.content_fingerprint.slice(7)+'.json');
+ let specialistCalls=0;
+ const registry=createCapabilityRegistry([{capability_key:'probe',work_types:['research'],authority:'read-only',execute:async()=>{specialistCalls++;throw Error('preparation must not execute')}}]);
+ const prepare=(overrides={})=>prepareOwnedReviewedContinuation({...f.opts,companyOutDir,reviewDecisionFile,registry,...overrides});
+ assert.equal((await prepare()).status,'HOLD');
+ const canonical=await reconcileOwnedPlanningReview(f.opts);
+ const approval={schema:'evercraft.one-body.owner-continuation-review.v1',decision:'prepare_readonly_work',
+  candidate_id:done.candidate_id,content_fingerprint:done.content_fingerprint,
+  feedback_sha256:'sha256:'+sha(JSON.stringify(done)),owner_mapping_sha256:canonical.owner_mapping_sha256,
+  mission_key:canonical.mission_key,goal_key:canonical.goal_key,goal_revision:canonical.goal_revision,
+  goal_state_sha256:canonical.goal_state_sha256,admission_sha256:canonical.admission_sha256,
+  work_key:'review',capability_key:'probe',expires_at:'2026-12-19T20:00:00Z'};
+ f.put(reviewDecisionFile,{...approval,feedback_sha256:'sha256:'+'0'.repeat(64)});
+ assert.equal((await prepare()).reason,'owner_review_decision_hold');
+ f.put(reviewDecisionFile,{...approval,expires_at:at});
+ assert.equal((await prepare()).reason,'owner_review_decision_hold');
+ f.put(reviewDecisionFile,{...approval,capability_key:'unbound'});
+ assert.equal((await prepare()).reason,'existing_continuation_scope_hold');
+ f.put(reviewDecisionFile,approval);
+ const prepared=await prepare();
+ assert.equal(prepared.status,'READONLY_CONTINUATION_PREPARED_REVIEW_ONLY');
+ assert.equal(prepared.bindings.length,1);
+ assert.deepEqual(prepared.bindings[0].work,[{work_key:'review',capability_key:'probe'}]);
+ assert.equal(prepared.bindings[0].expected_goal_revision,canonical.goal_revision);
+ assert.equal(prepared.bindings[0].expected_state_sha256,canonical.goal_state_sha256);
+ assert.equal(prepared.execution_authorized,false);assert.equal(prepared.capacity_lease_verified,false);
+ assert.equal(specialistCalls,0);assert.equal(fs.readFileSync(f.goal,'utf8'),before);
+
  const receipt=path.join(companyOutDir,'prompt-forge',done.decision_ref.slice(7),'draft-plan.json');
  const corrupted=JSON.parse(fs.readFileSync(receipt,'utf8'));corrupted.draft.summary='altered';f.put(receipt,corrupted);
  assert.equal((await feedback()).status,'HOLD');
+ assert.equal((await prepare()).reason,'completed_planning_receipts_required');
 });
+
+import {createCapabilityRegistry} from '../capability-runtime.mjs';
