@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import crypto from 'node:crypto';
+import {PILOT_BODY_LIMIT,pilotAuthorized,parsePilotPhotos,normalizePilotPhoto} from '../findmypart/pilot-photo-intake.mjs';
 import {createNotificationClient} from '../notification-fabric/client.mjs';
 
 const ORIGIN='https://fabric.systemiacommandcenters.com';
@@ -28,7 +29,7 @@ function send(res,status,value){
  res.writeHead(status,{'content-type':'application/json; charset=utf-8','content-length':body.length,
    'cache-control':'no-store','x-content-type-options':'nosniff','vary':'origin',
    'access-control-allow-origin':ORIGIN,'access-control-allow-methods':'POST, OPTIONS',
-   'access-control-allow-headers':'content-type'});
+   'access-control-allow-headers':'content-type, x-fmp-pilot-token'});
  res.end(body);
 }
 function safeFolder(directory){
@@ -98,28 +99,70 @@ export function createFindMyPartInquiryHandler({
  storeDir=process.env.EVERCRAFT_FINDMYPART_LEADS_DIR||path.join(os.homedir(),'.local','state','evercraft','findmypart-leads'),
  key=process.env.EVERCRAFT_FINDMYPART_INTAKE_KEY_B64||'',
  now=Date.now,onAlertQueued=()=>{},
+ pilotTokenHash=process.env.EVERCRAFT_FINDMYPART_PILOT_TOKEN_SHA256||'',
+ pilotPython=process.env.EVERCRAFT_FINDMYPART_PILOT_PYTHON||'/usr/bin/python3',
 }={}){
  const recent=new Map();
+ let pilotBusy=false;
  return async function handle(req,res){
   if(String(req.headers.origin||'')!==ORIGIN)return send(res,403,{ok:false,error:'origin_not_allowed'});
   if(req.method==='OPTIONS')return send(res,204,{});
   if(req.method!=='POST')return send(res,405,{ok:false,error:'method_not_allowed'});
   if(!/^application\/json(?:\s*;|$)/i.test(req.headers['content-type']||''))return send(res,415,{ok:false,error:'json_required'});
-  let raw='',size=0;
-  try{for await(const chunk of req){size+=chunk.length;if(size>4096)return send(res,413,{ok:false,error:'request_too_large'});raw+=chunk.toString('utf8')}}
+  const token=req.headers['x-fmp-pilot-token'];
+  const pilot=token!==undefined;
+  if(pilot&&!pilotAuthorized(token,pilotTokenHash))return send(res,403,{ok:false,error:'pilot_unavailable'});
+  if(pilot&&pilotBusy)return send(res,429,{ok:false,error:'pilot_busy_retry'});
+  if(pilot)pilotBusy=true;
+  try{
+  const chunks=[];let size=0;
+  try{for await(const chunk of req){size+=chunk.length;if(size>(pilot?PILOT_BODY_LIMIT:4096))return send(res,413,{ok:false,error:'request_too_large'});chunks.push(chunk)}}
   catch{return send(res,400,{ok:false,error:'invalid_request'})}
-  let input;try{input=JSON.parse(raw)}catch{return send(res,400,{ok:false,error:'invalid_json'})}
+  let input;try{input=JSON.parse(Buffer.concat(chunks).toString('utf8'))}catch{return send(res,400,{ok:false,error:'invalid_json'})}
   const checked=validateFindMyPartInquiry(input);
   if(checked.honeypot)return send(res,202,{ok:true,received:false});
   if(checked.error)return send(res,422,{ok:false,error:checked.error});
+  if(!pilot&&(Object.hasOwn(input,'photos')||Object.hasOwn(input,'photo_consent')))return send(res,422,{ok:false,error:'photo_pilot_required'});
   // No buyer IP, cookies, card numbers, or URL parameters are stored.
   const hash=crypto.createHash('sha256').update(checked.value.email).digest('hex');
   const seen=(recent.get(hash)||[]).filter(time=>now()-time<3600000);
-  if(seen.length>=3)return send(res,429,{ok:false,error:'too_many_requests'});
+  if(!pilot&&seen.length>=3)return send(res,429,{ok:false,error:'too_many_requests'});
   let secret;
   try{secret=encryptionKey(key);safeFolder(storeDir);safeFolder(path.join(storeDir,'alert-outbox'))}
   catch{return send(res,503,{ok:false,error:'intake_unavailable'})}
-  const id='FMP-'+crypto.randomBytes(12).toString('hex').toUpperCase();
+  const id='FMP-'+(pilot?crypto.createHmac('sha256',secret).update('findmypart-pilot:'+token).digest('hex').slice(0,24):crypto.randomBytes(12).toString('hex')).toUpperCase();
+  if(pilot){
+   let photos;
+   try{photos=parsePilotPhotos(input)}catch{return send(res,422,{ok:false,error:'invalid_photo_evidence'})}
+   const fingerprint=crypto.createHash('sha256').update(JSON.stringify(checked.value)).update(JSON.stringify(photos.map(p=>crypto.createHash('sha256').update(p).digest('hex')))).digest('hex');
+   const target=path.join(storeDir,id+'.enc');
+   try{
+    let record;
+    if(fs.existsSync(target)){
+     record=readFindMyPartPrivateInquiry({storeDir,key:secret,reference:id});
+     if(record.pilot?.fingerprint!==fingerprint)return send(res,409,{ok:false,error:'pilot_already_submitted'});
+    }else{
+     const clean=[];
+     try{for(const photo of photos)clean.push(await normalizePilotPhoto(photo,{python:pilotPython}))}catch{return send(res,422,{ok:false,error:'photo_processing_failed'})}
+     record={schema:'evercraft.findmypart.customer-inquiry.v1',reference:id,received_at:new Date(now()).toISOString(),...checked.value,
+      state:'NEW_FREE_PILOT_REVIEW_REQUIRED',payment_created:false,agent_execution_authorized:false,
+      pilot:{research_fee_cents:0,fingerprint,photo_consent:true,photos:clean}};
+     // Atomic publication of complete ciphertext; a crash cannot publish a partial record.
+     const temp='.'+id+'-'+crypto.randomBytes(8).toString('hex')+'.tmp';
+     try{createFile(storeDir,temp,encrypt(JSON.stringify(record),secret));fs.linkSync(path.join(storeDir,temp),target)}finally{try{fs.unlinkSync(path.join(storeDir,temp))}catch{}}
+    }
+    const outbox=path.join(storeDir,'alert-outbox');
+    const notice=id+'.json';
+    const receiptDir=path.join(storeDir,'alert-receipts');
+    safeFolder(receiptDir);
+    if(!fs.existsSync(path.join(outbox,notice))&&!fs.existsSync(path.join(receiptDir,notice))){
+     createFile(outbox,notice,JSON.stringify({schema:'evercraft.findmypart.private-alert.v1',reference:id,received_at:record.received_at,has_customer_pii:false})+'\\n');
+    }
+    for(const directory of [storeDir,outbox,receiptDir]){const fd=fs.openSync(directory,'r');try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}}
+    try{onAlertQueued()}catch{}
+    return send(res,201,{ok:true,received:true,reference:id,research_fee_cents:0,message:'Private pilot request received for review. No payment or order has been created.'});
+   }catch{return send(res,503,{ok:false,error:'intake_receipt_unavailable'})}
+  }
   const receivedAt=new Date(now()).toISOString();
   const record={schema:'evercraft.findmypart.customer-inquiry.v1',reference:id,received_at:receivedAt,
     ...checked.value,state:'NEW_HUMAN_REVIEW_REQUIRED',payment_created:false,agent_execution_authorized:false};
@@ -135,6 +178,7 @@ export function createFindMyPartInquiryHandler({
   try{onAlertQueued()}catch{}
   return send(res,201,{ok:true,received:true,reference:id,
     message:'Part request received for review. No payment or order has been created.'});
+  }finally{if(pilot)pilotBusy=false}
  };
 }
 
