@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { buildLocalPriceIndex } from './price-index.mjs';
+import { composeHouseholdPlan } from './plan-composer.mjs';
 
 const now = new Date('2026-09-28T19:00:00-07:00');
 const base = {
@@ -71,3 +72,15 @@ test('grocery observations use the same local benchmark contract', () => {
 });
 
 console.log('HOUSEHOLD_FABRIC_PRICE_INDEX_PASS');
+
+test('existing price index and recovered composer count competing store choices once',()=>{
+ const observations=[300,320,400,420,440].map((price,i)=>({...base,id:'store-'+i,source_name:'Store '+i,source_url:'https://example.com/store-'+i,price_cents_per_unit:price}));
+ const x=buildLocalPriceIndex(observations,{now,quantity:10,mileage_cost_cents:0});
+ assert.equal(x.opportunities.length,2);
+ assert.equal(x.opportunities[0].exclusive_group,x.opportunities[1].exclusive_group);
+ const p=composeHouseholdPlan(x.opportunities,{now,mileage_cost_cents:0});
+ assert.equal(p.actions.length,1);
+ assert.equal(p.metrics.planned_money_kept_cents,1000);
+ assert.equal(p.alternatives[0].reason,'mutually_exclusive');
+ assert.equal(p.guardrails.inputs_independently_verified,false);
+});

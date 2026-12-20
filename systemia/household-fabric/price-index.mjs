@@ -147,6 +147,9 @@ export function buildLocalPriceIndex(rawObservations, options = {}) {
         eligibility: 'verified',
         gross_savings_cents: grossSavings,
         gross_earnings_cents: 0,
+        // One purchase of the specified item/unit/quantity, not every cheaper store.
+        exclusive_group: 'price-choice:' + hashId(category, itemKey, unit, quantity),
+        benefit_key: 'price-observation:' + hashId(row.id, itemKey, unit, quantity),
         distance_miles: row.distance_miles,
         travel_minutes: row.travel_minutes,
         sponsored: row.sponsored,

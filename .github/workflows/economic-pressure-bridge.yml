@@ -1,0 +1,60 @@
+name: Economic Pressure Atlas bridge tests
+on:
+  pull_request:
+    paths:
+      - 'systemia/household-fabric/economic-pressure-bridge.mjs'
+      - 'systemia/household-fabric/engine.mjs'
+      - 'systemia/household-fabric/engine.test.mjs'
+      - 'systemia/household-fabric/economic-pressure-page.test.mjs'
+      - 'public/economic-pressure/**'
+      - 'systemia/household-fabric/economic-pressure-proof.mjs'
+      - 'systemia/household-fabric/economic-pressure-bridge.test.mjs'
+      - 'systemia/household-fabric/economic-pressure-reviewed-snapshots.json'
+      - 'systemia/household-fabric/economic-pressure-review-referrals.json'
+      - 'systemia/household-fabric/ECONOMIC_PRESSURE_ATLAS.md'
+      - '.github/workflows/economic-pressure-bridge.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'systemia/household-fabric/economic-pressure-bridge.mjs'
+      - 'systemia/household-fabric/engine.mjs'
+      - 'systemia/household-fabric/engine.test.mjs'
+      - 'systemia/household-fabric/economic-pressure-page.test.mjs'
+      - 'public/economic-pressure/**'
+      - 'systemia/household-fabric/economic-pressure-proof.mjs'
+      - 'systemia/household-fabric/economic-pressure-bridge.test.mjs'
+      - 'systemia/household-fabric/economic-pressure-reviewed-snapshots.json'
+      - 'systemia/household-fabric/economic-pressure-review-referrals.json'
+permissions:
+  contents: read
+jobs:
+  bridge-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Test economic provenance and existing household ranking
+        run: |
+          node --test systemia/household-fabric/economic-pressure-bridge.test.mjs systemia/household-fabric/engine.test.mjs systemia/household-fabric/surface.test.mjs systemia/household-fabric/economic-pressure-page.test.mjs
+          node systemia/household-fabric/economic-pressure-proof.mjs > /tmp/yakima-pressure-proof.json
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          const r=JSON.parse(fs.readFileSync('/tmp/yakima-pressure-proof.json','utf8'));
+          const seed=JSON.parse(fs.readFileSync('systemia/household-fabric/economic-pressure-review-referrals.json','utf8'));
+          const at=Date.parse(r.generated_at);
+          assert.ok(Number.isFinite(at));
+          const eligible=seed.referrals.filter(x=>Date.parse(x.observed_at)<=at&&at<=Date.parse(x.expires_at)&&at-Date.parse(x.observed_at)<=7*86400000);
+          assert.equal(r.household_opportunities.status,'degraded');
+          assert.equal(r.measured_economic_context.length,7);
+          assert.ok(r.measured_economic_context.every(x=>x.measurement_state==='reviewed_official_snapshot_not_live'&&x.monetary_impact_cents===null));
+          const rows=r.household_opportunities.opportunities;
+          assert.deepEqual(rows.map(x=>x.id).sort(),eligible.map(x=>x.id).sort());
+          assert.ok(rows.every(x=>x.category==='benefit'&&x.requires_eligibility_check&&x.net_value_cents===0));
+          assert.equal(r.household_opportunities.headline.money_kept_cents,0);
+          assert.equal(r.household_opportunities.headline.money_earned_cents,0);
+          console.log('DATED_ATLAS_PROOF_PASS',r.generated_at,'eligible_referrals',eligible.length);
+          NODE
