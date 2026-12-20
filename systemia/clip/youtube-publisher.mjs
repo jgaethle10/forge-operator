@@ -2,7 +2,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { claimJournalPublish,completeJournalPublishClaim } from '../evercraft-home/clip-journal-claim.mjs';
+import { CLIP_JOURNAL_CLAIM_SCHEMA,claimJournalPublish,completeJournalPublishClaim } from '../evercraft-home/clip-journal-claim.mjs';
 
 const REPO_ROOT=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
 const CHANNEL_ID=/^UC[A-Za-z0-9_-]{22}$/;
@@ -84,6 +84,50 @@ function validateChunkSize(value){
   if(!Number.isInteger(value)||value<unit||value%unit!==0){
     throw new Error('youtube_chunk_size_must_be_256kb_multiple');
   }
+}
+
+function youtubeMetadata(config,input){
+  const requestedPrivacy=input.metadata.privacyStatus??config.defaultPrivacyStatus??'private';
+  if(!['private','unlisted','public'].includes(requestedPrivacy)){
+    throw new Error('youtube_privacy_status_invalid');
+  }
+
+  const metadata={
+    snippet:{
+      title:input.metadata.title,
+      description:input.metadata.description||'',
+      tags:input.metadata.tags||[],
+      categoryId:String(config.categoryId??'22'),
+    },
+    status:{
+      privacyStatus:requestedPrivacy,
+    },
+  };
+
+  return {metadata,requestedPrivacy};
+}
+
+function attemptIdentity(accountId,observedDigest,input,metadata){
+  const slug='youtube-'+crypto.createHash('sha256').update(JSON.stringify([accountId,observedDigest])).digest('hex');
+  const handoff={platform:'youtube',accountId,mediaSha256:observedDigest,
+    requestId:String(input.requestId??''),authorizationRef:String(input.authorizationRef??''),metadata};
+  return {slug,handoff};
+}
+
+function readPrivateClaim(root,slug){
+  const relative=path.relative(REPO_ROOT,root),reverse=path.relative(root,REPO_ROOT);
+  if(!relative.startsWith('..'+path.sep)||!reverse.startsWith('..'+path.sep)){
+    // Sibling paths may have multiple parent segments; neither root may contain the other.
+    const inside=r=>r===''||(!path.isAbsolute(r)&&r!=='..'&&!r.startsWith('..'+path.sep));
+    if(inside(relative)||inside(reverse)) throw new Error('clip_journal_state_must_be_outside_repository');
+  }
+  const fd=fs.openSync(path.join(root,slug+'.json'),fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+  try{
+    const s=fs.fstatSync(fd);
+    if(!s.isFile()||(s.mode&0o777)!==0o600||s.nlink!==1||s.size>16384||
+      (typeof process.getuid==='function'&&s.uid!==process.getuid()))throw new Error('youtube_claim_not_private');
+    return JSON.parse(fs.readFileSync(fd,'utf8'));
+  }finally{fs.closeSync(fd);}
 }
 
 export function createYouTubePublisherAdapter(config){
@@ -194,6 +238,47 @@ export function createYouTubePublisherAdapter(config){
     id:'youtube-data-api-v3-resumable',
     destination:'youtube',
     verified:config.verified===true,
+    // Explicit read-only observation. Never change the claim or upload again.
+    async reconcile(input){
+      if(config.allowReconcile!==true)throw new Error('youtube_reconciliation_not_authorized');
+      if(!config.accessToken?.trim())throw new Error('youtube_access_token_missing');
+      const accountId=String(config.expectedChannelId??'').trim();
+      if(!CHANNEL_ID.test(accountId))throw new Error('youtube_expected_channel_required');
+      const observedDigest=digestFile(input.mediaPath);
+      if(observedDigest!==input.mediaSha256)throw new Error('youtube_media_digest_mismatch');
+      const {metadata,requestedPrivacy}=youtubeMetadata(config,input);
+      const root=claimStateRoot(config.publishStateRoot);
+      const {slug,handoff}=attemptIdentity(accountId,observedDigest,input,metadata);
+      const prior=readPrivateClaim(root,slug);
+      const expected=crypto.createHash('sha256').update(JSON.stringify(handoff)).digest('hex');
+      if(prior?.schema!==CLIP_JOURNAL_CLAIM_SCHEMA||prior.slug!==slug||
+        prior.handoff_sha256!==expected||prior.state!=='reconciliation_required'||
+        prior.automatic_retry_allowed!==false)throw new Error('youtube_reconciliation_claim_mismatch');
+      const remoteId=String(prior.remote_id??'').trim();
+      const held={state:'reconciliation_required',remoteId:remoteId||null,
+        mediaSha256:observedDigest,automaticRetryAllowed:false,
+        claimModified:false,publicationAuthorityGranted:false};
+      if(!remoteId)return {...held,reason:'youtube_remote_id_unknown'};
+      try{
+        const identityResponse=await fetchImpl(CHANNEL_URL,{method:'GET',redirect:'error',headers:{Authorization:'Bearer '+config.accessToken}});
+        const identity=await responsePayload(identityResponse);
+        if(identityResponse.status!==200||identity?.nextPageToken||!Array.isArray(identity?.items)||
+          identity.items.length!==1||identity.items[0]?.id!==accountId)return {...held,reason:'youtube_channel_identity_mismatch'};
+        const response=await fetchImpl('https://www.googleapis.com/youtube/v3/videos?part=snippet%2Cstatus&id='+encodeURIComponent(remoteId),
+          {method:'GET',redirect:'error',headers:{Authorization:'Bearer '+config.accessToken}});
+        const payload=await responsePayload(response);
+        const item=payload?.items?.[0];
+        if(response.status!==200||!Array.isArray(payload?.items)||payload.items.length!==1||
+          item?.id!==remoteId||item?.snippet?.channelId!==accountId)return {...held,reason:'youtube_video_readback_unconfirmed'};
+        const observed={...held,observedPrivacyStatus:item.status?.privacyStatus??null,
+          observedUploadStatus:item.status?.uploadStatus??null,observedAt:new Date().toISOString(),
+          sourceRefs:['provider:youtube-videos-list-readback']};
+        if(item.status?.privacyStatus!==requestedPrivacy||item.status?.uploadStatus!=='processed')
+          return {...observed,reason:'youtube_video_readback_unconfirmed'};
+        return {...observed,state:'processed_observed',providerReadbackVerified:true,
+          claimResolutionRequired:true};
+      }catch{return {...held,reason:'youtube_video_readback_unavailable'};}
+    },
     async publish(input){
       if(config.allowPublish!==true) throw new Error('youtube_publish_not_authorized');
       if(!config.accessToken?.trim()) throw new Error('youtube_access_token_missing');
@@ -204,22 +289,7 @@ export function createYouTubePublisherAdapter(config){
       const total=fs.statSync(input.mediaPath).size;
       if(total<=0) throw new Error('youtube_media_empty');
       const mimeType=contentTypeFor(input.mediaPath);
-      const requestedPrivacy=input.metadata.privacyStatus??config.defaultPrivacyStatus??'private';
-      if(!['private','unlisted','public'].includes(requestedPrivacy)){
-        throw new Error('youtube_privacy_status_invalid');
-      }
-
-      const metadata={
-        snippet:{
-          title:input.metadata.title,
-          description:input.metadata.description||'',
-          tags:input.metadata.tags||[],
-          categoryId:String(config.categoryId??'22'),
-        },
-        status:{
-          privacyStatus:requestedPrivacy,
-        },
-      };
+      const {metadata,requestedPrivacy}=youtubeMetadata(config,input);
 
       // Confirm the token belongs to the one explicitly configured channel before
       // acquiring a durable account/media claim. No implicit default account.
@@ -236,12 +306,8 @@ export function createYouTubePublisherAdapter(config){
 
       // Reuse the existing exclusive-create claim primitive. The identity deliberately
       // excludes request ID, title and brand so a renamed retry cannot bypass it.
-      const slug='youtube-'+crypto.createHash('sha256').update(JSON.stringify([accountId,observedDigest])).digest('hex');
-      const claim=claimJournalPublish({repoRoot:REPO_ROOT,stateRoot,slug,handoff:{
-        platform:'youtube',accountId,mediaSha256:observedDigest,
-        requestId:String(input.requestId??''),authorizationRef:String(input.authorizationRef??''),
-        metadata,
-      }});
+      const {slug,handoff}=attemptIdentity(accountId,observedDigest,input,metadata);
+      const claim=claimJournalPublish({repoRoot:REPO_ROOT,stateRoot,slug,handoff});
       const reconciliation=(remoteId=null,reason='youtube_upload_outcome_unconfirmed')=>({
         state:'reconciliation_required',remoteId,reason,providerMayHavePublished:true,
         automaticRetryAllowed:false,mediaSha256:observedDigest,sourceRefs:['provider:youtube-data-api-v3'],
