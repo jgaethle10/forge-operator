@@ -73,3 +73,29 @@ export function assessContainmentEvidence({plan,evidence,nowMs}={}){
     execution_authorized:false,partner_enrollment_authorized:false,
   });
 }
+
+// Caller supplies bounded, already collected artifact bytes. No file reads,
+// parsing of artifact contents, signature validation or trust enrollment here.
+export function assessContainmentArtifactBundle({plan,evidence,artifacts,nowMs}={}){
+  const review=assessContainmentEvidence({plan,evidence,nowMs});
+  if(review.state==='HOLD')return review;
+  if(!keys(artifacts,controls))return hold('ARTIFACT_SET_INCOMPLETE_OR_UNKNOWN');
+  const rows=[];
+  for(const control of controls){
+    const bytes=artifacts[control];
+    if(!Buffer.isBuffer(bytes)||bytes.length===0||bytes.length>65536)
+      return hold('ARTIFACT_BYTES_INVALID:'+control);
+    const actual='sha256:'+createHash('sha256').update(bytes).digest('hex');
+    const row=evidence[control];
+    if(actual!==row.artifact_digest)return hold('ARTIFACT_DIGEST_MISMATCH:'+control);
+    rows.push([control,row.outcome,row.observer,row.observed_at_ms,
+      actual,Object.hasOwn(row,'observed_limit')?row.observed_limit:null]);
+  }
+  const packet=['evercraft.saban.containment-artifact-bundle.v1',plan.plan_digest,rows];
+  return Object.freeze({...review,
+    state:'ARTIFACT_BYTES_MATCH_REVIEW_REQUIRED',
+    artifact_bytes_matched:true,
+    artifact_bundle_digest:'sha256:'+createHash('sha256').update(JSON.stringify(packet)).digest('hex'),
+    artifact_contents_semantically_verified:false,
+  });
+}
