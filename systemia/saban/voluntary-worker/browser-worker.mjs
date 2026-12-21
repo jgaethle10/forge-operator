@@ -49,7 +49,9 @@ export async function createBrowserVoluntaryWorker({
   if(!handlers||typeof handlers!=='object'||!Object.keys(handlers).length){
     throw new Error('at_least_one_workload_handler_required');
   }
-  for(const [workload,handler] of Object.entries(handlers)){
+  // Freeze the registered own-property workload set for this enrollment.
+  const registeredHandlers=new Map(Object.entries(handlers));
+  for(const [workload,handler] of registeredHandlers){
     if(typeof handler!=='function') throw new Error(`invalid_handler:${workload}`);
   }
 
@@ -58,7 +60,8 @@ export async function createBrowserVoluntaryWorker({
   if(!Number.isFinite(resources.cpu_units)||resources.cpu_units<=0||
      !Number.isFinite(resources.memory_mb)||resources.memory_mb<=0||
      !Number.isFinite(resources.storage_gb)||resources.storage_gb<0||
-     resources.gpu_count>0||resources.gpu_models?.length)
+     (resources.gpu_count!==undefined&&resources.gpu_count!==0)||
+     (resources.gpu_models!==undefined&&(!Array.isArray(resources.gpu_models)||resources.gpu_models.length!==0)))
     throw new Error('explicit_browser_capacity_limits_required');
   const registration=await requestJson(`${base}/v1/providers/register`,{
     method:'POST',
@@ -68,7 +71,7 @@ export async function createBrowserVoluntaryWorker({
     body:{
       provider_id:providerId,
       resources:detectedResources(resources),
-      workload_classes:Object.keys(handlers),
+      workload_classes:Array.from(registeredHandlers.keys()),
       economics,
       trust:{uptime_7d:0,attested:false},
       terms_ref:'evercraft-browser-voluntary-worker-v1',
@@ -99,7 +102,7 @@ export async function createBrowserVoluntaryWorker({
     const proposal=(result.proposals||[]).find((row)=>!seenProposals.has(row.proposal_id));
     if(!proposal) return null;
     seenProposals.add(proposal.proposal_id);
-    if(!handlers[proposal.terms?.workload_class]){
+    if(!registeredHandlers.has(proposal.terms?.workload_class)){
       return requestJson(
         `${base}/v1/providers/${encodeURIComponent(providerId)}/proposals/${encodeURIComponent(proposal.proposal_id)}/respond`,
         {
@@ -138,7 +141,7 @@ export async function createBrowserVoluntaryWorker({
     const job=result.job;
     if(!job||seenJobs.has(job.job_id)) return null;
     seenJobs.add(job.job_id);
-    const handler=handlers[job.workload_class];
+    const handler=registeredHandlers.get(job.workload_class);
     if(typeof handler!=='function'){
       return requestJson(
         `${base}/v1/providers/${encodeURIComponent(providerId)}/jobs/${encodeURIComponent(job.job_id)}/result`,
@@ -218,7 +221,7 @@ export async function createBrowserVoluntaryWorker({
     schema:'evercraft.browser-voluntary-worker.v1',
     provider_id:providerId,
     registration_receipt:registration.receipt_hash,
-    workload_classes:Object.keys(handlers),
+    workload_classes:Array.from(registeredHandlers.keys()),
     resources:detectedResources(resources),
     tick,
     start(){
