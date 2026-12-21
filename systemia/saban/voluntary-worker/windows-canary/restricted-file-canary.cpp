@@ -60,6 +60,54 @@ struct Impersonation{
   ~Impersonation(){if(active&&!RevertToSelf())ExitProcess(91);}
   void finish(){if(active&&!RevertToSelf())ExitProcess(91);active=false;}
 };
+// New noninteractive station and desktop only. Never modify the ACL of the
+// existing session, switch the visible desktop, or reuse a named object.
+struct PrivateDesktop {
+  HWINSTA station=nullptr,originalStation=nullptr;
+  HDESK desktop=nullptr,originalDesktop=nullptr;
+  bool stationChanged=false;
+  std::wstring target;
+  void restore(){
+    if(!stationChanged)return;
+    if(!SetProcessWindowStation(originalStation))ExitProcess(98);
+    if(GetThreadDesktop(GetCurrentThreadId())!=originalDesktop&&
+       !SetThreadDesktop(originalDesktop))ExitProcess(98);
+    stationChanged=false;
+  }
+  ~PrivateDesktop(){
+    restore();
+    if(desktop)CloseDesktop(desktop);
+    if(station)CloseWindowStation(station);
+  }
+  void create(const std::wstring& unique,const std::wstring& base){
+    originalStation=GetProcessWindowStation();
+    originalDesktop=GetThreadDesktop(GetCurrentThreadId());
+    require(originalStation&&originalDesktop,"read original private supervisor context");
+    PSECURITY_DESCRIPTOR sd=nullptr;
+    // Grants apply ONLY to these newly created disposable GUI objects.
+    const std::wstring acl=base+L"(A;;GA;;;RC)";
+    require(ConvertStringSecurityDescriptorToSecurityDescriptorW(acl.c_str(),SDDL_REVISION_1,&sd,nullptr)!=0,"private desktop ACL");
+    Local memory{sd};
+    SECURITY_ATTRIBUTES sa{sizeof(sa),sd,FALSE};
+    SetLastError(ERROR_SUCCESS);
+    station=CreateWindowStationW(unique.c_str(),0,WINSTA_ALL_ACCESS,&sa);
+    const DWORD status=GetLastError();
+    require(station!=nullptr&&status!=ERROR_ALREADY_EXISTS,"create unique noninteractive station");
+    require(SetProcessWindowStation(station)!=0,"select disposable station in supervisor only");
+    stationChanged=true;
+    SetLastError(ERROR_SUCCESS);
+    desktop=CreateDesktopW(L"fixture",nullptr,nullptr,0,GENERIC_ALL,&sa);
+    const DWORD desktopStatus=GetLastError();
+    restore();
+    require(desktop!=nullptr&&desktopStatus!=ERROR_ALREADY_EXISTS,"create unique private desktop");
+    target=unique+L"\\fixture";
+  }
+  void clean(){
+    restore();
+    require(CloseDesktop(desktop)!=0,"close private desktop");desktop=nullptr;
+    require(CloseWindowStation(station)!=0,"close private station");station=nullptr;
+  }
+};
 static void proveRestrictedProcess(Fixture& f,HANDLE restricted,const std::wstring& base){
   wchar_t self[32768]{};
   const DWORD n=GetModuleFileNameW(nullptr,self,32768);
@@ -84,7 +132,11 @@ static void proveRestrictedProcess(Fixture& f,HANDLE restricted,const std::wstri
   limits.JobMemoryLimit=256ull*1024*1024;
   require(SetInformationJobObject(job.h,JobObjectExtendedLimitInformation,&limits,sizeof(limits))!=0,"set restricted child job limits");
   std::wstring cmd=L"\""+f.executable+L"\"";
-  STARTUPINFOW si{};si.cb=sizeof(si);
+  PrivateDesktop privateDesktop;
+  const auto split=f.dir.find_last_of(L"\\/");
+  require(split!=std::wstring::npos,"fixture station name");
+  privateDesktop.create(f.dir.substr(split+1),base);
+  STARTUPINFOW si{};si.cb=sizeof(si);si.lpDesktop=privateDesktop.target.data();
   PROCESS_INFORMATION pi{};
   // Supply only two OS path variables, never the caller's environment.
   // Preserve the same restricted SID and all fixture ACLs.
@@ -123,6 +175,7 @@ static void proveRestrictedProcess(Fixture& f,HANDLE restricted,const std::wstri
       Sleep(20);
     }
     require(empty,"restricted job remains populated");
+    privateDesktop.clean();
   }catch(...){
     if(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT){
       TerminateProcess(process.h,78);WaitForSingleObject(process.h,5000);
@@ -190,7 +243,7 @@ int wmain(int argc,wchar_t**){
     require(probe(f.protectedFile,FILE_READ_DATA).opened&&probe(f.protectedFile,FILE_WRITE_DATA).opened,"post-revert positive control");
     proveRestrictedProcess(f,restricted.h,base);
     f.clean();
-    std::cout<<R"({"schema":"evercraft.saban.windows-restricted-file-canary.v1","synthetic_only":true,"effective_restricted_token_observed":true,"unrestricted_positive_control":true,"shared_fixture_read_write_access":true,"protected_fixture_read_denied":true,"protected_fixture_write_denied":true,"post_revert_positive_control":true,"fixture_cleanup_confirmed":true,"fixed_restricted_primary_child_access_checks_passed":true,"primary_restriction_survives_revert":true,"restricted_child_job_empty":true,"arbitrary_workload_isolated":false,"protected_data_isolation_proven":false,"network_isolation_proven":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
+    std::cout<<R"({"schema":"evercraft.saban.windows-restricted-file-canary.v1","synthetic_only":true,"effective_restricted_token_observed":true,"unrestricted_positive_control":true,"shared_fixture_read_write_access":true,"protected_fixture_read_denied":true,"protected_fixture_write_denied":true,"post_revert_positive_control":true,"fixture_cleanup_confirmed":true,"private_noninteractive_desktop_fixture_used":true,"private_desktop_handles_closed":true,"fixed_restricted_primary_child_access_checks_passed":true,"primary_restriction_survives_revert":true,"restricted_child_job_empty":true,"arbitrary_workload_isolated":false,"protected_data_isolation_proven":false,"network_isolation_proven":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
     return 0;
   }catch(const std::exception& e){std::cerr<<"FILE_CANARY_HOLD: "<<e.what()<<std::endl;return 1;}
 }
