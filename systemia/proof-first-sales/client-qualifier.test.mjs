@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CLIENT_SCOUT_OFFERS, qualifyClientSignal, rankClientSignals } from './client-qualifier.mjs';
+import { CLIENT_SCOUT_OFFERS, qualifyClientSignal, rankClientSignals, matchPortfolioDemand } from './client-qualifier.mjs';
 const now = new Date('2026-11-15T20:00:00Z');
 
 test('maps distinct offers without pretending readiness equals payment', () => {
@@ -78,4 +78,39 @@ test('ranks actionable relationships first and deduplicates prospect keys', () =
   assert.equal(rows[0].prospect_key, 'y');
   assert.equal(rows[0].matched_offers[0].key, 'commercial_studio');
   assert.equal(CLIENT_SCOUT_OFFERS.length, 5);
+});
+
+test('portfolio matcher uses actual machine catalog outside the original five offers', () => {
+  const result = qualifyClientSignal({
+    prospect_key:'synthetic-portfolio', business:'Synthetic buyer',
+    source_kind:'client_request', evidence_refs:['synthetic:request'],
+    demand_text:'I need help with: help me prepare for this interview.',
+    scope_requested:true, budget_confirmed:true, delivery_capacity_confirmed:true
+  },now);
+  assert.equal(result.portfolio_demand_match.status,'catalog_read');
+  assert.ok(result.portfolio_demand_match.catalog_count>CLIENT_SCOUT_OFFERS.length);
+  assert.ok(result.portfolio_demand_match.candidates.some(x=>x.public_id==='career-command-interview-practice-machine-v1'&&x.adaptation_candidate));
+  assert.equal(result.reason,'portfolio_offer_adaptation_review_required');
+  assert.equal(result.paid_order_confirmed,false);
+  assert.equal(result.outreach_preflight.can_send_from_this_module,false);
+});
+test('portfolio matching cannot authorize held offers, unsupported pricing or a send',()=>{
+  const catalog={schema:'evercraft.machine-catalog.snapshot.v1',offer_count:2,offers:[
+    {public_id:'held-example',name:'Held example',intent_terms:['find an unusual replacement part'],commercial_state:'hold',payment_authority:'Evercraft Payments'},
+    {public_id:'sell-example',name:'Sell example',intent_terms:['find an unusual replacement part'],commercial_state:'sell_now',payment_authority:'Evercraft Payments'}
+  ]};
+  const r=matchPortfolioDemand({demand_text:'Find an unusual replacement part.',evidence_refs:['synthetic:request']},catalog);
+  assert.equal(r.match_count,2);
+  assert.equal(r.candidates[0].public_id,'sell-example');
+  assert.equal(r.candidates[1].adaptation_candidate,false);
+  assert.ok(r.candidates.every(x=>!x.checkout_authorized&&!x.send_authority&&!x.buyer_confirmed&&x.exact_price_review_required));
+  assert.equal(matchPortfolioDemand({demand_text:'find an unusual replacement part'},catalog).match_count,0);
+  assert.equal(matchPortfolioDemand({evidence_refs:['synthetic:x']},{...catalog,offer_count:3}).status,'catalog_unavailable_or_invalid');
+});
+test('unknown source and opt out never gain contact clearance through portfolio matching',()=>{
+  const raw={prospect_key:'synthetic-opt',business:'Synthetic',demand_text:'help me prepare for this interview',evidence_refs:['synthetic:request']};
+  assert.equal(qualifyClientSignal({...raw,source_kind:'unknown'},now).portfolio_demand_match.match_count,0);
+  const r=qualifyClientSignal({...raw,source_kind:'client_request',opted_out:true},now);
+  assert.equal(r.disposition,'do_not_contact');
+  assert.equal(r.outreach_preflight.state,'blocked');
 });
