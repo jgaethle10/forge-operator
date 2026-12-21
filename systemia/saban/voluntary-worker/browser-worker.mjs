@@ -1,17 +1,24 @@
 const sleep=(ms)=>new Promise((resolve)=>setTimeout(resolve,ms));
 
 async function requestJson(url,{method='GET',headers={},body=null}={}){
-  const response=await fetch(url,{
-    method,
-    headers:{
-      'content-type':'application/json',
-      ...headers,
-    },
-    body:body==null?undefined:JSON.stringify(body),
-  });
-  const payload=await response.json().catch(()=>({}));
-  if(!response.ok) throw new Error(`${response.status}:${payload.error||'request_failed'}`);
-  return payload;
+  const controller=new AbortController();
+  const timer=setTimeout(()=>controller.abort(),5000);
+  try{
+    const response=await fetch(url,{
+      method,
+      signal:controller.signal,
+      headers:{
+        'content-type':'application/json',
+        ...headers,
+      },
+      body:body==null?undefined:JSON.stringify(body),
+    });
+    const payload=await response.json();
+    if(!response.ok) throw new Error(`${response.status}:${payload.error||'request_failed'}`);
+    return payload;
+  }finally{
+    clearTimeout(timer);
+  }
 }
 
 function detectedResources(overrides={}){
@@ -81,6 +88,7 @@ export async function createBrowserVoluntaryWorker({
   let running=false,withdrawn=false,withdrawReceipt=null;
   let loopPromise=null;
   let activeTick=null;
+  let withdrawalInFlight=null;
   const shutdownController=new AbortController();
   let lastHeartbeat=0;
   const seenProposals=new Set();
@@ -248,7 +256,19 @@ export async function createBrowserVoluntaryWorker({
       // Non-cooperative handlers may still drain; this is not process termination.
       shutdownController.abort();
       // Do not claim remote withdrawal if the network request fails.
-      if(!withdrawReceipt)withdrawReceipt=await requestJson(`${base}/v1/providers/${encodeURIComponent(providerId)}/withdraw`,{method:'POST',headers,body:{}});
+      if(!withdrawReceipt){
+        if(!withdrawalInFlight){
+          withdrawalInFlight=requestJson(`${base}/v1/providers/${encodeURIComponent(providerId)}/withdraw`,{method:'POST',headers,body:{}})
+            .then(receipt=>{
+              if(receipt?.provider_id!==providerId||receipt.new_dispatch_blocked!==true||
+                 typeof receipt.receipt_hash!=='string'||!/^sha256:[0-9a-f]{64}$/.test(receipt.receipt_hash))
+                throw Error('withdrawal_acknowledgement_invalid');
+              withdrawReceipt=receipt;
+              return receipt;
+            }).finally(()=>{withdrawalInFlight=null;});
+        }
+        await withdrawalInFlight;
+      }
       await loopPromise;
       // Manual ticks may exist even when start() was never called.
       if(activeTick)await activeTick.catch(()=>{});
