@@ -52,7 +52,12 @@ try{
   handlers['evercraft.browser.sum.v1']=async()=>({result:{sum:-999}});
   handlers['added-after-enrollment']=async()=>({result:'forbidden'});
   assert.deepEqual(worker.workload_classes,['evercraft.browser.sum.v1']);
+  const firstPoll=worker.tick();
+  const overlappingPoll=worker.tick();
+  assert.equal(firstPoll,overlappingPoll,'overlapping manual polls share a single flight');
   worker.start();
+  assert.equal(worker.tick(),firstPoll,'loop and manual polling share a single flight');
+  await firstPoll;
 
   market=createEvercraftVoluntaryMarketAdapter({
     endpoint:exchange.endpoint,
@@ -120,6 +125,7 @@ try{
     host_supplied_handler_only:true,
     inherited_handler_not_advertised:true,
     post_registration_handler_replacement_ignored:true,
+    manual_and_loop_poll_single_flight:true,
     negotiated_through_same_exchange:true,
     bounded_job_executed:true,
     result:job.result,
