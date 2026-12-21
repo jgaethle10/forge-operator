@@ -9,6 +9,12 @@ const unapproved={exchangeEndpoint:'http://127.0.0.1:1',providerId:'held-worker'
 await assert.rejects(createBrowserVoluntaryWorker(unapproved),/explicit_compute_enrollment_consent_required/);
 await assert.rejects(createBrowserVoluntaryWorker({...unapproved,enrollmentConsent:true}),/explicit_compute_proposal_policy_required/);
 await assert.rejects(createBrowserVoluntaryWorker({...unapproved,enrollmentConsent:true,decideProposal:async()=>({decision:'reject'}),resources:{}}),/explicit_browser_capacity_limits_required/);
+// Explicit GPU declarations must be numeric zero and an empty model list.
+const approved={...unapproved,enrollmentConsent:true,decideProposal:async()=>({decision:'reject'})};
+for(const invalid of [{gpu_count:-1},{gpu_count:NaN},{gpu_count:Infinity},{gpu_count:'0'},{gpu_count:null},{gpu_models:{}},{gpu_models:' '},{gpu_models:null},{gpu_models:['GPU']}]){
+  await assert.rejects(createBrowserVoluntaryWorker({...approved,resources:{...approved.resources,...invalid}}),/explicit_browser_capacity_limits_required/);
+}
+await assert.rejects(createBrowserVoluntaryWorker({...approved,handlers:Object.create({proof:async()=>({})})}),/at_least_one_workload_handler_required/);
 const exchange=await startVoluntaryComputeExchange({
   host:'127.0.0.1',
   port:0,
