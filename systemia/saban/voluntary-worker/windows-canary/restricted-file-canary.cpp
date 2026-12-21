@@ -60,29 +60,16 @@ struct Impersonation{
   ~Impersonation(){if(active&&!RevertToSelf())ExitProcess(91);}
   void finish(){if(active&&!RevertToSelf())ExitProcess(91);active=false;}
 };
-// Fixed child checks only these two synthetic names in its dedicated cwd.
-// No path, workload, credentials, network or executable supplied by a caller.
-static int primaryChild(){
-  HANDLE raw=nullptr;
-  if(!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&raw))return 92;
-  Handle token(raw);
-  TOKEN_TYPE type{};DWORD count=0;
-  if(!GetTokenInformation(token.h,TokenType,&type,sizeof(type),&count)||
-     type!=TokenPrimary||!IsTokenRestricted(token.h))return 93;
-  // Reverting thread impersonation must not restore the parent's primary token.
-  if(!RevertToSelf())return 94;
-  if(!probe(L"shared.txt",FILE_READ_DATA).opened||
-     !probe(L"shared.txt",FILE_WRITE_DATA).opened)return 95;
-  const auto r=probe(L"protected.txt",FILE_READ_DATA);
-  const auto w=probe(L"protected.txt",FILE_WRITE_DATA);
-  return !r.opened&&r.error==ERROR_ACCESS_DENIED&&!w.opened&&w.error==ERROR_ACCESS_DENIED?0:96;
-}
 static void proveRestrictedProcess(Fixture& f,HANDLE restricted,const std::wstring& base){
   wchar_t self[32768]{};
   const DWORD n=GetModuleFileNameW(nullptr,self,32768);
   require(n>0&&n<32768,"own executable path");
+  const std::wstring ownPath(self);
+  const auto separator=ownPath.find_last_of(L"\\/");
+  require(separator!=std::wstring::npos,"fixed child build directory");
+  const auto childPath=ownPath.substr(0,separator+1)+L"restricted-file-child.exe";
   f.executable=f.dir+L"\\fixture-child.exe";
-  require(CopyFileW(self,f.executable.c_str(),TRUE)!=0,"create disposable executable copy");
+  require(CopyFileW(childPath.c_str(),f.executable.c_str(),TRUE)!=0,"create disposable fixed child copy");
   f.exeMade=true;
   PSECURITY_DESCRIPTOR sd=nullptr;
   const std::wstring executableAcl=base+L"(A;;FRFX;;;RC)";
@@ -96,13 +83,21 @@ static void proveRestrictedProcess(Fixture& f,HANDLE restricted,const std::wstri
   limits.BasicLimitInformation.ActiveProcessLimit=1;
   limits.JobMemoryLimit=256ull*1024*1024;
   require(SetInformationJobObject(job.h,JobObjectExtendedLimitInformation,&limits,sizeof(limits))!=0,"set restricted child job limits");
-  std::wstring cmd=L"\""+f.executable+L"\" --synthetic-primary-child";
+  std::wstring cmd=L"\""+f.executable+L"\"";
   STARTUPINFOW si{};si.cb=sizeof(si);
   PROCESS_INFORMATION pi{};
-  // No inherited handles or parent environment (empty Unicode environment block).
-  wchar_t environment[2]={0,0};
+  // Supply only two OS path variables, never the caller's environment.
+  // Preserve the same restricted SID and all fixture ACLs.
+  wchar_t windows[32768]{};
+  const UINT wn=GetWindowsDirectoryW(windows,32768);
+  require(wn>0&&wn<32768,"OS path lookup");
+  std::wstring environment=L"SystemRoot="+std::wstring(windows);
+  environment.push_back(L'\0');
+  environment+=L"windir="+std::wstring(windows);
+  environment.push_back(L'\0');
+  environment.push_back(L'\0');
   require(CreateProcessAsUserW(restricted,f.executable.c_str(),cmd.data(),nullptr,nullptr,FALSE,
-    CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,environment,f.dir.c_str(),&si,&pi)!=0,
+    CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,environment.data(),f.dir.c_str(),&si,&pi)!=0,
     "create restricted primary process");
   Handle process(pi.hProcess),thread(pi.hThread);
   try{
@@ -135,8 +130,7 @@ static void proveRestrictedProcess(Fixture& f,HANDLE restricted,const std::wstri
     throw;
   }
 }
-int wmain(int argc,wchar_t** argv){
-  if(argc==2&&std::wstring(argv[1])==L"--synthetic-primary-child")return primaryChild();
+int wmain(int argc,wchar_t**){
   if(argc!=1)return 2;
   try{
     HANDLE raw=nullptr;
