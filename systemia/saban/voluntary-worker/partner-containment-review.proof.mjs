@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
-import {assessContainmentEvidence,requiredContainmentControls,containmentPlanDigest,assessContainmentArtifactBundle,assessSignedContainmentBundle,containmentObserverSigningPayload} from './partner-containment-review.mjs';
+import {createAmbientTrustRecord,markAmbientCandidate,authorizeAmbientDevice,heartbeatAmbientDevice,revokeAmbientDevice} from '../ambient-device-trust.mjs';
+import {normalizeMicroDeviceManifest} from '../microseed-device-bridge.mjs';
+import {assessContainmentEvidence,requiredContainmentControls,containmentPlanDigest,assessContainmentArtifactBundle,assessSignedContainmentBundle,containmentObserverSigningPayload,assessAmbientContainmentBundle} from './partner-containment-review.mjs';
 
 const nowMs=1800000000000;
 const digest=c=>'sha256:'+c.repeat(64);
@@ -112,5 +114,41 @@ for(const patch of [{key_id:'wrong'},{challenge_digest:digest('f')},{bundle_dige
 assert.equal(signed(attestation,anchor,changed).state,'HOLD');
 assert.equal(signed(attestation,anchor,bundledEvidence,{...artifacts,[first]:Buffer.from('tampered')}).state,'HOLD');
 assert.equal(assessSignedContainmentBundle({plan,evidence:bundledEvidence,artifacts,attestation,nowMs}).state,'HOLD');
+const iso=n=>new Date(n).toISOString();
+const observerManifest=normalizeMicroDeviceManifest({
+  device_id:'fixture-observer',bridge_mode:'native_agent',compute_execution_mode:'none',
+  authorization_ref:'synthetic-only-approval',supported_workloads:[],
+  capabilities:[{kind:'containment_observer',operations:['review_evidence'],
+    metadata:{platform:plan.platform,scope_digest:plan.scope_digest}}],
+  attestation:{mode:'device',device_identity:'fixture-observer-identity',receipt_signing_required:true,
+    receipt_public_key_pem:anchor.public_key_pem,receipt_key_id:anchor.key_id},
+  observed_at:iso(nowMs-3000),
+});
+let trust=createAmbientTrustRecord({device_id:observerManifest.device_id,observed_at:iso(nowMs-3000)});
+trust=markAmbientCandidate(trust,{capability_manifest_hash:observerManifest.manifest_hash,observed_at:iso(nowMs-2500)});
+trust=authorizeAmbientDevice(trust,{approval_ref:'synthetic-only-approval',expires_at:iso(nowMs+2000),
+  heartbeat_target_seconds:30,attestation_mode:'device',attestation_identity:'fixture-observer-identity',authorized_at:iso(nowMs-2000)});
+trust=heartbeatAmbientDevice(trust,{capability_manifest_hash:observerManifest.manifest_hash,
+  attestation_identity:'fixture-observer-identity',observed_at:iso(nowMs-500)});
+const ambientUnsigned={...unsigned,manifest_digest:observerManifest.manifest_hash};
+const ambientAttestation={...ambientUnsigned,signature_base64:sign(null,containmentObserverSigningPayload(ambientUnsigned),privateKey).toString('base64')};
+const ambient=(r=trust,m=observerManifest,expectedObserverDeviceId='fixture-observer')=>
+  assessAmbientContainmentBundle({plan,evidence:bundledEvidence,artifacts,attestation:ambientAttestation,
+    expectedObserverDeviceId,ambientRecord:r,observerManifest:m,nowMs});
+const ambientGood=ambient();
+assert.equal(ambientGood.state,'AMBIENT_SNAPSHOT_SIGNATURE_MATCH_REVIEW_REQUIRED');
+assert.equal(ambientGood.supplied_ambient_snapshot_matches,true);
+for(const k of ['current_registry_trust_verified','external_evidence_authenticated','execution_authorized','partner_enrollment_authorized','hardware_isolation_verified'])
+  assert.equal(ambientGood[k],false);
+for(const patch of [{last_heartbeat_at:'invalid'},{last_heartbeat_at:iso(nowMs+1)},
+  {last_heartbeat_at:iso(nowMs-60001)},{authorization_expires_at:'invalid'},
+  {authorization_expires_at:iso(nowMs)},{authorization_ref_hash:digest('f')},
+  {attestation_identity:'wrong'},{heartbeat_target_seconds:Infinity},{history:[]}]){
+  assert.equal(ambient({...trust,...patch}).state,'HOLD');
+}
+assert.equal(ambient(revokeAmbientDevice(trust,{approval_ref:'fixture-revoke',revoked_at:iso(nowMs)})).state,'HOLD');
+assert.equal(ambient(trust,observerManifest,'wrong-observer').state,'HOLD');
+assert.equal(ambient(trust,{...observerManifest,compute_execution_mode:'native_device'}).state,'HOLD');
+assert.equal(ambient(trust,{...observerManifest,declared_capabilities:[]}).state,'HOLD');
 console.log(JSON.stringify({ok:true,synthetic_only:true,controls:11,
-  complete_packet_still_held_for_review:true,negative_cases:80,pinned_observer_signature_fixture:true,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
+  complete_packet_still_held_for_review:true,negative_cases:93,ambient_snapshot_binding_fixture:true,pinned_observer_signature_fixture:true,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
