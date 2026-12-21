@@ -307,3 +307,26 @@ test('batch cannot claim a future source verification',()=>{
   assert.equal(result.report.source_status.contribution,'invalid');
  }finally{fs.rmSync(base,{recursive:true,force:true})}
 });
+
+test('AliEV standing source hold follows qualified contribution and checkout, with no dispatch',()=>{
+ const session={schema:'evercraft.kaidance.aliev-session-continuity.v1',observed_at:stamp,
+  live_source_refresh_verified:false,source_ingest_authorized:false,
+  execution_authorized:false,commercial_release_authorized:false};
+ const task={work_key:'aliev:session-freshness-reconcile',lane_key:'energy-infrastructure',priority:1,
+  action:'reconcile_owned_aliev_session_ingest_freshness_and_report_consumption',
+  authority:'systemia_operator_review_required',execution_authorized:false,
+  source_ingest_authorized:false,report_release_authorized:false};
+ const evaluate=(sources={},over={})=>planKaidanceNextAction({now,
+  companyReport:{...companyReport,aliev_session_continuity:session},
+  companyQueue:{...companyQueue,candidates:[...companyQueue.candidates,{...task,...over}]},sources});
+ const standing=evaluate();
+ assert.equal(standing.report.current_next_action.work_key,task.work_key);
+ assert.equal(standing.report.current_next_action.priority,3.5);
+ assert.equal(standing.report.current_next_action.dispatch_authorized,false);
+ assert.equal(standing.snapshot.counts.admitted,0);
+ const contribution=evaluate({contribution:fresh(contributionFixture())});
+ assert.equal(contribution.report.current_next_action.work_key,'contribution:github:example/project#1');
+ assert.ok(contribution.report.candidates.some(x=>x.work_key===task.work_key));
+ assert.equal(evaluate({checkout:fresh(checkout),checkoutActions:fresh(checkoutActions)}).report.current_next_action.work_key,'checkout:verified-candidates');
+ assert.ok(!evaluate({}, {source_ingest_authorized:true}).report.candidates.some(x=>x.work_key===task.work_key));
+});
