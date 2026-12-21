@@ -98,6 +98,8 @@ static int treeChild(){
   return 0;
 }
 static void proveTreeStop(const wchar_t* self){
+  Handle port(CreateIoCompletionPort(INVALID_HANDLE_VALUE,nullptr,0,1));
+  require(port.h!=nullptr,"create dedicated tree notification port");
   Handle job(CreateJobObjectW(nullptr,nullptr));
   require(job.h!=nullptr,"create fixed tree job");
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
@@ -110,6 +112,10 @@ static void proveTreeStop(const wchar_t* self){
   require(QueryInformationJobObject(job.h,JobObjectExtendedLimitInformation,&readback,sizeof(readback),nullptr)!=0&&
     readback.BasicLimitInformation.LimitFlags==limits.BasicLimitInformation.LimitFlags&&
     readback.BasicLimitInformation.ActiveProcessLimit==2&&readback.JobMemoryLimit==limits.JobMemoryLimit,"tree limit readback");
+  JOBOBJECT_ASSOCIATE_COMPLETION_PORT association{};
+  association.CompletionKey=job.h;
+  association.CompletionPort=port.h;
+  require(SetInformationJobObject(job.h,JobObjectAssociateCompletionPortInformation,&association,sizeof(association))!=0,"associate tree notification port");
   std::wstring cmd=L"\""+std::wstring(self)+L"\" --synthetic-tree-parent";
   STARTUPINFOW si{};si.cb=sizeof(si);
   PROCESS_INFORMATION pi{};
@@ -121,29 +127,31 @@ static void proveTreeStop(const wchar_t* self){
     BOOL member=FALSE;
     require(IsProcessInJob(parent.h,job.h,&member)!=0&&member,"tree root membership");
     require(ResumeThread(thread.h)!=static_cast<DWORD>(-1),"resume tree root");
-    // Windows returns a variable-length PID list and can report ERROR_MORE_DATA
-    // while membership is changing. Use bounded spare capacity; never accept
-    // a partial list, increase the job's active limit, or enumerate the host.
-    struct { DWORD assigned;DWORD listed;ULONG_PTR ids[16]; } members{};
+    // Notifications identify candidates only; delivery is not guaranteed.
+    // Missing notifications are HOLD, not evidence of absence. Confirm live
+    // membership and accounting independently using the owned job handle.
     DWORD childId=0;
-    for(int i=0;i<150;++i){
+    bool rootNotified=false;
+    const auto deadline=GetTickCount64()+3000;
+    while(GetTickCount64()<deadline&&(!rootNotified||childId==0)){
       require(WaitForSingleObject(parent.h,0)==WAIT_TIMEOUT,"tree root exited before observation");
-      members={};
-      if(!QueryInformationJobObject(job.h,JobObjectBasicProcessIdList,&members,sizeof(members),nullptr)){
-        const DWORD error=GetLastError();
-        require(error==ERROR_MORE_DATA,"read owned job membership list");
-        require(members.assigned<=2&&members.listed<=2,"unexpected incomplete job membership");
-        Sleep(20);continue;
+      DWORD message=0;ULONG_PTR key=0;LPOVERLAPPED payload=nullptr;
+      if(!GetQueuedCompletionStatus(port.h,&message,&key,&payload,50)){
+        require(GetLastError()==WAIT_TIMEOUT,"tree notification query failed");
+        continue;
       }
-      require(members.assigned<=2&&members.listed<=members.assigned,"unexpected job membership");
-      if(members.assigned==2&&members.listed==2){
-        require(members.ids[0]==pi.dwProcessId||members.ids[1]==pi.dwProcessId,"tree root absent");
-        const ULONG_PTR id=members.ids[0]==pi.dwProcessId?members.ids[1]:members.ids[0];
-        require(id>0&&id<=MAXDWORD&&id!=pi.dwProcessId,"invalid descendant identity");
-        childId=static_cast<DWORD>(id);break;
+      require(key==reinterpret_cast<ULONG_PTR>(job.h),"unexpected notification source");
+      if(message==JOB_OBJECT_MSG_NEW_PROCESS){
+        const auto id=reinterpret_cast<ULONG_PTR>(payload);
+        require(id>0&&id<=MAXDWORD,"invalid job notification identity");
+        if(id==pi.dwProcessId)rootNotified=true;
+        else{
+          require(childId==0||childId==id,"unexpected third job member");
+          childId=static_cast<DWORD>(id);
+        }
       }
-      Sleep(20);
     }
+    require(rootNotified,"root job notification missing");
     require(childId!=0,"live descendant not observed");
     // Pin exact process handles and verify job membership before accepting evidence.
     Handle child(OpenProcess(SYNCHRONIZE|PROCESS_QUERY_INFORMATION,FALSE,childId));
@@ -151,13 +159,16 @@ static void proveTreeStop(const wchar_t* self){
     BOOL childMember=FALSE;
     require(GetProcessId(child.h)==childId&&IsProcessInJob(child.h,job.h,&childMember)!=0&&childMember,"descendant membership mismatch");
     require(WaitForSingleObject(parent.h,0)==WAIT_TIMEOUT&&WaitForSingleObject(child.h,0)==WAIT_TIMEOUT,"tree not live");
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION live{};
+    require(QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,&live,sizeof(live),nullptr)!=0&&
+      live.ActiveProcesses==2,"tree active process accounting mismatch");
     require(TerminateJobObject(job.h,79)!=0,"terminate owned tree job");
     require(WaitForSingleObject(parent.h,5000)==WAIT_OBJECT_0&&WaitForSingleObject(child.h,5000)==WAIT_OBJECT_0,"tree termination incomplete");
     DWORD parentExit=0,childExit=0;
     require(GetExitCodeProcess(parent.h,&parentExit)!=0&&GetExitCodeProcess(child.h,&childExit)!=0&&
       parentExit==79&&childExit==79,"tree exit codes not confirmed");
     require(waitEmpty(job.h),"tree job remains populated");
-    std::cout<<R"({"schema":"evercraft.saban.windows-tree-stop-canary.v1","synthetic_only":true,"live_root_and_inherited_job_member_observed":true,"both_exact_handles_signaled":true,"both_exit_codes_matched":true,"post_stop_active_processes":0,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
+    std::cout<<R"({"schema":"evercraft.saban.windows-tree-stop-canary.v1","synthetic_only":true,"live_root_and_inherited_job_member_observed":true,"job_scoped_notifications_observed":true,"pre_stop_active_processes":2,"both_exact_handles_signaled":true,"both_exit_codes_matched":true,"post_stop_active_processes":0,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
   }catch(...){
     // If assignment failed, only the root created above can need direct cleanup.
     TerminateJobObject(job.h,78);
