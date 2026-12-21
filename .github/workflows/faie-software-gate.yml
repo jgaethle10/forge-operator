@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'systemia/faie/**'
+      - 'scripts/faie-partner-end-to-end.mjs'
+      - 'tests/faie-water-gate-diagnostic.test.mjs'
       - 'scripts/faie-browser-partner-acceptance.mjs'
       - 'scripts/faie-soil-live-acceptance.mjs'
       - 'scripts/faie-land-history-readonly-audit.mjs'
@@ -28,6 +30,8 @@ on:
       - main
     paths:
       - 'systemia/faie/**'
+      - 'scripts/faie-partner-end-to-end.mjs'
+      - 'tests/faie-water-gate-diagnostic.test.mjs'
       - 'scripts/faie-browser-partner-acceptance.mjs'
       - 'scripts/faie-soil-live-acceptance.mjs'
       - 'scripts/faie-land-history-readonly-audit.mjs'
@@ -120,6 +124,9 @@ jobs:
 
       - name: FAIE Saban swarm proof
         run: npm run proof:saban-faie
+
+      - name: FAIE water evidence diagnostic contract (offline)
+        run: node --test tests/faie-water-gate-diagnostic.test.mjs
 
       - name: FAIE real public API evidence and comparison acceptance (pre-deploy)
         run: node scripts/faie-partner-end-to-end.mjs
