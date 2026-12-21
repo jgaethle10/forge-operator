@@ -23,22 +23,22 @@ const positive=v=>Number.isSafeInteger(v)&&v>0;
 // Canonical binding, not a signature or independent attestation.
 export function containmentPlanDigest(plan){
   const canonical=[
-    'evercraft.saban.containment-plan.v2',plan.platform,plan.source_commit,
-    plan.scope_digest,plan.challenge_digest,plan.issued_at_ms,plan.expires_at_ms,...limitKeys.map(k=>plan.limits[k])
+    'evercraft.saban.containment-plan.v3',plan.platform,plan.source_commit,
+    plan.scope_digest,plan.subject_digest,plan.challenge_digest,plan.issued_at_ms,plan.expires_at_ms,...limitKeys.map(k=>plan.limits[k])
   ];
   return 'sha256:'+createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 const hold=reason=>Object.freeze({
-  schema:'evercraft.saban.partner-containment-review.v2',
+  schema:'evercraft.saban.partner-containment-review.v3',
   state:'HOLD',reason,external_evidence_authenticated:false,
   hardware_isolation_verified:false,execution_authorized:false,
   partner_enrollment_authorized:false,
 });
 export function assessContainmentEvidence({plan,evidence,nowMs}={}){
-  if(!keys(plan,['platform','source_commit','plan_digest','scope_digest','challenge_digest','issued_at_ms','expires_at_ms','limits'])||
+  if(!keys(plan,['platform','source_commit','plan_digest','scope_digest','subject_digest','challenge_digest','issued_at_ms','expires_at_ms','limits'])||
      !['linux','windows'].includes(plan.platform)||!pin(plan.source_commit)||
      !hash(plan.plan_digest)||!hash(plan.scope_digest)||
-     !hash(plan.challenge_digest)||!positive(nowMs)||!positive(plan.issued_at_ms)||
+     !hash(plan.subject_digest)||!hash(plan.challenge_digest)||!positive(nowMs)||!positive(plan.issued_at_ms)||
      !positive(plan.expires_at_ms)||plan.issued_at_ms>nowMs||plan.expires_at_ms<=nowMs||
      plan.expires_at_ms-plan.issued_at_ms>86400000)
     return hold('PLAN_MISSING_INVALID_OR_EXPIRED');
@@ -68,7 +68,7 @@ export function assessContainmentEvidence({plan,evidence,nowMs}={}){
   // The caller must supply the independently issued challenge from trusted state.
   // No actual readback, signature validation, replay ledger, policy approval, or execution.
   return Object.freeze({
-    schema:'evercraft.saban.partner-containment-review.v2',
+    schema:'evercraft.saban.partner-containment-review.v3',
     state:'CONSISTENT_PACKET_REVIEW_REQUIRED',
     controls_present:controls.length,
     external_evidence_authenticated:false,hardware_isolation_verified:false,
@@ -161,8 +161,15 @@ export function assessSignedContainmentBundle({plan,evidence,artifacts,attestati
 // This does not read a live registry or grant any observer role.
 const instant=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&
   new Date(v).toISOString()===v?Date.parse(v):NaN;
+// Subject identity comes from the caller's trusted inventory, not evidence.
+// A digest binds the identifiers but cannot establish physical independence.
+export function containmentSubjectDigest(subject){
+  return 'sha256:'+createHash('sha256').update(JSON.stringify([
+    'evercraft.saban.containment-subject.v1',subject.device_id,subject.attestation_identity
+  ])).digest('hex');
+}
 export function assessAmbientContainmentBundle({plan,evidence,artifacts,attestation,
-  expectedObserverDeviceId,ambientRecord,observerManifest,nowMs}={}){
+  expectedObserverDeviceId,expectedSubject,ambientRecord,observerManifest,nowMs}={}){
   const review=assessContainmentArtifactBundle({plan,evidence,artifacts,nowMs});
   if(review.state==='HOLD')return review;
   try{
@@ -181,6 +188,14 @@ export function assessAmbientContainmentBundle({plan,evidence,artifacts,attestat
       m.attestation.receipt_signing_required!==true||
       m.compute_execution_mode!=='none'||m.supported_workloads?.length!==0)
       return hold('AMBIENT_OBSERVER_BINDING_INVALID');
+    if(!keys(expectedSubject,['device_id','attestation_identity'])||
+      !signerId(expectedSubject.device_id)||!signerId(expectedSubject.attestation_identity))
+      return hold('CONTAINMENT_SUBJECT_REQUIRED');
+    if(expectedSubject.device_id.toLowerCase()===r.device_id.toLowerCase()||
+      expectedSubject.attestation_identity.toLowerCase()===r.attestation_identity.toLowerCase())
+      return hold('OBSERVER_SUBJECT_IDENTITY_OVERLAP');
+    if(containmentSubjectDigest(expectedSubject)!==plan.subject_digest)
+      return hold('CONTAINMENT_SUBJECT_BINDING_MISMATCH');
     const expiry=instant(r.authorization_expires_at),heartbeat=instant(r.last_heartbeat_at);
     if(!positive(expiry)||!positive(heartbeat)||expiry<=nowMs||heartbeat>nowMs||
       nowMs-heartbeat>r.heartbeat_target_seconds*2000||
@@ -190,8 +205,9 @@ export function assessAmbientContainmentBundle({plan,evidence,artifacts,attestat
     if(!Array.isArray(caps)||caps.length!==1||
       caps[0].kind!=='containment_observer'||
       caps[0].operations?.length!==1||caps[0].operations[0]!=='review_evidence'||
-      !keys(caps[0].metadata,['platform','scope_digest'])||
-      caps[0].metadata.platform!==plan.platform||caps[0].metadata.scope_digest!==plan.scope_digest)
+      !keys(caps[0].metadata,['platform','scope_digest','subject_digest'])||
+      caps[0].metadata.platform!==plan.platform||caps[0].metadata.scope_digest!==plan.scope_digest||
+      caps[0].metadata.subject_digest!==plan.subject_digest)
       return hold('AMBIENT_OBSERVER_ROLE_NOT_BOUND');
     if(!Array.isArray(r.history)||r.history.length>10000)
       return hold('AMBIENT_OBSERVER_AUTHORIZATION_HISTORY_INVALID');
@@ -211,7 +227,8 @@ export function assessAmbientContainmentBundle({plan,evidence,artifacts,attestat
     const signed=assessSignedContainmentBundle({plan,evidence,artifacts,attestation,trustedAnchor:anchor,nowMs});
     if(signed.state==='HOLD')return signed;
     return Object.freeze({...signed,state:'AMBIENT_SNAPSHOT_SIGNATURE_MATCH_REVIEW_REQUIRED',
-      supplied_ambient_snapshot_matches:true,current_registry_trust_verified:false,
+      supplied_ambient_snapshot_matches:true,subject_observer_ids_distinct:true,
+      physical_observer_independence_verified:false,current_registry_trust_verified:false,
       external_evidence_authenticated:false});
   }catch{return hold('AMBIENT_OBSERVER_SNAPSHOT_INVALID');}
 }
