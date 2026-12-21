@@ -1,0 +1,9 @@
+# Harbor publication revision fence
+
+EOD 006 proved the cross-agent GitHub handoff and actual Page publication. Revision 1 was published; the later departmental caption must not create a second post. See receipts/eod-006-20261214.json. Harbor reported independent caption readback; original media digest readback is not established.
+
+The existing Gravity story gate permits editorial angles and updates. For one-shot packages such as EOD, the new complementary fence binds stable package ID + Page, current approved revision, exact caption and ordered rendered media digests, reviewed bytes, separate scope, and prior durable claims. Any prior attempt is held until reconciliation, including older revisions. A pass is only READY_FOR_ATOMIC_CLAIM, never a provider grant.
+
+Integration: use existing Systemia owner-controlled ledger and one common lock for latest-pointer verification and durable attempt claim immediately before provider mutation. All revision writers and publishing workers must share this serialization boundary. Reject missing coverage rather than assuming an empty ledger. Browser and API publisher paths must share it. Store actual provider ID and independently observed caption/media association. Where providers re-encode images, do not claim byte identity from a visual match; preserve exact pre-upload digests and separate provider association evidence. The strict readback function intentionally holds if exact independent media digest evidence is unavailable. Extend with separately qualified association evidence before live use; do not synthesize digests. No new scheduler, account, grant or provider write. The observed receipt is evidence for reconciliation, not an authenticated ledger import.
+
+Test: node --test systemia/distribution/harbor/publication-revision-fence.test.mjs
