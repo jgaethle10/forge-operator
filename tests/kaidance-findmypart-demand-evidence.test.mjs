@@ -101,3 +101,67 @@ test('existing company heartbeat includes P0 private evidence review but dispatc
   close(a);fs.rmSync(out,{recursive:true,force:true});
  }
 });
+
+test('unsafe notification directories or artifacts are held rather than treated as missing',()=>{
+ const a=fixture();
+ try{
+  fs.chmodSync(a.receipts,0o755);
+  const x=inspectFindMyPartDemand({directory:a.directory});
+  assert.equal(x.source_status,'held_inbox_metadata_unavailable_or_unsafe');
+  assert.equal(x.encrypted_record_files_observed,null);
+  fs.chmodSync(a.receipts,0o700);
+  fs.symlinkSync('/etc/passwd',path.join(a.receipts,ref+'.json'));
+  assert.equal(inspectFindMyPartDemand({directory:a.directory}).private_inbox_bound,false);
+ }finally{close(a)}
+});
+test('hardlinked or empty encrypted records cannot count as observed intake',()=>{
+ const a=fixture();
+ try{
+  const f=path.join(a.directory,ref+'.enc'),link=path.join(a.directory,'hardlink');
+  fs.linkSync(f,link);
+  assert.equal(inspectFindMyPartDemand({directory:a.directory}).source_status,'held_unsafe_or_unrecognized_encrypted_record');
+  fs.unlinkSync(link);fs.truncateSync(f,0);
+  assert.equal(inspectFindMyPartDemand({directory:a.directory}).source_status,'held_unsafe_or_unrecognized_encrypted_record');
+ }finally{close(a)}
+});
+test('orphan and overlapping notification artifacts request reconciliation without leaking refs',()=>{
+ const a=fixture(),orphan='FMP-'+'A'.repeat(24);
+ try{
+  for(const dir of [a.out,a.receipts])fs.writeFileSync(path.join(dir,ref+'.json'),'{}',{mode:0o600});
+  fs.writeFileSync(path.join(a.out,orphan+'.json'),'{}',{mode:0o600});
+  const x=inspectFindMyPartDemand({directory:a.directory});
+  assert.equal(x.encrypted_record_files_observed,1);
+  assert.equal(x.owner_ack_artifacts_observed,1);
+  assert.equal(x.pending_notification_artifacts_observed,0);
+  assert.equal(x.overlapping_notification_artifacts_observed,1);
+  assert.equal(x.orphan_notification_artifacts_observed,1);
+  assert.equal(findMyPartRevenueReviewCandidate(x).action,'reconcile_private_inquiry_notification_artifacts_before_buyer_review');
+  assert.ok(!JSON.stringify(x).includes(orphan));
+  assert.equal(x.verified_revenue_usd,null);
+ }finally{close(a)}
+});
+test('interrupted inquiry without notification stays P0 recovery review',()=>{
+ const a=fixture();
+ try{
+  const x=inspectFindMyPartDemand({directory:a.directory});
+  assert.equal(x.notification_recovery_review,1);
+  assert.equal(findMyPartRevenueReviewCandidate(x).priority,0);
+  assert.equal(findMyPartRevenueReviewCandidate(x).action,'reconcile_private_inquiry_notification_artifacts_before_buyer_review');
+ }finally{close(a)}
+});
+
+test('metadata capacity accommodates bounded photo ciphertext but still rejects oversized records and alerts',()=>{
+ const a=fixture();
+ try{
+  const record=path.join(a.directory,ref+'.enc');
+  fs.truncateSync(record,Math.ceil(3*512*1024*16/9)+8192);
+  const observed=inspectFindMyPartDemand({directory:a.directory});
+  assert.equal(observed.encrypted_record_files_observed,1);
+  assert.equal(observed.qualified_buyer_count_verified,null);
+  fs.truncateSync(record,3*1024*1024+1);
+  assert.equal(inspectFindMyPartDemand({directory:a.directory}).source_status,'held_unsafe_or_unrecognized_encrypted_record');
+  fs.truncateSync(record,1024);
+  const alert=path.join(a.out,ref+'.json');fs.writeFileSync(alert,'{}',{mode:0o600});fs.truncateSync(alert,1024*1024+1);
+  assert.equal(inspectFindMyPartDemand({directory:a.directory}).private_inbox_bound,false);
+ }finally{close(a)}
+});
