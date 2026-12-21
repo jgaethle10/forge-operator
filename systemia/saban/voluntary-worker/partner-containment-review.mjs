@@ -1,6 +1,9 @@
 // Offline evidence consistency only. No host access, launch, stop, or admission.
 // Reuses fail-closed principles from EO-001 #2037/#2038/#2055/#2122.
 // Supplied references are not independently authenticated observations.
+import {createHash} from 'node:crypto';
+const readbackKeys=Object.freeze({cpu_limit_readback:'cpu_millicores',memory_limit_readback:'memory_bytes',process_limit_readback:'process_count',scratch_quota_readback:'scratch_bytes'});
+const limitKeys=Object.freeze(['cpu_millicores','memory_bytes','process_count','scratch_bytes']);
 const controls=Object.freeze([
   'cpu_limit_readback','memory_limit_readback','process_limit_readback',
   'scratch_quota_readback','over_limit_denied','protected_data_denied',
@@ -15,6 +18,14 @@ const record=o=>o!==null&&typeof o==='object'&&!Array.isArray(o)&&
   (Object.getPrototypeOf(o)===Object.prototype||Object.getPrototypeOf(o)===null);
 const keys=(o,expected)=>record(o)&&Object.keys(o).length===expected.length&&expected.every(k=>own(o,k));
 const positive=v=>Number.isSafeInteger(v)&&v>0;
+// Canonical binding, not a signature or independent attestation.
+export function containmentPlanDigest(plan){
+  const canonical=[
+    'evercraft.saban.containment-plan.v1',plan.platform,plan.source_commit,
+    plan.scope_digest,plan.expires_at_ms,...limitKeys.map(k=>plan.limits[k])
+  ];
+  return 'sha256:'+createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
+}
 const hold=reason=>Object.freeze({
   schema:'evercraft.saban.partner-containment-review.v1',
   state:'HOLD',reason,external_evidence_authenticated:false,
@@ -27,20 +38,25 @@ export function assessContainmentEvidence({plan,evidence,nowMs}={}){
      !hash(plan.plan_digest)||!hash(plan.scope_digest)||
      !positive(nowMs)||!positive(plan.expires_at_ms)||plan.expires_at_ms<=nowMs)
     return hold('PLAN_MISSING_INVALID_OR_EXPIRED');
-  const limitKeys=['cpu_millicores','memory_bytes','process_count','scratch_bytes'];
   if(!keys(plan.limits,limitKeys)||!limitKeys.every(k=>positive(plan.limits[k])))
     return hold('FINITE_RESOURCE_PLAN_REQUIRED');
+  if(containmentPlanDigest(plan)!==plan.plan_digest)return hold('PLAN_DIGEST_MISMATCH');
   if(!keys(evidence,controls))return hold('EVIDENCE_SET_INCOMPLETE_OR_UNKNOWN');
   for(const control of controls){
     const row=evidence[control];
-    if(!keys(row,['outcome','source_commit','plan_digest','scope_digest','platform',
-      'observer','artifact_digest','observed_at_ms'])||
+    const limitKey=Object.hasOwn(readbackKeys,control)?readbackKeys[control]:null;
+    const rowKeys=['outcome','source_commit','plan_digest','scope_digest','platform',
+      'observer','artifact_digest','observed_at_ms'];
+    if(limitKey)rowKeys.push('observed_limit');
+    if(!keys(row,rowKeys)||
       row.outcome!=='observed_pass'||row.source_commit!==plan.source_commit||
       row.plan_digest!==plan.plan_digest||row.scope_digest!==plan.scope_digest||
       row.platform!==plan.platform||row.observer!=='independent_supervisor'||
       !hash(row.artifact_digest)||!positive(row.observed_at_ms)||
       row.observed_at_ms>nowMs||nowMs-row.observed_at_ms>86400000)
       return hold('CONTROL_EVIDENCE_INVALID:'+control);
+    if(limitKey&&(!positive(row.observed_limit)||row.observed_limit!==plan.limits[limitKey]))
+      return hold('RESOURCE_READBACK_MISMATCH:'+control);
   }
   // A consistent packet is only a candidate for independent human review.
   // No actual readback, signature validation, policy approval, or execution.
