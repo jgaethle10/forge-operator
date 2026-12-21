@@ -1,0 +1,21 @@
+name: Saban Windows synthetic containment canary
+on:
+  pull_request:
+    paths:
+      - 'systemia/saban/voluntary-worker/windows-canary/**'
+      - '.github/workflows/saban-windows-containment-canary.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fixed-synthetic-job:
+    runs-on: windows-2022
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run fixed synthetic Job Object canary
+        shell: cmd
+        run: |
+          call "%ProgramFiles%\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          cl /nologo /std:c++17 /EHsc /W4 /D_WIN32_WINNT=0x0A00 systemia\saban\voluntary-worker\windows-canary\job-canary.cpp /Fe:job-canary.exe || exit /b 1
+          job-canary.exe || exit /b 1
