@@ -19,3 +19,6 @@ Havenly is contract-only: private raw payload and fingerprint, no authenticated 
 Kennedy bridge handles synthetic already-adjudicated metric geometry and preserves source/rights declaration, not professional survey, engineering or permitting; rights require external verification. Existing importer systemia/world-engine/fallen-geometry.ts blob 3a41055cbf7a0c66535e1e9f96b491e0b49f2b84 exports geometryFromFallenAsset. No GPU render or real property import. #2312 independent KSS/Site Planner source (6/6 historical CI) and #2582 actual pixel receipt producer remain distinct. #2669 Kennedy review intake (28/28 historical CI) overlaps unified Kaidance supervisor/runner reconciliation; defer shared modifications to #2992/#2995/#2997 consolidation, not a new heartbeat. Original generic solver recovery remains incomplete; do not equate this bridge with the original solver.
 
 No customer data, prices, binding estimate, booking, payment, provider mutation, deployment or spending. Combined current-main CI pending.
+
+## Geometry CI setup repair
+Run 50698827492, job 156442738941, failed at npm ci (EUSAGE: no package-lock.json or npm-shrinkwrap.json), before either geometry test executed. Match existing Visual Desk npm install setup; no tests removed or weakened, no dependency lockfile introduced. Fresh CI required.
