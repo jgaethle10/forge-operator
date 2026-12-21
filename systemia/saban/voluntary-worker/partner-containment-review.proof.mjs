@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import {assessContainmentEvidence,requiredContainmentControls,containmentPlanDigest} from './partner-containment-review.mjs';
+import {createHash} from 'node:crypto';
+import {assessContainmentEvidence,requiredContainmentControls,containmentPlanDigest,assessContainmentArtifactBundle} from './partner-containment-review.mjs';
 
 const nowMs=1800000000000;
 const digest=c=>'sha256:'+c.repeat(64);
@@ -60,5 +61,27 @@ deny(freshChallenge,evidence);
 const missingChallenge={...row};delete missingChallenge.challenge_digest;
 deny(plan,{...evidence,independent_descendant_termination:missingChallenge});
 assert.equal(assessContainmentEvidence().state,'HOLD');
+const artifacts=Object.fromEntries(requiredContainmentControls.map(k=>[k,Buffer.from('synthetic:'+k)]));
+const bundledEvidence=Object.fromEntries(requiredContainmentControls.map(k=>[k,{
+  ...evidence[k],artifact_digest:'sha256:'+createHash('sha256').update(artifacts[k]).digest('hex'),
+}]));
+const bundle=(e=bundledEvidence,a=artifacts)=>assessContainmentArtifactBundle({plan,evidence:e,artifacts:a,nowMs});
+const bundleGood=bundle();
+assert.equal(bundleGood.state,'ARTIFACT_BYTES_MATCH_REVIEW_REQUIRED');
+assert.equal(bundleGood.artifact_contents_semantically_verified,false);
+assert.equal(bundleGood.external_evidence_authenticated,false);
+assert.equal(bundleGood.execution_authorized,false);
+assert.equal(bundleGood.partner_enrollment_authorized,false);
+assert.match(bundleGood.artifact_bundle_digest,/^sha256:[0-9a-f]{64}$/);
+assert.equal(bundle(Object.fromEntries(Object.entries(bundledEvidence).reverse()),Object.fromEntries(Object.entries(artifacts).reverse())).artifact_bundle_digest,bundleGood.artifact_bundle_digest);
+const first=requiredContainmentControls[0];
+for(const bad of [Buffer.from('tampered'),Buffer.alloc(0),Buffer.alloc(65537),'not-bytes']){
+  assert.equal(bundle(bundledEvidence,{...artifacts,[first]:bad}).state,'HOLD');
+}
+const incomplete={...artifacts};delete incomplete[first];
+assert.equal(bundle(bundledEvidence,incomplete).state,'HOLD');
+assert.equal(bundle(bundledEvidence,{...artifacts,unexpected:Buffer.from('x')}).state,'HOLD');
+const changed={...bundledEvidence,[first]:{...bundledEvidence[first],observed_at_ms:nowMs-2}};
+assert.notEqual(bundle(changed).artifact_bundle_digest,bundleGood.artifact_bundle_digest);
 console.log(JSON.stringify({ok:true,synthetic_only:true,controls:11,
-  complete_packet_still_held_for_review:true,negative_cases:56,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
+  complete_packet_still_held_for_review:true,negative_cases:62,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
