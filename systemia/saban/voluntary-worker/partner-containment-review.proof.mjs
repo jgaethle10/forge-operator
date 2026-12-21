@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
-import {assessContainmentEvidence,requiredContainmentControls,containmentPlanDigest,assessContainmentArtifactBundle} from './partner-containment-review.mjs';
+import {createHash,generateKeyPairSync,sign} from 'node:crypto';
+import {assessContainmentEvidence,requiredContainmentControls,containmentPlanDigest,assessContainmentArtifactBundle,assessSignedContainmentBundle,containmentObserverSigningPayload} from './partner-containment-review.mjs';
 
 const nowMs=1800000000000;
 const digest=c=>'sha256:'+c.repeat(64);
@@ -83,5 +83,34 @@ assert.equal(bundle(bundledEvidence,incomplete).state,'HOLD');
 assert.equal(bundle(bundledEvidence,{...artifacts,unexpected:Buffer.from('x')}).state,'HOLD');
 const changed={...bundledEvidence,[first]:{...bundledEvidence[first],observed_at_ms:nowMs-2}};
 assert.notEqual(bundle(changed).artifact_bundle_digest,bundleGood.artifact_bundle_digest);
+// Ephemeral fixture keys only; no runtime identity or registry changes.
+const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+const anchor={key_id:'fixture-supervisor',public_key_pem:publicKey.export({type:'spki',format:'pem'}),
+  role:'containment_supervisor',platform:plan.platform,scope_digest:plan.scope_digest,
+  manifest_digest:digest('a'),valid_from_ms:nowMs-2000,valid_until_ms:nowMs+2000,revoked:false};
+const unsigned={schema:'evercraft.saban.containment-observer-attestation.v1',
+  key_id:anchor.key_id,manifest_digest:anchor.manifest_digest,scope_digest:plan.scope_digest,
+  challenge_digest:plan.challenge_digest,plan_digest:plan.plan_digest,bundle_digest:bundleGood.artifact_bundle_digest,
+  signed_at_ms:nowMs};
+const attestation={...unsigned,signature_base64:sign(null,containmentObserverSigningPayload(unsigned),privateKey).toString('base64')};
+const signed=(s=attestation,t=anchor,e=bundledEvidence,a=artifacts)=>assessSignedContainmentBundle({plan,evidence:e,artifacts:a,attestation:s,trustedAnchor:t,nowMs});
+const signedGood=signed();
+assert.equal(signedGood.state,'PINNED_OBSERVER_SIGNATURE_MATCH_REVIEW_REQUIRED');
+assert.equal(signedGood.observer_signature_matches_supplied_key,true);
+for(const k of ['external_evidence_authenticated','current_registry_trust_verified','challenge_consumption_verified','hardware_isolation_verified','execution_authorized','partner_enrollment_authorized'])
+  assert.equal(signedGood[k],false);
+for(const patch of [{revoked:true},{role:'worker'},{platform:'linux'},{scope_digest:digest('f')},
+  {valid_until_ms:nowMs},{valid_from_ms:nowMs+1},{manifest_digest:digest('f')},
+  {public_key_pem:generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'pem'})}]){
+  assert.equal(signed(attestation,{...anchor,...patch}).state,'HOLD');
+}
+for(const patch of [{key_id:'wrong'},{challenge_digest:digest('f')},{bundle_digest:digest('f')},
+  {signature_base64:Buffer.alloc(64).toString('base64')},{signed_at_ms:nowMs+1},
+  {signed_at_ms:nowMs-2},{schema:'evercraft.microseed.execution-receipt.v1'}]){
+  assert.equal(signed({...attestation,...patch}).state,'HOLD');
+}
+assert.equal(signed(attestation,anchor,changed).state,'HOLD');
+assert.equal(signed(attestation,anchor,bundledEvidence,{...artifacts,[first]:Buffer.from('tampered')}).state,'HOLD');
+assert.equal(assessSignedContainmentBundle({plan,evidence:bundledEvidence,artifacts,attestation,nowMs}).state,'HOLD');
 console.log(JSON.stringify({ok:true,synthetic_only:true,controls:11,
-  complete_packet_still_held_for_review:true,negative_cases:62,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
+  complete_packet_still_held_for_review:true,negative_cases:80,pinned_observer_signature_fixture:true,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
