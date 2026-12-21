@@ -1,7 +1,7 @@
 // Offline evidence consistency only. No host access, launch, stop, or admission.
 // Reuses fail-closed principles from EO-001 #2037/#2038/#2055/#2122.
 // Supplied references are not independently authenticated observations.
-import {createHash} from 'node:crypto';
+import {createHash,createPublicKey,verify as verifySignature} from 'node:crypto';
 const readbackKeys=Object.freeze({cpu_limit_readback:'cpu_millicores',memory_limit_readback:'memory_bytes',process_limit_readback:'process_count',scratch_quota_readback:'scratch_bytes'});
 const limitKeys=Object.freeze(['cpu_millicores','memory_bytes','process_count','scratch_bytes']);
 const controls=Object.freeze([
@@ -97,5 +97,58 @@ export function assessContainmentArtifactBundle({plan,evidence,artifacts,nowMs}=
     artifact_bytes_matched:true,
     artifact_bundle_digest:'sha256:'+createHash('sha256').update(JSON.stringify(packet)).digest('hex'),
     artifact_contents_semantically_verified:false,
+  });
+}
+
+// Separate domain from MicroSeed execution receipts: never relabel a worker
+// execution signature as a supervisor containment observation.
+// The trust anchor MUST come from trusted caller configuration, not the packet.
+// Ambient Registry integration and durable challenge consumption remain held.
+const signerId=v=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/.test(v);
+export function containmentObserverSigningPayload(attestation){
+  return Buffer.from(JSON.stringify([
+    'evercraft.saban.containment-observer-attestation.v1',
+    attestation.key_id,attestation.manifest_digest,attestation.scope_digest,
+    attestation.challenge_digest,attestation.plan_digest,attestation.bundle_digest,
+    attestation.signed_at_ms
+  ]));
+}
+export function assessSignedContainmentBundle({plan,evidence,artifacts,attestation,trustedAnchor,nowMs}={}){
+  const review=assessContainmentArtifactBundle({plan,evidence,artifacts,nowMs});
+  if(review.state==='HOLD')return review;
+  if(!keys(trustedAnchor,['key_id','public_key_pem','role','platform','scope_digest',
+    'manifest_digest','valid_from_ms','valid_until_ms','revoked'])||
+    !signerId(trustedAnchor.key_id)||trustedAnchor.role!=='containment_supervisor'||
+    trustedAnchor.platform!==plan.platform||trustedAnchor.scope_digest!==plan.scope_digest||
+    !hash(trustedAnchor.manifest_digest)||trustedAnchor.revoked!==false||
+    !positive(trustedAnchor.valid_from_ms)||!positive(trustedAnchor.valid_until_ms)||
+    trustedAnchor.valid_from_ms>nowMs||trustedAnchor.valid_until_ms<=nowMs||
+    typeof trustedAnchor.public_key_pem!=='string'||trustedAnchor.public_key_pem.length>4096)
+    return hold('OBSERVER_TRUST_ANCHOR_INVALID');
+  if(!keys(attestation,['schema','key_id','manifest_digest','scope_digest','challenge_digest',
+    'plan_digest','bundle_digest','signed_at_ms','signature_base64'])||
+    attestation.schema!=='evercraft.saban.containment-observer-attestation.v1'||
+    attestation.key_id!==trustedAnchor.key_id||attestation.manifest_digest!==trustedAnchor.manifest_digest||
+    attestation.scope_digest!==plan.scope_digest||attestation.challenge_digest!==plan.challenge_digest||
+    attestation.plan_digest!==plan.plan_digest||attestation.bundle_digest!==review.artifact_bundle_digest||
+    !positive(attestation.signed_at_ms)||attestation.signed_at_ms<plan.issued_at_ms||
+    attestation.signed_at_ms<trustedAnchor.valid_from_ms||attestation.signed_at_ms>nowMs||
+    controls.some(k=>evidence[k].observed_at_ms>attestation.signed_at_ms)||
+    typeof attestation.signature_base64!=='string'||!/^[A-Za-z0-9+/]{86}==$/.test(attestation.signature_base64))
+    return hold('OBSERVER_ATTESTATION_INVALID');
+  try{
+    const key=createPublicKey(trustedAnchor.public_key_pem);
+    const signature=Buffer.from(attestation.signature_base64,'base64');
+    if(key.asymmetricKeyType!=='ed25519'||signature.length!==64||
+      signature.toString('base64')!==attestation.signature_base64||
+      !verifySignature(null,containmentObserverSigningPayload(attestation),key,signature))
+      return hold('OBSERVER_SIGNATURE_INVALID');
+  }catch{return hold('OBSERVER_SIGNATURE_INVALID');}
+  return Object.freeze({...review,state:'PINNED_OBSERVER_SIGNATURE_MATCH_REVIEW_REQUIRED',
+    observer_signature_matches_supplied_key:true,
+    // Supplied anchor provenance and physical observer independence are not verified.
+    external_evidence_authenticated:false,
+    current_registry_trust_verified:false,
+    challenge_consumption_verified:false,
   });
 }
