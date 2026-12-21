@@ -5,6 +5,9 @@
 #include <iostream>
 #include <string>
 #include <stdexcept>
+#include <thread>
+#include <vector>
+#include <cstdint>
 
 struct Handle {
   HANDLE h=nullptr;
@@ -26,6 +29,59 @@ static bool waitEmpty(HANDLE job){
   }
   return false;
 }
+// Fixed 3-second CPU workload, at most eight threads. No data or I/O.
+static int cpuChild(){
+  const DWORD count=GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+  if(count<1||count>8)return 84;
+  const ULONGLONG deadline=GetTickCount64()+3000;
+  std::vector<std::thread> threads;
+  for(DWORD i=0;i<count;++i){
+    threads.emplace_back([deadline,i](){
+      volatile std::uint64_t x=static_cast<std::uint64_t>(i)+1;
+      while(GetTickCount64()<deadline){
+        for(int j=0;j<1024;++j)x=x*6364136223846793005ULL+1;
+      }
+    });
+  }
+  for(auto& thread:threads)thread.join();
+  return 0;
+}
+static ULONGLONG ticks(FILETIME value){
+  ULARGE_INTEGER v{};v.LowPart=value.dwLowDateTime;v.HighPart=value.dwHighDateTime;
+  return v.QuadPart;
+}
+struct CpuSample{double cpuMs;ULONGLONG wallMs;};
+static CpuSample sampleCpu(const wchar_t* self,HANDLE job){
+  std::wstring cmd=L"\""+std::wstring(self)+L"\" --synthetic-cpu-probe";
+  STARTUPINFOW si{};si.cb=sizeof(si);
+  PROCESS_INFORMATION pi{};
+  require(CreateProcessW(self,cmd.data(),nullptr,nullptr,FALSE,CREATE_SUSPENDED|CREATE_NO_WINDOW,
+    nullptr,nullptr,&si,&pi)!=0,"create fixed CPU probe");
+  Handle process(pi.hProcess),thread(pi.hThread);
+  try{
+    if(job){
+      require(AssignProcessToJobObject(job,process.h)!=0,"assign capped CPU probe");
+      BOOL member=FALSE;
+      require(IsProcessInJob(process.h,job,&member)!=0&&member,"CPU probe membership");
+    }
+    const auto start=GetTickCount64();
+    require(ResumeThread(thread.h)!=static_cast<DWORD>(-1),"resume CPU probe");
+    require(WaitForSingleObject(process.h,8000)==WAIT_OBJECT_0,"CPU probe timeout");
+    const auto elapsed=GetTickCount64()-start;
+    DWORD code=0;
+    require(GetExitCodeProcess(process.h,&code)!=0&&code==0,"CPU probe failed");
+    FILETIME creation{},exit{},kernel{},user{};
+    require(GetProcessTimes(process.h,&creation,&exit,&kernel,&user)!=0,"CPU time readback");
+    require(elapsed>=2500&&elapsed<=8000,"CPU observation window invalid");
+    if(job)require(waitEmpty(job),"CPU probe cleanup incomplete");
+    return {static_cast<double>(ticks(kernel)+ticks(user))/10000.0,elapsed};
+  }catch(...){
+    if(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT){
+      TerminateProcess(process.h,78);WaitForSingleObject(process.h,5000);
+    }
+    throw;
+  }
+}
 int wmain(int argc,wchar_t** argv){
   // The sole child is this same binary. It does no I/O and has a finite lifetime.
   if(argc==2&&std::wstring(argv[1])==L"--synthetic-child"){Sleep(15000);return 0;}
@@ -38,6 +94,7 @@ int wmain(int argc,wchar_t** argv){
     // Refusal alone is not enough: the supervisor also tests a positive control.
     return GetLastError()!=ERROR_SUCCESS?81:83;
   }
+  if(argc==2&&std::wstring(argv[1])==L"--synthetic-cpu-probe")return cpuChild();
   if(argc!=1)return 2;
   try{
     constexpr SIZE_T memory=256ull*1024*1024;
@@ -90,6 +147,21 @@ int wmain(int argc,wchar_t** argv){
         throw;
       }
     }
+    const DWORD cpuCount=GetActiveProcessorCount(ALL_PROCESSOR_GROUPS);
+    require(cpuCount>=1&&cpuCount<=8,"CPU fixture processor count outside bounded range");
+    const auto uncapped=sampleCpu(self,nullptr);
+    const auto capped=sampleCpu(self,job.h);
+    // GetProcessTimes sums scheduled CPU time, not actual processor cycles.
+    // Parent CI quotas can affect both runs; weak positive control is HOLD.
+    const double baselineRatio=uncapped.cpuMs/(static_cast<double>(uncapped.wallMs)*cpuCount);
+    const double cappedRatio=capped.cpuMs/(static_cast<double>(capped.wallMs)*cpuCount);
+    std::cout<<"{\"schema\":\"evercraft.saban.windows-cpu-observation.v1\",\"logical_processors\":"<<cpuCount
+      <<",\"baseline_cpu_ms\":"<<uncapped.cpuMs<<",\"baseline_wall_ms\":"<<uncapped.wallMs
+      <<",\"capped_cpu_ms\":"<<capped.cpuMs<<",\"capped_wall_ms\":"<<capped.wallMs
+      <<",\"baseline_ratio\":"<<baselineRatio<<",\"capped_ratio\":"<<cappedRatio<<"}"<<std::endl;
+    require(baselineRatio>=0.55,"CPU positive control inconclusive");
+    require(cappedRatio>0.0&&cappedRatio<=0.40&&cappedRatio<=baselineRatio*0.70,
+      "CPU cap comparative effect inconclusive");
     std::wstring cmd=L"\""+std::wstring(self)+L"\" --synthetic-child";
     STARTUPINFOW si{};si.cb=sizeof(si);
     PROCESS_INFORMATION pi{};
@@ -135,7 +207,7 @@ int wmain(int argc,wchar_t** argv){
         Sleep(20);
       }
       require(empty,"job remains populated");
-      std::cout << R"({"schema":"evercraft.saban.windows-job-canary.v1","synthetic_only":true,"kernel_limits_read_back":true,"cpu_rate_hundredths_percent":2500,"job_commit_limit_bytes":268435456,"active_process_limit":1,"fixed_child_member":true,"fixed_child_exit_confirmed":true,"post_stop_active_processes":0,"memory_commit_positive_control":true,"over_limit_commit_refused":true,"second_suspended_process_assignment_refused":true,"cpu_enforcement_under_load_proven":false,"resource_enforcement_under_load_proven":false,"descendant_termination_proven":false,"protected_data_isolation_proven":false,"network_isolation_proven":false,"storage_quota_proven":false,"partner_host_attested":false,"execution_authorized":false})" << std::endl;
+      std::cout << R"({"schema":"evercraft.saban.windows-job-canary.v1","synthetic_only":true,"kernel_limits_read_back":true,"cpu_rate_hundredths_percent":2500,"job_commit_limit_bytes":268435456,"active_process_limit":1,"fixed_child_member":true,"fixed_child_exit_confirmed":true,"post_stop_active_processes":0,"memory_commit_positive_control":true,"over_limit_commit_refused":true,"second_suspended_process_assignment_refused":true,"cpu_comparative_synthetic_throttling_observed":true,"cpu_exact_rate_enforcement_proven":false,"cpu_enforcement_under_load_proven":false,"resource_enforcement_under_load_proven":false,"descendant_termination_proven":false,"protected_data_isolation_proven":false,"network_isolation_proven":false,"storage_quota_proven":false,"partner_host_attested":false,"execution_authorized":false})" << std::endl;
       return 0;
     }catch(...){
       // Only this exact process handle was created by the canary.
