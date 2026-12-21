@@ -25,11 +25,26 @@ const exchange=await startVoluntaryComputeExchange({
 let worker=null;
 let market=null;
 try{
+  let cancellationStarted=false;
+  let cancellationObserved=false;
   const handlers=Object.assign(Object.create({inherited:async()=>({result:'forbidden'})}),{
-    'evercraft.browser.sum.v1':async({input})=>({
-      result:{sum:(input?.numbers||[]).reduce((a,b)=>a+Number(b),0)},
-      checkpoint:{step:1,state:'done'},
-    }),
+    'evercraft.browser.sum.v1':async({input,signal})=>{
+      if(input?.waitForStop===true){
+        cancellationStarted=true;
+        await new Promise(resolve=>{
+          // Finite fallback prevents a regression from hanging the proof.
+          const timer=setTimeout(resolve,2000);
+          const aborted=()=>{clearTimeout(timer);cancellationObserved=true;resolve();};
+          if(signal?.aborted)aborted();
+          else signal?.addEventListener('abort',aborted,{once:true});
+        });
+        return {result:{sum:0}};
+      }
+      return {
+        result:{sum:(input?.numbers||[]).reduce((a,b)=>a+Number(b),0)},
+        checkpoint:{step:1,state:'done'},
+      };
+    },
   });
   worker=await createBrowserVoluntaryWorker({
     exchangeEndpoint:exchange.endpoint,
@@ -112,6 +127,26 @@ try{
   assert.equal(job.checkpoint.step,1);
   assert.ok(job.result_receipt?.startsWith('sha256:'));
 
+  const controlHeaders=typeof exchange.controlHeaders==='function'?exchange.controlHeaders():exchange.controlHeaders;
+  const queuedResponse=await fetch(`${exchange.endpoint}/v1/control/agreements/${encodeURIComponent(negotiation.lease.agreement_id)}/jobs`,{
+    method:'POST',headers:{...controlHeaders,'content-type':'application/json'},
+    body:JSON.stringify({workload_class:'evercraft.browser.sum.v1',input:{waitForStop:true},idempotency_key:'browser-proof-cancel'}),
+  });
+  assert.equal(queuedResponse.status,201);
+  const queued=await queuedResponse.json();
+  const deadline=Date.now()+3000;
+  while(!cancellationStarted&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));
+  assert.equal(cancellationStarted,true);
+  const stopping=worker.stop();
+  assert.equal(cancellationObserved,true,'local abort signal precedes remote withdrawal acknowledgement');
+  const withdrawal=await stopping;
+  assert.equal(withdrawal.new_dispatch_blocked,true);
+  assert.equal(withdrawal.remote_process_stop_verified,false);
+  const cancelledResponse=await fetch(`${exchange.endpoint}/v1/control/jobs/${encodeURIComponent(queued.job_id)}`,{headers:controlHeaders});
+  assert.equal(cancelledResponse.status,200);
+  assert.equal((await cancelledResponse.json()).state,'cancelled');
+  assert.deepEqual(await worker.tick(),{paused:true,withdrawn:true});
+
   const released=await market.release({lease:negotiation.lease});
   assert.ok(released.receipt_hash?.startsWith('sha256:'));
 
@@ -126,6 +161,8 @@ try{
     inherited_handler_not_advertised:true,
     post_registration_handler_replacement_ignored:true,
     manual_and_loop_poll_single_flight:true,
+    cooperative_abort_precedes_remote_withdrawal:true,
+    stopped_job_cancelled_by_exchange:true,
     negotiated_through_same_exchange:true,
     bounded_job_executed:true,
     result:job.result,
