@@ -81,6 +81,7 @@ export async function createBrowserVoluntaryWorker({
   let running=false,withdrawn=false,withdrawReceipt=null;
   let loopPromise=null;
   let activeTick=null;
+  const shutdownController=new AbortController();
   let lastHeartbeat=0;
   const seenProposals=new Set();
   const seenJobs=new Set();
@@ -163,6 +164,7 @@ export async function createBrowserVoluntaryWorker({
         checkpoint:structuredClone(job.checkpoint),
         job_id:job.job_id,
         agreement_id:job.agreement_id,
+        signal:shutdownController.signal,
       });
       if(withdrawn)return null;
       return requestJson(
@@ -242,7 +244,9 @@ export async function createBrowserVoluntaryWorker({
     },
     async stop(){
       running=false;withdrawn=true;
-      // Stop admission immediately; a running handler may still be draining.
+      // Signal local cooperative cancellation before attempting remote withdrawal.
+      // Non-cooperative handlers may still drain; this is not process termination.
+      shutdownController.abort();
       // Do not claim remote withdrawal if the network request fails.
       if(!withdrawReceipt)withdrawReceipt=await requestJson(`${base}/v1/providers/${encodeURIComponent(providerId)}/withdraw`,{method:'POST',headers,body:{}});
       await loopPromise;
