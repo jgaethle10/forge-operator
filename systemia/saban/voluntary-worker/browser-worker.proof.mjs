@@ -15,6 +15,47 @@ for(const invalid of [{gpu_count:-1},{gpu_count:NaN},{gpu_count:Infinity},{gpu_c
   await assert.rejects(createBrowserVoluntaryWorker({...approved,resources:{...approved.resources,...invalid}}),/explicit_browser_capacity_limits_required/);
 }
 await assert.rejects(createBrowserVoluntaryWorker({...approved,handlers:Object.create({proof:async()=>({})})}),/at_least_one_workload_handler_required/);
+// Isolated transport fault injection: no real provider or network access.
+const originalFetch=globalThis.fetch;
+let withdrawalAttempts=0;
+let unexpectedRequests=0;
+const syntheticAck={
+  schema:'evercraft.saban.voluntary-withdrawal.v1',
+  provider_id:'held-worker',
+  withdrawn_at:'2026-01-01T00:00:00.000Z',
+  new_dispatch_blocked:true,
+  remote_process_stop_verified:false,
+  receipt_hash:'sha256:'+'a'.repeat(64),
+};
+try{
+  globalThis.fetch=async(url)=>{
+    if(String(url).endsWith('/v1/providers/register')){
+      return Response.json({provider_token:'synthetic-test-only',receipt_hash:'sha256:'+'b'.repeat(64)});
+    }
+    if(String(url).endsWith('/v1/providers/held-worker/withdraw')){
+      withdrawalAttempts++;
+      if(withdrawalAttempts===1)return Response.json({...syntheticAck,provider_id:'wrong-provider'});
+      if(withdrawalAttempts===2)throw new Error('synthetic_broker_unreachable');
+      return Response.json(syntheticAck);
+    }
+    unexpectedRequests++;
+    throw new Error('unexpected_mock_request');
+  };
+  const faultWorker=await createBrowserVoluntaryWorker(approved);
+  await assert.rejects(faultWorker.stop(),/withdrawal_acknowledgement_invalid/);
+  assert.deepEqual(await faultWorker.tick(),{paused:true,withdrawn:true});
+  assert.throws(()=>faultWorker.start(),/worker_withdrawn_new_enrollment_required/);
+  await assert.rejects(faultWorker.stop(),/synthetic_broker_unreachable/);
+  assert.deepEqual(await faultWorker.tick(),{paused:true,withdrawn:true});
+  assert.throws(()=>faultWorker.start(),/worker_withdrawn_new_enrollment_required/);
+  assert.deepEqual(await faultWorker.stop(),syntheticAck);
+  assert.deepEqual(await faultWorker.stop(),syntheticAck);
+  assert.equal(withdrawalAttempts,3);
+  assert.equal(unexpectedRequests,0);
+}finally{
+  globalThis.fetch=originalFetch;
+}
+
 const exchange=await startVoluntaryComputeExchange({
   host:'127.0.0.1',
   port:0,
@@ -166,6 +207,8 @@ try{
     cooperative_abort_precedes_remote_withdrawal:true,
     stopped_job_cancelled_by_exchange:true,
     overlapping_stop_receipts_match:true,
+    invalid_ack_and_network_failure_keep_local_worker_withdrawn:true,
+    withdrawal_retry_recovers_without_reenrollment:true,
     negotiated_through_same_exchange:true,
     bounded_job_executed:true,
     result:job.result,
