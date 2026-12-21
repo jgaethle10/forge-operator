@@ -138,8 +138,10 @@ try{
   while(!cancellationStarted&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,20));
   assert.equal(cancellationStarted,true);
   const stopping=worker.stop();
+  const overlappingStop=worker.stop();
   assert.equal(cancellationObserved,true,'local abort signal precedes remote withdrawal acknowledgement');
   const withdrawal=await stopping;
+  assert.deepEqual(await overlappingStop,withdrawal);
   assert.equal(withdrawal.new_dispatch_blocked,true);
   assert.equal(withdrawal.remote_process_stop_verified,false);
   const cancelledResponse=await fetch(`${exchange.endpoint}/v1/control/jobs/${encodeURIComponent(queued.job_id)}`,{headers:controlHeaders});
@@ -163,6 +165,7 @@ try{
     manual_and_loop_poll_single_flight:true,
     cooperative_abort_precedes_remote_withdrawal:true,
     stopped_job_cancelled_by_exchange:true,
+    overlapping_stop_receipts_match:true,
     negotiated_through_same_exchange:true,
     bounded_job_executed:true,
     result:job.result,
