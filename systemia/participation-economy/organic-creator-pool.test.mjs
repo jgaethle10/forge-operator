@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { planOrganicCreatorPool as plan } from "./organic-creator-pool.mjs";
+const campaign={id:"simulation:month",currency:"USD",gross_collected_cents:10000,refunds_cents:0,processing_fees_cents:0,direct_delivery_costs_cents:0,content_rights_confirmed:true,settlement_evidence:{authority:"evercraft_payments",state:"provider_verified",receipt_ref:"synthetic:receipt",verified_at:"2026-12-18T12:00:00Z"}};
+const a={activity_id:"a",proof_ref:"proof:a",content_id:"content:a",creator_id:"creator:a",period_id:"2026-12",revenue_lane:"advertising",metric:"qualified_content_attention",units:3,adult_verified:true,consent_recorded:true,rights_confirmed:true,review_state:"approved",fraud_review:"clear"};
+const b={...a,activity_id:"b",proof_ref:"proof:b",content_id:"content:b",creator_id:"creator:b",units:1};
+const run=(activity,extra={})=>plan({period_id:"2026-12",revenue_lane:"advertising",campaign,activity,...extra});
+test("weighted pool conserves settled basis and retains existing split",()=>{const x=run([a,b]);assert.deepEqual(x.allocations.map(r=>r.amount_cents),[4500,1500]);assert.equal(x.platform_allocation_cents,2500);assert.equal(x.unallocated_cents,1500);assert.equal(x.payouts_enabled,false);assert.equal(x.financial_authority_granted,false);});
+test("duplicate proof excludes every conflicting claim",()=>{const x=run([a,{...b,proof_ref:a.proof_ref}]);assert.equal(x.rejected_activity.length,2);assert.equal(x.allocations.length,0);assert.equal(x.unallocated_cents,7500);});
+test("fraud, minors, missing rights and wrong period fail closed",()=>{for(const change of [{fraud_review:"pending"},{adult_verified:false},{rights_confirmed:false},{period_id:"other"},{metric:"likes"}])assert.equal(run([{...a,...change}]).allocations.length,0);});
+test("unknown settlement holds; zero revenue never manufactures earnings",()=>{assert.equal(run([a],{campaign:{...campaign,settlement_evidence:null}}).status,"held");assert.equal(run([a],{campaign:{...campaign,gross_collected_cents:0}}).allocations[0].amount_cents,0);});
+test("cent rounding deterministic under reordering",()=>{const c={...campaign,gross_collected_cents:101};const x=run([a,b],{campaign:c}),y=run([b,a],{campaign:c});assert.deepEqual(x.allocations,y.allocations);assert.equal(x.allocations.reduce((s,r)=>s+r.amount_cents,0)+x.unallocated_cents+x.platform_allocation_cents,101);});
+test("membership requires member attention not ad metrics",()=>{const x={...a,revenue_lane:"membership",metric:"qualified_member_attention"};assert.equal(run([x],{revenue_lane:"membership"}).allocations[0].amount_cents,6000);assert.equal(run([{...x,metric:"qualified_content_attention"}],{revenue_lane:"membership"}).allocations.length,0);});
