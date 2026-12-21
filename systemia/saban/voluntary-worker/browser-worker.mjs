@@ -80,6 +80,7 @@ export async function createBrowserVoluntaryWorker({
   const headers={authorization:`Bearer ${registration.provider_token}`};
   let running=false,withdrawn=false,withdrawReceipt=null;
   let loopPromise=null;
+  let activeTick=null;
   let lastHeartbeat=0;
   const seenProposals=new Set();
   const seenJobs=new Set();
@@ -198,7 +199,7 @@ export async function createBrowserVoluntaryWorker({
     pauseWhenHidden&&globalThis.document?.visibilityState==='hidden'
   );
 
-  const tick=async()=>{
+  const runTick=async()=>{
     if(withdrawn)return {paused:true,withdrawn:true};
     if(Date.now()-lastHeartbeat>=heartbeatMs) await heartbeat();
     if(withdrawn||shouldPause()) return {paused:true};
@@ -206,6 +207,14 @@ export async function createBrowserVoluntaryWorker({
     if(withdrawn||shouldPause())return {paused:true};
     const job=await handleJob();
     return {paused:false,proposal:Boolean(proposal),job:Boolean(job)};
+  };
+
+  // The foreground/manual API and resident loop share one in-flight poll.
+  const tick=()=>{
+    if(withdrawn)return Promise.resolve({paused:true,withdrawn:true});
+    if(activeTick)return activeTick;
+    activeTick=runTick().finally(()=>{activeTick=null;});
+    return activeTick;
   };
 
   const loop=async()=>{
@@ -237,6 +246,8 @@ export async function createBrowserVoluntaryWorker({
       // Do not claim remote withdrawal if the network request fails.
       if(!withdrawReceipt)withdrawReceipt=await requestJson(`${base}/v1/providers/${encodeURIComponent(providerId)}/withdraw`,{method:'POST',headers,body:{}});
       await loopPromise;
+      // Manual ticks may exist even when start() was never called.
+      if(activeTick)await activeTick.catch(()=>{});
       loopPromise=null;
       return withdrawReceipt;
     },
