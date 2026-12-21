@@ -121,11 +121,21 @@ static void proveTreeStop(const wchar_t* self){
     BOOL member=FALSE;
     require(IsProcessInJob(parent.h,job.h,&member)!=0&&member,"tree root membership");
     require(ResumeThread(thread.h)!=static_cast<DWORD>(-1),"resume tree root");
-    struct { DWORD assigned;DWORD listed;ULONG_PTR ids[2]; } members{};
+    // Windows returns a variable-length PID list and can report ERROR_MORE_DATA
+    // while membership is changing. Use bounded spare capacity; never accept
+    // a partial list, increase the job's active limit, or enumerate the host.
+    struct { DWORD assigned;DWORD listed;ULONG_PTR ids[16]; } members{};
     DWORD childId=0;
     for(int i=0;i<150;++i){
       require(WaitForSingleObject(parent.h,0)==WAIT_TIMEOUT,"tree root exited before observation");
-      require(QueryInformationJobObject(job.h,JobObjectBasicProcessIdList,&members,sizeof(members),nullptr)!=0,"read owned job membership list");
+      members={};
+      if(!QueryInformationJobObject(job.h,JobObjectBasicProcessIdList,&members,sizeof(members),nullptr)){
+        const DWORD error=GetLastError();
+        require(error==ERROR_MORE_DATA,"read owned job membership list");
+        require(members.assigned<=2&&members.listed<=2,"unexpected incomplete job membership");
+        Sleep(20);continue;
+      }
+      require(members.assigned<=2&&members.listed<=members.assigned,"unexpected job membership");
       if(members.assigned==2&&members.listed==2){
         require(members.ids[0]==pi.dwProcessId||members.ids[1]==pi.dwProcessId,"tree root absent");
         const ULONG_PTR id=members.ids[0]==pi.dwProcessId?members.ids[1]:members.ids[0];
