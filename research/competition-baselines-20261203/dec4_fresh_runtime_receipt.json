@@ -1,0 +1,34 @@
+{
+  "scope": "fresh_dec4_container_execution",
+  "source_commit": "9a3cbf9ad338a9baad9653ce59e7a3c49b99edc5",
+  "qnx": {
+    "git_blob": "adda5483445a5d9aa9a36871e5592e25e082bb7d",
+    "source_sha256": "ba24be754bc8466dbef0bc3743e5a6c1e77e8b6c2de21b4b02d8b85315ef3878",
+    "os": "Linux",
+    "qcc_found": false,
+    "total": 60,
+    "baseline_correct": 30,
+    "candidate_correct": 60,
+    "median_ms": {
+      "ready": 0.77,
+      "exit": 0.665,
+      "silent": 0.698,
+      "bad": 0.715,
+      "signal": 0.686,
+      "hang": 250.839
+    }
+  },
+  "voice": {
+    "git_blob": "8daca58f3da58b237ca009e532f47c39efb23bde",
+    "passed": 19,
+    "total": 19,
+    "round_trip_count": 18,
+    "median_round_trip_ms": 0.081
+  },
+  "prior_receipts": "Earlier runtime timing records cannot be substantiated from the recorded tool executions; use these fresh container results instead. Exact Git blob hashes verified before running.",
+  "limits": [
+    "Linux fixture process tests only, not QNX SDK or target execution.",
+    "Loopback WebSocket transcripts only, not Twilio phone call.",
+    "No actual owned NextGen execution, sponsor account access, data ingestion, deployment, or submission."
+  ]
+}
