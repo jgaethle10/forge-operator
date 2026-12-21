@@ -82,6 +82,81 @@ static CpuSample sampleCpu(const wchar_t* self,HANDLE job){
     throw;
   }
 }
+// Separate two-process synthetic job: child membership is inherited, never
+// obtained by searching unrelated host processes. Only the owned job is stopped.
+static int treeChild(){
+  wchar_t self[32768]{};
+  const DWORD n=GetModuleFileNameW(nullptr,self,32768);
+  if(n==0||n>=32768)return 85;
+  std::wstring cmd=L"\""+std::wstring(self)+L"\" --synthetic-child";
+  STARTUPINFOW si{};si.cb=sizeof(si);
+  PROCESS_INFORMATION pi{};
+  if(!CreateProcessW(self,cmd.data(),nullptr,nullptr,FALSE,CREATE_NO_WINDOW,
+    nullptr,nullptr,&si,&pi))return 86;
+  Handle child(pi.hProcess),thread(pi.hThread);
+  Sleep(15000);
+  return 0;
+}
+static void proveTreeStop(const wchar_t* self){
+  Handle job(CreateJobObjectW(nullptr,nullptr));
+  require(job.h!=nullptr,"create fixed tree job");
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+  limits.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_ACTIVE_PROCESS|
+    JOB_OBJECT_LIMIT_JOB_MEMORY|JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+  limits.BasicLimitInformation.ActiveProcessLimit=2;
+  limits.JobMemoryLimit=256ull*1024*1024;
+  require(SetInformationJobObject(job.h,JobObjectExtendedLimitInformation,&limits,sizeof(limits))!=0,"set tree limits");
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION readback{};
+  require(QueryInformationJobObject(job.h,JobObjectExtendedLimitInformation,&readback,sizeof(readback),nullptr)!=0&&
+    readback.BasicLimitInformation.LimitFlags==limits.BasicLimitInformation.LimitFlags&&
+    readback.BasicLimitInformation.ActiveProcessLimit==2&&readback.JobMemoryLimit==limits.JobMemoryLimit,"tree limit readback");
+  std::wstring cmd=L"\""+std::wstring(self)+L"\" --synthetic-tree-parent";
+  STARTUPINFOW si{};si.cb=sizeof(si);
+  PROCESS_INFORMATION pi{};
+  require(CreateProcessW(self,cmd.data(),nullptr,nullptr,FALSE,CREATE_SUSPENDED|CREATE_NO_WINDOW,
+    nullptr,nullptr,&si,&pi)!=0,"create fixed tree root");
+  Handle parent(pi.hProcess),thread(pi.hThread);
+  try{
+    require(AssignProcessToJobObject(job.h,parent.h)!=0,"assign fixed tree root");
+    BOOL member=FALSE;
+    require(IsProcessInJob(parent.h,job.h,&member)!=0&&member,"tree root membership");
+    require(ResumeThread(thread.h)!=static_cast<DWORD>(-1),"resume tree root");
+    struct { DWORD assigned;DWORD listed;ULONG_PTR ids[2]; } members{};
+    DWORD childId=0;
+    for(int i=0;i<150;++i){
+      require(WaitForSingleObject(parent.h,0)==WAIT_TIMEOUT,"tree root exited before observation");
+      require(QueryInformationJobObject(job.h,JobObjectBasicProcessIdList,&members,sizeof(members),nullptr)!=0,"read owned job membership list");
+      if(members.assigned==2&&members.listed==2){
+        require(members.ids[0]==pi.dwProcessId||members.ids[1]==pi.dwProcessId,"tree root absent");
+        const ULONG_PTR id=members.ids[0]==pi.dwProcessId?members.ids[1]:members.ids[0];
+        require(id>0&&id<=MAXDWORD&&id!=pi.dwProcessId,"invalid descendant identity");
+        childId=static_cast<DWORD>(id);break;
+      }
+      Sleep(20);
+    }
+    require(childId!=0,"live descendant not observed");
+    // Pin exact process handles and verify job membership before accepting evidence.
+    Handle child(OpenProcess(SYNCHRONIZE|PROCESS_QUERY_INFORMATION,FALSE,childId));
+    require(child.h!=nullptr,"open observed job member");
+    BOOL childMember=FALSE;
+    require(GetProcessId(child.h)==childId&&IsProcessInJob(child.h,job.h,&childMember)!=0&&childMember,"descendant membership mismatch");
+    require(WaitForSingleObject(parent.h,0)==WAIT_TIMEOUT&&WaitForSingleObject(child.h,0)==WAIT_TIMEOUT,"tree not live");
+    require(TerminateJobObject(job.h,79)!=0,"terminate owned tree job");
+    require(WaitForSingleObject(parent.h,5000)==WAIT_OBJECT_0&&WaitForSingleObject(child.h,5000)==WAIT_OBJECT_0,"tree termination incomplete");
+    DWORD parentExit=0,childExit=0;
+    require(GetExitCodeProcess(parent.h,&parentExit)!=0&&GetExitCodeProcess(child.h,&childExit)!=0&&
+      parentExit==79&&childExit==79,"tree exit codes not confirmed");
+    require(waitEmpty(job.h),"tree job remains populated");
+    std::cout<<R"({"schema":"evercraft.saban.windows-tree-stop-canary.v1","synthetic_only":true,"live_root_and_inherited_job_member_observed":true,"both_exact_handles_signaled":true,"both_exit_codes_matched":true,"post_stop_active_processes":0,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
+  }catch(...){
+    // If assignment failed, only the root created above can need direct cleanup.
+    TerminateJobObject(job.h,78);
+    if(WaitForSingleObject(parent.h,0)==WAIT_TIMEOUT){
+      TerminateProcess(parent.h,78);WaitForSingleObject(parent.h,5000);
+    }
+    throw;
+  }
+}
 int wmain(int argc,wchar_t** argv){
   // The sole child is this same binary. It does no I/O and has a finite lifetime.
   if(argc==2&&std::wstring(argv[1])==L"--synthetic-child"){Sleep(15000);return 0;}
@@ -95,6 +170,7 @@ int wmain(int argc,wchar_t** argv){
     return GetLastError()!=ERROR_SUCCESS?81:83;
   }
   if(argc==2&&std::wstring(argv[1])==L"--synthetic-cpu-probe")return cpuChild();
+  if(argc==2&&std::wstring(argv[1])==L"--synthetic-tree-parent")return treeChild();
   if(argc!=1)return 2;
   try{
     constexpr SIZE_T memory=256ull*1024*1024;
@@ -207,7 +283,8 @@ int wmain(int argc,wchar_t** argv){
         Sleep(20);
       }
       require(empty,"job remains populated");
-      std::cout << R"({"schema":"evercraft.saban.windows-job-canary.v1","synthetic_only":true,"kernel_limits_read_back":true,"cpu_rate_hundredths_percent":2500,"job_commit_limit_bytes":268435456,"active_process_limit":1,"fixed_child_member":true,"fixed_child_exit_confirmed":true,"post_stop_active_processes":0,"memory_commit_positive_control":true,"over_limit_commit_refused":true,"second_suspended_process_assignment_refused":true,"cpu_comparative_synthetic_throttling_observed":true,"cpu_exact_rate_enforcement_proven":false,"cpu_enforcement_under_load_proven":false,"resource_enforcement_under_load_proven":false,"descendant_termination_proven":false,"protected_data_isolation_proven":false,"network_isolation_proven":false,"storage_quota_proven":false,"partner_host_attested":false,"execution_authorized":false})" << std::endl;
+      proveTreeStop(self);
+      std::cout << R"({"schema":"evercraft.saban.windows-job-canary.v1","synthetic_only":true,"kernel_limits_read_back":true,"cpu_rate_hundredths_percent":2500,"job_commit_limit_bytes":268435456,"active_process_limit":1,"fixed_child_member":true,"fixed_child_exit_confirmed":true,"post_stop_active_processes":0,"memory_commit_positive_control":true,"over_limit_commit_refused":true,"second_suspended_process_assignment_refused":true,"cpu_comparative_synthetic_throttling_observed":true,"cpu_exact_rate_enforcement_proven":false,"cpu_enforcement_under_load_proven":false,"resource_enforcement_under_load_proven":false,"fixed_synthetic_descendant_termination_observed":true,"descendant_termination_proven":false,"protected_data_isolation_proven":false,"network_isolation_proven":false,"storage_quota_proven":false,"partner_host_attested":false,"execution_authorized":false})" << std::endl;
       return 0;
     }catch(...){
       // Only this exact process handle was created by the canary.
