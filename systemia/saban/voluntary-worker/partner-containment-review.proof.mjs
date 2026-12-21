@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 import {createAmbientTrustRecord,markAmbientCandidate,authorizeAmbientDevice,heartbeatAmbientDevice,revokeAmbientDevice} from '../ambient-device-trust.mjs';
 import {normalizeMicroDeviceManifest} from '../microseed-device-bridge.mjs';
-import {assessContainmentEvidence,requiredContainmentControls,containmentPlanDigest,assessContainmentArtifactBundle,assessSignedContainmentBundle,containmentObserverSigningPayload,assessAmbientContainmentBundle} from './partner-containment-review.mjs';
+import {assessContainmentEvidence,requiredContainmentControls,containmentPlanDigest,assessContainmentArtifactBundle,assessSignedContainmentBundle,containmentObserverSigningPayload,assessAmbientContainmentBundle,containmentSubjectDigest} from './partner-containment-review.mjs';
 
 const nowMs=1800000000000;
 const digest=c=>'sha256:'+c.repeat(64);
+const expectedSubject={device_id:'fixture-subject',attestation_identity:'fixture-subject-identity'};
 const plan={platform:'windows',source_commit:'a'.repeat(40),plan_digest:digest('b'),
-  scope_digest:digest('c'),challenge_digest:digest('e'),issued_at_ms:nowMs-1000,expires_at_ms:nowMs+1000,
+  scope_digest:digest('c'),subject_digest:containmentSubjectDigest(expectedSubject),challenge_digest:digest('e'),issued_at_ms:nowMs-1000,expires_at_ms:nowMs+1000,
   limits:{cpu_millicores:250,memory_bytes:268435456,process_count:4,scratch_bytes:1048576}};
 plan.plan_digest=containmentPlanDigest(plan);
 const readbacks={cpu_limit_readback:'cpu_millicores',memory_limit_readback:'memory_bytes',process_limit_readback:'process_count',scratch_quota_readback:'scratch_bytes'};
@@ -119,7 +120,7 @@ const observerManifest=normalizeMicroDeviceManifest({
   device_id:'fixture-observer',bridge_mode:'native_agent',compute_execution_mode:'none',
   authorization_ref:'synthetic-only-approval',supported_workloads:[],
   capabilities:[{kind:'containment_observer',operations:['review_evidence'],
-    metadata:{platform:plan.platform,scope_digest:plan.scope_digest}}],
+    metadata:{platform:plan.platform,scope_digest:plan.scope_digest,subject_digest:plan.subject_digest}}],
   attestation:{mode:'device',device_identity:'fixture-observer-identity',receipt_signing_required:true,
     receipt_public_key_pem:anchor.public_key_pem,receipt_key_id:anchor.key_id},
   observed_at:iso(nowMs-3000),
@@ -132,12 +133,14 @@ trust=heartbeatAmbientDevice(trust,{capability_manifest_hash:observerManifest.ma
   attestation_identity:'fixture-observer-identity',observed_at:iso(nowMs-500)});
 const ambientUnsigned={...unsigned,manifest_digest:observerManifest.manifest_hash};
 const ambientAttestation={...ambientUnsigned,signature_base64:sign(null,containmentObserverSigningPayload(ambientUnsigned),privateKey).toString('base64')};
-const ambient=(r=trust,m=observerManifest,expectedObserverDeviceId='fixture-observer')=>
+const ambient=(r=trust,m=observerManifest,expectedObserverDeviceId='fixture-observer',subject=expectedSubject)=>
   assessAmbientContainmentBundle({plan,evidence:bundledEvidence,artifacts,attestation:ambientAttestation,
-    expectedObserverDeviceId,ambientRecord:r,observerManifest:m,nowMs});
+    expectedObserverDeviceId,expectedSubject:subject,ambientRecord:r,observerManifest:m,nowMs});
 const ambientGood=ambient();
 assert.equal(ambientGood.state,'AMBIENT_SNAPSHOT_SIGNATURE_MATCH_REVIEW_REQUIRED');
 assert.equal(ambientGood.supplied_ambient_snapshot_matches,true);
+assert.equal(ambientGood.subject_observer_ids_distinct,true);
+assert.equal(ambientGood.physical_observer_independence_verified,false);
 for(const k of ['current_registry_trust_verified','external_evidence_authenticated','execution_authorized','partner_enrollment_authorized','hardware_isolation_verified'])
   assert.equal(ambientGood[k],false);
 for(const patch of [{last_heartbeat_at:'invalid'},{last_heartbeat_at:iso(nowMs+1)},
@@ -150,5 +153,10 @@ assert.equal(ambient(revokeAmbientDevice(trust,{approval_ref:'fixture-revoke',re
 assert.equal(ambient(trust,observerManifest,'wrong-observer').state,'HOLD');
 assert.equal(ambient(trust,{...observerManifest,compute_execution_mode:'native_device'}).state,'HOLD');
 assert.equal(ambient(trust,{...observerManifest,declared_capabilities:[]}).state,'HOLD');
+assert.equal(ambient(trust,observerManifest,'fixture-observer',null).reason,'CONTAINMENT_SUBJECT_REQUIRED');
+assert.equal(ambient(trust,observerManifest,'fixture-observer',{...expectedSubject,device_id:'FIXTURE-OBSERVER'}).reason,'OBSERVER_SUBJECT_IDENTITY_OVERLAP');
+assert.equal(ambient(trust,observerManifest,'fixture-observer',{...expectedSubject,attestation_identity:'fixture-observer-identity'}).reason,'OBSERVER_SUBJECT_IDENTITY_OVERLAP');
+assert.equal(ambient(trust,observerManifest,'fixture-observer',{...expectedSubject,device_id:'other-subject'}).reason,'CONTAINMENT_SUBJECT_BINDING_MISMATCH');
+assert.equal(check({...plan,subject_digest:digest('f')}).reason,'PLAN_DIGEST_MISMATCH');
 console.log(JSON.stringify({ok:true,synthetic_only:true,controls:11,
-  complete_packet_still_held_for_review:true,negative_cases:93,ambient_snapshot_binding_fixture:true,pinned_observer_signature_fixture:true,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
+  complete_packet_still_held_for_review:true,negative_cases:98,subject_observer_identity_separation_fixture:true,ambient_snapshot_binding_fixture:true,pinned_observer_signature_fixture:true,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
