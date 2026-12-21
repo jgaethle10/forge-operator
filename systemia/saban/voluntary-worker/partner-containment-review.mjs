@@ -21,22 +21,24 @@ const positive=v=>Number.isSafeInteger(v)&&v>0;
 // Canonical binding, not a signature or independent attestation.
 export function containmentPlanDigest(plan){
   const canonical=[
-    'evercraft.saban.containment-plan.v1',plan.platform,plan.source_commit,
-    plan.scope_digest,plan.expires_at_ms,...limitKeys.map(k=>plan.limits[k])
+    'evercraft.saban.containment-plan.v2',plan.platform,plan.source_commit,
+    plan.scope_digest,plan.challenge_digest,plan.issued_at_ms,plan.expires_at_ms,...limitKeys.map(k=>plan.limits[k])
   ];
   return 'sha256:'+createHash('sha256').update(JSON.stringify(canonical)).digest('hex');
 }
 const hold=reason=>Object.freeze({
-  schema:'evercraft.saban.partner-containment-review.v1',
+  schema:'evercraft.saban.partner-containment-review.v2',
   state:'HOLD',reason,external_evidence_authenticated:false,
   hardware_isolation_verified:false,execution_authorized:false,
   partner_enrollment_authorized:false,
 });
 export function assessContainmentEvidence({plan,evidence,nowMs}={}){
-  if(!keys(plan,['platform','source_commit','plan_digest','scope_digest','expires_at_ms','limits'])||
+  if(!keys(plan,['platform','source_commit','plan_digest','scope_digest','challenge_digest','issued_at_ms','expires_at_ms','limits'])||
      !['linux','windows'].includes(plan.platform)||!pin(plan.source_commit)||
      !hash(plan.plan_digest)||!hash(plan.scope_digest)||
-     !positive(nowMs)||!positive(plan.expires_at_ms)||plan.expires_at_ms<=nowMs)
+     !hash(plan.challenge_digest)||!positive(nowMs)||!positive(plan.issued_at_ms)||
+     !positive(plan.expires_at_ms)||plan.issued_at_ms>nowMs||plan.expires_at_ms<=nowMs||
+     plan.expires_at_ms-plan.issued_at_ms>86400000)
     return hold('PLAN_MISSING_INVALID_OR_EXPIRED');
   if(!keys(plan.limits,limitKeys)||!limitKeys.every(k=>positive(plan.limits[k])))
     return hold('FINITE_RESOURCE_PLAN_REQUIRED');
@@ -46,22 +48,25 @@ export function assessContainmentEvidence({plan,evidence,nowMs}={}){
     const row=evidence[control];
     const limitKey=Object.hasOwn(readbackKeys,control)?readbackKeys[control]:null;
     const rowKeys=['outcome','source_commit','plan_digest','scope_digest','platform',
-      'observer','artifact_digest','observed_at_ms'];
+      'observer','artifact_digest','observed_at_ms','challenge_digest'];
     if(limitKey)rowKeys.push('observed_limit');
     if(!keys(row,rowKeys)||
       row.outcome!=='observed_pass'||row.source_commit!==plan.source_commit||
       row.plan_digest!==plan.plan_digest||row.scope_digest!==plan.scope_digest||
+      row.challenge_digest!==plan.challenge_digest||
       row.platform!==plan.platform||row.observer!=='independent_supervisor'||
       !hash(row.artifact_digest)||!positive(row.observed_at_ms)||
-      row.observed_at_ms>nowMs||nowMs-row.observed_at_ms>86400000)
+      row.observed_at_ms<plan.issued_at_ms||row.observed_at_ms>nowMs||
+      row.observed_at_ms>=plan.expires_at_ms)
       return hold('CONTROL_EVIDENCE_INVALID:'+control);
     if(limitKey&&(!positive(row.observed_limit)||row.observed_limit!==plan.limits[limitKey]))
       return hold('RESOURCE_READBACK_MISMATCH:'+control);
   }
   // A consistent packet is only a candidate for independent human review.
-  // No actual readback, signature validation, policy approval, or execution.
+  // The caller must supply the independently issued challenge from trusted state.
+  // No actual readback, signature validation, replay ledger, policy approval, or execution.
   return Object.freeze({
-    schema:'evercraft.saban.partner-containment-review.v1',
+    schema:'evercraft.saban.partner-containment-review.v2',
     state:'CONSISTENT_PACKET_REVIEW_REQUIRED',
     controls_present:controls.length,
     external_evidence_authenticated:false,hardware_isolation_verified:false,
