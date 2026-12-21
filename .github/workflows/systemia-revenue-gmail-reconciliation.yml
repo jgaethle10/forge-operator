@@ -33,6 +33,9 @@ jobs:
           node --check systemia/revenue-desk/atomic-send-reservations.test.mjs
           node --check systemia/revenue-desk/owned-gmail-import.mjs
           node --check systemia/revenue-desk/owned-gmail-import.test.mjs
+      - name: Conservative prospect history review
+        run: node --test systemia/proof-first-sales/signal-review.test.mjs
+
       - name: Receipt and quota safety proof
         run: node --test systemia/revenue-desk/gmail-reconciliation.test.mjs systemia/revenue-desk/atomic-send-reservations.test.mjs systemia/revenue-desk/owned-gmail-import.test.mjs
 
