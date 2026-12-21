@@ -2,6 +2,8 @@
 // Reuses fail-closed principles from EO-001 #2037/#2038/#2055/#2122.
 // Supplied references are not independently authenticated observations.
 import {createHash,createPublicKey,verify as verifySignature} from 'node:crypto';
+import {evaluateAmbientTrust} from '../ambient-device-trust.mjs';
+import {normalizeMicroDeviceManifest} from '../microseed-device-bridge.mjs';
 const readbackKeys=Object.freeze({cpu_limit_readback:'cpu_millicores',memory_limit_readback:'memory_bytes',process_limit_readback:'process_count',scratch_quota_readback:'scratch_bytes'});
 const limitKeys=Object.freeze(['cpu_millicores','memory_bytes','process_count','scratch_bytes']);
 const controls=Object.freeze([
@@ -151,4 +153,65 @@ export function assessSignedContainmentBundle({plan,evidence,artifacts,attestati
     current_registry_trust_verified:false,
     challenge_consumption_verified:false,
   });
+}
+
+// Read-only compatibility with existing Ambient/MicroSeed trust snapshots.
+// The selected device ID, record and manifest MUST originate in trusted
+// operator configuration; do not accept them from an evidence submission.
+// This does not read a live registry or grant any observer role.
+const instant=v=>typeof v==='string'&&Number.isFinite(Date.parse(v))&&
+  new Date(v).toISOString()===v?Date.parse(v):NaN;
+export function assessAmbientContainmentBundle({plan,evidence,artifacts,attestation,
+  expectedObserverDeviceId,ambientRecord,observerManifest,nowMs}={}){
+  const review=assessContainmentArtifactBundle({plan,evidence,artifacts,nowMs});
+  if(review.state==='HOLD')return review;
+  try{
+    const r=ambientRecord,m=observerManifest;
+    if(!signerId(expectedObserverDeviceId)||!record(r)||!record(m)||
+      r.schema!=='evercraft.saban.ambient-device-trust.v1'||
+      m.schema!=='evercraft.microseed.device-manifest.v1'||
+      r.device_id!==expectedObserverDeviceId||m.device_id!==expectedObserverDeviceId||
+      r.state!=='active'||r.revoked_at!==null||r.revocation_ref_hash!==null||
+      !hash(r.authorization_ref_hash)||r.authorization_ref_hash!==m.authorization_ref_hash||
+      !hash(r.capability_manifest_hash)||r.capability_manifest_hash!==m.manifest_hash||
+      normalizeMicroDeviceManifest(m).manifest_hash!==m.manifest_hash||
+      !positive(r.heartbeat_target_seconds)||r.heartbeat_target_seconds>3600||
+      r.attestation_mode!=='device'||m.attestation?.mode!=='device'||
+      !signerId(r.attestation_identity)||r.attestation_identity!==m.attestation.device_identity||
+      m.attestation.receipt_signing_required!==true||
+      m.compute_execution_mode!=='none'||m.supported_workloads?.length!==0)
+      return hold('AMBIENT_OBSERVER_BINDING_INVALID');
+    const expiry=instant(r.authorization_expires_at),heartbeat=instant(r.last_heartbeat_at);
+    if(!positive(expiry)||!positive(heartbeat)||expiry<=nowMs||heartbeat>nowMs||
+      nowMs-heartbeat>r.heartbeat_target_seconds*2000||
+      evaluateAmbientTrust(r,{now:new Date(nowMs)}).eligible!==true)
+      return hold('AMBIENT_OBSERVER_NOT_CURRENT');
+    const caps=m.declared_capabilities;
+    if(!Array.isArray(caps)||caps.length!==1||
+      caps[0].kind!=='containment_observer'||
+      caps[0].operations?.length!==1||caps[0].operations[0]!=='review_evidence'||
+      !keys(caps[0].metadata,['platform','scope_digest'])||
+      caps[0].metadata.platform!==plan.platform||caps[0].metadata.scope_digest!==plan.scope_digest)
+      return hold('AMBIENT_OBSERVER_ROLE_NOT_BOUND');
+    if(!Array.isArray(r.history)||r.history.length>10000)
+      return hold('AMBIENT_OBSERVER_AUTHORIZATION_HISTORY_INVALID');
+    const approval=r.history.filter(x=>x?.action==='authorize').at(-1);
+    const issued=instant(approval?.authorized_at);
+    if(!positive(issued)||issued>heartbeat||issued>nowMs||
+      approval.device_id!==expectedObserverDeviceId||
+      approval.capability_manifest_hash!==m.manifest_hash||
+      approval.authorization_ref_hash!==r.authorization_ref_hash||
+      approval.authorization_expires_at!==r.authorization_expires_at||
+      controls.some(k=>evidence[k].observed_at_ms<issued))
+      return hold('AMBIENT_OBSERVER_AUTHORIZATION_HISTORY_INVALID');
+    const anchor={key_id:m.attestation.receipt_key_id,
+      public_key_pem:m.attestation.receipt_public_key_pem,role:'containment_supervisor',
+      platform:plan.platform,scope_digest:plan.scope_digest,manifest_digest:m.manifest_hash,
+      valid_from_ms:issued,valid_until_ms:expiry,revoked:false};
+    const signed=assessSignedContainmentBundle({plan,evidence,artifacts,attestation,trustedAnchor:anchor,nowMs});
+    if(signed.state==='HOLD')return signed;
+    return Object.freeze({...signed,state:'AMBIENT_SNAPSHOT_SIGNATURE_MATCH_REVIEW_REQUIRED',
+      supplied_ambient_snapshot_matches:true,current_registry_trust_verified:false,
+      external_evidence_authenticated:false});
+  }catch{return hold('AMBIENT_OBSERVER_SNAPSHOT_INVALID');}
 }
