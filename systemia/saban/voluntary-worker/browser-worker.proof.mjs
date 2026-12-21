@@ -25,6 +25,12 @@ const exchange=await startVoluntaryComputeExchange({
 let worker=null;
 let market=null;
 try{
+  const handlers=Object.assign(Object.create({inherited:async()=>({result:'forbidden'})}),{
+    'evercraft.browser.sum.v1':async({input})=>({
+      result:{sum:(input?.numbers||[]).reduce((a,b)=>a+Number(b),0)},
+      checkpoint:{step:1,state:'done'},
+    }),
+  });
   worker=await createBrowserVoluntaryWorker({
     exchangeEndpoint:exchange.endpoint,
     providerId:'browser-worker-proof',
@@ -35,17 +41,17 @@ try{
       storage_gb:1,
     },
     economics:{zero_cost:true,hourly_usd:0},
-    handlers:{
-      'evercraft.browser.sum.v1':async({input})=>({
-        result:{sum:(input?.numbers||[]).reduce((a,b)=>a+Number(b),0)},
-        checkpoint:{step:1,state:'done'},
-      }),
-    },
+    handlers,
     decideProposal:async()=>({decision:'accept'}),
     pollMs:20,
     heartbeatMs:500,
     pauseWhenHidden:false,
   });
+  // Registration must retain only the original own-property handler.
+  assert.deepEqual(worker.workload_classes,['evercraft.browser.sum.v1']);
+  handlers['evercraft.browser.sum.v1']=async()=>({result:{sum:-999}});
+  handlers['added-after-enrollment']=async()=>({result:'forbidden'});
+  assert.deepEqual(worker.workload_classes,['evercraft.browser.sum.v1']);
   worker.start();
 
   market=createEvercraftVoluntaryMarketAdapter({
@@ -112,6 +118,8 @@ try{
     explicit_proposal_policy_required:true,
     explicit_advertised_capacity_required:true,
     host_supplied_handler_only:true,
+    inherited_handler_not_advertised:true,
+    post_registration_handler_replacement_ignored:true,
     negotiated_through_same_exchange:true,
     bounded_job_executed:true,
     result:job.result,
