@@ -32,6 +32,30 @@ function atomicJson(file,obj){
  try{fs.writeFileSync(temp,JSON.stringify(obj,null,2)+'\n',{flag:'wx',mode:0o600});fs.renameSync(temp,file)}
  finally{try{fs.rmSync(temp,{force:true})}catch{}}
 }
+// Adapt the existing Yard #2032 atomic private-directory lock pattern.
+// Cooperating brokers on one local private queue root only. Never steal a
+// stale lock; no PID guessing, lease expiry, distributed lock or auto-repair.
+function syncDirectory(dir){
+ const fd=fs.openSync(dir,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY);
+ try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
+}
+function acquireQueueWriter(stateRoot){
+ const lock=path.join(stateRoot,'.wing-courier-writer-active');
+ try{fs.mkdirSync(lock,{mode:0o700})}
+ catch(error){if(error.code==='EEXIST')throw fail('queue_writer_active_or_recovery_required',503);throw error}
+ const identity=fs.lstatSync(lock);
+ // Failure to persist acquisition is a HOLD; do not start listening.
+ syncDirectory(stateRoot);
+ let released=false;
+ return ()=>{
+  if(released)return;
+  const current=fs.lstatSync(lock);
+  if(!current.isDirectory()||current.isSymbolicLink()||
+     current.dev!==identity.dev||current.ino!==identity.ino)
+    throw fail('queue_writer_identity_changed',503);
+  fs.rmdirSync(lock);syncDirectory(stateRoot);released=true;
+ };
+}
 export async function startWingCourierBroker({stateDir,wingCredentials,host='127.0.0.1',port=0,
  maxBlobBytes=512*1024*1024,maxStoredBytes=1024*1024*1024,maxPackages=256}={}){
  if(!['127.0.0.1','localhost','::1'].includes(host))throw fail('must_bind_loopback');
@@ -55,11 +79,14 @@ export async function startWingCourierBroker({stateDir,wingCredentials,host='127
   credentials.set(row.wing,{...row,ackVerifyPublicKey,
    allowedDestinations:new Set(row.allowedDestinations)});
  }
- secureDir(path.resolve(stateDir));const root=path.join(stateDir,'packages');secureDir(path.resolve(root));
+ const stateRoot=path.resolve(stateDir);secureDir(stateRoot);
+ const releaseWriter=acquireQueueWriter(stateRoot);
+ try{
+ const root=path.join(stateRoot,'packages');secureDir(root);
  // Before listening, reconcile the single-broker queue layout. A crash can
  // leave a temporary payload or a published blob without its state update.
  // Do not delete, adopt, or ignore uncertain bytes; require operator review.
- // This is a startup consistency gate, not a filesystem quota or writer lock.
+ // This is a startup consistency gate, not a filesystem quota.
  function reconcileStartup(){
    for(const id of fs.readdirSync(root)){
      if(!ID.test(id))throw fail('queue_recovery_required',503);
@@ -244,10 +271,25 @@ export async function startWingCourierBroker({stateDir,wingCredentials,host='127
    else res.destroy();
   }
  };
- const server=http.createServer((req,res)=>{handler(req,res).catch(()=>{if(!res.headersSent)reply(res,500,{error:'wing_broker_internal_error'});else res.destroy()})});
+ const active=new Set();
+ const server=http.createServer((req,res)=>{
+  const task=handler(req,res).catch(()=>{if(!res.headersSent)reply(res,500,{error:'wing_broker_internal_error'});else res.destroy()});
+  active.add(task);task.then(()=>active.delete(task),()=>active.delete(task));
+ });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,host,resolve)});
+ let closing;
  return {server,url:'http://'+host+':'+server.address().port,
-  close:()=>new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve()))};
+  close:()=>closing??=(async()=>{
+   await new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve()));
+   // Disconnected HTTP clients may leave asynchronous handlers unwinding.
+   // Retain the writer lock until all mutation handlers have settled.
+   while(active.size)await Promise.allSettled([...active]);
+   releaseWriter();
+  })()};
+ }catch(error){
+  releaseWriter();
+  throw error;
+ }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{
