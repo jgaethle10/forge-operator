@@ -246,13 +246,15 @@ struct Attributes{
   LPPROC_THREAD_ATTRIBUTE_LIST list=nullptr;
   std::vector<BYTE> bytes;
   ~Attributes(){if(list)DeleteProcThreadAttributeList(list);}
-  void init(SECURITY_CAPABILITIES& caps){
-    SIZE_T size=0;InitializeProcThreadAttributeList(nullptr,1,0,&size);
+  void init(SECURITY_CAPABILITIES& caps,HANDLE* jobList=nullptr){
+    const DWORD count=jobList?2:1;
+    SIZE_T size=0;InitializeProcThreadAttributeList(nullptr,count,0,&size);
     check(size>0&&size<=65536,"attribute list size");
     bytes.resize(size);
     auto p=reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(bytes.data());
-    check(InitializeProcThreadAttributeList(p,1,0,&size)!=0,"initialize attributes");list=p;
+    check(InitializeProcThreadAttributeList(p,count,0,&size)!=0,"initialize attributes");list=p;
     check(UpdateProcThreadAttribute(list,0,PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,&caps,sizeof(caps),nullptr,nullptr)!=0,"set AppContainer identity");
+    if(jobList)check(UpdateProcThreadAttribute(list,0,PROC_THREAD_ATTRIBUTE_JOB_LIST,jobList,sizeof(HANDLE),nullptr,nullptr)!=0,"set creation-time job membership");
   }
 };
 // Fixed synthetic worker; its ready marker proves it reached user code.
@@ -266,7 +268,7 @@ static int stopChild(){
   Sleep(30000);
   return 122; // natural completion must not be observed as a forced stop
 }
-static void proveCloseStop(const Fixture& f,PSID package,STARTUPINFOEXW& si,std::wstring& env){
+static void proveCloseStop(const Fixture& f,PSID package,std::wstring& env){
   Handle job(CreateJobObjectW(nullptr,nullptr));
   check(job.h!=nullptr,"create distinct unnamed stop job");
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
@@ -279,15 +281,33 @@ static void proveCloseStop(const Fixture& f,PSID package,STARTUPINFOEXW& si,std:
   check(QueryInformationJobObject(job.h,JobObjectExtendedLimitInformation,&actual,sizeof(actual),nullptr)!=0&&
     actual.BasicLimitInformation.LimitFlags==limits.BasicLimitInformation.LimitFlags&&
     actual.BasicLimitInformation.ActiveProcessLimit==1&&actual.JobMemoryLimit==limits.JobMemoryLimit,"stop job limit readback");
+  JOBOBJECT_BASIC_ACCOUNTING_INFORMATION initial{};
+  check(QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,&initial,sizeof(initial),nullptr)!=0&&
+    initial.ActiveProcesses==0&&initial.TotalProcesses==0,"new stop job initially empty");
+  DWORD handleFlags=0;
+  check(GetHandleInformation(job.h,&handleFlags)!=0&&(handleFlags&HANDLE_FLAG_INHERIT)==0,"stop job handle not inheritable");
   std::wstring cmd=L"\""+f.exe+L"\" --synthetic-appcontainer-stop-child";
   PROCESS_INFORMATION pi{};
-  // The unnamed job handle is noninheritable; no duplicate job handle exists.
-  check(CreateProcessW(f.exe.c_str(),cmd.data(),nullptr,nullptr,FALSE,EXTENDED_STARTUPINFO_PRESENT|
-    CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,env.data(),f.dir.c_str(),&si.StartupInfo,&pi)!=0,"create suspended stop fixture");
+  {
+    // Request both AppContainer identity and job membership at creation.
+    // The attribute value and security capabilities remain live through
+    // CreateProcessW. Dispose of the list before closing the job handle.
+    SECURITY_CAPABILITIES stopCaps{};stopCaps.AppContainerSid=package;
+    HANDLE jobs[]={job.h};
+    Attributes stopAttributes;stopAttributes.init(stopCaps,jobs);
+    STARTUPINFOEXW stopSi{};stopSi.StartupInfo.cb=sizeof(stopSi);stopSi.lpAttributeList=stopAttributes.list;
+    check(CreateProcessW(f.exe.c_str(),cmd.data(),nullptr,nullptr,FALSE,EXTENDED_STARTUPINFO_PRESENT|
+      CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,env.data(),f.dir.c_str(),&stopSi.StartupInfo,&pi)!=0,"create suspended stop fixture in job");
+  }
   Handle process(pi.hProcess),thread(pi.hThread);
   try{
-    check(AssignProcessToJobObject(job.h,process.h)!=0,"assign stop fixture");
-    BOOL member=FALSE;check(IsProcessInJob(process.h,job.h,&member)!=0&&member,"stop fixture membership");
+    BOOL member=FALSE;check(IsProcessInJob(process.h,job.h,&member)!=0&&member,"creation-time stop fixture membership");
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION suspended{};
+    check(QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,&suspended,sizeof(suspended),nullptr)!=0,"suspended stop accounting");
+    std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-creation-job-observation.v1\",\"initial_active_processes\":0,\"suspended_active_processes\":"<<suspended.ActiveProcesses
+      <<",\"suspended_total_processes\":"<<suspended.TotalProcesses
+      <<",\"creation_time_membership_verified\":true,\"execution_authorized\":false}"<<std::endl;
+    check(suspended.ActiveProcesses==1&&suspended.TotalProcesses==1,"unexpected creation-time stop membership count");
     HANDLE raw=nullptr;check(OpenProcessToken(process.h,TOKEN_QUERY,&raw)!=0,"read stop fixture token");
     {Handle token(raw);check(containerToken(token.h,package),"stop fixture exact package and zero capabilities");}
     check(ResumeThread(thread.h)!=static_cast<DWORD>(-1),"resume stop fixture");
@@ -309,7 +329,7 @@ static void proveCloseStop(const Fixture& f,PSID package,STARTUPINFOEXW& si,std:
           <<",\"active_processes\":"<<before.ActiveProcesses<<",\"total_processes\":"<<before.TotalProcesses
           <<",\"terminated_processes\":"<<before.TotalTerminatedProcesses
           <<",\"exact_process_member\":true,\"exact_process_running\":true,\"execution_authorized\":false}"<<std::endl;
-      if(before.ActiveProcesses==1){accounted=true;break;}
+      if(before.ActiveProcesses==1&&before.TotalProcesses==1){accounted=true;break;}
       Sleep(20);
     }
     check(accounted,"live stop accounting did not converge");
@@ -320,7 +340,7 @@ static void proveCloseStop(const Fixture& f,PSID package,STARTUPINFOEXW& si,std:
     check(WaitForSingleObject(process.h,5000)==WAIT_OBJECT_0,"kill-on-close exact process exit");
     DWORD code=0;check(GetExitCodeProcess(process.h,&code)!=0&&code!=STILL_ACTIVE&&code!=122,"forced exit observed");
     const auto elapsed=GetTickCount64()-start;
-    std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-close-stop-observation.v1\",\"synthetic_only\":true,\"exact_package_verified\":true,\"ready_marker_observed\":true,\"pre_stop_active_processes\":1,\"kill_on_close_readback\":true,\"last_owned_job_handle_closed\":true,\"exact_process_handle_signaled\":true,\"elapsed_ms\":"<<elapsed
+    std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-close-stop-observation.v1\",\"synthetic_only\":true,\"exact_package_verified\":true,\"ready_marker_observed\":true,\"pre_stop_active_processes\":1,\"creation_time_membership_verified\":true,\"kill_on_close_readback\":true,\"last_owned_job_handle_closed\":true,\"exact_process_handle_signaled\":true,\"elapsed_ms\":"<<elapsed
       <<",\"exit_code\":"<<code<<",\"network_dependency\":false,\"physical_offline_stop_proven\":false,\"execution_authorized\":false}"<<std::endl;
   }catch(...){
     if(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT){TerminateProcess(process.h,78);WaitForSingleObject(process.h,5000);}
@@ -430,7 +450,7 @@ int wmain(int argc,wchar_t** argv){
     if(extraAbsent)storagePositiveControl(f);
     std::exception_ptr stopFailure;
     if(markers&&extraAbsent&&!unexpected){
-      try{proveCloseStop(f,profile.sid,si,env);}
+      try{proveCloseStop(f,profile.sid,env);}
       catch(...){stopFailure=std::current_exception();}
     }
     f.clean();profile.clean();
