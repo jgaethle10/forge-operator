@@ -272,7 +272,7 @@ static int stopChild(){
 // Bounded readback of this newly created job only. Do not open, inspect,
 // log identifiers for, or terminate any process by PID. Membership readback
 // is diagnostic, not a substitute for the independent accounting gate.
-static void observeStopMembers(HANDLE job,DWORD expected,const char* phase){
+static bool observeStopMembers(HANDLE job,DWORD expected,const char* phase){
   constexpr size_t capacity=16;
   constexpr size_t bytes=offsetof(JOBOBJECT_BASIC_PROCESS_ID_LIST,ProcessIdList)+capacity*sizeof(ULONG_PTR);
   alignas(JOBOBJECT_BASIC_PROCESS_ID_LIST) BYTE buffer[bytes]{};
@@ -296,6 +296,7 @@ static void observeStopMembers(HANDLE job,DWORD expected,const char* phase){
     <<",\"expected_id_matches\":"<<(complete?std::to_string(matches):"null")
     <<",\"other_entries\":"<<(complete?std::to_string(others):"null")
     <<",\"raw_identifiers_logged\":false,\"execution_authorized\":false}"<<std::endl;
+  return complete&&list->NumberOfAssignedProcesses==1&&matches==1&&others==0;
 }
 static void proveCloseStop(const Fixture& f,PSID package,std::wstring& env){
   Handle job(CreateJobObjectW(nullptr,nullptr));
@@ -342,7 +343,7 @@ static void proveCloseStop(const Fixture& f,PSID package,std::wstring& env){
     std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-creation-job-observation.v1\",\"initial_active_processes\":0,\"suspended_active_processes\":"<<suspended.ActiveProcesses
       <<",\"suspended_total_processes\":"<<suspended.TotalProcesses
       <<",\"creation_time_membership_verified\":true,\"execution_authorized\":false}"<<std::endl;
-    observeStopMembers(job.h,pi.dwProcessId,"suspended");
+    check(observeStopMembers(job.h,pi.dwProcessId,"suspended"),"exact suspended stop membership list");
     check(suspended.ActiveProcesses==1&&suspended.TotalProcesses==1,"unexpected creation-time stop membership count");
     HANDLE raw=nullptr;check(OpenProcessToken(process.h,TOKEN_QUERY,&raw)!=0,"read stop fixture token");
     {Handle token(raw);check(containerToken(token.h,package),"stop fixture exact package and zero capabilities");}
@@ -369,7 +370,8 @@ static void proveCloseStop(const Fixture& f,PSID package,std::wstring& env){
       if(before.ActiveProcesses==1&&before.TotalProcesses==1){accounted=true;break;}
       Sleep(20);
     }
-    if(!accounted){
+    const bool exactLiveList=observeStopMembers(job.h,pi.dwProcessId,"pre_close_gate");
+    if(!accounted||!exactLiveList){
       observeStopMembers(job.h,pi.dwProcessId,"accounting_hold");
       // Distinguish explicit owned-job termination from last-handle closure.
       // Keep the job handle for bounded kernel accounting after termination.
@@ -410,7 +412,7 @@ static void proveCloseStop(const Fixture& f,PSID package,std::wstring& env){
     check(WaitForSingleObject(process.h,5000)==WAIT_OBJECT_0,"kill-on-close exact process exit");
     DWORD code=0;check(GetExitCodeProcess(process.h,&code)!=0&&code!=STILL_ACTIVE&&code!=122,"forced exit observed");
     const auto elapsed=GetTickCount64()-start;
-    std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-close-stop-observation.v1\",\"synthetic_only\":true,\"exact_package_verified\":true,\"ready_marker_observed\":true,\"pre_stop_active_processes\":1,\"creation_time_membership_verified\":true,\"kill_on_close_readback\":true,\"last_owned_job_handle_closed\":true,\"exact_process_handle_signaled\":true,\"elapsed_ms\":"<<elapsed
+    std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-close-stop-observation.v1\",\"synthetic_only\":true,\"exact_package_verified\":true,\"ready_marker_observed\":true,\"pre_stop_active_processes\":1,\"pre_close_exact_membership_list_verified\":true,\"creation_time_membership_verified\":true,\"kill_on_close_readback\":true,\"last_owned_job_handle_closed\":true,\"exact_process_handle_signaled\":true,\"elapsed_ms\":"<<elapsed
       <<",\"exit_code\":"<<code<<",\"network_dependency\":false,\"physical_offline_stop_proven\":false,\"execution_authorized\":false}"<<std::endl;
   }catch(...){
     if(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT){TerminateProcess(process.h,78);WaitForSingleObject(process.h,5000);}
