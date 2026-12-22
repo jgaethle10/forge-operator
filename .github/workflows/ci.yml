@@ -353,6 +353,18 @@ jobs:
           }
           NODE
 
+      # Draft-only Live Control proof; use Chromium already provisioned above.
+      - name: Verify synthetic Live Control browser acceptance
+        if: github.event_name == 'pull_request' && github.head_ref == 'proof/os-live-control-session-contract-20261221'
+        timeout-minutes: 3
+        run: |
+          set -euo pipefail
+          node --test docs/engineering/os-live-control/session-contract.proof.mjs
+          node docs/engineering/os-live-control/sandbox-model.test.mjs
+          node docs/engineering/os-live-control/sandbox-planner.test.mjs
+          node docs/engineering/os-live-control/sandbox-visual.test.mjs
+          node docs/engineering/os-live-control/browser-proof.mjs
+
       - name: Show container logs on failure
         if: failure()
         run: docker logs forge-smoke || true
