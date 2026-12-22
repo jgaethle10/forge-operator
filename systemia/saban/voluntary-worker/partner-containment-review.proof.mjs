@@ -209,6 +209,11 @@ console.log(JSON.stringify({ok:true,synthetic_only:true,controls:11,
       return {status:response.status,body:await response.json()};
     };
     server=await startWingCourierBroker(options);
+    const writerPath=path.join(stateDir,'.wing-courier-writer-active');
+    const writerIdentity=await fs.lstat(writerPath);
+    assert.equal(writerIdentity.isDirectory(),true);
+    await assert.rejects(startWingCourierBroker(options),/queue_writer_active_or_recovery_required/);
+    assert.equal((await fs.lstat(writerPath)).ino,writerIdentity.ino);
     const simultaneous=await Promise.all(ids.slice(0,2).map(reserve));
     assert.deepEqual(simultaneous.map(x=>x.status).sort((a,b)=>a-b),[201,507]);
     const winner=simultaneous.find(x=>x.status===201).id;
@@ -261,13 +266,25 @@ console.log(JSON.stringify({ok:true,synthetic_only:true,controls:11,
     assert.equal((await reserve(loser.id)).status,507);
     assert.equal((await reserve(winner)).status,200);
     assert.deepEqual(await fs.readFile(blobPath),payload);
+    await Promise.all([server.close(),server.close()]);server=null;
+    await assert.rejects(fs.lstat(writerPath),{code:'ENOENT'});
+    // Synthetic stale lock: the broker must not steal it or modify queue bytes.
+    await fs.mkdir(writerPath,{mode:0o700});
+    const stale=await fs.lstat(writerPath);
+    await assert.rejects(startWingCourierBroker(options),/queue_writer_active_or_recovery_required/);
+    assert.equal((await fs.lstat(writerPath)).ino,stale.ino);
+    assert.deepEqual(await fs.readFile(blobPath),payload);
+    await fs.rmdir(writerPath); // only this test-created stale fixture
+    server=await startWingCourierBroker(options);
+    assert.equal((await reserve(loser.id)).status,507);
     await server.close();server=null;
+    await assert.rejects(fs.lstat(writerPath),{code:'ENOENT'});
     console.log(JSON.stringify({schema:'evercraft.saban.brokered-storage-reservation-observation.v1',synthetic_only:true,
       reused_wing_courier:true,reserved_payload_bytes:128,concurrent_excess_reservation_denied:true,
       same_id_retry_idempotent:true,oversized_upload_denied:true,failed_upload_cleanup_verified:true,
       staged_reservation_survived_restart:true,exact_payload_write_verified:true,
       orphan_payload_restart_held:true,inconsistent_committed_size_restart_held:true,
-      missing_reservation_restart_held:true,uncertain_bytes_preserved:true,clean_restart_capacity_preserved:true,
+      missing_reservation_restart_held:true,uncertain_bytes_preserved:true,clean_restart_capacity_preserved:true,competing_broker_start_denied:true,stale_writer_lock_preserved:true,clean_close_releases_writer:true,
       filesystem_quota_proven:false,all_writable_paths_contained:false,execution_authorized:false}));
   }finally{
     try{if(server)await server.close();}finally{await fs.rm(root,{recursive:true,force:true});}
