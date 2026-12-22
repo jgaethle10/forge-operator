@@ -27,4 +27,26 @@ function prepareQuoteReview({dossier,workflow}={}){
  }
  return {schema:"evercraft.insurance.quote-review.v1",profile:workflow.profile,profile_version:workflow.version,fields,template_verification:"unverified",carrier_fill_authorized:false,quote_submission_authorized:false,human_review_required:true};
 }
-export {planInsuranceTask,prepareQuoteReview};
+
+// Use the existing Systemia control plane. These scopes are PROPOSED, not a Passport grant.
+// A missing Capability Mesh contract must remain a hold, never a reason to omit product_key.
+function buildInsuranceMissionRequest(request){
+ const candidate=planInsuranceTask(request);
+ const workType=request.kind==="property_research"?"research":"analyze";
+ return {
+  objective:"Prepare review-only insurance task: "+candidate.kind,
+  success_condition:"Produce a sourced private review artifact, with unresolved items and no carrier action.",
+  context_refs:["insurance-tenant:"+candidate.tenant_ref,"insurance-task:"+candidate.task_id,"private-context:"+candidate.private_context_ref],
+  tasks:[{work_key:"insurance-"+candidate.task_id,title:"Review-only "+candidate.kind,work_type:workType,product_key:"raven-nexus",action_scope:candidate.required_capability,context_required:true,human_gate_required:true,execution_gate_required:true,authorization_refs:[]}],
+  direct_specialist_dispatch:false,emergency_direct_dispatch:false
+ };
+}
+async function planThroughSystemia(request,{rootDir,now}={}){
+ const {admitMission,assertControlPlane}=await import("../control-plane/control-plane.mjs");
+ const plan=admitMission({request:buildInsuranceMissionRequest(request),rootDir,now});
+ assertControlPlane(plan);
+ if(plan.receipt.execution_authority_granted!==false||plan.receipt.direct_specialist_dispatch_granted!==false)throw Error("unexpected_execution_authority");
+ return plan;
+}
+
+export {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia};
