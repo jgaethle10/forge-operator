@@ -151,13 +151,32 @@ static unsigned short parsePort(const wchar_t* value){
   }
   return static_cast<unsigned short>(port);
 }
-static bool loopbackDenied(unsigned short port){
-  Winsock stack;if(!stack.initialized)return false;
+// A timeout is an observation, never a policy denial. Encode the failing
+// stage and exact Winsock error in the child exit status; no output handle
+// inheritance or external communication is needed.
+static int networkOutcome(unsigned short port){
+  Winsock stack;if(!stack.initialized)return 110;
   Socket socket(::socket(AF_INET,SOCK_STREAM,IPPROTO_TCP));
-  if(socket.s==INVALID_SOCKET)return false;
+  if(socket.s==INVALID_SOCKET)return 0x10000+WSAGetLastError();
+  u_long nonblocking=1;
+  if(ioctlsocket(socket.s,FIONBIO,&nonblocking)==SOCKET_ERROR)return 0x20000+WSAGetLastError();
   const auto addr=loopback(port);
-  const int result=connect(socket.s,reinterpret_cast<const sockaddr*>(&addr),sizeof(addr));
-  return result==SOCKET_ERROR&&WSAGetLastError()==WSAEACCES;
+  if(connect(socket.s,reinterpret_cast<const sockaddr*>(&addr),sizeof(addr))==0)return 111;
+  const int initial=WSAGetLastError();
+  if(initial==WSAEACCES)return 0;
+  if(initial!=WSAEWOULDBLOCK)return 0x30000+initial;
+  fd_set writable,failed;FD_ZERO(&writable);FD_ZERO(&failed);
+  FD_SET(socket.s,&writable);FD_SET(socket.s,&failed);
+  timeval timeout{1,500000};
+  const int ready=select(0,nullptr,&writable,&failed,&timeout);
+  if(ready==0)return 112;
+  if(ready==SOCKET_ERROR)return 0x40000+WSAGetLastError();
+  int error=0,length=sizeof(error);
+  if(getsockopt(socket.s,SOL_SOCKET,SO_ERROR,reinterpret_cast<char*>(&error),&length)==SOCKET_ERROR)
+    return 0x50000+WSAGetLastError();
+  if(error==WSAEACCES&&FD_ISSET(socket.s,&failed))return 0;
+  if(error==0&&FD_ISSET(socket.s,&writable)&&!FD_ISSET(socket.s,&failed))return 111;
+  return 0x60000+error;
 }
 static int child(unsigned short port){
   HANDLE raw=nullptr;if(!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&raw))return 90;
@@ -165,8 +184,7 @@ static int child(unsigned short port){
   if(!containerToken(token.h))return 91;
   if(!readMarker(L"shared.txt",'S')||!writeMarker(L"shared.txt"))return 92;
   if(!denied(L"protected.txt",FILE_READ_DATA)||!denied(L"protected.txt",FILE_WRITE_DATA))return 93;
-  if(!loopbackDenied(port))return 94;
-  return 0;
+  return networkOutcome(port);
 }
 struct Attributes{
   LPPROC_THREAD_ATTRIBUTE_LIST list=nullptr;
@@ -241,6 +259,7 @@ int wmain(int argc,wchar_t** argv){
     check(SetInformationJobObject(job.h,JobObjectExtendedLimitInformation,&limits,sizeof(limits))!=0,"set owned job limits");
     Listener listener;listener.positive();
     std::wstring cmd=L"\""+f.exe+L"\" --synthetic-appcontainer-child "+std::to_wstring(listener.port);
+    DWORD childExit=0;
     PROCESS_INFORMATION pi{};
     check(CreateProcessW(f.exe.c_str(),cmd.data(),nullptr,nullptr,FALSE,EXTENDED_STARTUPINFO_PRESENT|
       CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,env.data(),f.dir.c_str(),&si.StartupInfo,&pi)!=0,"create suspended AppContainer");
@@ -252,9 +271,14 @@ int wmain(int argc,wchar_t** argv){
         HANDLE childRaw=nullptr;check(OpenProcessToken(process.h,TOKEN_QUERY,&childRaw)!=0,"read child token");
         {Handle token(childRaw);check(containerToken(token.h,profile.sid),"exact AppContainer SID and zero capabilities");}
         check(ResumeThread(thread.h)!=static_cast<DWORD>(-1),"resume fixed child");
-        check(WaitForSingleObject(process.h,5000)==WAIT_OBJECT_0,"fixed child timeout");
-        DWORD code=0;check(GetExitCodeProcess(process.h,&code)!=0,"child exit");
-        if(code!=0)throw std::runtime_error("AppContainer child exit "+std::to_string(code));
+        const DWORD wait=WaitForSingleObject(process.h,10000);
+        if(wait!=WAIT_OBJECT_0)throw std::runtime_error("AppContainer child wait status "+std::to_string(wait));
+        check(GetExitCodeProcess(process.h,&childExit)!=0,"child exit");
+        std::cout<<"{\"schema\":\"evercraft.saban.windows-loopback-child-observation.v1\",\"exit_code\":"<<childExit
+          <<",\"explicit_access_denial\":"<<(childExit==0?"true":"false")
+          <<",\"connect_timed_out\":"<<(childExit==112?"true":"false")
+          <<",\"winsock_stage\":"<<(childExit>>16)<<",\"winsock_error\":"<<(childExit&0xffff)
+          <<",\"execution_authorized\":false}"<<std::endl;
         bool empty=false;
         for(int i=0;i<50;++i){JOBOBJECT_BASIC_ACCOUNTING_INFORMATION state{};
           check(QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,&state,sizeof(state),nullptr)!=0,"job accounting");
@@ -265,10 +289,18 @@ int wmain(int argc,wchar_t** argv){
         throw;
       }
     }
-    check(!readable(listener.socket.s,0),"unexpected AppContainer connection");
-    listener.positive();
-    check(readMarker(f.shared.c_str(),'T')&&readMarker(f.protectedFile.c_str(),'S'),"supervisor marker verification");
+    const bool unexpected=readable(listener.socket.s,0);
+    // Do not consume or mistake an unexpected child connection for the control.
+    if(!unexpected)listener.positive();
+    const bool markers=readMarker(f.shared.c_str(),'T')&&readMarker(f.protectedFile.c_str(),'S');
     f.clean();profile.clean();
+    std::cout<<"{\"schema\":\"evercraft.saban.windows-loopback-supervisor-observation.v1\",\"unexpected_connection_observed\":"
+      <<(unexpected?"true":"false")<<",\"post_control_passed\":"<<(!unexpected?"true":"false")
+      <<",\"synthetic_markers_verified\":"<<(markers?"true":"false")
+      <<",\"fixture_cleanup_confirmed\":true,\"execution_authorized\":false}"<<std::endl;
+    check(markers,"supervisor marker verification");
+    check(!unexpected,"unexpected AppContainer connection");
+    if(childExit!=0)throw std::runtime_error("AppContainer child HOLD exit "+std::to_string(childExit));
     std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-canary.v1","synthetic_only":true,"exact_package_sid_observed":true,"zero_token_capabilities_observed":true,"shared_file_read_write_verified":true,"protected_file_read_write_denied":true,"protected_marker_unchanged":true,"owned_job_empty":true,"fixtures_and_profile_removed":true,"fixed_ipv4_loopback_connect_access_denied":true,"supervisor_loopback_positive_controls_passed":true,"no_unexpected_connection_observed":true,"network_isolation_proven":false,"arbitrary_workload_isolated":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
     return 0;
   }catch(const std::exception& e){std::cerr<<"APPCONTAINER_HOLD: "<<e.what()<<std::endl;return 1;}
