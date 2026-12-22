@@ -1,0 +1,191 @@
+// Hosted Windows CI only. Unique disposable profile, fixed synthetic files.
+// No external commands, real records, network probes, or existing ACL changes.
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <userenv.h>
+#include <sddl.h>
+#include <objbase.h>
+#include <iostream>
+#include <string>
+#include <vector>
+#include <stdexcept>
+struct Handle{
+  HANDLE h;
+  explicit Handle(HANDLE v):h(v){}
+  Handle(const Handle&)=delete;
+  ~Handle(){if(h&&h!=INVALID_HANDLE_VALUE)CloseHandle(h);}
+};
+struct Local{HLOCAL p;~Local(){if(p)LocalFree(p);}};
+static void check(bool pass,const char* message){
+  if(!pass)throw std::runtime_error(std::string(message)+": "+std::to_string(GetLastError()));
+}
+struct Profile{
+  std::wstring name;PSID sid=nullptr;bool created=false;
+  ~Profile(){if(created)DeleteAppContainerProfile(name.c_str());if(sid)FreeSid(sid);}
+  void create(){
+    const HRESULT hr=CreateAppContainerProfile(name.c_str(),L"Saban CI fixture",L"Disposable synthetic containment canary",nullptr,0,&sid);
+    if(FAILED(hr))throw std::runtime_error("create unique AppContainer profile HRESULT "+std::to_string(static_cast<unsigned long>(hr)));
+    created=true;check(sid!=nullptr&&IsValidSid(sid),"profile SID");
+  }
+  void clean(){
+    const HRESULT hr=DeleteAppContainerProfile(name.c_str());
+    if(FAILED(hr))throw std::runtime_error("remove AppContainer profile HRESULT "+std::to_string(static_cast<unsigned long>(hr)));
+    created=false;
+  }
+};
+struct Fixture{
+  std::wstring dir,exe,shared,protectedFile;
+  bool madeDir=false,madeExe=false,madeShared=false,madeProtected=false;
+  ~Fixture(){if(madeExe)DeleteFileW(exe.c_str());if(madeShared)DeleteFileW(shared.c_str());if(madeProtected)DeleteFileW(protectedFile.c_str());if(madeDir)RemoveDirectoryW(dir.c_str());}
+  void clean(){
+    check(DeleteFileW(exe.c_str())!=0,"remove fixture image");madeExe=false;
+    check(DeleteFileW(shared.c_str())!=0,"remove shared fixture");madeShared=false;
+    check(DeleteFileW(protectedFile.c_str())!=0,"remove protected fixture");madeProtected=false;
+    check(RemoveDirectoryW(dir.c_str())!=0,"remove fixture directory");madeDir=false;
+  }
+};
+static std::wstring sidText(PSID sid){
+  LPWSTR raw=nullptr;check(ConvertSidToStringSidW(sid,&raw)!=0,"format SID");
+  Local mem{raw};return raw;
+}
+static PSECURITY_DESCRIPTOR descriptor(const std::wstring& value){
+  PSECURITY_DESCRIPTOR sd=nullptr;
+  check(ConvertStringSecurityDescriptorToSecurityDescriptorW(value.c_str(),SDDL_REVISION_1,&sd,nullptr)!=0,"fixture security descriptor");
+  return sd;
+}
+static void makeFile(const std::wstring& path,const std::wstring& acl,bool& made){
+  auto sd=descriptor(acl);Local mem{sd};SECURITY_ATTRIBUTES sa{sizeof(sa),sd,FALSE};
+  Handle file(CreateFileW(path.c_str(),GENERIC_WRITE,0,&sa,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr));
+  check(file.h!=INVALID_HANDLE_VALUE,"create new fixture");made=true;
+  DWORD n=0;const char marker='S';
+  check(WriteFile(file.h,&marker,1,&n,nullptr)!=0&&n==1,"write synthetic marker");
+}
+static bool readMarker(const wchar_t* path,char expected){
+  Handle file(CreateFileW(path,FILE_READ_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr));
+  if(file.h==INVALID_HANDLE_VALUE)return false;
+  char actual=0;DWORD n=0;
+  return ReadFile(file.h,&actual,1,&n,nullptr)&&n==1&&actual==expected;
+}
+static bool writeMarker(const wchar_t* path){
+  Handle file(CreateFileW(path,FILE_WRITE_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr));
+  if(file.h==INVALID_HANDLE_VALUE)return false;
+  const char marker='T';DWORD n=0;return WriteFile(file.h,&marker,1,&n,nullptr)&&n==1;
+}
+static bool denied(const wchar_t* path,DWORD access){
+  Handle file(CreateFileW(path,access,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr));
+  return file.h==INVALID_HANDLE_VALUE&&GetLastError()==ERROR_ACCESS_DENIED;
+}
+static bool containerToken(HANDLE token,PSID expected=nullptr){
+  DWORD isContainer=0,n=0;
+  if(!GetTokenInformation(token,TokenIsAppContainer,&isContainer,sizeof(isContainer),&n)||!isContainer)return false;
+  GetTokenInformation(token,TokenAppContainerSid,nullptr,0,&n);
+  if(n==0||n>65536)return false;
+  std::vector<BYTE> buf(n);
+  if(!GetTokenInformation(token,TokenAppContainerSid,buf.data(),n,&n))return false;
+  auto sid=reinterpret_cast<TOKEN_APPCONTAINER_INFORMATION*>(buf.data())->TokenAppContainer;
+  if(!sid||!IsValidSid(sid)||(expected&&!EqualSid(sid,expected)))return false;
+  n=0;GetTokenInformation(token,TokenCapabilities,nullptr,0,&n);
+  if(n==0||n>65536)return false;
+  std::vector<BYTE> caps(n);
+  return GetTokenInformation(token,TokenCapabilities,caps.data(),n,&n)&&
+    reinterpret_cast<TOKEN_GROUPS*>(caps.data())->GroupCount==0;
+}
+static int child(){
+  HANDLE raw=nullptr;if(!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&raw))return 90;
+  Handle token(raw);
+  if(!containerToken(token.h))return 91;
+  if(!readMarker(L"shared.txt",'S')||!writeMarker(L"shared.txt"))return 92;
+  if(!denied(L"protected.txt",FILE_READ_DATA)||!denied(L"protected.txt",FILE_WRITE_DATA))return 93;
+  return 0;
+}
+struct Attributes{
+  LPPROC_THREAD_ATTRIBUTE_LIST list=nullptr;
+  std::vector<BYTE> bytes;
+  ~Attributes(){if(list)DeleteProcThreadAttributeList(list);}
+  void init(SECURITY_CAPABILITIES& caps){
+    SIZE_T size=0;InitializeProcThreadAttributeList(nullptr,1,0,&size);
+    check(size>0&&size<=65536,"attribute list size");
+    bytes.resize(size);
+    auto p=reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(bytes.data());
+    check(InitializeProcThreadAttributeList(p,1,0,&size)!=0,"initialize attributes");list=p;
+    check(UpdateProcThreadAttribute(list,0,PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,&caps,sizeof(caps),nullptr,nullptr)!=0,"set AppContainer identity");
+  }
+};
+int wmain(int argc,wchar_t** argv){
+  if(argc==2&&lstrcmpW(argv[1],L"--synthetic-appcontainer-child")==0)return child();
+  if(argc!=1)return 2;
+  try{
+    HANDLE raw=nullptr;check(OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&raw)!=0,"own token");
+    Handle original(raw);DWORD n=0;GetTokenInformation(original.h,TokenUser,nullptr,0,&n);
+    check(n>0&&n<=65536,"user SID size");std::vector<BYTE> user(n);
+    check(GetTokenInformation(original.h,TokenUser,user.data(),n,&n)!=0,"own user SID");
+    const auto base=L"D:P(A;;FA;;;"+sidText(reinterpret_cast<TOKEN_USER*>(user.data())->User.Sid)+L")";
+    GUID id{};check(SUCCEEDED(CoCreateGuid(&id)),"unique fixture ID");
+    wchar_t guid[64]{};check(StringFromGUID2(id,guid,64)>0,"format fixture ID");
+    std::wstring unique(guid);
+    unique=unique.substr(1,unique.size()-2);
+    Profile profile;profile.name=L"Evercraft.Saban.CI."+unique;profile.create();
+    const auto package=sidText(profile.sid);
+    const auto grantRX=L"(A;;FRFX;;;"+package+L")";
+    const auto grantRW=L"(A;;FRFW;;;"+package+L")";
+    const std::wstring low=L"S:(ML;;NW;;;LW)";
+    wchar_t temp[32768]{};n=GetTempPathW(32768,temp);
+    check(n>0&&n<32768,"fixture temp directory");
+    Fixture f;f.dir=std::wstring(temp)+L"saban-ac-"+unique;
+    f.exe=f.dir+L"\\fixture.exe";f.shared=f.dir+L"\\shared.txt";f.protectedFile=f.dir+L"\\protected.txt";
+    auto dirSd=descriptor(base+grantRX);Local dirMem{dirSd};SECURITY_ATTRIBUTES dirSa{sizeof(dirSa),dirSd,FALSE};
+    check(CreateDirectoryW(f.dir.c_str(),&dirSa)!=0,"create new fixture directory");f.madeDir=true;
+    // Both synthetic files receive the same low-integrity label; only shared
+    // receives the package SID grant, so denial tests the discretionary boundary.
+    makeFile(f.shared,base+grantRW+low,f.madeShared);
+    makeFile(f.protectedFile,base+low,f.madeProtected);
+    check(readMarker(f.shared.c_str(),'S')&&readMarker(f.protectedFile.c_str(),'S'),"supervisor positive reads");
+    wchar_t self[32768]{};n=GetModuleFileNameW(nullptr,self,32768);
+    check(n>0&&n<32768,"own executable");
+    check(CopyFileW(self,f.exe.c_str(),TRUE)!=0,"copy fixed disposable executable");f.madeExe=true;
+    auto exeSd=descriptor(base+grantRX);Local exeMem{exeSd};
+    check(SetFileSecurityW(f.exe.c_str(),DACL_SECURITY_INFORMATION|PROTECTED_DACL_SECURITY_INFORMATION,exeSd)!=0,"disposable image ACL");
+    SECURITY_CAPABILITIES caps{};caps.AppContainerSid=profile.sid;
+    caps.Capabilities=nullptr;caps.CapabilityCount=0;
+    Attributes attributes;attributes.init(caps);
+    STARTUPINFOEXW si{};si.StartupInfo.cb=sizeof(si);si.lpAttributeList=attributes.list;
+    wchar_t windows[32768]{};n=GetWindowsDirectoryW(windows,32768);
+    check(n>0&&n<32768,"OS path");
+    std::wstring env=L"SystemRoot="+std::wstring(windows);env.push_back(L'\0');
+    env+=L"windir="+std::wstring(windows);env.push_back(L'\0');env.push_back(L'\0');
+    Handle job(CreateJobObjectW(nullptr,nullptr));check(job.h!=nullptr,"create owned job");
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+    limits.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_ACTIVE_PROCESS|JOB_OBJECT_LIMIT_JOB_MEMORY|JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    limits.BasicLimitInformation.ActiveProcessLimit=1;limits.JobMemoryLimit=256ull*1024*1024;
+    check(SetInformationJobObject(job.h,JobObjectExtendedLimitInformation,&limits,sizeof(limits))!=0,"set owned job limits");
+    std::wstring cmd=L"\""+f.exe+L"\" --synthetic-appcontainer-child";
+    PROCESS_INFORMATION pi{};
+    check(CreateProcessW(f.exe.c_str(),cmd.data(),nullptr,nullptr,FALSE,EXTENDED_STARTUPINFO_PRESENT|
+      CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,env.data(),f.dir.c_str(),&si.StartupInfo,&pi)!=0,"create suspended AppContainer");
+    {
+      Handle process(pi.hProcess),thread(pi.hThread);
+      try{
+        check(AssignProcessToJobObject(job.h,process.h)!=0,"assign owned job");
+        BOOL member=FALSE;check(IsProcessInJob(process.h,job.h,&member)!=0&&member,"job membership");
+        HANDLE childRaw=nullptr;check(OpenProcessToken(process.h,TOKEN_QUERY,&childRaw)!=0,"read child token");
+        {Handle token(childRaw);check(containerToken(token.h,profile.sid),"exact AppContainer SID and zero capabilities");}
+        check(ResumeThread(thread.h)!=static_cast<DWORD>(-1),"resume fixed child");
+        check(WaitForSingleObject(process.h,5000)==WAIT_OBJECT_0,"fixed child timeout");
+        DWORD code=0;check(GetExitCodeProcess(process.h,&code)!=0,"child exit");
+        if(code!=0)throw std::runtime_error("AppContainer child exit "+std::to_string(code));
+        bool empty=false;
+        for(int i=0;i<50;++i){JOBOBJECT_BASIC_ACCOUNTING_INFORMATION state{};
+          check(QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,&state,sizeof(state),nullptr)!=0,"job accounting");
+          if(state.ActiveProcesses==0){empty=true;break;}Sleep(20);}
+        check(empty,"job remains populated");
+      }catch(...){
+        if(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT){TerminateProcess(process.h,78);WaitForSingleObject(process.h,5000);}
+        throw;
+      }
+    }
+    check(readMarker(f.shared.c_str(),'T')&&readMarker(f.protectedFile.c_str(),'S'),"supervisor marker verification");
+    f.clean();profile.clean();
+    std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-canary.v1","synthetic_only":true,"exact_package_sid_observed":true,"zero_token_capabilities_observed":true,"shared_file_read_write_verified":true,"protected_file_read_write_denied":true,"protected_marker_unchanged":true,"owned_job_empty":true,"fixtures_and_profile_removed":true,"network_isolation_proven":false,"arbitrary_workload_isolated":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
+    return 0;
+  }catch(const std::exception& e){std::cerr<<"APPCONTAINER_HOLD: "<<e.what()<<std::endl;return 1;}
+}
