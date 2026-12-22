@@ -175,3 +175,71 @@ for(const [control,diagnostic] of Object.entries(hostedDiagnostics)){
 }
 console.log(JSON.stringify({ok:true,synthetic_only:true,controls:11,
   complete_packet_still_held_for_review:true,negative_cases:102,hosted_diagnostic_rows_rejected:true,subject_observer_identity_separation_fixture:true,ambient_snapshot_binding_fixture:true,pinned_observer_signature_fixture:true,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
+
+// Exercise the existing Wing Courier reservation boundary, not a second broker.
+// Disposable loopback service, synthetic opaque bytes, ephemeral signing key.
+// This proves broker-managed payload accounting only, not a host disk quota.
+{
+  const fs=await import('node:fs/promises');
+  const os=await import('node:os');
+  const path=await import('node:path');
+  const {startWingCourierBroker}=await import('../../wing-courier/broker.mjs');
+  const root=await fs.mkdtemp(path.join(os.tmpdir(),'saban-reservation-proof-'));
+  let server;
+  try{
+    const pub=path.join(root,'fixture.pub');
+    await fs.writeFile(pub,publicKey.export({type:'spki',format:'pem'}),{mode:0o600,flag:'wx'});
+    const credentials=[
+      {wing:'fixture-a',sendToken:'a'.repeat(32),receiveToken:'b'.repeat(32),allowedDestinations:['fixture-b'],ackVerifyPublicKeyFile:pub},
+      {wing:'fixture-b',sendToken:'c'.repeat(32),receiveToken:'d'.repeat(32),allowedDestinations:[],ackVerifyPublicKeyFile:pub},
+    ];
+    const stateDir=path.join(root,'queue');
+    const options={stateDir,wingCredentials:credentials,maxBlobBytes:128,maxStoredBytes:128,maxPackages:4};
+    const payload=Buffer.alloc(128,0x5a);
+    const hash=createHash('sha256').update(payload).digest('hex');
+    const envelope=id=>({id,fromWing:'fixture-a',toWing:'fixture-b',ciphertextSha256:hash,bytes:payload.length});
+    const ids=['1'.repeat(32),'2'.repeat(32),'3'.repeat(32)];
+    const auth={authorization:'Bearer '+credentials[0].sendToken};
+    const reserve=async id=>{
+      const response=await fetch(server.url+'/v1/envelopes',{method:'POST',headers:{...auth,'content-type':'application/json'},body:JSON.stringify(envelope(id)),signal:AbortSignal.timeout(5000)});
+      return {id,status:response.status,body:await response.json()};
+    };
+    const upload=async(id,body)=>{
+      const response=await fetch(server.url+'/v1/envelopes/'+id+'/blob',{method:'PUT',headers:{...auth,'content-type':'application/octet-stream'},body,signal:AbortSignal.timeout(5000)});
+      return {status:response.status,body:await response.json()};
+    };
+    server=await startWingCourierBroker(options);
+    const simultaneous=await Promise.all(ids.slice(0,2).map(reserve));
+    assert.deepEqual(simultaneous.map(x=>x.status).sort((a,b)=>a-b),[201,507]);
+    const winner=simultaneous.find(x=>x.status===201).id;
+    const loser=simultaneous.find(x=>x.status===507);
+    assert.match(loser.body.error,/private_queue_quota_exhausted/);
+    const packages=path.join(stateDir,'packages');
+    const dir=path.join(packages,winner);
+    assert.deepEqual(await fs.readdir(packages),[winner]);
+    assert.deepEqual(await fs.readdir(dir),['state.json']);
+    const retry=await reserve(winner);assert.equal(retry.status,200);assert.equal(retry.body.idempotent,true);
+    const oversized=await upload(winner,Buffer.alloc(129,0x5a));
+    assert.equal(oversized.status,413);assert.match(oversized.body.error,/upload_exceeds_declaration/);
+    assert.deepEqual(await fs.readdir(dir),['state.json']);
+    assert.equal(JSON.parse(await fs.readFile(path.join(dir,'state.json'),'utf8')).state,'STAGED');
+    await server.close();server=null;
+    server=await startWingCourierBroker(options);
+    const afterRestart=await reserve(ids[2]);
+    assert.equal(afterRestart.status,507);assert.match(afterRestart.body.error,/private_queue_quota_exhausted/);
+    assert.deepEqual(await fs.readdir(packages),[winner]);
+    const accepted=await upload(winner,payload);
+    assert.equal(accepted.status,200);assert.equal(accepted.body.bytes,128);
+    assert.deepEqual(await fs.readFile(path.join(dir,'encrypted.blob')),payload);
+    assert.deepEqual((await fs.readdir(dir)).sort(),['encrypted.blob','state.json']);
+    assert.equal((await reserve(loser.id)).status,507);
+    await server.close();server=null;
+    console.log(JSON.stringify({schema:'evercraft.saban.brokered-storage-reservation-observation.v1',synthetic_only:true,
+      reused_wing_courier:true,reserved_payload_bytes:128,concurrent_excess_reservation_denied:true,
+      same_id_retry_idempotent:true,oversized_upload_denied:true,failed_upload_cleanup_verified:true,
+      staged_reservation_survived_restart:true,exact_payload_write_verified:true,
+      filesystem_quota_proven:false,all_writable_paths_contained:false,execution_authorized:false}));
+  }finally{
+    try{if(server)await server.close();}finally{await fs.rm(root,{recursive:true,force:true});}
+  }
+}
