@@ -64,12 +64,16 @@ async function runWorktreeProof(){
    await git(integration,["apply","--check",file]);
    await git(integration,["apply",file]);
   }
+  // Replaying an already applied patch must fail rather than silently apply twice.
+  let replayRejected=false;
+  try{await git(integration,["apply","--check",join(temp,"area.patch")]);}catch(e){if(Number.isInteger(e?.code)&&e.code!==0)replayRejected=true;else throw e;}
+  if(!replayRejected)throw Error("duplicate_patch_not_rejected");
   const integrationTest=await run(integration,process.execPath,["--test","area.test.mjs","distance.test.mjs"]);
   const integrated=(await git(integration,["diff","--name-only"])).stdout.trim().split("\n").sort();
   if(JSON.stringify(integrated)!==JSON.stringify(["area.mjs","distance.mjs"]))throw Error("integration_scope_mismatch");
   const originalUnchanged=(await git(root,["status","--porcelain","--untracked-files=all"])).stdout.trim()===""&&(await git(root,["rev-parse","HEAD"])).stdout.trim()===revision;
   if(!originalUnchanged)throw Error("base_mutation");
-  return {schema:"evercraft.saban.synthetic-worktree-proof.v1",base_revision:revision,logical_assignments:2,physical_workers:2,results,integrated_files:integrated,integration_exit_code:0,integration_output_sha256:hash(integrationTest.stdout+"\n"+integrationTest.stderr),original_unchanged:originalUnchanged,passed:true,model_inference:false,live_agent_dispatch:false,remote_operations:false,production_mutation:false};
+  return {schema:"evercraft.saban.synthetic-worktree-proof.v1",base_revision:revision,logical_assignments:2,physical_workers:2,results,integrated_files:integrated,integration_exit_code:0,integration_output_sha256:hash(integrationTest.stdout+"\n"+integrationTest.stderr),original_unchanged:originalUnchanged,duplicate_patch_rejected:replayRejected,passed:true,model_inference:false,live_agent_dispatch:false,remote_operations:false,production_mutation:false};
  }finally{await rm(temp,{recursive:true,force:true});}
 }
 export {runWorktreeProof};
