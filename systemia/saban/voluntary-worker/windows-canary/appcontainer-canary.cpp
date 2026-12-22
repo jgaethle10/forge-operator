@@ -325,8 +325,14 @@ static void proveCloseStop(const Fixture& f,PSID package,std::wstring& env){
     HANDLE jobs[]={job.h};
     Attributes stopAttributes;stopAttributes.init(stopCaps,jobs);
     STARTUPINFOEXW stopSi{};stopSi.StartupInfo.cb=sizeof(stopSi);stopSi.lpAttributeList=stopAttributes.list;
+    // Compare the pinned CREATE_NO_WINDOW baseline (run 51174391969)
+    // with DETACHED_PROCESS, without changing job membership, token,
+    // process cap, memory cap, handle inheritance or the child workload.
+    // Microsoft console creation flags distinguish hidden-console creation
+    // from detachment. No inference about the unexpected member's identity.
+    std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-console-mode-observation.v1","synthetic_only":true,"launch_mode":"DETACHED_PROCESS","baseline_run":"51174391969","active_process_limit":1,"job_memory_limit_bytes":268435456,"capabilities_requested":0,"inherited_handles":false,"execution_authorized":false})"<<std::endl;
     check(CreateProcessW(f.exe.c_str(),cmd.data(),nullptr,nullptr,FALSE,EXTENDED_STARTUPINFO_PRESENT|
-      CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,env.data(),f.dir.c_str(),&stopSi.StartupInfo,&pi)!=0,"create suspended stop fixture in job");
+      CREATE_SUSPENDED|DETACHED_PROCESS|CREATE_UNICODE_ENVIRONMENT,env.data(),f.dir.c_str(),&stopSi.StartupInfo,&pi)!=0,"create suspended detached stop fixture in job");
   }
   Handle process(pi.hProcess),thread(pi.hThread);
   try{
