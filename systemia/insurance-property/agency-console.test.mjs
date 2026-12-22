@@ -25,7 +25,7 @@ test("loopback HTTP demo renders and rejects bad requests",async()=>{
   const html=await home.text(),token=html.match(/name="token" value="([a-f0-9]{64})"/)?.[1];assert.ok(token);
   const form=new URLSearchParams({token,street:"100 Synthetic Ave",city:"Toppenish"});
   const send=(body,origin=url)=>fetch(url+"/research",{method:"POST",headers:{origin},body});
-  const result=await send(form);assert.equal(result.status,200);const report=await result.text();assert.match(report,/Property evidence worksheet/);assert.match(report,/1972/);assert.match(report,/synthetic:demo/);assert.match(report,/Not established/);
+  const result=await send(form);assert.equal(result.status,200);const report=await result.text();assert.match(report,/Property evidence worksheet/);assert.match(report,/1972/);assert.match(report,/synthetic:demo/);assert.match(report,/Not established/);assert.match(report,/Which system are you quoting in/);assert.match(report,/dossier-data/);assert.match(report,/quote-ui.mjs/);const ui=await fetch(url+"/quote-ui.mjs");assert.equal(ui.status,200);assert.match(await ui.text(),/projectQuote/);const engine=await fetch(url+"/quote-workflow.mjs");assert.equal(engine.status,200);assert.match(await engine.text(),/makeDossier/);assert.equal((await fetch(url+"/README.md")).status,404);
   assert.equal((await send(form,"https://example.invalid")).status,403);
   form.set("token","wrong");assert.equal((await send(form)).status,403);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
