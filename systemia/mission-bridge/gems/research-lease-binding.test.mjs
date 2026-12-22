@@ -20,7 +20,7 @@ const lease=(r=request(),c=context(),extra={})=>{
  const body={schema:'evercraft.execution-gate.lease-event.v1',
   lease_id:'lease_a85be6b0-0b15-4599-9ad9-ab7f78f2aafb',
   state:'started',dispatch_allowed:true,dispatch_performed:false,
-  permit_consumption_receipt:'sha256:receipt',
+  recorded_at:new Date().toISOString(),permit_consumption_receipt:'sha256:'+'a'.repeat(64),
   route_mode:'registered_internal',specialist_slug:'gems-research-worker-v1',
   passport_product:'systemia-gems-research',scope:'gems.research.execute',
   actor_ref:c.principal_id,resource_ref:r.dataset_ref,
@@ -78,4 +78,24 @@ test('staged request mismatch blocks even an otherwise started lease',()=>setup(
  const result=evaluateGemsWorkerHandoff({request:modified,verifiedContext:c,rootDir:root,
   executionGate:{getLease:()=>l},leaseId:l.lease_id});
  assert.equal(result.reason,'staged_fingerprint_mismatch');
+}));
+
+test('wrong returned lease id, schema, stale or future start and malformed timestamps are held',()=>setup((root,r,c)=>{
+ const requested=lease(r,c).lease_id;
+ const cases=[
+  [{lease_id:'lease_other-123456789012'},'execution_gate_lease_id_mismatch'],
+  [{schema:'unrelated'},'execution_gate_receipt_invalid'],
+  [{recorded_at:undefined},'execution_gate_recorded_at_invalid'],
+  [{recorded_at:'2026-02-30T00:00:00.000Z'},'execution_gate_recorded_at_invalid'],
+  [{recorded_at:new Date(Date.now()-61_000).toISOString()},'execution_gate_handoff_not_fresh'],
+  [{recorded_at:new Date(Date.now()+60_000).toISOString()},'execution_gate_handoff_not_fresh'],
+  [{permit_consumption_receipt:'not-a-digest'},'execution_gate_lease_not_started'],
+  [{meter:{quantity:'1'},meter_commit_receipt:'sha256:'+'b'.repeat(64)},'execution_gate_meter_not_committed']
+ ];
+ for(const [extra,reason] of cases){
+  const observed=lease(r,c,extra);
+  const decision=evaluateGemsWorkerHandoff({request:r,verifiedContext:c,rootDir:root,executionGate:{getLease:()=>observed},leaseId:requested});
+  assert.equal(decision.reason,reason,JSON.stringify(extra));
+  assert.equal(decision.dispatch_allowed,false);
+ }
 }));
