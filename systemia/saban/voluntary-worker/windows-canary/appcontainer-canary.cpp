@@ -365,12 +365,36 @@ static void proveCloseStop(const Fixture& f,PSID package,std::wstring& env){
     }
     if(!accounted){
       observeStopMembers(job.h,pi.dwProcessId,"accounting_hold");
-      // Closing our own job is also the normal containment cleanup. Observe
-      // the known child handle only, and never convert this HOLD into a pass.
+      // Distinguish explicit owned-job termination from last-handle closure.
+      // Keep the job handle for bounded kernel accounting after termination.
+      // Never open or terminate a process by the unexpected member's PID.
+      const BOOL requested=TerminateJobObject(job.h,79);
+      const DWORD terminateError=requested?ERROR_SUCCESS:GetLastError();
+      const DWORD wait=requested?WaitForSingleObject(process.h,5000):WAIT_TIMEOUT;
+      DWORD childCode=0;
+      const bool exactExit=wait==WAIT_OBJECT_0&&GetExitCodeProcess(process.h,&childCode)!=0&&childCode==79;
+      JOBOBJECT_BASIC_ACCOUNTING_INFORMATION after{};
+      bool readback=false,empty=false;
+      for(int i=0;requested&&i<100;++i){
+        readback=QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,&after,sizeof(after),nullptr)!=0;
+        if(!readback)break;
+        if(after.ActiveProcesses==0){empty=true;break;}
+        Sleep(20);
+      }
+      observeStopMembers(job.h,pi.dwProcessId,"after_explicit_termination");
+      std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-hold-job-termination-observation.v1\",\"synthetic_only\":true,\"accounting_gate_passed\":false,\"owned_job_termination_requested\":"<<(requested?"true":"false")
+        <<",\"termination_win32_error\":"<<terminateError<<",\"known_child_exit_matched\":"<<(exactExit?"true":"false")
+        <<",\"post_stop_accounting_available\":"<<(readback?"true":"false")
+        <<",\"post_stop_active_processes\":"<<(readback?std::to_string(after.ActiveProcesses):"null")
+        <<",\"post_stop_total_processes\":"<<(readback?std::to_string(after.TotalProcesses):"null")
+        <<",\"kernel_job_empty_observed\":"<<(empty?"true":"false")
+        <<",\"unknown_member_identity_verified\":false,\"shutdown_verified\":false,\"execution_authorized\":false}"<<std::endl;
+      // Always close only the job created above, retaining kill-on-close as
+      // fallback. The original failed process-count gate remains a HOLD.
       check(CloseHandle(job.h)!=0,"close discrepant synthetic job");job.h=nullptr;
-      const DWORD wait=WaitForSingleObject(process.h,5000);
-      std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-hold-cleanup-observation.v1\",\"accounting_gate_passed\":false,\"owned_job_handle_closed\":true,\"known_child_signaled\":"<<(wait==WAIT_OBJECT_0?"true":"false")
-        <<",\"wait_status\":"<<wait<<",\"shutdown_verified\":false,\"execution_authorized\":false}"<<std::endl;
+      const DWORD cleanupWait=WaitForSingleObject(process.h,5000);
+      std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-hold-cleanup-observation.v1\",\"accounting_gate_passed\":false,\"owned_job_handle_closed\":true,\"known_child_signaled\":"<<(cleanupWait==WAIT_OBJECT_0?"true":"false")
+        <<",\"wait_status\":"<<cleanupWait<<",\"shutdown_verified\":false,\"execution_authorized\":false}"<<std::endl;
       throw std::runtime_error("live stop accounting did not converge");
     }
     check(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT,"stop fixture exited before close");
