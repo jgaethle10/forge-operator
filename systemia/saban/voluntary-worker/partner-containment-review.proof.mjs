@@ -158,5 +158,20 @@ assert.equal(ambient(trust,observerManifest,'fixture-observer',{...expectedSubje
 assert.equal(ambient(trust,observerManifest,'fixture-observer',{...expectedSubject,attestation_identity:'fixture-observer-identity'}).reason,'OBSERVER_SUBJECT_IDENTITY_OVERLAP');
 assert.equal(ambient(trust,observerManifest,'fixture-observer',{...expectedSubject,device_id:'other-subject'}).reason,'CONTAINMENT_SUBJECT_BINDING_MISMATCH');
 assert.equal(check({...plan,subject_digest:digest('f')}).reason,'PLAN_DIGEST_MISMATCH');
+// Regression: hosted diagnostic records are not independent partner evidence.
+// These minimal projections reflect run 51093211115, not a new observation.
+const hostedDiagnostics={
+  process_limit_readback:{schema:'evercraft.saban.windows-appcontainer-job-membership-diagnostic.v1',phase:'ready',assigned_count:2,listed_count:2,expected_id_matches:1,other_entries:1,execution_authorized:false},
+  offline_local_stop:{schema:'evercraft.saban.windows-appcontainer-hold-cleanup-observation.v1',accounting_gate_passed:false,owned_job_handle_closed:true,known_child_signaled:true,shutdown_verified:false,execution_authorized:false},
+  scratch_quota_readback:{schema:'evercraft.saban.windows-appcontainer-storage-access-observation.v1',synthetic_only:true,unapproved_file_creation_explicitly_denied:true,hard_storage_quota_proven:false,execution_authorized:false},
+  forbidden_network_denied:{schema:'evercraft.saban.windows-loopback-child-observation.v1',exit_code:112,explicit_access_denial:false,connect_timed_out:true,execution_authorized:false},
+};
+for(const [control,diagnostic] of Object.entries(hostedDiagnostics)){
+  const result=check(plan,{...evidence,[control]:diagnostic});
+  assert.equal(result.state,'HOLD');
+  assert.equal(result.reason,'CONTROL_EVIDENCE_INVALID:'+control);
+  assert.equal(result.execution_authorized,false);
+  assert.equal(result.partner_enrollment_authorized,false);
+}
 console.log(JSON.stringify({ok:true,synthetic_only:true,controls:11,
-  complete_packet_still_held_for_review:true,negative_cases:98,subject_observer_identity_separation_fixture:true,ambient_snapshot_binding_fixture:true,pinned_observer_signature_fixture:true,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
+  complete_packet_still_held_for_review:true,negative_cases:102,hosted_diagnostic_rows_rejected:true,subject_observer_identity_separation_fixture:true,ambient_snapshot_binding_fixture:true,pinned_observer_signature_fixture:true,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
