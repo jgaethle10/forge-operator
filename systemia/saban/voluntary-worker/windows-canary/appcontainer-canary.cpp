@@ -70,10 +70,10 @@ static bool readMarker(const wchar_t* path,char expected){
   char actual=0;DWORD n=0;
   return ReadFile(file.h,&actual,1,&n,nullptr)&&n==1&&actual==expected;
 }
-static bool writeMarker(const wchar_t* path){
+static bool writeMarker(const wchar_t* path,char marker='T'){
   Handle file(CreateFileW(path,FILE_WRITE_DATA,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr));
   if(file.h==INVALID_HANDLE_VALUE)return false;
-  const char marker='T';DWORD n=0;return WriteFile(file.h,&marker,1,&n,nullptr)&&n==1;
+  DWORD n=0;return WriteFile(file.h,&marker,1,&n,nullptr)&&n==1;
 }
 static bool denied(const wchar_t* path,DWORD access){
   Handle file(CreateFileW(path,access,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr));
@@ -254,7 +254,65 @@ struct Attributes{
     check(UpdateProcThreadAttribute(list,0,PROC_THREAD_ATTRIBUTE_SECURITY_CAPABILITIES,&caps,sizeof(caps),nullptr,nullptr)!=0,"set AppContainer identity");
   }
 };
+// Fixed synthetic worker; its ready marker proves it reached user code.
+// It deliberately does not cooperate with shutdown. No networking, lease
+// refresh, external input, or real workload is used by this stop fixture.
+static int stopChild(){
+  HANDLE raw=nullptr;if(!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&raw))return 120;
+  Handle token(raw);
+  if(!containerToken(token.h)||!readMarker(L"shared.txt",'T')||
+     !writeMarker(L"shared.txt",'R'))return 121;
+  Sleep(30000);
+  return 122; // natural completion must not be observed as a forced stop
+}
+static void proveCloseStop(const Fixture& f,PSID package,STARTUPINFOEXW& si,std::wstring& env){
+  Handle job(CreateJobObjectW(nullptr,nullptr));
+  check(job.h!=nullptr,"create distinct unnamed stop job");
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+  limits.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_ACTIVE_PROCESS|
+    JOB_OBJECT_LIMIT_JOB_MEMORY|JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+  limits.BasicLimitInformation.ActiveProcessLimit=1;
+  limits.JobMemoryLimit=256ull*1024*1024;
+  check(SetInformationJobObject(job.h,JobObjectExtendedLimitInformation,&limits,sizeof(limits))!=0,"set stop job limits");
+  JOBOBJECT_EXTENDED_LIMIT_INFORMATION actual{};
+  check(QueryInformationJobObject(job.h,JobObjectExtendedLimitInformation,&actual,sizeof(actual),nullptr)!=0&&
+    actual.BasicLimitInformation.LimitFlags==limits.BasicLimitInformation.LimitFlags&&
+    actual.BasicLimitInformation.ActiveProcessLimit==1&&actual.JobMemoryLimit==limits.JobMemoryLimit,"stop job limit readback");
+  std::wstring cmd=L"\""+f.exe+L"\" --synthetic-appcontainer-stop-child";
+  PROCESS_INFORMATION pi{};
+  // The unnamed job handle is noninheritable; no duplicate job handle exists.
+  check(CreateProcessW(f.exe.c_str(),cmd.data(),nullptr,nullptr,FALSE,EXTENDED_STARTUPINFO_PRESENT|
+    CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,env.data(),f.dir.c_str(),&si.StartupInfo,&pi)!=0,"create suspended stop fixture");
+  Handle process(pi.hProcess),thread(pi.hThread);
+  try{
+    check(AssignProcessToJobObject(job.h,process.h)!=0,"assign stop fixture");
+    BOOL member=FALSE;check(IsProcessInJob(process.h,job.h,&member)!=0&&member,"stop fixture membership");
+    HANDLE raw=nullptr;check(OpenProcessToken(process.h,TOKEN_QUERY,&raw)!=0,"read stop fixture token");
+    {Handle token(raw);check(containerToken(token.h,package),"stop fixture exact package and zero capabilities");}
+    check(ResumeThread(thread.h)!=static_cast<DWORD>(-1),"resume stop fixture");
+    bool ready=false;
+    for(int i=0;i<150;++i){
+      check(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT,"stop fixture exited before ready");
+      if(readMarker(f.shared.c_str(),'R')){ready=true;break;}Sleep(20);
+    }
+    check(ready&&WaitForSingleObject(process.h,0)==WAIT_TIMEOUT,"ready live stop fixture");
+    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION before{};
+    check(QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,&before,sizeof(before),nullptr)!=0&&before.ActiveProcesses==1,"live stop accounting");
+    const ULONGLONG start=GetTickCount64();
+    // No explicit TerminateJobObject/TerminateProcess on the success path.
+    check(CloseHandle(job.h)!=0,"close final owned job handle");job.h=nullptr;
+    check(WaitForSingleObject(process.h,5000)==WAIT_OBJECT_0,"kill-on-close exact process exit");
+    DWORD code=0;check(GetExitCodeProcess(process.h,&code)!=0&&code!=STILL_ACTIVE&&code!=122,"forced exit observed");
+    const auto elapsed=GetTickCount64()-start;
+    std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-close-stop-observation.v1\",\"synthetic_only\":true,\"exact_package_verified\":true,\"ready_marker_observed\":true,\"pre_stop_active_processes\":1,\"kill_on_close_readback\":true,\"last_owned_job_handle_closed\":true,\"exact_process_handle_signaled\":true,\"elapsed_ms\":"<<elapsed
+      <<",\"exit_code\":"<<code<<",\"network_dependency\":false,\"physical_offline_stop_proven\":false,\"execution_authorized\":false}"<<std::endl;
+  }catch(...){
+    if(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT){TerminateProcess(process.h,78);WaitForSingleObject(process.h,5000);}
+    throw;
+  }
+}
 int wmain(int argc,wchar_t** argv){
+  if(argc==2&&lstrcmpW(argv[1],L"--synthetic-appcontainer-stop-child")==0)return stopChild();
   if(argc==3&&lstrcmpW(argv[1],L"--synthetic-appcontainer-child")==0){
     const auto port=parsePort(argv[2]);return port?child(port):95;
   }
@@ -354,6 +412,7 @@ int wmain(int argc,wchar_t** argv){
     const bool markers=readMarker(f.shared.c_str(),'T')&&readMarker(f.protectedFile.c_str(),'S');
     const bool extraAbsent=absent(f.extra.c_str());
     if(extraAbsent)storagePositiveControl(f);
+    if(markers&&extraAbsent&&!unexpected)proveCloseStop(f,profile.sid,si,env);
     f.clean();profile.clean();
     std::cout<<"{\"schema\":\"evercraft.saban.windows-loopback-supervisor-observation.v1\",\"unexpected_connection_observed\":"
       <<(unexpected?"true":"false")<<",\"post_control_passed\":"<<(!unexpected?"true":"false")
