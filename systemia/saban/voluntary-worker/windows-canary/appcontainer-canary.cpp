@@ -1,6 +1,7 @@
 // Hosted Windows CI only. Unique disposable profile, fixed synthetic files.
-// No external commands, real records, network probes, or existing ACL changes.
+// No external commands, real records, external network traffic, or existing ACL changes.
 #define WIN32_LEAN_AND_MEAN
+#include <winsock2.h>
 #include <windows.h>
 #include <userenv.h>
 #include <sddl.h>
@@ -90,12 +91,81 @@ static bool containerToken(HANDLE token,PSID expected=nullptr){
   return GetTokenInformation(token,TokenCapabilities,caps.data(),n,&n)&&
     reinterpret_cast<TOKEN_GROUPS*>(caps.data())->GroupCount==0;
 }
-static int child(){
+// All addresses are fixed to 127.0.0.1; no DNS, external destination,
+// firewall changes, exemptions, or traffic to existing services.
+struct Winsock{
+  bool initialized=false;
+  Winsock(){WSADATA data{};initialized=WSAStartup(MAKEWORD(2,2),&data)==0;}
+  ~Winsock(){if(initialized)WSACleanup();}
+};
+struct Socket{
+  SOCKET s;
+  explicit Socket(SOCKET value):s(value){}
+  Socket(const Socket&)=delete;
+  ~Socket(){if(s!=INVALID_SOCKET)closesocket(s);}
+};
+static sockaddr_in loopback(unsigned short port){
+  sockaddr_in addr{};addr.sin_family=AF_INET;addr.sin_addr.s_addr=htonl(INADDR_LOOPBACK);addr.sin_port=htons(port);
+  return addr;
+}
+static bool readable(SOCKET s,long milliseconds){
+  fd_set set;FD_ZERO(&set);FD_SET(s,&set);
+  timeval timeout{milliseconds/1000,(milliseconds%1000)*1000};
+  const int result=select(0,&set,nullptr,nullptr,&timeout);
+  check(result!=SOCKET_ERROR,"loopback listener select");
+  return result>0;
+}
+struct Listener{
+  Winsock stack;
+  Socket socket{INVALID_SOCKET};
+  unsigned short port=0;
+  Listener(){
+    check(stack.initialized,"supervisor Winsock startup");
+    socket.s=::socket(AF_INET,SOCK_STREAM,IPPROTO_TCP);
+    check(socket.s!=INVALID_SOCKET,"create disposable listener");
+    BOOL exclusive=TRUE;
+    check(setsockopt(socket.s,SOL_SOCKET,SO_EXCLUSIVEADDRUSE,reinterpret_cast<const char*>(&exclusive),sizeof(exclusive))==0,"exclusive loopback listener");
+    auto addr=loopback(0);
+    check(bind(socket.s,reinterpret_cast<const sockaddr*>(&addr),sizeof(addr))==0,"bind fixed loopback");
+    check(listen(socket.s,2)==0,"listen synthetic endpoint");
+    int length=sizeof(addr);
+    check(getsockname(socket.s,reinterpret_cast<sockaddr*>(&addr),&length)==0&&addr.sin_addr.s_addr==htonl(INADDR_LOOPBACK),"verify loopback binding");
+    port=ntohs(addr.sin_port);check(port!=0,"ephemeral port");
+  }
+  void positive(){
+    Socket client(::socket(AF_INET,SOCK_STREAM,IPPROTO_TCP));
+    check(client.s!=INVALID_SOCKET,"positive-control socket");
+    const auto addr=loopback(port);
+    check(connect(client.s,reinterpret_cast<const sockaddr*>(&addr),sizeof(addr))==0,"supervisor loopback connection");
+    check(readable(socket.s,1000),"supervisor connection arrived");
+    Socket peer(accept(socket.s,nullptr,nullptr));check(peer.s!=INVALID_SOCKET,"accept supervisor control");
+    check(!readable(socket.s,0),"unexpected additional connection");
+  }
+};
+static unsigned short parsePort(const wchar_t* value){
+  unsigned port=0;unsigned digits=0;
+  for(;*value;++value){
+    if(*value<L'0'||*value>L'9'||++digits>5)return 0;
+    port=port*10+static_cast<unsigned>(*value-L'0');
+    if(port>65535)return 0;
+  }
+  return static_cast<unsigned short>(port);
+}
+static bool loopbackDenied(unsigned short port){
+  Winsock stack;if(!stack.initialized)return false;
+  Socket socket(::socket(AF_INET,SOCK_STREAM,IPPROTO_TCP));
+  if(socket.s==INVALID_SOCKET)return false;
+  const auto addr=loopback(port);
+  const int result=connect(socket.s,reinterpret_cast<const sockaddr*>(&addr),sizeof(addr));
+  return result==SOCKET_ERROR&&WSAGetLastError()==WSAEACCES;
+}
+static int child(unsigned short port){
   HANDLE raw=nullptr;if(!OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&raw))return 90;
   Handle token(raw);
   if(!containerToken(token.h))return 91;
   if(!readMarker(L"shared.txt",'S')||!writeMarker(L"shared.txt"))return 92;
   if(!denied(L"protected.txt",FILE_READ_DATA)||!denied(L"protected.txt",FILE_WRITE_DATA))return 93;
+  if(!loopbackDenied(port))return 94;
   return 0;
 }
 struct Attributes{
@@ -112,7 +182,9 @@ struct Attributes{
   }
 };
 int wmain(int argc,wchar_t** argv){
-  if(argc==2&&lstrcmpW(argv[1],L"--synthetic-appcontainer-child")==0)return child();
+  if(argc==3&&lstrcmpW(argv[1],L"--synthetic-appcontainer-child")==0){
+    const auto port=parsePort(argv[2]);return port?child(port):95;
+  }
   if(argc!=1)return 2;
   try{
     HANDLE raw=nullptr;check(OpenProcessToken(GetCurrentProcess(),TOKEN_QUERY,&raw)!=0,"own token");
@@ -167,7 +239,8 @@ int wmain(int argc,wchar_t** argv){
     limits.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_ACTIVE_PROCESS|JOB_OBJECT_LIMIT_JOB_MEMORY|JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     limits.BasicLimitInformation.ActiveProcessLimit=1;limits.JobMemoryLimit=256ull*1024*1024;
     check(SetInformationJobObject(job.h,JobObjectExtendedLimitInformation,&limits,sizeof(limits))!=0,"set owned job limits");
-    std::wstring cmd=L"\""+f.exe+L"\" --synthetic-appcontainer-child";
+    Listener listener;listener.positive();
+    std::wstring cmd=L"\""+f.exe+L"\" --synthetic-appcontainer-child "+std::to_wstring(listener.port);
     PROCESS_INFORMATION pi{};
     check(CreateProcessW(f.exe.c_str(),cmd.data(),nullptr,nullptr,FALSE,EXTENDED_STARTUPINFO_PRESENT|
       CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,env.data(),f.dir.c_str(),&si.StartupInfo,&pi)!=0,"create suspended AppContainer");
@@ -192,9 +265,11 @@ int wmain(int argc,wchar_t** argv){
         throw;
       }
     }
+    check(!readable(listener.socket.s,0),"unexpected AppContainer connection");
+    listener.positive();
     check(readMarker(f.shared.c_str(),'T')&&readMarker(f.protectedFile.c_str(),'S'),"supervisor marker verification");
     f.clean();profile.clean();
-    std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-canary.v1","synthetic_only":true,"exact_package_sid_observed":true,"zero_token_capabilities_observed":true,"shared_file_read_write_verified":true,"protected_file_read_write_denied":true,"protected_marker_unchanged":true,"owned_job_empty":true,"fixtures_and_profile_removed":true,"network_isolation_proven":false,"arbitrary_workload_isolated":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
+    std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-canary.v1","synthetic_only":true,"exact_package_sid_observed":true,"zero_token_capabilities_observed":true,"shared_file_read_write_verified":true,"protected_file_read_write_denied":true,"protected_marker_unchanged":true,"owned_job_empty":true,"fixtures_and_profile_removed":true,"fixed_ipv4_loopback_connect_access_denied":true,"supervisor_loopback_positive_controls_passed":true,"no_unexpected_connection_observed":true,"network_isolation_proven":false,"arbitrary_workload_isolated":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
     return 0;
   }catch(const std::exception& e){std::cerr<<"APPCONTAINER_HOLD: "<<e.what()<<std::endl;return 1;}
 }
