@@ -154,6 +154,37 @@ static unsigned short parsePort(const wchar_t* value){
 // A timeout is an observation, never a policy denial. Encode the failing
 // stage and exact Winsock error in the child exit status; no output handle
 // inheritance or external communication is needed.
+// Read-only policy observation for the exact synthetic package SID.
+// Do not log the exemption list, change policy, or inspect other profiles.
+static void observeLoopbackExemption(PSID package,bool after){
+  HMODULE dll=LoadLibraryExW(L"FirewallAPI.dll",nullptr,LOAD_LIBRARY_SEARCH_SYSTEM32);
+  check(dll!=nullptr,"load system firewall query API");
+  struct Module{HMODULE h;~Module(){FreeLibrary(h);}} module{dll};
+  using Query=DWORD(WINAPI*)(DWORD*,PSID_AND_ATTRIBUTES*);
+  const auto query=reinterpret_cast<Query>(GetProcAddress(dll,"NetworkIsolationGetAppContainerConfig"));
+  check(query!=nullptr,"resolve read-only loopback configuration query");
+  struct Result{
+    DWORD count=0;PSID_AND_ATTRIBUTES entries=nullptr;
+    ~Result(){
+      if(entries){
+        for(DWORD i=0;i<count;++i)if(entries[i].Sid)HeapFree(GetProcessHeap(),0,entries[i].Sid);
+        HeapFree(GetProcessHeap(),0,entries);
+      }
+    }
+  } result;
+  const DWORD status=query(&result.count,&result.entries);
+  if(status!=ERROR_SUCCESS)throw std::runtime_error("loopback exemption readback error "+std::to_string(status));
+  check(result.count==0||result.entries!=nullptr,"invalid exemption response");
+  bool exempt=false;
+  for(DWORD i=0;i<result.count;++i){
+    check(result.entries[i].Sid&&IsValidSid(result.entries[i].Sid),"invalid exemption SID");
+    if(EqualSid(result.entries[i].Sid,package))exempt=true;
+  }
+  std::cout<<"{\"schema\":\"evercraft.saban.windows-loopback-exemption-observation.v1\",\"phase\":\""
+    <<(after?"after":"before")<<"\",\"exact_fixture_sid_exempt\":"<<(exempt?"true":"false")
+    <<",\"read_only\":true,\"network_isolation_proven\":false,\"execution_authorized\":false}"<<std::endl;
+  check(!exempt,"fixture has unexpected loopback exemption");
+}
 static int networkOutcome(unsigned short port){
   Winsock stack;if(!stack.initialized)return 110;
   Socket socket(::socket(AF_INET,SOCK_STREAM,IPPROTO_TCP));
@@ -257,6 +288,7 @@ int wmain(int argc,wchar_t** argv){
     limits.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_ACTIVE_PROCESS|JOB_OBJECT_LIMIT_JOB_MEMORY|JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
     limits.BasicLimitInformation.ActiveProcessLimit=1;limits.JobMemoryLimit=256ull*1024*1024;
     check(SetInformationJobObject(job.h,JobObjectExtendedLimitInformation,&limits,sizeof(limits))!=0,"set owned job limits");
+    observeLoopbackExemption(profile.sid,false);
     Listener listener;listener.positive();
     std::wstring cmd=L"\""+f.exe+L"\" --synthetic-appcontainer-child "+std::to_wstring(listener.port);
     DWORD childExit=0;
@@ -277,7 +309,8 @@ int wmain(int argc,wchar_t** argv){
         std::cout<<"{\"schema\":\"evercraft.saban.windows-loopback-child-observation.v1\",\"exit_code\":"<<childExit
           <<",\"explicit_access_denial\":"<<(childExit==0?"true":"false")
           <<",\"connect_timed_out\":"<<(childExit==112?"true":"false")
-          <<",\"winsock_stage\":"<<(childExit>>16)<<",\"winsock_error\":"<<(childExit&0xffff)
+          <<",\"winsock_stage\":"<<(childExit>>16)<<",\"winsock_error\":"
+          <<((childExit>>16)>=1&&(childExit>>16)<=6?std::to_string(childExit&0xffff):"null")
           <<",\"execution_authorized\":false}"<<std::endl;
         bool empty=false;
         for(int i=0;i<50;++i){JOBOBJECT_BASIC_ACCOUNTING_INFORMATION state{};
@@ -289,6 +322,7 @@ int wmain(int argc,wchar_t** argv){
         throw;
       }
     }
+    observeLoopbackExemption(profile.sid,true);
     const bool unexpected=readable(listener.socket.s,0);
     // Do not consume or mistake an unexpected child connection for the control.
     if(!unexpected)listener.positive();
@@ -299,9 +333,12 @@ int wmain(int argc,wchar_t** argv){
       <<",\"synthetic_markers_verified\":"<<(markers?"true":"false")
       <<",\"fixture_cleanup_confirmed\":true,\"execution_authorized\":false}"<<std::endl;
     check(markers,"supervisor marker verification");
+    const bool reachedNetwork=childExit==0||childExit==110||childExit==111||childExit==112||
+      ((childExit>>16)>=1&&(childExit>>16)<=6);
+    if(reachedNetwork)std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-file-observation.v1","synthetic_only":true,"file_checks_completed_before_network_probe":true,"protected_marker_unchanged":true,"fixtures_and_profile_removed":true,"network_isolation_proven":false,"execution_authorized":false})"<<std::endl;
     check(!unexpected,"unexpected AppContainer connection");
     if(childExit!=0)throw std::runtime_error("AppContainer child HOLD exit "+std::to_string(childExit));
-    std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-canary.v1","synthetic_only":true,"exact_package_sid_observed":true,"zero_token_capabilities_observed":true,"shared_file_read_write_verified":true,"protected_file_read_write_denied":true,"protected_marker_unchanged":true,"owned_job_empty":true,"fixtures_and_profile_removed":true,"fixed_ipv4_loopback_connect_access_denied":true,"supervisor_loopback_positive_controls_passed":true,"no_unexpected_connection_observed":true,"network_isolation_proven":false,"arbitrary_workload_isolated":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
+    std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-canary.v1","synthetic_only":true,"exact_package_sid_observed":true,"zero_token_capabilities_observed":true,"shared_file_read_write_verified":true,"protected_file_read_write_denied":true,"protected_marker_unchanged":true,"owned_job_empty":true,"fixtures_and_profile_removed":true,"exact_fixture_loopback_exemption_absent_before_and_after":true,"fixed_ipv4_loopback_connect_access_denied":true,"supervisor_loopback_positive_controls_passed":true,"no_unexpected_connection_observed":true,"network_isolation_proven":false,"arbitrary_workload_isolated":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
     return 0;
   }catch(const std::exception& e){std::cerr<<"APPCONTAINER_HOLD: "<<e.what()<<std::endl;return 1;}
 }
