@@ -18,7 +18,7 @@ const context=()=>({principal_id:'usr_example-2026',tenant_id:'tenant_evercraft-
 const startedLease=(r,c)=>{
  const body={schema:'evercraft.execution-gate.lease-event.v1',lease_id:'lease_a85be6b0-0b15-4599-9ad9-ab7f78f2aafb',
   state:'started',dispatch_allowed:true,dispatch_performed:false,
-  permit_consumption_receipt:'sha256:consumed',route_mode:'registered_internal',
+  recorded_at:new Date().toISOString(),permit_consumption_receipt:'sha256:'+'a'.repeat(64),route_mode:'registered_internal',
   specialist_slug:'gems-research-worker-v1',passport_product:'systemia-gems-research',
   scope:'gems.research.execute',actor_ref:c.principal_id,resource_ref:r.dataset_ref,
   request_fingerprint:'sha256:'+preflightGemsMission(r,c).request_fingerprint_sha256};
@@ -61,4 +61,13 @@ test('world-writable claim directory and symlink claim fail closed',()=>withStag
  fs.symlinkSync('/etc/hosts',claim);
  result=claimGemsResearchWork({...args,request:args.r,verifiedContext:args.c,rootDir:args.root,leaseId:args.l.lease_id});
  assert.equal(result.reason,'work_already_claimed_manual_reconciliation_required');
+}));
+
+test('stale started receipt cannot leave a durable work claim',()=>withStaging(args=>{
+ const {receipt_hash,...body}=args.l;
+ body.recorded_at=new Date(Date.now()-61_000).toISOString();
+ const stale={...body,receipt_hash:sha(body)};
+ const result=claimGemsResearchWork({request:args.r,verifiedContext:args.c,rootDir:args.root,leaseId:args.l.lease_id,executionGate:{getLease:()=>stale}});
+ assert.equal(result.reason,'execution_gate_handoff_not_fresh');
+ assert.equal(fs.readdirSync(args.root).some(x=>x.endsWith('.claim.json')),false);
 }));
