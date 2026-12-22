@@ -1,3 +1,4 @@
+import {createCommandGate} from './sandbox-commands.mjs';
 import {createSandbox} from './sandbox-model.mjs';
 import {createPlanner} from './sandbox-planner.mjs';
 import {renderFixture,locateFixture,visualFixtureProvider} from './sandbox-visual.mjs';
@@ -20,4 +21,10 @@ el('takeover').onclick=()=>{halt();s.takeover();render();};
 el('view').onclick=()=>{halt();s.changeView();render();};
 window.addEventListener('pagehide',()=>{halt();s.stop();});
 window.addEventListener('keydown',e=>{if(e.key==='Escape'){halt();s.stop();render();}});
+const gate=createCommandGate({onStop:()=>{halt();s.stop();render();},onTakeover:()=>{halt();s.takeover();render();},onRun:()=>{if(!el('run').disabled)el('run').click();},onStart:()=>el('start').click()});
+let transcriptSeq=0;gate.enable();
+function emitTranscript(final){const result=gate.ingest({source:'synthetic_operator',text:el('command').value,seq:++transcriptSeq,final});el('command-result').textContent='Synthetic command: '+result;}
+el('partial').onclick=()=>emitTranscript(false);
+el('final').onclick=()=>emitTranscript(true);
+window.addEventListener('pagehide',()=>gate.disable());
 render();
