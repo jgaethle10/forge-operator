@@ -126,16 +126,23 @@ test('owned broker over real loopback denies uncredentialed send and receive',as
   }));
   const broker=await startWingCourierBroker({stateDir:f.stateDir,
     wingCredentials:credentials,port:0});
-  t.after(()=>broker.close());
-  const url=new URL(broker.url);
-  const result=await observeLocalWingBroker({port:Number(url.port)});
-  assert.equal(result.schema,BROKER_LOCAL_PROBE_SCHEMA);
-  assert.equal(result.loopbackObserved,true);
-  assert.equal(result.unauthenticatedSendDenied,true);
-  assert.equal(result.unauthenticatedReceiveDenied,true);
-  assert.equal(result.externalTlsObserved,false);
-  assert.equal(result.publicRouteActivatedByThisTool,false);
-  assert.deepEqual(fs.readdirSync(path.join(f.stateDir,'packages')),[]);
+  // Drain the owned listener before fixture(t)'s teardown removes its
+  // private directory. Losing a live writer lock must remain an error.
+  try{
+    const url=new URL(broker.url);
+    const result=await observeLocalWingBroker({port:Number(url.port)});
+    assert.equal(result.schema,BROKER_LOCAL_PROBE_SCHEMA);
+    assert.equal(result.loopbackObserved,true);
+    assert.equal(result.unauthenticatedSendDenied,true);
+    assert.equal(result.unauthenticatedReceiveDenied,true);
+    assert.equal(result.externalTlsObserved,false);
+    assert.equal(result.publicRouteActivatedByThisTool,false);
+    assert.deepEqual(fs.readdirSync(path.join(f.stateDir,'packages')),[]);
+    assert.equal(fs.lstatSync(path.join(f.stateDir,'.wing-courier-writer-active')).isDirectory(),true);
+  }finally{
+    await broker.close();
+  }
+  assert.equal(fs.existsSync(path.join(f.stateDir,'.wing-courier-writer-active')),false);
 });
 test('an impostor local HTTP service cannot pass the auth-denial canary',async t=>{
   const server=http.createServer((req,res)=>{
