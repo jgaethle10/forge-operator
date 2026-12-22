@@ -19,13 +19,13 @@ All eleven controls remain **inadmissible as partner evidence** on the basis of 
 |---|---|
 | cpu_limit_readback | Comparative throttling; Windows job CPU rate is not millicores; need exact target resource conversion and readback. |
 | memory_limit_readback | Fixed synthetic job cap; target readback absent. |
-| process_limit_readback | Plain fixed-job fixture passed; AppContainer one-process gate HOLD (two members). |
+| process_limit_readback | Plain fixed-job fixture passed; detached AppContainer stop fixture observed exactly one live member; target and combined workload remain unproven. |
 | scratch_quota_readback | Not proven. File access denials do not cap bytes written or private profile storage. |
 | over_limit_denied | Earlier fixed memory/process probes; combined target envelope unproven. |
 | protected_data_denied | Synthetic ACL/AppContainer fixtures passed; no general target-data assurance. |
 | forbidden_network_denied | No loopback exemption, timeout with matched controls; explicit access denial unconfirmed. |
-| independent_descendant_termination | Fixed plain job tree stopped; AppContainer second member not attested or observed terminated. |
-| offline_local_stop | Known child closed during HOLD cleanup; no full local stop verification. |
+| independent_descendant_termination | Fixed plain job tree stopped; earlier AppContainer explicit owned-job termination produced zero kernel members. Prior extra member identity unverified; independent target descendants unproven. |
+| offline_local_stop | Detached synthetic stop fixture passed final-handle close with exactly one live member and no network dependency; physical offline stop remains unproven. |
 | stale_lease_rejected | No target-host proof in this sequence. |
 | rollback_verified | Disposable fixture/profile removal is not target installation rollback. |
 
@@ -43,3 +43,10 @@ Canonical review remains #3009, browser worker #3008, Windows draft #3010; Syste
 - Saban [run 51139672936](https://github.com/jgaethle10/forge-operator/actions/runs/51139672936) passed 102 negative cases and the reused brokered-storage reservation experiment: concurrent excess rejection, idempotent retry, oversized upload rejection, cleanup, reservation persistence, crash-artifact startup HOLD, uncertain bytes preserved, competing writer rejection and stale-lock preservation.
 - The independent Wing Courier candidate adds disposable CLI SIGTERM/SIGINT clean shutdown and SIGKILL stale-lock retention/restart HOLD. Its exact broker blob b21a986a2a7c0a48d4ea8888998e75fb60848b7a and installer-test blob 1dfea40de70eb2c4d5f4965a83e2350d85ebeaea are now reconciled into this draft (commits 7b3fd5dd55f3261e6ed072b55dff22d6ac921c8d and 409b12981983ddb1f018746e66607880a848dbf1). Stacked exact-head CI still required. #3013 remains the independent release path; reconcile with main again after its eventual merge. No second broker.
 - All broker results apply to cooperating writers and reserved payload bytes on a private local queue, not arbitrary host filesystem quotas, distributed locking, or AppContainer process containment. All eleven partner controls remain inadmissible from these synthetic records alone. Physical commissioning, hard scratch quota, independent full shutdown and network isolation remain HOLD.
+
+## Detached-launch stop checkpoint (December 22)
+
+- [Run 51174391969](https://github.com/jgaethle10/forge-operator/actions/runs/51174391969), source 70cfc518075ade658a6658f6727f024096447e06: explicit owned-job termination returned success, known child exit matched 79, kernel accounting and complete membership list both reached zero; previous live count two. Unknown member identity not verified; original process-count failure preserved.
+- [Run 51175816572](https://github.com/jgaethle10/forge-operator/actions/runs/51175816572), source c7f51654653509084a5448be5ddcad11e7cb6336: DETACHED_PROCESS rather than CREATE_NO_WINDOW in the fixed stop fixture, same one-process cap, memory cap, AppContainer capabilities and no inherited handles. Suspended and ready complete membership lists each reported one expected child and zero other entries. Live accounting 1/1, kill-on-close exact process handle signaled, exit 0 rather than natural completion 122, network dependency false. Console-host hypothesis supported, prior extra member identity not proved. No target or production permission.
+- All 12 other workflows passed; Windows workflow remains failed because fixed loopback connection times out (not explicit access denial) and the separate restricted-primary fixture still exits 3221225794. Hard scratch quota remains unproven. Do not infer arbitrary workload containment or physical offline stop.
+- Commits 3ff9cb12081f735e66c7feff8d3d727312bb1e8f and 0836ac5a2bac7b78d6199c5668f72700813bdedc require exact complete membership before successful close and add three negative evidence cases (105 total expected). CI pending for these changes. All eleven partner controls remain held without independent target-host evidence. #3013 independent broker review remains open, not merged.
