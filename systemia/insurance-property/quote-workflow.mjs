@@ -130,7 +130,7 @@ function makeDossier(r){
   const distinct=[...new Set(evidence)];
   const provenance=typeof source==="string"&&source.trim()?source:null;
   const eligible=matched&&["parcel_candidate","single_record_candidate","district_candidate","footprint_point_candidate","agent_asserted_point","mapped_candidate","mapped_single_zone","neighborhood_context"].includes(status)&&distinct.length===1&&provenance;
-  fields[id]={id,label,value:eligible?distinct[0]:null,candidates:matched?distinct:[],status:!matched?"identity_unresolved":distinct.length>1?"multiple_values_review":!provenance&&distinct.length?"source_missing":eligible?"evidence_candidate":typeof status==="string"?status:"not_researched",source_ref:provenance,retrieved_at:stamp,notes,review_required:true};
+  fields[id]={id,label,value:eligible?distinct[0]:null,candidates:matched?distinct:[],status:!matched?"identity_unresolved":distinct.length>1?"multiple_values_review":!provenance&&distinct.length?"source_missing":eligible?"evidence_candidate":distinct.length===0&&["parcel_candidate","single_record_candidate","recorded_transfer_candidates","mapped_candidate","mapped_single_zone","district_candidate"].includes(status)?"missing_value":typeof status==="string"?status:"not_researched",source_ref:provenance,retrieved_at:stamp,notes,review_required:true};
  }
  for(const [id,label,group,key] of SPECS){
   const record=group==="identity"?identity:r.assessor?.[group];
