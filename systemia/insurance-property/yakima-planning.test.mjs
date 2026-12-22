@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {zoningUrl,permitUrl,parseZoning,parsePermits,lookupPlanning} from "./yakima-planning.mjs";
+const parcel="12345678901",point={"parcel_number":"12345678901","latitude":46.3,"longitude":-120.3,"method":"building_footprint","source_ref":"synthetic:point"},z={"features":[{"attributes":{"OBJECTID":1,"ZONE":"R-1","JURISDICT":"Synthetic","STATUS":"ACTIVE","ZONE_HISTORIC":null,"created_user":"private"}}]},p={"features":[{"attributes":{"OBJECTID":2,"parc_numb":"12345678901","type":"ADU","case_numb":"SYNTHETIC-1","submitteddt":0,"decistype":"Approved","appname":"private","appaddr":"private","comments":"private"}}]};
+test("exact parcel query",async()=>assert.equal(await (()=>decodeURIComponent(permitUrl(parcel)).includes("parc_numb='12345678901'"))(),true));
+test("permit query excludes applicant and free-text fields",async()=>assert.equal(await (()=>!/(appname|appaddr|comments|applicantnm|permitdesc|notes)/i.test(decodeURIComponent(permitUrl(parcel))))(),true));
+test("zoning query uses point not parcel centroid",async()=>assert.equal(await (()=>decodeURIComponent(zoningUrl(point,parcel)).includes("geometry=-120.3,46.3"))(),true));
+test("mismatched point rejected",async()=>assert.equal(await (()=>{try{zoningUrl({...point,parcel_number:"00000000000"},parcel);return false}catch{return true}})(),true));
+test("zoning context only",async()=>assert.equal(await (()=>{const r=parseZoning(z);return r.status==="zoning_context_candidate"&&r.records[0].zone==="R-1"&&r.human_review_required&&!JSON.stringify(r).includes("private")})(),true));
+test("overlapping zones not resolved",async()=>assert.equal(await (()=>parseZoning({features:[...z.features,{attributes:{...z.features[0].attributes,OBJECTID:2,ZONE:"AG"}}]}).status==="multiple_zones_review")(),true));
+test("missing zone not legal determination",async()=>assert.equal(await (()=>parseZoning({features:[]}).status==="no_mapped_candidate")(),true));
+test("planning permits are not completed work",async()=>assert.equal(await (()=>{const r=parsePermits(parcel,p);return r.status==="planning_application_candidates"&&r.construction_completed===null&&r.complete_history===false&&!JSON.stringify(r).includes("private")})(),true));
+test("no exact records not no permits",async()=>assert.equal(await (()=>{const r=parsePermits(parcel,{features:[]});return r.status==="no_exact_parcel_records"&&!r.complete_history})(),true));
+test("wrong parcel blocks",async()=>assert.equal(await (()=>parsePermits("00000000000",p).status==="identity_or_type_unverified")(),true));
+test("truncated data blocked",async()=>assert.equal(await (()=>parsePermits(parcel,{...p,exceededTransferLimit:true}).status==="invalid_or_incomplete")(),true));
+test("invalid date stays missing",async()=>assert.equal(await (()=>{const q=JSON.parse(JSON.stringify(p));q.features[0].attributes.submitteddt=9e20;return parsePermits(parcel,q).records[0].submitted_at===null})(),true));
+test("lookup without point still gets permit records",async()=>assert.equal(await (async()=>{let n=0;const r=await lookupPlanning({parcel,queryJson:async()=>{n++;return p}});return n===1&&r.permits.status==="planning_application_candidates"&&r.zoning.status==="building_point_required"})(),true));
+test("source independence",async()=>assert.equal(await (async()=>{const r=await lookupPlanning({parcel,point,queryJson:async u=>{if(u.includes("CountyZoning"))throw Error("offline");return p}});return r.permits.status==="planning_application_candidates"&&r.zoning.status==="source_unavailable_or_point_invalid"})(),true));
