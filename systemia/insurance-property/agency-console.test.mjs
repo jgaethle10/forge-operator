@@ -1,0 +1,15 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {parseInput,reportRows,renderPage,demoResearch,requestAllowed} from "./agency-console.mjs";
+test("valid address",()=>assert.equal((()=>parseInput(new Map([["street","100 Synthetic Ave"],["city","Toppenish"]])).address.city==="Toppenish")(),true));
+test("reject malformed street",()=>assert.equal((()=>{try{parseInput(new Map([["street","100 <script>"],["city","Toppenish"]]));return false}catch{return true}})(),true));
+test("reject partial point",()=>assert.equal((()=>{try{parseInput(new Map([["street","100 Synthetic Ave"],["city","Toppenish"],["parcel","12345678901"]]));return false}catch{return true}})(),true));
+test("accept bounded asserted point",()=>assert.equal((()=>parseInput(new Map(Object.entries({street:"100 Synthetic Ave",city:"Toppenish",parcel:"12345678901",latitude:"46.3",longitude:"-120.3",point_source:"synthetic:point",point_method:"building_rooftop"}))).point.parcel_number==="12345678901")(),true));
+test("demo cannot fabricate arbitrary address",()=>assert.equal((()=>demoResearch({address:{street:"101 Synthetic Ave",city:"Toppenish"}}).identity.status==="not_found")(),true));
+test("separate areas and unknown responding station",()=>assert.equal((()=>{const r=reportRows(demoResearch({address:{street:"100 Synthetic Ave",city:"Toppenish"}}));return r.find(x=>x.label==="Main floor square feet").value==="1200"&&r.find(x=>x.label==="Basement square feet").value==="600"&&r.find(x=>x.label==="Responding station and road mileage").value==="Not established"})(),true));
+test("ambiguous characteristics never promoted",()=>assert.equal((()=>{const d=demoResearch({address:{street:"100 Synthetic Ave",city:"Toppenish"}});d.assessor.characteristics.status="multiple_records_review";return reportRows(d).find(x=>x.label==="Recorded construction year").value==="Not established"})(),true));
+test("malicious evidence escaped",()=>assert.equal((()=>{const d=demoResearch({address:{street:"100 Synthetic Ave",city:"Toppenish"}});d.identity.parcel.SITUS_ADDR="<script>alert(1)</script>";return !renderPage({token:"x",report:d}).includes("<script>")&&renderPage({token:"x",report:d}).includes("&lt;script&gt;")})(),true));
+test("reject cross-origin POST",()=>assert.equal((()=>!requestAllowed({host:"127.0.0.1:8787",origin:"https://example.com",method:"POST",port:8787}))(),true));
+test("reject rebinding host",()=>assert.equal((()=>!requestAllowed({host:"example.com:8787",method:"GET",port:8787}))(),true));
+test("allow local POST",()=>assert.equal((()=>requestAllowed({host:"127.0.0.1:8787",origin:"http://127.0.0.1:8787",method:"POST",port:8787}))(),true));
+test("missing identity suppresses all property values",()=>assert.equal((()=>reportRows(demoResearch({address:{street:"99 Synthetic Ave",city:"Toppenish"}})).length===1)(),true));
