@@ -1,0 +1,18 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {buildingAddressQuery,parseBuildingAddress,confirmFootprint,lookupBuildingPoint} from "./yakima-building-point.mjs";
+const fixture={"geometryType":"esriGeometryPoint","spatialReference":{"wkid":4326},"features":[{"attributes":{"OBJECTID":5,"ASSESSOR_N":"12345678901","Address":"100 MAIN ST","City":"GRANGER","State":"WA","County":"YAKIMA","UNIT":null},"geometry":{"x":-120.3,"y":46.3}}]},address={"street":"100 Main St","city":"Granger"},parcel="12345678901";
+test("exact address and parcel",async()=>assert.equal(await (()=>parseBuildingAddress(address,parcel,fixture).status==="address_point_candidate")(),true));
+test("query is limited and WGS84",async()=>assert.equal(await (()=>{const q=decodeURIComponent(buildingAddressQuery(address,parcel));return q.includes("ASSESSOR_N='12345678901'")&&q.includes("outSR=4326")&&!q.includes("outFields=*")})(),true));
+test("apostrophe escaped",async()=>assert.equal(await (()=>decodeURIComponent(buildingAddressQuery({street:"100 O'Brien St",city:"Granger"},parcel)).includes("O''BRIEN"))(),true));
+test("duplicate results blocked",async()=>assert.equal(await (()=>parseBuildingAddress(address,parcel,{...fixture,features:[...fixture.features,...fixture.features]}).status==="address_point_ambiguous")(),true));
+test("truncated blocked",async()=>assert.equal(await (()=>parseBuildingAddress(address,parcel,{...fixture,exceededTransferLimit:true}).status==="invalid_or_incomplete")(),true));
+test("wrong parcel blocked",async()=>assert.equal(await (()=>parseBuildingAddress(address,"00000000000",fixture).status==="address_identity_mismatch")(),true));
+test("unit blocked",async()=>assert.equal(await (()=>{const f=JSON.parse(JSON.stringify(fixture));f.features[0].attributes.UNIT="A";return parseBuildingAddress(address,parcel,f).status==="unit_requires_review"})(),true));
+test("unknown coordinate system blocked",async()=>assert.equal(await (()=>parseBuildingAddress(address,parcel,{...fixture,spatialReference:{wkid:3857}}).status==="coordinate_system_unverified")(),true));
+test("no footprint cannot promote",async()=>assert.equal(await (()=>confirmFootprint(parseBuildingAddress(address,parcel,fixture),{objectIds:[]}).point===null)(),true));
+test("overlap cannot promote",async()=>assert.equal(await (()=>confirmFootprint(parseBuildingAddress(address,parcel,fixture),{objectIds:[1,2]}).status==="footprint_ambiguous")(),true));
+test("single footprint is candidate not verified",async()=>assert.equal(await (()=>{const r=confirmFootprint(parseBuildingAddress(address,parcel,fixture),{objectIds:[7]});return r.status==="footprint_point_candidate"&&r.point.method==="building_footprint"&&!r.building_point_verified&&r.human_review_required})(),true));
+test("source error blocked",async()=>assert.equal(await (()=>confirmFootprint(parseBuildingAddress(address,parcel,fixture),{error:{code:500}}).point===null)(),true));
+test("transport stops on absent address",async()=>assert.equal(await (async()=>{let n=0;const r=await lookupBuildingPoint(address,parcel,{queryJson:async()=>{n++;return {features:[]}}});return n===1&&r.point===null})(),true));
+test("transport joins two sources",async()=>assert.equal(await (async()=>{let n=0;const r=await lookupBuildingPoint(address,parcel,{queryJson:async()=>++n===1?fixture:{objectIds:[7]}});return n===2&&r.point.footprint_object_id===7})(),true));
