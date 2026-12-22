@@ -35,10 +35,13 @@ struct Profile{
   }
 };
 struct Fixture{
-  std::wstring dir,exe,shared,protectedFile;
+  std::wstring dir,exe,shared,protectedFile,extra;
   bool madeDir=false,madeExe=false,madeShared=false,madeProtected=false;
-  ~Fixture(){if(madeExe)DeleteFileW(exe.c_str());if(madeShared)DeleteFileW(shared.c_str());if(madeProtected)DeleteFileW(protectedFile.c_str());if(madeDir)RemoveDirectoryW(dir.c_str());}
+  ~Fixture(){if(madeDir&&!extra.empty())DeleteFileW(extra.c_str());if(madeExe)DeleteFileW(exe.c_str());if(madeShared)DeleteFileW(shared.c_str());if(madeProtected)DeleteFileW(protectedFile.c_str());if(madeDir)RemoveDirectoryW(dir.c_str());}
   void clean(){
+    if(GetFileAttributesW(extra.c_str())!=INVALID_FILE_ATTRIBUTES)
+      check(DeleteFileW(extra.c_str())!=0,"remove unexpected synthetic creation");
+    else check(GetLastError()==ERROR_FILE_NOT_FOUND,"verify extra fixture absent");
     check(DeleteFileW(exe.c_str())!=0,"remove fixture image");madeExe=false;
     check(DeleteFileW(shared.c_str())!=0,"remove shared fixture");madeShared=false;
     check(DeleteFileW(protectedFile.c_str())!=0,"remove protected fixture");madeProtected=false;
@@ -75,6 +78,25 @@ static bool writeMarker(const wchar_t* path){
 static bool denied(const wchar_t* path,DWORD access){
   Handle file(CreateFileW(path,access,FILE_SHARE_READ|FILE_SHARE_WRITE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr));
   return file.h==INVALID_HANDLE_VALUE&&GetLastError()==ERROR_ACCESS_DENIED;
+}
+// Only the new fixture directory is tested. No existing host files are
+// enumerated, created, deleted, or modified by this storage-access probe.
+static bool absent(const wchar_t* path){
+  return GetFileAttributesW(path)==INVALID_FILE_ATTRIBUTES&&GetLastError()==ERROR_FILE_NOT_FOUND;
+}
+static bool createDenied(){
+  Handle file(CreateFileW(L"unapproved.txt",FILE_WRITE_DATA,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr));
+  return file.h==INVALID_HANDLE_VALUE&&GetLastError()==ERROR_ACCESS_DENIED;
+}
+static void storagePositiveControl(const Fixture& f){
+  check(absent(f.extra.c_str()),"unexpected preexisting storage fixture");
+  {
+    Handle file(CreateFileW(f.extra.c_str(),FILE_WRITE_DATA,0,nullptr,CREATE_NEW,FILE_ATTRIBUTE_NORMAL,nullptr));
+    check(file.h!=INVALID_HANDLE_VALUE,"supervisor create positive control");
+  }
+  check(DeleteFileW(f.extra.c_str())!=0&&absent(f.extra.c_str()),"supervisor delete positive control");
+  Handle shared(CreateFileW(f.shared.c_str(),DELETE,FILE_SHARE_READ|FILE_SHARE_WRITE|FILE_SHARE_DELETE,nullptr,OPEN_EXISTING,FILE_ATTRIBUTE_NORMAL,nullptr));
+  check(shared.h!=INVALID_HANDLE_VALUE,"supervisor shared DELETE access positive control");
 }
 static bool containerToken(HANDLE token,PSID expected=nullptr){
   DWORD isContainer=0,n=0;
@@ -215,6 +237,8 @@ static int child(unsigned short port){
   if(!containerToken(token.h))return 91;
   if(!readMarker(L"shared.txt",'S')||!writeMarker(L"shared.txt"))return 92;
   if(!denied(L"protected.txt",FILE_READ_DATA)||!denied(L"protected.txt",FILE_WRITE_DATA))return 93;
+  if(!createDenied())return 96;
+  if(!denied(L"shared.txt",DELETE))return 97;
   return networkOutcome(port);
 }
 struct Attributes{
@@ -253,7 +277,7 @@ int wmain(int argc,wchar_t** argv){
     wchar_t temp[32768]{};n=GetTempPathW(32768,temp);
     check(n>0&&n<32768,"fixture temp directory");
     Fixture f;f.dir=std::wstring(temp)+L"saban-ac-"+unique;
-    f.exe=f.dir+L"\\fixture.exe";f.shared=f.dir+L"\\shared.txt";f.protectedFile=f.dir+L"\\protected.txt";
+    f.exe=f.dir+L"\\fixture.exe";f.shared=f.dir+L"\\shared.txt";f.protectedFile=f.dir+L"\\protected.txt";f.extra=f.dir+L"\\unapproved.txt";
     auto dirSd=descriptor(base+grantRX);Local dirMem{dirSd};SECURITY_ATTRIBUTES dirSa{sizeof(dirSa),dirSd,FALSE};
     check(CreateDirectoryW(f.dir.c_str(),&dirSa)!=0,"create new fixture directory");f.madeDir=true;
     // Both synthetic files receive the same low-integrity label; only shared
@@ -261,6 +285,7 @@ int wmain(int argc,wchar_t** argv){
     makeFile(f.shared,base+grantRW+low,f.madeShared);
     makeFile(f.protectedFile,base+low,f.madeProtected);
     check(readMarker(f.shared.c_str(),'S')&&readMarker(f.protectedFile.c_str(),'S'),"supervisor positive reads");
+    storagePositiveControl(f);
     wchar_t self[32768]{};n=GetModuleFileNameW(nullptr,self,32768);
     check(n>0&&n<32768,"own executable");
     check(CopyFileW(self,f.exe.c_str(),TRUE)!=0,"copy fixed disposable executable");f.madeExe=true;
@@ -327,6 +352,8 @@ int wmain(int argc,wchar_t** argv){
     // Do not consume or mistake an unexpected child connection for the control.
     if(!unexpected)listener.positive();
     const bool markers=readMarker(f.shared.c_str(),'T')&&readMarker(f.protectedFile.c_str(),'S');
+    const bool extraAbsent=absent(f.extra.c_str());
+    if(extraAbsent)storagePositiveControl(f);
     f.clean();profile.clean();
     std::cout<<"{\"schema\":\"evercraft.saban.windows-loopback-supervisor-observation.v1\",\"unexpected_connection_observed\":"
       <<(unexpected?"true":"false")<<",\"post_control_passed\":"<<(!unexpected?"true":"false")
@@ -335,10 +362,12 @@ int wmain(int argc,wchar_t** argv){
     check(markers,"supervisor marker verification");
     const bool reachedNetwork=childExit==0||childExit==110||childExit==111||childExit==112||
       ((childExit>>16)>=1&&(childExit>>16)<=6);
-    if(reachedNetwork)std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-file-observation.v1","synthetic_only":true,"file_checks_completed_before_network_probe":true,"protected_marker_unchanged":true,"fixtures_and_profile_removed":true,"network_isolation_proven":false,"execution_authorized":false})"<<std::endl;
+    if(reachedNetwork||childExit==96||childExit==97)std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-file-observation.v1","synthetic_only":true,"file_checks_completed":true,"protected_marker_unchanged":true,"fixtures_and_profile_removed":true,"network_isolation_proven":false,"execution_authorized":false})"<<std::endl;
+    if(reachedNetwork&&extraAbsent)std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-storage-access-observation.v1","synthetic_only":true,"unapproved_file_creation_explicitly_denied":true,"shared_file_delete_access_explicitly_denied":true,"supervisor_storage_controls_passed_before_and_after":true,"unexpected_file_absent":true,"fixtures_and_profile_removed":true,"hard_storage_quota_proven":false,"execution_authorized":false})"<<std::endl;
+    check(extraAbsent,"unexpected synthetic file creation");
     check(!unexpected,"unexpected AppContainer connection");
     if(childExit!=0)throw std::runtime_error("AppContainer child HOLD exit "+std::to_string(childExit));
-    std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-canary.v1","synthetic_only":true,"exact_package_sid_observed":true,"zero_token_capabilities_observed":true,"shared_file_read_write_verified":true,"protected_file_read_write_denied":true,"protected_marker_unchanged":true,"owned_job_empty":true,"fixtures_and_profile_removed":true,"exact_fixture_loopback_exemption_absent_before_and_after":true,"fixed_ipv4_loopback_connect_access_denied":true,"supervisor_loopback_positive_controls_passed":true,"no_unexpected_connection_observed":true,"network_isolation_proven":false,"arbitrary_workload_isolated":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
+    std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-canary.v1","synthetic_only":true,"exact_package_sid_observed":true,"zero_token_capabilities_observed":true,"shared_file_read_write_verified":true,"protected_file_read_write_denied":true,"protected_marker_unchanged":true,"owned_job_empty":true,"fixtures_and_profile_removed":true,"synthetic_unapproved_creation_denied":true,"synthetic_shared_delete_access_denied":true,"hard_storage_quota_proven":false,"exact_fixture_loopback_exemption_absent_before_and_after":true,"fixed_ipv4_loopback_connect_access_denied":true,"supervisor_loopback_positive_controls_passed":true,"no_unexpected_connection_observed":true,"network_isolation_proven":false,"arbitrary_workload_isolated":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
     return 0;
   }catch(const std::exception& e){std::cerr<<"APPCONTAINER_HOLD: "<<e.what()<<std::endl;return 1;}
 }
