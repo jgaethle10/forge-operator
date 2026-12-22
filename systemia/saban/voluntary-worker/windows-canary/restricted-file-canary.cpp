@@ -108,6 +108,37 @@ struct PrivateDesktop {
     require(CloseWindowStation(station)!=0,"close private station");station=nullptr;
   }
 };
+// Diagnostic handles only. Never read contents or change system ACLs.
+// File-open decisions are not equivalent to image-loader initialization.
+static void observeLoaderAccess(const Fixture& f,HANDLE restricted){
+  wchar_t system[32768]{};
+  const UINT n=GetSystemDirectoryW(system,32768);
+  require(n>0&&n<32768,"system directory lookup");
+  struct Candidate{const char* label;std::wstring path;};
+  const Candidate candidates[]={
+    {"fixture_image",f.executable},
+    {"ntdll",std::wstring(system)+L"\\ntdll.dll"},
+    {"kernel32",std::wstring(system)+L"\\kernel32.dll"},
+    {"kernelbase",std::wstring(system)+L"\\KernelBase.dll"},
+    {"advapi32",std::wstring(system)+L"\\advapi32.dll"}
+  };
+  for(bool restrictedContext:{false,true}){
+    Impersonation scope;
+    if(restrictedContext){
+      require(ImpersonateLoggedOnUser(restricted)!=0,"diagnostic impersonation");
+      scope.active=true;
+    }
+    for(const auto& item:candidates){
+      const auto result=probe(item.path,FILE_READ_DATA|FILE_EXECUTE);
+      std::cout<<"{\"schema\":\"evercraft.saban.windows-loader-access-observation.v1\",\"object\":\""
+        <<item.label<<"\",\"restricted_thread\":"<<(restrictedContext?"true":"false")
+        <<",\"read_execute_open_allowed\":"<<(result.opened?"true":"false")
+        <<",\"win32_error\":"<<result.error
+        <<",\"loader_initialization_proven\":false,\"execution_authorized\":false}"<<std::endl;
+    }
+    scope.finish();
+  }
+}
 static void proveRestrictedProcess(Fixture& f,HANDLE restricted,const std::wstring& base){
   wchar_t self[32768]{};
   const DWORD n=GetModuleFileNameW(nullptr,self,32768);
@@ -124,6 +155,7 @@ static void proveRestrictedProcess(Fixture& f,HANDLE restricted,const std::wstri
   require(ConvertStringSecurityDescriptorToSecurityDescriptorW(executableAcl.c_str(),SDDL_REVISION_1,&sd,nullptr)!=0,"disposable executable ACL");
   Local memory{sd};
   require(SetFileSecurityW(f.executable.c_str(),DACL_SECURITY_INFORMATION|PROTECTED_DACL_SECURITY_INFORMATION,sd)!=0,"set ACL on disposable copy only");
+  observeLoaderAccess(f,restricted);
   Handle job(CreateJobObjectW(nullptr,nullptr));
   require(job.h!=nullptr,"create restricted child job");
   JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
@@ -257,6 +289,7 @@ int wmain(int argc,wchar_t**){
     require(!deniedWrite.opened&&deniedWrite.error==ERROR_ACCESS_DENIED,"protected write not explicitly denied");
     scope.finish();
     require(probe(f.protectedFile,FILE_READ_DATA).opened&&probe(f.protectedFile,FILE_WRITE_DATA).opened,"post-revert positive control");
+    std::cout<<R"({"schema":"evercraft.saban.windows-restricted-thread-observation.v1","synthetic_only":true,"shared_fixture_read_write_access":true,"protected_fixture_read_denied":true,"protected_fixture_write_denied":true,"post_revert_positive_control":true,"primary_process_isolation_proven":false,"execution_authorized":false})"<<std::endl;
     proveRestrictedProcess(f,restricted.h,base);
     f.clean();
     std::cout<<R"({"schema":"evercraft.saban.windows-restricted-file-canary.v1","synthetic_only":true,"effective_restricted_token_observed":true,"unrestricted_positive_control":true,"shared_fixture_read_write_access":true,"protected_fixture_read_denied":true,"protected_fixture_write_denied":true,"post_revert_positive_control":true,"fixture_cleanup_confirmed":true,"matched_unrestricted_process_control_passed":true,"private_noninteractive_desktop_fixture_used":true,"private_desktop_handles_closed":true,"fixed_restricted_primary_child_access_checks_passed":true,"primary_restriction_survives_revert":true,"restricted_child_job_empty":true,"arbitrary_workload_isolated":false,"protected_data_isolation_proven":false,"network_isolation_proven":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
