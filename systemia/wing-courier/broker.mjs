@@ -56,6 +56,38 @@ export async function startWingCourierBroker({stateDir,wingCredentials,host='127
    allowedDestinations:new Set(row.allowedDestinations)});
  }
  secureDir(path.resolve(stateDir));const root=path.join(stateDir,'packages');secureDir(path.resolve(root));
+ // Before listening, reconcile the single-broker queue layout. A crash can
+ // leave a temporary payload or a published blob without its state update.
+ // Do not delete, adopt, or ignore uncertain bytes; require operator review.
+ // This is a startup consistency gate, not a filesystem quota or writer lock.
+ function reconcileStartup(){
+   for(const id of fs.readdirSync(root)){
+     if(!ID.test(id))throw fail('queue_recovery_required',503);
+     const dir=path.join(root,id),st=fs.lstatSync(dir);
+     if(!st.isDirectory()||st.isSymbolicLink()||(st.mode&0o077))
+       throw fail('queue_recovery_required',503);
+     const entries=fs.readdirSync(dir).sort();
+     if(!entries.includes('state.json'))throw fail('queue_recovery_required',503);
+     const row=privateState(path.join(dir,'state.json'));
+     if(row?.schema!=='evercraft.wing-broker.queue-item.v1'||row.id!==id||
+       !Number.isSafeInteger(row.bytes)||row.bytes<100||row.bytes>maxBlobBytes||
+       !['STAGED','READY','ACK_REPORTED_BY_RECEIVER'].includes(row.state))
+       throw fail('queue_recovery_required',503);
+     const staged=row.state==='STAGED';
+     const expected=staged?['state.json']:['encrypted.blob','state.json'];
+     if(entries.length!==expected.length||entries.some((name,i)=>name!==expected[i]))
+       throw fail('queue_recovery_required',503);
+     if(!staged){
+       const blob=fs.lstatSync(path.join(dir,'encrypted.blob'));
+       if(!blob.isFile()||blob.isSymbolicLink()||(blob.mode&0o077)||blob.size!==row.bytes)
+         throw fail('queue_recovery_required',503);
+     }
+   }
+   const used=capacity();
+   if(used.reserved>maxStoredBytes||used.packages>maxPackages)
+     throw fail('queue_recovery_required',503);
+ }
+ reconcileStartup();
  const locks=new Set();
  // Count reservations, not only uploaded files: a sender cannot exhaust the
  // relay by reserving unlimited packages and never providing ciphertext.
