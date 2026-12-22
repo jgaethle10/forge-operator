@@ -234,10 +234,40 @@ console.log(JSON.stringify({ok:true,synthetic_only:true,controls:11,
     assert.deepEqual((await fs.readdir(dir)).sort(),['encrypted.blob','state.json']);
     assert.equal((await reserve(loser.id)).status,507);
     await server.close();server=null;
+    // Model an interrupted upload without crashing or killing a real service.
+    // The restart must refuse to serve, and retain both the suspect bytes and
+    // the previously committed reservation for a separate recovery review.
+    const orphan=path.join(dir,'.blob-fixture.tmp');
+    const orphanBytes=Buffer.alloc(17,0x42);
+    await fs.writeFile(orphan,orphanBytes,{flag:'wx',mode:0o600});
+    await assert.rejects(startWingCourierBroker(options),/queue_recovery_required/);
+    assert.deepEqual(await fs.readFile(orphan),orphanBytes);
+    assert.deepEqual(await fs.readFile(path.join(dir,'encrypted.blob')),payload);
+    await fs.unlink(orphan); // test-owned fixture only, not broker auto-recovery
+    // An inconsistent committed payload must also prevent startup.
+    const blobPath=path.join(dir,'encrypted.blob');
+    await fs.appendFile(blobPath,Buffer.from([0x42]));
+    await assert.rejects(startWingCourierBroker(options),/queue_recovery_required/);
+    assert.equal((await fs.stat(blobPath)).size,129);
+    await fs.truncate(blobPath,128); // restore only the test-owned bytes
+    // An orphan package directory with no durable reservation must not be
+    // skipped by capacity accounting.
+    const orphanDir=path.join(packages,ids[2]);
+    await fs.mkdir(orphanDir,{mode:0o700});
+    await assert.rejects(startWingCourierBroker(options),/queue_recovery_required/);
+    assert.deepEqual(await fs.readdir(orphanDir),[]);
+    await fs.rmdir(orphanDir);
+    server=await startWingCourierBroker(options);
+    assert.equal((await reserve(loser.id)).status,507);
+    assert.equal((await reserve(winner)).status,200);
+    assert.deepEqual(await fs.readFile(blobPath),payload);
+    await server.close();server=null;
     console.log(JSON.stringify({schema:'evercraft.saban.brokered-storage-reservation-observation.v1',synthetic_only:true,
       reused_wing_courier:true,reserved_payload_bytes:128,concurrent_excess_reservation_denied:true,
       same_id_retry_idempotent:true,oversized_upload_denied:true,failed_upload_cleanup_verified:true,
       staged_reservation_survived_restart:true,exact_payload_write_verified:true,
+      orphan_payload_restart_held:true,inconsistent_committed_size_restart_held:true,
+      missing_reservation_restart_held:true,uncertain_bytes_preserved:true,clean_restart_capacity_preserved:true,
       filesystem_quota_proven:false,all_writable_paths_contained:false,execution_authorized:false}));
   }finally{
     try{if(server)await server.close();}finally{await fs.rm(root,{recursive:true,force:true});}
