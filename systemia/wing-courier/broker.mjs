@@ -306,6 +306,22 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    ackVerifyPublicKeyFile:w.ackVerifyPublicKeyFile}));
   const svc=await startWingCourierBroker({
    stateDir:cfg.stateDir,wingCredentials:wings,port:cfg.port??8851,host:'127.0.0.1'});
+  // The installed user service receives SIGTERM during ordinary shutdown.
+  // Keep the lock until the existing close path has drained mutations.
+  // Repeated stop signals must not bypass close; forced termination still
+  // leaves a stale-lock HOLD for owner review.
+  let stopping=false;
+  const stop=()=>{
+   if(stopping)return;
+   stopping=true;
+   void svc.close().then(()=>{
+    process.stdout.write(JSON.stringify({stopped:true,writerReleased:true})+'\n');
+   },()=>{
+    console.error('wing_broker_shutdown_requires_review');process.exitCode=1;
+   });
+  };
+  process.on('SIGTERM',stop);
+  process.on('SIGINT',stop);
   process.stdout.write(JSON.stringify({ready:true,loopback:svc.url,encryptedOnly:true,externalTransportReady:false})+'\n');
  }catch(e){console.error(e.message);process.exitCode=1}
 }
