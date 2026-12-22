@@ -48,9 +48,11 @@ async function runSuite({assignment,revision}){
 }
 async function checkedRevision(){
  const opts={cwd:ROOT,env:environment(),timeout:10000,maxBuffer:1024*1024};
- const rev=(await exec("git",["rev-parse","HEAD"],opts)).stdout.trim();
- const dirty=(await exec("git",["status","--porcelain","--untracked-files=all"],opts)).stdout.trim();
- if(dirty||!(/^[0-9a-f]{40}$/.test(rev)))throw Error("trusted_clean_checkout_required");
+ let rev,dirty;
+ try{rev=(await exec("git",["rev-parse","HEAD"],opts)).stdout.trim();}catch{throw Error("qa_git_revision_unavailable");}
+ try{dirty=(await exec("git",["status","--porcelain","--untracked-files=all"],opts)).stdout.trim();}catch{throw Error("qa_git_status_unavailable");}
+ if(!(/^[0-9a-f]{40}$/.test(rev)))throw Error("qa_invalid_revision");
+ if(dirty)throw Error("qa_checkout_dirty");
  return rev;
 }
 async function runPropertyQaProof({workers=3}={}){
@@ -67,5 +69,5 @@ async function runPropertyQaProof({workers=3}={}){
 export {buildQaAssignments,suiteCommand,runPropertyQaProof};
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
  try{const r=await runPropertyQaProof();console.log(JSON.stringify(r,null,2));if(!r.passed)process.exitCode=1;}
- catch{console.error("Property QA proof blocked: trusted clean checkout and local tools required.");process.exitCode=1;}
+ catch(e){const codes=["qa_git_revision_unavailable","qa_git_status_unavailable","qa_invalid_revision","qa_checkout_dirty"];console.error(JSON.stringify({schema:"evercraft.saban.property-engineering-qa-blocker.v1",reason:codes.includes(e?.message)?e.message:"qa_proof_internal_error",passed:false}));process.exitCode=1;}
 }
