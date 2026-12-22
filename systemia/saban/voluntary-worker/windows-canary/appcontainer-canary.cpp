@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 #include <stdexcept>
+#include <exception>
 struct Handle{
   HANDLE h;
   explicit Handle(HANDLE v):h(v){}
@@ -297,7 +298,22 @@ static void proveCloseStop(const Fixture& f,PSID package,STARTUPINFOEXW& si,std:
     }
     check(ready&&WaitForSingleObject(process.h,0)==WAIT_TIMEOUT,"ready live stop fixture");
     JOBOBJECT_BASIC_ACCOUNTING_INFORMATION before{};
-    check(QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,&before,sizeof(before),nullptr)!=0&&before.ActiveProcesses==1,"live stop accounting");
+    bool accounted=false;
+    for(int i=0;i<100;++i){
+      BOOL stillMember=FALSE;
+      check(IsProcessInJob(process.h,job.h,&stillMember)!=0&&stillMember,"live stop membership");
+      check(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT,"stop fixture exited during accounting");
+      check(QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,&before,sizeof(before),nullptr)!=0,"query live stop accounting");
+      if(i==0||i==99||before.ActiveProcesses==1)
+        std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-stop-accounting.v1\",\"attempt\":"<<i+1
+          <<",\"active_processes\":"<<before.ActiveProcesses<<",\"total_processes\":"<<before.TotalProcesses
+          <<",\"terminated_processes\":"<<before.TotalTerminatedProcesses
+          <<",\"exact_process_member\":true,\"exact_process_running\":true,\"execution_authorized\":false}"<<std::endl;
+      if(before.ActiveProcesses==1){accounted=true;break;}
+      Sleep(20);
+    }
+    check(accounted,"live stop accounting did not converge");
+    check(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT,"stop fixture exited before close");
     const ULONGLONG start=GetTickCount64();
     // No explicit TerminateJobObject/TerminateProcess on the success path.
     check(CloseHandle(job.h)!=0,"close final owned job handle");job.h=nullptr;
@@ -412,7 +428,11 @@ int wmain(int argc,wchar_t** argv){
     const bool markers=readMarker(f.shared.c_str(),'T')&&readMarker(f.protectedFile.c_str(),'S');
     const bool extraAbsent=absent(f.extra.c_str());
     if(extraAbsent)storagePositiveControl(f);
-    if(markers&&extraAbsent&&!unexpected)proveCloseStop(f,profile.sid,si,env);
+    std::exception_ptr stopFailure;
+    if(markers&&extraAbsent&&!unexpected){
+      try{proveCloseStop(f,profile.sid,si,env);}
+      catch(...){stopFailure=std::current_exception();}
+    }
     f.clean();profile.clean();
     std::cout<<"{\"schema\":\"evercraft.saban.windows-loopback-supervisor-observation.v1\",\"unexpected_connection_observed\":"
       <<(unexpected?"true":"false")<<",\"post_control_passed\":"<<(!unexpected?"true":"false")
@@ -425,6 +445,7 @@ int wmain(int argc,wchar_t** argv){
     if(reachedNetwork&&extraAbsent)std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-storage-access-observation.v1","synthetic_only":true,"unapproved_file_creation_explicitly_denied":true,"shared_file_delete_access_explicitly_denied":true,"supervisor_storage_controls_passed_before_and_after":true,"unexpected_file_absent":true,"fixtures_and_profile_removed":true,"hard_storage_quota_proven":false,"execution_authorized":false})"<<std::endl;
     check(extraAbsent,"unexpected synthetic file creation");
     check(!unexpected,"unexpected AppContainer connection");
+    if(stopFailure)std::rethrow_exception(stopFailure);
     if(childExit!=0)throw std::runtime_error("AppContainer child HOLD exit "+std::to_string(childExit));
     std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-canary.v1","synthetic_only":true,"exact_package_sid_observed":true,"zero_token_capabilities_observed":true,"shared_file_read_write_verified":true,"protected_file_read_write_denied":true,"protected_marker_unchanged":true,"owned_job_empty":true,"fixtures_and_profile_removed":true,"synthetic_unapproved_creation_denied":true,"synthetic_shared_delete_access_denied":true,"hard_storage_quota_proven":false,"exact_fixture_loopback_exemption_absent_before_and_after":true,"fixed_ipv4_loopback_connect_access_denied":true,"supervisor_loopback_positive_controls_passed":true,"no_unexpected_connection_observed":true,"network_isolation_proven":false,"arbitrary_workload_isolated":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
     return 0;
