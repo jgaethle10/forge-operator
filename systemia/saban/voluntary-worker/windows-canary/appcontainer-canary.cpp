@@ -151,8 +151,17 @@ int wmain(int argc,wchar_t** argv){
     STARTUPINFOEXW si{};si.StartupInfo.cb=sizeof(si);si.lpAttributeList=attributes.list;
     wchar_t windows[32768]{};n=GetWindowsDirectoryW(windows,32768);
     check(n>0&&n<32768,"OS path");
-    std::wstring env=L"SystemRoot="+std::wstring(windows);env.push_back(L'\0');
+    // AppContainer creation needs LOCALAPPDATA to locate its package profile.
+    // Supply only this fixed path variable and the two existing OS variables.
+    // Windows may redirect LOCALAPPDATA/TEMP/TMP into the package profile;
+    // never inherit or log the full caller environment, or grant new ACLs.
+    wchar_t localAppData[32768]{};
+    const DWORD localLength=GetEnvironmentVariableW(L"LOCALAPPDATA",localAppData,32768);
+    check(localLength>0&&localLength<32768,"required LOCALAPPDATA unavailable");
+    std::wstring env=L"LOCALAPPDATA="+std::wstring(localAppData);env.push_back(L'\0');
+    env+=L"SystemRoot="+std::wstring(windows);env.push_back(L'\0');
     env+=L"windir="+std::wstring(windows);env.push_back(L'\0');env.push_back(L'\0');
+    std::cout<<R"({"schema":"evercraft.saban.windows-appcontainer-launch-observation.v1","localappdata_supplied":true,"full_parent_environment_inherited":false,"requested_capabilities":0,"execution_authorized":false})"<<std::endl;
     Handle job(CreateJobObjectW(nullptr,nullptr));check(job.h!=nullptr,"create owned job");
     JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
     limits.BasicLimitInformation.LimitFlags=JOB_OBJECT_LIMIT_ACTIVE_PROCESS|JOB_OBJECT_LIMIT_JOB_MEMORY|JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
