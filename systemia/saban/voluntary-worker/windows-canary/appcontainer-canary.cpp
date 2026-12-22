@@ -11,6 +11,7 @@
 #include <vector>
 #include <stdexcept>
 #include <exception>
+#include <cstddef>
 struct Handle{
   HANDLE h;
   explicit Handle(HANDLE v):h(v){}
@@ -268,6 +269,34 @@ static int stopChild(){
   Sleep(30000);
   return 122; // natural completion must not be observed as a forced stop
 }
+// Bounded readback of this newly created job only. Do not open, inspect,
+// log identifiers for, or terminate any process by PID. Membership readback
+// is diagnostic, not a substitute for the independent accounting gate.
+static void observeStopMembers(HANDLE job,DWORD expected,const char* phase){
+  constexpr size_t capacity=16;
+  constexpr size_t bytes=offsetof(JOBOBJECT_BASIC_PROCESS_ID_LIST,ProcessIdList)+capacity*sizeof(ULONG_PTR);
+  alignas(JOBOBJECT_BASIC_PROCESS_ID_LIST) BYTE buffer[bytes]{};
+  auto* list=reinterpret_cast<JOBOBJECT_BASIC_PROCESS_ID_LIST*>(buffer);
+  DWORD returned=0;
+  const BOOL ok=QueryInformationJobObject(job,JobObjectBasicProcessIdList,list,static_cast<DWORD>(bytes),&returned);
+  const DWORD error=ok?ERROR_SUCCESS:GetLastError();
+  const bool complete=ok&&list->NumberOfProcessIdsInList<=capacity&&
+    list->NumberOfAssignedProcesses==list->NumberOfProcessIdsInList;
+  unsigned matches=0,others=0;
+  if(complete){
+    for(DWORD i=0;i<list->NumberOfProcessIdsInList;++i){
+      if(list->ProcessIdList[i]==static_cast<ULONG_PTR>(expected))++matches;
+      else ++others;
+    }
+  }
+  std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-job-membership-diagnostic.v1\",\"phase\":\""<<phase
+    <<"\",\"query_succeeded\":"<<(ok?"true":"false")<<",\"complete_list\":"<<(complete?"true":"false")
+    <<",\"win32_error\":"<<error<<",\"reported_bytes\":"<<returned
+    <<",\"assigned_count\":"<<list->NumberOfAssignedProcesses<<",\"listed_count\":"<<list->NumberOfProcessIdsInList
+    <<",\"expected_id_matches\":"<<(complete?std::to_string(matches):"null")
+    <<",\"other_entries\":"<<(complete?std::to_string(others):"null")
+    <<",\"raw_identifiers_logged\":false,\"execution_authorized\":false}"<<std::endl;
+}
 static void proveCloseStop(const Fixture& f,PSID package,std::wstring& env){
   Handle job(CreateJobObjectW(nullptr,nullptr));
   check(job.h!=nullptr,"create distinct unnamed stop job");
@@ -307,6 +336,7 @@ static void proveCloseStop(const Fixture& f,PSID package,std::wstring& env){
     std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-creation-job-observation.v1\",\"initial_active_processes\":0,\"suspended_active_processes\":"<<suspended.ActiveProcesses
       <<",\"suspended_total_processes\":"<<suspended.TotalProcesses
       <<",\"creation_time_membership_verified\":true,\"execution_authorized\":false}"<<std::endl;
+    observeStopMembers(job.h,pi.dwProcessId,"suspended");
     check(suspended.ActiveProcesses==1&&suspended.TotalProcesses==1,"unexpected creation-time stop membership count");
     HANDLE raw=nullptr;check(OpenProcessToken(process.h,TOKEN_QUERY,&raw)!=0,"read stop fixture token");
     {Handle token(raw);check(containerToken(token.h,package),"stop fixture exact package and zero capabilities");}
@@ -317,6 +347,7 @@ static void proveCloseStop(const Fixture& f,PSID package,std::wstring& env){
       if(readMarker(f.shared.c_str(),'R')){ready=true;break;}Sleep(20);
     }
     check(ready&&WaitForSingleObject(process.h,0)==WAIT_TIMEOUT,"ready live stop fixture");
+    observeStopMembers(job.h,pi.dwProcessId,"ready");
     JOBOBJECT_BASIC_ACCOUNTING_INFORMATION before{};
     bool accounted=false;
     for(int i=0;i<100;++i){
@@ -332,7 +363,16 @@ static void proveCloseStop(const Fixture& f,PSID package,std::wstring& env){
       if(before.ActiveProcesses==1&&before.TotalProcesses==1){accounted=true;break;}
       Sleep(20);
     }
-    check(accounted,"live stop accounting did not converge");
+    if(!accounted){
+      observeStopMembers(job.h,pi.dwProcessId,"accounting_hold");
+      // Closing our own job is also the normal containment cleanup. Observe
+      // the known child handle only, and never convert this HOLD into a pass.
+      check(CloseHandle(job.h)!=0,"close discrepant synthetic job");job.h=nullptr;
+      const DWORD wait=WaitForSingleObject(process.h,5000);
+      std::cout<<"{\"schema\":\"evercraft.saban.windows-appcontainer-hold-cleanup-observation.v1\",\"accounting_gate_passed\":false,\"owned_job_handle_closed\":true,\"known_child_signaled\":"<<(wait==WAIT_OBJECT_0?"true":"false")
+        <<",\"wait_status\":"<<wait<<",\"shutdown_verified\":false,\"execution_authorized\":false}"<<std::endl;
+      throw std::runtime_error("live stop accounting did not converge");
+    }
     check(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT,"stop fixture exited before close");
     const ULONGLONG start=GetTickCount64();
     // No explicit TerminateJobObject/TerminateProcess on the success path.
