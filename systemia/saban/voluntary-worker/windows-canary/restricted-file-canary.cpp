@@ -137,7 +137,6 @@ static void proveRestrictedProcess(Fixture& f,HANDLE restricted,const std::wstri
   require(split!=std::wstring::npos,"fixture station name");
   privateDesktop.create(f.dir.substr(split+1),base);
   STARTUPINFOW si{};si.cb=sizeof(si);si.lpDesktop=privateDesktop.target.data();
-  PROCESS_INFORMATION pi{};
   // Supply only two OS path variables, never the caller's environment.
   // Preserve the same restricted SID and all fixture ACLs.
   wchar_t windows[32768]{};
@@ -148,40 +147,57 @@ static void proveRestrictedProcess(Fixture& f,HANDLE restricted,const std::wstri
   environment+=L"windir="+std::wstring(windows);
   environment.push_back(L'\0');
   environment.push_back(L'\0');
-  require(CreateProcessAsUserW(restricted,f.executable.c_str(),cmd.data(),nullptr,nullptr,FALSE,
-    CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT,environment.data(),f.dir.c_str(),&si,&pi)!=0,
-    "create restricted primary process");
-  Handle process(pi.hProcess),thread(pi.hThread);
-  try{
-    require(AssignProcessToJobObject(job.h,process.h)!=0,"assign restricted primary child");
-    BOOL member=FALSE;
-    require(IsProcessInJob(process.h,job.h,&member)!=0&&member,"verify restricted child membership");
-    HANDLE raw=nullptr;
-    require(OpenProcessToken(process.h,TOKEN_QUERY,&raw)!=0,"supervisor read child primary token");
-    Handle primary(raw);
-    TOKEN_TYPE type{};DWORD count=0;
-    require(GetTokenInformation(primary.h,TokenType,&type,sizeof(type),&count)!=0&&
-      type==TokenPrimary&&IsTokenRestricted(primary.h),"supervisor restricted primary readback");
-    require(ResumeThread(thread.h)!=static_cast<DWORD>(-1),"resume restricted primary child");
-    require(WaitForSingleObject(process.h,5000)==WAIT_OBJECT_0,"restricted child timeout");
-    DWORD exitCode=0;
-    require(GetExitCodeProcess(process.h,&exitCode)!=0,"read restricted child outcome");
-    if(exitCode!=0)throw std::runtime_error("restricted primary child access check exit "+std::to_string(exitCode));
-    JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
-    bool empty=false;
-    for(int i=0;i<50;++i){
-      require(QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,&accounting,sizeof(accounting),nullptr)!=0,"restricted job cleanup accounting");
-      if(accounting.ActiveProcesses==0){empty=true;break;}
-      Sleep(20);
+  // Matched control changes only the primary security context and the fixed
+  // expectation argument. Same image, directory, desktop, environment and job.
+  // Never use the unrestricted control as a production fallback.
+  auto run=[&](bool positive){
+    std::wstring launchCmd=cmd;
+    if(positive)launchCmd+=L" --fixture-positive-control";
+    PROCESS_INFORMATION result{};
+    const DWORD flags=CREATE_SUSPENDED|CREATE_NO_WINDOW|CREATE_UNICODE_ENVIRONMENT;
+    const BOOL launched=positive?
+      CreateProcessW(f.executable.c_str(),launchCmd.data(),nullptr,nullptr,FALSE,
+        flags,environment.data(),f.dir.c_str(),&si,&result):
+      CreateProcessAsUserW(restricted,f.executable.c_str(),launchCmd.data(),nullptr,nullptr,FALSE,
+        flags,environment.data(),f.dir.c_str(),&si,&result);
+    require(launched!=0,positive?"launch matched positive control":"launch restricted primary process");
+    Handle process(result.hProcess),thread(result.hThread);
+    try{
+      require(AssignProcessToJobObject(job.h,process.h)!=0,"assign fixed child");
+      BOOL member=FALSE;
+      require(IsProcessInJob(process.h,job.h,&member)!=0&&member,"verify fixed child membership");
+      HANDLE raw=nullptr;
+      require(OpenProcessToken(process.h,TOKEN_QUERY,&raw)!=0,"supervisor read child primary token");
+      Handle primary(raw);
+      TOKEN_TYPE type{};DWORD count=0;
+      require(GetTokenInformation(primary.h,TokenType,&type,sizeof(type),&count)!=0&&
+        type==TokenPrimary&&(IsTokenRestricted(primary.h)!=0)!=positive,"supervisor primary token expectation");
+      require(ResumeThread(thread.h)!=static_cast<DWORD>(-1),"resume fixed child");
+      require(WaitForSingleObject(process.h,5000)==WAIT_OBJECT_0,"fixed child timeout");
+      DWORD exitCode=0;
+      require(GetExitCodeProcess(process.h,&exitCode)!=0,"read fixed child outcome");
+      std::cout<<"{\"schema\":\"evercraft.saban.windows-primary-startup-observation.v1\",\"matched_unrestricted_control\":"
+        <<(positive?"true":"false")<<",\"primary_token_restricted\":"<<(positive?"false":"true")
+        <<",\"exit_code\":"<<exitCode<<",\"execution_authorized\":false}"<<std::endl;
+      if(exitCode!=0)throw std::runtime_error(std::string(positive?"matched control":"restricted child")+" exit "+std::to_string(exitCode));
+      JOBOBJECT_BASIC_ACCOUNTING_INFORMATION accounting{};
+      bool empty=false;
+      for(int i=0;i<50;++i){
+        require(QueryInformationJobObject(job.h,JobObjectBasicAccountingInformation,&accounting,sizeof(accounting),nullptr)!=0,"fixed job cleanup accounting");
+        if(accounting.ActiveProcesses==0){empty=true;break;}
+        Sleep(20);
+      }
+      require(empty,"fixed job remains populated");
+    }catch(...){
+      if(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT){
+        TerminateProcess(process.h,78);WaitForSingleObject(process.h,5000);
+      }
+      throw;
     }
-    require(empty,"restricted job remains populated");
-    privateDesktop.clean();
-  }catch(...){
-    if(WaitForSingleObject(process.h,0)==WAIT_TIMEOUT){
-      TerminateProcess(process.h,78);WaitForSingleObject(process.h,5000);
-    }
-    throw;
-  }
+  };
+  run(true);
+  run(false);
+  privateDesktop.clean();
 }
 int wmain(int argc,wchar_t**){
   if(argc!=1)return 2;
@@ -243,7 +259,7 @@ int wmain(int argc,wchar_t**){
     require(probe(f.protectedFile,FILE_READ_DATA).opened&&probe(f.protectedFile,FILE_WRITE_DATA).opened,"post-revert positive control");
     proveRestrictedProcess(f,restricted.h,base);
     f.clean();
-    std::cout<<R"({"schema":"evercraft.saban.windows-restricted-file-canary.v1","synthetic_only":true,"effective_restricted_token_observed":true,"unrestricted_positive_control":true,"shared_fixture_read_write_access":true,"protected_fixture_read_denied":true,"protected_fixture_write_denied":true,"post_revert_positive_control":true,"fixture_cleanup_confirmed":true,"private_noninteractive_desktop_fixture_used":true,"private_desktop_handles_closed":true,"fixed_restricted_primary_child_access_checks_passed":true,"primary_restriction_survives_revert":true,"restricted_child_job_empty":true,"arbitrary_workload_isolated":false,"protected_data_isolation_proven":false,"network_isolation_proven":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
+    std::cout<<R"({"schema":"evercraft.saban.windows-restricted-file-canary.v1","synthetic_only":true,"effective_restricted_token_observed":true,"unrestricted_positive_control":true,"shared_fixture_read_write_access":true,"protected_fixture_read_denied":true,"protected_fixture_write_denied":true,"post_revert_positive_control":true,"fixture_cleanup_confirmed":true,"matched_unrestricted_process_control_passed":true,"private_noninteractive_desktop_fixture_used":true,"private_desktop_handles_closed":true,"fixed_restricted_primary_child_access_checks_passed":true,"primary_restriction_survives_revert":true,"restricted_child_job_empty":true,"arbitrary_workload_isolated":false,"protected_data_isolation_proven":false,"network_isolation_proven":false,"partner_host_attested":false,"execution_authorized":false})"<<std::endl;
     return 0;
   }catch(const std::exception& e){std::cerr<<"FILE_CANARY_HOLD: "<<e.what()<<std::endl;return 1;}
 }
