@@ -1,10 +1,12 @@
 import {createSandbox} from './sandbox-model.mjs';
-import {createPlanner,mockProvider} from './sandbox-planner.mjs';
+import {createPlanner} from './sandbox-planner.mjs';
+import {renderFixture,locateFixture,visualFixtureProvider} from './sandbox-visual.mjs';
 const s=createSandbox(), el=id=>document.getElementById(id);
-const planner=createPlanner({sandbox:s,provider:mockProvider});
+const planner=createPlanner({sandbox:s,provider:visualFixtureProvider});
 let ticket=null,timer=null,generation=0,running=false;
 function halt(){planner.cancel();generation++;running=false;if(timer!==null){clearTimeout(timer);timer=null;}ticket=null;}
-function render(){const v=s.snapshot();if(!v.active&&running)halt();el('state').textContent=v.active?'Mock session active':'No active session';el('proposal').textContent='Pending: '+(v.pending??'none');el('progress').textContent='Applied steps: '+v.cursor+' / 4 · view '+v.frame;
+function drawFixture(v){const frame=renderFixture({opened:v.app.opened,titleSet:!!v.app.title,scroll:v.app.scroll,finished:v.app.finished});const hit=locateFixture(frame);const canvas=el('fixture'),ctx=canvas.getContext('2d');if(ctx){const image=ctx.createImageData(frame.width,frame.height);for(let i=0,j=0;i<frame.pixels.length;i+=3,j+=4){image.data[j]=frame.pixels[i];image.data[j+1]=frame.pixels[i+1];image.data[j+2]=frame.pixels[i+2];image.data[j+3]=255;}ctx.putImageData(image,0,0);if(hit.status==='located'){ctx.strokeStyle='#ffffff';ctx.lineWidth=1;ctx.strokeRect(hit.box.x-.5,hit.box.y-.5,hit.box.width+1,hit.box.height+1);}}el('grounding').textContent=hit.status==='located'?'Synthetic target: '+hit.kind+' at '+hit.point.x+', '+hit.point.y:'Synthetic target: '+hit.status;}
+function render(){const v=s.snapshot();drawFixture(v);if(!v.active&&running)halt();el('state').textContent=v.active?'Mock session active':'No active session';el('proposal').textContent='Pending: '+(v.pending??'none');el('progress').textContent='Applied steps: '+v.cursor+' / 4 · view '+v.frame;
 el('opened').textContent=v.app.opened?'Yes':'No';el('title').textContent=v.app.title||'Not set';el('scroll').textContent=v.app.scroll+'%';el('finished').textContent=v.app.finished?'Yes':'No';
 el('propose').disabled=!v.active||running;el('apply').disabled=!v.active||!ticket||running||!v.pending;el('run').disabled=!v.active||running||!!v.pending;el('stop').disabled=!v.active;el('takeover').disabled=!v.active;el('view').disabled=!v.active;
 el('log').replaceChildren(...v.receipts.slice(-20).reverse().map(r=>{const li=document.createElement('li');li.textContent=r.status+' · '+r.kind+' · epoch '+r.epoch+' / view '+r.frame;return li;}));}
