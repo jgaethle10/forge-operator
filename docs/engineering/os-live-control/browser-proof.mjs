@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-const files=new Map([['/sandbox.html','text/html'],...['sandbox-model','sandbox-planner','sandbox-visual','sandbox-ui'].map(x=>['/'+x+'.mjs','text/javascript'])]);
+const files=new Map([['/sandbox.html','text/html'],...['sandbox-model','sandbox-planner','sandbox-visual','sandbox-ui','sandbox-commands'].map(x=>['/'+x+'.mjs','text/javascript'])]);
 const server=createServer(async(req,res)=>{
   const type=files.get(req.url);
   if(req.method!=='GET'||!type){res.writeHead(404).end();return;}
@@ -51,12 +51,14 @@ try {
       assert.ok(Math.abs(centerX-56/160)<0.03&&Math.abs(centerY-38/96)<0.03,'marker center mismatch');
       return {png_sha256:createHash('sha256').update(shot).digest('hex'),marker_pixels:observed.count};
     });
+    await test('partial transcript interrupts queued action',async()=>{await reset();await page.locator('#command').fill('stop');await page.locator('#run').click();await text('proposal','Pending: open');await page.locator('#partial').click();await text('command-result','Synthetic command: stop');await page.waitForTimeout(1100);await text('opened','No');await text('state','No active session');});
+    await test('partial run waits for final transcript',async()=>{await reset();await page.locator('#command').fill('run mock task');await page.locator('#partial').click();await text('command-result','Synthetic command: partial');await page.waitForTimeout(1100);await text('opened','No');await page.locator('#final').click();await text('command-result','Synthetic command: run');await text('finished','Yes');});
     await test('layout and isolation',async()=>{await reset();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);});
     await page.close();
   }
   await decoder.close();
   const passed=results.filter(r=>r.status==='pass').length;
   console.log(JSON.stringify({schema:'evercraft.live-control.synthetic-browser-proof.v1',revision:process.env.GITHUB_SHA||null,browser:browser.version(),passed,total:results.length,results},null,2));
-  if(passed!==18||results.length!==18)process.exitCode=1;
+  if(passed!==22||results.length!==22)process.exitCode=1;
 } catch(e){console.error(JSON.stringify({status:'blocked_or_failed',error:String(e).slice(0,500),results}));process.exitCode=2;}
 finally{if(browser)await browser.close();if(server.listening)await new Promise(resolve=>server.close(resolve));}
