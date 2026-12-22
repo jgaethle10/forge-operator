@@ -173,8 +173,22 @@ for(const [control,diagnostic] of Object.entries(hostedDiagnostics)){
   assert.equal(result.execution_authorized,false);
   assert.equal(result.partner_enrollment_authorized,false);
 }
+// Successful hosted observations also cannot be promoted into partner evidence.
+// Minimal projections of run 51175816572, not new physical observations.
+const hostedSuccesses={
+  process_limit_readback:{schema:'evercraft.saban.windows-appcontainer-job-membership-diagnostic.v1',phase:'ready',complete_list:true,assigned_count:1,listed_count:1,expected_id_matches:1,other_entries:0,execution_authorized:false},
+  offline_local_stop:{schema:'evercraft.saban.windows-appcontainer-close-stop-observation.v1',synthetic_only:true,exact_package_verified:true,pre_stop_active_processes:1,last_owned_job_handle_closed:true,exact_process_handle_signaled:true,physical_offline_stop_proven:false,execution_authorized:false},
+  independent_descendant_termination:{schema:'evercraft.saban.windows-appcontainer-hold-job-termination-observation.v1',synthetic_only:true,accounting_gate_passed:false,owned_job_termination_requested:true,known_child_exit_matched:true,kernel_job_empty_observed:true,unknown_member_identity_verified:false,shutdown_verified:false,execution_authorized:false},
+};
+for(const [control,diagnostic] of Object.entries(hostedSuccesses)){
+  const result=check(plan,{...evidence,[control]:diagnostic});
+  assert.equal(result.state,'HOLD');
+  assert.equal(result.reason,'CONTROL_EVIDENCE_INVALID:'+control);
+  assert.equal(result.execution_authorized,false);
+  assert.equal(result.partner_enrollment_authorized,false);
+}
 console.log(JSON.stringify({ok:true,synthetic_only:true,controls:11,
-  complete_packet_still_held_for_review:true,negative_cases:102,hosted_diagnostic_rows_rejected:true,subject_observer_identity_separation_fixture:true,ambient_snapshot_binding_fixture:true,pinned_observer_signature_fixture:true,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
+  complete_packet_still_held_for_review:true,negative_cases:105,hosted_success_rows_rejected:true,hosted_diagnostic_rows_rejected:true,subject_observer_identity_separation_fixture:true,ambient_snapshot_binding_fixture:true,pinned_observer_signature_fixture:true,artifact_byte_binding:true,challenge_and_observation_window_bound:true,exact_numeric_readback_required:true,plan_digest_bound:true,execution_authorized:false}));
 
 // Exercise the existing Wing Courier reservation boundary, not a second broker.
 // Disposable loopback service, synthetic opaque bytes, ephemeral signing key.
