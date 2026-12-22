@@ -7,12 +7,16 @@ import {preflightGemsMission} from './private-research-preflight.mjs';
 import {readStagedGemsJob} from './research-job-ledger.mjs';
 
 const SHA=v=>'sha256:'+createHash('sha256').update(v).digest('hex');
+// Handoff freshness, not the lifetime of a Passport permit or a compute lease.
+const MAX_HANDOFF_AGE_MS=60_000;
+const canonicalUtc=v=>typeof v==='string'&&/^20\d\d-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString()===v;
+const receiptDigest=v=>typeof v==='string'&&/^sha256:[a-f0-9]{64}$/.test(v);
 const hold=reason=>Object.freeze({schema:'evercraft.gems.lease-handoff-decision.v1',
   state:'held',reason,dispatch_allowed:false,worker_invoked:false});
 
 function verifyGateReceipt(lease){
   if(!lease||typeof lease!=='object'||Array.isArray(lease))return false;
-  if(typeof lease.receipt_hash!=='string')return false;
+  if(lease.schema!=='evercraft.execution-gate.lease-event.v1'||!receiptDigest(lease.receipt_hash))return false;
   const {receipt_hash,...body}=lease;
   return SHA(JSON.stringify(body))===receipt_hash;
 }
@@ -37,8 +41,12 @@ export function evaluateGemsWorkerHandoff({request,verifiedContext,rootDir,
   let lease;
   try{lease=executionGate.getLease(leaseId);}catch{return hold('execution_gate_unavailable')}
   if(!verifyGateReceipt(lease))return hold('execution_gate_receipt_invalid');
+  if(lease.lease_id!==leaseId)return hold('execution_gate_lease_id_mismatch');
+  if(!canonicalUtc(lease.recorded_at))return hold('execution_gate_recorded_at_invalid');
+  const age=Date.now()-Date.parse(lease.recorded_at);
+  if(age<0||age>MAX_HANDOFF_AGE_MS)return hold('execution_gate_handoff_not_fresh');
   if(lease.state!=='started'||lease.dispatch_allowed!==true||
-    !lease.permit_consumption_receipt||lease.dispatch_performed!==false)
+    !receiptDigest(lease.permit_consumption_receipt)||lease.dispatch_performed!==false)
     return hold('execution_gate_lease_not_started');
   if(lease.route_mode!=='registered_internal'||
     lease.specialist_slug!=='gems-research-worker-v1'||
@@ -49,7 +57,7 @@ export function evaluateGemsWorkerHandoff({request,verifiedContext,rootDir,
     lease.resource_ref!==request.dataset_ref||
     lease.request_fingerprint!=='sha256:'+policy.request_fingerprint_sha256)
     return hold('execution_gate_identity_or_request_mismatch');
-  if(lease.meter&&lease.meter.quantity>0&&!lease.meter_commit_receipt)
+  if(lease.meter&&(!Number.isFinite(lease.meter.quantity)||lease.meter.quantity<0||(lease.meter.quantity>0&&!receiptDigest(lease.meter_commit_receipt))))
     return hold('execution_gate_meter_not_committed');
   // Passing this decision is STILL not a dispatch or a replay-safe lease
   // consumption. An atomic one-use work claim and registered isolated worker
