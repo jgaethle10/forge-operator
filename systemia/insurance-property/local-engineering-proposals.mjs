@@ -40,7 +40,7 @@ async function runLocalEngineeringProposals({approved=false,workers=1,fetchImpl=
   const requestId="synthetic-engineering-"+key+"-"+randomUUID();
   const result=await engine.infer({request_id:requestId,role:"code_proposer",input:prompt,local_only:true});
   const r=result.receipt;
-  if(result.status!=="completed"||result.provider!=="ollama"||![MODEL,MODEL+":latest"].includes(result.model)||r?.request_id!==requestId||r?.role!=="code_proposer"||r?.provider!=="ollama"||r?.model!==result.model||r?.credential_ref!==null||r?.prompt_sha256!==hash(prompt)||r?.output_sha256!==hash(result.text)||result.provider_receipt!==hash(JSON.stringify(r))||r?.external_side_effects_authorized!==false)throw Error("inference_receipt_mismatch");
+  if(result.status!=="completed"||result.provider!=="ollama"||result.model!==MODEL||r?.request_id!==requestId||r?.role!=="code_proposer"||r?.provider!=="ollama"||r?.model!==result.model||r?.credential_ref!==null||r?.prompt_sha256!==hash(prompt)||r?.output_sha256!==hash(result.text)||result.provider_receipt!==hash(JSON.stringify(r))||r?.external_side_effects_authorized!==false)throw Error("inference_receipt_mismatch");
   const p=parseProposal(key,result.text);
   candidates.set(key,p);
   return {key,source_sha256:p.source_sha256,provider_receipt:result.provider_receipt,model:result.model,review_required:true,execution_authorized:false};
