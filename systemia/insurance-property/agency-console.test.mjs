@@ -13,3 +13,20 @@ test("reject cross-origin POST",()=>assert.equal((()=>!requestAllowed({host:"127
 test("reject rebinding host",()=>assert.equal((()=>!requestAllowed({host:"example.com:8787",method:"GET",port:8787}))(),true));
 test("allow local POST",()=>assert.equal((()=>requestAllowed({host:"127.0.0.1:8787",origin:"http://127.0.0.1:8787",method:"POST",port:8787}))(),true));
 test("missing identity suppresses all property values",()=>assert.equal((()=>reportRows(demoResearch({address:{street:"99 Synthetic Ave",city:"Toppenish"}})).length===1)(),true));
+
+import {createAgencyConsole} from "./agency-console.mjs";
+import {once} from "node:events";
+test("loopback HTTP demo renders and rejects bad requests",async()=>{
+ const port=18787,host="127.0.0.1",url="http://"+host+":"+port;
+ const server=createAgencyConsole({port,research:async()=>{throw Error("demo must not invoke live sources")}});
+ server.listen(port,host);await once(server,"listening");
+ try{
+  const home=await fetch(url);assert.equal(home.status,200);assert.equal(home.headers.get("cache-control"),"no-store");
+  const html=await home.text(),token=html.match(/name="token" value="([a-f0-9]{64})"/)?.[1];assert.ok(token);
+  const form=new URLSearchParams({token,street:"100 Synthetic Ave",city:"Toppenish"});
+  const send=(body,origin=url)=>fetch(url+"/research",{method:"POST",headers:{origin},body});
+  const result=await send(form);assert.equal(result.status,200);const report=await result.text();assert.match(report,/Property evidence worksheet/);assert.match(report,/1972/);assert.match(report,/synthetic:demo/);assert.match(report,/Not established/);
+  assert.equal((await send(form,"https://example.invalid")).status,403);
+  form.set("token","wrong");assert.equal((await send(form)).status,403);
+ }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+});
