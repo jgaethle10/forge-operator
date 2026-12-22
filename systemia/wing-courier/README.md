@@ -228,3 +228,21 @@ In addition to the broker's destination/token/signature and durable-queue limits
 Operator-selected limits in \`createWingCourierFabricProxy\` must not exceed the installed broker's own quotas, the signed wing contract, disk capacity and approved source batch. The code's default does **not** establish actual operator approval, a configured live broker or a secure public deployment.
 
 Run \`node --test systemia/wing-courier/fabric-proxy.test.mjs\` to verify declared + streamed oversized-body rejection, concurrency backpressure/recovery and existing authenticated routing. These are synthetic offline tests only. The real 12-file customer handoff remains HELD until a named owner operator verifies the existing TLS edge, broker, secrets, resident, exact source bytes, rights and independent review. The native Meta preview-send freeze remains unaffected.
+
+
+## Queue consistency and writer ownership (draft #3013, 2026-12-22)
+
+Source-only reliability change; no live service restart or migration. Independent synthetic CI on 251ac88db644f3dc7b87f235da49ea7dbab658fb passed 145/145 Wing Courier tests ([receipt](https://github.com/jgaethle10/forge-operator/actions/runs/51151253721)).
+
+The existing private queue now requires an exclusive atomic directory lock at `stateDir/.wing-courier-writer-active` before reconciling reservations or binding a listener. A second cooperating broker sharing that local root receives a startup HOLD, not another capacity allocation. Normal shutdown drains request handlers before releasing its own lock. A crashed process may leave a lock behind; it is never stolen automatically, even when a PID seems absent or an elapsed time threshold has passed.
+
+Startup rejects unexpected entries, incomplete package directories, unexplained temporary files, state/blob mismatch, and reserved bytes or package count exceeding the configured limits. It preserves uncertain files and does not automatically adopt or delete them. A failed startup consistency check is not permission to repair the queue.
+
+**Recovery review (owner-controlled, no automatic action):**
+
+1. Identify the actual owned service, source release, private state root and independent backup policy. Confirm all writers to that exact root are quiescent through the existing owner-local service authority. Do not infer this from the presence or age of the lock.
+2. Preserve the complete private queue, lock and available service evidence in an approved restricted backup. Review package state, byte sizes, digests and sender/receiver custody without exposing ciphertext or credentials to GitHub or chat.
+3. If any reservation or payload cannot be reconciled, remain HOLD. Stale-lock removal or data repair requires separate owner authorization after review, and is not implemented by this startup gate. Do not delete unknown payloads or clear locks as a routine restart step.
+4. After authorized recovery, verify the same source/config, exclusive startup, queue capacity and normal drain on the approved host. Keep live rollout separate from this draft and synthetic test receipt.
+
+The byte budget is for reserved ciphertext payloads, not all filesystem allocations (metadata, profiles, logs, or unrelated writes). The local lock assumes cooperating brokers and a private local filesystem with atomic directory creation and directory fsync support; it is not a distributed lease, malicious-writer boundary, or proven power-loss durability for the entire queue. Existing deployment and customer-delivery gates remain unchanged.
