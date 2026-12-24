@@ -63,6 +63,26 @@ jobs:
                 http_status:response.status,
               },null,2)+'\n');
               process.exitCode=1;
+            }else if(body.ok!==true||
+                body.schema!=='evercraft.remote-operator.status.v1'||
+                typeof body.instance_id!=='string'||!body.instance_id.trim()||
+                !Array.isArray(body.roots)||body.roots.length===0||
+                body.filesystem?.sensitive_path_read_block!==true||
+                body.execution?.mode!=='bounded-program'||
+                body.execution?.interactive_tty!==false||
+                body.execution?.root_privilege!==false||
+                body.execution?.ambient_secret_environment_forwarded!==false||
+                !Array.isArray(body.execution?.programs)||body.execution.programs.length===0||
+                body.receipt_semantics!=='hashes_and_metadata_only'){
+              process.stdout.write(JSON.stringify({
+                schema:'evercraft.fabric.remote-recovery-probe.v1',
+                configured:true,
+                reachable:false,
+                mutation_performed:false,
+                state:'remote_operator_status_contract_invalid',
+                http_status:response.status,
+              },null,2)+'\n');
+              process.exitCode=1;
             }else{
               process.stdout.write(JSON.stringify({
                 schema:'evercraft.fabric.remote-recovery-probe.v1',
