@@ -32,6 +32,30 @@ function atomicJson(file,obj){
  try{fs.writeFileSync(temp,JSON.stringify(obj,null,2)+'\n',{flag:'wx',mode:0o600});fs.renameSync(temp,file)}
  finally{try{fs.rmSync(temp,{force:true})}catch{}}
 }
+// Adapt the existing Yard #2032 atomic private-directory lock pattern.
+// Cooperating brokers on one local private queue root only. Never steal a
+// stale lock; no PID guessing, lease expiry, distributed lock or auto-repair.
+function syncDirectory(dir){
+ const fd=fs.openSync(dir,fs.constants.O_RDONLY|fs.constants.O_DIRECTORY);
+ try{fs.fsyncSync(fd)}finally{fs.closeSync(fd)}
+}
+function acquireQueueWriter(stateRoot){
+ const lock=path.join(stateRoot,'.wing-courier-writer-active');
+ try{fs.mkdirSync(lock,{mode:0o700})}
+ catch(error){if(error.code==='EEXIST')throw fail('queue_writer_active_or_recovery_required',503);throw error}
+ const identity=fs.lstatSync(lock);
+ // Failure to persist acquisition is a HOLD; do not start listening.
+ syncDirectory(stateRoot);
+ let released=false;
+ return ()=>{
+  if(released)return;
+  const current=fs.lstatSync(lock);
+  if(!current.isDirectory()||current.isSymbolicLink()||
+     current.dev!==identity.dev||current.ino!==identity.ino)
+    throw fail('queue_writer_identity_changed',503);
+  fs.rmdirSync(lock);syncDirectory(stateRoot);released=true;
+ };
+}
 export async function startWingCourierBroker({stateDir,wingCredentials,host='127.0.0.1',port=0,
  maxBlobBytes=512*1024*1024,maxStoredBytes=1024*1024*1024,maxPackages=256}={}){
  if(!['127.0.0.1','localhost','::1'].includes(host))throw fail('must_bind_loopback');
@@ -55,7 +79,42 @@ export async function startWingCourierBroker({stateDir,wingCredentials,host='127
   credentials.set(row.wing,{...row,ackVerifyPublicKey,
    allowedDestinations:new Set(row.allowedDestinations)});
  }
- secureDir(path.resolve(stateDir));const root=path.join(stateDir,'packages');secureDir(path.resolve(root));
+ const stateRoot=path.resolve(stateDir);secureDir(stateRoot);
+ const releaseWriter=acquireQueueWriter(stateRoot);
+ try{
+ const root=path.join(stateRoot,'packages');secureDir(root);
+ // Before listening, reconcile the single-broker queue layout. A crash can
+ // leave a temporary payload or a published blob without its state update.
+ // Do not delete, adopt, or ignore uncertain bytes; require operator review.
+ // This is a startup consistency gate, not a filesystem quota.
+ function reconcileStartup(){
+   for(const id of fs.readdirSync(root)){
+     if(!ID.test(id))throw fail('queue_recovery_required',503);
+     const dir=path.join(root,id),st=fs.lstatSync(dir);
+     if(!st.isDirectory()||st.isSymbolicLink()||(st.mode&0o077))
+       throw fail('queue_recovery_required',503);
+     const entries=fs.readdirSync(dir).sort();
+     if(!entries.includes('state.json'))throw fail('queue_recovery_required',503);
+     const row=privateState(path.join(dir,'state.json'));
+     if(row?.schema!=='evercraft.wing-broker.queue-item.v1'||row.id!==id||
+       !Number.isSafeInteger(row.bytes)||row.bytes<100||row.bytes>maxBlobBytes||
+       !['STAGED','READY','ACK_REPORTED_BY_RECEIVER'].includes(row.state))
+       throw fail('queue_recovery_required',503);
+     const staged=row.state==='STAGED';
+     const expected=staged?['state.json']:['encrypted.blob','state.json'];
+     if(entries.length!==expected.length||entries.some((name,i)=>name!==expected[i]))
+       throw fail('queue_recovery_required',503);
+     if(!staged){
+       const blob=fs.lstatSync(path.join(dir,'encrypted.blob'));
+       if(!blob.isFile()||blob.isSymbolicLink()||(blob.mode&0o077)||blob.size!==row.bytes)
+         throw fail('queue_recovery_required',503);
+     }
+   }
+   const used=capacity();
+   if(used.reserved>maxStoredBytes||used.packages>maxPackages)
+     throw fail('queue_recovery_required',503);
+ }
+ reconcileStartup();
  const locks=new Set();
  // Count reservations, not only uploaded files: a sender cannot exhaust the
  // relay by reserving unlimited packages and never providing ciphertext.
@@ -212,10 +271,25 @@ export async function startWingCourierBroker({stateDir,wingCredentials,host='127
    else res.destroy();
   }
  };
- const server=http.createServer((req,res)=>{handler(req,res).catch(()=>{if(!res.headersSent)reply(res,500,{error:'wing_broker_internal_error'});else res.destroy()})});
+ const active=new Set();
+ const server=http.createServer((req,res)=>{
+  const task=handler(req,res).catch(()=>{if(!res.headersSent)reply(res,500,{error:'wing_broker_internal_error'});else res.destroy()});
+  active.add(task);task.then(()=>active.delete(task),()=>active.delete(task));
+ });
  await new Promise((resolve,reject)=>{server.once('error',reject);server.listen(port,host,resolve)});
+ let closing;
  return {server,url:'http://'+host+':'+server.address().port,
-  close:()=>new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve()))};
+  close:()=>closing??=(async()=>{
+   await new Promise((resolve,reject)=>server.close(e=>e?reject(e):resolve()));
+   // Disconnected HTTP clients may leave asynchronous handlers unwinding.
+   // Retain the writer lock until all mutation handlers have settled.
+   while(active.size)await Promise.allSettled([...active]);
+   releaseWriter();
+  })()};
+ }catch(error){
+  releaseWriter();
+  throw error;
+ }
 }
 if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  try{
@@ -232,6 +306,22 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    ackVerifyPublicKeyFile:w.ackVerifyPublicKeyFile}));
   const svc=await startWingCourierBroker({
    stateDir:cfg.stateDir,wingCredentials:wings,port:cfg.port??8851,host:'127.0.0.1'});
+  // The installed user service receives SIGTERM during ordinary shutdown.
+  // Keep the lock until the existing close path has drained mutations.
+  // Repeated stop signals must not bypass close; forced termination still
+  // leaves a stale-lock HOLD for owner review.
+  let stopping=false;
+  const stop=()=>{
+   if(stopping)return;
+   stopping=true;
+   void svc.close().then(()=>{
+    process.stdout.write(JSON.stringify({stopped:true,writerReleased:true})+'\n');
+   },()=>{
+    console.error('wing_broker_shutdown_requires_review');process.exitCode=1;
+   });
+  };
+  process.on('SIGTERM',stop);
+  process.on('SIGINT',stop);
   process.stdout.write(JSON.stringify({ready:true,loopback:svc.url,encryptedOnly:true,externalTransportReady:false})+'\n');
  }catch(e){console.error(e.message);process.exitCode=1}
 }
