@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import numpy as np
 import xarray as xr
+from oscar_hdf5 import open_oscar_dataset
 
 
 def intake(path, day, bounds, kind):
@@ -21,7 +22,7 @@ def intake(path, day, bounds, kind):
     south, north, west, east = bounds
     if not (-89 < south < north < 89 and -180 <= west < 180 and west < east <= west + 90):
         raise ValueError('invalid regional bounds')
-    with xr.open_dataset(path, decode_times=False, mask_and_scale=True) as ds:
+    with open_oscar_dataset(path) as ds:
         if ds.attrs.get('id') != 'OSCAR_L4_OC_FINAL_V2.0' or ds.attrs.get('product_version') != 'v2.0':
             raise ValueError('wrong product metadata')
         time = ds['time']
