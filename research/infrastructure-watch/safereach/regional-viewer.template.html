@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'"><title>SafeReach | Regional research</title>
+<style>
+*{box-sizing:border-box}body{font:1rem/1.45 system-ui,sans-serif;color:#172d36;background:#f4f7f7;margin:0}main{max-width:55rem;margin:auto;padding:1rem}h1{margin:.4rem 0;font-size:2rem}h2{font-size:1.2rem}p{margin:.6rem 0}.card{background:white;border:1px solid #aebfc2;border-radius:12px;padding:1rem;margin:1rem 0}.warn{border-left:5px solid #9c4914;background:#fff4e7;padding:.8rem}button{font:inherit;font-weight:700;border:0;background:#005c66;color:white;border-radius:8px;padding:.85rem;min-height:48px;cursor:pointer}button.secondary{background:#e5efef;color:#173940}button:focus-visible,input:focus-visible{outline:3px solid #a25200;outline-offset:2px}.row{display:flex;gap:.5rem;flex-wrap:wrap}.row>*{flex:1}#map{display:block;width:100%;max-height:65vh;background:#edf2f3;border:1px solid #7b8c92;touch-action:manipulation}#map:focus-visible{outline:3px solid #a25200}.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(14rem,1fr));gap:.35rem}.legend label{display:flex;align-items:center;gap:.4rem}.small{font-size:.9rem;color:#435762}#status{overflow-wrap:anywhere}input[type=checkbox]{width:20px;height:20px}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}@media print{button{display:none}#map{max-height:none}}
+</style></head><body><main>
+<p class="small">EVERCRAFT • SAFEREACH</p><h1>My regional map</h1>
+<div class="warn"><strong>Private research only. Not an evacuation map or navigation service.</strong><p>During strong or long coastal shaking, drop, cover and hold on; when shaking stops, move inland or to high ground promptly, on foot when feasible. Follow local evacuation instructions. Do not wait for this tool. Stay out of the hazard area until officials authorize return.</p></div>
+<section class="card"><h2 id="region">Regional data</h2><p id="source" class="small"></p>
+<p id="status" role="status" aria-live="polite">No location recorded.</p>
+<div class="row"><button id="locate">Find my position</button><button id="keep" class="secondary">Keep my last mark</button></div>
+<svg id="map" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Research overlay with no validated evacuation destinations" tabindex="0"><defs><clipPath id="clip"><rect id="clipRect"/></clipPath></defs><g clip-path="url(#clip)"><g id="layers"></g><g id="marker"></g></g></svg>
+<div class="row"><button id="plus" class="secondary" aria-label="Zoom in">+</button><button id="minus" class="secondary" aria-label="Zoom out">−</button><button id="reset" class="secondary">Full region</button><button id="center" class="secondary">Center mark</button></div>
+<p class="small">Tap a location on the map, or use Find my position if your device provides a fix. A saved mark is not live GPS. Accuracy circles indicate reported device uncertainty, not safety. This overlay has no street basemap, terrain or validated walking paths.</p>
+<div id="legend" class="legend"></div><p id="storage" role="status" class="small">Location is not retained unless you opt in. Browser storage may be unavailable or cleared.</p>
+<button id="forget" class="secondary">Remove stored location</button>
+</section><section class="card"><h2>Before relying on a plan</h2><p>Confirm your evacuation route and accessibility needs using official local maps and emergency management. A missing feature does not establish that refuge is unavailable. These archived data do not represent current road conditions, alerts or an all-clear.</p><p class="small">This file includes the full research overlay and runs without fetching map data. Keep an official map and printed plan separately.</p></section>
+<script type="application/json" id="regionData">__SAFEREACH_REGION_DATA__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id),data=JSON.parse($("regionData").textContent),NS="http://www.w3.org/2000/svg";
+const [w,s,e,n]=data.bbox, W=1000, H=W*(n-s)/((e-w)*Math.cos((s+n)*Math.PI/360));
+const map=$("map"),key="safereach.region.mark.v1:"+data.receipt_sha256;
+let view=[0,0,W,H],mark=null,retain=false,requestVersion=0;
+const labels={29:["Modeled inundation","#79b6d3"],35:["Walk-time map coverage (not times)","#767c8c"],20:["Route records (not directions)","#254d83"],26:["Mixed facility records","#8057a0"],34:["Arrival point records","#a95a14"],23:["Vertical evacuation records","#555"]};
+function project(lon,lat){return [(lon-w)/(e-w)*W,(n-lat)/(n-s)*H]}
+function element(tag,attrs,parent){const node=document.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))node.setAttribute(k,String(v));parent.append(node);return node}
+function inside(lon,lat){return Number.isFinite(lon)&&Number.isFinite(lat)&&lon>=w&&lon<=e&&lat>=s&&lat<=n}
+function valid(m){return m&&inside(m.lon,m.lat)&&["manual","device"].includes(m.kind)&&typeof m.at==="string"&&Number.isFinite(Date.parse(m.at))&&(m.kind==="manual"?m.accuracy===null:Number.isFinite(m.accuracy)&&m.accuracy>=0)}
+function applyView(){map.setAttribute("viewBox",view.join(" "))}
+function setView(cx,cy,scale){const a=Math.max(0.125,Math.min(1,scale)),ww=W*a,hh=H*a;view=[Math.max(0,Math.min(W-ww,cx-ww/2)),Math.max(0,Math.min(H-hh,cy-hh/2)),ww,hh];applyView()}
+function render(){
+ $("marker").replaceChildren();
+ if(!mark){$("status").textContent="No location recorded.";return}
+ const [x,y]=project(mark.lon,mark.lat);
+ if(mark.kind==="device"){
+  const ry=mark.accuracy/111320/(n-s)*H;
+  const rx=mark.accuracy/(111320*Math.cos(mark.lat*Math.PI/180))/(e-w)*W;
+  if(Number.isFinite(rx)&&Number.isFinite(ry))element("ellipse",{cx:x,cy:y,rx,ry,fill:"#165baf","fill-opacity":".12",stroke:"#165baf","vector-effect":"non-scaling-stroke"},$("marker"));
+ }
+ element("circle",{cx:x,cy:y,r:Math.max(2,view[2]*.009),fill:"#165baf",stroke:"white","stroke-width":"2","vector-effect":"non-scaling-stroke"},$("marker"));
+ $("status").textContent=(mark.kind==="device"?"Last recorded device position • reported accuracy "+Math.round(mark.accuracy)+" m":"Last manually marked location")+" • "+mark.at+" • not live tracking.";
+}
+function persist(){if(!retain||!mark)return;try{localStorage.setItem(key,JSON.stringify(mark));$("storage").textContent="Last mark stored locally. Keep a separate backup; storage can be cleared."}catch(e){$("storage").textContent="Could not save mark. Do not rely on persistence."}}
+function update(m){if(!valid(m))return false;mark=m;render();persist();return true}
+$("region").textContent=data.region;
+$("source").textContent="Washington Geological Survey • archived "+data.captured+" • "+data.verified_raw_files+" source files replayed • EPSG:4326";
+$("clipRect").setAttribute("width",W);$("clipRect").setAttribute("height",H);applyView();
+for(const id of [29,35,20,26,34,23]){
+ const [label,color]=labels[id],g=element("g",{},$("layers"));
+ for(const geom of data.layers[id]){
+  if(id===29||id===35||id===20){
+   const polygon=id!==20,parts=geom[polygon?"rings":"paths"];
+   const d=parts.map(part=>"M"+part.map(p=>project(p[0],p[1]).map(v=>v.toFixed(4)).join(" ")).join(" L")+(polygon?" Z":"")).join(" ");
+   element("path",{d,fill:id===29?color:"none","fill-opacity":".35","fill-rule":"evenodd",stroke:color,"stroke-width":id===20?1.7:.7,"stroke-dasharray":id===35?"4 3":"none","vector-effect":"non-scaling-stroke"},g);
+  }else{
+   const [x,y]=project(geom.x,geom.y);
+   element("circle",{cx:x,cy:y,r:3,fill:color,stroke:"white","stroke-width":".5"},g);
+  }
+ }
+ const l=document.createElement("label"),c=document.createElement("input");c.type="checkbox";c.checked=true;c.addEventListener("change",()=>g.style.display=c.checked?"":"none");l.append(c,document.createTextNode(label+" ("+data.counts[id]+")"));$("legend").append(l);
+}
+try{const prior=JSON.parse(localStorage.getItem(key));if(valid(prior)){mark=prior;retain=true;render();$("storage").textContent="Restored previously recorded location, not live GPS."}}catch(e){$("storage").textContent="Local storage unavailable. Map remains usable."}
+map.addEventListener("click",ev=>{const matrix=map.getScreenCTM();if(!matrix)return;const p=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(matrix.inverse());if(p.x<0||p.x>W||p.y<0||p.y>H)return;++requestVersion;update({lon:w+p.x/W*(e-w),lat:n-p.y/H*(n-s),kind:"manual",accuracy:null,at:new Date().toISOString()})});
+$("locate").addEventListener("click",()=>{
+ const v=++requestVersion;
+ if(!navigator.geolocation){$("status").textContent="Position unavailable. Existing mark retained.";return}
+ $("status").textContent="Requesting device position. Existing mark retained until a valid fix.";
+ navigator.geolocation.getCurrentPosition(p=>{
+  if(v!==requestVersion)return;
+  const c=p.coords,m={lon:c.longitude,lat:c.latitude,kind:"device",accuracy:c.accuracy,at:new Date(p.timestamp).toISOString()};
+  if(!update(m))$("status").textContent="Device position is outside this map or invalid. Existing mark retained.";
+ },()=>{if(v===requestVersion)$("status").textContent="Device position unavailable. Existing mark retained; not live."},{enableHighAccuracy:true,maximumAge:0,timeout:10000});
+});
+$("keep").addEventListener("click",()=>{if(!mark){$("storage").textContent="Mark a location first.";return}retain=true;persist()});
+$("forget").addEventListener("click",()=>{++requestVersion;retain=false;mark=null;render();try{localStorage.removeItem(key);$("storage").textContent="Stored location removed."}catch(e){$("storage").textContent="Could not confirm deletion from browser storage."}});
+$("plus").onclick=()=>{setView(view[0]+view[2]/2,view[1]+view[3]/2,view[2]/W/2);render()};
+$("minus").onclick=()=>{setView(view[0]+view[2]/2,view[1]+view[3]/2,view[2]/W*2);render()};
+$("reset").onclick=()=>{setView(W/2,H/2,1);render()};
+$("center").onclick=()=>{if(mark){const [x,y]=project(mark.lon,mark.lat);setView(x,y,view[2]/W);render()}};
+</script></main></body></html>

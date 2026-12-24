@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>SafeReach | My evacuation plan</title>
+<link rel="manifest" href="./offline-manifest.webmanifest">
+<meta name="theme-color" content="#005c66">
+<style>
+*{box-sizing:border-box}body{font:1.1rem/1.5 system-ui,sans-serif;background:#f4f7f7;color:#172d36;margin:0}main{max-width:40rem;margin:auto;padding:1.1rem}h1{font-size:2.4rem;line-height:1.1;margin:.4rem 0}h2{font-size:1.35rem}p{margin:.65rem 0}.card{background:white;border:1px solid #b4c6c9;border-radius:16px;padding:1rem;margin:1rem 0}.warning{border-left:5px solid #9c4914;background:#fff4e7;padding:1rem}.small{font-size:.92rem;color:#435762}button,input,textarea{font:inherit}label{font-weight:700;display:block;margin:1rem 0 .35rem}input:not([type=file]),textarea{width:100%;padding:.75rem;border:1px solid #74878b;border-radius:8px;background:white;color:inherit}textarea{min-height:5rem}button,.button{display:block;width:100%;padding:1rem;border:0;border-radius:10px;background:#005c66;color:white;text-align:center;font-weight:750;text-decoration:none;margin:.6rem 0;cursor:pointer}button.secondary{background:#e5efef;color:#133b42}a{color:#005c66}a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid #a25200;outline-offset:3px}img{max-width:100%;height:auto}#mapFrame{position:relative;display:table;max-width:100%;margin:auto}#mapFrame[hidden]{display:none}#mapPreview{display:block}#mapPin{position:absolute;pointer-events:none;transform:translate(-50%,-50%);width:22px;height:22px;border:3px solid white;border-radius:50%;background:#165baf;box-shadow:0 0 0 2px #172d36}#mapPin[hidden]{display:none}#status{overflow-wrap:anywhere}details summary{cursor:pointer;font-weight:650} @media print{body{background:white}.card{break-inside:avoid}button,.button{display:none}}
+</style>
+</head>
+<body><main>
+<header><p class="small">EVERCRAFT • SAFEREACH</p><h1>My evacuation plan</h1><p>Prepare once. Keep it with you.</p><p class="small">Private engineering preview. Does not find or validate evacuation routes.</p></header>
+<section class="warning"><strong>During a coastal earthquake:</strong> drop, cover and hold on. When shaking stops, if you felt strong or long shaking, move inland or to high ground promptly, on foot when feasible. Follow local evacuation instructions. Do not wait for a phone, siren or alert after natural warning signs. Stay out of the hazard area until officials say it is safe.</section>
+<section class="card" aria-label="Offline readiness"><p id="connectionStatus" role="status">Connection status unknown.</p><p id="shellStatus" role="status">Checking offline app availability.</p><a class="button" href="#mapFrame">Open my saved map</a><p class="small">App availability and saved map are separate. Download and check your map before travel. A connection indicator does not establish current alert or road status.</p></section>
+<section class="card"><h2>1. Get my official plan</h2><a class="button" href="https://nvs.nanoos.org/TsunamiEvac">Find my location on the official map</a><p class="small">Internet needed for this link. Routing coverage varies by community. <a href="https://mil.wa.gov/tsunami-resources">More Washington maps and resources</a>. Use local emergency management to confirm routes and assistance needs before an emergency.</p></section>
+<section class="card"><h2>2. Keep my plan offline</h2><p>Enter your own reviewed plan and attach a readable image of the official map (PNG or JPEG). If the source is a PDF, save the original PDF separately; this preview does not embed PDFs. A blank or unverified plan is not an escape route.</p>
+<form id="plan">
+<label for="place">Area or starting location</label><input id="place" maxlength="180" placeholder="A neighborhood or familiar landmark">
+<label for="destination">Destination from official plan</label><input id="destination" maxlength="240" placeholder="Leave blank if unknown">
+<label for="primary">Route instructions from official plan</label><textarea id="primary" maxlength="1800" placeholder="Leave blank until reviewed"></textarea>
+<details><summary>Alternative route, assistance and source</summary>
+<label for="backup">Alternative from official plan</label><textarea id="backup" maxlength="1800"></textarea>
+<label for="assist">Assistance or accessibility arrangements</label><textarea id="assist" maxlength="1200"></textarea>
+<label for="source">Official map title, date or review reference</label><input id="source" maxlength="350">
+</details>
+<label for="map">Attach map image (optional)</label><input id="map" type="file" accept="image/png,image/jpeg"><p class="small">Maximum 12 MB. Verify the map is legible and shows your area. No file is sent to Evercraft.</p>
+<p id="status" role="status" aria-live="polite"></p>
+<div id="mapFrame" hidden><img id="mapPreview" alt="Your attached map image; verify legibility against original" hidden><span id="mapPin" hidden aria-hidden="true"></span></div>
+<p class="small">Tap the map to mark your last known location. This is a manual mark on an image, not GPS or a live position. Use the controls below to mark the same point without tapping.</p>
+<label for="pinX">Mark across map (%)</label><input id="pinX" type="number" min="0" max="100" step="0.1" value="50">
+<label for="pinY">Mark down map (%)</label><input id="pinY" type="number" min="0" max="100" step="0.1" value="50">
+<button type="button" class="secondary" id="mark">Mark location</button>
+<p id="pinStatus" class="small" role="status">No location marked.</p>
+<button type="button" class="secondary" id="keep">Keep map and mark on this device</button>
+<button type="button" class="secondary" id="forget">Remove stored map, mark and notes</button>
+<p id="cacheStatus" class="small" role="status">Local storage not yet enabled. Opting in saves your map, mark and entered plan notes on this device. Save a standalone copy as backup. Local browser data can be cleared or unavailable.</p>
+<button type="submit" id="save">Save my offline plan</button>
+<p class="small">Saves a separate HTML file with your notes and attached image inside it. Open that file from your device's Files or Downloads app without service. Print a backup. Phone/browser support still needs real-device validation. A saved file contains the information you enter: keep it private. No automatic sync, location tracking, account or network connection.</p>
+</form></section>
+<section class="card"><h2>Don't have a confirmed route?</h2><p>Missing information is not proof that you cannot evacuate. Before an emergency, contact your local emergency management office to review available routes and assisted evacuation options. Do not designate an ordinary building or proposed tower as refuge.</p><a href="https://mil.wa.gov/tsunami-resources">Official preparedness resources (internet needed)</a></section>
+<footer class="small"><p>SafeReach review build. No live status, automatic routing, or emergency messaging. Official alerts and local instructions take precedence.</p></footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+function connection(){ $("connectionStatus").textContent=navigator.onLine?"Device reports a connection • official status not checked":"Offline • last saved information only"; }
+addEventListener("online",connection);addEventListener("offline",connection);connection();
+(async()=>{
+ try{
+  if(!("serviceWorker" in navigator)||!["http:","https:"].includes(location.protocol))throw Error("Standalone file");
+  await navigator.serviceWorker.register("./offline-sw.js",{scope:"./"});
+  await Promise.race([navigator.serviceWorker.ready,new Promise((_,no)=>setTimeout(()=>no(Error("Worker not ready")),8000))]);
+  const shell=new URL("./offline-plan-preview.html",location.href).href;
+  const cache=await caches.open("safereach-shell-v1");
+  if(!await cache.match(shell))throw Error("Shell missing");
+  $("shellStatus").textContent="App shell saved locally. Keep a separate downloaded map and plan; browser storage may be cleared.";
+ }catch(e){$("shellStatus").textContent="Offline app shell not confirmed. Keep a standalone downloaded plan and printed backup.";}
+})();
+const text=id=>$(id).value.trim();
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+let mapData="", generation=0, pending=false, pin=null, mapSavedAt=null, cacheEnabled=false;
+let cacheQueue=Promise.resolve(), userChanged=false;
+const noteFields=["place","destination","primary","backup","assist","source"];
+function notes(){return Object.fromEntries(noteFields.map(id=>[id,$(id).value]));}
+for(const id of noteFields){
+ $(id).addEventListener("input",()=>{userChanged=true;});
+ $(id).addEventListener("change",()=>{if(cacheEnabled&&mapData&&!pending)queueStorage();});
+}
+function database(){
+ return new Promise((ok,no)=>{
+  const req=indexedDB.open("safereach-local-plan-v1",1);
+  req.onupgradeneeded=()=>req.result.createObjectStore("snapshots");
+  req.onsuccess=()=>ok(req.result);req.onerror=()=>no(req.error);req.onblocked=()=>no(Error("Storage blocked"));
+ });
+}
+async function storage(mode,action){
+ const db=await database();
+ try{return await new Promise((ok,no)=>{
+  const tx=db.transaction("snapshots",mode),req=action(tx.objectStore("snapshots"));
+  tx.oncomplete=()=>ok(req.result);tx.onabort=()=>no(tx.error||Error("Storage aborted"));tx.onerror=()=>no(tx.error);
+ });}finally{db.close();}
+}
+function renderPin(){
+ $("mapPin").hidden=!pin||!mapData;
+ if(pin){$("mapPin").style.left=(pin.x*100)+"%";$("mapPin").style.top=(pin.y*100)+"%";}
+ $("pinStatus").textContent=pin?"Last marked location: "+pin.at+" • manual image mark, not live GPS.":"No location marked.";
+}
+function queueStorage(remove=false){
+ const snapshot=remove?null:{version:1,mapData,mapSavedAt,pin:pin?{...pin}:null,notes:notes()};
+ cacheQueue=cacheQueue.catch(()=>{}).then(async()=>{
+  try{
+   if(remove){await storage("readwrite",s=>s.delete("last"));$("cacheStatus").textContent="Stored map and mark removed.";}
+   else{await storage("readwrite",s=>s.put(snapshot,"last"));$("cacheStatus").textContent="Map and mark saved on this device. Map saved "+snapshot.mapSavedAt+". Not live conditions.";}
+  }catch(e){$("cacheStatus").textContent="Local storage failed. Previous saved snapshot may remain. Use standalone download; do not assume this change was saved.";}
+ });
+}
+function mark(x,y){
+ if(!mapData||pending||!Number.isFinite(x)||!Number.isFinite(y)||x<0||x>1||y<0||y>1){$("pinStatus").textContent="Attach a map and choose a valid position first.";return;}
+ userChanged=true;pin={x,y,at:new Date().toISOString()};renderPin();
+ if(cacheEnabled)queueStorage();
+}
+$("mapPreview").addEventListener("click",e=>{
+ const r=e.currentTarget.getBoundingClientRect();if(r.width&&r.height)mark((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);
+});
+$("mark").addEventListener("click",()=>{if($("pinX").value!==""&&$("pinY").value!=="")mark(Number($("pinX").value)/100,Number($("pinY").value)/100);});
+$("keep").addEventListener("click",()=>{userChanged=true;if(!mapData||pending){$("cacheStatus").textContent="Attach a readable map first.";return;}cacheEnabled=true;queueStorage();});
+$("forget").addEventListener("click",()=>{userChanged=true;cacheEnabled=false;queueStorage(true);});
+(async()=>{
+ try{
+  const snap=await storage("readonly",s=>s.get("last"));
+  if(userChanged||!snap)return;
+  if(snap.version!==1||typeof snap.mapSavedAt!=="string"||!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(snap.mapData)||snap.mapData.length>17*1024*1024)throw Error("Invalid saved snapshot");
+  if(snap.pin&&(!Number.isFinite(snap.pin.x)||!Number.isFinite(snap.pin.y)||snap.pin.x<0||snap.pin.x>1||snap.pin.y<0||snap.pin.y>1||typeof snap.pin.at!=="string"))throw Error("Invalid saved mark");
+  await new Promise((ok,no)=>{const i=new Image();i.onload=ok;i.onerror=no;i.src=snap.mapData;});
+  if(userChanged)return;
+  mapData=snap.mapData;mapSavedAt=snap.mapSavedAt;pin=snap.pin;cacheEnabled=true;
+  for(const id of noteFields){const v=snap.notes?.[id];if(typeof v==="string")$(id).value=v.slice(0,$(id).maxLength);}
+  $("mapPreview").src=mapData;$("mapPreview").hidden=false;$("mapFrame").hidden=false;renderPin();
+  $("cacheStatus").textContent="Restored last saved map from "+mapSavedAt+". Cached information, not current conditions.";
+ }catch(e){if(!userChanged)$("cacheStatus").textContent="Stored map unavailable. Use your standalone backup or attach a map.";}
+})();
+$("map").addEventListener("change",async()=>{
+ const ticket=++generation; userChanged=true;pending=true;$("save").disabled=true;if(cacheEnabled)$("cacheStatus").textContent="Previous saved map retained until a valid replacement is saved.";
+ const file=$("map").files[0];
+ try{
+  if(!file){$("status").textContent=mapData?"No replacement selected. Previous map retained.":"No map attached.";return;}
+  if(!["image/png","image/jpeg"].includes(file.type)||file.size>12*1024*1024||file.size===0)throw Error("Choose a PNG or JPEG up to 12 MB.");
+  const bytes=new Uint8Array(await file.slice(0,8).arrayBuffer());
+  const png=bytes.length===8&&[137,80,78,71,13,10,26,10].every((v,i)=>bytes[i]===v);
+  const jpeg=bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
+  if((file.type==="image/png"&&!png)||(file.type==="image/jpeg"&&!jpeg))throw Error("File signature does not match its type.");
+  const data=await new Promise((ok,no)=>{const reader=new FileReader();reader.onload=()=>ok(reader.result);reader.onerror=no;reader.readAsDataURL(file)});
+  if(!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(data))throw Error("Unexpected image format.");
+  await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok();i.onerror=()=>no(Error("Image cannot be opened."));i.src=data});
+  if(ticket!==generation)return;
+  mapData=data;pin=null;mapSavedAt=new Date().toISOString();renderPin();$("mapPreview").src=data;$("mapPreview").hidden=false;$("mapFrame").hidden=false;$("status").textContent="Map attached. Check that labels are readable.";if(cacheEnabled)queueStorage();
+ }catch(e){if(ticket===generation){$("map").value="";$("status").textContent=(e.message||"Map could not be attached.")+(mapData?" Previous map and mark retained.":"");}}
+ finally{if(ticket===generation){pending=false;$("save").disabled=false;}}
+});
+$("plan").addEventListener("submit",event=>{
+ event.preventDefault();if(pending)return;
+ if(cacheEnabled&&mapData)queueStorage();
+ const confirmedFields=Boolean(text("destination")&&text("primary")&&text("source"));
+ const heading=confirmedFields?"Personal notes from your stated plan source":"Plan incomplete: confirm with local emergency management";
+ const fields=[["Starting area","place"],["Destination","destination"],["Route instructions","primary"],["Alternative","backup"],["Assistance arrangements","assist"],["Map source / review reference","source"]];
+ const sections=fields.map(([label,id])=>"<section><h2>"+esc(label)+"</h2><p>"+esc(text(id)||"Not recorded")+"</p></section>").join("");
+ const markHtml=pin?'<p>Last marked location: '+esc(pin.at)+' • manual image mark, not live GPS.</p><span aria-hidden="true" style="position:absolute;left:'+(pin.x*100)+'%;top:'+(pin.y*100)+'%;transform:translate(-50%,-50%);width:18px;height:18px;border:3px solid white;border-radius:50%;background:#165baf;box-shadow:0 0 0 2px #172d36"></span>':"";
+ const contents='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; img-src data:; style-src &apos;unsafe-inline&apos;"><title>SafeReach saved plan</title><style>body{font:1.1rem/1.5 system-ui,sans-serif;color:#172d36;max-width:45rem;margin:auto;padding:1rem}h1{font-size:2rem}h2{font-size:1.2rem}p{white-space:pre-wrap;overflow-wrap:anywhere}section{border-top:1px solid #aaa;padding:.5rem 0}img{max-width:100%;height:auto}.warning{border:2px solid #9c4914;padding:.75rem}@media print{section{break-inside:avoid}}</style></head><body><h1>My evacuation plan</h1><p>Saved '+esc(new Date().toISOString())+' • User-entered planning notes, not verified by SafeReach. Not live conditions.</p><p class="warning">During coastal earthquake shaking: drop, cover and hold on. After strong or long shaking, move inland or to high ground promptly once safe to move, on foot if feasible. Follow official instructions; do not wait for a device or alert. Stay out of the hazard area until officials say it is safe.</p><h2>'+esc(heading)+'</h2>'+sections+'<section><h2>Attached map</h2>'+(mapData?'<p>Map saved '+esc(mapSavedAt)+' • cached, not current conditions.</p>'+(pin?'<p>Last marked location: '+esc(pin.at)+' • manual image mark, not live GPS.</p>':'')+'<div style="position:relative;display:table;max-width:100%"><img style="display:block" src="'+mapData+'" alt="User-attached map; check original source and date.">'+(pin?markHtml.replace(/^<p>.*?<\/p>/,""):"")+'</div>':'<p>No map attached. Keep an official map separately.</p>')+'</section><p>Check for updated official plans before travel. Keep a printed copy. A saved plan cannot confirm post-earthquake road conditions or guarantee safety.</p></body></html>';
+ const url=URL.createObjectURL(new Blob([contents],{type:"text/html;charset=utf-8"}));const a=document.createElement("a");a.href=url;a.download="SafeReach-my-plan.html";document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ $("status").textContent="Save requested. Check Files or Downloads and open the saved plan to verify it. Print a backup.";
+});
+</script>
+</body></html>

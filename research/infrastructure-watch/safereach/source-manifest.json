@@ -1,0 +1,60 @@
+{
+  "mission": "SAFEREACH-001",
+  "issue": 2683,
+  "reviewed": "2026-11-30",
+  "status": "metadata_reviewed_not_ingested",
+  "source": {
+    "publisher": "Washington Geological Survey",
+    "version_reported_by_production_service": "2.3 July 2026",
+    "base": "https://gis.dnr.wa.gov/site3/rest/services/Geology/Tsunami_Hazard/FeatureServer",
+    "crs": 2927,
+    "layers": [
+      {
+        "id": 20,
+        "name": "Evacuation Routes"
+      },
+      {
+        "id": 23,
+        "name": "Vertical Evacuation Structures (VES)"
+      },
+      {
+        "id": 26,
+        "name": "Assembly Areas, Shelters, and Other Facilities"
+      },
+      {
+        "id": 29,
+        "name": "M9.0 Cascadia L1 Tsunami Inundation Extent"
+      },
+      {
+        "id": 34,
+        "name": "M9.0 Cascadia L1 Tsunami Arrival Times"
+      },
+      {
+        "id": 35,
+        "name": "Walk Time Evacuation Maps",
+        "limitation": "Map catalog/extent; do not assume walk-time grid values."
+      }
+    ],
+    "raster": {
+      "url": "https://gis.dnr.wa.gov/site3/rest/services/Geology/Tsunami_Hazard_Rasters/MapServer",
+      "crs": 3857,
+      "layer": 4,
+      "name": "M9.0 Cascadia Tsunami Flow Depth (ft)"
+    }
+  },
+  "additional_sources": [
+    "https://mil.wa.gov/tsunami-resources",
+    "https://mil.wa.gov/tsunami",
+    "https://www.usgs.gov/3d-elevation-program/",
+    "https://www.usgs.gov/centers/western-geographic-science-center/science/tsunamis"
+  ],
+  "holds": [
+    "No raw features or rasters retrieved; no hashes or counts claimed.",
+    "Check newest official download release, license, geometry type and per-layer schema before ingestion.",
+    "Arrival points are not a continuous arrival surface; no interpolation or cross-location subtraction without validation.",
+    "Walk-time map catalog is not a walk-time surface. Recover original grid or validated equivalent.",
+    "County vertical evacuation assessment is an existing baseline; inspect before ranking gaps.",
+    "No operational routing, shelter capacity assumptions, emergency status or deployment."
+  ],
+  "next_action": "Bounded read-only pilot: verify schemas, publication vintage, query counts and pagination; retrieve and hash actual Ocean Shores area features; independently compare to official map; hold on mismatch. Route via existing AIW Systemia admission and Kaidance heartbeat."
+}
