@@ -1,3 +1,4 @@
+import {createHash} from "node:crypto";
 // Insurance task planning only. This module cannot open a browser, dispatch a worker,
 // grant authority, or modify a carrier record. Systemia owns admission and execution.
 const TASKS=Object.freeze({
@@ -40,7 +41,7 @@ function buildInsuranceMissionRequest(request){
   objective:"Prepare review-only insurance task: "+candidate.kind,
   success_condition:"Produce a sourced private review artifact, with unresolved items and no carrier action.",
   context_refs:["insurance-tenant:"+candidate.tenant_ref,"insurance-task:"+candidate.task_id,"private-context:"+candidate.private_context_ref],
-  tasks:[{work_key:"insurance-"+candidate.task_id,title:"Review-only "+candidate.kind,work_type:workType,product_key:"raven-nexus",action_scope:candidate.required_capability,context_required:true,human_gate_required:true,execution_gate_required:true,authorization_refs:[]}],
+  tasks:[{work_key:"insurance-"+createHash("sha256").update(JSON.stringify([candidate.tenant_ref,candidate.task_id])).digest("hex"),title:"Review-only "+candidate.kind,work_type:workType,product_key:"raven-nexus",action_scope:candidate.required_capability,context_required:true,human_gate_required:true,execution_gate_required:true,authorization_refs:[]}],
   direct_specialist_dispatch:false,emergency_direct_dispatch:false
  };
 }
@@ -68,7 +69,7 @@ function reviewAgencyQueue({tenant_ref,as_of,items}={}){
   const {due_at=null,prepared_ref=null,authorization_ref=null,action_ref=null,action_at=null,note_ref=null,note_for_action_ref=null}=item;
   if((due_at!==null&&!timestamp(due_at))||[prepared_ref,authorization_ref,action_ref,note_ref,note_for_action_ref].some(x=>!optionalRef(x))||
    (action_at!==null&&(!timestamp(action_at)||Date.parse(action_at)>now))||Boolean(action_ref)!==Boolean(action_at))throw Error("invalid_agency_queue_evidence");
-  const row={task_id:task.task_id,kind:task.kind,due_at,prepared_ref,authorization_ref,action_ref,action_at,note_ref,note_for_action_ref};
+  const row={task_id:task.task_id,kind:task.kind,private_context_ref:task.private_context_ref,due_at,prepared_ref,authorization_ref,action_ref,action_at,note_ref,note_for_action_ref};
   const key=task.task_id,prior=seen.get(key);
   if(prior){if(JSON.stringify(prior)!==JSON.stringify(row))throw Error("conflicting_task_snapshot");continue;}
   for(const receipt of [prepared_ref,authorization_ref,action_ref,note_ref].filter(Boolean)){
@@ -95,4 +96,24 @@ function reviewAgencyQueue({tenant_ref,as_of,items}={}){
  return {schema:"evercraft.insurance.queue-review.v1",as_of,rows,counts,receipt_authentication_verified:false,
   snapshot_completeness_verified:false,execution_authorized:false,worker_started:false,crm_write_authorized:false};
 }
-export {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue};
+// Explicit operator selection only. Recompute from the original bounded snapshot;
+// never accept a caller-supplied queue summary as evidence of eligibility.
+async function planSelectedAgencyTask(snapshot,taskId,{rootDir,now=new Date()}={}){
+ if(!opaque(taskId))throw Error("invalid_selected_task");
+ const review=reviewAgencyQueue(snapshot);
+ const clock=new Date(now).getTime(),age=clock-Date.parse(review.as_of);
+ if(!Number.isFinite(clock)||age<0||age>900000)throw Error("agency_snapshot_stale_or_future");
+ const row=review.rows.find(x=>x.task_id===taskId);
+ if(!row)throw Error("selected_task_missing");
+ // Prepared/authorized/acted/documentation/conflicted work must be reconciled,
+ // not silently restarted. Account-note evidence needs separate authentication.
+ if(row.stage!=="not_prepared"||row.kind==="account_note_draft")return {
+  schema:"evercraft.insurance.queue-handoff.v1",task_id:taskId,disposition:"reconcile_before_planning",
+  stage:row.stage,plan:null,execution_authorized:false,worker_started:false,receipt_authentication_verified:false
+ };
+ const original=snapshot.items.find(x=>x.request.task_id===taskId).request;
+ const plan=await planThroughSystemia(original,{rootDir,now:new Date(clock)});
+ return {schema:"evercraft.insurance.queue-handoff.v1",task_id:taskId,disposition:"review_only_control_plane_plan",
+  stage:row.stage,plan,execution_authorized:false,worker_started:false,receipt_authentication_verified:false};
+}
+export {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue,planSelectedAgencyTask};

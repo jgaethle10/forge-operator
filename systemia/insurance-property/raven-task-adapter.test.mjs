@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue} from "./raven-task-adapter.mjs";
+import {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue,planSelectedAgencyTask} from "./raven-task-adapter.mjs";
 import {makeDossier,projectQuote,GENERAL_PROFILE} from "./quote-workflow.mjs";
 const req={schema:"evercraft.insurance.task.v1",task_id:"synthetic_task",tenant_ref:"synthetic_tenant",private_context_ref:"synthetic_context",kind:"quote_preparation"};
 const dossier=()=>makeDossier({schema:"evercraft.insurance.yakima-research.v1",retrieved_at:"2026-12-22T00:00:00Z",identity:{status:"parcel_candidate",source_ref:"synthetic:parcel",parcel:{ASSESSOR_N:"12345678901",SITUS_ADDR:"100 Synthetic Ave",SITUS_CITY:"Toppenish"}},assessor:{characteristics:{status:"single_record_candidate",source_ref:"synthetic:assessor",records:[{YEAR_BLT:1972}]}}});
@@ -82,4 +82,37 @@ test("queue output excludes context and receipt references and remains review-on
  const r=reviewQueue([queueItem("context_fixture","renewal_review",doneEvidence)]);
  const s=JSON.stringify(r);for(const v of [req.private_context_ref,req.tenant_ref,...Object.values(doneEvidence).slice(0,3)])assert.ok(!s.includes(v));
  assert.equal(r.worker_started,false);assert.equal(r.snapshot_completeness_verified,false);
+});
+
+test("queue rejects duplicate task IDs pointing to different private context",()=>{
+ const x=queueItem("context_fixture_a","renewal_review");
+ assert.throws(()=>reviewQueue([x,{...x,request:{...x.request,private_context_ref:"different_context"}}]),/conflicting_task_snapshot/);
+});
+test("mission work identity is stable per tenant and task and distinct across tenants",()=>{
+ const key=x=>buildInsuranceMissionRequest(x).tasks[0].work_key;
+ assert.equal(key(req),key({...req}));
+ assert.notEqual(key(req),key({...req,tenant_ref:"other_tenant"}));
+ assert.notEqual(key(req),key({...req,task_id:"another_task"}));
+ assert.ok(!key(req).includes(req.tenant_ref));
+});
+const selectQueue=(items,id,now=queueNow)=>planSelectedAgencyTask({tenant_ref:req.tenant_ref,as_of:queueNow,items},id,{now:new Date(now)});
+test("explicit queue selection uses canonical Systemia route with no execution authority",async()=>{
+ const a=queueItem("fixture_select_a","renewal_review"),b=queueItem("fixture_select_b","quote_preparation");
+ const r=await selectQueue([a,b],"fixture_select_b");
+ assert.equal(r.disposition,"review_only_control_plane_plan");assert.equal(r.plan.receipt.task_count,1);
+ assert.equal(r.plan.dispatch[0].work_key,buildInsuranceMissionRequest(b.request).tasks[0].work_key);
+ assert.ok(r.plan.dispatch[0].hold);assert.equal(r.plan.receipt.execution_authority_granted,false);
+ assert.equal(r.worker_started,false);assert.equal(r.receipt_authentication_verified,false);
+});
+test("prepared or acted work and unauthenticated note task cannot be restarted by queue",async()=>{
+ for(const item of [queueItem("fixture_prepared","renewal_review",{prepared_ref:"fixture_prep_01"}),queueItem("fixture_contact","renewal_review",doneEvidence),queueItem("fixture_note","account_note_draft")]){
+  const r=await selectQueue([item],item.request.task_id);
+  assert.equal(r.disposition,"reconcile_before_planning");assert.equal(r.plan,null);assert.equal(r.execution_authorized,false);
+ }
+});
+test("stale, future or missing selections fail closed",async()=>{
+ const a=queueItem("fixture_selected","renewal_review");
+ await assert.rejects(()=>selectQueue([a],a.request.task_id,"2026-12-24T18:16:00Z"),/stale_or_future/);
+ await assert.rejects(()=>selectQueue([a],a.request.task_id,"2026-12-24T17:59:00Z"),/stale_or_future/);
+ await assert.rejects(()=>selectQueue([a],"missing_task"),/selected_task_missing/);
 });
