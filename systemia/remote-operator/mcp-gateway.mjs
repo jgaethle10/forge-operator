@@ -1,3 +1,4 @@
+import { createRemoteOperatorPassportVerifier } from './passport-approval-verifier.mjs';
 import { createHash, timingSafeEqual } from 'node:crypto';
 
 function jsonRpc(id, result) {
@@ -178,13 +179,17 @@ export class RemoteOperatorGateway {
     capacityEndpoint,
     controlToken,
     clientToken,
+    approvalVerifier = null,
     fetchImpl = fetch,
   } = {}) {
     this.capacityEndpoint = safeEndpoint(capacityEndpoint);
+    this.nodeId = new URL(this.capacityEndpoint).pathname.match(/^\/nodes\/([a-zA-Z0-9._-]{1,128})$/)?.[1] || null;
+    this.approvalVerifier = approvalVerifier;
     this.controlToken = String(controlToken || '').trim();
     this.clientToken = String(clientToken || '').trim();
     if (this.controlToken.length < 20) throw new Error('remote_operator_control_token_required');
     if (this.clientToken.length < 24) throw new Error('remote_operator_client_token_required');
+    if (equalToken(this.controlToken, this.clientToken)) throw new Error('remote_operator_credentials_must_be_distinct');
     if (typeof fetchImpl !== 'function') throw new Error('remote_operator_fetch_required');
     this.fetchImpl = fetchImpl;
   }
@@ -194,9 +199,32 @@ export class RemoteOperatorGateway {
     return Boolean(presented && equalToken(presented, this.clientToken));
   }
 
+  async verifyMutationApproval(action, args) {
+    if (typeof this.approvalVerifier !== 'function')
+      throw new Error('remote_operator_scoped_approval_verifier_not_configured');
+    const approvalRef = String(args?.approval_ref || '').trim();
+    if (!approvalRef || approvalRef.length > 512)
+      throw new Error('remote_operator_explicit_approval_required');
+    const root = String(args?.root_key || 'home');
+    const digest = createHash('sha256').update(JSON.stringify(args)).digest('hex');
+    // Verification callback must atomically consume a one-time independently
+    // authorized approval for the exact request, action, and root.
+    const bound = await this.approvalVerifier({
+      action, root_key:root, node_id:this.nodeId,
+      approval_ref:approvalRef, payload_sha256:digest,
+    });
+    if (!bound || bound.approved !== true || bound.one_time_consumed !== true ||
+        bound.action !== action || bound.root_key !== root ||
+        !this.nodeId || bound.node_id !== this.nodeId ||
+        bound.approval_ref !== approvalRef || bound.payload_sha256 !== digest)
+      throw new Error('remote_operator_scoped_approval_denied');
+  }
+
   async invoke(route, { method = 'POST', body } = {}) {
     const response = await this.fetchImpl(this.capacityEndpoint + route, {
       method,
+      redirect: 'error',
+      signal: AbortSignal.timeout(300000),
       headers: {
         authorization: 'Bearer ' + this.controlToken,
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
@@ -229,7 +257,7 @@ export async function executeRemoteOperatorMcpRpc({
       capabilities: { tools: {} },
       serverInfo: { name: 'evercraft-remote-operator', version: '0.2.0' },
       instructions:
-        'Evercraft Remote Operator reaches only explicitly authorized Evercraft nodes. Read operations require the client credential. File writes and program execution additionally require an explicit approval_ref and remain constrained by the node-side operator policy.',
+        'Evercraft Remote Operator reaches only explicitly authorized Evercraft nodes. Read operations require the client credential. File writes and program execution require independently verified one-time scoped Passport approval, not a caller-supplied approval reference alone.',
     });
   }
 
@@ -271,9 +299,11 @@ export async function executeRemoteOperatorMcpRpc({
       return jsonRpc(id, toolResult(await gateway.invoke('/v1/operator/fs/read', { body: args })));
     }
     if (name === 'remote_write_file') {
+      await gateway.verifyMutationApproval(name, args);
       return jsonRpc(id, toolResult(await gateway.invoke('/v1/operator/fs/write', { body: args })));
     }
     if (name === 'remote_exec') {
+      await gateway.verifyMutationApproval(name, args);
       return jsonRpc(id, toolResult(await gateway.invoke('/v1/operator/exec', { body: args })));
     }
     return jsonRpcError(id, -32602, 'Unknown Remote Operator tool.');
@@ -308,6 +338,8 @@ function configuredGateway(options = {}) {
     controlToken,
     clientToken,
     fetchImpl: options.fetchImpl,
+    approvalVerifier: options.approvalVerifier || (options.passport && options.ownerSubjectRef
+      ? createRemoteOperatorPassportVerifier({passport:options.passport,ownerSubjectRef:options.ownerSubjectRef}) : null),
   });
 }
 

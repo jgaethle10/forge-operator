@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createHash, randomUUID } from 'node:crypto';
+import { EvercraftPassport } from '../passport/passport.mjs';
+import { RemoteOperatorGateway, executeRemoteOperatorMcpRpc } from '../remote-operator/mcp-gateway.mjs';
+import { createRemoteOperatorPassportVerifier, remoteOperatorPermitBinding } from '../remote-operator/passport-approval-verifier.mjs';
 import { startNodeSeed } from '../compute/node-seed.mjs';
 import { startOutboundCapacityBroker } from './outbound-capacity-broker.mjs';
 import { startOutboundNodeAgent } from './outbound-node-agent.mjs';
@@ -186,6 +190,78 @@ try {
   assert.equal(exec.body.ok, true);
   assert.match(exec.body.stdout, /git version/i);
 
+  // Commissioning proof: use the real gateway, real temporary Passport ledger,
+  // encrypted outbound broker and real NodeSeed subprocess, not a mocked fetch.
+  // All authority here is synthetic and confined to this ephemeral lab.
+  const owner = 'owner:remote-operator-e2e-proof';
+  const client = 'synthetic-client-' + randomUUID();
+  const passport = new EvercraftPassport({stateDir:path.join(root,'passport')});
+  const ownerGrant = passport.issueGrant({
+    idempotency_key:randomUUID(), authority_state:'manual_authorized',
+    authority_receipt_ref:'synthetic-e2e-only', subject_ref:owner,
+    issuer_ref:'synthetic-e2e-authority', product:'evercraft.remote-operator',
+    scopes:['remote_operator.remote_exec'],
+    starts_at:new Date(Date.now()-1000).toISOString(),
+    ends_at:new Date(Date.now()+600000).toISOString(),
+  }).grant;
+  const gateway = new RemoteOperatorGateway({
+    capacityEndpoint:grant.capacity_endpoint, controlToken:grant.allocator_token,
+    clientToken:client,
+    approvalVerifier:createRemoteOperatorPassportVerifier({passport,ownerSubjectRef:owner}),
+  });
+  const invoke = (name,args,token=client)=>executeRemoteOperatorMcpRpc({
+    rpc:{jsonrpc:'2.0',id:42,method:'tools/call',params:{name,arguments:args}},
+    gateway,authorization:'Bearer '+token,
+  });
+  const sha = value=>'sha256:'+createHash('sha256')
+    .update(typeof value==='string'?value:JSON.stringify(value)).digest('hex');
+  const readStatus=await invoke('remote_operator_status',{});
+  assert.equal(readStatus.result.structuredContent.ok,true);
+  assert.deepEqual(readStatus.result.structuredContent.roots,['home']);
+  const network=await invoke('remote_network_status',{});
+  assert.equal(network.result.structuredContent.authority.read_only,true);
+  const args={
+    root_key:'home',cwd:'.',program:'git',args:['--version'],timeout_ms:10000,
+    approval_ref:'permit_'+randomUUID(),
+  };
+  const bound=remoteOperatorPermitBinding({
+    action:'remote_exec',root_key:'home',node_id:seed.node_id,
+    approval_ref:args.approval_ref,payload_sha256:sha(args).slice(7),
+  });
+  const ledgerFile=path.join(operatorState,'operator-receipts.jsonl');
+  const countExec=()=>fs.readFileSync(ledgerFile,'utf8').trim().split('\n')
+    .map(JSON.parse).filter(x=>x.operation==='exec').length;
+  const before=countExec();
+  assert.ok((await invoke('remote_exec',args)).error);
+  assert.equal(countExec(),before);
+  passport.mintActionPermit({
+    idempotency_key:randomUUID(),permit_id:bound.permit_id,
+    grant_id:ownerGrant.grant_id,actor_ref:owner,scope:bound.scope,
+    resource_ref:bound.resource_ref,request_fingerprint:bound.request_fingerprint,
+    ttl_seconds:90,
+  });
+  assert.ok((await invoke('remote_exec',args,'invalid-client')).error);
+  assert.ok((await invoke('remote_exec',{...args,args:['status']})).error);
+  assert.equal(passport.getActionPermitState(args.approval_ref).active,true);
+  assert.equal(countExec(),before);
+  const authorized=await invoke('remote_exec',args);
+  assert.ok(!authorized.error, authorized.error?.message);
+  const result=authorized.result.structuredContent;
+  assert.equal(result.ok,true);
+  assert.equal(result.exit_code,0);
+  assert.match(result.stdout,/git version/i);
+  const {receipt_hash,...body}=result.receipt;
+  assert.equal(receipt_hash,sha(body));
+  assert.equal(body.approval_ref,args.approval_ref);
+  assert.equal(body.args_sha256,sha(args.args));
+  assert.equal(body.stdout_sha256,sha(result.stdout));
+  assert.equal(body.stderr_sha256,sha(result.stderr));
+  assert.ok(fs.readFileSync(ledgerFile,'utf8').trim().split('\n')
+    .map(JSON.parse).some(x=>x.receipt_hash===receipt_hash));
+  assert.equal(passport.getActionPermitState(args.approval_ref).consumed,true);
+  assert.ok((await invoke('remote_exec',args)).error);
+  assert.equal(countExec(),before+1);
+
   const receipts = fs.readFileSync(
     path.join(operatorState, 'operator-receipts.jsonl'),
     'utf8'
@@ -206,6 +282,11 @@ try {
     mutation_approval_required: true,
     remote_filesystem_verified: true,
     remote_execution_verified: true,
+    passport_gateway_to_node_real_subprocess_verified: true,
+    exact_execution_receipt_hash_verified: true,
+    replay_blocked_before_second_execution: true,
+    synthetic_local_lab_only: true,
+    physical_nextgen_verified: false,
     plaintext_operation_payloads_persisted_in_receipts: false,
     hash_bound_paged_read_verified_through_broker: true,
   }, null, 2));
