@@ -12,6 +12,18 @@ ENV_DIR="$HOME/.config/evercraft"
 ENV_FILE="$ENV_DIR/local-organism.env"
 NODE_BIN="$(command -v node || true)"
 
+# Refuse overlapping source and install trees before any filesystem mutation.
+# The installer clears its destination before copying the source.
+SOURCE_CANON="$(realpath -e -- "${SOURCE_ROOT}")"
+INSTALL_CANON="$(realpath -m -- "${INSTALL_ROOT}")"
+if [[ "${INSTALL_CANON}" == "/" || "${SOURCE_CANON}" == "/" ||
+      "${INSTALL_CANON}" == "${SOURCE_CANON}" ||
+      "${INSTALL_CANON}" == "${SOURCE_CANON}/"* ||
+      "${SOURCE_CANON}" == "${INSTALL_CANON}/"* ]]; then
+  echo "Refusing overlapping source and install trees; use a separate reviewed staging checkout." >&2
+  exit 7
+fi
+
 if [[ -z "${NODE_BIN}" ]]; then
   echo "Node.js is required." >&2
   exit 2
