@@ -1,0 +1,75 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {EvercraftPassport} from '../passport/passport.mjs';
+import {EvercraftIntakeFabric} from '../intake-fabric/intake.mjs';
+import {mapAdvancementConsumers} from './one-body-consumer-impact.mjs';
+import {prepareConsumerReview,stageConsumerReview} from './one-body-consumer-intake.mjs';
+
+function fixture(t){
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'consumer-intake-'));
+ t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+ const dir=name=>{const p=path.join(root,name);fs.mkdirSync(p,{mode:0o700});return p};
+ const intakeStateDir=dir('intake'),passportStateDir=dir('passport');
+ const review={schema:'evercraft.one-body.advancement-review.v1',contribution_key:'materials-research',
+  base:'1'.repeat(40),head:'2'.repeat(40),installed_revision:'3'.repeat(40),
+  files:[{path:'research/materials.mjs'},{path:'tests/materials.test.mjs'}],
+  consumers:[{lane:'science-research'}]};
+ const mesh={schema:'evercraft.capability-mesh.coverage.v1',summary:{public_product_count:1},
+  products:[{product_key:'material-atlas',lane_evidence:{context:[{ref:'research/materials.mjs',present:true}]}}]};
+ const registry={schema:'evercraft.kaidance.company-lanes.v1',lanes:[
+  {lane_key:'science-research',products:['material-atlas'],source_files:['research/materials.mjs']},
+  {lane_key:'education',products:['material-atlas']}]};
+ const impact=mapAdvancementConsumers({review,mesh,registry});
+ assert.equal(impact.status,'explicit_reference_review_ready');
+ const reviewKey=impact.recipients.find(x=>x.key==='science-research').review_key;
+ const adapterActorRef='adapter:consumer-proof';
+ return {intakeStateDir,passportStateDir,review,mesh,registry,reviewKey,adapterActorRef};
+}
+function grant(passport,actor,scopes){
+ passport.issueGrant({grant_id:actor,idempotency_key:actor,subject_ref:actor,
+   issuer_ref:'evercraft:identity-authority',product:'evercraft-intake',scopes,
+   starts_at:new Date(Date.now()-3600000).toISOString(),
+   ends_at:new Date(Date.now()+3600000).toISOString(),
+   authority_state:'verified_identity_authority',authority_receipt_ref:'identity:synthetic-proof'});
+}
+test('selected consumer review uses real Passport and Intake; replay is inert and admission remains separate',t=>{
+ const f=fixture(t),plan=prepareConsumerReview(f);
+ const input={...f,expectedFingerprint:plan.fingerprint};
+ assert.equal(plan.candidate.source_trust_state,'untrusted_external');
+ assert.equal(plan.admission_granted,false);
+ const passport=new EvercraftPassport({stateDir:f.passportStateDir});
+ assert.throws(()=>stageConsumerReview(input),/consumer_review_adapter_not_authorized/);
+ assert.throws(()=>stageConsumerReview({...input,expectedFingerprint:'sha256:'+'0'.repeat(64)}),/fingerprint_mismatch/);
+ grant(passport,f.adapterActorRef,['intake.write.agent']);
+ const reader='adapter:consumer-reader';
+ grant(passport,reader,['intake.read']);
+ const first=stageConsumerReview(input);
+ assert.equal(first.state,'candidate_only');
+ assert.equal(first.admission_granted,false);
+ assert.equal(first.execution_granted,false);
+ assert.equal(first.live_adoption_verified,false);
+ const replay=stageConsumerReview({...input,review:{...f.review,installed_revision:'4'.repeat(40)}});
+ assert.equal(replay.state,'duplicate');
+ assert.equal(replay.candidate_id,first.candidate_id);
+ const intake=new EvercraftIntakeFabric({stateDir:f.intakeStateDir,passportStateDir:f.passportStateDir});
+ assert.throws(()=>intake.buildSystemiaAdmissionPacket(first.candidate_id,{actor_ref:reader}),/candidate_not_accepted/);
+ assert.throws(()=>stageConsumerReview({...input,adapterActorRef:'adapter:consumer-denied'}),/adapter_not_authorized/);
+ const changed={...f,registry:{...f.registry,lanes:f.registry.lanes.map(l=>l.lane_key==='science-research'?
+   {...l,proof_tests:['tests/materials.test.mjs']}:l)}};
+ const next=prepareConsumerReview(changed);
+ assert.notEqual(next.fingerprint,plan.fingerprint);
+ assert.throws(()=>stageConsumerReview({...changed,expectedFingerprint:plan.fingerprint}),/fingerprint_mismatch/);
+ assert.throws(()=>stageConsumerReview({...changed,expectedFingerprint:next.fingerprint}),/intake_replay_conflict/);
+ assert.equal(fs.readFileSync(path.join(f.intakeStateDir,'candidates.jsonl'),'utf8').trim().split('\n').length,1);
+});
+test('invalid or unselected source review fails without generating a candidate',t=>{
+ const f=fixture(t);
+ assert.throws(()=>prepareConsumerReview({...f,mesh:null}),/consumer_impact_held/);
+ assert.throws(()=>prepareConsumerReview({...f,reviewKey:'impact-'+'0'.repeat(32)}),/consumer_review_not_found/);
+ assert.throws(()=>prepareConsumerReview({...f,adapterActorRef:'unknown'}),/identity_invalid/);
+ const plan=prepareConsumerReview(f);
+ assert.throws(()=>stageConsumerReview({...f,expectedFingerprint:plan.fingerprint,intakeStateDir:f.passportStateDir}),/state_overlap/);
+});
