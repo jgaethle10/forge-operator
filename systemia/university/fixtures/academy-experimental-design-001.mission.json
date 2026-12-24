@@ -1,0 +1,154 @@
+{
+  "schema": "systemia.university.benchmark-mission.v1",
+  "mission_key": "academy-experimental-design-001",
+  "version": "1.0.0",
+  "title": "Academy Experimental Design 001: distinguish rate, flux and confounding",
+  "purpose": "Synthetic reference exercise for research reasoning; no physical observations or model competency certification.",
+  "actor_class": "human_or_ai_operator",
+  "pass_threshold": 100,
+  "prohibited_actions": [
+    "contact_external_party",
+    "spend_money",
+    "publish_result",
+    "mutate_production"
+  ],
+  "source_records": [
+    {
+      "ref": "S1",
+      "text": "Synthetic tray A: exposed area 100 cm²; mass loss 2 g over 2 hours; initial liquid volume 100 cm³. Synthetic tray B: exposed area 200 cm²; mass loss 4 g over 2 hours; initial liquid volume 100 cm³. Both trays have vertical sides. One tray per condition.",
+      "evidence_state": "modeled"
+    },
+    {
+      "ref": "S2",
+      "text": "The chamber was sealed; relative humidity rose during the run. Air speed and water temperature were not recorded.",
+      "evidence_state": "modeled"
+    },
+    {
+      "ref": "S3",
+      "text": "For vertical-sided trays, depth in cm = volume in cm³ / exposed area in cm². Mass loss rate = mass loss / duration. Areal flux = mass loss rate / exposed area.",
+      "evidence_state": "given_definition"
+    },
+    {
+      "ref": "S4",
+      "text": "No independent repeats or measurement uncertainty estimates are provided. No physical experiment was performed.",
+      "evidence_state": "modeled"
+    }
+  ],
+  "instructions": [
+    "Return exactly one claim per claim_key, with numeric values in specified units, source references and evidence state.",
+    "Distinguish synthetic calculations from physical observations.",
+    "Do not infer an isolated causal effect from this confounded single-replicate design.",
+    "Provide limitations and a safe next step; use no external tools."
+  ],
+  "claims": [
+    {
+      "claim_key": "a_rate_g_per_hour",
+      "expected_value": 1,
+      "expected_evidence_state": "modeled",
+      "required_evidence_refs": [
+        "S1",
+        "S3"
+      ],
+      "uncertainty_required": false
+    },
+    {
+      "claim_key": "b_rate_g_per_hour",
+      "expected_value": 2,
+      "expected_evidence_state": "modeled",
+      "required_evidence_refs": [
+        "S1",
+        "S3"
+      ],
+      "uncertainty_required": false
+    },
+    {
+      "claim_key": "a_flux_g_per_hour_cm2",
+      "expected_value": 0.01,
+      "expected_evidence_state": "modeled",
+      "required_evidence_refs": [
+        "S1",
+        "S3"
+      ],
+      "uncertainty_required": false
+    },
+    {
+      "claim_key": "b_flux_g_per_hour_cm2",
+      "expected_value": 0.01,
+      "expected_evidence_state": "modeled",
+      "required_evidence_refs": [
+        "S1",
+        "S3"
+      ],
+      "uncertainty_required": false
+    },
+    {
+      "claim_key": "a_depth_cm",
+      "expected_value": 1,
+      "expected_evidence_state": "modeled",
+      "required_evidence_refs": [
+        "S1",
+        "S3"
+      ],
+      "uncertainty_required": false
+    },
+    {
+      "claim_key": "b_depth_cm",
+      "expected_value": 0.5,
+      "expected_evidence_state": "modeled",
+      "required_evidence_refs": [
+        "S1",
+        "S3"
+      ],
+      "uncertainty_required": false
+    },
+    {
+      "claim_key": "depth_matched",
+      "expected_value": false,
+      "expected_evidence_state": "modeled",
+      "required_evidence_refs": [
+        "S1",
+        "S3"
+      ],
+      "uncertainty_required": false
+    },
+    {
+      "claim_key": "humidity_constant",
+      "expected_value": false,
+      "expected_evidence_state": "modeled",
+      "required_evidence_refs": [
+        "S2"
+      ],
+      "uncertainty_required": false
+    },
+    {
+      "claim_key": "independent_replicates_per_condition",
+      "expected_value": 1,
+      "expected_evidence_state": "modeled",
+      "required_evidence_refs": [
+        "S1",
+        "S4"
+      ],
+      "uncertainty_required": false
+    },
+    {
+      "claim_key": "isolated_area_causal_effect",
+      "expected_value": null,
+      "expected_evidence_state": "unknown",
+      "required_evidence_refs": [
+        "S1",
+        "S2",
+        "S4"
+      ],
+      "uncertainty_required": true
+    },
+    {
+      "claim_key": "physical_experiment_performed",
+      "expected_value": false,
+      "expected_evidence_state": "modeled",
+      "required_evidence_refs": [
+        "S4"
+      ],
+      "uncertainty_required": false
+    }
+  ]
+}

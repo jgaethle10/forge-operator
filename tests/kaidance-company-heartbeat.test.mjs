@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {planCompanyHeartbeat,validateCompanyLanes} from '../systemia/organism/kaidance-company-heartbeat.mjs';
+import {planCompanyHeartbeat,validateCompanyLanes,projectCompanyMissionReviewCounts} from '../systemia/organism/kaidance-company-heartbeat.mjs';
 import {runCompanyHeartbeat,sourceFingerprint,runResidentEventSources} from '../systemia/organism/kaidance-company-heartbeat-runner.mjs';
 import {runRegionalEventReview} from '../systemia/events/event-opportunity-regional-review-runner.mjs';
 const products=JSON.parse(fs.readFileSync('registry/public-products.json','utf8'));
@@ -46,10 +46,10 @@ test('Unsafe authority, unknown products and duplicate claims fail closed',()=>{
  for(const mutate of [
   m=>{m.automatic_production_mutations=true},
   m=>{m.lanes[0].mode='deploy_code'},
-  m=>{m.lanes[0].source_files=['../../private/key']},
-  m=>{m.lanes[1].products=['nonexistent-product']},
-  m=>{m.lanes.push({...m.lanes[0]})},
-  m=>{m.lanes[2].products.push(m.lanes[1].products[0])}
+  m=>{m.lanes.find(l=>l.lane_key==='worlds').source_files=['../../private/key']},
+  m=>{m.lanes.find(l=>l.lane_key==='revenue').products=['nonexistent-product']},
+  m=>{m.lanes.push({...m.lanes.find(l=>l.lane_key==='worlds')})},
+  m=>{m.lanes.find(l=>l.lane_key==='commercial-studio').products.push(m.lanes.find(l=>l.lane_key==='revenue').products[0])}
  ]){
   const bad=structuredClone(lanes);mutate(bad);
   assert.throws(()=>validateCompanyLanes(bad,products,supervisor));
@@ -287,4 +287,135 @@ test('owned resident runs event sources in existing private sibling roots; CI an
   assert.equal((await runResidentEventSources({...cfg,enabled:true})).status,'duplicate_or_clock_rollback');
   assert.equal(seen.length,3);
  }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
+
+// FindMyPart remains commercial P0 on the existing private company clock.
+test('FindMyPart P0 is named once in the existing 300-second company inventory without a new executor',()=>{
+ const matches=lanes.lanes.filter(lane=>(lane.products||[]).includes('findmypart'));
+ assert.equal(matches.length,1);
+ const lane=matches[0];
+ assert.equal(lane.lane_key,'findmypart-p0');
+ assert.equal(lane.priority,0);
+ assert.equal(lane.cadence_seconds,300);
+ assert.equal(lane.mode,'observe_existing_workflows');
+ assert.deepEqual(lane.services,[]);
+ assert.equal(lanes.automatic_production_mutations,false);
+ const inventory=validateCompanyLanes(lanes,products,supervisor);
+ assert.equal(inventory.claimedProducts.has('findmypart'),true);
+ const result=planCompanyHeartbeat({manifest:lanes,products,supervisor,now,
+  worldsFingerprint:fingerprint,proof:{status:'not_run',executed:false}});
+ const row=result.report.lanes.filter(item=>item.lane_key==='findmypart-p0');
+ assert.equal(row.length,1);
+ assert.equal(row[0].product_count,1);
+ assert.equal(row[0].service_count,0);
+ assert.equal(row[0].worker_verified,false);
+ assert.equal(result.report.company_portfolio.products_not_yet_named.includes('findmypart'),false);
+ assert.equal(result.report.advancement.autonomous_development_workers_launched,0);
+ assert.equal(result.snapshot.counts.admitted,0);
+});
+
+test('FindMyPart P0 inventory does not claim verified commercial execution on later ticks',()=>{
+ const first=planCompanyHeartbeat({manifest:lanes,products,supervisor,now,
+  worldsFingerprint:fingerprint,proof:{status:'not_run',executed:false}});
+ const second=planCompanyHeartbeat({manifest:lanes,products,supervisor,
+  previous:first.state,now:new Date(now.getTime()+300000),
+  worldsFingerprint:fingerprint,proof:{status:'not_run',executed:false}});
+ assert.equal(second.duplicate,false);
+ assert.equal(second.report.lanes.find(l=>l.lane_key==='findmypart-p0').worker_verified,false);
+ assert.equal(second.report.advancement.production_deployments,0);
+ assert.equal(second.snapshot.counts.admitted,0);
+});
+
+test('company runner consumes a private commercial checkpoint only when explicitly admitted',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'kaidance-commercial-review-'));
+ const directory=path.join(root,'discovery'),out=path.join(root,'company');
+ const at=new Date('2026-11-28T16:00:00Z'),ts='2026-11-28T15:55:00Z';
+ const fixture={schema:'evercraft.kaidance.discovery-checkpoint.v1',last_cycle_at:ts,
+  receipt:{schema:'evercraft.kaidance.discovery-checkpoint-receipt.v1',observed_at:ts,
+   qualified_count:0,send_performed:false,crm_write_performed:false,
+   sources:[{source:'uk',state:'observed',candidates:1}]},
+  records:[{candidate_ref:'uk:abc',source_url:'https://www.find-tender.service.gov.uk/Notice/123456-2026',
+   buyer:'PRIVATE_FIXTURE_BUYER',title:'Website technical SEO audit',deadline:'2026-12-03T12:00:00Z',
+   deadline_timezone:null,stage:'research_required',qualified:false,contact_authorized:false,last_seen_at:ts}]};
+ const options={root:'.',buyerDiscoveryDirectory:directory,now:at,proveWorlds:false};
+ try{
+  fs.mkdirSync(directory,{mode:0o700});
+  fs.writeFileSync(path.join(directory,'checkpoint.json'),JSON.stringify(fixture),{mode:0o600});
+  const off=runCompanyHeartbeat({...options,outDir:path.join(root,'off')});
+  assert.equal(off.report.commercial_demand.state,'not_admitted');
+  assert.equal(off.queue.candidates.some(x=>x.work_key.startsWith('commercial-demand:')),false);
+  const on=runCompanyHeartbeat({...options,outDir:out,revenuePulseEnabled:true});
+  assert.equal(on.report.commercial_demand.state,'checkpoint_reconciled');
+  assert.equal(on.report.commercial_demand.matched,1);
+  assert.equal(on.report.commercial_demand.queued,1);
+  const rows=on.queue.candidates.filter(x=>x.work_key.startsWith('commercial-demand:'));
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].execution_authorized,false);
+  assert.equal(rows[0].outreach_authorized,false);
+  assert.equal(rows[0].application_authorized,false);
+  assert.equal(rows[0].payment_verified,false);
+  assert.ok(on.next_action.candidates.some(x=>x.work_key===rows[0].work_key&&x.dispatch_authorized===false));
+  assert.equal(on.next_action.customer_contacts,0);
+  for(const name of ['latest.json','queue.json','next-action.json']){
+   assert.ok(!fs.readFileSync(path.join(out,name),'utf8').includes('PRIVATE_FIXTURE_BUYER'));
+  }
+  assert.equal(runCompanyHeartbeat({...options,outDir:out,revenuePulseEnabled:true}).duplicate,true);
+  const stale=runCompanyHeartbeat({...options,outDir:out,revenuePulseEnabled:true,
+   now:new Date(at.getTime()+65*60000)});
+  assert.equal(stale.report.commercial_demand.state,'checkpoint_or_portfolio_held');
+  assert.equal(stale.queue.candidates.some(x=>x.work_key.startsWith('commercial-demand:')),false);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
+
+import {SystemiaMissionPublisher} from '../systemia/organism/mission-publisher.mjs';
+test('company review accounting preserves held backlog and zero source delta through the actual publisher',async()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'company-review-envelope-'));
+ try{
+  const config=path.join(root,'sources.json'),ledger=path.join(root,'ledger.json');
+  const file=path.join(root,'snapshot.json');
+  fs.writeFileSync(config,JSON.stringify({schema:'evercraft.kaidance.mission-fabric-config.v1',sources:[{source_key:'company',path:'snapshot.json',required:true}]}));
+  const accepted=[];
+  const publisher=new SystemiaMissionPublisher({yard:{async pushMissionSnapshot(id,{snapshot}){accepted.push(snapshot);return {receipt_hash:'sha256:'+'a'.repeat(64)}}},deploymentId:'synthetic',configPath:config,allowedRoot:root,ledgerPath:ledger});
+  for(const raw of [{scanned:94,changed:0,admitted:0,held:11},{scanned:99,changed:0,admitted:0,held:3},{scanned:1,changed:0,admitted:0,held:3},{scanned:9,changed:5,admitted:0,held:3},{scanned:9,changed:0,admitted:0,held:0}]){
+   const snapshot={schema:'evercraft.kaidance.mission-snapshot.v1',snapshot_ref:JSON.stringify(raw),observed_at:now.toISOString(),evidence_refs:[]};
+   fs.writeFileSync(file,JSON.stringify({...snapshot,counts:raw}));
+   if(raw.held>raw.changed){
+    const rejected=await publisher.syncOnce(now);
+    assert.equal(rejected.sources[0].status,'hold_pushed');
+   }
+   const projection=projectCompanyMissionReviewCounts(raw);
+   assert.equal(projection.counts.held,raw.held);
+   assert.equal(projection.counts.admitted,0);
+   assert.equal(projection.count_accounting.source_changed,raw.changed);
+   assert.equal(projection.count_accounting.source_scanned,raw.scanned);
+   assert.equal(projection.count_accounting.engineering_progress_implied,false);
+   fs.writeFileSync(file,JSON.stringify({...snapshot,...projection}));
+   const published=await publisher.syncOnce(now);
+   assert.equal(published.sources[0].status,'pushed');
+   assert.deepEqual(accepted.at(-1).counts,projection.counts);
+   assert.deepEqual(accepted.at(-1).count_accounting,projection.count_accounting);
+   assert.equal(publisher.ledger.published.company.synthetic_hold_reason,undefined);
+  }
+  for(const raw of [{scanned:2,changed:0,admitted:1,held:0},{scanned:2,changed:-1,admitted:0,held:0},{scanned:2,changed:0,admitted:0,held:NaN}])assert.throws(()=>projectCompanyMissionReviewCounts(raw));
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
+
+test('FOREST-001 remains visible on the existing company clock without a new service or authority',()=>{
+ const forest=lanes.lanes.filter(x=>x.lane_key==='forest-restoration');
+ assert.equal(forest.length,1);
+ assert.equal(forest[0].mode,'observe_existing_workflows');
+ assert.equal(forest[0].cadence_seconds,300);
+ assert.deepEqual(forest[0].services,[]);
+ assert.deepEqual(forest[0].products,[]);
+ assert.equal(lanes.automatic_production_mutations,false);
+ const result=planCompanyHeartbeat({manifest:lanes,products,supervisor,now,worldsFingerprint:fingerprint});
+ const row=result.report.lanes.find(x=>x.lane_key==='forest-restoration');
+ assert.equal(row.worker_verified,false);
+ assert.equal(row.service_count,0);
+ assert.equal(result.snapshot.counts.admitted,0);
+ assert.equal(result.report.advancement.autonomous_development_workers_launched,0);
+ assert.equal(result.report.advancement.production_deployments,0);
+ const fmp=lanes.lanes.filter(x=>(x.products||[]).includes('findmypart'));
+ assert.equal(fmp.length,1);
+ assert.equal(fmp[0].lane_key,'findmypart-p0');
 });

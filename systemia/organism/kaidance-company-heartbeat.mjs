@@ -27,7 +27,7 @@ export function validateCompanyLanes(manifest,products,supervisor){
   if(lane.mode==='bounded_source_proof'){
    if(lane.lane_key!=='worlds'||(lane.source_files||[]).length<1||(lane.proof_tests||[]).length<1)throw Error('unbounded_company_proof');
    for(const f of [...lane.source_files,...lane.proof_tests]){
-    if(typeof f!=='string'||!/^(?:public\/worlds|tests)\/[a-z0-9./-]+$/.test(f)||f.includes('..')||f.includes('//'))throw Error('unsafe_company_proof_file');
+    if(typeof f!=='string'||!/^(?:(?:public\/worlds|tests)\/[a-z0-9./-]+|research\/reality-engine\/(?:benchmark\.py|demo\.html|depth-motion\.mjs|depth-demo\.html|selective\.mjs))$/.test(f)||f.includes('..')||f.includes('//'))throw Error('unsafe_company_proof_file');
    }
   }
  }
@@ -95,4 +95,20 @@ export function planCompanyHeartbeat({manifest,products,supervisor,previous=null
   counts:{scanned:validated.catalogKeys.length+laneReports.length,changed,admitted:0,held:0},
   evidence_refs:unique(evidence).slice(0,30)};
  return {duplicate:false,report,state,snapshot};
+}
+
+// V1 mission ingress counts review dispositions inside its change envelope.
+// The raw producer delta is separate: carrying a hold is not new engineering.
+export function projectCompanyMissionReviewCounts(raw){
+ const {scanned,changed,admitted,held}=raw;
+ if([scanned,changed,admitted,held].some(n=>!Number.isSafeInteger(n)||n<0)||
+    admitted!==0)throw Error('invalid_company_review_counts');
+ const reviewChanged=Math.max(changed,held);
+ const reviewScanned=Math.max(scanned,reviewChanged);
+ return {
+  counts:{scanned:reviewScanned,changed:reviewChanged,admitted:0,held},
+  count_accounting:{schema:'evercraft.kaidance.company-review-accounting.v1',
+   source_scanned:scanned,source_changed:changed,outstanding_held:held,
+   review_envelope_only:true,engineering_progress_implied:false}
+ };
 }

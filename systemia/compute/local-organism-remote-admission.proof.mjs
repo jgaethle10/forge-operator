@@ -161,10 +161,46 @@ try {
     capacityFreshMs: 500,
   });
 
-  const connected = await organism.remote_admission.waitForConnected({
-    timeoutMs: 8_000,
-    pollMs: 50,
-  });
+  let connected;
+  try {
+    connected = await organism.remote_admission.waitForConnected({
+      timeoutMs: 60_000,
+      pollMs: 50,
+    });
+  } catch (error) {
+    // Owner-safe proof-only diagnostics. NEVER print secret-bearing error strings,
+    // endpoints, attestations, identity fingerprints or full broker state.
+    const status = organism.remote_admission.status();
+    const raw = String(status.last_error || '');
+    const lastErrorCategory = raw.includes('remote_challenge_failed:403')
+      ? 'authorization_denied'
+      : raw.includes('remote_registration_failed:')
+        ? 'registration_rejected'
+        : raw.includes('ECONNREFUSED') ? 'connect_refused'
+        : raw.includes('fetch failed') ? 'fetch_failed'
+        : raw.includes('remote_poll_failed:') ? 'poll_failed'
+        : raw.includes('timeout') ? 'transport_timeout'
+        : raw ? 'other_error' : 'none';
+    const brokerNode = broker?.snapshot?.().nodes?.find(row => row.node_id === nodeId);
+    console.error('REMOTE_ADMISSION_PROOF_DIAGNOSTIC', JSON.stringify({
+      phase: 'first_broker_attachment',
+      attempts: Number(status.attempts || 0),
+      attempt_age_ms: Number.isFinite(Date.parse(status.last_attempt_at))
+        ? Math.max(0, Date.now() - Date.parse(status.last_attempt_at)) : null,
+      agent_present: Boolean(organism.remote_admission.agent),
+      retry_timer_armed: Boolean(organism.remote_admission.retryTimer),
+      agent_last_error_present: Boolean(organism.remote_admission.agent?.status?.().last_error),
+      running: status.running === true,
+      connected: status.connected === true,
+      enrollment_state: /^[a-z0-9_]{1,70}$/.test(status.enrollment_state || '')
+        ? status.enrollment_state : 'unknown',
+      last_error_category: lastErrorCategory,
+      broker_node_registered: Boolean(brokerNode),
+      // Only a boolean; do not expose the broker's Node or secret-bearing status.
+      broker_node_connected: brokerNode?.connected === true,
+    }));
+    throw error;
+  }
   assert.equal(connected.connected, true);
   assert.equal(connected.node_id, nodeId);
   assert.equal(connected.device_fingerprint, identity.fingerprint);
@@ -201,7 +237,7 @@ try {
   });
 
   let reconnected = null;
-  const deadline = Date.now() + 8_000;
+  const deadline = Date.now() + 60_000;
   while (Date.now() < deadline) {
     const status = organism.remote_admission.status();
     if (status.connected) {

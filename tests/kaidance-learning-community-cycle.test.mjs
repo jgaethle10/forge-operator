@@ -13,7 +13,8 @@ const time=new Date('2026-11-25T23:00:00.000Z');
 const temp=()=>fs.mkdtempSync(path.join(os.tmpdir(),'kaidance-learning-cycle-'));
 test('All named families are present without duplicate products, unsafe source or hidden authority',()=>{
  const v=validateLearningCommunityManifest(manifest,products);
- assert.equal(v.workstreams,8);
+ assert.equal(v.workstreams,9);
+ assert(manifest.workstreams.some(x=>x.key==='evernest-atlas'));
  assert(manifest.workstreams.some(x=>x.key==='evercraft-circles'));
  assert(manifest.workstreams.some(x=>x.key==='infinite-classroom'));
  assert(manifest.workstreams.some(x=>x.key==='nepal-offline-academy'));
@@ -38,32 +39,32 @@ test('Fingerprint is content-bound, source-scoped and never reads path traversal
  const gap=fingerprintLearningSources('.',['public/missing-classroom-file.mjs']);
  assert.deepEqual(gap.missing,['public/missing-classroom-file.mjs']);
 });
-test('Every five-minute tick reconciles all eight without inventing deployments',()=>{
+test('Every five-minute tick reconciles all nine without inventing deployments',()=>{
  const dir=temp();
  try{
   const first=runLearningCommunityCycle({root:'.',outDir:dir,now:time,runProofs:false});
   assert.equal(first.duplicate,false);
-  assert.equal(first.report.counts.tracked,8);
+  assert.equal(first.report.counts.tracked,9);
   assert.equal(first.report.counts.source_proofs_run,0);
   assert.equal(first.report.source_edit_count,0);
   assert.equal(first.report.production_mutations,0);
   assert.equal(first.report.automatic_development_workers_launched,0);
   assert.equal(first.report.owner_runtime_heartbeat_independently_attested,false);
   assert(first.report.workstreams.every(x=>x.commercially_ready_verified===false));
-  assert.equal(first.queue.candidates.length,8);
+  assert.equal(first.queue.candidates.length,9);
   assert.equal(first.queue.execution_authorized,false);
   assert(first.queue.candidates.every(x=>x.execution_authorized===false));
   assert.equal(fs.statSync(path.join(dir,'state.json')).mode&0o077,0);
   const same=runLearningCommunityCycle({root:'.',outDir:dir,now:new Date(time.getTime()+290000)});
   assert.equal(same.duplicate,true);
   assert.equal(same.report.tick,first.report.tick);
-  assert.equal(same.queue.candidates.length,8);
+  assert.equal(same.queue.candidates.length,9);
   assert.equal(same.report_ref,first.report_ref);
   assert.equal(same.executed,false);
   const next=runLearningCommunityCycle({root:'.',outDir:dir,
    now:new Date(time.getTime()+300000)});
   assert.equal(next.duplicate,false);
-  assert.equal(next.report.counts.tracked,8);
+  assert.equal(next.report.counts.tracked,9);
   assert.equal(next.report.counts.source_proofs_run,0);
   assert(next.report.workstreams.some(x=>x.source_status==='recovery_review_required'));
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
@@ -81,8 +82,8 @@ test('Bounded rotating proofs do real work only when authorized, never more than
    result.report.proofs.forEach(x=>verified.add(x.workstream));
    next=new Date(next.getTime()+300000);
   }
-  assert.equal(calls.length,6); // Six workstreams with runnable tests; two held for source recovery.
-  assert.equal(verified.size,6);
+  assert.equal(calls.length,7); // Seven workstreams with runnable tests; two held for source recovery.
+  assert.equal(verified.size,7);
   for(const call of calls){
    assert.equal(call.exe,process.execPath);
    assert.equal(call.args[0],'--test');
@@ -93,7 +94,7 @@ test('Bounded rotating proofs do real work only when authorized, never more than
   const final=runLearningCommunityCycle({root:'.',outDir:dir,now:next,
    runProofs:true,spawn});
   assert.equal(final.report.counts.source_proofs_run,0);
-  assert.equal(calls.length,6);
+  assert.equal(calls.length,7);
  }finally{fs.rmSync(dir,{recursive:true,force:true})}
 });
 test('Failed proof stays failed, never promoted to verified release; next tick may retry',()=>{

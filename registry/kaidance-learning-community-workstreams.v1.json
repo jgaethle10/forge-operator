@@ -36,6 +36,27 @@
       "release_gate": "parent_consent_verified_owned_model_actual_child_safe_qc"
     },
     {
+      "key": "evernest-atlas",
+      "family": "community",
+      "product_keys": [
+        "evernest-atlas"
+      ],
+      "age_sensitive": false,
+      "source_files": [
+        "public/apps/evernest-atlas/index.html",
+        "registry/product-rebuilds/evernest-atlas.v1.json",
+        "registry/evernest-atlas/README.md"
+      ],
+      "proof_tests": [
+        "tests/evernest-atlas-owned-preview.test.mjs",
+        "tests/product-rebuild-contracts.test.mjs"
+      ],
+      "maturity": "owned_private_browser_planning_preview",
+      "priority": 1,
+      "next_work": "independent_mobile_accessibility_and_privacy_acceptance_then_authenticated_private_data_design",
+      "release_gate": "owned_preview_verified_private_data_architecture_security_review_and_release_receipts"
+    },
+    {
       "key": "evercraft-circles",
       "family": "community",
       "product_keys": [

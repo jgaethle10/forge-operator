@@ -4,7 +4,7 @@
  * DNS changes or availability/price guarantee.
  */
 import fs from 'node:fs';
-const names=['onthegoquicklube.com','onthegomobilequicklube.com'];
+const names=['onthegoquicklube.com','onthegomobilequicklube.com','evercraftsites.com','evercraftpages.com'];
 const report={schema:'evercraft.client001.domain-candidate-rdap.v1',checked_at:new Date().toISOString(),
  readonly:true,registrar_authorized:false,domain_purchased:false,
  availability_guaranteed:false,candidates:[]};

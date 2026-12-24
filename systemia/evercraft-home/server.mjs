@@ -4,16 +4,23 @@ import path from "node:path";
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { EvercraftPassport } from "../passport/passport.mjs";
+import { AtlasPrivateFreightLedger } from "../atlas/private-freight-ledger.mjs";
+import { handleAtlasHomeRequest } from "../atlas/home-bridge.mjs";
 import { EvercraftIdentity, IdentityRateLimiter } from "../identity/identity.mjs";
 import { authorizeEvercraftHome, verifyEvercraftSession } from "./identity.mjs";
 import { planSystemiaMission, readSystemiaInventory } from "./systemia-adapter.mjs";
 import { readNetworkOverview, readYardOverview } from "./operations-adapter.mjs";
 import { readExecutiveEvidence } from "./executive-evidence-adapter.mjs";
+import { readExecutiveCommercialContinuity } from "./commercial-executive-readback.mjs";
 import { createExecutivePaymentsReader } from "./payments-executive-readback.mjs";
 import { readLocalVaultReadiness } from "./continuity-adapter.mjs";
 import { readRavenOverview } from "./raven-adapter.mjs";
 import { executeRavenCommand, planRavenCommand } from "./raven-command-adapter.mjs";
 import { askIntelligence, intelligenceOptions } from "./intelligence-router.mjs";
+import { createAcademyParticipantHttp } from "./academy-participant-http.mjs";
+import { createAcademyResearchPilot } from "./academy-research-pilot.mjs";
+import { bindAcademyResearchHome } from "./academy-research-home-binding.mjs";
+import { createAcademyContributionIntake } from "./academy-contribution-intake.mjs";
 import { ProviderCredentialVault } from "./credential-vault.mjs";
 import { normalizeProviderCredentialRequest } from "./provider-credentials.mjs";
 import { inspectClipFacebookConnection } from "../clip/facebook-page-connection-diagnostic.mjs";
@@ -131,6 +138,8 @@ export async function startEvercraftHomeServer({
   identityKeyId = String(process.env.EVERCRAFT_IDENTITY_KEY_ID || "primary").trim(),
   identityPreviousKeysJson = String(process.env.EVERCRAFT_IDENTITY_PREVIOUS_KEYS_JSON || "").trim(),
   passportStateDir = String(process.env.EVERCRAFT_PASSPORT_STATE_DIR || "").trim(),
+  atlasPrivateEnabled = String(process.env.EVERCRAFT_ATLAS_PRIVATE_ENABLED || "false").toLowerCase() === "true",
+  atlasStateDir = String(process.env.EVERCRAFT_ATLAS_STATE_DIR || "").trim(),
   yardStateDir = String(process.env.EVERCRAFT_YARD_STATE_DIR || "").trim(),
   identityStateDir = String(process.env.EVERCRAFT_IDENTITY_STATE_DIR || "").trim(),
   credentialStateDir = String(process.env.EVERCRAFT_CREDENTIAL_STATE_DIR || (identityStateDir ? path.join(identityStateDir, "provider-credentials") : "")).trim(),
@@ -146,6 +155,11 @@ export async function startEvercraftHomeServer({
   clipFacebookFetch = globalThis.fetch,
   clipLinkedInFetch = globalThis.fetch,
   paymentsReadbackFetch = globalThis.fetch,
+  academyAdmission = null,
+  academyReceiptDir = "",
+  academyResearchConfig = null,
+  academyContributionIntake = null,
+  academyContributionConfig = null,
 } = {}) {
   const loopback = ["127.0.0.1", "localhost", "::1"].includes(host);
   if (authMode === "local" && !loopback) {
@@ -169,6 +183,23 @@ export async function startEvercraftHomeServer({
     : {};
   const identity = authMode === "passport" && identityStateDir
     ? new EvercraftIdentity({ stateDir: identityStateDir })
+    : null;
+  // No Atlas private API without explicit opt-in + Passport identity.
+  // Reject repository-relative, shared or public roots before constructing the ledger.
+  if (atlasPrivateEnabled) {
+    if (authMode !== "passport" || !atlasStateDir || !path.isAbsolute(atlasStateDir))
+      throw new Error("atlas_private_requires_passport_and_absolute_state");
+    const root = path.resolve(atlasStateDir);
+    const rel = path.relative(repoRoot, root);
+    if (!rel || (!rel.startsWith(".." + path.sep) && rel !== "..") || path.relative(root, repoRoot) === "")
+      throw new Error("atlas_private_state_inside_source_tree");
+    if (root === path.resolve(identityStateDir) || root === path.resolve(passportStateDir))
+      throw new Error("atlas_private_state_overlap");
+  }
+  const atlasPrivateLedger = atlasPrivateEnabled
+    ? new AtlasPrivateFreightLedger({
+        stateDir: atlasStateDir, identityStateDir, passportStateDir, sessionKeyring: signingKeys
+      })
     : null;
   const loginLimiter = new IdentityRateLimiter();
   const credentialVault = credentialStateDir ? new ProviderCredentialVault({ stateDir: credentialStateDir }) : null;
@@ -256,6 +287,8 @@ export async function startEvercraftHomeServer({
       signing_key_id: authMode === "passport" ? identityKeyId : null,
       accepted_signing_key_count: authMode === "passport" ? Object.keys(signingKeys).length : 0,
       session_revocation_supported: Boolean(identity),
+      atlas_private_opt_in_enabled: Boolean(atlasPrivateLedger),
+      atlas_private_auto_dispatch_enabled: false,
       provider_credential_vault_configured: Boolean(credentialVault),
       raven_readonly_execution_configured: Boolean(ravenWorkBridgeUrl && ravenWorkBridgeTokenFile),
       lineage_control_room_configured: Boolean(lineageControlRoom),
@@ -389,8 +422,66 @@ export async function startEvercraftHomeServer({
     }
   }
 
+  // Operator-supplied configuration binds the existing Identity service to real
+  // Intake and Context stores. No environment flag or network request can enable it.
+  let academyContribute=academyContributionIntake;
+  if(academyContributionConfig!==null){
+    if(academyContribute!==null||authMode!=="passport"||!cookieSecure||!identity||
+       typeof academyContributionConfig.checkReviewEligibility!=="function")
+      throw Error("academy_contribution_private_configuration_required");
+    const dirs=[academyContributionConfig.contextStateDir,academyContributionConfig.intakeStateDir,passportStateDir,identityStateDir];
+    const roots=dirs.map(d=>{
+      if(typeof d!=="string"||!path.isAbsolute(d))throw Error("academy_private_state_required");
+      const real=fs.realpathSync(d),resolved=path.resolve(d);
+      const st=fs.lstatSync(resolved);
+      if(real!==resolved||!st.isDirectory()||(st.mode&0o077)!==0||st.uid!==process.getuid())throw Error("academy_private_state_required");
+      const rel=path.relative(repoRoot,real);
+      if(!rel||(!rel.startsWith(".."+path.sep)&&rel!==".."))throw Error("academy_private_state_inside_source");
+      return real;
+    });
+    for(let i=0;i<roots.length;i++)for(let j=i+1;j<roots.length;j++){
+      if(roots[i]===roots[j]||roots[i].startsWith(roots[j]+path.sep)||roots[j].startsWith(roots[i]+path.sep))throw Error("academy_private_state_overlap");
+    }
+    academyContribute=createAcademyContributionIntake({
+      contextStateDir:roots[0],intakeStateDir:roots[1],passportStateDir:roots[2],
+      checkReviewEligibility:academyContributionConfig.checkReviewEligibility,
+      assertSessionActive:async session=>{
+        try{
+          return Date.parse(session.expires_at)>Date.now()&&
+            identity.getSubject(session.subject)?.status==="active"&&
+            identity.assertSessionActive({subject_ref:session.subject,session_id:session.session_id,issued_at:session.issued_at}).active===true;
+        }catch{return false}
+      }
+    });
+  }
+  if (academyResearchConfig !== null) {
+    if (academyAdmission !== null || academyReceiptDir || authMode !== "passport" || !cookieSecure ||
+        !identity || ravenWorkBridgeUrl !== "http://127.0.0.1:4321" || !ravenWorkBridgeToken)
+      throw Error("academy_research_private_configuration_required");
+    const binding = bindAcademyResearchHome({identity, passportStateDir, repoRoot,
+      config: academyResearchConfig, ownerSubjectRef, ravenReceiptDir,
+      contributionStateDirs: academyContributionConfig ? [academyContributionConfig.contextStateDir, academyContributionConfig.intakeStateDir] : []});
+    academyAdmission = binding.admit;
+    academyReceiptDir = binding.receiptDir;
+  }
+  // Disabled unless the existing Systemia supervisor supplies an admission callback and dedicated private receipt directory.
+  const academy = createAcademyParticipantHttp({
+    identity, passport, signingKeys, identitySecret, identityKeyId,
+    enabled: authMode === "passport" && cookieSecure && typeof academyAdmission === "function" && Boolean(academyReceiptDir) && ravenWorkBridgeUrl === "http://127.0.0.1:4321" && Boolean(ravenWorkBridgeToken),
+    contributionEnabled: authMode === "passport" && cookieSecure && typeof academyContribute === "function",
+    contribute: academyContribute,
+    cookieBase: normalizedCookiePath,
+    research: createAcademyResearchPilot({admit:academyAdmission,bridgeUrl:ravenWorkBridgeUrl,bridgeToken:ravenWorkBridgeToken,receiptDir:academyReceiptDir,repoRoot}),
+    readBody:readJsonBody, respond:json,
+  });
   const app = http.createServer(async (req, res) => {
     const url = new URL(req.url || "/", "http://localhost");
+    if (await academy({req,res,url})) return;
+    if (await handleAtlasHomeRequest({
+      req, res, url, ledger: atlasPrivateLedger,
+      homeSession: sessionFor, sessionToken: cookies(req).evercraft_session,
+      readBody: readJsonBody, respond: json, cookieSecure
+    })) return;
 
     if (req.method === "GET" && (url.pathname === "/api/health" || url.pathname === "/health")) {
       return json(res, 200, {
@@ -1240,6 +1331,18 @@ export async function startEvercraftHomeServer({
           vaultDir: String(serviceOrigins?.EVERCRAFT_CONTINUITY_VAULT_DIR || "").trim(),
         }),
       });
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/executive/commercial-continuity") {
+      // Commercial history is owner-only; local development bypass is not an
+      // identity proof. Reuse the current Home Identity + Passport decision.
+      if (authMode !== "passport") return json(res, 403, {ok:false,state:"owner_session_required"});
+      const session = sessionFor(req, "home.read");
+      if (!session.ok) return json(res, session.status, session);
+      if (session.subject !== ownerSubjectRef) return json(res,403,{ok:false,state:"owner_session_required"});
+      return json(res, 200, readExecutiveCommercialContinuity({
+        directory:String(serviceOrigins?.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR || "").trim(),
+      }));
     }
 
     if (req.method === "GET" && url.pathname === "/api/executive/evidence") {

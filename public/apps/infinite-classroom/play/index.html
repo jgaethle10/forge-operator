@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#132753">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <meta name="description" content="Infinite Classroom: six friendly learning worlds, 18 original missions, guided clues and homework help that never gives away the answer.">
 <title>Infinite Classroom | Explore, wonder, learn</title>
 <style>
@@ -222,6 +224,11 @@ el('guide').addEventListener('click',()=>{
 el('clear').addEventListener('click',()=>{el('guide-result').hidden=true;guideStep=0});
 update();
 })();
+</script>
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+}
 </script>
 </body>
 </html>

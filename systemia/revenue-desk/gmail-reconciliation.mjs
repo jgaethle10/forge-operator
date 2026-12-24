@@ -20,7 +20,77 @@ function digest(key,value){
  if(typeof key!=='string'||Buffer.byteLength(key)<32)throw Error('private_hmac_key_required');
  return 'hmac256:'+createHmac('sha256',key).update(value).digest('hex');
 }
+
+// Private authoritative organization registry. No guessing from email domains
+// (shared providers and franchises make that unsafe). A held organization stays
+// held until the trusted registry is explicitly revised after review.
+function organizationIndex(registry){
+ const map=new Map(),keys=new Set();
+ if(!Array.isArray(registry)||registry.length===0)return {map,valid:false};
+ for(const org of registry){
+  const key=clean(org?.organization_key),state=clean(org?.state);
+  if(!key||keys.has(key)||!['clear','customer_hold','do_not_contact','review_required'].includes(state)||
+     !clean(org?.evidence_ref)||!Array.isArray(org?.contact_emails)||!org.contact_emails.length)
+   return {map:new Map(),valid:false};
+  keys.add(key);
+  // Optional explicit email-to-Passport bindings; legacy rows remain
+  // observation-only at the reservation gate. Never infer array alignment.
+  const bindings=new Map();
+  if(org.contact_bindings!==undefined){
+   if(!Array.isArray(org.contact_bindings)||!Array.isArray(org.contact_subject_refs))
+    return {map:new Map(),valid:false};
+   for(const entry of org.contact_bindings){
+    const email=canonicalEmail(entry?.email),subject=clean(entry?.subject_ref);
+    if(!email||bindings.has(email)||!org.contact_emails.some(x=>canonicalEmail(x)===email)||
+       !/^contact:[A-Za-z0-9_.:-]{1,120}$/.test(subject)||!org.contact_subject_refs.includes(subject))
+     return {map:new Map(),valid:false};
+    bindings.set(email,subject);
+   }
+  }
+  for(const addr of org.contact_emails){
+   const email=canonicalEmail(addr);
+   if(!email)return {map:new Map(),valid:false};
+   if(map.has(email)&&map.get(email).key!==key)return {map:new Map(),valid:false};
+   map.set(email,{key,state,subject:bindings.get(email)||null});
+  }
+ }
+ return {map,valid:true};
+}
+
 function fingerprint(v){return 'sha256:'+createHash('sha256').update(v).digest('hex');}
+// A trusted coverage reviewer must independently verify these evidence refs.
+// Projection preserves opaque references, not customer data. No send authority.
+const RECOGNITION_VERSION='2026-12-13';
+const SHA256=/^sha256:[0-9a-f]{64}$/;
+const HMAC256=/^hmac256:[0-9a-f]{64}$/;
+const REVIEW_REFS=['business_evidence_ref','scope_review_ref','inline_delivery_ref','mobile_review_ref','comprehension_review_ref'];
+function projectRecognitionReview(review,key){
+ if(!review||review.standard_version!==RECOGNITION_VERSION||
+    !['solution','specialist_assessment'].includes(review.offer_kind)||
+    !['message_sha256','mime_sha256','visual_sha256'].every(k=>typeof review[k]==='string'&&SHA256.test(review[k]))||
+    !REVIEW_REFS.every(k=>typeof review[k]==='string'&&review[k].trim())||
+    (review.offer_kind==='specialist_assessment'&&
+      (typeof review.assessment_justification_ref!=='string'||!review.assessment_justification_ref.trim())))return null;
+ return {standard_version:RECOGNITION_VERSION,offer_kind:review.offer_kind,
+  message_sha256:review.message_sha256,mime_sha256:review.mime_sha256,visual_sha256:review.visual_sha256,
+  ...Object.fromEntries(REVIEW_REFS.map(k=>[k,digest(key,review[k])])),
+  assessment_justification_ref:review.offer_kind==='specialist_assessment'?digest(key,review.assessment_justification_ref):null};
+}
+function recognitionReasons(review,message,opportunity){
+ if(!review||review.standard_version!==RECOGNITION_VERSION||
+    !['solution','specialist_assessment'].includes(review.offer_kind)||
+    !REVIEW_REFS.every(k=>typeof review[k]==='string'&&HMAC256.test(review[k]))||
+    (review.offer_kind==='specialist_assessment'&&!HMAC256.test(review.assessment_justification_ref??'')))
+   return ['recognition_review_missing_or_invalid'];
+ const reasons=[];
+ if(typeof message!=='string'||review.message_sha256!==fingerprint(message))reasons.push('recognition_review_message_mismatch');
+ for(const k of ['mime_sha256','visual_sha256']){
+  if(typeof review[k]!=='string'||!SHA256.test(review[k])||opportunity[k]!==review[k])
+   reasons.push('recognition_review_'+k+'_mismatch');
+ }
+ if(opportunity.offer_kind!==review.offer_kind)reasons.push('recognition_review_offer_kind_mismatch');
+ return reasons;
+}
 function assertArray(v,n){if(!Array.isArray(v))throw Error(n+'_array_required');}
 function safeCount(x){return Number.isSafeInteger(x)&&x>=0?x:null;}
 
@@ -32,9 +102,10 @@ function safeCount(x){return Number.isSafeInteger(x)&&x>=0?x:null;}
 export function reconcileGmailOutreach({
  messages=[],prospects=[],now=new Date().toISOString(),hmacKey,
  historyComplete=false,providerDailyCap=null,coldTarget=400,replyReserve=100,
- minimumCooldownHours=72
+ minimumCooldownHours=72,organizationRegistry=null
 }={}){
  assertArray(messages,'messages');assertArray(prospects,'prospects');
+ const organizations=organizationIndex(organizationRegistry);
  const clock=parseTime(now,'now'),cold=safeCount(coldTarget),reserve=safeCount(replyReserve);
  const cap=safeCount(providerDailyCap);
  if(cold===null||reserve===null||!Number.isSafeInteger(minimumCooldownHours)||minimumCooldownHours<0)
@@ -68,7 +139,9 @@ export function reconcileGmailOutreach({
     recipients,recipient_keys:recipients.map(x=>digest(hmacKey,x)),
     sender_key:sender?digest(hmacKey,sender):null,
     content_ref:clean(m.content_fingerprint)||null,
-    is_auto_reply:m.is_auto_reply===true,is_bounce:m.is_bounce===true});
+    is_auto_reply:m.is_auto_reply===true,is_bounce:m.is_bounce===true,
+    failed_keys:direction==='inbound'&&m.is_bounce===true&&Array.isArray(m.failed_recipient_addresses)?
+      [...new Set(m.failed_recipient_addresses.map(canonicalEmail).filter(Boolean).map(x=>digest(hmacKey,x)))]:[]});
  }
  const trailing=mail.filter(m=>m.direction==='outbound'&&m.time>clock-86400000&&m.time<=clock);
  const sentUnits=trailing.reduce((n,m)=>n+Math.max(1,m.recipients.length),0);
@@ -86,11 +159,43 @@ export function reconcileGmailOutreach({
    if(!prev||prev.time<m.time)addressed.set(key,m);
   }
  }
+ // Only explicit registry bindings establish organization identity.
+ const contactedOrganizations=new Set();
+ for(const m of mail){
+  if(m.direction!=='outbound')continue;
+  for(const email of m.recipients){
+   const org=organizations.map.get(email);
+   if(org)contactedOrganizations.add(org.key);
+  }
+ }
  const byThread=new Map();
  for(const m of mail){
   if(!m.thread_id)continue;
   const a=byThread.get(m.thread_id)||[];
   a.push(m);byThread.set(m.thread_id,a);
+ }
+ // A DSN is a review hold, not proof of permanent failure or buyer intent.
+ // Detached notices may carry explicit failed-recipient metadata. Without it,
+ // only a single earlier recipient in the same thread is a possible match.
+ // Never guess a recipient for a detached or ambiguous notice.
+ const bounceReviewKeys=new Set();
+ let unresolvedBounces=0,recentUnresolvedBounces=0;
+ for(const notice of mail.filter(m=>m.direction==='inbound'&&m.is_bounce)){
+  const matched=notice.failed_keys.length?notice.failed_keys.filter(k=>{
+   const sent=addressed.get(k);
+   return !!sent&&mail.some(m=>m.direction==='outbound'&&m.time<=notice.time&&m.recipient_keys.includes(k));
+  }):[];
+  let possible=matched;
+  if(!notice.failed_keys.length&&notice.thread_id){
+   const earlier=(byThread.get(notice.thread_id)||[]).filter(m=>m.direction==='outbound'&&m.time<=notice.time);
+   const keys=[...new Set(earlier.flatMap(m=>m.recipient_keys))];
+   if(keys.length===1)possible=keys;
+  }
+  for(const k of possible)bounceReviewKeys.add(k);
+  if(!possible.length||(notice.failed_keys.length&&matched.length!==notice.failed_keys.length)){
+   unresolvedBounces++;
+   if(notice.time>clock-86400000&&notice.time<=clock)recentUnresolvedBounces++;
+  }
  }
  const groupedOpportunityLastSend=new Map();
  for(const p of prospects){
@@ -101,7 +206,7 @@ export function reconcileGmailOutreach({
   if(sent&&(!groupedOpportunityLastSend.get(prospectId)||groupedOpportunityLastSend.get(prospectId).time<sent.time))
     groupedOpportunityLastSend.set(prospectId,sent);
  }
- const keyedProspects=[],usedKeys=new Set(),usedContacts=new Set(),usedOpportunities=new Set();
+ const keyedProspects=[],usedKeys=new Set(),usedContacts=new Set(),usedOpportunities=new Set(),usedOrganizations=new Set();
  for(const p of prospects){
   const prospectKey=clean(p?.prospect_key);
   const email=canonicalEmail(p?.business_email);
@@ -125,7 +230,19 @@ export function reconcileGmailOutreach({
   if(usedOpportunities.has(prospectKey))reasons.push('duplicate_opportunity_across_agents');
   usedContacts.add(emailKey);
   usedOpportunities.add(prospectKey);
+  const org=organizations.map.get(email);
+  if(!organizations.valid)reasons.push('organization_registry_missing_or_ambiguous');
+  else if(!org)reasons.push('organization_identity_unresolved');
+  else if(org.state!=='clear')reasons.push('organization_contact_hold');
+  const organizationPriorContact=!!org&&contactedOrganizations.has(org.key);
+  if(organizationPriorContact)reasons.push('prior_organization_contact_requires_relationship_review');
+  if(org){
+   if(usedOrganizations.has(org.key))reasons.push('duplicate_organization_across_candidates');
+   usedOrganizations.add(org.key);
+  }
   if(suppressed)reasons.push('suppressed_or_customer_hold');
+  if(bounceReviewKeys.has(emailKey))reasons.push('provider_bounce_review_required');
+  if(recentUnresolvedBounces)reasons.push('unresolved_recent_bounce_review_required');
   if(priorContact)reasons.push('prior_contact_reconcile_before_new_outreach');
   if(cooldown)reasons.push('cooldown_active');
   if(p.unfulfilled_commitment===true)reasons.push('complete_customer_commitment_first');
@@ -140,12 +257,16 @@ export function reconcileGmailOutreach({
   // A permit record in source data is NOT a live Passport execution permit.
   keyedProspects.push({
     prospect_ref:digest(hmacKey,prospectKey),contact_ref:emailKey,source_ref_hash:clean(p.source_ref)?digest(hmacKey,clean(p.source_ref)):null,
+    organization_ref:org?digest(hmacKey,'organization:'+org.key):null,
+    organization_contact_state:org?.state||'unresolved',
+    ledger_subject_fingerprint:org?.subject?fingerprint(org.subject):null,
+    recognition_review:projectRecognitionReview(p.recognition_review,hmacKey),
     stage:latestBuyerReply?'replied':priorContact?'sent':stage,
     last_contact_ref:latest?'gmail:'+latest.id:null,
     last_contact_at:latest?new Date(latest.time).toISOString():null,
     latest_inbound_ref:latestBuyerReply?'gmail:'+latestBuyerReply.id:null,
     last_reply_at:latestBuyerReply?new Date(latestBuyerReply.time).toISOString():null,
-    prior_contact:priorContact,contact_state:status,
+    prior_contact:priorContact,prior_organization_contact:organizationPriorContact,contact_state:status,
     actionable_as_new_cold_target:reasons.length===0,
     reasons,send_authorized:false
   });
@@ -164,7 +285,11 @@ export function reconcileGmailOutreach({
     outbound_messages:mail.filter(m=>m.direction==='outbound').length,
     inbound_non_auto_messages:inboxBuyerReplies,
     newly_paid_orders_verified:0},
+  bounce_review:{contacts_held:bounceReviewKeys.size,unresolved_notices:unresolvedBounces,
+    unresolved_rolling_24h_notices:recentUnresolvedBounces,permanent_failure_inferred:false},
   prospects:keyedProspects,
+  organization_registry_valid:organizations.valid,
+  organization_registry_fingerprint:organizations.valid?fingerprint(JSON.stringify(organizationRegistry)):null,
   private_identifiers_exported:false,private_body_exported:false,
   provider_delivery_verified:false,customer_acceptance_verified:false,paid_revenue_verified:false,
   advisory_only:true,send_performed:false
@@ -183,6 +308,9 @@ export function checkOutboundCandidate({
  if(!clean(message)||message.length<80)reasons.push('individual_message_required');
  if(!clean(opportunity.buyer_specific_opening))reasons.push('buyer_specific_opening_required');
  if(!clean(opportunity.fixed_scope_deliverables)||!clean(opportunity.verified_offer_ref))reasons.push('scope_and_proof_missing');
+ // At reservation, row comes from the signed report. A pass here is still
+ // not transport authorization; eventual transport must verify actual MIME bytes.
+ reasons.push(...recognitionReasons(row?.recognition_review,message,opportunity));
  if(sender.spf_dkim_dmarc_verified!==true)reasons.push('sender_authentication_unverified');
  if(sender.postal_address_verified!==true||!clean(sender.postal_address))
    reasons.push('valid_postal_address_missing');

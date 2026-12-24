@@ -1,4 +1,5 @@
 import { setTimeout as sleep } from 'node:timers/promises';
+import { setTimeout as scheduleRetryTimer, clearTimeout as cancelRetryTimer } from 'node:timers';
 import {
   startOutboundNodeAgent,
   submitOutboundEnrollmentRequest,
@@ -43,7 +44,7 @@ export class RemoteAdmissionKeeper {
 
   #schedule(delayMs) {
     if (!this.running || this.retryTimer || this.agent) return;
-    this.retryTimer = setTimeout(() => {
+    this.retryTimer = scheduleRetryTimer(() => {
       this.retryTimer = null;
       this.#attempt().catch(() => {});
     }, delayMs);
@@ -156,7 +157,7 @@ export class RemoteAdmissionKeeper {
   async close() {
     this.running = false;
     if (this.retryTimer) {
-      clearTimeout(this.retryTimer);
+      cancelRetryTimer(this.retryTimer);
       this.retryTimer = null;
     }
     if (this.agent) {

@@ -57,6 +57,26 @@
       }
     },
     {
+      "service_key": "aiw-nextgen-static-origin",
+      "mode": "resident",
+      "manifest": "systemia/infrastructure-watch/aiw-nextgen-static-origin.workflow.json",
+      "executable": "systemia/infrastructure-watch/aiw-nextgen-static-origin.mjs",
+      "optional_when_unconfigured": true,
+      "max_restarts_per_hour": 4,
+      "static_args": [
+        "--port",
+        "8896"
+      ],
+      "env_args": {
+        "--site-root": "SYSTEMIA_AIW_ORIGIN_SITE_ROOT",
+        "--state-dir": "SYSTEMIA_AIW_ORIGIN_STATE_DIR"
+      },
+      "optional_env_args": {
+        "--bind": "SYSTEMIA_AIW_ORIGIN_BIND",
+        "--admit-wsl-nat-listener": "SYSTEMIA_AIW_ORIGIN_WSL_NAT_ADMITTED"
+      }
+    },
+    {
       "service_key": "portfolio-sentinel",
       "mode": "cycle",
       "manifest": "systemia/organism/portfolio-sentinel.workflow.json",

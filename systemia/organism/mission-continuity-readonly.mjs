@@ -51,6 +51,10 @@ export function inspectMissionContinuity({
 
     if (disposition === 'paused' || disposition === 'terminal') {
       if (!clean(mission.disposition_reason)) problems.push('disposition_reason_missing');
+      // A terminal label is not a founder-approved retirement receipt. This
+      // read-only snapshot has no trusted decision authority to verify one.
+      // Keep terminal rows visible for review, even if the caller claims approval.
+      if (disposition === 'terminal') problems.push('terminal_retirement_authority_unverified');
     } else {
       if (!owner) problems.push('owner_missing');
       if (!clean(action.description)) problems.push('next_action_missing');

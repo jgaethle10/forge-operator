@@ -23,6 +23,7 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           node --check capture-studio-real-ui-footage.mjs
+          node --test capture-studio-real-ui-footage.test.mjs
       - name: Install Chromium and FFmpeg
         working-directory: systemia/evercraft-web/browser-worker
         run: |
@@ -31,6 +32,12 @@ jobs:
       - name: Capture actual public Evercraft Studio browser pixels, not mockups
         env:
           FALLEN_SITE_CAPTURE_DIR: ${{ runner.temp }}/fallen-real-ui-source
+        run: node systemia/evercraft-web/browser-worker/capture-studio-real-ui-footage.mjs
+      - name: Capture actual public Website Audit offer browser pixels
+        if: ${{ !cancelled() }}
+        env:
+          FALLEN_SITE_CAPTURE_TARGET: website-audit
+          FALLEN_SITE_CAPTURE_DIR: ${{ runner.temp }}/fallen-real-audit-source
         run: node systemia/evercraft-web/browser-worker/capture-studio-real-ui-footage.mjs
       - name: Retain original source video and 4 full-res review frames
         if: always()
@@ -41,5 +48,16 @@ jobs:
             ${{ runner.temp }}/fallen-real-ui-source/*.mp4
             ${{ runner.temp }}/fallen-real-ui-source/*.png
             ${{ runner.temp }}/fallen-real-ui-source/*receipt.json
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Retain Website Audit source footage and review frames
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fallen-internal-website-audit-real-ui-source
+          path: |
+            ${{ runner.temp }}/fallen-real-audit-source/*.mp4
+            ${{ runner.temp }}/fallen-real-audit-source/*.png
+            ${{ runner.temp }}/fallen-real-audit-source/*receipt.json
           if-no-files-found: warn
           retention-days: 14

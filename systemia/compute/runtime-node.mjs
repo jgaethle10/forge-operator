@@ -9,7 +9,9 @@ import { once } from 'node:events';
 import { bootstrapPrivateOrigin } from '../core/bootstrap/private-origin.mjs';
 import { KaidanceRuntime, startKaidanceHealthService } from '../collider/runtime.mjs';
 import { createNodeAttestation } from './device-identity.mjs';
+import { COMPLETION_WORKLOAD, validCompletionNonce, signContentHashCompletion } from './signed-content-hash-completion.mjs';
 import { SystemiaCoreResidentSupervisor } from '../core/resident-supervisor.mjs';
+import {planOwnedCompanyHeartbeat} from './kaidance-company-resident-admission.mjs';
 import { resolveLeilandCoreBindings } from '../leiland/core-admission.mjs';
 import { runRegisteredAssignment } from '../saban/registered-worker.mjs';
 import { startChumPublicOrigin } from '../chum/public-origin-runtime.mjs';
@@ -549,6 +551,8 @@ export async function startEvercraftComputeNode({
   failureDomain = '',
   zeroCost = false,
   browserRuntimeFactory = null,
+  residentFabricCredentialProvider = null,
+  residentSourceReleaseRef = null,
   remoteOperatorRoots = null,
   remoteOperatorStateDir = '',
   maxStagedBlobBytes = Number(process.env.EVERCRAFT_MAX_STAGED_BLOB_BYTES || 2147483648),
@@ -556,6 +560,9 @@ export async function startEvercraftComputeNode({
   classroomProbePort = Number(process.env.EVERCRAFT_CLASSROOM_LLAMA_PORT || 8080),
 } = {}) {
   if (!root) throw new Error('root is required');
+  if (residentSourceReleaseRef !== null && (typeof residentSourceReleaseRef !== 'string' || !/^[a-f0-9]{40}$/i.test(residentSourceReleaseRef))) {
+    throw new Error('invalid resident source release ref');
+  }
   const loopbackHost = host === '127.0.0.1' || host === '::1' || host === 'localhost';
   const allocatorTokenHash = allocatorToken ? sha(String(allocatorToken)) : null;
   if (!loopbackHost && !allocatorTokenHash) {
@@ -719,6 +726,10 @@ export async function startEvercraftComputeNode({
   };
   const leases = new Map();
   const services = new Map();
+  const pendingBrowserStarts = new Set();
+  const releasingBrowserLeases = new Set();
+  let closing = false;
+  let closePromise;
   const stagedBlobs = new Map();
   const sabanInflight = new Map();
   const leaseArtifactAccess = new Map();
@@ -962,14 +973,20 @@ export async function startEvercraftComputeNode({
   async function stopService(serviceId, reason = 'operator_requested') {
     const entry = services.get(serviceId);
     if (!entry) return null;
-    await entry.service.close();
-    services.delete(serviceId);
-    return chain.issue('service.stopped', {
-      service_id: serviceId,
-      lease_id: entry.lease_id,
-      workload_class: entry.workload_class,
-      reason,
-    });
+    if (!entry.stopPromise) {
+      entry.stopPromise = (async () => {
+        await entry.service.close();
+        services.delete(serviceId);
+        return chain.issue('service.stopped', {
+          service_id: serviceId,
+          lease_id: entry.lease_id,
+          workload_class: entry.workload_class,
+          reason,
+        });
+      })();
+    }
+    try { return await entry.stopPromise; }
+    catch (error) { entry.stopPromise = null; throw error; }
   }
 
   const leaseMonitor = setInterval(() => {
@@ -1400,6 +1417,15 @@ export async function startEvercraftComputeNode({
         }
 
         if (NodeSeedMicroWorkloads.includes(workloadClass)) {
+          // Only an explicit request for the harmless existing hash workload
+          // can obtain a task-bound signature. Reject before any execution.
+          const wantsCompletionSignature = Object.hasOwn(body, 'completion_nonce');
+          if (wantsCompletionSignature &&
+              (workloadClass !== COMPLETION_WORKLOAD ||
+               !validCompletionNonce(body.completion_nonce) || !deviceIdentity?.private_key_pem ||
+               !deviceIdentity?.public_key_pem)) {
+            return send(res, 422, {error:'signed_completion_not_admitted'});
+          }
           const idempotencyKey = String(
             body.idempotency_key ||
             body.input?.idempotency_key ||
@@ -1424,7 +1450,7 @@ export async function startEvercraftComputeNode({
             }
             return send(res, 422, { error: message });
           }
-          return send(res, 200, {
+          const completionResponse = {
             ok: true,
             node_id: nodeId,
             workload_class: workloadClass,
@@ -1443,7 +1469,13 @@ export async function startEvercraftComputeNode({
                 worker_receipt_hash: worker.receipt_hash,
               }
             ),
-          });
+          };
+          if (wantsCompletionSignature) {
+            completionResponse.completion_signature = signContentHashCompletion({
+              identity: deviceIdentity, response: completionResponse, nonce: body.completion_nonce,
+            });
+          }
+          return send(res, 200, completionResponse);
         }
 
         if (workloadClass === 'saban.logical-agent') {
@@ -2454,13 +2486,19 @@ export async function startEvercraftComputeNode({
           if (!deviceIdentity) {
             return send(res, 422, { error: 'fabric_local_device_identity_required' });
           }
+          const residentCredentials = typeof residentFabricCredentialProvider === 'function'
+            ? residentFabricCredentialProvider(body.input)
+            : null;
           const runtime = await startFabricLocalRuntime({
             host: '127.0.0.1',
             port: Number(body.input?.port || 0),
             catalog: Array.isArray(body.input?.fabric_catalog)
               ? body.input.fabric_catalog
               : null,
-            challengeToken: String(body.input?.openai_challenge_token || ''),
+            challengeToken: residentCredentials?.challengeToken ?? String(body.input?.openai_challenge_token || ''),
+            visualIngestToken: residentCredentials?.visualIngestToken ?? '',
+            // Bound by the local Compute startup, not allocator request release_ref.
+            residentSourceReleaseRef,
             nodeAttestationProvider: async (nonce) => createNodeAttestation({
               identity: deviceIdentity,
               nonce,
@@ -2581,6 +2619,14 @@ export async function startEvercraftComputeNode({
             return send(res, 503, { error: 'browser_runtime_unavailable' });
           }
 
+          const stillAdmitted = () => !closing &&
+            !releasingBrowserLeases.has(body.lease_id) &&
+            leases.get(body.lease_id) === lease && lease.expires_at >= Date.now();
+          if (!stillAdmitted()) return send(res, 410, {error:'browser_start_admission_ended'});
+
+          // Track the whole asynchronous start, including registration or
+          // cleanup, before yielding to shutdown.
+          const startup = (async () => {
           const factory = typeof browserRuntimeFactory === 'function'
             ? browserRuntimeFactory
             : startBrowserContainer;
@@ -2600,6 +2646,13 @@ export async function startEvercraftComputeNode({
             runtime,
             service: runtime,
           });
+
+          // The lease or node may have ended while the factory awaited a
+          // real listener. Keep ownership in services until close succeeds.
+          if (!stillAdmitted()) {
+            await stopService(serviceId, 'browser_start_admission_ended');
+            return send(res, 410, {error:'browser_start_admission_ended'});
+          }
 
           const result = {
             schema: 'evercraft.compute.resident-service.v1',
@@ -2639,6 +2692,10 @@ export async function startEvercraftComputeNode({
             result,
             receipt,
           });
+          })();
+          pendingBrowserStarts.add(startup);
+          try { return await startup; }
+          finally { pendingBrowserStarts.delete(startup); }
         }
 
         if (workloadClass === 'systemia.chum-public-origin.v1') {
@@ -2795,6 +2852,10 @@ export async function startEvercraftComputeNode({
           }
 
           const workspaceRoot = path.join(stateRoot, 'workspace');
+          const companyHeartbeat = planOwnedCompanyHeartbeat({
+            enabled: body.input?.company_heartbeat_enabled === true,
+            workspaceRoot,
+          });
           const legacyOut = path.join(workspaceRoot, 'legacy-rescue-watch');
           const portfolioSentinelOut = path.join(workspaceRoot, 'portfolio-sentinel');
           const node001Field = path.join(workspaceRoot, 'node001-field', 'evernode-one');
@@ -2815,6 +2876,14 @@ export async function startEvercraftComputeNode({
           const publisherLedger = path.join(workspaceRoot, 'mission-publisher', 'ledger.json');
           const missionSourcesConfig = path.join(workspaceRoot, 'mission-sources.json');
           fs.mkdirSync(workspaceRoot, { recursive: true, mode: 0o750 });
+          if (companyHeartbeat.enabled) {
+            // Owned source-receipt directory, never a public mission vault.
+            const outputDir=companyHeartbeat.out_dir;
+            fs.mkdirSync(outputDir,{recursive:true,mode:0o700});
+            const directory=fs.lstatSync(outputDir);
+            if(!directory.isDirectory()||directory.isSymbolicLink()||(directory.mode&0o077))
+              return send(res,422,{error:'company_heartbeat_private_directory_required'});
+          }
           atomicJson(missionSourcesConfig, {
             schema: 'evercraft.kaidance.mission-fabric-config.v1',
             sources: [
@@ -2866,6 +2935,7 @@ export async function startEvercraftComputeNode({
                 required: false,
                 stale_after_seconds: 900,
               },
+              ...companyHeartbeat.mission_sources,
             ],
           });
 
@@ -2950,6 +3020,7 @@ export async function startEvercraftComputeNode({
             SYSTEMIA_YARD_STATE_DIR: yardStateDir,
             KAIDANCE_DEPLOYMENT_ID: kaidanceDeploymentId,
             SYSTEMIA_WORKSPACE_ROOT: workspaceRoot,
+            ...companyHeartbeat.service_env,
             SYSTEMIA_LEGACY_RESCUE_SIGNALS_FILE: path.join(
               workspaceRoot,
               'legacy-rescue-watch',
@@ -3047,6 +3118,15 @@ export async function startEvercraftComputeNode({
             configPath: path.join(CODE_ROOT, 'systemia', 'core', 'resident-services.json'),
             stateDir: path.join(stateRoot, 'supervisor'),
             env: serviceEnv,
+            // Archive admission is owner-local only, not a remote input or a new service.
+            privateRevenueArchive: companyHeartbeat.enabled && kaidanceDeploymentId === 'kaidance-local-resident' ? {
+              enabled: process.env.SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED === 'true',
+            } : null,
+            // Only local owner configuration, never remote request input.
+            privateResearch: companyHeartbeat.enabled ? {
+              enabled: process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED === 'true',
+              authorityRoot: process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT || '',
+            } : null,
           });
           const health = supervisor.start({ immediateCycles: true });
           const serviceId = `svc_${randomBytes(8).toString('hex')}`;
@@ -4136,11 +4216,15 @@ export async function startEvercraftComputeNode({
         if (!lease || lease.token_hash !== sha(body.token || '')) {
           return send(res, 401, { error: 'invalid_lease' });
         }
-        for (const [serviceId, entry] of services.entries()) {
-          if (entry.lease_id === leaseId) await stopService(serviceId, 'lease_released');
-        }
-        cleanupStagedLease(leaseId);
-        leases.delete(leaseId);
+        if (releasingBrowserLeases.has(leaseId)) return send(res, 409, {error:'lease_release_in_progress'});
+        releasingBrowserLeases.add(leaseId);
+        try {
+          for (const [serviceId, entry] of services.entries()) {
+            if (entry.lease_id === leaseId) await stopService(serviceId, 'lease_released');
+          }
+          cleanupStagedLease(leaseId);
+          leases.delete(leaseId);
+        } finally { releasingBrowserLeases.delete(leaseId); }
         return send(res, 200, {
           ok: true,
           receipt: chain.issue('capacity.lease.released', {
@@ -4177,14 +4261,22 @@ export async function startEvercraftComputeNode({
     endpoint,
     allowed_root: allowedRoot,
     placement_labels: nodePlacementLabels,
-    close: async () => {
+    close: () => {
+      if (closePromise) return closePromise;
+      closing = true;
       clearInterval(leaseMonitor);
-      for (const serviceId of [...services.keys()]) {
-        await stopService(serviceId, 'compute_node_shutdown');
-      }
-      await new Promise((resolve, reject) =>
-        server.close((error) => error ? reject(error) : resolve())
-      );
+      closePromise = (async () => {
+        // No new browser startups admitted after closing=true. A factory
+        // already in flight must settle and relinquish its listener first.
+        await Promise.allSettled([...pendingBrowserStarts]);
+        for (const serviceId of [...services.keys()]) {
+          await stopService(serviceId, 'compute_node_shutdown');
+        }
+        await new Promise((resolve, reject) =>
+          server.close((error) => error ? reject(error) : resolve())
+        );
+      })();
+      return closePromise;
     },
   };
 }

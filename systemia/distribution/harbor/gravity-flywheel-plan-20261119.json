@@ -177,7 +177,7 @@
     "provider_receipts": [],
     "customer_payments_attributable_to_plan": 0
   },
-  "revision_note": "Founder added global breaking/discovery and media-first coverage plus relevant Journal-deep-dive first-comment linking; editorial amendment supersedes routine-post caps for independently verified breaking events.",
+  "revision_note": "Founder added global breaking/discovery and media-first coverage plus relevant Journal-deep-dive first-comment linking; editorial amendment supersedes routine-post caps for independently verified breaking events. Founder Dec 15 consolidates discovery under Systemia; Harbor retains Systemia intake, production, publication and community feedback. Preserve historical records and existing release gates.",
   "live_news_desk": {
     "mission": "Source-grounded global relevant breaking news, entertainment, viral original moments and useful discoveries matched to exactly appropriate properties",
     "workflow": [
@@ -358,5 +358,70 @@
     ],
     "journal_comments": "Related live Journal record in first authorized comment with exact receipt; otherwise original source link and JOURNAL_PENDING",
     "never_auto_harbor_publish_without_live_authenticated_pipeline": true
+  },
+  "discovery_consolidation_20261215": {
+    "state": "FOUNDER_DIRECTIVE_PENDING_HARBOR_TASK_READBACK_AND_RESIDENT_ACCEPTANCE",
+    "directive": "https://github.com/jgaethle10/forge-operator/issues/2348#issuecomment-7747074611",
+    "systemia": {
+      "role": "global discovery, verification, source-backed scripts and original media assignments, deduplicated delivery",
+      "clock": "existing Kaidance and Radar resident clocks only; no new scheduler",
+      "actual_native_collectors": [
+        "USGS M4.5+",
+        "NOAA SWPC"
+      ],
+      "coverage_gap": "global news, sports, local community, individual profiles and culture require actual verified source adapters or existing worldstate subscribers; do not claim live coverage"
+    },
+    "harbor": {
+      "pause": "redundant independent discovery radars only after exact inventory and Systemia intake confirmed",
+      "retain": "existing Systemia intake radar, editorial review, authorized publishing, community replies, corrections, reconciliation, customer obligations",
+      "actual_task_state": "unverified from Systemia"
+    },
+    "production": {
+      "lanes": [
+        "timely global developments",
+        "worldwide sports across levels",
+        "local and regional community",
+        "individual and organizational achievements",
+        "science, technology and engineering",
+        "original video and evergreen storytelling"
+      ],
+      "formats": [
+        "source-backed rapid posts",
+        "original short video with meaningful narrative",
+        "longer original explainers",
+        "substantive native community features",
+        "original analysis graphics"
+      ],
+      "rules": "No filler, no unauthorized third-party clips, no fabricated media or engagement. Choose appropriate active Page per fresh registry. Founder personal LinkedIn remains founder-operated."
+    },
+    "queue": {
+      "priority": "time-sensitive verified changes before routine work; preserve evergreen work, rights and corrections",
+      "dedupe": "stable event/package ID + destination; revisions do not authorize duplicate posts; preserve actual provider ID",
+      "handoff": "existing Harbor #2348 coordination; EOD proof is one completed handoff, not unattended 24/7 service",
+      "backpressure": "prioritize eligible ready work and real commercial/customer P0; suppress repeated scans and unchanged stories"
+    },
+    "measurement": {
+      "per_page": [
+        "eligibility",
+        "qualified_views",
+        "watch_time",
+        "retention",
+        "shares",
+        "meaningful_replies",
+        "net_follows",
+        "reported_earnings",
+        "verified_payouts"
+      ],
+      "rule": "provider evidence only; unavailable is unknown; earnings not payouts; product sales separately attributed; no paid spend",
+      "meta_originality_source": "https://about.fb.com/news/2026/03/rewarding-original-creators-on-facebook/"
+    },
+    "acceptance": [
+      "Harbor reports actual paused tasks and retained Systemia radar",
+      "Systemia real source runs and handoff IDs across distinct day/night windows",
+      "Harbor exact revision and independent post readback",
+      "verified original video publication",
+      "actual per-Page eligibility and earnings evidence",
+      "no duplicate scheduler or duplicate posts"
+    ]
   }
 }

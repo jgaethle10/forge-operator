@@ -28,6 +28,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
       - name: Verify Personal Home on the owned edge
         shell: bash
         run: |
@@ -153,6 +157,10 @@ jobs:
               observed_at:$observed
             }' > artifacts/evercraft-home-owned-edge-canary.json
 
+          # Read-only Academy observation uses the existing external canary cadence.
+          node systemia/evercraft-home/academy-readiness.mjs public > artifacts/academy-readiness.json
+          jq --slurpfile academy artifacts/academy-readiness.json '. + {academy_research_observation:$academy[0]}' artifacts/evercraft-home-owned-edge-canary.json > artifacts/home-with-academy.json
+          mv artifacts/home-with-academy.json artifacts/evercraft-home-owned-edge-canary.json
           cat artifacts/evercraft-home-owned-edge-canary.json
 
       - name: Promote verified Home observation

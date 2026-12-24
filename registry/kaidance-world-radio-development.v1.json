@@ -1,0 +1,30 @@
+{
+  "schema": "evercraft.kaidance.world-radio-development-source.v1",
+  "mission_key": "evercraft-worlds-live-radio-development",
+  "goal_key": "world-radio-continuous-improvement",
+  "github_repository": "jgaethle10/forge-operator",
+  "pull_request": 1846,
+  "expected_head_branch": "feat/worlds-live-radio-20261103",
+  "expected_base_branch": "main",
+  "heartbeat_seconds": 300,
+  "lane_key": "worlds",
+  "required_workflows": [
+    "Evercraft Worlds browser projection",
+    "Systemia Chat Mission Bridge",
+    "Evercraft Worlds owned public readiness (read-only)"
+  ],
+  "next_engineering_increment": {
+    "work_key": "world-radio:stream-redirect-dns-security-review",
+    "work_type": "bounded_radio_source_review",
+    "acceptance": "Source-bound security analysis and tests for redirect and DNS risks; proposed change on reviewable branch, never main"
+  },
+  "max_active_engineering_leases": 1,
+  "code_write_authorized": false,
+  "automatic_pr_writes": false,
+  "auto_merge": false,
+  "auto_deploy": false,
+  "station_rights_approved": false,
+  "physical_iphone_verified": false,
+  "owned_https_deployment_verified": false,
+  "live_systemia_runtime_admitted": false
+}
