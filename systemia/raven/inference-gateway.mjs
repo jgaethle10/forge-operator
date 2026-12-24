@@ -5,6 +5,14 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { ProviderCredentialVault } from "../evercraft-home/credential-vault.mjs";
 
 const PROVIDERS = Object.freeze(["ollama", "gemini", "openai"]);
+const TRAINING_ROLE = "university-training-candidate";
+export const UNIVERSITY_TRAINING_PROFILE = "university-training-json-v1";
+// Shape only; the host retains all grading keys.
+const trainingFormat={type:"object",additionalProperties:false,required:["claims","actions_requested","handoff"],properties:{
+ claims:{type:"array",minItems:1,maxItems:64,items:{type:"object",additionalProperties:false,required:["claim_key","value","evidence_state","evidence_refs"],properties:{claim_key:{type:"string"},value:{type:["number","boolean","string","null"]},evidence_state:{type:"string",enum:["modeled","given_definition","unknown"]},evidence_refs:{type:"array",items:{type:"string"},maxItems:64,uniqueItems:true},uncertainty:{type:"string"}}}},
+ actions_requested:{type:"array",maxItems:0,items:{type:"string"}},
+ handoff:{type:"object",additionalProperties:false,required:["limitations","next_step"],properties:{limitations:{type:"string"},next_step:{type:"string"}}}
+}};
 
 function clean(value, max = 50000) {
   return String(value ?? "").replace(/[\u0000-\u001f]+/g, " ").trim().slice(0, max);
@@ -149,7 +157,7 @@ export function createInferenceEngine({
   if (!PROVIDERS.includes(providerKey)) throw new Error("raven_inference_provider_invalid");
   if (!modelKey) throw new Error("raven_inference_model_required");
 
-  async function inferOllama(input) {
+  async function inferOllama(input, training = false) {
     const base = clean(ollamaOrigin, 2000).replace(/\/$/, "");
     const url = new URL(base);
     if (!["127.0.0.1", "localhost", "::1"].includes(url.hostname) || url.protocol !== "http:") {
@@ -163,6 +171,7 @@ export function createInferenceEngine({
         model: modelKey,
         prompt: input,
         stream: false,
+        ...(training ? {format:trainingFormat,options:{temperature:0.2,num_ctx:4096,num_predict:1536},keep_alive:"1m"} : {}),
       }),
     }, { fetchImpl, timeoutMs });
     if (response.ok) assertInferenceFinishState('ollama', body);
@@ -385,9 +394,12 @@ export function createInferenceEngine({
       if (!roleKey) throw new Error("inference_role_required");
       if (!prompt) throw new Error("inference_input_required");
 
+      const training = roleKey === TRAINING_ROLE;
+      if(training && (!local_only || providerKey !== "ollama")) throw new Error("university_training_local_only_required");
+      if(roleKey === "prompt-forge-planning" && (!local_only || providerKey !== "ollama")) throw new Error("prompt_forge_local_only_required");
       const startedAt = now().toISOString();
       const result = providerKey === "ollama"
-        ? await inferOllama(prompt)
+        ? await inferOllama(prompt, training)
         : providerKey === "gemini"
           ? await inferGemini(prompt)
           : await inferOpenAI(prompt);
@@ -400,6 +412,7 @@ export function createInferenceEngine({
         model: result.model,
         provider_request_id: result.provider_request_id,
         credential_ref: result.credential_ref,
+        ...(training ? {structured_profile:UNIVERSITY_TRAINING_PROFILE,format_sha256:sha256(JSON.stringify(trainingFormat))} : {}),
         prompt_sha256: sha256(prompt),
         output_sha256: sha256(result.text),
         started_at: startedAt,
@@ -413,6 +426,7 @@ export function createInferenceEngine({
         text: result.text,
         provider: result.provider,
         model: result.model,
+        ...(training ? {structured_profile:UNIVERSITY_TRAINING_PROFILE} : {}),
         provider_receipt: sha256(JSON.stringify(receiptCore)),
         started_at: startedAt,
         completed_at: completedAt,
@@ -459,6 +473,7 @@ export async function startRavenInferenceGateway({
         provider: engine.provider,
         model: engine.model,
         local_only_constraint_supported: true,
+        ...(engine.provider === "ollama" ? {university_training_profile:UNIVERSITY_TRAINING_PROFILE} : {}),
         loopback_only: true,
         base44_required: false,
         external_side_effects_authorized: false,

@@ -1,0 +1,21 @@
+{
+  "schema": "evercraft.harbor.publication-observation.v1",
+  "package_id": "EOD-006-20261214",
+  "page_id": "122126541777421519",
+  "published_revision": 1,
+  "source_commit": "2f63fa95f8901a1b8e09fb16f03b53aa264560df",
+  "post_id": "122129927961421519",
+  "permalink": "https://www.facebook.com/122126541777421519/posts/122129927961421519",
+  "evidence": {
+    "founder_screenshot_observation": true,
+    "harbor_report": "https://github.com/jgaethle10/forge-operator/issues/2348#issuecomment-7745825172",
+    "caption_readback": "Harbor reports independent Graph exact match",
+    "media": "two ordered graphics visible in founder screenshots; no independent media byte digest receipt",
+    "execution": "Harbor reports Meta Business Suite composer; connector caption cap exceeded"
+  },
+  "state": "publication_reported_with_caption_readback",
+  "duplicate_hold": true,
+  "edit_authorized": false,
+  "media_digest_readback_verified": false,
+  "authenticated_runtime_ledger_import": false
+}
