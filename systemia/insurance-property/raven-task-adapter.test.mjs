@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue,planSelectedAgencyTask} from "./raven-task-adapter.mjs";
+import {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue,planSelectedAgencyTask,prepareAgencyContactDraft} from "./raven-task-adapter.mjs";
 import {makeDossier,projectQuote,GENERAL_PROFILE} from "./quote-workflow.mjs";
 const req={schema:"evercraft.insurance.task.v1",task_id:"synthetic_task",tenant_ref:"synthetic_tenant",private_context_ref:"synthetic_context",kind:"quote_preparation"};
 const dossier=()=>makeDossier({schema:"evercraft.insurance.yakima-research.v1",retrieved_at:"2026-12-22T00:00:00Z",identity:{status:"parcel_candidate",source_ref:"synthetic:parcel",parcel:{ASSESSOR_N:"12345678901",SITUS_ADDR:"100 Synthetic Ave",SITUS_CITY:"Toppenish"}},assessor:{characteristics:{status:"single_record_candidate",source_ref:"synthetic:assessor",records:[{YEAR_BLT:1972}]}}});
@@ -115,4 +115,30 @@ test("stale, future or missing selections fail closed",async()=>{
  await assert.rejects(()=>selectQueue([a],a.request.task_id,"2026-12-24T18:16:00Z"),/stale_or_future/);
  await assert.rejects(()=>selectQueue([a],a.request.task_id,"2026-12-24T17:59:00Z"),/stale_or_future/);
  await assert.rejects(()=>selectQueue([a],"missing_task"),/selected_task_missing/);
+});
+
+test("fixed bilingual drafts preserve review and no-contact boundaries in all scenarios",()=>{
+ for(const scenario of ["cancellation_notice","renewal_documents","billing_review","quote_followup"]){
+  const r=prepareAgencyContactDraft({scenario,language:"both",channel:"email"});
+  assert.ok(r.drafts.en.startsWith("Hello"));assert.ok(r.drafts.es.startsWith("Hola"));
+  assert.ok(r.required_fact_checks.includes("agency_approved_cc_and_recipient_review"));
+  assert.equal(r.send_authorized,false);assert.equal(r.contact_authorized,false);
+  assert.equal(r.facts_verified,false);assert.equal(r.translation_independently_verified,false);
+  assert.equal(r.account_note_written,false);assert.equal(r.coverage_or_reinstatement_decision,null);
+ }
+});
+test("cancellation and billing drafts require actual available options, no guarantees",()=>{
+ const c=prepareAgencyContactDraft({scenario:"cancellation_notice",language:"es",channel:"sms"});
+ assert.deepEqual(Object.keys(c.drafts),["es"]);assert.ok(c.required_fact_checks.includes("effective_deadline_and_timezone"));
+ assert.ok(c.required_fact_checks.includes("actually_available_options"));
+ const b=prepareAgencyContactDraft({scenario:"billing_review",language:"en",channel:"spoken"});
+ assert.ok(b.required_fact_checks.includes("provider_confirmed_payment_options"));
+ assert.equal(b.spoken_audio_authorized,false);
+ assert.equal(b.post_contact_requirement,"reconcile_actual_outcome_and_account_note");
+});
+test("contact draft accepts no arbitrary customer text, email addresses, amounts or send overrides",()=>{
+ const base={scenario:"renewal_documents",language:"both",channel:"email"};
+ for(const extra of [{name:"Synthetic Person"},{recipient:"synthetic@example.invalid"},{balance:10},{send_authorized:true},{scenario:"bind_policy"},{language:"unknown"},{channel:"auto_call"}]){
+  assert.throws(()=>prepareAgencyContactDraft({...base,...extra}),/invalid_agency_contact_draft/);
+ }
 });

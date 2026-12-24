@@ -116,4 +116,44 @@ async function planSelectedAgencyTask(snapshot,taskId,{rootDir,now=new Date()}={
  return {schema:"evercraft.insurance.queue-handoff.v1",task_id:taskId,disposition:"review_only_control_plane_plan",
   stage:row.stage,plan,execution_authorized:false,worker_started:false,receipt_authentication_verified:false};
 }
-export {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue,planSelectedAgencyTask};
+// Fixed, neutral bilingual review drafts. No customer input or inferred policy facts.
+// The private agency operator must verify the trigger and recipient before use.
+const CONTACT_DRAFTS=Object.freeze({
+ cancellation_notice:{
+  trigger:"current_notice_and_deadline_review",
+  en:"Hello, we would like to review an important notice regarding your insurance policy with you. We can check what options, if any, are available. Please contact our office at your convenience, taking into account any deadlines on your notice. Thank you.",
+  es:"Hola, nos gustaría revisar con usted un aviso importante relacionado con su póliza de seguro. Podemos consultar qué opciones hay disponibles, si las hay. Por favor, comuníquese con nuestra oficina cuando le sea posible, tomando en cuenta las fechas límite indicadas en su aviso. Gracias.",
+  facts:["current_notice_status","effective_deadline_and_timezone","actually_available_options"]
+ },
+ renewal_documents:{
+  trigger:"current_renewal_document_review",
+  en:"Hello, we would like to review your insurance renewal and confirm whether any information, documents or signatures are still needed. Please contact our office so we can go over the details together. Thank you.",
+  es:"Hola, nos gustaría revisar la renovación de su seguro y confirmar si aún se necesita alguna información, documento o firma. Por favor, comuníquese con nuestra oficina para que podamos revisar los detalles juntos. Gracias.",
+  facts:["renewal_status_and_deadline","required_documents_and_signatures","reviewed_changes_to_terms"]
+ },
+ billing_review:{
+  trigger:"current_billing_review",
+  en:"Hello, we would like to review the billing information for your insurance policy with you. Please contact our office so we can confirm the current details and discuss any options that may be available. Thank you.",
+  es:"Hola, nos gustaría revisar con usted la información de facturación de su póliza de seguro. Por favor, comuníquese con nuestra oficina para confirmar los detalles actuales y conversar sobre las opciones que pudieran estar disponibles. Gracias.",
+  facts:["current_billing_status","actual_balance_and_due_date","provider_confirmed_payment_options"]
+ },
+ quote_followup:{
+  trigger:"current_quote_review",
+  en:"Hello, we would like to follow up on your insurance quote request and confirm whether we have all the information needed to continue reviewing it. Please contact our office if you would like to go over the details. Thank you.",
+  es:"Hola, nos gustaría dar seguimiento a su solicitud de cotización de seguro y confirmar si contamos con toda la información necesaria para continuar revisándola. Si desea repasar los detalles, por favor, comuníquese con nuestra oficina. Gracias.",
+  facts:["current_quote_status","outstanding_information","applicable_product_and_requested_coverage"]
+ }
+});
+function prepareAgencyContactDraft(input){
+ if(!input||Object.keys(input).some(k=>!["scenario","language","channel"].includes(k))||
+  !Object.hasOwn(CONTACT_DRAFTS,input.scenario)||!["en","es","both"].includes(input.language)||
+  !["email","sms","spoken"].includes(input.channel))throw Error("invalid_agency_contact_draft");
+ const t=CONTACT_DRAFTS[input.scenario];
+ const drafts=input.language==="both"?{en:t.en,es:t.es}:{[input.language]:t[input.language]};
+ return {schema:"evercraft.insurance.contact-draft.v1",scenario:input.scenario,channel:input.channel,
+  drafts,trigger_review:t.trigger,required_fact_checks:[...t.facts,"recipient_and_language_preference","approved_contact_channel","contact_permission_and_suppression","agency_signature_and_required_disclosures",...(input.channel==="email"?["agency_approved_cc_and_recipient_review"]:[])],
+  post_contact_requirement:"reconcile_actual_outcome_and_account_note",human_review_required:true,
+  facts_verified:false,translation_independently_verified:false,contact_authorized:false,send_authorized:false,
+  spoken_audio_authorized:false,coverage_or_reinstatement_decision:null,account_note_written:false};
+}
+export {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue,planSelectedAgencyTask,prepareAgencyContactDraft};
