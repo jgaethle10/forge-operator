@@ -156,4 +156,35 @@ function prepareAgencyContactDraft(input){
   facts_verified:false,translation_independently_verified:false,contact_authorized:false,send_authorized:false,
   spoken_audio_authorized:false,coverage_or_reinstatement_decision:null,account_note_written:false};
 }
-export {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue,planSelectedAgencyTask,prepareAgencyContactDraft};
+// Read-only comparison to the existing Interaction Ledger event contract.
+// The binding must eventually come from a private, independent agency adapter.
+// A matching hash is integrity, NOT authenticated provenance or a contact outcome.
+function reviewAccountNoteEvidence({snapshot,task_id,binding,event}={}){
+ const queue=reviewAgencyQueue(snapshot);
+ const row=queue.rows.find(x=>x.task_id===task_id);
+ if(!opaque(task_id)||!row||row.stage!=="account_note_required")throw Error("account_note_review_not_eligible");
+ const item=snapshot.items.find(x=>x.request.task_id===task_id);
+ const exact=(v,keys)=>v&&typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===keys.length&&Object.keys(v).every(k=>keys.includes(k));
+ const hash=v=>typeof v==="string"&&/^sha256:[a-f0-9]{64}$/.test(v);
+ if(!exact(binding,["tenant_ref","task_id","private_context_ref","subject_ref","event_hash"])||
+  binding.tenant_ref!==snapshot.tenant_ref||binding.task_id!==task_id||binding.private_context_ref!==item.request.private_context_ref||
+  typeof binding.subject_ref!=="string"||!/^contact:[A-Za-z0-9_.:-]{1,120}$/.test(binding.subject_ref)||!hash(binding.event_hash))throw Error("account_note_binding_invalid");
+ const keys=["schema","event_id","idempotency_key","subject_ref","channel","direction","event_type","content_fingerprint","commitment_ref","due_at","evidence_ref","occurred_at","recorded_at","raw_message_body_stored","receipt_hash"];
+ if(!exact(event,keys)||event.schema!=="evercraft.interaction-ledger.event.v1"||event.raw_message_body_stored!==false||
+  event.event_id!==item.action_ref||event.subject_ref!==binding.subject_ref||event.direction!=="outbound"||event.event_type!=="message"||
+  !["email","sms","phone","dm","push"].includes(event.channel)||typeof event.evidence_ref!=="string"||!event.evidence_ref.trim()||event.evidence_ref.length>500||
+  typeof event.idempotency_key!=="string"||!event.idempotency_key.trim()||event.idempotency_key.length>256||
+  (event.content_fingerprint!==null&&!hash(event.content_fingerprint))||event.commitment_ref!==null||event.due_at!==null||
+  typeof event.occurred_at!=="string"||!Number.isFinite(Date.parse(event.occurred_at))||Date.parse(event.occurred_at)!==Date.parse(item.action_at)||
+  typeof event.recorded_at!=="string"||!Number.isFinite(Date.parse(event.recorded_at))||Date.parse(event.recorded_at)<Date.parse(event.occurred_at)||Date.parse(event.recorded_at)>Date.parse(snapshot.as_of)||
+  !hash(event.receipt_hash)||event.receipt_hash!==binding.event_hash)throw Error("account_note_event_mismatch");
+ const {receipt_hash,...body}=event;
+ if("sha256:"+createHash("sha256").update(JSON.stringify(body)).digest("hex")!==receipt_hash)throw Error("account_note_event_integrity_mismatch");
+ return {schema:"evercraft.insurance.account-note-evidence-review.v1",task_id,
+  disposition:"source_authentication_and_outcome_review_required",
+  event_hash_matches_supplied_binding:true,event_binding_matches:true,
+  receipt_authentication_verified:false,provider_outcome_verified:false,actual_contact_completed_verified:false,
+  required_review:["independent_tenant_subject_binding","authenticated_provider_receipt_or_authorized_human_observation","actual_contact_outcome","verified_followup_commitments","review_exact_account_note"],
+  account_note_draft:null,account_note_written:false,crm_write_authorized:false,execution_authorized:false,human_review_required:true};
+}
+export {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue,planSelectedAgencyTask,prepareAgencyContactDraft,reviewAccountNoteEvidence};

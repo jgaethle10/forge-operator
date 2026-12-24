@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue,planSelectedAgencyTask,prepareAgencyContactDraft} from "./raven-task-adapter.mjs";
+import {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue,planSelectedAgencyTask,prepareAgencyContactDraft,reviewAccountNoteEvidence} from "./raven-task-adapter.mjs";
 import {makeDossier,projectQuote,GENERAL_PROFILE} from "./quote-workflow.mjs";
 const req={schema:"evercraft.insurance.task.v1",task_id:"synthetic_task",tenant_ref:"synthetic_tenant",private_context_ref:"synthetic_context",kind:"quote_preparation"};
 const dossier=()=>makeDossier({schema:"evercraft.insurance.yakima-research.v1",retrieved_at:"2026-12-22T00:00:00Z",identity:{status:"parcel_candidate",source_ref:"synthetic:parcel",parcel:{ASSESSOR_N:"12345678901",SITUS_ADDR:"100 Synthetic Ave",SITUS_CITY:"Toppenish"}},assessor:{characteristics:{status:"single_record_candidate",source_ref:"synthetic:assessor",records:[{YEAR_BLT:1972}]}}});
@@ -141,4 +141,37 @@ test("contact draft accepts no arbitrary customer text, email addresses, amounts
  for(const extra of [{name:"Synthetic Person"},{recipient:"synthetic@example.invalid"},{balance:10},{send_authorized:true},{scenario:"bind_policy"},{language:"unknown"},{channel:"auto_call"}]){
   assert.throws(()=>prepareAgencyContactDraft({...base,...extra}),/invalid_agency_contact_draft/);
  }
+});
+
+import {createHash as accountNoteHash} from "node:crypto";
+function noteFixture(){
+ const task_id="fixture_contact_task",tenant_ref="fixture_tenant",private_context_ref="fixture_context",subject_ref="contact:fixture_subject";
+ const action_ref="ix_fixture_action_01",occurred_at="2026-12-24T16:00:00.000Z";
+ const snapshot={tenant_ref,as_of:"2026-12-24T18:00:00.000Z",items:[{request:{schema:"evercraft.insurance.task.v1",task_id,tenant_ref,private_context_ref,kind:"correspondence_draft"},prepared_ref:"fixture_prepared",authorization_ref:"fixture_authorized",action_ref,action_at:occurred_at}]};
+ const body={schema:"evercraft.interaction-ledger.event.v1",event_id:action_ref,idempotency_key:"fixture_idempotency",subject_ref,channel:"email",direction:"outbound",event_type:"message",content_fingerprint:null,commitment_ref:null,due_at:null,evidence_ref:"fixture_provider_reference",occurred_at,recorded_at:"2026-12-24T16:01:00.000Z",raw_message_body_stored:false};
+ const sign=b=>({...b,receipt_hash:"sha256:"+accountNoteHash("sha256").update(JSON.stringify(b)).digest("hex")});
+ const event=sign(body),binding={tenant_ref,task_id,private_context_ref,subject_ref,event_hash:event.receipt_hash};
+ return {input:{snapshot,task_id,binding,event},body,sign};
+}
+test("account-note evidence comparison matches canonical event digest without claiming authenticity or contact",()=>{
+ const {input}=noteFixture(),r=reviewAccountNoteEvidence(input);
+ assert.equal(r.event_hash_matches_supplied_binding,true);assert.equal(r.event_binding_matches,true);
+ assert.equal(r.receipt_authentication_verified,false);assert.equal(r.provider_outcome_verified,false);assert.equal(r.actual_contact_completed_verified,false);
+ assert.equal(r.account_note_draft,null);assert.equal(r.account_note_written,false);assert.equal(r.crm_write_authorized,false);assert.equal(r.execution_authorized,false);
+ for(const secret of [input.binding.tenant_ref,input.binding.subject_ref,input.binding.private_context_ref,input.event.evidence_ref,input.event.receipt_hash])assert.ok(!JSON.stringify(r).includes(secret));
+});
+test("account-note comparison denies mismatched tenant/task/subject/time/digest and raw payload",()=>{
+ const {input,body,sign}=noteFixture();
+ for(const binding of [{...input.binding,tenant_ref:"other_tenant"},{...input.binding,task_id:"different_task"},{...input.binding,subject_ref:"contact:other_subject"},{...input.binding,event_hash:"sha256:"+"a".repeat(64)}])assert.throws(()=>reviewAccountNoteEvidence({...input,binding}),/account_note_/);
+ for(const edit of [{occurred_at:"2026-12-24T15:00:00.000Z"},{recorded_at:"2026-12-24T19:00:00.000Z"},{direction:"inbound"},{event_type:"note"},{event_id:"different_action"},{raw_message_body_stored:true},{raw_body:"fixture_text"}]){
+  const event=sign({...body,...edit});assert.throws(()=>reviewAccountNoteEvidence({...input,event,binding:{...input.binding,event_hash:event.receipt_hash}}),/account_note_event_mismatch/);
+ }
+ assert.throws(()=>reviewAccountNoteEvidence({...input,event:{...input.event,channel:"sms"}}),/account_note_event_integrity_mismatch/);
+});
+test("account-note review cannot reopen a documented or unperformed task",()=>{
+ const {input}=noteFixture();
+ const completed={...input.snapshot,items:[{...input.snapshot.items[0],note_ref:"fixture_note_ref",note_for_action_ref:input.event.event_id}]};
+ assert.throws(()=>reviewAccountNoteEvidence({...input,snapshot:completed}),/account_note_review_not_eligible/);
+ const unprepared={...input.snapshot,items:[{request:input.snapshot.items[0].request}]};
+ assert.throws(()=>reviewAccountNoteEvidence({...input,snapshot:unprepared}),/account_note_review_not_eligible/);
 });
