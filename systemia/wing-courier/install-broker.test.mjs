@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import {spawnSync} from 'node:child_process';
+import {spawn,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {startWingCourierBroker} from './broker.mjs';
 import {
@@ -126,16 +126,23 @@ test('owned broker over real loopback denies uncredentialed send and receive',as
   }));
   const broker=await startWingCourierBroker({stateDir:f.stateDir,
     wingCredentials:credentials,port:0});
-  t.after(()=>broker.close());
-  const url=new URL(broker.url);
-  const result=await observeLocalWingBroker({port:Number(url.port)});
-  assert.equal(result.schema,BROKER_LOCAL_PROBE_SCHEMA);
-  assert.equal(result.loopbackObserved,true);
-  assert.equal(result.unauthenticatedSendDenied,true);
-  assert.equal(result.unauthenticatedReceiveDenied,true);
-  assert.equal(result.externalTlsObserved,false);
-  assert.equal(result.publicRouteActivatedByThisTool,false);
-  assert.deepEqual(fs.readdirSync(path.join(f.stateDir,'packages')),[]);
+  // Drain the owned listener before fixture(t)'s teardown removes its
+  // private directory. Losing a live writer lock must remain an error.
+  try{
+    const url=new URL(broker.url);
+    const result=await observeLocalWingBroker({port:Number(url.port)});
+    assert.equal(result.schema,BROKER_LOCAL_PROBE_SCHEMA);
+    assert.equal(result.loopbackObserved,true);
+    assert.equal(result.unauthenticatedSendDenied,true);
+    assert.equal(result.unauthenticatedReceiveDenied,true);
+    assert.equal(result.externalTlsObserved,false);
+    assert.equal(result.publicRouteActivatedByThisTool,false);
+    assert.deepEqual(fs.readdirSync(path.join(f.stateDir,'packages')),[]);
+    assert.equal(fs.lstatSync(path.join(f.stateDir,'.wing-courier-writer-active')).isDirectory(),true);
+  }finally{
+    await broker.close();
+  }
+  assert.equal(fs.existsSync(path.join(f.stateDir,'.wing-courier-writer-active')),false);
 });
 test('an impostor local HTTP service cannot pass the auth-denial canary',async t=>{
   const server=http.createServer((req,res)=>{
@@ -193,4 +200,77 @@ test('research enrollment delta verifies four distinct identities without changi
   const old=cfg.wings[0].sendTokenFile;cfg.wings[0].sendTokenFile=cfg.wings[0].receiveTokenFile;cfg.wings[0].receiveTokenFile=old;write();
   assert.throws(()=>evaluateResearchEnrollmentDelta(args),/commercial_scope_changed/);
   assert.equal(fs.readFileSync(f.configPath,'utf8'),before);
+});
+
+// Exercise the actual CLI lifecycle used by the installed service. Only
+// disposable child processes and private synthetic fixture bytes are used.
+test('broker CLI drains SIGTERM and SIGINT, but forced termination preserves recovery HOLD',{timeout:20000},async t=>{
+  const f=fixture(t);f.cfg.port=0;f.write();
+  const executable=fileURLToPath(new URL('./broker.mjs',import.meta.url));
+  const lock=path.join(f.stateDir,'.wing-courier-writer-active');
+  const start=()=>{
+    const child=spawn(process.execPath,[executable,f.configPath],{stdio:['ignore','pipe','pipe']});
+    let stdout='',stderr='';
+    child.stdout.setEncoding('utf8');child.stderr.setEncoding('utf8');
+    child.stdout.on('data',s=>{stdout+=s});
+    child.stderr.on('data',s=>{stderr+=s});
+    const done=new Promise(resolve=>{
+      child.once('error',error=>resolve({error}));
+      child.once('close',(code,signal)=>resolve({code,signal}));
+    });
+    const waitReady=async()=>{
+      for(let i=0;i<200;i++){
+        const line=stdout.split('\n').find(s=>s.startsWith('{"ready":true,'));
+        if(line)return JSON.parse(line);
+        if(child.exitCode!==null||child.signalCode!==null)throw Error('synthetic broker exited before ready');
+        await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      throw Error('synthetic broker ready timeout');
+    };
+    return {child,done,waitReady,stdout:()=>stdout,stderr:()=>stderr};
+  };
+  const boundedDone=async fixture=>{
+    let timeout;
+    try{return await Promise.race([fixture.done,new Promise((_,reject)=>{
+      timeout=setTimeout(()=>reject(Error('synthetic broker shutdown timeout')),5000);
+    })])}finally{clearTimeout(timeout)}
+  };
+  let instance;
+  try{
+    for(const signal of ['SIGTERM','SIGINT']){
+      instance=start();
+      const ready=await instance.waitReady();
+      assert.equal(ready.encryptedOnly,true);
+      assert.equal(fs.lstatSync(lock).isDirectory(),true);
+      const health=await fetch(ready.loopback+'/health',{signal:AbortSignal.timeout(3000)});
+      assert.equal(health.status,200);
+      await health.json();
+      assert.equal(instance.child.kill(signal),true);
+      assert.deepEqual(await boundedDone(instance),{code:0,signal:null});
+      assert.match(instance.stdout(),/"stopped":true,"writerReleased":true/);
+      assert.equal(fs.existsSync(lock),false);
+      instance=null;
+    }
+    instance=start();await instance.waitReady();
+    const owned=fs.lstatSync(lock);
+    assert.equal(instance.child.kill('SIGKILL'),true);
+    assert.deepEqual(await boundedDone(instance),{code:null,signal:'SIGKILL'});
+    instance=null;
+    assert.equal(fs.lstatSync(lock).ino,owned.ino);
+    instance=start();
+    assert.deepEqual(await boundedDone(instance),{code:1,signal:null});
+    assert.match(instance.stderr(),/queue_writer_active_or_recovery_required/);
+    assert.equal(fs.lstatSync(lock).ino,owned.ino);
+    instance=null;
+    // Explicit cleanup of the synthetic fixture only, after all children exit.
+    fs.rmdirSync(lock);
+    console.log(JSON.stringify({schema:'evercraft.wing-courier.cli-shutdown-observation.v1',
+      synthetic_only:true,sigterm_drained:true,sigint_drained:true,
+      forced_exit_preserved_lock:true,automatic_restart_held:true,live_service_modified:false}));
+  }finally{
+    if(instance){
+      if(instance.child.exitCode===null&&instance.child.signalCode===null)instance.child.kill('SIGKILL');
+      await boundedDone(instance);
+    }
+  }
 });
