@@ -47,3 +47,7 @@ No parallel scheduler, new registry, or new authority system. Route any future a
 ### Containment hardening checkpoint
 
 Candidate code narrows the console live research path to the existing civic fixture allowlist, rejects extra/duplicate research inputs and manual live point overrides, requires matching parcel street/city before rendering, and returns no form token or dossier on errors. Same-origin resource policy and explicit browser connect-src none add defense in depth. Two synthetic HTTP tests cover denied request markers, zero research calls on rejected input, mismatched source identity and canonical accepted fixture. Pending exact-head CI. Not a claim of full egress prevention, browser storage isolation or carrier approval.
+
+### Adversarial agent input checkpoint
+
+Candidate reuses the existing Raven adapter and its test suite. Rejects inherited authority claims, symbol/hidden fields, accessors, unknown queue envelope fields and invalid calendar rollover timestamps before planning. Three regression groups exercise inert records versus synthetic hostile agent objects; no new Passport grant or execution capability. This tests application input boundaries, not arbitrary hostile in-process code (including proxies), real identity authentication, agent containment or revocation. Exact-head CI pending; use existing isolated Black Box/Containment research to extend future tests, never carrier systems.

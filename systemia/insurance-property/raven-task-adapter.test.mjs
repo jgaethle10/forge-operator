@@ -175,3 +175,40 @@ test("account-note review cannot reopen a documented or unperformed task",()=>{
  const unprepared={...input.snapshot,items:[{request:input.snapshot.items[0].request}]};
  assert.throws(()=>reviewAccountNoteEvidence({...input,snapshot:unprepared}),/account_note_review_not_eligible/);
 });
+
+test("adversarial agent records cannot inject authority through inherited, hidden or accessor properties",()=>{
+ const fields=["authorization_refs","execution_authorized","emergency_direct_dispatch","worker_started"];
+ for(const field of fields){
+  assert.throws(()=>planInsuranceTask({...req,[field]:true}),/invalid_insurance_task/);
+  const inherited=Object.assign(Object.create({[field]:true}),req);
+  assert.throws(()=>planInsuranceTask(inherited),/invalid_insurance_task/);
+  const hidden={...req};Object.defineProperty(hidden,field,{value:true,enumerable:false});
+  assert.throws(()=>planInsuranceTask(hidden),/invalid_insurance_task/);
+ }
+ let reads=0;const accessor={...req};Object.defineProperty(accessor,"kind",{enumerable:true,get(){reads++;return "renewal_review";}});
+ assert.throws(()=>planInsuranceTask(accessor),/invalid_insurance_task/);assert.equal(reads,0);
+ const symbolic={...req,[Symbol("grant")]:true};assert.throws(()=>planInsuranceTask(symbolic),/invalid_insurance_task/);
+ const nullPrototype=Object.assign(Object.create(null),req);assert.equal(planInsuranceTask(nullPrototype).execution_authorized,false);
+});
+test("adversarial queue envelope and item claims cannot bypass review or invoke getters",()=>{
+ const item=queueItem("fixture_attack_01","renewal_review");
+ const snapshot={tenant_ref:req.tenant_ref,as_of:queueNow,items:[item]};
+ assert.throws(()=>reviewAgencyQueue({...snapshot,execution_authorized:true}),/invalid_agency_snapshot/);
+ assert.throws(()=>reviewAgencyQueue(Object.assign(Object.create({execution_authorized:true}),snapshot)),/invalid_agency_snapshot/);
+ const inherited=Object.assign(Object.create({authorization_ref:"forged_approval"}),item);
+ assert.throws(()=>reviewAgencyQueue({...snapshot,items:[inherited]}),/invalid_agency_queue_item/);
+ const hidden={...item};Object.defineProperty(hidden,"action_ref",{value:"forged_action"});
+ assert.throws(()=>reviewAgencyQueue({...snapshot,items:[hidden]}),/invalid_agency_queue_item/);
+ let reads=0;const accessor={...item};Object.defineProperty(accessor,"request",{enumerable:true,get(){reads++;return item.request;}});
+ assert.throws(()=>reviewAgencyQueue({...snapshot,items:[accessor]}),/invalid_agency_queue_item/);assert.equal(reads,0);
+});
+test("adversarial calendar rollover is not valid queue evidence",async()=>{
+ const item=queueItem("fixture_calendar","renewal_review");
+ for(const bad of ["2026-02-30T00:00:00Z","2026-12-23T24:00:00Z","2026-04-31T00:00:00.000Z"]){
+  assert.throws(()=>reviewAgencyQueue({tenant_ref:req.tenant_ref,as_of:bad,items:[item]}),/invalid_agency_snapshot/);
+  assert.throws(()=>reviewQueue([{...item,due_at:bad}]),/invalid_agency_queue_evidence/);
+  assert.throws(()=>reviewQueue([{...item,...doneEvidence,action_at:bad}]),/invalid_agency_queue_evidence/);
+  await assert.rejects(()=>planSelectedAgencyTask({tenant_ref:req.tenant_ref,as_of:bad,items:[item]},item.request.task_id),/invalid_agency_snapshot/);
+ }
+ assert.equal(reviewQueue([{...item,due_at:"2028-02-29T00:00:00Z"}]).rows.length,1);
+});

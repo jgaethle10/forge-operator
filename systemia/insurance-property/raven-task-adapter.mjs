@@ -11,8 +11,24 @@ const TASKS=Object.freeze({
  account_note_draft:Object.freeze({capability:"account.note.draft",mode:"private_draft",steps:["read_approved_completed_action_receipt","reconcile_actual_contact_outcome","prepare_account_note_draft","human_review"]})
 });
 const opaque=v=>typeof v==="string"&&/^[A-Za-z0-9][A-Za-z0-9_-]{7,95}$/.test(v);
+// Review inputs are inert JSON-shaped records, not agent objects with inherited
+// claims, accessors, symbols or hidden fields. This is not an identity verifier.
+function plainRecord(value,allowed,required=allowed){
+ if(!value||typeof value!=="object"||Array.isArray(value))return false;
+ const proto=Object.getPrototypeOf(value);
+ if(proto!==Object.prototype&&proto!==null)return false;
+ const keys=Reflect.ownKeys(value);
+ return required.every(k=>Object.hasOwn(value,k))&&keys.every(k=>{
+  const d=Object.getOwnPropertyDescriptor(value,k);
+  return typeof k==="string"&&allowed.includes(k)&&d?.enumerable===true&&Object.hasOwn(d,"value");
+ });
+}
+function canonicalUtc(value){
+ if(typeof value!=="string"||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)||!Number.isFinite(Date.parse(value)))return false;
+ return new Date(value).toISOString()===(value.length===20?value.slice(0,-1)+".000Z":value);
+}
 function planInsuranceTask(request){
- if(!request||Object.keys(request).some(k=>!["schema","task_id","tenant_ref","kind","private_context_ref"].includes(k))||request.schema!=="evercraft.insurance.task.v1"||!opaque(request.task_id)||!opaque(request.tenant_ref)||!opaque(request.private_context_ref)||!Object.hasOwn(TASKS,request.kind))throw Error("invalid_insurance_task");
+ if(!plainRecord(request,["schema","task_id","tenant_ref","kind","private_context_ref"])||request.schema!=="evercraft.insurance.task.v1"||!opaque(request.task_id)||!opaque(request.tenant_ref)||!opaque(request.private_context_ref)||!Object.hasOwn(TASKS,request.kind))throw Error("invalid_insurance_task");
  const t=TASKS[request.kind];
  return {schema:"evercraft.insurance.admission-candidate.v1",task_id:request.task_id,tenant_ref:request.tenant_ref,private_context_ref:request.private_context_ref,kind:request.kind,required_capability:t.capability,mode:t.mode,steps:[...t.steps],destination:"Systemia",proposed_role:"Raven",admission_state:"not_admitted",worker_started:false,required_controls:["tenant_bound_passport_scope","private_context_access","execution_gate","juniper_read_before_act","sentinel_spawn_boundary","signed_receipt_reconciliation",...(t.mode==="public_evidence"?[]:["authorized_provider_session","provider_permission","human_review"]),...(request.kind==="quote_preparation"?["verified_carrier_profile","human_granted_draft_delegation"]:[]),...(["cancellation_review","renewal_review","correspondence_draft"].includes(request.kind)?["post_contact_account_note_reconciliation"]:[]),...(request.kind==="account_note_draft"?["actual_completed_action_receipt","no_fabricated_contact_outcome"]:[])],prohibited_actions:["bind_coverage","submit_application","change_policy","take_payment","promise_reinstatement","send_message","enter_credentials","bypass_mfa","export_customer_data","write_account_note","fabricate_contact_outcome","sign_for_customer"],human_review_required:true,execution_authorized:false};
 }
@@ -55,15 +71,17 @@ async function planThroughSystemia(request,{rootDir,now}={}){
 
 // Read-only projection of an authorized agency snapshot, not a CRM or receipt verifier.
 // All receipts below are opaque caller declarations, never independently authenticated here.
-function reviewAgencyQueue({tenant_ref,as_of,items}={}){
- const timestamp=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v));
+function reviewAgencyQueue(snapshot){
+ if(!plainRecord(snapshot,["tenant_ref","as_of","items"]))throw Error("invalid_agency_snapshot");
+ const {tenant_ref,as_of,items}=snapshot;
+ const timestamp=canonicalUtc;
  if(!opaque(tenant_ref)||!timestamp(as_of)||!Array.isArray(items)||items.length>1000)throw Error("invalid_agency_snapshot");
  const now=Date.parse(as_of),seen=new Map(),usedReceipts=new Set();
  const allowed=["request","due_at","prepared_ref","authorization_ref","action_ref","action_at","note_ref","note_for_action_ref"];
  const optionalRef=v=>v===undefined||v===null||opaque(v);
  const contacts=new Set(["renewal_review","cancellation_review","correspondence_draft"]);
  for(const item of items){
-  if(!item||Object.keys(item).some(k=>!allowed.includes(k)))throw Error("invalid_agency_queue_item");
+  if(!plainRecord(item,allowed,["request"]))throw Error("invalid_agency_queue_item");
   const task=planInsuranceTask(item.request);
   if(task.tenant_ref!==tenant_ref)throw Error("cross_tenant_snapshot");
   const {due_at=null,prepared_ref=null,authorization_ref=null,action_ref=null,action_at=null,note_ref=null,note_for_action_ref=null}=item;
