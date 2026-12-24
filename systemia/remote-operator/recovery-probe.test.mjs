@@ -16,6 +16,7 @@ const capacity={protocol:'evercraft.capacity.v1',runtime:'Evercraft Compute',nod
   remote_last_seen_at:new Date(now).toISOString(),public_ingress:false};
 const status={ok:true,schema:'evercraft.remote-operator.status.v1',instance_id:'remote_operator_'+'d'.repeat(20),
   roots:['home'],filesystem:{sensitive_path_read_block:true},
+  receipt_semantics:'hashes_and_metadata_only',
   execution:{mode:'bounded-program',interactive_tty:false,root_privilege:false,ambient_secret_environment_forwarded:false,programs:['git','systemctl']},
   network_observation:{schema:'evercraft.node-network-observation.v1',authority:{read_only:true},private_detail:'never-print-this'}};
 function setup(bodies=[health,capacity,status,health,capacity]){
@@ -82,4 +83,16 @@ test('transport failure is redacted and never a readiness claim',async()=>{
   const result=await run();
   assert.equal(result.state,'remote_operator_probe_error');
   assert.ok(!JSON.stringify(result).includes(token));
+});
+
+test('receipt privacy contract cannot be omitted or downgraded',async()=>{
+  for(const value of [undefined,null,'plaintext_payloads','hashes_and_metadata_only_extra']){
+    const {calls,run}=setup([health,capacity,{...status,receipt_semantics:value}]);
+    const result=await run();
+    assert.equal(result.state,'remote_operator_contract_invalid');
+    assert.equal(result.operator_contract_verified,false);
+    assert.equal(result.authenticated_status_observed,true);
+    assert.equal(result.mutation_performed,false);
+    assert.equal(calls.length,3);
+  }
 });

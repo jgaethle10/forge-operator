@@ -78,6 +78,7 @@ export async function probeRemoteRecovery({
         !/^remote_operator_[a-f0-9]{20}$/.test(b.instance_id||'')||
         !Array.isArray(b.roots)||!b.roots.includes('home')||
         b.filesystem?.sensitive_path_read_block!==true||
+        b.receipt_semantics!=='hashes_and_metadata_only'||
         b.execution?.mode!=='bounded-program'||b.execution?.interactive_tty!==false||
         b.execution?.root_privilege!==false||b.execution?.ambient_secret_environment_forwarded!==false||
         !Array.isArray(b.execution?.programs)||!b.execution.programs.includes('git')||
