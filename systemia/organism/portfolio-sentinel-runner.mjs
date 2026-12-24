@@ -20,6 +20,7 @@ import {
 } from '../sentinel/architectural-invariants.mjs';
 import { probeJournalFreshness } from './journal-freshness.mjs';
 import { buildRepairUnitState } from '../sentinel/repair-unit.mjs';
+import { COMPLETION_ENV, completionLine } from '../core/portfolio-monitor-completion.mjs';
 
 function clean(value) {
   return String(value ?? '').trim();
@@ -641,6 +642,11 @@ async function main() {
     }));
   }
 
+  // Emitted only after all existing receipt writes and finding output succeed.
+  const completion = completionLine({nonce:process.env[COMPLETION_ENV],mode:report.mode,
+    enforceHealth:args.enforceHealth,cycleKey,scanned,activeFindings:activeFindings.length,
+    blockingFindings:blockingFindings.length});
+  if (completion) console.log(completion);
   if (!healthy && args.enforceHealth) process.exitCode = 1;
 }
 
