@@ -1,6 +1,9 @@
 """Real HDF5 container fixtures; no provider observations."""
 from pathlib import Path
 import json
+import hashlib
+import subprocess
+import sys
 import tempfile
 import h5py
 import numpy as np
@@ -38,6 +41,13 @@ def main():
             check('fill mask',np.isnan(ds.u.values[0,0,1]))
             check('raw Julian time',ds.time.attrs['calendar']=='julian' and ds.time.values[0]==10957.5)
             check('source metadata',ds.attrs['id']=='OSCAR_L4_OC_FINAL_V2.0' and ds.u.attrs['standard_name']=='eastward_sea_water_velocity')
+        proc=subprocess.run([sys.executable,str(Path(__file__).resolve().parent/'oscar-final-intake.py'),'--input',str(p),'--day','2020-01-01','--bounds','20','20.5','0','.75','--source-kind','synthetic'],capture_output=True,text=True,check=True,timeout=60)
+        grid=json.loads(proc.stdout)
+        check('CLI original source fingerprint',grid['provenance']['source_sha256']==hashlib.sha256(p.read_bytes()).hexdigest())
+        check('CLI missing value preserved',grid['u'][1][0] is None)
+        check('CLI decoded velocity',abs(grid['u'][2][3]-1.1)<1e-12)
+        check('CLI synthetic provenance',grid['provenance']['source_kind']=='synthetic' and grid['provenance']['provider_identity_verified'] is False)
+        check('CLI normalized shape',len(grid['u'])==3 and len(grid['u'][0])==4)
         for bad in ('scale','link','attribute'):
             fixture(p,bad)
             try:
