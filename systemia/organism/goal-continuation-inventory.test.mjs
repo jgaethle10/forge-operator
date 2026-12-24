@@ -668,3 +668,59 @@ test('same heartbeat runs only the explicitly pinned memory readback canary and 
   }finally{await rm(memoryRoot,{recursive:true,force:true});}
  });
 });
+
+test('existing company heartbeat reviews pinned historical identities without expanding owner roster or dispatch',async()=>{
+ await exportFixture(async({config,latest,binding,bindingPath,calls,dir})=>{
+  const packet={schema:'evercraft.systemia.historical-estate-identity-snapshot.v1',
+   source:'base44_legacy_mission_ledger_and_standing_program',complete_current_estate:false,
+   source_counts:{mission_records:18,standing_programs:1},
+   mission_records:[{id:'one',mission_key:'alpha',status:'active'},
+    {id:'two',mission_key:'alpha',status:'superseded'},
+    ...Array.from({length:16},(_,i)=>({id:'old-'+i,mission_key:'legacy-'+String(i).padStart(2,'0'),status:'active'}))],
+   standing_programs:[{id:'program-row',program_key:'program',mission_key:'alpha',status:'active'}]};
+  const bytes=JSON.stringify(packet),digest=sha(bytes);
+  const rel='collider-recovery/historical-identity-'+digest+'.json';
+  await mkdir(join(dir,'collider-recovery'),{mode:0o700});
+  await writeFile(join(dir,rel),bytes,{mode:0o600});
+  const bound={...binding,historical_recovery_review:{enabled:true,source_relpath:rel,source_sha256:digest}};
+  await writeFile(bindingPath,JSON.stringify(bound));
+  const seen=new Set();
+  for(let i=0;i<3;i++){
+   const time=new Date(+config.now+i*300000);
+   assert.deepEqual(await runPrivateCompanyInventory({...config,now:time,tick:Math.floor(+time/300000)}),{status:'private_observation_written'});
+   const out=JSON.parse(await readFile(latest,'utf8')),review=out.historical_recovery_review;
+   assert.equal(review.status,'private_review_prepared');
+   assert.equal(review.historical_mission_keys,17);
+   assert.equal(review.current_owner_roster_matches,1);
+   assert.equal(review.historical_keys_outside_owner_roster,16);
+   assert.equal(review.current_checkpoint_reports,1);
+   assert.equal(review.authoritative_roster,false);
+   assert.equal(review.coverage_verified,false);
+   assert.equal(review.execution_authorized,false);
+   assert.equal(review.review_window.consecutive_ticks,i+1);
+   assert.equal(review.review_window.engineering_progress_implied,false);
+   assert.equal(review.review_window.current_estate_coverage_verified,false);
+   assert.equal(out.expected_count,2);
+   assert.equal(out.dispatches,0);
+   for(const row of review.batch)seen.add(row.mission_key);
+  }
+  assert.equal(seen.size,17);
+  const complete=JSON.parse(await readFile(latest,'utf8')).historical_recovery_review.review_window;
+  assert.equal(complete.historical_review_window_complete,true);
+  assert.equal(complete.historical_keys_in_review_window,17);
+  assert.equal(complete.historical_keys_remaining_in_window,0);
+  const gapTime=new Date(+config.now+4*300000);
+  assert.deepEqual(await runPrivateCompanyInventory({...config,now:gapTime,tick:Math.floor(+gapTime/300000)}),{status:'private_observation_written'});
+  const gap=JSON.parse(await readFile(latest,'utf8')).historical_recovery_review.review_window;
+  assert.equal(gap.consecutive_ticks,1);
+  assert.equal(gap.historical_review_window_complete,false);
+  assert.equal(gap.lineage_continued,false);
+  assert.equal(calls(),0);
+  await writeFile(join(dir,rel),bytes+' ');
+  assert.deepEqual(await runPrivateCompanyInventory(config),{status:'private_observation_written'});
+  const held=JSON.parse(await readFile(latest,'utf8'));
+  assert.equal(held.historical_recovery_review.status,'held');
+  assert.equal(held.expected_count,2);
+  assert.equal(held.dispatches,0);
+ });
+});

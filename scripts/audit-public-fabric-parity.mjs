@@ -81,6 +81,27 @@ export function assessFabricParity({
  };
 }
 
+// A transport or input failure is still evidence of an attempted observation.
+// Unknown counts are null, never fabricated zeroes; no buyer or deployment authority.
+export function buildFabricParityFailureReceipt({now=new Date().toISOString(),reason='unavailable'}={}){
+ const at=Number.isFinite(Date.parse(now))?new Date(now).toISOString():new Date().toISOString();
+ return {
+  schema:'evercraft.audit.fabric-source-to-live-parity.v1',
+  observed_at:at,ok:false,observation_state:'unavailable',
+  error:'external_parity_probe_failed',
+  // Do not reproduce raw transport errors, headers, URLs, or credentials.
+  reason_class:['TimeoutError','AbortError','TypeError','SyntaxError','Error'].includes(reason)?reason:'unknown',
+  findings:['external_parity_observation_unavailable'],
+  source_capabilities:null,live_mcp_capabilities:null,source_only_ids:[],live_only_ids:[],
+  comparison_available:false,route_checked_count:null,route_ok_count:null,
+  known_404_exception_count:null,source_release_ref_bound:false,deployment_receipt_bound:false,
+  release_lineage_state:'HOLD_OBSERVATION_UNAVAILABLE',
+  checkout_end_to_end_verified:false,paid_receipt_verified:false,financial_action_taken:false,
+  limits:['No complete live observation was obtained; empty lists are unavailable, not confirmed absence.',
+   'This receipt cannot attest deployment, payment, or fulfillment.']
+ };
+}
+
 const timeout=ms=>AbortSignal.timeout(ms);
 async function getJson(url){
  const r=await fetch(url,{headers:{'accept':'application/json','user-agent':'Evercraft-ReadOnly-ParityCanary/1.0'},signal:timeout(15000)});
@@ -131,7 +152,9 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   process.stdout.write(JSON.stringify(result,null,2)+'\n');
   if(!result.ok)process.exitCode=1;
  }catch(e){
-  console.error(JSON.stringify({ok:false,error:'external_parity_probe_failed',reason:String(e?.message||e).slice(0,240)}));
+  const receipt=buildFabricParityFailureReceipt({reason:e?.name});
+  process.stdout.write(JSON.stringify(receipt,null,2)+'\n');
+  console.error(receipt.error+':'+receipt.reason_class);
   process.exitCode=1;
  }
 }
