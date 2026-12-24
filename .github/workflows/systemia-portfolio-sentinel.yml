@@ -10,6 +10,7 @@ on:
       - "systemia/organism/one-body-advancement**"
       - "systemia/organism/one-body-peer-rejoin**"
       - "systemia/organism/one-body-consumer-impact**"
+      - "systemia/organism/one-body-consumer-intake**"
       - "systemia/organism/estate-convergence.mjs"
       - "systemia/saban/estate-inventory.snapshot.json"
       - "systemia/saban/estate-dispositions.json"
@@ -42,6 +43,7 @@ on:
       - "systemia/organism/one-body-advancement**"
       - "systemia/organism/one-body-peer-rejoin**"
       - "systemia/organism/one-body-consumer-impact**"
+      - "systemia/organism/one-body-consumer-intake**"
       - "systemia/organism/estate-convergence.mjs"
       - "systemia/saban/estate-inventory.snapshot.json"
       - "systemia/saban/estate-dispositions.json"
@@ -104,7 +106,7 @@ jobs:
         run: node systemia/organism/portfolio-sentinel.proof.mjs
 
       - name: Prove One Body advancement feedback
-        run: node --test systemia/organism/one-body-advancement.test.mjs systemia/organism/one-body-consumer-impact.test.mjs
+        run: node --test systemia/organism/one-body-advancement.test.mjs systemia/organism/one-body-consumer-impact.test.mjs systemia/organism/one-body-consumer-intake.test.mjs
 
       - name: Prove Journal freshness forcing function
         run: node --test systemia/organism/journal-freshness.test.mjs
