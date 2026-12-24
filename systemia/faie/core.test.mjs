@@ -291,3 +291,51 @@ test('USDM caveats never imply soil, water-right, or crop measurements', () => {
   assert.ok(!inv.coverage.covered_dimensions.includes('water'));
   assert.ok(inv.coverage.missing_dimensions.includes('soil'));
 });
+
+test('diagnostic reproduction: eligible water evidence can be crowded out at the existing result cap', () => {
+  // Characterization only. This deliberately describes current ranking behavior,
+  // not the desired permanent selection policy or a diagnosis of the live store.
+  const scope = {
+    question: 'Yakima water irrigation and regional food production infrastructure',
+    region_keys: ['yakima-wa'], horizon_days: 90
+  };
+  const water = ingestFaieObservation(emptyFaieState(), observation({
+    observation_id: 'fixture:cap-water',
+    evidence_state: 'observed', reliability: 0.75, anomaly_score: 0.15,
+    summary: 'Yakima river gauge observation.',
+    facts: { severity: 0.15 }
+  }), { now: NOW });
+  assert.equal(water.decision.action, 'admitted');
+  const waterId = water.decision.signal.signal_id;
+  const run = (state) => buildFaieInvestigation(state, scope, { now: NOW }).investigation;
+  const alone = run(water.state);
+  assert.ok(alone.findings.some(row => row.signal_id === waterId && row.dimensions.includes('water')));
+  let state = water.state;
+  for (let i = 0; i < 20; i++) {
+    const alert = ingestFaieObservation(state, observation({
+      observation_id: 'fixture:cap-alert-' + i,
+      source_system: 'fixture-weather', source_family: 'nws-api',
+      domains: ['weather', 'infrastructure'], kind: 'hazard_alert',
+      summary: 'Yakima regional food production infrastructure hazard alert.',
+      evidence_state: 'verified', reliability: 1, anomaly_score: 1,
+      provenance_refs: ['https://example.gov/weather-fixture'],
+      facts: { severity: 1 }
+    }), { now: NOW });
+    assert.equal(alert.decision.action, 'admitted');
+    assert.ok(!alert.decision.signal.dimensions.includes('water'));
+    state = alert.state;
+    if (i === 18) {
+      const beforeCap = run(state);
+      assert.equal(beforeCap.findings.length, 20);
+      assert.ok(beforeCap.findings.some(row => row.signal_id === waterId));
+    }
+  }
+  const crowded = run(state);
+  assert.equal(crowded.findings.length, 20);
+  assert.ok(crowded.findings.every(row => row.source_family === 'nws-api'));
+  assert.ok(!crowded.findings.some(row => row.signal_id === waterId));
+  assert.ok(crowded.coverage.missing_dimensions.includes('water'));
+  assert.ok(crowded.evidence_acquisition_queue.some(row => row.dimension === 'water'));
+  assert.equal(crowded.decision_authority, false);
+  assert.ok(state.signals[waterId], 'admitted water signal remains in state');
+});
