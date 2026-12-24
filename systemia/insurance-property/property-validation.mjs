@@ -12,7 +12,8 @@ function evaluatePropertyTrial({fixtureId,revision,dossier,baseline,timing}={}){
  for(const key of fields){
   const b=Object.hasOwn(baseline,key)?baseline[key]:null;
   const d=Object.hasOwn(dossier.fields,key)?dossier.fields[key]:null;
-  const candidate=d?.status==="evidence_candidate";
+  if(!d||typeof d.status!=="string"||!d.status.trim()||d.review_required!==true||!Object.hasOwn(d,"value")){outcomes[key]="unsupported_candidate";continue;}
+  const candidate=d.status==="evidence_candidate";
   const admissible=candidate&&scalar(d.value)&&str(d.source_ref)&&stamp(d.retrieved_at)&&d.review_required===true&&dossier.identity_status==="parcel_candidate";
   if(candidate&&!admissible||!candidate&&d?.value!=null){outcomes[key]="unsupported_candidate";continue;}
   if(!b||b.status==="unknown"){outcomes[key]="baseline_missing";continue;}
