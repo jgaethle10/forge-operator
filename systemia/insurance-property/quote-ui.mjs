@@ -1,9 +1,9 @@
-import {GENERAL_PROFILE,FIELD_IDS,projectQuote} from "./quote-workflow.mjs";
+import {GENERAL_PROFILE,FIELD_IDS,projectQuote,summarizeQuoteReview} from "./quote-workflow.mjs";
 const root=document.getElementById("quote-workspace");
 if(root){
  const dossier=JSON.parse(document.getElementById("dossier-data").textContent);
  const chooser=document.getElementById("quote-system"),file=document.getElementById("quote-profile-file"),output=document.getElementById("quote-output"),status=document.getElementById("quote-status");
- let custom=null,page=0;
+ let custom=null,page=0,importGeneration=0;
  function el(tag,text){const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n;}
  function draw(){
   output.replaceChildren();
@@ -12,6 +12,16 @@ if(root){
   try{
    const workflow=projectQuote(dossier,template),p=workflow.pages[page];
    status.textContent=workflow.profile+" · "+workflow.version+" · Unverified template; independently confirm against your current quote system.";
+   const summary=summarizeQuoteReview(dossier,template);
+   output.append(el("p",summary.source_candidates+" source candidates to review · "+summary.unresolved_evidence+" unresolved evidence questions · "+summary.manual_input+" manual questions. All "+summary.questions+" questions require human review."));
+   const follow=el("details");follow.append(el("summary","Outstanding questions ("+summary.followups.length+")"));
+   const queue=el("ul");
+   for(const item of summary.followups){
+    const li=el("li"),jump=el("button","Page "+(item.page_index+1));
+    jump.type="button";jump.addEventListener("click",()=>{page=item.page_index;draw();});
+    li.append(jump,document.createTextNode(" "+item.prompt+" · "+item.reason.replaceAll("_"," ")));queue.append(li);
+   }
+   follow.append(queue);output.append(follow);
    output.append(el("h3","Page "+(page+1)+" of "+workflow.pages.length+": "+p.title));
    const list=el("ol");
    for(const q of p.questions){
@@ -29,11 +39,14 @@ if(root){
    }
   }catch{status.textContent="Template invalid. Check question IDs, field keys and page structure.";}
  }
- chooser.addEventListener("change",()=>{page=0;draw();});
+ chooser.addEventListener("change",()=>{importGeneration++;page=0;draw();});
  file.addEventListener("change",async()=>{
-  custom=null;page=0;chooser.value="custom";
-  try{const f=file.files[0];if(!f||f.size>100000)throw Error("file size");custom=JSON.parse(await f.text());draw();}
-  catch{output.replaceChildren();status.textContent="Cannot read template. Use a JSON file under 100 KB.";}
+  const generation=++importGeneration;
+  custom=null;page=0;chooser.value="custom";output.replaceChildren();status.textContent="Reading local template…";
+  try{const f=file.files[0];if(!f||f.size>100000)throw Error("file size");
+   const parsed=JSON.parse(await f.text());if(generation!==importGeneration)return;
+   custom=parsed;draw();}
+  catch{if(generation!==importGeneration)return;output.replaceChildren();status.textContent="Cannot read template. Use a JSON file under 100 KB.";}
  });
  const keys=document.getElementById("quote-field-keys");keys.textContent=FIELD_IDS.join(", ");
  const sample=document.getElementById("quote-profile-example");sample.textContent=JSON.stringify(GENERAL_PROFILE,null,2);

@@ -184,8 +184,31 @@ function projectQuote(dossier,profile){
  if(dossier?.schema!=="evercraft.property-dossier.v1")throw Error("invalid_dossier");
  const pages=p.pages.map(page=>({title:page.title,questions:page.questions.map(q=>{
   const e=q.field&&Object.hasOwn(dossier.fields,q.field)?dossier.fields[q.field]:null;
-  return {id:q.id,prompt:q.prompt,field:q.field,value:e?.status==="evidence_candidate"?e.value:null,candidates:e?.candidates??[],status:!q.field?"agent_or_customer_input_required":e?.status==="evidence_candidate"?"review_source_candidate":e?.status??"not_collected",source_ref:e?.source_ref??null,retrieved_at:e?.retrieved_at??null,notes:e?.notes??"",review_required:true};
+  const matched=dossier.identity_status==="parcel_candidate";
+  const candidate=matched&&e?.status==="evidence_candidate"&&usable(e.value)&&typeof e.source_ref==="string"&&e.source_ref.trim().length>0&&Number.isFinite(Date.parse(e.retrieved_at));
+  return {id:q.id,prompt:q.prompt,field:q.field,value:candidate?e.value:null,candidates:matched&&Array.isArray(e?.candidates)?e.candidates.filter(usable):[],status:!q.field?"agent_or_customer_input_required":!matched?"identity_unresolved":candidate?"review_source_candidate":e?.status==="evidence_candidate"?"candidate_evidence_incomplete":e?.status??"not_collected",source_ref:matched?e?.source_ref??null:null,retrieved_at:matched?e?.retrieved_at??null:null,notes:matched?e?.notes??"":"",review_required:true};
  })}));
  return {profile:p.name,version:p.version,verification:p.verification,pages,quote_submission_authorized:false};
 }
-export {makeDossier,validateProfile,projectQuote,GENERAL_PROFILE,FIELD_IDS};
+// Counts describe research availability, never agent verification or quote completion.
+function summarizeQuoteReview(dossier,profile){
+ const workflow=projectQuote(dossier,profile);
+ const identityMatched=dossier.identity_status==="parcel_candidate";
+ const totals={questions:0,source_candidates:0,manual_input:0,unresolved_evidence:0};
+ const followups=[];
+ const pages=workflow.pages.map((page,index)=>{
+  const counts={questions:0,source_candidates:0,manual_input:0,unresolved_evidence:0};
+  for(const q of page.questions){
+   const candidate=identityMatched&&q.status==="review_source_candidate"&&usable(q.value)&&
+    typeof q.source_ref==="string"&&q.source_ref.trim().length>0&&Number.isFinite(Date.parse(q.retrieved_at));
+   const group=q.field===null?"manual_input":candidate?"source_candidates":"unresolved_evidence";
+   counts.questions++;counts[group]++;
+   if(group!=="source_candidates")followups.push({page_index:index,question_id:q.id,prompt:q.prompt,field:q.field,reason:group==="manual_input"?"agent_or_customer_input_required":!identityMatched?"identity_unresolved":q.status==="review_source_candidate"?"candidate_evidence_incomplete":q.status});
+  }
+  for(const key of Object.keys(totals))totals[key]+=counts[key];
+  return {page_index:index,title:page.title,...counts};
+ });
+ return {schema:"evercraft.quote-review-summary.v1",...totals,pages,followups,identity_candidate_present:identityMatched,
+  template_verified:false,human_review_required:true,quote_submission_authorized:false};
+}
+export {makeDossier,validateProfile,projectQuote,summarizeQuoteReview,GENERAL_PROFILE,FIELD_IDS};

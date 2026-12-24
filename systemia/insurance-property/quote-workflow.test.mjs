@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {makeDossier,validateProfile,projectQuote,GENERAL_PROFILE} from "./quote-workflow.mjs";
+import {makeDossier,validateProfile,projectQuote,summarizeQuoteReview,GENERAL_PROFILE} from "./quote-workflow.mjs";
 const fixture={"schema":"evercraft.insurance.yakima-research.v1","retrieved_at":"2026-12-22T00:00:00Z","identity":{"status":"parcel_candidate","source_ref":"synthetic:parcel","parcel":{"ASSESSOR_N":"12345678901","SITUS_ADDR":"100 Synthetic Ave","SITUS_CITY":"Toppenish","WATER_SRC":"CITY","FIRST_NAME":"never retain"}},"assessor":{"characteristics":{"status":"single_record_candidate","source_ref":"synthetic:characteristics","records":[{"YEAR_BLT":1972,"MAIN_SQFT":1200,"UPPR_SQFT":400,"BSMT_SQFT":600,"QUALITY":"Q","BEDROOMS":3}]},"sales":{"status":"recorded_transfer_candidates","source_ref":"synthetic:sales","records":[{"DOCUMENT_D":"2020-01-01"}]}},"hydrants":{"status":"mapped_candidate","nearest_mapped_distance_feet":300,"source_ref":"synthetic:hydrants"},"wildfire":{"status":"neighborhood_context","source_ref":"synthetic:dnr","neighborhood":{"hazard_rating":"HIGH"}}};
 test("all known fields captured",()=>assert.equal((()=>makeDossier(fixture).fields.bedrooms.value===3&&makeDossier(fixture).fields.water_source.value==="CITY")(),true));
 test("private fields excluded",()=>assert.equal((()=>!JSON.stringify(makeDossier(fixture)).includes("never retain"))(),true));
@@ -69,3 +69,25 @@ test("offline review refuses unverified or mismatched independent parcel",async(
 test("offline review refuses unresolved capture and missing scope",async()=>{const c=await publicReviewCapture();const b=reviewBaseline(c);assert.throws(()=>reviewPublicFixtureCapture({...c,fixture_identity_matches:false},b),/capture_identity_unresolved/);const fields={...c.dossier.fields};delete fields.purchase_date;assert.throws(()=>reviewPublicFixtureCapture({...c,dossier:{...c.dossier,fields}},b),/capture_scope_mismatch/);});
 test("offline review with partial nonidentity baseline cannot claim completion",async()=>{const c=await publicReviewCapture();const b=reviewBaseline(c);b.fields.year_built={status:"unknown"};const r=reviewPublicFixtureCapture(c,b);assert.equal(r.comparison.comparison_complete,false);assert.equal(r.comparison.counts.baseline_missing,1);assert.equal(r.comparison.time_delta_ms,null);});
 
+
+test("review summary separates source candidates, unresolved evidence and manual questions",()=>{
+ const r=summarizeQuoteReview(makeDossier(fixture),GENERAL_PROFILE);
+ assert.equal(r.questions,18);assert.equal(r.source_candidates,4);assert.equal(r.unresolved_evidence,11);assert.equal(r.manual_input,3);
+ assert.equal(r.followups.length,14);assert.equal(r.pages[0].questions,5);
+ assert.equal(r.template_verified,false);assert.equal(r.human_review_required,true);assert.equal(r.quote_submission_authorized,false);
+ assert.ok(r.followups.some(x=>x.field==="purchase_date"&&x.page_index===0));
+ assert.ok(r.followups.some(x=>x.field==="hydrant_rating_distance"&&x.page_index===2));
+});
+test("review summary cannot promote unresolved identity or a forged candidate without provenance",()=>{
+ const d=makeDossier(fixture);d.fields.year_built.source_ref=null;
+ assert.equal(projectQuote(d,GENERAL_PROFILE).pages[0].questions[2].value,null);
+ assert.equal(summarizeQuoteReview(d,GENERAL_PROFILE).source_candidates,3);
+ d.identity_status="ambiguous";
+ const r=summarizeQuoteReview(d,GENERAL_PROFILE);
+ assert.equal(r.source_candidates,0);assert.equal(r.unresolved_evidence,15);
+ assert.ok(projectQuote(d,GENERAL_PROFILE).pages.flatMap(p=>p.questions).every(q=>q.value===null&&q.candidates.length===0));
+});
+test("review summary never embeds researched values or source references",()=>{
+ const r=JSON.stringify(summarizeQuoteReview(makeDossier(fixture),GENERAL_PROFILE));
+ assert.ok(!r.includes("100 Synthetic Ave"));assert.ok(!r.includes("synthetic:characteristics"));
+});
