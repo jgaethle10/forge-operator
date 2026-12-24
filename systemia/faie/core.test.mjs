@@ -292,9 +292,8 @@ test('USDM caveats never imply soil, water-right, or crop measurements', () => {
   assert.ok(inv.coverage.missing_dimensions.includes('soil'));
 });
 
-test('diagnostic reproduction: eligible water evidence can be crowded out at the existing result cap', () => {
-  // Characterization only. This deliberately describes current ranking behavior,
-  // not the desired permanent selection policy or a diagnosis of the live store.
+test('coverage-aware selection retains eligible water evidence under weather crowd-out', () => {
+  // Synthetic reproduction, not a diagnosis of the live store.
   const scope = {
     question: 'Yakima water irrigation and regional food production infrastructure',
     region_keys: ['yakima-wa'], horizon_days: 90
@@ -332,10 +331,31 @@ test('diagnostic reproduction: eligible water evidence can be crowded out at the
   }
   const crowded = run(state);
   assert.equal(crowded.findings.length, 20);
-  assert.ok(crowded.findings.every(row => row.source_family === 'nws-api'));
-  assert.ok(!crowded.findings.some(row => row.signal_id === waterId));
-  assert.ok(crowded.coverage.missing_dimensions.includes('water'));
-  assert.ok(crowded.evidence_acquisition_queue.some(row => row.dimension === 'water'));
+  assert.equal(crowded.findings.filter(row => row.source_family === 'nws-api').length, 19);
+  assert.equal(crowded.findings[0].source_family, 'nws-api');
+  const selectedWater = crowded.findings.find(row => row.signal_id === waterId);
+  assert.ok(selectedWater);
+  assert.deepEqual(selectedWater.provenance_refs, water.decision.signal.provenance_refs);
+  assert.equal(selectedWater.evidence_state, water.decision.signal.evidence_state);
+  assert.equal(selectedWater.signal_score, water.decision.signal.signal_score);
+  assert.ok(crowded.coverage.covered_dimensions.includes('water'));
+  assert.ok(!crowded.coverage.missing_dimensions.includes('water'));
   assert.equal(crowded.decision_authority, false);
   assert.ok(state.signals[waterId], 'admitted water signal remains in state');
+  assert.deepEqual(run(state).findings, crowded.findings, 'stable repeated selection');
+
+  for (const override of [
+    { observed_at: '2025-01-01T00:00:00.000Z' },
+    { region_keys: ['unrelated-region'] },
+    { signal_score: 0.1 }
+  ]) {
+    const excluded = structuredClone(state);
+    Object.assign(excluded.signals[waterId], override);
+    const result = run(excluded);
+    assert.equal(result.findings.length, 20);
+    assert.ok(result.findings.every(row => row.source_family === 'nws-api'));
+    assert.ok(result.coverage.missing_dimensions.includes('water'));
+    assert.ok(result.evidence_acquisition_queue.some(row => row.dimension === 'water'));
+    assert.equal(result.decision_authority, false);
+  }
 });
