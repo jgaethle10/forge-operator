@@ -4,8 +4,8 @@ import {makeDossier} from "./quote-workflow.mjs";
 import {evaluatePropertyTrial} from "./property-validation.mjs";
 import {execFileSync} from "node:child_process";
 import {performance} from "node:perf_hooks";
-import {pathToFileURL} from "node:url";
-import {resolve,fileURLToPath} from "node:path";
+import {pathToFileURL,fileURLToPath} from "node:url";
+import {resolve} from "node:path";
 
 const FIXTURES=Object.freeze({"toppenish-city-hall":{"street":"21 W 1st Ave","city":"Toppenish"},"wapato-city-hall":{"street":"205 E 3rd St","city":"Wapato"},"union-gap-city-hall":{"street":"102 W Ahtanum Rd","city":"Union Gap"},"yakima-city-hall":{"street":"129 N 2nd St","city":"Yakima"}});
 for(const address of Object.values(FIXTURES))Object.freeze(address);
@@ -25,7 +25,7 @@ export async function capturePublicFixture({fixtureId,revision,research=research
  const dossier=makeDossier(r);
  const elapsed=Math.round(clock()-start);
  if(!Number.isSafeInteger(elapsed)||elapsed<0)throw Error("invalid_capture_duration");
- const sameAddress=(a,b)=>typeof a==="string"&&a.trim().replace(/\\s+/g," ").toUpperCase()===b.toUpperCase();
+ const sameAddress=(a,b)=>typeof a==="string"&&a.trim().replace(/\s+/g," ").toUpperCase()===b.toUpperCase();
  const identityMatches=dossier.identity_status==="parcel_candidate"&&sameAddress(dossier.fields.street.value,address.street)&&sameAddress(dossier.fields.city.value,address.city);
  const fields=Object.fromEntries(FIELDS.map(key=>{
   const row=dossier.fields[key];
