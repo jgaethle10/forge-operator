@@ -52,4 +52,47 @@ async function planThroughSystemia(request,{rootDir,now}={}){
  return plan;
 }
 
-export {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia};
+// Read-only projection of an authorized agency snapshot, not a CRM or receipt verifier.
+// All receipts below are opaque caller declarations, never independently authenticated here.
+function reviewAgencyQueue({tenant_ref,as_of,items}={}){
+ const timestamp=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(v)&&Number.isFinite(Date.parse(v));
+ if(!opaque(tenant_ref)||!timestamp(as_of)||!Array.isArray(items)||items.length>1000)throw Error("invalid_agency_snapshot");
+ const now=Date.parse(as_of),seen=new Map(),usedReceipts=new Set();
+ const allowed=["request","due_at","prepared_ref","authorization_ref","action_ref","action_at","note_ref","note_for_action_ref"];
+ const optionalRef=v=>v===undefined||v===null||opaque(v);
+ const contacts=new Set(["renewal_review","cancellation_review","correspondence_draft"]);
+ for(const item of items){
+  if(!item||Object.keys(item).some(k=>!allowed.includes(k)))throw Error("invalid_agency_queue_item");
+  const task=planInsuranceTask(item.request);
+  if(task.tenant_ref!==tenant_ref)throw Error("cross_tenant_snapshot");
+  const {due_at=null,prepared_ref=null,authorization_ref=null,action_ref=null,action_at=null,note_ref=null,note_for_action_ref=null}=item;
+  if((due_at!==null&&!timestamp(due_at))||[prepared_ref,authorization_ref,action_ref,note_ref,note_for_action_ref].some(x=>!optionalRef(x))||
+   (action_at!==null&&(!timestamp(action_at)||Date.parse(action_at)>now))||Boolean(action_ref)!==Boolean(action_at))throw Error("invalid_agency_queue_evidence");
+  const row={task_id:task.task_id,kind:task.kind,due_at,prepared_ref,authorization_ref,action_ref,action_at,note_ref,note_for_action_ref};
+  const key=task.task_id,prior=seen.get(key);
+  if(prior){if(JSON.stringify(prior)!==JSON.stringify(row))throw Error("conflicting_task_snapshot");continue;}
+  for(const receipt of [prepared_ref,authorization_ref,action_ref,note_ref].filter(Boolean)){
+   if(usedReceipts.has(receipt))throw Error("reused_agency_receipt");
+   usedReceipts.add(receipt);
+  }
+  seen.set(key,row);
+ }
+ const rows=[...seen.values()].map(r=>{
+  const contact=contacts.has(r.kind);
+  const inconsistent=(r.authorization_ref&&!r.prepared_ref)||(r.action_ref&&(!r.prepared_ref||!r.authorization_ref))||
+   ((r.note_ref||r.note_for_action_ref)&&(!contact||!r.note_ref||!r.action_ref||r.note_for_action_ref!==r.action_ref));
+  const stage=inconsistent?"evidence_conflict":r.action_ref?(contact?(r.note_ref?"documentation_declared":"account_note_required"):"action_declared"):
+   r.authorization_ref?"authorization_declared":r.prepared_ref?"prepared_declared":"not_prepared";
+  const open=!["documentation_declared","action_declared"].includes(stage);
+  const dueMs=r.due_at===null?null:Date.parse(r.due_at);
+  const priority=stage==="evidence_conflict"?0:!open?5:dueMs!==null&&dueMs<=now?0:
+   stage==="account_note_required"?1:dueMs!==null&&dueMs-now<=86400000?1:r.kind==="cancellation_review"?2:r.kind==="renewal_review"?3:4;
+  return {task_id:r.task_id,kind:r.kind,due_at:r.due_at,stage,priority,review_required:true,
+   next_review:stage==="evidence_conflict"?"reconcile_receipt_conflict":stage==="account_note_required"?"review_actual_contact_and_prepare_note":
+   !open?"verify_declared_receipts":stage==="authorization_declared"?"verify_authority_and_actual_outcome":stage==="prepared_declared"?"review_prepared_work":"prepare_review_task"};
+ }).sort((a,b)=>a.priority-b.priority||(a.due_at===null?Infinity:Date.parse(a.due_at))-(b.due_at===null?Infinity:Date.parse(b.due_at))||a.task_id.localeCompare(b.task_id));
+ const counts=Object.fromEntries(["not_prepared","prepared_declared","authorization_declared","action_declared","account_note_required","documentation_declared","evidence_conflict"].map(s=>[s,rows.filter(r=>r.stage===s).length]));
+ return {schema:"evercraft.insurance.queue-review.v1",as_of,rows,counts,receipt_authentication_verified:false,
+  snapshot_completeness_verified:false,execution_authorized:false,worker_started:false,crm_write_authorized:false};
+}
+export {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue};

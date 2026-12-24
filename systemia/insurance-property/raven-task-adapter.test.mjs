@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia} from "./raven-task-adapter.mjs";
+import {planInsuranceTask,prepareQuoteReview,buildInsuranceMissionRequest,planThroughSystemia,reviewAgencyQueue} from "./raven-task-adapter.mjs";
 import {makeDossier,projectQuote,GENERAL_PROFILE} from "./quote-workflow.mjs";
 const req={schema:"evercraft.insurance.task.v1",task_id:"synthetic_task",tenant_ref:"synthetic_tenant",private_context_ref:"synthetic_context",kind:"quote_preparation"};
 const dossier=()=>makeDossier({schema:"evercraft.insurance.yakima-research.v1",retrieved_at:"2026-12-22T00:00:00Z",identity:{status:"parcel_candidate",source_ref:"synthetic:parcel",parcel:{ASSESSOR_N:"12345678901",SITUS_ADDR:"100 Synthetic Ave",SITUS_CITY:"Toppenish"}},assessor:{characteristics:{status:"single_record_candidate",source_ref:"synthetic:assessor",records:[{YEAR_BLT:1972}]}}});
@@ -45,4 +45,41 @@ test("Raven quote handoff rejects forged identity and missing candidate timestam
  assert.equal(prepareQuoteReview({dossier:d,workflow:w}).fields.find(x=>x.field==="year_built").candidate_value,null);
  d.identity_status="ambiguous";
  assert.ok(prepareQuoteReview({dossier:d,workflow:w}).fields.every(x=>x.candidate_value===null));
+});
+
+const queueNow="2026-12-24T18:00:00Z";
+const queueItem=(id,kind="correspondence_draft",extra={})=>({request:{...req,task_id:id,kind},...extra});
+const reviewQueue=items=>reviewAgencyQueue({tenant_ref:req.tenant_ref,as_of:queueNow,items});
+const doneEvidence={prepared_ref:"prep_fixture_01",authorization_ref:"auth_fixture_01",action_ref:"action_fixture_01",action_at:"2026-12-24T17:00:00Z"};
+test("daily queue ranks overdue cancellation and missing notes before ordinary quote preparation",()=>{
+ const r=reviewQueue([queueItem("quote_fixture","quote_preparation"),queueItem("contact_fixture","correspondence_draft",doneEvidence),queueItem("cancel_fixture","cancellation_review",{due_at:"2026-12-24T16:00:00Z"})]);
+ assert.deepEqual(r.rows.map(x=>x.task_id),["cancel_fixture","contact_fixture","quote_fixture"]);
+ assert.equal(r.counts.account_note_required,1);assert.equal(r.execution_authorized,false);
+});
+test("prepared and authorized declarations are never action or documentation evidence",()=>{
+ const r=reviewQueue([queueItem("draft_fixture","correspondence_draft",{prepared_ref:"prep_fixture_02",authorization_ref:"auth_fixture_02"})]);
+ assert.equal(r.rows[0].stage,"authorization_declared");assert.equal(r.counts.documentation_declared,0);assert.equal(r.receipt_authentication_verified,false);
+});
+test("note declaration must bind exact action and cannot grant completion authority",()=>{
+ const item=queueItem("note_fixture","renewal_review",{...doneEvidence,note_ref:"note_fixture_01",note_for_action_ref:"action_fixture_01"});
+ assert.equal(reviewQueue([item]).rows[0].stage,"documentation_declared");
+ assert.equal(reviewQueue([{...item,note_for_action_ref:"unrelated_action"}]).rows[0].stage,"evidence_conflict");
+ assert.equal(reviewQueue([item]).crm_write_authorized,false);
+});
+test("queue refuses cross-tenant, conflicting duplicate, reused receipt and free text",()=>{
+ const a=queueItem("fixture_task_a","renewal_review",doneEvidence);
+ assert.equal(reviewQueue([a,a]).rows.length,1);
+ assert.throws(()=>reviewQueue([a,{...a,due_at:queueNow}]),/conflicting_task_snapshot/);
+ assert.throws(()=>reviewQueue([a,queueItem("fixture_task_b","renewal_review",doneEvidence)]),/reused_agency_receipt/);
+ assert.throws(()=>reviewQueue([{...a,request:{...a.request,tenant_ref:"other_tenant"}}]),/cross_tenant_snapshot/);
+ assert.throws(()=>reviewQueue([{...a,contact_text:"not allowed"}]),/invalid_agency_queue_item/);
+});
+test("inconsistent or future action declarations cannot close a task",()=>{
+ assert.equal(reviewQueue([queueItem("broken_fixture","renewal_review",{action_ref:"action_fixture_02",action_at:queueNow})]).rows[0].stage,"evidence_conflict");
+ assert.throws(()=>reviewQueue([queueItem("future_fixture","renewal_review",{...doneEvidence,action_at:"2026-12-25T00:00:00Z"})]),/invalid_agency_queue_evidence/);
+});
+test("queue output excludes context and receipt references and remains review-only",()=>{
+ const r=reviewQueue([queueItem("context_fixture","renewal_review",doneEvidence)]);
+ const s=JSON.stringify(r);for(const v of [req.private_context_ref,req.tenant_ref,...Object.values(doneEvidence).slice(0,3)])assert.ok(!s.includes(v));
+ assert.equal(r.worker_started,false);assert.equal(r.snapshot_completeness_verified,false);
 });
