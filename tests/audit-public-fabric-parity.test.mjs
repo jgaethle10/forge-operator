@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {assessFabricParity} from '../scripts/audit-public-fabric-parity.mjs';
+import {assessFabricParity,projectParitySource,collectPaginatedCatalog} from '../scripts/audit-public-fabric-parity.mjs';
 
 const source={capabilities:[
  {public_id:'known-v1',public_url:'https://fabric.systemiacommandcenters.com/capabilities/known-v1'},
@@ -81,4 +81,52 @@ test('scoped, unexpired $250 Workflow X-Ray source-only exception reports missin
  const expired=assessFabricParity({...args,source:extendedSource,observations:observed,exceptions:scopedExceptions,now:'2026-10-22T00:00:00Z'});
  assert.equal(expired.ok,false);
  assert.ok(expired.findings.includes('source_live_exception_expired'));
+});
+
+test('source projection preserves machine routes and includes discovery supplements',()=>{
+ const extra={public_id:'product:findmypart',connections:[{type:'mcp',url:'https://fabric.systemiacommandcenters.com/mcp'},{type:'website',url:'https://example.test/findmypart/'}]};
+ const rows=[...source.capabilities.map(row=>({public_id:row.public_id,connections:[]})),extra];
+ const projected=projectParitySource(source,rows);
+ assert.deepEqual(projected.capabilities,[...source.capabilities,{public_id:extra.public_id,public_url:'https://example.test/findmypart/'}]);
+ assert.throws(()=>projectParitySource(source,[extra]),/lost_machine_id/);
+ assert.throws(()=>projectParitySource(source,[...rows,{public_id:'no-site'}]),/missing_public_url/);
+ assert.throws(()=>projectParitySource(source,[...rows,extra]),/invalid_id/);
+});
+const fixtureCatalog=Array.from({length:125},(_,i)=>({public_id:'fixture-'+i}));
+function pageFixture({limit,offset}){
+ const capabilities=fixtureCatalog.slice(offset,offset+limit);
+ const next=offset+capabilities.length;
+ return {ok:true,transactional:false,external_action_taken:false,total:fixtureCatalog.length,
+  offset,returned:capabilities.length,capabilities,next_offset:next<fixtureCatalog.length?next:null};
+}
+test('live catalog walks both pages and retains all 125 IDs',async()=>{
+ const offsets=[];
+ const ids=await collectPaginatedCatalog(async args=>{offsets.push(args.offset);return pageFixture(args);});
+ assert.deepEqual(offsets,[0,100]);
+ assert.deepEqual(ids,fixtureCatalog.map(entry=>entry.public_id));
+});
+test('pagination rejects duplicate IDs, shifting totals, premature cursors and unsafe responses',async()=>{
+ for(const mutation of [
+  out=>({...out,next_offset:null}),
+  out=>({...out,next_offset:0}),
+  out=>({...out,transactional:true}),
+  out=>({...out,returned:99}),
+  out=>({...out,capabilities:[...out.capabilities.slice(0,99),out.capabilities[0]]})
+ ])await assert.rejects(collectPaginatedCatalog(async args=>mutation(pageFixture(args))),/mcp_catalog/);
+ await assert.rejects(collectPaginatedCatalog(async args=>args.offset===100?
+  {...pageFixture(args),total:126}:pageFixture(args)),/mcp_catalog/);
+ await assert.rejects(collectPaginatedCatalog(async args=>args.offset===100?
+  {...pageFixture(args),next_offset:125}:pageFixture(args)),/mcp_catalog/);
+});
+test('full discovery catalog does not bypass strict extra/missing route and payment gates',()=>{
+ const extra={public_id:'product:findmypart',public_url:'https://example.test/findmypart/'};
+ const projected={capabilities:[...source.capabilities,extra]};
+ const observed=[...observations,{public_id:extra.public_id,url:extra.public_url,status:200}];
+ const complete={...args,source:projected,liveIds:['known-v1',extra.public_id],health:{...health,capability_count:2},observations:observed};
+ const good=assessFabricParity(complete);
+ assert.equal(good.ok,true);
+ assert.equal(good.checkout_end_to_end_verified,false);
+ assert.equal(good.release_lineage_state,'HOLD_MISSING_DEPLOYMENT_LINEAGE');
+ assert.ok(assessFabricParity({...complete,observations}).findings.includes('source_route_not_checked:'+extra.public_id));
+ assert.ok(assessFabricParity({...complete,liveIds:['known-v1','unreviewed']}).findings.includes('unexpected_live_catalog_extra:unreviewed'));
 });
