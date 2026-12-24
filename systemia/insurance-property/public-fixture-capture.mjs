@@ -22,9 +22,9 @@ export async function capturePublicFixture({fixtureId,revision,research=research
  const address={...FIXTURES[fixtureId]};
  const start=clock();
  const r=await research({address});
+ const dossier=makeDossier(r);
  const elapsed=Math.round(clock()-start);
  if(!Number.isSafeInteger(elapsed)||elapsed<0)throw Error("invalid_capture_duration");
- const dossier=makeDossier(r);
  const sameAddress=(a,b)=>typeof a==="string"&&a.trim().replace(/\\s+/g," ").toUpperCase()===b.toUpperCase();
  const identityMatches=dossier.identity_status==="parcel_candidate"&&sameAddress(dossier.fields.street.value,address.street)&&sameAddress(dossier.fields.city.value,address.city);
  const fields=Object.fromEntries(FIELDS.map(key=>{
