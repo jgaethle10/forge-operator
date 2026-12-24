@@ -23,7 +23,7 @@ function setup(t){
   const save=()=>fs.writeFileSync(manifestPath,JSON.stringify(manifest));
   save();return {manifest,save,manifestPath,outputRoot};
 }
-function adapter(calls,{failPlan,failRender,badHash,badBoundary}={}){
+function adapter(calls,{failPlan,failRender,badHash,badBoundary,badAudio,badClip}={}){
   return ({inputFile,dir,mode})=>{
     const input=JSON.parse(fs.readFileSync(inputFile,'utf8'));
     const key=input.brief.id+':'+input.format;
@@ -36,7 +36,11 @@ function adapter(calls,{failPlan,failRender,badHash,badBoundary}={}){
     if(key===failRender)throw Error('fixture render failure');
     const videoPath=path.join(dir,'test-bytes.bin'),bytes=Buffer.from(key);
     fs.writeFileSync(videoPath,bytes);
-    const receipt={schema:'evercraft.fallen.approved-commercial-render.v1',
+    const audioQcReceiptPath=path.join(dir,'fixture-audio.json');
+    const clipManifestPath=path.join(dir,'fixture-clip.json');
+    fs.writeFileSync(audioQcReceiptPath,JSON.stringify({status:'accepted',sha256:key===badAudio?'0'.repeat(64):hash(bytes)}));
+    fs.writeFileSync(clipManifestPath,JSON.stringify({media:{sha256:hash(bytes)},boundaries:{publicationAuthorityGranted:key===badClip}}));
+    const receipt={schema:'evercraft.fallen.approved-commercial-render.v1',audioQcReceiptPath,clipManifestPath,
       status:'rendered_and_technically_qc_accepted',videoPath,
       mediaSha256:key===badHash?'0'.repeat(64):hash(bytes),
       boundaries:{platformPublished:false,publicationAuthorityGranted:key===badBoundary}};
@@ -63,7 +67,7 @@ test('all plans precede render; successful fixture receipts remain review only',
   assert.equal(r.status,'all_technical_masters_awaiting_review');
   assert.ok(calls.slice(0,4).every(x=>x.startsWith('plan:')));
   assert.ok(calls.slice(4).every(x=>x.startsWith('render:')));
-  assert.ok(r.jobs.every(j=>j.mediaSha256&&j.renderReceiptSha256));
+  assert.ok(r.jobs.every(j=>j.mediaSha256&&j.renderReceiptSha256&&j.audioQcReceiptSha256&&j.clipManifestSha256));
   assert.equal(r.customerReady,false);assert.equal(r.externalDeliveryPerformed,false);
 });
 test('partial failure preserves other variant receipts',t=>{
@@ -92,4 +96,13 @@ test('prior attempt cannot be overwritten',t=>{
   runCommercialSeries({...s,invoke:adapter(calls)});
   assert.throws(()=>runCommercialSeries({...s,invoke:adapter(calls)}),/EEXIST/);
   assert.equal(calls.length,4);
+});
+
+test('encoded audio and Clip handoff receipts must bind the exact master and retain release hold',t=>{
+  const s=setup(t),calls=[];
+  const r=runCommercialSeries({...s,mode:'render',invoke:adapter(calls,{badAudio:'alpha:9:16',badClip:'beta:16:9'})});
+  assert.equal(r.status,'partial_render_blocked');
+  assert.equal(r.jobs[0].blocker,'series_audio_receipt_mismatch');
+  assert.equal(r.jobs[3].blocker,'series_clip_receipt_mismatch');
+  assert.equal(r.jobs.filter(j=>j.state==='technical_master_only_awaiting_independent_review').length,2);
 });
