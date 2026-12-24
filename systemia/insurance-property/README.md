@@ -122,3 +122,8 @@ The same local console exposes a separate token-protected `/task-plan` POST that
 ### Account-note evidence reconciliation (source comparison only)
 
 Reuses the canonical Interaction Ledger event schema and exact JSON body SHA-256 from `systemia/interaction-ledger/ledger.mjs` (blob f51ba452d1c2d087160e4fca851f6d9b4f85ab51, identical at the reviewed main and this candidate). Explicit selected task must be in `account_note_required` state. Compare its original action reference/time and tenant/task/private-context binding to a supplied outbound ledger event and separately supplied subject/digest binding; reject malformed, altered, cross-context, future-recorded or already-documented records. Return only review metadata, never raw event, subject or digest. A matching hash is not signature verification, a provider receipt, or evidence that a person was reached. No note text until independently authenticated private-source binding and actual outcome are established. #2638's historical dependency review remains a separate reusable pattern; no second ledger, registry, provider adapter or scheduler. This helper is not exposed to the browser. All fixtures synthetic. Fresh CI and separately authorized private source integration required.
+
+
+## Independent security and vendor readiness
+
+See [SECURITY-READINESS.md](SECURITY-READINESS.md) for the source-grounded approval boundary, data-flow inventory, evidence gaps and proposed acceptance tests. Employer device deployment and real agency data remain held; this document is not authorization.
