@@ -1,0 +1,21 @@
+import assert from 'node:assert/strict';
+import {projectHistoricalWork} from './superteam-projection.mjs';
+const ver={record_sha256:'a'.repeat(64),snapshot_sha256_refs:['b'.repeat(64)],source_is_sample:false,historical_canary_pass:true,historical_status:'completed',historical_agent_name:'PRIVATE_SENTINEL'};
+const row={source_entity:'AgentWorkTrace',record_id:'private-id',versions:[ver],state:'historical_record_review_required',execution_authorized:false};
+const review=(...rows)=>({schema:'evercraft.superteam.historical-work-review.v1',execution_authorized:false,rows});
+const pos={record_id:'opaque-one',source_stream:'opaque-stream',source_sequence:7,archive_ref:'opaque-archive',record_sha256:'c'.repeat(64),record_date:'2026-12-07',project:'Evercraft',system:'Systemia',capability:'Review',decision_ref:'',github_issue:'',workflow_ref:'',privacy:'approved_internal_metadata',source_order_receipt:'custody-order-1'};
+const run=(rows=[row],resolver=async()=>pos)=>projectHistoricalWork(review(...rows),{resolveApprovedPosition:resolver});
+let n=0;async function check(name,fn){await fn();n++;console.log('PASS '+name)}
+await check('metadata only and historical status never promoted',async()=>{const x=await run();const r=x.projection.records[0];assert.equal(r.state,'raw_history');assert.equal(r.verification_status,'unverified');assert.equal(r.record_sha256,pos.record_sha256);assert.equal(JSON.stringify(x).includes('PRIVATE_SENTINEL'),false);assert.equal(JSON.stringify(x).includes('private-id'),false);assert.equal(x.report.admitted_count,0)});
+await check('source order from custody resolver',async()=>{const other={...row,record_id:'private-two'};const x=await run([row,other],async q=>q.source_record_id===row.record_id?pos:{...pos,record_id:'opaque-two',source_sequence:2});assert.deepEqual(x.projection.records.map(r=>r.source_sequence),[2,7])});
+await check('receipt mapped but not verified',async()=>{const x=await run([{...row,source_entity:'AgentMemoryExecutionReceipt'}]);assert.equal(x.projection.records[0].record_type,'ExecutionReceipt');assert.equal(x.projection.records[0].category,'receipt');assert.deepEqual(x.projection.records[0].receipt_refs,[])});
+await check('conflict held before resolver',async()=>{const x=await run([{...row,versions:[ver,{...ver,record_sha256:'d'.repeat(64)}]}],async()=>{throw Error('should not call')});assert.equal(x.report.holds.conflicting_versions,1);assert.equal(x.report.holds.resolver_unavailable,0)});
+await check('sample held',async()=>assert.equal((await run([{...row,versions:[{...ver,source_is_sample:true}]}])).report.holds.sample_record,1));
+await check('missing custody position held',async()=>assert.equal((await run([row],async()=>({...pos,source_order_receipt:''}))).report.holds.position_or_privacy_unverified,1));
+await check('privacy excluded',async()=>assert.equal((await run([row],async()=>({...pos,privacy:'excluded'}))).projection.records.length,0));
+await check('extra raw field rejected',async()=>assert.equal((await run([row],async()=>({...pos,raw:'private'}))).projection.records.length,0));
+await check('source position collision quarantines both',async()=>{const x=await run([row,{...row,record_id:'other'}],async q=>({...pos,record_id:q.source_record_id==='other'?'two':'one'}));assert.equal(x.projection.records.length,0);assert.equal(x.report.holds.identity_or_position_collision,2)});
+await check('opaque identity collision quarantines both',async()=>{const x=await run([row,{...row,record_id:'other'}],async q=>({...pos,source_sequence:q.source_record_id==='other'?8:7}));assert.equal(x.report.holds.identity_or_position_collision,2)});
+await check('duplicate upstream identity rejected',async()=>assert.rejects(()=>run([row,row]),/duplicate_crosswalk_identity/));
+await check('resolver error held without private message',async()=>{const x=await run([row],async()=>{throw Error('PRIVATE_PATH')});assert.equal(x.report.holds.resolver_unavailable,1);assert.equal(JSON.stringify(x).includes('PRIVATE_PATH'),false)});
+console.log(n+' checks passed; synthetic only');
