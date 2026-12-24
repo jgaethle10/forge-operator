@@ -323,7 +323,8 @@
     "lineage:fsck": "node systemia/lineage/cli.mjs fsck",
     "proof:saban-capacity-lifecycle": "node systemia/saban/capacity-lifecycle.proof.mjs",
     "proof:saban-capacity-reclamation-executor": "node systemia/saban/capacity-reclamation-executor.proof.mjs",
-    "proof:saban-failure-domain-audit": "node systemia/saban/failure-domain-audit.proof.mjs"
+    "proof:saban-failure-domain-audit": "node systemia/saban/failure-domain-audit.proof.mjs",
+    "test:world-forge": "node --import tsx --test systemia/media-studio/world-forge*.test.ts"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
