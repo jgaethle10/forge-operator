@@ -50,3 +50,5 @@ if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.u
   if(!receipt.fixture_identity_matches)process.exitCode=2;
  }catch(e){console.error("Public fixture capture held:",["explicit_public_fixture_required","clean_checkout_required","source_changed_during_capture"].includes(e?.message)?e.message:"capture_failed");process.exitCode=1;}
 }
+
+export {FIXTURES as PUBLIC_FIXTURES,FIELDS as PUBLIC_FIXTURE_FIELDS};
