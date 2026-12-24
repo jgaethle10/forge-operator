@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { transformPointByWorldForgeMatrix, worldForgeWorldPosition, worldWorldForgeMatrix } from './world-forge-transform.js';
 import {
   validateWorldForgeProject,
   worldForgeDigest,
@@ -60,28 +61,8 @@ function normalize(v:Vec3):Vec3{
   return {x:v.x/length,y:v.y/length,z:v.z/length};
 }
 
-function rotateX(v:Vec3,rad:number):Vec3{
-  const c=Math.cos(rad),s=Math.sin(rad);
-  return {x:v.x,y:v.y*c-v.z*s,z:v.y*s+v.z*c};
-}
-function rotateY(v:Vec3,rad:number):Vec3{
-  const c=Math.cos(rad),s=Math.sin(rad);
-  return {x:v.x*c+v.z*s,y:v.y,z:-v.x*s+v.z*c};
-}
-function rotateZ(v:Vec3,rad:number):Vec3{
-  const c=Math.cos(rad),s=Math.sin(rad);
-  return {x:v.x*c-v.y*s,y:v.x*s+v.y*c,z:v.z};
-}
-function transformPoint(node:WorldForgeNode,point:Vec3):Vec3{
-  let value={
-    x:point.x*node.transform.scale.x,
-    y:point.y*node.transform.scale.y,
-    z:point.z*node.transform.scale.z,
-  };
-  value=rotateX(value,node.transform.rotationDeg.x*Math.PI/180);
-  value=rotateY(value,node.transform.rotationDeg.y*Math.PI/180);
-  value=rotateZ(value,node.transform.rotationDeg.z*Math.PI/180);
-  return add(value,node.transform.position);
+function transformPoint(matrix:Float32Array,point:Vec3):Vec3{
+  return transformPointByWorldForgeMatrix(matrix,point);
 }
 
 const CUBE_VERTICES:Vec3[]=[
@@ -110,29 +91,51 @@ function uniqueFaceEdges(faces:number[][]){
   return edges;
 }
 
-function nodeLines(node:WorldForgeNode):Line3[]{
+function assetGeometryMesh(project:WorldForgeProject,assetId:string){
+  const asset=project.assets.find(item=>item.id===assetId);
+  const geometry=asset?.metadata?.worldEngineGeometry as Record<string,unknown>|undefined;
+  const positions=geometry?.positions;
+  if(!Array.isArray(positions)||positions.length<9||positions.length%3!==0) return null;
+  const vertices:Vec3[]=[];
+  for(let index=0;index<positions.length;index+=3){
+    const x=positions[index],y=positions[index+1],z=positions[index+2];
+    if(![x,y,z].every(value=>typeof value==='number'&&Number.isFinite(value))) return null;
+    vertices.push({x:Number(x),y:Number(y),z:Number(z)});
+  }
+  const rawIndices=geometry.indices;
+  const indices=Array.isArray(rawIndices)?rawIndices.map(Number):Array.from({length:vertices.length},(_,index)=>index);
+  if(indices.length<3||indices.length%3!==0||indices.some(index=>!Number.isInteger(index)||index<0||index>=vertices.length)) return null;
+  const faces:number[][]=[];
+  for(let index=0;index<indices.length;index+=3) faces.push([indices[index],indices[index+1],indices[index+2]]);
+  return {vertices,faces};
+}
+
+function nodeLines(project:WorldForgeProject,node:WorldForgeNode):Line3[]{
   if(node.kind!=='mesh'||node.visible===false||!node.geometry) return [];
+  const matrix=worldWorldForgeMatrix(project.nodes,node.id);
   const geometry=node.geometry;
   if(geometry.kind==='primitive'&&geometry.primitive==='cube'){
     return CUBE_EDGES.map(([a,b])=>({
-      a:transformPoint(node,CUBE_VERTICES[a]),
-      b:transformPoint(node,CUBE_VERTICES[b]),
+      a:transformPoint(matrix,CUBE_VERTICES[a]),
+      b:transformPoint(matrix,CUBE_VERTICES[b]),
     }));
   }
-  if(geometry.kind==='editable_mesh'){
-    const mesh=geometry.mesh;
-    const edges=uniqueFaceEdges(mesh.faces);
-    return edges.map(([a,b])=>({
-      a:transformPoint(node,mesh.vertices[a]),
-      b:transformPoint(node,mesh.vertices[b]),
-    }));
-  }
-  return [];
+  const mesh=geometry.kind==='editable_mesh'
+    ? geometry.mesh
+    : geometry.kind==='asset'
+      ? assetGeometryMesh(project,geometry.assetId)
+      : null;
+  if(!mesh) return [];
+  const edges=uniqueFaceEdges(mesh.faces);
+  return edges.map(([a,b])=>({
+    a:transformPoint(matrix,mesh.vertices[a]),
+    b:transformPoint(matrix,mesh.vertices[b]),
+  }));
 }
 
-function cameraBasis(camera:WorldForgeNode){
+function cameraBasis(project:WorldForgeProject,camera:WorldForgeNode){
   if(camera.kind!=='camera'||!camera.camera) throw new Error('native_preview_camera_invalid');
-  const eye=camera.transform.position;
+  const eye=worldForgeWorldPosition(project.nodes,camera.id);
   const target=camera.camera.lookAt??{x:0,y:0,z:0};
   const forward=normalize(sub(target,eye));
   const worldUp:Vec3={x:0,y:0,z:1};
@@ -194,7 +197,6 @@ export function renderWorldForgeNativePreview(input:{
   if(input.project.simulations.length) unsupportedFeatures.push('simulation');
   if(input.project.nodes.some(node=>node.kind==='volume')) unsupportedFeatures.push('volumetrics');
   if(input.project.nodes.some(node=>node.geometry?.kind==='procedural')) unsupportedFeatures.push('procedural_geometry');
-  if(input.project.nodes.some(node=>node.geometry?.kind==='asset')) unsupportedFeatures.push('asset_mesh_geometry');
   if(input.project.nodes.some(node=>node.geometry?.kind==='primitive'&&node.geometry.primitive!=='cube')){
     unsupportedFeatures.push('non_cube_primitives');
   }
@@ -202,11 +204,11 @@ export function renderWorldForgeNativePreview(input:{
     throw new Error(`native_preview_unsupported:${[...new Set(unsupportedFeatures)].join(',')}`);
   }
 
-  const basis=cameraBasis(camera);
+  const basis=cameraBasis(input.project,camera);
   const focalLengthMm=camera.camera.focalLengthMm??50;
   const sensorWidthMm=camera.camera.sensorWidthMm??36;
   const near=camera.camera.near??.01;
-  const lines=input.project.nodes.flatMap(node=>nodeLines(node));
+  const lines=input.project.nodes.flatMap(node=>nodeLines(input.project,node));
 
   const projected=lines.map(line=>{
     const a=projectPoint({

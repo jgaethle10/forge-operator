@@ -1,4 +1,6 @@
 import { renderWorldForgeNativeSolidPreview } from './world-forge-native-solid-preview.js';
+import { Buffer } from 'node:buffer';
+import { importGltfToWorldForge } from './world-forge-gltf.js';
 import { renderWorldForgeNativePreview } from './world-forge-native-preview.js';
 import { buildWorldForgeCinematicShot } from './world-forge-cinematic.js';
 import { compileWorldForgeCommand } from './world-forge-command.js';
@@ -193,6 +195,59 @@ export function registerWorldForgeRoutes(app:Express,deps:WorldForgeHttpDeps){
         project,
         validation:validateWorldForgeProject(project),
       });
+    },
+  );
+
+  app.post(
+    '/api/fallen/world-forge/import-gltf',
+    rateLimit(20,60*60*1000),
+    (req:Request,res:Response)=>{
+      const encoded=req.body?.sourceBase64;
+      if(typeof encoded!=='string'||encoded.length===0||encoded.length>6*1024*1024){
+        badRequest(res,'A base64-encoded glTF/GLB source of at most 4 MB is required.');
+        return;
+      }
+      const source=Buffer.from(encoded,'base64');
+      if(source.byteLength===0||source.byteLength>4*1024*1024||
+        source.toString('base64').replace(/=+$/,'')!==encoded.replace(/=+$/,'')){
+        badRequest(res,'The glTF/GLB source encoding or size is invalid.');
+        return;
+      }
+      const rightsState=String(req.body?.rightsState??'unknown');
+      if(!['owned','licensed','public_domain','restricted','unknown'].includes(rightsState)){
+        badRequest(res,'The declared rights state is invalid.');
+        return;
+      }
+      const license=String(req.body?.license??'unknown').slice(0,256);
+      const sourceRef=String(req.body?.sourceRef??'').slice(0,512);
+      const attribution=req.body?.attribution===undefined
+        ? undefined
+        : String(req.body.attribution).slice(0,1024);
+      try{
+        const result=importGltfToWorldForge(source,{
+          sourceRef,
+          rightsState: rightsState as 'owned'|'licensed'|'public_domain'|'restricted'|'unknown',
+          license,
+          attribution,
+          title:typeof req.body?.title==='string'?req.body.title.slice(0,200):undefined,
+          maxSourceBytes:4*1024*1024,
+          maxBufferBytes:4*1024*1024,
+          maxPrimitives:32,
+          maxTotalVertices:25000,
+          maxDecodedTextureBytes:4*1024*1024
+        });
+        res.json({
+          success:true,
+          project:result.project,
+          receipt:result.receipt,
+          validation:result.validation
+        });
+      }catch(error){
+        res.status(422).json({
+          success:false,
+          error:error instanceof Error?error.message:String(error)
+        });
+      }
     },
   );
 

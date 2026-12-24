@@ -1,3 +1,4 @@
+import { quaternionToEulerDegrees } from './world-forge-transform.js';
 import {
   extrudeNodeFaceOperation,
   insetNodeFaceOperation,
@@ -294,13 +295,16 @@ export function compileWorldForgeCommand(input:{
   if(rotate){
     const axis=rotate[1] as 'x'|'y'|'z';
     const delta=numberFrom(rotate[2],0);
-    const value=target.transform.rotationDeg[axis]+delta;
+    const currentRotation=target.transform.rotationQuaternion
+      ? quaternionToEulerDegrees(target.transform.rotationQuaternion)
+      : target.transform.rotationDeg;
+    const value=currentRotation[axis]+delta;
     return {
       ...base,status:'accepted',targetNodeId:target.id,reasons:[],
       operations:[{
         type:'set_transform',
         nodeId:target.id,
-        transform:partialTransform('rotationDeg',target.transform,axis,value),
+        transform:partialTransform('rotationDeg',{...target.transform,rotationDeg:currentRotation},axis,value),
       }],
       explanation:`Rotate ${target.name} ${delta}° around ${axis.toUpperCase()}.`,
     };

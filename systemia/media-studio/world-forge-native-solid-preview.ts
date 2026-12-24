@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { transformPointByWorldForgeMatrix, worldForgeWorldPosition, worldWorldForgeMatrix } from './world-forge-transform.js';
 import {
   validateWorldForgeProject,
   worldForgeDigest,
@@ -77,28 +78,8 @@ function normalize(v:Vec3):Vec3{
   const n=length(v)||1;
   return {x:v.x/n,y:v.y/n,z:v.z/n};
 }
-function rotateX(v:Vec3,rad:number):Vec3{
-  const c=Math.cos(rad),s=Math.sin(rad);
-  return {x:v.x,y:v.y*c-v.z*s,z:v.y*s+v.z*c};
-}
-function rotateY(v:Vec3,rad:number):Vec3{
-  const c=Math.cos(rad),s=Math.sin(rad);
-  return {x:v.x*c+v.z*s,y:v.y,z:-v.x*s+v.z*c};
-}
-function rotateZ(v:Vec3,rad:number):Vec3{
-  const c=Math.cos(rad),s=Math.sin(rad);
-  return {x:v.x*c-v.y*s,y:v.x*s+v.y*c,z:v.z};
-}
-function transformPoint(node:WorldForgeNode,point:Vec3):Vec3{
-  let value={
-    x:point.x*node.transform.scale.x,
-    y:point.y*node.transform.scale.y,
-    z:point.z*node.transform.scale.z,
-  };
-  value=rotateX(value,node.transform.rotationDeg.x*Math.PI/180);
-  value=rotateY(value,node.transform.rotationDeg.y*Math.PI/180);
-  value=rotateZ(value,node.transform.rotationDeg.z*Math.PI/180);
-  return add(value,node.transform.position);
+function transformPoint(matrix:Float32Array,point:Vec3):Vec3{
+  return transformPointByWorldForgeMatrix(matrix,point);
 }
 function average(points:Vec3[]):Vec3{
   const total=points.reduce((sum,point)=>add(sum,point),{x:0,y:0,z:0});
@@ -122,14 +103,40 @@ const CUBE_FACES=[
   [3,0,4,7],
 ];
 
-function geometryMesh(node:WorldForgeNode):WorldForgeEditableMesh|null{
+function assetGeometryMesh(project:WorldForgeProject,assetId:string):WorldForgeEditableMesh|null{
+  const asset=project.assets.find(item=>item.id===assetId);
+  const geometry=asset?.metadata?.worldEngineGeometry as Record<string,unknown>|undefined;
+  const positions=geometry?.positions;
+  if(!asset||!geometry) throw new Error('native_solid_asset_geometry_unsupported');
+  if(!Array.isArray(positions)||positions.length<9||positions.length%3!==0) throw new Error('native_solid_asset_geometry_invalid');
+  const vertices:Vec3[]=[];
+  for(let index=0;index<positions.length;index+=3){
+    const x=positions[index],y=positions[index+1],z=positions[index+2];
+    if(![x,y,z].every(value=>typeof value==='number'&&Number.isFinite(value))) throw new Error('native_solid_asset_geometry_invalid');
+    vertices.push({x:Number(x),y:Number(y),z:Number(z)});
+  }
+  const rawIndices=geometry?.indices;
+  const indices=Array.isArray(rawIndices)
+    ? rawIndices.map(Number)
+    : Array.from({length:vertices.length},(_,index)=>index);
+  if(indices.length<3||indices.length%3!==0||indices.some(index=>!Number.isInteger(index)||index<0||index>=vertices.length)){
+    throw new Error('native_solid_asset_geometry_invalid');
+  }
+  const faces:number[][]=[];
+  for(let index=0;index<indices.length;index+=3){
+    faces.push([indices[index],indices[index+1],indices[index+2]]);
+  }
+  return {vertices,faces};
+}
+
+function geometryMesh(project:WorldForgeProject,node:WorldForgeNode):WorldForgeEditableMesh|null{
   if(node.kind!=='mesh'||node.visible===false||!node.geometry) return null;
   if(node.geometry.kind==='primitive'){
     if(node.geometry.primitive!=='cube') throw new Error(`native_solid_unsupported_primitive:${node.geometry.primitive}`);
     return {vertices:CUBE_VERTICES,faces:CUBE_FACES};
   }
   if(node.geometry.kind==='editable_mesh') return node.geometry.mesh;
-  if(node.geometry.kind==='asset') throw new Error('native_solid_asset_geometry_unsupported');
+  if(node.geometry.kind==='asset') return assetGeometryMesh(project,node.geometry.assetId);
   if(node.geometry.kind==='procedural') throw new Error('native_solid_procedural_geometry_unsupported');
   return null;
 }
@@ -142,11 +149,12 @@ function materialFor(project:WorldForgeProject,node:WorldForgeNode){
 function sceneFaces(project:WorldForgeProject):Face3[]{
   const faces:Face3[]=[];
   for(const node of project.nodes){
-    const mesh=geometryMesh(node);
+    const mesh=geometryMesh(project,node);
     if(!mesh) continue;
     const material=materialFor(project,node);
+    const matrix=worldWorldForgeMatrix(project.nodes,node.id);
     for(const face of mesh.faces){
-      const points=face.map(index=>transformPoint(node,mesh.vertices[index]));
+      const points=face.map(index=>transformPoint(matrix,mesh.vertices[index]));
       faces.push({
         node,
         points,
@@ -159,9 +167,9 @@ function sceneFaces(project:WorldForgeProject):Face3[]{
   return faces;
 }
 
-function cameraBasis(camera:WorldForgeNode){
+function cameraBasis(project:WorldForgeProject,camera:WorldForgeNode){
   if(camera.kind!=='camera'||!camera.camera) throw new Error('native_solid_camera_invalid');
-  const eye=camera.transform.position;
+  const eye=worldForgeWorldPosition(project.nodes,camera.id);
   const target=camera.camera.lookAt??{x:0,y:0,z:0};
   const forward=normalize(sub(target,eye));
   const worldUp:Vec3={x:0,y:0,z:1};
@@ -208,10 +216,11 @@ function faceBrightness(project:WorldForgeProject,face:Face3){
     let direction:Vec3;
     let attenuation=1;
 
+    const lightPosition=worldForgeWorldPosition(project.nodes,light.id);
     if(component.type==='sun'){
-      direction=normalize(mul(light.transform.position,-1));
+      direction=normalize(mul(lightPosition,-1));
     }else{
-      const delta=sub(light.transform.position,face.center);
+      const delta=sub(lightPosition,face.center);
       const distance=Math.max(.001,length(delta));
       direction=normalize(delta);
       const range=component.range??12;
@@ -260,7 +269,7 @@ export function renderWorldForgeNativeSolidPreview(input:{
   if(input.project.simulations.length) throw new Error('native_solid_simulation_unsupported');
   if(input.project.nodes.some(node=>node.kind==='volume')) throw new Error('native_solid_volumetrics_unsupported');
 
-  const basis=cameraBasis(camera);
+  const basis=cameraBasis(input.project,camera);
   const focalLengthMm=camera.camera.focalLengthMm??50;
   const sensorWidthMm=camera.camera.sensorWidthMm??36;
   const near=camera.camera.near??.01;

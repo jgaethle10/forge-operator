@@ -212,6 +212,18 @@ npm run media:studio -- world-intel ./tmp/story.json ./tmp/world-stage.json ./tm
 
 This is intended for Week in Motion, TOWI, FAIE and other geography/time/scale-heavy stories where the visuals need to carry the explanation rather than sit behind typography.
 
+## World Forge glTF / GLB scene intake
+
+The native World Forge editor at `/fallen/world-forge` can import glTF 2.0 and GLB 2.0 into its canonical project schema. Scene hierarchy, local transforms, shared geometry assets, scalar PBR material state and embedded PNG texture assets are preserved, with source and rights declarations recorded in the import receipt.
+
+Use **Import glTF / GLB** in the editor for browser uploads up to 4 MB. For larger local files, prepare a payload containing `sourcePath` and explicit `options` (`sourceRef`, `rightsState`, `license`) and run:
+
+```bash
+npm run media:studio -- world-forge-import-gltf ./tmp/gltf-import.json ./tmp/imported.world-forge.json ./tmp/import.receipt.json
+```
+
+The current slice decodes embedded non-interlaced 8-bit PNG images from data URIs or bufferViews into bounded RGBA8 assets, with sRGB/linear semantics and sampler metadata. Browser import is capped at 4 MB source, 32 primitives, 25,000 vertices and 4 MiB decoded texture bytes; the local CLI has higher but still bounded ceilings. It does not fetch external image URLs or decode JPEG/WebP/interlaced PNG. Cameras, skins, animations and morph targets remain unsupported; unsupported geometry/extensions and external buffer URLs fail closed. glTF remains an interchange input, not a replacement project format or an external renderer dependency.
+
 ## Evercraft Studio World
 
 Week in Motion now has a canonical virtual headquarters instead of disposable backgrounds. The world schema fixes room identity, set-plate asset IDs, camera anchors, display geometry and permitted room-to-room transitions so episodes can revisit recognizable spaces without silently rebuilding the building every week.
