@@ -30,3 +30,30 @@ test("loopback HTTP demo renders and rejects bad requests",async()=>{
   form.set("token","wrong");assert.equal((await send(form)).status,403);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
+
+test("local console renders existing bilingual drafts without contacting sources or recipients",async()=>{
+ const port=18788,host="127.0.0.1",url="http://"+host+":"+port;
+ let liveCalls=0;
+ const server=createAgencyConsole({port,live:true,research:async()=>{liveCalls++;throw Error("must not research")}});
+ server.listen(port,host);await once(server,"listening");
+ try{
+  const home=await fetch(url);const html=await home.text(),token=html.match(/name="token" value="([a-f0-9]{64})"/)?.[1];assert.ok(token);
+  assert.match(html,/Agency correspondence/);
+  const post=(values,origin=url)=>fetch(url+"/contact-draft",{method:"POST",headers:{origin},body:new URLSearchParams(values)});
+  const base={token,scenario:"renewal_documents",language:"both",channel:"email"};
+  const ok=await post(base);assert.equal(ok.status,200);assert.equal(ok.headers.get("cache-control"),"no-store");
+  const body=await ok.text();assert.match(body,/Hello, we would like to review your insurance renewal/);assert.match(body,/Hola, nos gustaría revisar la renovación/);
+  assert.match(body,/agency approved cc and recipient review/);assert.match(body,/No message has been sent/);
+  assert.doesNotMatch(body,/mailto:/);
+  const spanish=await post({...base,language:"es",channel:"sms"});assert.equal(spanish.status,200);const es=await spanish.text();
+  assert.match(es,/Hola, nos gustaría/);assert.doesNotMatch(es,/Hello, we would like/);assert.doesNotMatch(es,/agency approved cc and recipient review/);
+  assert.equal((await post(base,"https://example.invalid")).status,403);
+  assert.equal((await post({...base,token:"wrong"})).status,403);
+  for(const extra of [{recipient:"synthetic@example.invalid"},{customer_name:"synthetic"},{send_authorized:"true"},{scenario:"bind_coverage"},{language:"other"}]){
+   const bad=await post({...base,...extra});assert.equal(bad.status,400);assert.doesNotMatch(await bad.text(),/synthetic@example.invalid/);
+  }
+  const duplicate=new URLSearchParams(base);duplicate.append("scenario","billing_review");
+  const denied=await fetch(url+"/contact-draft",{method:"POST",headers:{origin:url},body:duplicate});assert.equal(denied.status,400);
+  assert.equal(liveCalls,0);
+ }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+});
