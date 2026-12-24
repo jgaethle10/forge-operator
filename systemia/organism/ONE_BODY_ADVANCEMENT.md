@@ -76,3 +76,39 @@ authoritative.
 record zero. Preserve the last valid measurement and mark the missing
 interval. When measurements resume, compare them to the actual previous
 baseline rather than inventing progress.
+
+
+## Consumer impact (explicit source references)
+
+For each reviewed contribution, Sentinel compares its exact changed paths with
+the already-rendered Capability Mesh's lane evidence and Kaidance's existing
+company-lane source/proof references and product memberships. Owner-declared
+recipients remain visible. The result includes stable per-contribution/per-
+recipient review keys, matching evidence paths, and unmapped paths, in
+`inventory.advancement_feedback.consumer_impact`.
+
+This is bounded candidate discovery, not a complete dependency graph. A shared
+contract reference can indicate a review obligation without proving behavioral
+impact. Unmapped files require further dependency analysis. Missing or malformed
+inputs hold the mapping. No downstream execution, acknowledgment, release,
+publication, or deployment is inferred. Consumer keys can support later
+deduplication in existing Systemia admission; this slice only reports them.
+
+
+## Consumer review admission boundary
+
+`prepareConsumerReview` recomputes the reference-backed recipient mapping
+from owner-reviewed observations, selects one exact review key, and returns
+an inert candidate and its fingerprint. The owner composition root preserves
+the underlying observations and reviews the fingerprint before calling
+`stageConsumerReview`. The latter requires existing private Intake and
+Passport directories and an existing `intake.write.agent` grant. It stores
+only a candidate via the existing Intake Fabric; it does not issue grants,
+accept candidates, dispatch work, or acknowledge adoption.
+
+The same contribution and recipient remain one candidate even as installed
+source revisions advance. Changes to matching references or reasons require
+a new review; conflicting payloads with the same identity fail closed under
+existing Intake replay rules. Independent source custody, admission decisions,
+the durable work result, and downstream adoption must still be verified.
+No automatic consumer dispatch or runtime hookup is introduced here.
