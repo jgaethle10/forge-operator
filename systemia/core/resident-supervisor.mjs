@@ -87,8 +87,16 @@ function normalizeService({ service, manifest, repoRoot }) {
 }
 
 // Private research configuration belongs only to the existing company child.
-export function residentChildEnv(env, serviceKey, privateResearch = null, privateRevenueArchive = null) {
+export function residentChildEnv(env, serviceKey, privateResearch = null, privateRevenueArchive = null, privateInternalOps = null) {
   const result = {...env};
+  // Internal Ops is owner-local and restricted to the existing company child.
+  delete result.SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED;
+  delete result.SYSTEMIA_KAIDANCE_INTERNAL_OPS_LOCAL_AI;
+  delete result.SYSTEMIA_INTERNAL_OPS_ON_DEMAND_MODEL;
+  delete result.SYSTEMIA_INTERNAL_OPS_MODEL_KEY_FILE;
+  if (serviceKey === 'kaidance-company-heartbeat' && privateInternalOps?.enabled === true && os.hostname().toLowerCase() === 'nextgen' && result.GITHUB_ACTIONS !== 'true') {
+    result.SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED = 'true';
+  }
   delete result.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED;
   delete result.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT;
   delete result.SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED;
@@ -123,6 +131,7 @@ export class SystemiaCoreResidentSupervisor {
     env = process.env,
     privateResearch = null,
     privateRevenueArchive = null,
+    privateInternalOps = null,
     clock = () => new Date(),
     spawnImpl = spawn,
   } = {}) {
@@ -136,6 +145,7 @@ export class SystemiaCoreResidentSupervisor {
     this.env = env;
     this.privateResearch = privateResearch;
     this.privateRevenueArchive = privateRevenueArchive;
+    this.privateInternalOps = privateInternalOps;
     this.clock = clock;
     this.spawnImpl = spawnImpl;
     this.running = false;
@@ -303,7 +313,7 @@ export class SystemiaCoreResidentSupervisor {
     await new Promise((resolve) => {
       const child = this.spawnImpl(process.execPath, [config.executable, ...args], {
         cwd: this.repoRoot,
-        env: residentChildEnv(this.env, config.service_key, this.privateResearch, this.privateRevenueArchive),
+        env: residentChildEnv(this.env, config.service_key, this.privateResearch, this.privateRevenueArchive, this.privateInternalOps),
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       this.cycleChildren.set(config.service_key, child);
@@ -413,7 +423,7 @@ export class SystemiaCoreResidentSupervisor {
 
     const child = this.spawnImpl(process.execPath, [config.executable, ...args], {
       cwd: this.repoRoot,
-      env: residentChildEnv(this.env, config.service_key, this.privateResearch, this.privateRevenueArchive),
+      env: residentChildEnv(this.env, config.service_key, this.privateResearch, this.privateRevenueArchive, this.privateInternalOps),
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     this.children.set(config.service_key, child);
