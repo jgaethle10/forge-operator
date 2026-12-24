@@ -360,3 +360,32 @@ jobs:
       - name: Stop smoke container
         if: always()
         run: docker rm -f forge-smoke || true
+
+  live-control-acceptance:
+    # Isolate this synthetic browser proof from unrelated FFmpeg/container setup.
+    # Draft branch only; same workflow, no persistent runtime or new scheduler.
+    if: github.event_name == 'pull_request' && github.head_ref == 'proof/os-live-control-session-contract-20261221'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify Live Control deterministic fixtures
+        run: |
+          set -euo pipefail
+          node --test docs/engineering/os-live-control/session-contract.proof.mjs
+          node docs/engineering/os-live-control/sandbox-model.test.mjs
+          node docs/engineering/os-live-control/sandbox-planner.test.mjs
+          node --test docs/engineering/os-live-control/sandbox-planner-deadline.test.mjs
+          node docs/engineering/os-live-control/sandbox-visual.test.mjs
+          node docs/engineering/os-live-control/sandbox-commands.test.mjs
+      - name: Prepare pinned Chromium for synthetic fixture
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Verify synthetic Live Control browser acceptance
+        timeout-minutes: 3
+        run: node docs/engineering/os-live-control/browser-proof.mjs
