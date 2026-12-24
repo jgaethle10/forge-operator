@@ -31,8 +31,16 @@ function canonical({inputFile,dir,mode}){
   const p=spawnSync(process.execPath,['--import','tsx',ASSEMBLY,inputFile,dir,mode],{
     stdio:['ignore','ignore','pipe'],encoding:'utf8',maxBuffer:1024*1024
   });
-  if(p.error||p.status!==0)throw new Error('canonical_'+mode+'_failed');
+  if(p.error||p.status!==0){
+    // Keep actionable codes, never raw stderr/customer paths in the summary.
+    const code=/\b((?:commercial|studio_delivery|relay_floor)_[a-z0-9_]+)\b/.exec(p.stderr||'')?.[1];
+    throw new Error(code||'canonical_'+mode+'_failed');
+  }
   return read(path.join(dir,mode==='plan'?'commercial-editable-project.json':'commercial-render-receipt.json'));
+}
+function blocker(error,fallback){
+  const code=String(error?.message||'');
+  return /^(?:commercial|studio_delivery|relay_floor|series|canonical)_[a-z0-9_]+$/.test(code)?code:fallback;
 }
 function sourcePaths(input){
   const audio=input.approvedAudio||{};
@@ -95,7 +103,7 @@ export function runCommercialSeries({manifestPath,outputRoot,mode='plan',invoke=
       attempt(row,'plan');
       const file=inside(path.join(root,row.directory),path.join(root,row.directory,'commercial-editable-project.json'));
       row.planSha256=hashFile(file);row.state='planned';
-    }catch{row.state='plan_blocked';row.blocker='canonical_plan_or_artifact_failed';}
+    }catch(error){row.state='plan_blocked';row.blocker=blocker(error,'canonical_plan_or_artifact_failed');}
   }
   if(rows.some(r=>r.state!=='planned'))report.status='preflight_blocked';
   else if(mode==='plan')report.status='all_variants_planned';
@@ -108,10 +116,17 @@ export function runCommercialSeries({manifestPath,outputRoot,mode='plan',invoke=
         const dir=path.join(root,row.directory);
         const media=inside(dir,path.resolve(dir,r.videoPath));
         assert(hashFile(media)===r.mediaSha256,'series_media_digest_mismatch');
+        const audioFile=inside(dir,path.resolve(dir,r.audioQcReceiptPath));
+        const audio=read(audioFile);
+        assert(audio.status==='accepted'&&audio.sha256===r.mediaSha256,'series_audio_receipt_mismatch');
+        const clipFile=inside(dir,path.resolve(dir,r.clipManifestPath));
+        const clip=read(clipFile);
+        assert(clip.media?.sha256===r.mediaSha256&&clip.boundaries?.publicationAuthorityGranted===false,'series_clip_receipt_mismatch');
+        row.audioQcReceiptSha256=hashFile(audioFile);row.clipManifestSha256=hashFile(clipFile);
         const receipt=inside(dir,path.join(dir,'commercial-render-receipt.json'));
         row.mediaSha256=r.mediaSha256;row.renderReceiptSha256=hashFile(receipt);
         row.state='technical_master_only_awaiting_independent_review';
-      }catch{row.state='render_blocked';row.blocker='canonical_render_or_artifact_failed';}
+      }catch(error){row.state='render_blocked';row.blocker=blocker(error,'canonical_render_or_artifact_failed');}
     }
     report.status=rows.every(r=>r.state==='technical_master_only_awaiting_independent_review')?
       'all_technical_masters_awaiting_review':'partial_render_blocked';
