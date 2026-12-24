@@ -288,6 +288,22 @@ jobs:
           grep -Fq 'data-mobile-tool="charger"' _public_pages/kennedy-space-station/studio/index.html
           grep -Fq 'NOT FOR CONSTRUCTION' _public_pages/kennedy-space-station/studio/index.html
 
+      - name: Verify Yakima Tax Pros prelaunch artifact
+        if: steps.page_state.outputs.enabled == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          file="_public_pages/ytp/index.html"
+          test -s "$file"
+          grep -Fq '<title>Yakima Tax Pros | Local tax professionals, easier to find</title>' "$file"
+          grep -Fq 'directory and referral service are not yet accepting requests' "$file"
+          grep -Fq 'Please do not submit personal tax information here' "$file"
+          if grep -Eiq 'distler|bbsi|<form([[:space:]>])' "$file"; then
+            echo '::error title=YTP artifact safety::Unexpected legacy brand, partner endorsement or public intake'
+            exit 1
+          fi
+          echo 'YTP_PUBLIC_ARTIFACT_VALIDATED'
+
       - name: Upload Pages artifact
         if: steps.page_state.outputs.enabled == 'true'
         uses: actions/upload-pages-artifact@v3
@@ -674,3 +690,33 @@ jobs:
           path: artifacts/closeout-public-canary.json
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Verify Yakima Tax Pros over deployed HTTPS
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="${{ steps.deployment.outputs.page_url }}"
+          case "$base" in
+            https://*) ;;
+            *) echo '::error title=YTP public proof::Expected HTTPS Pages base URL'; exit 1 ;;
+          esac
+          url="${base%/}/ytp/"
+          file="$(mktemp)"
+          trap 'rm -f "$file"' EXIT
+          curl --fail --silent --show-error --location \
+            --retry 8 --retry-all-errors --retry-delay 2 --max-time 30 \
+            "$url" -o "$file"
+          grep -Fq '<title>Yakima Tax Pros | Local tax professionals, easier to find</title>' "$file"
+          grep -Fq 'directory and referral service are not yet accepting requests' "$file"
+          grep -Fq 'Please do not submit personal tax information here' "$file"
+          if grep -Eiq 'distler|bbsi|<form([[:space:]>])' "$file"; then
+            echo '::error title=YTP public proof::Unexpected legacy brand, partner endorsement or public intake'
+            exit 1
+          fi
+          printf 'YTP_PUBLIC_HTTPS_VERIFIED %s\n' "$url"
+          {
+            echo '## Yakima Tax Pros HTTPS staging verified'
+            echo
+            echo "YTP staging: $url"
+            echo 'Static prelaunch only; no real directory, intake or BBSI endorsement.'
+          } >> "$GITHUB_STEP_SUMMARY"
