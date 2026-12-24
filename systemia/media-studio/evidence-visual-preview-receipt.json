@@ -1,0 +1,40 @@
+{
+  "schema": "evercraft.fallen.evidence-visual-preview-receipt.v1",
+  "source_blob_hashes": [
+    "085c6420b3acbd34f9e926122da8f96a630cd3bb",
+    "d7ac8edae5c0f6dc65883fe59fe384109bc83f04",
+    "b537299175d4041ba7a2210431af84c15accde44"
+  ],
+  "local_node_tests_passed": 3,
+  "candidate_stages": 3,
+  "preview_renderer": "Pillow local review renderer (not Fallen runtime)",
+  "preview_images": [
+    {
+      "file": "academy-design-lesson-001.png",
+      "sha256": "afb7102b6c7ff37e2f6035ac1e24f333e03467abcf8db0fec74ec3afeb26ffd1",
+      "bytes": 90680
+    },
+    {
+      "file": "hydra-water-research-001.png",
+      "sha256": "3f97a32d632d8c1795f4c8ee1d0625d79a00ebd3e5c56654b237fa72798545fb",
+      "bytes": 114072
+    },
+    {
+      "file": "systemia-engineering-001.png",
+      "sha256": "32520d0238efbbb66752c22a680938c6bba32d66ae83d43aea499de738b5655e",
+      "bytes": 88301
+    }
+  ],
+  "preview_contact_sheet_reviewed": true,
+  "preview_files_in_repository": false,
+  "native_render_verified": false,
+  "master_qc": false,
+  "publication_authority": false,
+  "founder_review": {
+    "date": "2026-12-15",
+    "disposition": "rejected_for_publication",
+    "classification": "internal_test_fixture",
+    "reason": "Founder rejected visual quality and questioned audience purpose. Static metric cards neither explain mechanisms nor demonstrate research or engineering. Original local preview execution evidence preserved; no aesthetic or master QC acceptance.",
+    "next": "Use existing Fallen Creative Council, actual mechanism/story coverage, native render, Shot Tournament, visual observer and sequence aesthetic review, Master QC and Harbor source/rights release checks. Do not use basic fixture path as production fallback."
+  }
+}
