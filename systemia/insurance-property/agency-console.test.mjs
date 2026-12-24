@@ -90,3 +90,32 @@ test("existing local console reviews an opaque task snapshot with priority and n
   assert.equal(liveCalls,0);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
+
+test("selected task HTTP handoff recomputes fresh queue and exposes only review metadata",async()=>{
+ const port=18790,host="127.0.0.1",url="http://"+host+":"+port;
+ let calls=0;const server=createAgencyConsole({port,live:true,research:async()=>{calls++;throw Error("unexpected lookup")}});
+ server.listen(port,host);await once(server,"listening");
+ const tenant="fixture_tenant",as_of=new Date(Date.now()-1000).toISOString();
+ const request=(task_id,kind)=>({schema:"evercraft.insurance.task.v1",task_id,tenant_ref:tenant,private_context_ref:"fixture_private_context",kind});
+ const snapshot={tenant_ref:tenant,as_of,items:[
+  {request:request("fixture_renewal_01","renewal_review")},
+  {request:request("fixture_prepared_02","quote_preparation"),prepared_ref:"fixture_prepared_ref"},
+  {request:request("fixture_note_01","account_note_draft")}
+ ]};
+ try{
+  const home=await (await fetch(url)).text(),token=home.match(/name="token" value="([a-f0-9]{64})"/)?.[1];assert.ok(token);assert.match(home,/Prepare selected task plan/);
+  const base={token,snapshot:JSON.stringify(snapshot),task_id:"fixture_renewal_01"};
+  const post=(values,origin=url)=>fetch(url+"/task-plan",{method:"POST",headers:{origin},body:new URLSearchParams(values)});
+  const result=await post(base);assert.equal(result.status,200);const text=await result.text();
+  assert.match(text,/review only control plane plan/);assert.match(text,/No execution authority or worker dispatch/);
+  assert.doesNotMatch(text,/fixture_private_context|fixture_tenant|fixture_prepared_ref|insurance-[a-f0-9]{64}/);
+  for(const task_id of ["fixture_prepared_02","fixture_note_01"]){
+   const held=await post({...base,task_id});assert.equal(held.status,200);assert.match(await held.text(),/reconcile before planning/);
+  }
+  for(const values of [{...base,task_id:"fixture_missing_01"},{...base,send_authorized:"true"},{...base,snapshot:JSON.stringify({...snapshot,as_of:new Date(Date.now()-3600000).toISOString()})},{...base,snapshot:JSON.stringify({...snapshot,as_of:new Date(Date.now()+3600000).toISOString()})}]){
+   const denied=await post(values);assert.equal(denied.status,400);assert.doesNotMatch(await denied.text(),/fixture_private_context|fixture_tenant/);
+  }
+  assert.equal((await post({...base,token:"wrong"})).status,403);
+  assert.equal((await post(base,"https://example.invalid")).status,403);assert.equal(calls,0);
+ }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+});
