@@ -93,3 +93,22 @@ impact. Unmapped files require further dependency analysis. Missing or malformed
 inputs hold the mapping. No downstream execution, acknowledgment, release,
 publication, or deployment is inferred. Consumer keys can support later
 deduplication in existing Systemia admission; this slice only reports them.
+
+
+## Consumer review admission boundary
+
+`prepareConsumerReview` recomputes the reference-backed recipient mapping
+from owner-reviewed observations, selects one exact review key, and returns
+an inert candidate and its fingerprint. The owner composition root preserves
+the underlying observations and reviews the fingerprint before calling
+`stageConsumerReview`. The latter requires existing private Intake and
+Passport directories and an existing `intake.write.agent` grant. It stores
+only a candidate via the existing Intake Fabric; it does not issue grants,
+accept candidates, dispatch work, or acknowledge adoption.
+
+The same contribution and recipient remain one candidate even as installed
+source revisions advance. Changes to matching references or reasons require
+a new review; conflicting payloads with the same identity fail closed under
+existing Intake replay rules. Independent source custody, admission decisions,
+the durable work result, and downstream adoption must still be verified.
+No automatic consumer dispatch or runtime hookup is introduced here.
