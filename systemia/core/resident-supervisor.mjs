@@ -1,7 +1,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
+import { COMPLETION_ENV, observeMonitorCompletion } from './portfolio-monitor-completion.mjs';
 import { spawn } from 'node:child_process';
 
 const sha = (value) => createHash('sha256').update(
@@ -89,6 +90,7 @@ function normalizeService({ service, manifest, repoRoot }) {
 // Private research configuration belongs only to the existing company child.
 export function residentChildEnv(env, serviceKey, privateResearch = null, privateRevenueArchive = null) {
   const result = {...env};
+  delete result[COMPLETION_ENV];
   delete result.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED;
   delete result.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT;
   delete result.SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED;
@@ -287,6 +289,11 @@ export class SystemiaCoreResidentSupervisor {
       return;
     }
 
+    const monitor = config.service_key === 'portfolio-sentinel' &&
+      config.manifest_workflow_key === 'portfolio-sentinel' &&
+      config.executable === path.join(this.repoRoot, 'systemia/organism/portfolio-sentinel-runner.mjs');
+    const nonce = monitor ? randomBytes(16).toString('hex') : null;
+    if (monitor) state.portfolio_monitor = {execution_state:'in_progress',portfolio_state:'unknown',blocking_findings:null};
     state.status = 'running';
     state.hold_reason = null;
     state.last_started_at = this.clock().toISOString();
@@ -300,21 +307,26 @@ export class SystemiaCoreResidentSupervisor {
     state.last_receipt_hash = started.receipt_hash;
 
     await new Promise((resolve) => {
+      const env = residentChildEnv(this.env, config.service_key, this.privateResearch, this.privateRevenueArchive);
+      if (monitor) env[COMPLETION_ENV] = nonce;
       const child = this.spawnImpl(process.execPath, [config.executable, ...args], {
         cwd: this.repoRoot,
-        env: residentChildEnv(this.env, config.service_key, this.privateResearch, this.privateRevenueArchive),
+        env,
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       this.cycleChildren.set(config.service_key, child);
       let stdout = '';
       let stderr = '';
+      let childError = false;
       child.stdout?.on('data', (chunk) => { stdout = limitText(stdout + chunk); });
       child.stderr?.on('data', (chunk) => { stderr = limitText(stderr + chunk); });
       child.once('error', (error) => {
+        childError = true;
         stderr = limitText(`${stderr}\n${error.message}`);
       });
-      child.once('close', (code) => {
+      child.once('close', (code, signal) => {
         this.cycleChildren.delete(config.service_key);
+        if (monitor) state.portfolio_monitor = observeMonitorCompletion({nonce,stdout,code,signal,childError:childError || !this.running});
         state.last_completed_at = this.clock().toISOString();
         state.last_exit_code = Number(code ?? -1);
         state.status = !this.running ? 'stopped' : code === 0 ? 'idle' : 'failed';
@@ -322,6 +334,7 @@ export class SystemiaCoreResidentSupervisor {
         const receipt = this.#receipt('cycle.completed', {
           service_key: config.service_key,
           exit_code: state.last_exit_code,
+          ...(monitor ? {portfolio_monitor:state.portfolio_monitor} : {}),
           stdout_hash: `sha256:${sha(stdout)}`,
           stderr_hash: `sha256:${sha(stderr)}`,
         });
