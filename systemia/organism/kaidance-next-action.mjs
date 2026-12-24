@@ -226,6 +226,22 @@ export function planKaidanceNextAction({
     'existing_systemia_operator_review'));
   }
  }
+ // Friday atmospheric backlog is a real review obligation, not a publication grant.
+ const atmosphere=companyReport.atmosphere_friday;
+ if(atmosphere?.publication_authorized===false&&Array.isArray(atmosphere.editions)){
+  const rows=(companyQueue.candidates||[]).filter(row=>{
+   if(row?.lane_key!=='atmosphere-001'||row.authority!=='systemia_operator_review_required'||
+      row.execution_authorized!==false||row.dispatch_authorized!==false||row.publication_authorized!==false||
+      !/^\d{4}-\d{2}-\d{2}$/.test(row.edition||'')||row.work_key!=='atmosphere-001:friday-research:'+row.edition)return false;
+   const e=atmosphere.editions.find(e=>e.edition===row.edition&&e.status===row.source_state);
+   if(!e)return false;
+   return row.action==='complete_friday_scientific_review_and_verify_journal_delivery'?
+    e.status==='editorial_delivery_unverified'&&HASH.test(e.receipt_sha256||'')&&row.evidence_ref===e.receipt_sha256:
+    row.action==='reconcile_friday_atmosphere_missing_or_held_edition'&&
+    ['activation_required','discovery_missing','lease_held','retry_exhausted','invalid_existing_receipt','invalid_attempt_receipt','private_receipt_hold','retry_wait'].includes(e.status)&&row.evidence_ref==='source:github:issue:2705';
+  });
+  for(const row of rows.slice(0,4))choices.push(action(row.action.startsWith('reconcile')?2:3,row.work_key,'atmosphere-001',row.action,'company',row.evidence_ref,'systemia_operator_review_required'));
+ }
  // Existing commercial demand receipt, not contact or bidding authority.
  const commercial=companyReport.commercial_demand;
  if(commercial?.state==='checkpoint_reconciled'&&commercial.send_authority===false&&commercial.payment_verified===false){
@@ -300,7 +316,8 @@ export function planKaidanceNextAction({
    phases.some((phase,i)=>row.work_key.startsWith('world-radio:'+phase+':')&&
     (row.action===allowed[i]||
      phase==='ci_green_development_queued'&&
-     row.action==='reconcile_current_world_radio_source_review'))&&
+     ['reconcile_current_world_radio_source_review',
+      'review_radio_vote_patch_candidate_for_sandbox_proof'].includes(row.action)))&&
    row.mission_key==='evercraft-worlds-live-radio-development'&&
    row.goal_key==='world-radio-continuous-improvement'&&
    row.authority==='existing_systemia_saban_review_required'&&

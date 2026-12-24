@@ -2,6 +2,7 @@
 // A fixed four-file GitHub GET allowlist is tied to the current exact PR head.
 // Source text never executes, and neither a source test nor review grants release.
 import {createHash} from 'node:crypto';
+import {planWorldRadioVotePatch} from './kaidance-world-radio-patch-candidate.mjs';
 
 export const RADIO_SOURCE_PATHS=Object.freeze([
  'public/worlds/world-radio-core.mjs',
@@ -56,6 +57,9 @@ export function assessRadioSource(head_sha,files){
   automated_code_changes:0,provider_mutations:0,worker_dispatched:false,
   independent_production_release_verified:false
  };
+ // A vetted deterministic source transformation can be *proposed* here.
+ // Proposal is not executed, committed, pushed or treated as tested code.
+ review.source_patch_candidate=planWorldRadioVotePatch({head_sha,sourceReview:review,files}).candidate;
  review.receipt_hash=sha({...review,receipt_hash:null});
  return review;
 }
@@ -111,6 +115,16 @@ export function validateCachedRadioReview(v,head_sha){
  if(v?.schema!==EVIDENCE_SCHEMA||v.head_sha!==head_sha||
   !['review_complete_release_held','source_guardrail_gap_held'].includes(v.status)||
   v.worker_dispatched!==false||v.provider_mutations!==0||
+  v.source_patch_candidate?.schema!=='evercraft.kaidance.world-radio.code-candidate.v1'||
+  v.source_patch_candidate.head_sha!==head_sha||
+  !['candidate_proposed','no_change_required','held_source_review',
+     'held_source_identity','held_source_anchor_drift'].includes(v.source_patch_candidate.status)||
+  v.source_patch_candidate.worker_dispatched!==false||
+  v.source_patch_candidate.code_write_authorized!==false||
+  v.source_patch_candidate.red_green_proof_executed!==false||
+  v.source_patch_candidate.pr_created!==false||
+  (v.source_patch_candidate.status==='candidate_proposed'&&
+   !/^sha256:[a-f0-9]{64}$/.test(v.source_patch_candidate.candidate_digest||''))||
   v.automated_code_changes!==0||
   v.runtime_dns_proof_verified!==false||
   v.browser_redirect_target_proof_verified!==false||

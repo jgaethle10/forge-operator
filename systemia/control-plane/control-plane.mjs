@@ -3,6 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { preserveOriginalAdmission } from './admission-custody.mjs';
 import { createMissionState } from '../organism/kernel.mjs';
 import { admitGoalPlan, createGoalState, goalSnapshot } from '../organism/goal-runtime.mjs';
 import { YardOperator } from '../yard/operator.mjs';
@@ -498,7 +499,26 @@ async function main() {
   const request = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), requestPath), 'utf8'));
   const plan = admitMission({ request, rootDir: process.cwd() });
   assertControlPlane(plan);
-  console.log(JSON.stringify(plan, null, 2));
+  const bytes = Buffer.from(JSON.stringify(plan, null, 2) + '\n');
+  // Optional original-byte custody at the existing admission CLI boundary.
+  // Never create a goal or dispatch from this flag. Existing behavior is unchanged
+  // absent both explicit owner arguments.
+  const custodyFlags = ['--admission-authority-root', '--admission-original-directory'];
+  if (custodyFlags.some(flag => argv.includes(flag))) {
+    const values = custodyFlags.map(flag => {
+      const i = argv.indexOf(flag);
+      if (i < 0 || !argv[i+1] || argv[i+1].startsWith('--') ||
+          argv.filter(x => x === flag).length !== 1) throw Error('both custody arguments required exactly once');
+      return argv[i+1];
+    });
+    const receipt = await preserveOriginalAdmission({
+      authorityRoot: values[0], relativeDirectory: values[1],
+      originalBytes: bytes, repositoryRoot: path.resolve(here, '../..'),
+    });
+    // Do not emit private identifiers/paths into shared CLI logs.
+    console.error(JSON.stringify({schema:receipt.schema,original_bytes_preserved:true,execution_authorized:false}));
+  }
+  process.stdout.write(bytes);
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {

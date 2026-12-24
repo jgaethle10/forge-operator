@@ -23,6 +23,7 @@ on:
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
+      - 'systemia/compute/local-organism-release-admission*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
       - 'docs/operations/medical-discovery-nextgen-v10.md'
       - 'systemia/events/event-opportunity-*.mjs'
@@ -55,6 +56,8 @@ on:
       - 'systemia/organism/kaidance-network-development.mjs'
       - 'systemia/organism/kaidance-world-radio-development.mjs'
       - 'systemia/organism/kaidance-world-radio-source-review.mjs'
+      - 'systemia/organism/kaidance-world-radio-patch-candidate.mjs'
+      - 'tests/kaidance-world-radio-patch-candidate.test.mjs'
       - 'tests/kaidance-world-radio-source-review.test.mjs'
       - 'tests/kaidance-world-radio-source-review-integration.test.mjs'
       - 'tests/kaidance-world-radio-development.test.mjs'
@@ -123,6 +126,7 @@ on:
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
+      - 'systemia/compute/local-organism-release-admission*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
       - 'docs/operations/medical-discovery-nextgen-v10.md'
       - 'systemia/events/event-opportunity-*.mjs'
@@ -155,6 +159,8 @@ on:
       - 'systemia/organism/kaidance-network-development.mjs'
       - 'systemia/organism/kaidance-world-radio-development.mjs'
       - 'systemia/organism/kaidance-world-radio-source-review.mjs'
+      - 'systemia/organism/kaidance-world-radio-patch-candidate.mjs'
+      - 'tests/kaidance-world-radio-patch-candidate.test.mjs'
       - 'tests/kaidance-world-radio-source-review.test.mjs'
       - 'tests/kaidance-world-radio-source-review-integration.test.mjs'
       - 'tests/kaidance-world-radio-development.test.mjs'
@@ -256,6 +262,9 @@ jobs:
       - name: Prove inert NextGen handoff custody contracts
         run: node --test systemia/organism/kaidance-nextgen-handoff.test.mjs
 
+      - name: Prove read-only NextGen release identity and receipt freshness
+        run: node --test systemia/compute/local-organism-release-admission.test.mjs
+
       - name: Prove frontier + science/hazard contracts
         run: node systemia/organism/kaidance-frontier-proof.mjs
 
@@ -319,7 +328,7 @@ jobs:
         run: node systemia/organism/kaidance-network-development.mjs --out artifacts/kaidance-network-development
 
       - name: Validate World Radio continuous-improvement source, dedupe and Systemia queue
-        run: node --test tests/kaidance-world-radio-development.test.mjs tests/kaidance-world-radio-heartbeat-integration.test.mjs tests/kaidance-world-radio-source-review.test.mjs tests/kaidance-world-radio-source-review-integration.test.mjs
+        run: node --test tests/kaidance-world-radio-development.test.mjs tests/kaidance-world-radio-heartbeat-integration.test.mjs tests/kaidance-world-radio-source-review.test.mjs tests/kaidance-world-radio-source-review-integration.test.mjs tests/kaidance-world-radio-patch-candidate.test.mjs
 
       - name: Route World Radio PR engineering state into the existing KAIDANCE five-minute pulse
         env:

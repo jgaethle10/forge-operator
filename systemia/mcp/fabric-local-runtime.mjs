@@ -42,6 +42,7 @@ import {
 } from './fabric-mobile-site.mjs';
 import { renderEarthWorksSimulator } from './earthworks-simulator-page.mjs';
 import { serveAidenLab } from './aiden-lab-public-route.mjs';
+import { serveRewardsPreview } from './rewards-public-route.mjs';
 import { createFabricFaieSurface } from './fabric-faie-runtime.mjs';
 import {gatherGitEntriesAsync,makePublicSnapshot} from '../hudson/publish-public-snapshot.mjs';
 import {createHudsonFeedCache} from '../hudson/public-feed-cache.mjs';
@@ -431,6 +432,8 @@ export async function startFabricLocalRuntime({
   visualIngestToken='',
   sabanCapacityHealthFile='',
   releaseRefFile='',
+  // Trusted in-process startup configuration, never a request field.
+  residentSourceReleaseRef=null,
   purchaseIntentFetch=fetch,
   purchaseIntentUrl=process.env.EVERCRAFT_PURCHASE_INTENT_OWNED_URL||'',
   paymentOpsUrl=process.env.EVERCRAFT_PAYMENT_OPS_OWNED_URL||'',
@@ -475,7 +478,12 @@ export async function startFabricLocalRuntime({
   ).trim();
   // Capture once at process boot. Health must describe the code that built the
   // resident mirrors, not whatever marker a later updater writes on disk.
-  const sourceReleaseRef=readSourceReleaseRef(resolvedReleaseRefFile);
+  if(residentSourceReleaseRef!==null && (typeof residentSourceReleaseRef!=='string'||! /^[a-f0-9]{40}$/i.test(residentSourceReleaseRef))) {
+    throw new Error('invalid resident Fabric source release ref');
+  }
+  const sourceReleaseRef=residentSourceReleaseRef===null
+    ? readSourceReleaseRef(resolvedReleaseRefFile)
+    : residentSourceReleaseRef.toLowerCase();
   let deploymentReceiptRef='';
   const studioAlertDispatcher=createStudioAlertDispatcher({folder:studioLeadsDir||undefined});
   const studioInquiry=createStudioInquiryHandler({storeDir:studioLeadsDir,
@@ -885,6 +893,7 @@ export async function startFabricLocalRuntime({
       // Evidence-first public science atlas. Exact allowlisted static files only.
       // A source commit is not a live deployment claim; external parity is separate.
       if (serveAidenLab(req,res,{repoRoot:ownedPublicRoot})) return;
+      if (serveRewardsPreview(req,res,{repoRoot:ownedPublicRoot})) return;
 
       // Public-safe availability signal. Hides unconfigured intake before a
       // buyer tries to submit PII. Never exposes paths, key, identity or volume.

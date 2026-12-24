@@ -6,12 +6,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import {normalizeGrowthRow,summarizeGrowth} from './growth-ledger.mjs';
+import {knownCampaignSource,campaignSourceMap} from './campaign-codes.mjs';
 
 const SOURCES=new Set(['direct','unknown','evercraft_social','client_social','search','referral','offline','other']);
 const STAGES=new Set(['page_visit','cta_intent']);
 const SAFE=/^[a-z0-9][a-z0-9_-]{0,39}$/;
 const MONTH=/^\d{4}-(0[1-9]|1[0-2])$/;
 const DAY=/^\d{4}-\d{2}-\d{2}$/;
+
 const HOST=/^[a-z0-9](?:[a-z0-9.-]{1,251}[a-z0-9])?$/;
 const err=message=>{throw Error(message)};
 const validDay=d=>DAY.test(d)&&new Date(d+'T00:00:00Z').toISOString().slice(0,10)===d;
@@ -40,7 +42,17 @@ export function draftCampaignLink({baseUrl,approvedHost,source,campaign,medium='
  url.searchParams.set('utm_source',source);
  url.searchParams.set('utm_medium',medium);
  url.searchParams.set('utm_campaign',campaign);
+ // Optional fixed, nonpersonal token carries through only to the customer's
+ // own prepared email, with no beacon or Evercraft inbox access. The browser
+ // cannot prove that any mail was sent, received or converted.
+ const eligible=Object.hasOwn(campaignSourceMap,campaign);
+ if(eligible&&!knownCampaignSource(source,campaign))
+  err('campaign_source_mismatch');
+ if(eligible)url.searchParams.set('otg_source',campaign);
+ const reference=eligible?'OTG-'+campaign.toUpperCase():null;
  return {state:'DRAFT_DO_NOT_PUBLISH',url:url.toString(),
+  prepared_email_reference:reference,
+  prepared_email_reference_is_not_a_sent_inquiry:true,
   source_asserted_not_proven:true,customer_action_observed:false};
 }
 export function validateBeacon(value,approvedCampaigns=[]){
@@ -213,8 +225,17 @@ export function renderMonthlyImpact({month,webRows=[],ownerRows=[],distributionR
   'Documented/owner-reported inquiries: '+out(observed('inquiry')),
   'Documented/owner-reported bookings: '+out(observed('booked')),
   'Documented/owner-reported paid services: '+out(observed('completed_paid')),
+  'Owner-supported FIRST paid visits: '+
+   out(summary.owner_supported_first_time_paid_jobs),
+  'Owner-supported first paid visits ASSOCIATED with coded campaigns: '+
+   out(summary.owner_supported_campaign_associated_first_time_paid_jobs),
+  'Owner-supported associated gross sales: '+
+   (summary.owner_supported_campaign_associated_customer_gross_cents===null?
+    'Not evidenced':
+    String.fromCharCode(36)+(summary.owner_supported_campaign_associated_customer_gross_cents/100).toFixed(2)+
+    ' (owner-supported; association is NOT incremental lift)'),
   'Customer gross associated with provided outcome records: '+
-   (gross===null?'Not evidenced':'$'+(gross/100).toFixed(2)+' (not independently attributable)'),
+   (gross===null?'Not evidenced':String.fromCharCode(36)+(gross/100).toFixed(2)+' (not independently attributable)'),
   'Evercraft verified incremental revenue: NOT ESTABLISHED',
   'Evercraft performance-based fee: NOT ESTABLISHED (separate agreement required)',
   'Limitations: signals may include bots/reloads; source tags are self-asserted; no unique visitors, completed calls, confirmed bookings or sales can be inferred from web events.',

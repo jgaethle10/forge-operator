@@ -489,3 +489,24 @@ fixtures inside a temporary directory. No production store is touched.
 **Apprentice lesson:** a checksum detects damage; a trusted intact copy
 enables repair; independently comparing the restored bytes proves recovery.
 These are different engineering accomplishments.
+
+
+### Common-mode corruption and recovery limits
+
+The additional disposable replica test injects identical 33-bit corruption
+into both eligible copies of one chunk. A successful repair is not possible
+from either damaged replica alone: push, fetch, verification and
+materialization must reject; previously accepted output and the damaged
+chunk bytes remain unchanged. An independent test oracle supplies the
+original digest-matching chunk only after this held interval. Ordinary
+replication can then restore the object, with full byte comparison. A
+separate phase alters a valid JSON manifest without changing its expected
+identity, requires rejection, and repairs the manifest from the intact
+source without retransferring healthy chunks.
+
+Agreement is not proof of integrity: two replicas can contain the same
+error. A trusted expected digest can detect it, but does not contain the
+information needed to reconstruct the original bytes. Recovery without
+an intact copy would require separately designed and tested redundancy
+or another trustworthy source. These tests do not establish live
+autonomous recovery or radiation tolerance.

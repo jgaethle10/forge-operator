@@ -45,6 +45,8 @@ jobs:
       - name: Install disposable test browser
         run: |
           npm --prefix systemia/rescue-resolver/browser-proof install --no-audit --no-fund --package-lock=false
-          node systemia/rescue-resolver/browser-proof/node_modules/playwright/cli.js install --with-deps chromium
+          # Installed dependencies are runtime artifacts, not Git source targets.
+          test -x systemia/rescue-resolver/browser-proof/node_modules/.bin/playwright
+          systemia/rescue-resolver/browser-proof/node_modules/.bin/playwright install --with-deps chromium
       - name: Browser-level opt-in, rescue, donation boundary and reversal
         run: node systemia/rescue-resolver/browser-proof/e2e.mjs

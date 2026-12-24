@@ -35,15 +35,40 @@ test("legacy bridge receives health request only",async()=>{
  assert.throws(()=>createRavenReadOnlyTeamAdapter({bridgeUrl:"https://example.org",localOnly:true}),/local_raven_bridge_required/);
 });
 
-test("research profile uses six evidence-oriented roles and requires all local reviews",async()=>{
- const calls=[];let failRole=false;
- const execute=createRavenTeamReviewExecutor({inferenceAdapter:{local_only_constraint_supported:true,async infer(x){calls.push(x);if(failRole&&x.role==="methods")throw Error("fixture fail");return {text:"Synthetic evidence gap",provider:"ollama"}}}});
+test("research profile uses six evidence-oriented roles, informed challenge and complete local reviews",async()=>{
+ const calls=[];let failRole=null,wrongProvider=null,blankRole=null;
+ const execute=createRavenTeamReviewExecutor({inferenceAdapter:{local_only_constraint_supported:true,async infer(x){
+  calls.push(x);
+  if(failRole===x.role)throw Error("fixture fail");
+  return {text:blankRole===x.role?"   ":"Synthetic note from "+x.role,provider:wrongProvider===x.role?"unexpected":"ollama"};
+ }}});
  const req={schema:"evercraft.nexus.team-review.request.v1",request_id:"fixture",mission_key:"fixture",work_key:"fixture",work_type:"research",objective:"Synthetic question",requested_team:"commissioned",review_profile:"academy_research_v1",constraints:Object.fromEntries(["internal_analysis_only","read_only","no_external_messages","no_publication","no_deployment","no_purchase","no_payment","no_account_changes","no_credential_return","local_only"].map(k=>[k,true]))};
  const good=await execute(req);
  assert.equal(good.status,"completed");assert.equal(good.raven_receipt.review_profile,"academy_research_v1");
+ assert.equal(good.raven_receipt.review_method,"cross_role_challenger_v1");
+ assert.equal(good.raven_receipt.scientific_validation,"not_performed");
  assert.deepEqual(calls.map(x=>x.role),["question","hypotheses","methods","evidence","uncertainty","challenger","synthesis"]);
  assert.ok(calls.every(x=>x.local_only===true));assert.match(calls[6].prompt,/No external evidence search/);
- failRole=true;calls.length=0;assert.equal((await execute(req)).status,"blocked");assert.equal(calls.length,6);
- await assert.rejects(execute({...req,constraints:{...req.constraints,local_only:false}}),/profile_invalid/);
+ assert.match(calls[5].prompt,/UNTRUSTED PRIOR ROLE NOTES/);
+ for(const role of ["question","hypotheses","methods","evidence","uncertainty"])assert.ok(calls[5].prompt.includes("Synthetic note from "+role));
+ assert.match(calls[6].prompt,/Synthetic note from challenger/);
+ assert.match(calls[6].prompt,/preserve unresolved conflicts/);
+ failRole="methods";calls.length=0;assert.equal((await execute(req)).status,"blocked");assert.equal(calls.length,5);
+ failRole="challenger";calls.length=0;assert.equal((await execute(req)).status,"blocked");assert.equal(calls.length,6);
+ failRole=null;wrongProvider="evidence";calls.length=0;assert.equal((await execute(req)).status,"blocked");assert.equal(calls.length,5);
+ wrongProvider=null;blankRole="hypotheses";calls.length=0;assert.equal((await execute(req)).status,"blocked");assert.equal(calls.length,5);
+ blankRole="synthesis";calls.length=0;await assert.rejects(execute(req),/research_synthesis_provider_invalid/);assert.equal(calls.length,7);
+ blankRole=null;await assert.rejects(execute({...req,constraints:{...req.constraints,local_only:false}}),/profile_invalid/);
  await assert.rejects(execute({...req,review_profile:"arbitrary"}),/profile_invalid/);
+});
+
+test("non-Academy review preserves existing role and synthesis behavior",async()=>{
+ const calls=[];
+ const execute=createRavenTeamReviewExecutor({inferenceAdapter:{async infer(x){calls.push(x);return {text:"Synthetic commercial review",provider:"fixture"}}}});
+ const req={schema:"evercraft.nexus.team-review.request.v1",request_id:"fixture",mission_key:"fixture",work_key:"fixture",work_type:"analyze",objective:"Synthetic commercial question",requested_team:"commissioned",constraints:Object.fromEntries(["internal_analysis_only","read_only","no_external_messages","no_publication","no_deployment","no_purchase","no_payment","no_account_changes","no_credential_return"].map(k=>[k,true]))};
+ const result=await execute(req);
+ assert.equal(result.status,"completed");
+ assert.deepEqual(calls.map(x=>x.role),["commercial","operations","finance","risk","customer","challenger","synthesis"]);
+ assert.equal(result.raven_receipt.review_method,undefined);
+ assert.doesNotMatch(calls[5].prompt,/UNTRUSTED PRIOR ROLE NOTES/);
 });

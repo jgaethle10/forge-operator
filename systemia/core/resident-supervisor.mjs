@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { createHash } from 'node:crypto';
 import { spawn } from 'node:child_process';
 
@@ -85,12 +86,43 @@ function normalizeService({ service, manifest, repoRoot }) {
   };
 }
 
+// Private research configuration belongs only to the existing company child.
+export function residentChildEnv(env, serviceKey, privateResearch = null, privateRevenueArchive = null) {
+  const result = {...env};
+  delete result.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED;
+  delete result.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT;
+  delete result.SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED;
+  delete result.SYSTEMIA_GMAIL_ARCHIVE_ROOT;
+  // The archive binding is owner-local configuration only. Never inherit
+  // an arbitrary root or disclose it to unrelated resident children.
+  if (serviceKey === 'kaidance-company-heartbeat' &&
+      privateRevenueArchive?.enabled === true &&
+      os.hostname().toLowerCase() === 'nextgen' &&
+      result.GITHUB_ACTIONS !== 'true') {
+    result.SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED = 'true';
+    result.SYSTEMIA_GMAIL_ARCHIVE_ROOT = path.join(os.homedir(),'.local/state/evercraft-revenue-desk');
+  }
+  if (serviceKey === 'kaidance-company-heartbeat' &&
+      privateResearch?.enabled === true &&
+      typeof privateResearch.authorityRoot === 'string' &&
+      path.isAbsolute(privateResearch.authorityRoot) &&
+      path.resolve(privateResearch.authorityRoot) === privateResearch.authorityRoot &&
+      privateResearch.authorityRoot !== path.parse(privateResearch.authorityRoot).root &&
+      result.GITHUB_ACTIONS !== 'true') {
+    result.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED = 'true';
+    result.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT = privateResearch.authorityRoot;
+  }
+  return result;
+}
+
 export class SystemiaCoreResidentSupervisor {
   constructor({
     repoRoot,
     configPath,
     stateDir,
     env = process.env,
+    privateResearch = null,
+    privateRevenueArchive = null,
     clock = () => new Date(),
     spawnImpl = spawn,
   } = {}) {
@@ -102,6 +134,8 @@ export class SystemiaCoreResidentSupervisor {
     this.configPath = path.resolve(configPath);
     this.stateDir = path.resolve(stateDir);
     this.env = env;
+    this.privateResearch = privateResearch;
+    this.privateRevenueArchive = privateRevenueArchive;
     this.clock = clock;
     this.spawnImpl = spawnImpl;
     this.running = false;
@@ -269,7 +303,7 @@ export class SystemiaCoreResidentSupervisor {
     await new Promise((resolve) => {
       const child = this.spawnImpl(process.execPath, [config.executable, ...args], {
         cwd: this.repoRoot,
-        env: this.env,
+        env: residentChildEnv(this.env, config.service_key, this.privateResearch, this.privateRevenueArchive),
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       this.cycleChildren.set(config.service_key, child);
@@ -379,7 +413,7 @@ export class SystemiaCoreResidentSupervisor {
 
     const child = this.spawnImpl(process.execPath, [config.executable, ...args], {
       cwd: this.repoRoot,
-      env: this.env,
+      env: residentChildEnv(this.env, config.service_key, this.privateResearch, this.privateRevenueArchive),
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     this.children.set(config.service_key, child);

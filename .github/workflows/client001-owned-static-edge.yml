@@ -10,6 +10,7 @@ on:
       - 'tests/client001-caddy-coexistence.test.mjs'
       - 'tests/client001-nextgen-reversible-hosting.test.mjs'
       - 'tests/client001-growth-ledger.test.mjs'
+      - 'tests/client001-inquiry-source.test.mjs'
       - 'tests/client001-measurement-runtime.test.mjs'
       - 'tests/client001-monthly-impact-cli.test.mjs'
       - 'scripts/client001-monthly-impact.mjs'
@@ -31,6 +32,7 @@ on:
       - 'tests/client001-caddy-coexistence.test.mjs'
       - 'tests/client001-nextgen-reversible-hosting.test.mjs'
       - 'tests/client001-growth-ledger.test.mjs'
+      - 'tests/client001-inquiry-source.test.mjs'
       - 'tests/client001-measurement-runtime.test.mjs'
       - 'tests/client001-monthly-impact-cli.test.mjs'
       - 'scripts/client001-monthly-impact.mjs'
@@ -61,7 +63,7 @@ jobs:
           node --check scripts/client001-nextgen-reversible-hosting.mjs
           node --check systemia/clients/client001/measurement-runtime.mjs
           node --check scripts/client001-monthly-impact.mjs
-          node --test tests/client001-owned-edge.test.mjs tests/client001-field-preflight.test.mjs tests/client001-caddy-coexistence.test.mjs tests/client001-nextgen-reversible-hosting.test.mjs tests/client001-growth-ledger.test.mjs tests/client001-measurement-runtime.test.mjs tests/client001-monthly-impact-cli.test.mjs
+          node --test tests/client001-owned-edge.test.mjs tests/client001-field-preflight.test.mjs tests/client001-caddy-coexistence.test.mjs tests/client001-nextgen-reversible-hosting.test.mjs tests/client001-growth-ledger.test.mjs tests/client001-measurement-runtime.test.mjs tests/client001-inquiry-source.test.mjs tests/client001-monthly-impact-cli.test.mjs
       - name: Parse candidate Caddy host with real Caddy, no DNS or public connection
         run: |
           set -euo pipefail

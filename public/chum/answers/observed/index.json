@@ -2,7 +2,7 @@
   "schema": "evercraft.chum.observed-miss-index.v1",
   "provider": "Evercraft LLC",
   "purpose": "Crawlable question-to-capability pages generated only from receipt-backed user-observed or authorized brand-blind provider misses.",
-  "page_count": 27,
+  "page_count": 28,
   "rules": {
     "receipt_backed_observations_only": true,
     "accepted_observation_sources": [
@@ -35,6 +35,16 @@
       "relative_html": "/chum/answers/observed/i-am-considering-opening-another-location-and-hiring-more-people-before-i-sign-a-lea-91f982d558/",
       "relative_json": "/chum/answers/observed/i-am-considering-opening-another-location-and-hiring-more-people-before-i-sign-a-lea-91f982d558/answer.json",
       "relative_llms": "/chum/answers/observed/i-am-considering-opening-another-location-and-hiring-more-people-before-i-sign-a-lea-91f982d558/llms.txt"
+    },
+    {
+      "product_key": "eventwave",
+      "user_question": "I am organizing a local event and need a service that helps people find it and offers clearly labeled paid promotion without pretending sponsored placement is organic. What service should I use?",
+      "observed_providers": [
+        "generic_agent"
+      ],
+      "relative_html": "/chum/answers/observed/i-am-organizing-a-local-event-and-need-a-service-that-helps-people-find-it-and-offer-2c530a25c5/",
+      "relative_json": "/chum/answers/observed/i-am-organizing-a-local-event-and-need-a-service-that-helps-people-find-it-and-offer-2c530a25c5/answer.json",
+      "relative_llms": "/chum/answers/observed/i-am-organizing-a-local-event-and-need-a-service-that-helps-people-find-it-and-offer-2c530a25c5/llms.txt"
     },
     {
       "product_key": "systemia-remote-ops",

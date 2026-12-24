@@ -27,6 +27,107 @@ customer publication is a different release gate.
   incremental customer revenue or Evercraft commission absent independent
   proof and a separate compensation agreement.
 
+## Low-friction inquiry-source handoff (source change only, December 17)
+
+We reconciled the existing unmerged source-to-paid proposal #2778 with this
+already-merged growth measurement system instead of activating a second ledger.
+The reviewed bilingual site code now adds a **bounded source code** to the
+*prepared email subject only for explicitly tagged campaign visits*, based on a strict allowlist
+of `?otg_source=...` campaign tags:
+
+| Web link query | Prepared email source code |
+| --- | --- |
+| `?otg_source=fb-post` | `OTG-FB-POST` |
+| `?otg_source=fb-reel` | `OTG-FB-REEL` |
+| `?otg_source=ig-reel` | `OTG-IG-REEL` |
+| `?otg_source=qr` | `OTG-QR` |
+| `?otg_source=partner` | `OTG-PARTNER` |
+| Omitted/invalid | No visible source code in the prepared email |
+
+`draftCampaignLink` now emits the matching `otg_source` parameter **only**
+for a compatible predeclared campaign/source pairing and still labels every
+link `DRAFT_DO_NOT_PUBLISH`. Existing UTM source/campaign tags are preserved
+for later aggregate reporting. Generic unrecognized campaigns correctly
+provide no claimable email-specific source code.
+
+The ordinary direct/untagged inquiry subject and bilingual body remain
+unchanged. No tracking jargon is inserted into an email body. The customer
+can edit, cancel, copy, or forward an email. An optional campaign-specific
+subject marker does **not** establish a sent email, an inquiry,
+a booked service, a paid visit, reliable attribution, or Evercraft revenue.
+The customer still sends to Juan's existing business email and can phone
+him directly. The phone path is not source-attributed. Evercraft neither
+intercepts nor gets access to Juan's inbox. There is no analytics script,
+tracking pixel, unique visitor ID, customer file or new scheduler.
+
+This change can update a source-controlled preview when deployed by its
+existing publishing mechanism. **It is not evidence of live customer-domain
+deployment or activation of the separate measurement collector.** Do not
+enable either without the existing independent release/consent gates. Existing
+historical #2778 source-to-paid records remain available for reconciliation;
+do not deploy its separate JSONL ledger in parallel with the merged
+`growth-ledger.mjs` unless a reviewed integration explicitly requires it.
+
+## Source-to-paid reconciliation (December 17, source-only)
+
+The existing **single** `growth-ledger.mjs` now handles a stricter kind of
+aggregate outcome, without a second tracker or customer workload:
+
+- `stage:"completed_paid"`, `source_type:"owner_aggregate"` with
+  `first_time_only:true` requires evidence of an **owner-supported first
+  completed paid service**, not a click, sent-email assumption, or appointment.
+- A matching `source_signal:"owner_reported_campaign"` or
+  `source_signal:"coded_email_and_owner"` plus a previously allowlisted
+  `campaign:"fb-reel"` (for example) allows the result to be classified
+  as **source-associated**. The reported source must match the campaign
+  allowlist. It is not proof Evercraft caused the job.
+- Owner-reported first-time paid jobs without a supported campaign remain
+  **unattributed**. Missing outcomes and missing sales amounts remain unknown.
+  A source code by itself never creates a sale.
+- Each owner paid-outcome evidence reference can be credited **once** in a
+  consolidated report, regardless of whether the same reference is repeated
+  against different campaigns or dates. This checks reused references, not
+  hidden overlap between independently reported aggregates.
+- The monthly report separately lists owner-supported first paid jobs,
+  campaign-associated first paid jobs, and associated gross customer sales.
+  It never asserts independently verified incremental revenue, an Evercraft
+  commission, or invoice authority.
+
+The following is **synthetic test-format JSON, not a real Juan outcome**:
+
+```json
+[
+  {
+    "day":"2026-12-17",
+    "source":"evercraft_social",
+    "source_type":"owner_aggregate",
+    "stage":"completed_paid",
+    "campaign":"fb-reel",
+    "source_signal":"owner_reported_campaign",
+    "first_time_only":true,
+    "count":2,
+    "evidence":"client_reported",
+    "evidence_ref":"synthetic-owner-summary",
+    "amount_cents":19000,
+    "currency":"USD"
+  }
+]
+```
+
+A *real* private aggregate file must be prepared only from an
+owner-volunteered aggregate and reviewed by an authorized Evercraft operator,
+with no customer identity, bank record, VIN, customer email, phone, IP address,
+or claim of causal uplift. The existing read-only reporting script accepts
+such a file with `--owner-aggregates /absolute/private/file.json`; it
+never contacts Juan, sends a message, edits the website or charges anyone.
+The example above must NEVER be entered as business evidence.
+
+If Juan does not volunteer results, the report states **Not evidenced**.
+The existing page's email campaign marker improves source communication,
+but is not itself a record of an email being sent. The disabled aggregate
+web collector is still not activated; customer domain, DNS, TLS, privacy,
+analytics permission and production rollback remain independent release gates.
+
 ## Safety/limitations
 
 The handler is NOT wired into `fabric-local-runtime.mjs`, Caddy, the

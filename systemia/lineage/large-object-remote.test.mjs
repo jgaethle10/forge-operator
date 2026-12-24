@@ -228,3 +228,74 @@ test('seeded same-length bit faults are detected, contained and repaired byte-fo
     await rm(root, { recursive: true, force: true });
   }
 });
+
+
+test('shared corruption in every eligible replica holds until independently verified bytes become available', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'lineage-all-replicas-fault-'));
+  let runtime;
+  try {
+    const source = new LargeObjectStore(join(root, 'source'));
+    await source.init();
+    runtime = await startLineageRemoteRuntime({ stateDir: join(root, 'remote') });
+    const remote = createDirectHttpLineageRemote(runtime.service_url);
+    // Fixture bytes are the independent test oracle, not a recovery source
+    // available to either replication operation during the held interval.
+    const bytes = Buffer.concat(Array.from({ length: 6144 }, (_, i) =>
+      createHash('sha256').update('replica-fault-fixture:' + i).digest()));
+    const stored = await source.putBuffer(bytes, { logicalName: 'synthetic.bin', chunking });
+    const manifest = await source.readManifest(stored.manifest_id);
+    await pushLargeObject({ store: source, remote, manifestId: stored.manifest_id, concurrency: 1 });
+    const victim = manifest.chunks[manifest.chunks.length - 1];
+    const original = await source.getChunk(victim.id);
+    assert.ok(original.length >= 33);
+    const damaged = seededBitFault(original, 1337, 33);
+    assert.notEqual(independentDigest(damaged), victim.id);
+    const localPath = source.chunkPath(victim.id);
+    const remotePath = runtime.large_object_store.chunkPath(victim.id);
+    await writeFile(localPath, damaged);
+    await writeFile(remotePath, damaged);
+    assert.equal(await source.hasChunk(victim.id), false);
+    assert.equal(await remote.hasChunk(victim.id), false);
+    // Agreement between replicas is not integrity when both agree on bad bytes.
+    assert.deepEqual(await readFile(localPath), await readFile(remotePath));
+    await assert.rejects(pushLargeObject({ store: source, remote, manifestId: stored.manifest_id, concurrency: 1 }), /digest mismatch/i);
+    await assert.rejects(fetchLargeObject({ store: source, remote, manifestId: stored.manifest_id, concurrency: 1 }));
+    await assert.rejects(source.verify(stored.manifest_id), /digest mismatch/i);
+    await assert.rejects(runtime.large_object_store.verify(stored.manifest_id), /digest mismatch/i);
+    const output = join(root, 'accepted.bin');
+    const accepted = Buffer.from('previous independently accepted output');
+    await writeFile(output, accepted);
+    await assert.rejects(source.writeToFile(stored.manifest_id, output), /digest mismatch/i);
+    assert.deepEqual(await readFile(output), accepted);
+    assert.deepEqual(await readFile(localPath), damaged);
+    assert.deepEqual(await readFile(remotePath), damaged);
+
+    // Explicitly supply an intact, digest-matching fixture after the hold.
+    // No inference, guessing or reconstruction from the hash is attempted.
+    assert.equal(independentDigest(original), victim.id);
+    assert.equal((await source.putChunk(original)).id, victim.id);
+    await pushLargeObject({ store: source, remote, manifestId: stored.manifest_id, concurrency: 1 });
+    const restored = await runtime.large_object_store.materialize(stored.manifest_id);
+    assert.deepEqual(restored, bytes);
+    assert.equal(independentDigest(restored), independentDigest(bytes));
+    await source.writeToFile(stored.manifest_id, output);
+    assert.deepEqual(await readFile(output), bytes);
+
+    // A syntactically valid but altered manifest must also be rejected.
+    const manifestPath = runtime.large_object_store.manifestPath(stored.manifest_id);
+    const changedManifest = { ...manifest,
+      content_sha256: (manifest.content_sha256[0] === '0' ? '1' : '0') + manifest.content_sha256.slice(1) };
+    await writeFile(manifestPath, JSON.stringify(changedManifest));
+    assert.equal(await remote.hasLargeManifest(stored.manifest_id), false);
+    await assert.rejects(runtime.large_object_store.readManifest(stored.manifest_id), /digest mismatch/i);
+    await assert.rejects(fetchLargeObject({ store: source, remote, manifestId: stored.manifest_id, concurrency: 1 }));
+    assert.deepEqual(await source.materialize(stored.manifest_id), bytes);
+    const manifestRepair = await pushLargeObject({ store: source, remote, manifestId: stored.manifest_id, concurrency: 1 });
+    assert.equal(manifestRepair.manifest_transferred, true);
+    assert.equal(manifestRepair.transferred_chunks, 0);
+    assert.deepEqual(await runtime.large_object_store.materialize(stored.manifest_id), bytes);
+  } finally {
+    if (runtime) await runtime.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

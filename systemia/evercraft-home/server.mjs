@@ -11,6 +11,7 @@ import { authorizeEvercraftHome, verifyEvercraftSession } from "./identity.mjs";
 import { planSystemiaMission, readSystemiaInventory } from "./systemia-adapter.mjs";
 import { readNetworkOverview, readYardOverview } from "./operations-adapter.mjs";
 import { readExecutiveEvidence } from "./executive-evidence-adapter.mjs";
+import { readExecutiveCommercialContinuity } from "./commercial-executive-readback.mjs";
 import { createExecutivePaymentsReader } from "./payments-executive-readback.mjs";
 import { readLocalVaultReadiness } from "./continuity-adapter.mjs";
 import { readRavenOverview } from "./raven-adapter.mjs";
@@ -1330,6 +1331,18 @@ export async function startEvercraftHomeServer({
           vaultDir: String(serviceOrigins?.EVERCRAFT_CONTINUITY_VAULT_DIR || "").trim(),
         }),
       });
+    }
+
+    if (req.method === "GET" && url.pathname === "/api/executive/commercial-continuity") {
+      // Commercial history is owner-only; local development bypass is not an
+      // identity proof. Reuse the current Home Identity + Passport decision.
+      if (authMode !== "passport") return json(res, 403, {ok:false,state:"owner_session_required"});
+      const session = sessionFor(req, "home.read");
+      if (!session.ok) return json(res, session.status, session);
+      if (session.subject !== ownerSubjectRef) return json(res,403,{ok:false,state:"owner_session_required"});
+      return json(res, 200, readExecutiveCommercialContinuity({
+        directory:String(serviceOrigins?.SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR || "").trim(),
+      }));
     }
 
     if (req.method === "GET" && url.pathname === "/api/executive/evidence") {

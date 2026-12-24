@@ -51,3 +51,16 @@ Unit and company integration proof:
 \`\`\`sh
 node --test tests/kaidance-world-radio-source-review.test.mjs tests/kaidance-world-radio-source-review-integration.test.mjs
 \`\`\`
+
+
+## December 7: bounded code-candidate generator inside the existing heartbeat
+
+Systemia now has a deterministic **candidate authoring** step attached to the already-pinned World Radio source review. When current-head CI is green and the exact GitHub blobs match, `kaidance-world-radio-patch-candidate.mjs` recognizes one source-level weakness: untrusted Radio Browser vote counts can contain non-finite, negative, fractional, or unbounded values, upsetting station ranking.
+
+The module creates a two-file proposed change **in memory only**, to `public/worlds/world-radio-core.mjs` and `tests/world-radio.test.mjs`. It records old and proposed SHA-256 hashes, a stable repair ID, exact-head identity, and the proposed regression, but does not write the candidate into the repository or run draft-branch code inside an unrestricted host process. Every cycle with the same head reuses the private source-review receipt and stable candidate digest.
+
+The existing Kaidance company queue receives `review_radio_vote_patch_candidate_for_sandbox_proof` when a candidate can be proposed. A valid source where the defect has already been fixed returns `no_change_required`; source drift or missing verified blobs produces an explicit hold. The unchanged action for unresolved redirect/DNS safety remains separate and is **not** declared solved by this vote-count improvement.
+
+**Acceptance still pending:** a separately admitted Saban owner-worker with actual OS-enforced network/file isolation, red/green tests on the exact candidate, signed authorization to create a draft branch, post-write provider readback, and human review. The receipt explicitly records `red_green_proof_executed=false`, `worker_dispatched=false`, `code_write_authorized=false`, `pr_created=false`, and `release_authorized=false`. No model inference, paid API requests, new scheduler, broadcast playback, GitHub writes, or deployment is introduced.
+
+This is deterministic, pre-reviewed **patch proposal generation**, not an unrestricted AI programmer or proof of an autonomous code merge.
