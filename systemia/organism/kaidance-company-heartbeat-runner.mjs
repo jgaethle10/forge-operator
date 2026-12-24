@@ -29,6 +29,7 @@ import {runPromptForgeTick} from '../prompt-forge/durable-planning.mjs';
 import {runResidentPhoneCanary} from '../mission-bridge/resident-phone-canary.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
+import {runInternalOpsContinuity} from '../internal-ops/decision-lab/continuity.mjs';
 import {inspectHackathonIntake} from './kaidance-hackathon-intake.mjs';
 import {inspectFindMyPartDemand,findMyPartRevenueReviewCandidate} from './kaidance-findmypart-demand-evidence.mjs';
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
@@ -425,7 +426,7 @@ export function runCompanyHeartbeat({
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
  spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,
- worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,rdAuthorityRoot='',
+ worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,rdAuthorityRoot='',internalOpsEnabled=false,
  revenuePulseEnabled=false,buyerDiscoveryDirectory='',commercialContinuityEnabled=false,
  commercialContinuityRoot='',commercialHistoricalFile='',commercialRecentFile='',atmosphereFriday={status:'not_observed',editions:[],publication_authorized:false}
 }={}){
@@ -532,7 +533,11 @@ export function runCompanyHeartbeat({
    any_buyer_contact:false,any_sponsor_commitment:false};
  const commercial=runRevenuePulse({enabled:revenuePulseEnabled,directory:buyerDiscoveryDirectory,root:repo,now});
  const continuity=commercialContinuityPulse({enabled:commercialContinuityEnabled,root:commercialContinuityRoot,historicalFile:commercialHistoricalFile,recentFile:commercialRecentFile,now});
+ // Preserve existing revenue/research lanes; only admit private simulator memory.
+ // Live model lifecycle remains held until supervisor termination and Saban arbitration are proven.
+ const internalOps=runInternalOpsContinuity({enabled:internalOpsEnabled,allowAI:false,root:repo,outDir:out,now,spawn});
  const report={...planned.report,proof,commercial_continuity:continuity.summary,commercial_demand:commercial.summary,event_discovery:eventDiscovery,infrastructure_watch:aiw,
+  internal_ops:internalOps,
   research_continuity:researchContinuity,gems_research:gemsResearch,
   hackathon_opportunities:{...hackathons,candidates:undefined},
   findmypart_p0:findmypart,earth_pulse:earthPulse,atmosphere_friday:atmosphereFriday,aliev_session_continuity:alievSessions,
@@ -681,6 +686,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
+    internalOpsEnabled:process.env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
     rdAuthorityRoot:process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT||'',
     revenuePulseEnabled:process.env.SYSTEMIA_KAIDANCE_REVENUE_PULSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
     buyerDiscoveryDirectory:process.env.SYSTEMIA_KAIDANCE_BUYER_DISCOVERY_DIR||'',
