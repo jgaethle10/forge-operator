@@ -54,6 +54,20 @@ test('input events are ordered and reproducible',()=>{
   assert.equal(a.digest,b.digest);
 });
 
+test('tick-bound rotation inputs update canonical transforms deterministically',()=>{
+  const inputs=[
+    {id:'position',tick:1,entityId:'ember',kind:'teleport' as const,value:{x:4,y:2,z:-3}},
+    {id:'rotation',tick:1,entityId:'ember',kind:'set_rotation_deg' as const,value:{x:0,y:135,z:0}}
+  ];
+  const a=new EvercraftWorldRuntime(demo).run(1,inputs);
+  const b=new EvercraftWorldRuntime(demo).run(1,[...inputs].reverse());
+  const entity=a.entities.find(x=>x.id==='ember');
+  assert.ok(entity);
+  assert.ok([entity!.transform.position.x,entity!.transform.position.y,entity!.transform.position.z].every(Number.isFinite));
+  assert.deepEqual(entity!.transform.rotationDeg,{x:0,y:135,z:0});
+  assert.equal(a.digest,b.digest);
+});
+
 test('Fallen studio worlds compile into traversable world-engine entities',()=>{
   const world=worldFromFallenStudio({
     schema:'evercraft.fallen.studio-world.v1',

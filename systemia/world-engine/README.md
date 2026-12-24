@@ -74,7 +74,7 @@ Implemented in this slice:
 - Authoring transform changes win over runtime position, rigid-body contract changes reset motion, changed audio clips reset playheads and removed/new entities reconcile explicitly.
 - Tick-rate changes fail closed, collision contacts reset, scene residency migrates deterministically and every preserved/reset decision is recorded in a migration receipt.
 - Deterministic behaviors for spin, constant force and oscillation.
-- Input ledger with tick-bound events.
+- Input ledger with tick-bound events, including deterministic tick-bound position teleports and explicit Euler-degree rotation updates for animated world actors.
 - Stable world-definition and snapshot SHA-256 digests.
 - Deterministic replay receipts.
 - Fallen Studio World → World Engine compiler.
