@@ -57,3 +57,36 @@ test("local console renders existing bilingual drafts without contacting sources
   assert.equal(liveCalls,0);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
+
+test("existing local console reviews an opaque task snapshot with priority and note filters",async()=>{
+ const port=18789,host="127.0.0.1",url="http://"+host+":"+port;
+ let liveCalls=0;const server=createAgencyConsole({port,live:true,research:async()=>{liveCalls++;throw Error("no property calls")}});
+ server.listen(port,host);await once(server,"listening");
+ const tenant="fixture_tenant",as_of="2026-12-24T18:00:00Z";
+ const request=(task_id,kind)=>({schema:"evercraft.insurance.task.v1",task_id,tenant_ref:tenant,private_context_ref:"fixture_private_context",kind});
+ const snapshot={tenant_ref:tenant,as_of,items:[
+  {request:request("fixture_quote_01","quote_preparation")},
+  {request:request("fixture_cancel_01","cancellation_review"),due_at:"2026-12-24T17:00:00Z"},
+  {request:request("fixture_contact_01","correspondence_draft"),prepared_ref:"fixture_prepared_01",authorization_ref:"fixture_authority_01",action_ref:"fixture_action_01",action_at:"2026-12-24T16:00:00Z"}
+ ]};
+ try{
+  const html=await (await fetch(url)).text(),token=html.match(/name="token" value="([a-f0-9]{64})"/)?.[1];assert.ok(token);assert.match(html,/Daily agency work queue/);
+  const base={token,snapshot:JSON.stringify(snapshot),filter:"all"};
+  const post=(values,origin=url)=>fetch(url+"/queue-review",{method:"POST",headers:{origin},body:new URLSearchParams(values)});
+  const result=await post(base);assert.equal(result.status,200);assert.equal(result.headers.get("cache-control"),"no-store");
+  const text=await result.text();assert.match(text,/Showing 3 of 3 tasks/);
+  assert.ok(text.indexOf("fixture_cancel_01")<text.indexOf("fixture_contact_01")&&text.indexOf("fixture_contact_01")<text.indexOf("fixture_quote_01"));
+  assert.match(text,/review actual contact and prepare note/);assert.match(text,/Receipt authenticity and snapshot completeness are not verified/);
+  for(const privateValue of [tenant,"fixture_private_context","fixture_prepared_01","fixture_authority_01","fixture_action_01"])assert.ok(!text.includes(privateValue));
+  const filtered=await post({...base,filter:"account_note_required"});assert.equal(filtered.status,200);const filteredText=await filtered.text();
+  assert.match(filteredText,/Showing 1 of 3 tasks/);assert.match(filteredText,/fixture_contact_01/);assert.doesNotMatch(filteredText,/fixture_quote_01|fixture_cancel_01/);
+  const urgent=await post({...base,filter:"urgent"});assert.equal(urgent.status,200);assert.match(await urgent.text(),/Showing 2 of 3 tasks/);
+  for(const bad of [{...snapshot,unknown:"synthetic-private-text"},{...snapshot,items:[...snapshot.items,{request:{...request("fixture_other_01","billing_review"),tenant_ref:"other_tenant"}}]},{...snapshot,items:[{...snapshot.items[0],customer_name:"synthetic-private-text"}]}]){
+   const denied=await post({...base,snapshot:JSON.stringify(bad)});assert.equal(denied.status,400);assert.doesNotMatch(await denied.text(),/synthetic-private-text|other_tenant/);
+  }
+  assert.equal((await post({...base,filter:"invalid"})).status,400);
+  assert.equal((await post({...base,token:"wrong"})).status,403);
+  assert.equal((await post(base,"https://example.invalid")).status,403);
+  assert.equal(liveCalls,0);
+ }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+});
