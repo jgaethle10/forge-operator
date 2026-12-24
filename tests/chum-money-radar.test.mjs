@@ -511,3 +511,40 @@ test('Money Radar preserves one qualified buyer journey across offer continue an
   assert.equal(receipt.stage_latency.offer_to_checkout.p50_seconds, 180);
   assert.equal(receipt.totals.unique_verified_payments, 0);
 });
+
+test('paid content attribution counts trusted labels once and never borrows public campaign labels', async (t) => {
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'money-radar-paid-content-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const paid=trusted({campaign:'research-explainer',creative_key:'video-1',provider_claim:'youtube',surface:'organic-social'});
+  const duplicate={...paid,event_id:'same-payment-replay'};
+  const unlabeled=trusted({event_id:'unlabeled-payment',referral_id:'ref-public',revenue:{...paid.revenue,verification_ref:'pi_other',amount_cents:5000}});
+  const publicRow={...publicEvent('checkout_started','public-checkout'),referral_id:'ref-public',public_id:unlabeled.public_id,product_key:unlabeled.product_key,campaign:'facebook'};
+  const {receipt}=await buildMoneyRadar({root,sourceEvents:[paid,duplicate,unlabeled],publicSourceEvents:[publicRow],publicSourceUrl:''});
+  const a=receipt.paid_content_attribution;
+  assert.equal(a.state,'trusted_export_campaign_labels_observed');
+  assert.equal(a.campaigns.length,1);
+  assert.equal(a.campaigns[0].campaign,'research-explainer');
+  assert.equal(a.campaigns[0].verified_payments,1);
+  assert.equal(a.campaigns[0].verified_revenue_by_currency.USD,29900);
+  assert.equal(a.unattributed.verified_payments,1);
+  assert.equal(a.unattributed.verified_revenue_by_currency.USD,5000);
+  assert.equal(receipt.totals.unique_verified_payments,2);
+});
+test('conflicting duplicate campaign labels cannot allocate one payment to two campaigns',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'money-radar-paid-conflict-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const {receipt}=await buildMoneyRadar({root,sourceEvents:[trusted({campaign:'a'}),trusted({event_id:'evt-2',campaign:'b'})],publicSourceUrl:''});
+  const a=receipt.paid_content_attribution;
+  assert.equal(a.conflicting_payment_labels,1);
+  assert.equal(a.campaigns.length,0);
+  assert.equal(a.unattributed.verified_payments,1);
+  assert.equal(a.unattributed.verified_revenue_by_currency.USD,29900);
+});
+test('paid content attribution distinguishes missing export from a measured zero-payment export',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'money-radar-paid-missing-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const a=await buildMoneyRadar({root,sourceUrl:'',publicSourceUrl:''});
+  assert.equal(a.receipt.paid_content_attribution.state,'payment_source_unavailable');
+  const b=await buildMoneyRadar({root,sourceEvents:[],publicSourceUrl:''});
+  assert.equal(b.receipt.paid_content_attribution.state,'no_verified_payments');
+});
