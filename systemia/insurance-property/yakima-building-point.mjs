@@ -31,16 +31,18 @@ function parseBuildingAddress(address,parcel,payload){
 
 function footprintQuery(point){
  if(!validCoords(point))throw Error("invalid_point");
- return FOOTPRINT+"/query?"+encode({f:"json",where:"1=1",geometry:point.longitude+","+point.latitude,geometryType:"esriGeometryPoint",inSR:"4326",spatialRel:"esriSpatialRelIntersects",returnIdsOnly:"true",returnGeometry:"false"});
+ return FOOTPRINT+"/query?"+encode({f:"json",where:"1=1",geometry:point.longitude+","+point.latitude,geometryType:"esriGeometryPoint",inSR:"4326",spatialRel:"esriSpatialRelIntersects",outFields:"OBJECTID,Parcels_Di",returnGeometry:"false",resultRecordCount:"2"});
 }
 
 function confirmFootprint(candidate,payload){
  if(candidate?.status!=="address_point_candidate"||!validCoords(candidate.point))return result("address_point_required");
- if(!payload||payload.error||payload.exceededTransferLimit===true||!Array.isArray(payload.objectIds)||payload.objectIds.some(x=>!Number.isSafeInteger(x)||x<=0))return result("footprint_source_unavailable");
- if(!payload.objectIds.length)return result("no_footprint_intersection");
- if(payload.objectIds.length!==1)return result("footprint_ambiguous");
- const p=candidate.point;
- return result("footprint_point_candidate",{...p,method:"building_footprint",footprint_object_id:payload.objectIds[0],source_ref:ADDRESS+"#objectid="+p.address_object_id+"; "+FOOTPRINT+"#objectid="+payload.objectIds[0]});
+ if(!payload||payload.error||!Array.isArray(payload.features))return result("footprint_source_unavailable");
+ if(payload.exceededTransferLimit===true||payload.features.length>1)return result("footprint_ambiguous");
+ if(!payload.features.length)return result("no_footprint_intersection");
+ const p=candidate.point,a=payload.features[0]?.attributes;
+ if(!a||!Number.isSafeInteger(a.OBJECTID)||a.OBJECTID<=0)return result("footprint_source_unavailable");
+ if(!/^\d{11}$/.test(p.parcel_number??"")||typeof a.Parcels_Di!=="string"||a.Parcels_Di!==p.parcel_number)return result("footprint_parcel_mismatch");
+ return result("footprint_point_candidate",{...p,method:"building_footprint",footprint_object_id:a.OBJECTID,source_ref:ADDRESS+"#objectid="+p.address_object_id+"; "+FOOTPRINT+"#objectid="+a.OBJECTID});
 }
 
 async function lookupBuildingPoint(address,parcel,{queryJson}={}){
