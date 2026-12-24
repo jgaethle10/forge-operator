@@ -119,3 +119,44 @@ test("selected task HTTP handoff recomputes fresh queue and exposes only review 
   assert.equal((await post(base,"https://example.invalid")).status,403);assert.equal(calls,0);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
+
+test("containment: rejected requests expose neither token nor private marker and never reach live research",async()=>{
+ const port=18791,host="127.0.0.1",url="http://"+host+":"+port;
+ const calls=[];const server=createAgencyConsole({port,live:true,research:async input=>{calls.push(input);return demoResearch({address:{street:"100 Synthetic Ave",city:"Toppenish"}})}});
+ server.listen(port,host);await once(server,"listening");
+ try{
+  const home=await fetch(url),html=await home.text(),token=html.match(/name="token" value="([a-f0-9]{64})"/)?.[1];assert.ok(token);
+  assert.equal(home.headers.get("cross-origin-resource-policy"),"same-origin");
+  assert.match(home.headers.get("content-security-policy"),/connect-src 'none'/);
+  const marker="fixture_private_marker_7dd4";
+  const base={token,street:"21 W 1st Ave",city:"Toppenish"};
+  const post=(fields,origin=url)=>fetch(url+"/research",{method:"POST",headers:{origin},body:new URLSearchParams(fields)});
+  const held=async(response,status)=>{assert.equal(response.status,status);const body=await response.text();assert.ok(!body.includes(token));assert.ok(!body.includes(marker));assert.doesNotMatch(body,/<form|dossier-data/);assert.equal(response.headers.get("cache-control"),"no-store");};
+  await held(await post(base,"https://example.invalid"),403);
+  await held(await post({...base,token:"wrong"}),403);
+  await held(await post({...base,customer_name:marker}),400);
+  const duplicate=new URLSearchParams(base);duplicate.append("street","100 Synthetic Ave");await held(await post(duplicate),400);
+  await held(await post({...base,street:"999 Fictional Test Lane"}),400);
+  await held(await post({...base,parcel:"12345678901",latitude:"46.3",longitude:"-120.3",point_source:marker,point_method:"building_rooftop"}),400);
+  await held(await fetch(url+"/unlisted"),404);
+  await held(await fetch(url+"/research",{method:"POST",headers:{origin:url,"content-type":"application/json"},body:JSON.stringify({token,marker})}),415);
+  assert.equal(calls.length,0);
+  // Even an allowlisted civic lookup must not display a mismatched parcel.
+  await held(await post(base),400);
+  assert.deepEqual(calls,[{address:{street:"21 W 1st Ave",city:"Toppenish"}}]);
+ }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+});
+test("containment: fixed civic request canonicalized and matching synthetic response rendered",async()=>{
+ const port=18792,host="127.0.0.1",url="http://"+host+":"+port,calls=[];
+ const server=createAgencyConsole({port,live:true,research:async input=>{
+  calls.push(input);const report=demoResearch({address:{street:"100 Synthetic Ave",city:"Toppenish"}});
+  report.identity.parcel.SITUS_ADDR=input.address.street;report.identity.parcel.SITUS_CITY=input.address.city;return report;
+ }});
+ server.listen(port,host);await once(server,"listening");
+ try{
+  const html=await(await fetch(url)).text(),token=html.match(/name="token" value="([a-f0-9]{64})"/)?.[1];
+  const result=await fetch(url+"/research",{method:"POST",headers:{origin:url},body:new URLSearchParams({token,street:"21  w 1st ave",city:"toppenish"})});
+  assert.equal(result.status,200);assert.match(await result.text(),/Property evidence worksheet/);
+  assert.deepEqual(calls,[{address:{street:"21 W 1st Ave",city:"Toppenish"}}]);
+ }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+});

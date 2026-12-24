@@ -43,3 +43,7 @@ This is an Evercraft engineering baseline, not carrier policy, a legal opinion, 
 6. Before any real agency use: authorized legal/security reviewer resolves all policy, vendor, data, licensed action and IP gaps, and explicitly approves exact scope/device/release. Keep approval records in the authorized private environment; never commit them. No deployment or spending from this document.
 
 No parallel scheduler, new registry, or new authority system. Route any future approved mission through existing Systemia and Kaidance. This is a source-level checkpoint only.
+
+### Containment hardening checkpoint
+
+Candidate code narrows the console live research path to the existing civic fixture allowlist, rejects extra/duplicate research inputs and manual live point overrides, requires matching parcel street/city before rendering, and returns no form token or dossier on errors. Same-origin resource policy and explicit browser connect-src none add defense in depth. Two synthetic HTTP tests cover denied request markers, zero research calls on rejected input, mismatched source identity and canonical accepted fixture. Pending exact-head CI. Not a claim of full egress prevention, browser storage isolation or carrier approval.

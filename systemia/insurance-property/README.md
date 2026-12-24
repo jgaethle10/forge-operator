@@ -127,3 +127,8 @@ Reuses the canonical Interaction Ledger event schema and exact JSON body SHA-256
 ## Independent security and vendor readiness
 
 See [SECURITY-READINESS.md](SECURITY-READINESS.md) for the source-grounded approval boundary, data-flow inventory, evidence gaps and proposed acceptance tests. Employer device deployment and real agency data remain held; this document is not authorization.
+
+
+### Civic fixture egress and error containment (candidate)
+
+The local console's live mode is restricted to the existing fixed public civic fixture inventory, with canonical addresses only, no manual point overrides, and matching parcel-address evidence required before rendering. Unknown/duplicate research fields are rejected. Non-200 responses now use token-free plain text with no workspace data; browser script fetches and pages carry same-origin resource policy and explicit connect-src none. These are application-layer controls, not endpoint isolation or comprehensive network/DLP proof. The two new HTTP tests use injected synthetic research only; no live GIS requests or employer system access. Existing CLI public-fixture capture remains the independent evidence path.
