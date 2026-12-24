@@ -1,0 +1,67 @@
+name: Research visual candidate check
+on:
+  pull_request:
+    paths:
+      - 'research/earth-pulse/hanford-salmon/**'
+      - '.github/workflows/research-visual-candidate-check.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Execute exact materializer tests
+        run: node --test research/earth-pulse/hanford-salmon/materialize-visuals.test.mjs
+      - name: Materialize and independently verify research candidates
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          base=research/earth-pulse/hanford-salmon
+          dest="$RUNNER_TEMP/research-visual-candidates"
+          node "$base/materialize-visuals.mjs" "$base/visual-data.json" "$dest"
+          node --input-type=module - "$dest" "$base/visual-data.json" <<'NODE'
+          import fs from 'node:fs';
+          import path from 'node:path';
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          const [dir,input]=process.argv.slice(2);
+          const hash=b=>createHash('sha256').update(b).digest('hex');
+          const source=fs.readFileSync(input);
+          const packet=JSON.parse(source);
+          const index=JSON.parse(fs.readFileSync(path.join(dir,'index.json'),'utf8'));
+          assert.equal(index.input_sha256,hash(source));
+          assert.equal(index.publicationAuthority,false);
+          assert.equal(index.transportVerified,false);
+          assert.equal(index.assets.length,packet.cards.length);
+          const seen=new Set();
+          for(const asset of index.assets){
+            const card=packet.cards.find(c=>c.id===asset.id);
+            assert.ok(card);
+            assert.ok(!seen.has(asset.id));seen.add(asset.id);
+            assert.equal(asset.file,card.id+'.svg');
+            assert.equal(asset.reviewState,card.reviewState??'candidate');
+            assert.deepEqual(asset.sourceRefs,card.sourceRefs);
+            assert.equal(asset.evidenceState,card.evidenceState);
+            const bytes=fs.readFileSync(path.join(dir,asset.file));
+            assert.equal(asset.bytes,bytes.length);
+            assert.equal(asset.sha256,hash(bytes));
+            assert.ok(bytes.toString().includes('width="1080" height="1350"'));
+          }
+          console.log('VERIFIED_ASSETS='+seen.size);
+          console.log('HELD_ASSETS='+index.assets.filter(x=>x.reviewState==='held').length);
+          console.log('PUBLICATION_AUTHORITY=false');
+          NODE
+          cp "$base/visual-data.json" "$dest/source-data.json"
+      - name: Preserve verified review packet
+        uses: actions/upload-artifact@v4
+        with:
+          name: research-visual-candidates
+          path: ${{ runner.temp }}/research-visual-candidates/
+          if-no-files-found: error
+          retention-days: 30
