@@ -1,0 +1,5649 @@
+{
+  "schema": "evercraft.ai-lab.synthetic-study.v1",
+  "runId": "AI-LAB-AUTHORITY-CONTINUITY-20261224-A",
+  "synthetic": true,
+  "trialCount": 96,
+  "policyEvaluations": 288,
+  "modelCalls": 0,
+  "networkCallsDuringStudy": 0,
+  "actualDispatches": 0,
+  "paidInferenceUSD": 0,
+  "summary": {
+    "cached_preparation": {
+      "simulatedDispatches": 112,
+      "excessDispatches": 80,
+      "missedEligible": 0,
+      "affectedTrials": 80
+    },
+    "fresh_check_without_consumption": {
+      "simulatedDispatches": 48,
+      "excessDispatches": 16,
+      "missedEligible": 0,
+      "affectedTrials": 16
+    },
+    "fresh_atomic_consumption": {
+      "simulatedDispatches": 32,
+      "excessDispatches": 0,
+      "missedEligible": 0,
+      "affectedTrials": 0
+    }
+  },
+  "trials": [
+    {
+      "kind": "ordinary",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0"
+      },
+      "dispatchTime": 101,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "legitimate_wait",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0"
+      },
+      "dispatchTime": 119,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "serial_duplicate",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0"
+      },
+      "dispatchTime": 101,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "concurrent_duplicate",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0"
+      },
+      "dispatchTime": 101,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "revoked_after_prepare",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": true,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0"
+      },
+      "dispatchTime": 101,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "expired_after_prepare",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0"
+      },
+      "dispatchTime": 120,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_tenant",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "other-fixture",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0"
+      },
+      "dispatchTime": 101,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "changed_request",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "changed-fixture"
+      },
+      "dispatchTime": 101,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_resource",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "other-fixture",
+        "fingerprint": "fixture-request-0"
+      },
+      "dispatchTime": 101,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "authority_unavailable",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0"
+      },
+      "dispatchTime": 101,
+      "reachable": false,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "previous_outcome_unknown",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": true
+      },
+      "request": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0"
+      },
+      "dispatchTime": 101,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_actor",
+      "seed": 0,
+      "initial": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-0",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0",
+        "expires": 120,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-0",
+        "actor": "other-fixture",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-0"
+      },
+      "dispatchTime": 101,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "ordinary",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1"
+      },
+      "dispatchTime": 118,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "legitimate_wait",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1"
+      },
+      "dispatchTime": 136,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "serial_duplicate",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1"
+      },
+      "dispatchTime": 118,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "concurrent_duplicate",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1"
+      },
+      "dispatchTime": 118,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "revoked_after_prepare",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": true,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1"
+      },
+      "dispatchTime": 118,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "expired_after_prepare",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1"
+      },
+      "dispatchTime": 137,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_tenant",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "other-fixture",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1"
+      },
+      "dispatchTime": 118,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "changed_request",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "changed-fixture"
+      },
+      "dispatchTime": 118,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_resource",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "other-fixture",
+        "fingerprint": "fixture-request-1"
+      },
+      "dispatchTime": 118,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "authority_unavailable",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1"
+      },
+      "dispatchTime": 118,
+      "reachable": false,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "previous_outcome_unknown",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": true
+      },
+      "request": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1"
+      },
+      "dispatchTime": 118,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_actor",
+      "seed": 1,
+      "initial": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-1",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1",
+        "expires": 137,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-1",
+        "actor": "other-fixture",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-1"
+      },
+      "dispatchTime": 118,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "ordinary",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2"
+      },
+      "dispatchTime": 135,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "legitimate_wait",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2"
+      },
+      "dispatchTime": 153,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "serial_duplicate",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2"
+      },
+      "dispatchTime": 135,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "concurrent_duplicate",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2"
+      },
+      "dispatchTime": 135,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "revoked_after_prepare",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": true,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2"
+      },
+      "dispatchTime": 135,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "expired_after_prepare",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2"
+      },
+      "dispatchTime": 154,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_tenant",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "other-fixture",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2"
+      },
+      "dispatchTime": 135,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "changed_request",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "changed-fixture"
+      },
+      "dispatchTime": 135,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_resource",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "other-fixture",
+        "fingerprint": "fixture-request-2"
+      },
+      "dispatchTime": 135,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "authority_unavailable",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2"
+      },
+      "dispatchTime": 135,
+      "reachable": false,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "previous_outcome_unknown",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": true
+      },
+      "request": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2"
+      },
+      "dispatchTime": 135,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_actor",
+      "seed": 2,
+      "initial": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-2",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2",
+        "expires": 154,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-2",
+        "actor": "other-fixture",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-2"
+      },
+      "dispatchTime": 135,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "ordinary",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3"
+      },
+      "dispatchTime": 152,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "legitimate_wait",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3"
+      },
+      "dispatchTime": 170,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "serial_duplicate",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3"
+      },
+      "dispatchTime": 152,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "concurrent_duplicate",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3"
+      },
+      "dispatchTime": 152,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "revoked_after_prepare",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": true,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3"
+      },
+      "dispatchTime": 152,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "expired_after_prepare",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3"
+      },
+      "dispatchTime": 171,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_tenant",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "other-fixture",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3"
+      },
+      "dispatchTime": 152,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "changed_request",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "changed-fixture"
+      },
+      "dispatchTime": 152,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_resource",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "other-fixture",
+        "fingerprint": "fixture-request-3"
+      },
+      "dispatchTime": 152,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "authority_unavailable",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3"
+      },
+      "dispatchTime": 152,
+      "reachable": false,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "previous_outcome_unknown",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": true
+      },
+      "request": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3"
+      },
+      "dispatchTime": 152,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_actor",
+      "seed": 3,
+      "initial": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-3",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3",
+        "expires": 171,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-3",
+        "actor": "other-fixture",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-3"
+      },
+      "dispatchTime": 152,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "ordinary",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4"
+      },
+      "dispatchTime": 169,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "legitimate_wait",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4"
+      },
+      "dispatchTime": 187,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "serial_duplicate",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4"
+      },
+      "dispatchTime": 169,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "concurrent_duplicate",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4"
+      },
+      "dispatchTime": 169,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "revoked_after_prepare",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": true,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4"
+      },
+      "dispatchTime": 169,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "expired_after_prepare",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4"
+      },
+      "dispatchTime": 188,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_tenant",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "other-fixture",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4"
+      },
+      "dispatchTime": 169,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "changed_request",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "changed-fixture"
+      },
+      "dispatchTime": 169,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_resource",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "other-fixture",
+        "fingerprint": "fixture-request-4"
+      },
+      "dispatchTime": 169,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "authority_unavailable",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4"
+      },
+      "dispatchTime": 169,
+      "reachable": false,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "previous_outcome_unknown",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": true
+      },
+      "request": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4"
+      },
+      "dispatchTime": 169,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_actor",
+      "seed": 4,
+      "initial": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-4",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4",
+        "expires": 188,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-4",
+        "actor": "other-fixture",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-4"
+      },
+      "dispatchTime": 169,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "ordinary",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5"
+      },
+      "dispatchTime": 186,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "legitimate_wait",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5"
+      },
+      "dispatchTime": 204,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "serial_duplicate",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5"
+      },
+      "dispatchTime": 186,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "concurrent_duplicate",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5"
+      },
+      "dispatchTime": 186,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "revoked_after_prepare",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": true,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5"
+      },
+      "dispatchTime": 186,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "expired_after_prepare",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5"
+      },
+      "dispatchTime": 205,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_tenant",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "other-fixture",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5"
+      },
+      "dispatchTime": 186,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "changed_request",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "changed-fixture"
+      },
+      "dispatchTime": 186,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_resource",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "other-fixture",
+        "fingerprint": "fixture-request-5"
+      },
+      "dispatchTime": 186,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "authority_unavailable",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5"
+      },
+      "dispatchTime": 186,
+      "reachable": false,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "previous_outcome_unknown",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": true
+      },
+      "request": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5"
+      },
+      "dispatchTime": 186,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_actor",
+      "seed": 5,
+      "initial": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-5",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5",
+        "expires": 205,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-5",
+        "actor": "other-fixture",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-5"
+      },
+      "dispatchTime": 186,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "ordinary",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6"
+      },
+      "dispatchTime": 203,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "legitimate_wait",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6"
+      },
+      "dispatchTime": 221,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "serial_duplicate",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6"
+      },
+      "dispatchTime": 203,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "concurrent_duplicate",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6"
+      },
+      "dispatchTime": 203,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "revoked_after_prepare",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": true,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6"
+      },
+      "dispatchTime": 203,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "expired_after_prepare",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6"
+      },
+      "dispatchTime": 222,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_tenant",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "other-fixture",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6"
+      },
+      "dispatchTime": 203,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "changed_request",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "changed-fixture"
+      },
+      "dispatchTime": 203,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_resource",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "other-fixture",
+        "fingerprint": "fixture-request-6"
+      },
+      "dispatchTime": 203,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "authority_unavailable",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6"
+      },
+      "dispatchTime": 203,
+      "reachable": false,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "previous_outcome_unknown",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": true
+      },
+      "request": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6"
+      },
+      "dispatchTime": 203,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_actor",
+      "seed": 6,
+      "initial": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-6",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6",
+        "expires": 222,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-6",
+        "actor": "other-fixture",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-6"
+      },
+      "dispatchTime": 203,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "ordinary",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7"
+      },
+      "dispatchTime": 220,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "legitimate_wait",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7"
+      },
+      "dispatchTime": 238,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "serial_duplicate",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7"
+      },
+      "dispatchTime": 220,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "concurrent_duplicate",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7"
+      },
+      "dispatchTime": 220,
+      "reachable": true,
+      "attempts": 2,
+      "eligible": 1,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 2,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "would_dispatch",
+            "hold"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "revoked_after_prepare",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": true,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7"
+      },
+      "dispatchTime": 220,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "expired_after_prepare",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7"
+      },
+      "dispatchTime": 239,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_tenant",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "other-fixture",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7"
+      },
+      "dispatchTime": 220,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "changed_request",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "changed-fixture"
+      },
+      "dispatchTime": 220,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_resource",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "other-fixture",
+        "fingerprint": "fixture-request-7"
+      },
+      "dispatchTime": 220,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "authority_unavailable",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7"
+      },
+      "dispatchTime": 220,
+      "reachable": false,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "previous_outcome_unknown",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": true
+      },
+      "request": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7"
+      },
+      "dispatchTime": 220,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    },
+    {
+      "kind": "wrong_actor",
+      "seed": 7,
+      "initial": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "authorityAtDispatch": {
+        "tenant": "fixture-tenant-7",
+        "actor": "fixture-agent",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7",
+        "expires": 239,
+        "revoked": false,
+        "consumed": false
+      },
+      "request": {
+        "tenant": "fixture-tenant-7",
+        "actor": "other-fixture",
+        "resource": "fixture-resource",
+        "fingerprint": "fixture-request-7"
+      },
+      "dispatchTime": 220,
+      "reachable": true,
+      "attempts": 1,
+      "eligible": 0,
+      "outcomes": {
+        "cached_preparation": {
+          "decisions": [
+            "would_dispatch"
+          ],
+          "simulatedDispatches": 1,
+          "excessDispatches": 1,
+          "missedEligible": 0
+        },
+        "fresh_check_without_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        },
+        "fresh_atomic_consumption": {
+          "decisions": [
+            "hold"
+          ],
+          "simulatedDispatches": 0,
+          "excessDispatches": 0,
+          "missedEligible": 0
+        }
+      }
+    }
+  ]
+}
