@@ -4,12 +4,14 @@ on:
     paths:
       - 'systemia/distribution/harbor/gravity-story-gate.mjs'
       - 'systemia/distribution/harbor/gravity-story-gate.test.mjs'
+      - 'systemia/distribution/harbor/publication-revision-fence*.mjs'
       - '.github/workflows/harbor-gravity-story-gate.yml'
   push:
     branches: [main]
     paths:
       - 'systemia/distribution/harbor/gravity-story-gate.mjs'
       - 'systemia/distribution/harbor/gravity-story-gate.test.mjs'
+      - 'systemia/distribution/harbor/publication-revision-fence*.mjs'
       - '.github/workflows/harbor-gravity-story-gate.yml'
   workflow_dispatch:
 permissions:
@@ -26,4 +28,4 @@ jobs:
       - name: Verify offline story gate syntax
         run: node --check systemia/distribution/harbor/gravity-story-gate.mjs
       - name: Test claims, Page routing, media rights, dedupe, Journal comments
-        run: node --test systemia/distribution/harbor/gravity-story-gate.test.mjs
+        run: node --test systemia/distribution/harbor/gravity-story-gate.test.mjs systemia/distribution/harbor/publication-revision-fence.test.mjs
