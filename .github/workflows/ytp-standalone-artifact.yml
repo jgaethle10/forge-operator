@@ -1,0 +1,62 @@
+name: YTP standalone static release artifact
+
+on:
+  pull_request:
+    paths:
+      - 'public/ytp/**'
+      - 'systemia/ytp/package-static-release.mjs'
+      - 'tests/ytp-standalone-release.test.mjs'
+      - '.github/workflows/ytp-standalone-artifact.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'public/ytp/**'
+      - 'systemia/ytp/package-static-release.mjs'
+      - 'tests/ytp-standalone-release.test.mjs'
+      - '.github/workflows/ytp-standalone-artifact.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Validate YTP standalone release behavior
+        run: node --test tests/ytp-standalone-release.test.mjs
+
+      - name: Build independently hostable YTP root
+        run: |
+          set -euo pipefail
+          node systemia/ytp/package-static-release.mjs _ytp_release
+          test -s _ytp_release/index.html
+          test -s _ytp_release/release-manifest.json
+          cmp public/ytp/index.html _ytp_release/index.html
+          echo 'YTP_STANDALONE_ROOT_BUNDLE_VERIFIED'
+
+      - name: Save site bundle for owner-approved destination
+        uses: actions/upload-artifact@v4
+        with:
+          name: ytp-standalone-root-site
+          path: _ytp_release/
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Record release boundary
+        run: |
+          {
+            echo '## YTP standalone static bundle prepared'
+            echo
+            echo 'Artifact: ytp-standalone-root-site (index.html at site root).'
+            echo 'This is a prelaunch page, not a tax intake or provider marketplace.'
+            echo 'Publishing, DNS cutover, email routing and external outreach are **not** performed by this workflow.'
+            echo 'Dedicated hosting and IONOS owner authorization remain separate release gates.'
+          } >> "$GITHUB_STEP_SUMMARY"
