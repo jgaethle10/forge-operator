@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {distanceFeet,hydrantQuery,parseHydrants,lookupHydrants} from "./yakima-hydrants.mjs";
+const p={latitude:46.3,longitude:-120.3,method:"building_rooftop",source_ref:"synthetic:building"};
+const fixture=(...points)=>({geometryType:"esriGeometryPoint",spatialReference:{wkid:4326},features:points.map(([x,y])=>({geometry:{x,y}}))});
+test("bounded query requests geometry in WGS84",()=>{const u=new URL(hydrantQuery("county",p));assert.equal(u.searchParams.get("outSR"),"4326");assert.equal(u.searchParams.get("outFields"),"OBJECTID");assert.equal(u.searchParams.get("resultRecordCount"),"500")});
+test("reject centroid, arbitrary source and excessive radius",()=>{assert.throws(()=>hydrantQuery("county",{...p,method:"address_centroid"}));assert.throws(()=>hydrantQuery("bad",p));assert.throws(()=>hydrantQuery("county",p,2001))});
+test("distance is zero for identical points and approximately 365 feet per 0.001 degree latitude",()=>{assert.equal(distanceFeet(p,p),0);assert.ok(Math.abs(distanceFeet(p,{...p,latitude:p.latitude+.001})-365)<1)});
+test("nearest mapped candidate does not populate rating fields",()=>{const r=parseHydrants("county",p,fixture([-120.3,46.301],[-120.3,46.3005]));assert.equal(r.status,"mapped_candidate");assert.equal(r.nearest_mapped_distance_feet,182);assert.equal(r.hydrant_feet,null);assert.equal(r.protection_class,null)});
+test("outside search and empty results do not imply absence of hydrants",()=>{assert.equal(parseHydrants("county",p,fixture([-120.3,46.31])).status,"no_mapped_hydrant_in_search");assert.equal(parseHydrants("county",p,fixture()).nearest_mapped_distance_feet,null)});
+test("truncated or capped results rejected",()=>{assert.equal(parseHydrants("county",p,{...fixture(),exceededTransferLimit:true}).status,"incomplete_or_invalid");assert.equal(parseHydrants("county",p,{...fixture(),features:Array(500).fill({})}).status,"incomplete_or_invalid")});
+test("wrong CRS and malformed coordinates rejected",()=>{assert.equal(parseHydrants("county",p,{...fixture(),spatialReference:{wkid:2286}}).status,"coordinate_system_unverified");assert.equal(parseHydrants("county",p,fixture([null,46.3])).status,"invalid_geometry")});
+test("HTTP failure stays unknown",async()=>{assert.equal((await lookupHydrants("county",p,{fetchImpl:async()=>({ok:false})})).status,"source_unavailable")});
+test("Sunnyside mocked query returns candidate",async()=>{const r=await lookupHydrants("sunnyside",p,{fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify(fixture([-120.3,46.3005]))})});assert.equal(r.status,"mapped_candidate");assert.match(r.source_ref,/Sunnyside/)});

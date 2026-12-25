@@ -1,0 +1,15 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {chelanParcelUrl,parseChelanParcel,lookupChelanParcel} from './chelan-parcel.mjs';
+const id='123456789012';
+const attrs={sde_CHELAN_Property_Polygons__2:id,sde_CHELAN_Property_Polygons_pr:123,sde_CHELAN_PACS_TABLE_Site_Addr:'100 Synthetic Ave',pulldate:0,owner:'discard'};
+const fixture={features:[{attributes:attrs}]};
+test('exact ID, limited fields, no geometry',()=>{const u=new URL(chelanParcelUrl(id));assert.equal(u.searchParams.get('where'),"sde_CHELAN_Property_Polygons__2='123456789012'");assert.equal(u.searchParams.get('returnGeometry'),'false');assert.doesNotMatch(u.searchParams.get('outFields'),/owner|\*/i)});
+test('invalid and injection IDs rejected',()=>{for(const x of [123,id+"'",'',null])assert.throws(()=>chelanParcelUrl(x))});
+test('candidate strips owner and does not verify building',()=>{const r=parseChelanParcel(id,fixture);assert.equal(r.status,'parcel_candidate');assert.equal(r.record.property_id,123);assert.equal(r.record.owner,undefined);assert.equal(r.building_point_verified,false)});
+test('no match stays missing',()=>assert.equal(parseChelanParcel(id,{features:[]}).status,'not_found'));
+test('duplicate matches stay ambiguous',()=>assert.equal(parseChelanParcel(id,{features:[...fixture.features,...fixture.features]}).status,'ambiguous'));
+test('truncated results rejected',()=>assert.equal(parseChelanParcel(id,{...fixture,exceededTransferLimit:true}).status,'source_invalid_or_incomplete'));
+test('wrong parcel rejected',()=>assert.equal(parseChelanParcel('999999999999',fixture).status,'identity_unverified'));
+test('HTTP failure stays unresolved',async()=>assert.equal((await lookupChelanParcel(id,{fetchImpl:async()=>({ok:false})})).status,'source_unavailable'));
+test('mocked source response parsed',async()=>assert.equal((await lookupChelanParcel(id,{fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify(fixture)})})).status,'parcel_candidate'));

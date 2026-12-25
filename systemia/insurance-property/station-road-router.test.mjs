@@ -1,0 +1,15 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {makeRouteRequest,parseRoute,collectStationRoutes} from "./station-road-router.mjs";
+const station={station_id:"ycfd5-11",latitude:46.3,longitude:-120.3,source_ref:"synthetic:station"},property={latitude:46.31,longitude:-120.3,source_ref:"synthetic:property"};
+const payload={code:"Ok",routes:[{distance:1609.344}],waypoints:[{distance:0,location:[-120.3,46.3]},{distance:0,location:[-120.3,46.31]}]};
+const options={station,property,stationId:station.station_id,sourceRef:"synthetic:local-router",retrievedAt:"2026-12-22T00:00:00Z"};
+test("station to property request",()=>assert.match(makeRouteRequest(station,property),/driving\/-120.3,46.3;-120.3,46.31\?/));
+test("source linked route receipt",()=>assert.equal(parseRoute(payload,options).distance_meters,1609.344));
+test("unreasonable snapping rejected",()=>assert.equal(parseRoute({...payload,waypoints:[{distance:0,location:[-120.4,46.3]},payload.waypoints[1]]},options),null));
+test("shorter than physical distance rejected",()=>assert.equal(parseRoute({...payload,routes:[{distance:10}]},options),null));
+test("partial route results rejected",()=>assert.equal(parseRoute({...payload,waypoints:[]},options),null));
+test("complete listed comparison never claims dispatch",async()=>{const r=await collectStationRoutes({department:"Granger Fire Department",property,stationPoints:{"ycfd5-11":station},router:async()=>payload,routerSourceRef:"synthetic:router"});assert.equal(r.nearest_listed_route_candidate.distance_miles,1);assert.equal(r.responding_station,null);assert.equal(r.station_road_miles,null);});
+test("missing station coordinate does not trigger route",async()=>{let calls=0;const r=await collectStationRoutes({department:"Granger Fire Department",property,router:async()=>{calls++;return payload},routerSourceRef:"synthetic:router"});assert.equal(calls,0);assert.equal(r.nearest_listed_route_candidate,null);assert.equal(r.failures.length,1);});
+test("router unavailable is explicit",async()=>{const r=await collectStationRoutes({department:"Granger Fire Department",property,stationPoints:{"ycfd5-11":station},router:async()=>{throw Error("offline")},routerSourceRef:"synthetic:router"});assert.equal(r.failures[0].status,"router_unavailable");});
+test("no default public routing provider",async()=>assert.rejects(collectStationRoutes({department:"Granger Fire Department",property}),/explicit_router/));
