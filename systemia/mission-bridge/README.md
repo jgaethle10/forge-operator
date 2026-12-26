@@ -12,6 +12,7 @@ The request file is an **inert instruction candidate**. GitHub identity and bran
 
 - `signal-public-ingress`: GET only the exact owned `/health`, `/offers/signal-brief` and `/api/signal/readiness` paths, from the independent GitHub runner. Reports route availability and payment hold truth without an actual customer submission.
 - `forge-source-evidence`: hash a fixed allowlist of repository source files; never inspect secrets or arbitrary paths. Useful for proving software source presence, not production runtime deployment.
+- `worlds-radio-source-evidence`: hash exactly five fixed World Radio source, CSS, documentation and public-probe paths. This is source evidence, not broadcaster rights, a real iPhone test, public deployment, or live Systemia runtime admission. The immutable request `worlds-radio-source-20261130-001` remains inert until reviewed source reaches main.
 
 ## How to submit from ChatGPT, without Penguin
 

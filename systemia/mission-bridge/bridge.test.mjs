@@ -107,3 +107,35 @@ test('Git diff selection admits only bounded mission manifest names without exec
   assert.equal(calls,1);
   assert.throws(()=>changedMissionIds({git:()=> 'systemia/mission-bridge/requests/../../escape.json'}),/unapproved_mission_filename_changed/);
 });
+
+test('World Radio specialist hashes only five fixed source files and cannot claim deployment',async()=>{
+  const input=sample({mission_id:'worlds-radio-source-20261130-001',route:'worlds-radio-source-evidence'});
+  const admitted=admitMissionRequest(input);
+  assert.equal(admitted.specialist,'systemia.worlds-radio-source-observer');
+  assert.equal(admitted.worker,'github-actions-readonly');
+  assert.equal(admitted.execution_authority_granted,false);
+  assert.equal(admitted.remote_node_access_granted,false);
+  assert.equal(admitted.checks.length,5);
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'systemia-radio-source-'));
+  try{
+    for(const rel of admitted.checks){
+      const full=path.join(tmp,rel);
+      fs.mkdirSync(path.dirname(full),{recursive:true});
+      fs.writeFileSync(full,'authorized fixture\n');
+    }
+    const receipt=await runMissionRequest(input,{
+      rootDir:tmp,now:()=>new Date('2026-11-30T20:00:00.000Z'),
+      fetchImpl:async()=>{throw Error('source observer must not use network')}
+    });
+    assert.equal(receipt.state,'observation_complete');
+    assert.equal(receipt.diagnosis,'worlds_radio_source_present_not_deployed');
+    assert.equal(receipt.observations.length,5);
+    assert.equal(receipt.observations.every(o=>o.valid===true&&o.sha256?.length===64),true);
+    assert.equal(receipt.external_write_performed,false);
+    assert.equal(receipt.live_penguin_execution_verified,false);
+    fs.unlinkSync(path.join(tmp,admitted.checks[0]));
+    const missing=await runMissionRequest(input,{rootDir:tmp});
+    assert.equal(missing.state,'observation_incomplete');
+    assert.equal(missing.diagnosis,'worlds_radio_source_incomplete');
+  }finally{fs.rmSync(tmp,{recursive:true,force:true});}
+});

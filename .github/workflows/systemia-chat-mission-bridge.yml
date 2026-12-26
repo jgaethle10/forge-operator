@@ -38,8 +38,10 @@ jobs:
           node --check systemia/mission-bridge/bridge.mjs
           node --check systemia/mission-bridge/cli.mjs
           node --test systemia/mission-bridge/bridge.test.mjs
-      - name: Validate the first committed mission without running it
-        run: node systemia/mission-bridge/cli.mjs --plan signal-public-ingress-20261116-001
+      - name: Validate immutable queued missions without running them
+        run: |
+          node systemia/mission-bridge/cli.mjs --plan signal-public-ingress-20261116-001
+          node systemia/mission-bridge/cli.mjs --plan worlds-radio-source-20261130-001
 
   bounded-observation:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
