@@ -6,7 +6,7 @@ import path from 'node:path';
 import {EvercraftPassport} from '../passport/passport.mjs';
 import {EvercraftIntakeFabric} from '../intake-fabric/intake.mjs';
 import {mapAdvancementConsumers} from './one-body-consumer-impact.mjs';
-import {prepareConsumerReview,stageConsumerReview,observeConsumerReview} from './one-body-consumer-intake.mjs';
+import {prepareConsumerReview,stageConsumerReview,observeConsumerReview,observeConsumerMission} from './one-body-consumer-intake.mjs';
 
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'consumer-intake-'));
@@ -106,4 +106,57 @@ test('consumer decision readback is source-bound and never confuses acceptance w
  rows[rows.length-1].mission_ref='mission:tampered';
  fs.writeFileSync(file,rows.map(x=>JSON.stringify(x)).join('\n')+'\n');
  assert.equal(observeConsumerReview(opts).status,'decision_binding_conflict');
+});
+
+import {admitMission} from '../control-plane/control-plane.mjs';
+import {createHash} from 'node:crypto';
+test('accepted review requires original mission custody and exact durable consumer linkage',async t=>{
+ const f=fixture(t),plan=prepareConsumerReview(f);
+ const passport=new EvercraftPassport({stateDir:f.passportStateDir});
+ const reader='adapter:consumer-reader',admitter='adapter:consumer-admitter';
+ grant(passport,f.adapterActorRef,['intake.write.agent']);
+ grant(passport,reader,['intake.read']);
+ grant(passport,admitter,['intake.admit']);
+ const first=stageConsumerReview({...f,expectedFingerprint:plan.fingerprint});
+ const opts={...f,expectedFingerprint:plan.fingerprint,candidateId:first.candidate_id,readerActorRef:reader};
+ assert.equal((await observeConsumerMission(opts)).status,'awaiting_intake_decision');
+ const intake=new EvercraftIntakeFabric({stateDir:f.intakeStateDir,passportStateDir:f.passportStateDir});
+ const mission='consumer-review-proof';
+ intake.decideAdmission({candidate_id:first.candidate_id,actor_ref:admitter,
+  reason:'isolated proof',evidence_ref:'proof:consumer',idempotency_key:'consumer-mission-proof',
+  decision:'accept',mission_ref:mission});
+ const accepted=observeConsumerReview(opts);
+ assert.equal((await observeConsumerMission(opts)).mission_admission_verified,false);
+ const authorityRoot=fs.mkdtempSync(path.join(os.tmpdir(),'consumer-mission-'));
+ fs.chmodSync(authorityRoot,0o700);t.after(()=>fs.rmSync(authorityRoot,{recursive:true,force:true}));
+ const context_refs=['systemia:intake:'+first.candidate_id,
+  'systemia:intake-packet:'+accepted.packet_receipt_hash,
+  'systemia:intake-decision:'+accepted.decision_receipt_hash,
+  'systemia:one-body-review:'+accepted.fingerprint,
+  'systemia:one-body-review-key:'+accepted.review_key];
+ function writePlan(refs=context_refs,candidate=first.candidate_id){
+  const p=admitMission({request:{mission_key:mission,objective:'Review consumer advancement',
+   context_refs:refs,tasks:[{work_key:'review',title:'Review advancement',work_type:'research',intake_candidate_ref:candidate}]}});
+  const raw=JSON.stringify(p);fs.writeFileSync(path.join(authorityRoot,'admission.json'),raw,{mode:0o600});
+  fs.writeFileSync(path.join(authorityRoot,'goal.json'),JSON.stringify(p.goal),{mode:0o600});
+  return {mission_key:mission,admission_relpath:'admission.json',goal_relpath:'goal.json',
+   admission_sha256:createHash('sha256').update(raw).digest('hex')};
+ }
+ const bound=writePlan(),input={...opts,authorityRoot,missionRecord:bound};
+ const bytes=fs.readFileSync(path.join(authorityRoot,'goal.json'),'utf8');
+ const result=await observeConsumerMission(input);
+ assert.equal(result.status,'consumer_mission_checkpoint_reconciled');
+ assert.equal(result.mission_admission_verified,true);
+ assert.equal(result.durable_checkpoint_observed,true);
+ for(const k of ['execution_granted','live_adoption_verified','heartbeat_connected','source_custody_verified'])assert.equal(result[k],false);
+ assert.deepEqual(await observeConsumerMission(input),result);
+ assert.equal(fs.readFileSync(path.join(authorityRoot,'goal.json'),'utf8'),bytes);
+ const held=async record=>assert.equal((await observeConsumerMission({...input,missionRecord:record})).mission_admission_verified,false);
+ await held({...bound,mission_key:'other'});
+ await held({...bound,admission_sha256:'0'.repeat(64)});
+ const drift=JSON.parse(bytes);drift.context_refs=drift.context_refs.slice(1);
+ fs.writeFileSync(path.join(authorityRoot,'goal.json'),JSON.stringify(drift));await held(bound);
+ await held(writePlan(context_refs.slice(1)));
+ await held(writePlan(context_refs,'candidate_'+'0'.repeat(36)));
+ const final=writePlan();fs.chmodSync(path.join(authorityRoot,'goal.json'),0o644);await held(final);
 });
