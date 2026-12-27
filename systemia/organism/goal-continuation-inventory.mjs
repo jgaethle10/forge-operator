@@ -102,6 +102,30 @@ export async function reconcileContinuationInventory({authorityRoot,expectedMiss
    const [a,g]=await Promise.all([readPrivate(authorityRoot,row.admission_relpath),readPrivate(authorityRoot,row.goal_relpath)]);
    if(!hash(row.admission_sha256)||a.sha256!==row.admission_sha256)throw Error('admission digest mismatch');
    checkPlan(a.value,g.value,mission,clock);
+   // Optional exact consumer binding, checked against the same private byte
+   // snapshots as the original admission and durable checkpoint. Historical
+   // records without this binding keep their existing observation semantics.
+   if(row.consumer_binding!==undefined){
+    const b=row.consumer_binding;
+    if(!b||typeof b!=='object'||Array.isArray(b)||
+       !/^candidate_[a-f0-9-]{36}$/.test(b.candidate_id||'')||
+       !/^impact-[a-f0-9]{32}$/.test(b.review_key||'')||
+       !/^sha256:[a-f0-9]{64}$/.test(b.fingerprint||'')||
+       !/^sha256:[a-f0-9]{64}$/.test(b.packet_receipt_hash||'')||
+       !/^sha256:[a-f0-9]{64}$/.test(b.decision_receipt_hash||''))
+     throw Error('invalid consumer binding');
+    const refs=['systemia:intake:'+b.candidate_id,
+     'systemia:intake-packet:'+b.packet_receipt_hash,
+     'systemia:intake-decision:'+b.decision_receipt_hash,
+     'systemia:one-body-review:'+b.fingerprint,
+     'systemia:one-body-review-key:'+b.review_key];
+    const original=a.value.goal,current=g.value;
+    if(!Array.isArray(original.context_refs)||!Array.isArray(current.context_refs)||
+       !refs.every(ref=>original.context_refs.includes(ref)&&current.context_refs.includes(ref))||
+       !a.value.dispatch.every(d=>d.intake_candidate_ref===b.candidate_id))
+     throw Error('consumer admission binding mismatch');
+    info.consumer_binding_reconciled=true;
+   }
    const s=g.value;
    const ready=refreshGoal(s,new Date(clock)).next_work_keys;
    // Report only candidate next actions. Even a digest-matched plan grants
