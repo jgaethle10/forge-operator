@@ -158,6 +158,7 @@ export async function observeConsumerMission({authorityRoot,missionRecord,...opt
    consumer_binding:{candidate_id:observed.candidate_id,review_key:observed.review_key,
     fingerprint:observed.fingerprint,packet_receipt_hash:observed.packet_receipt_hash,
     decision_receipt_hash:observed.decision_receipt_hash}};
+  if(missionRecord.outcome!==undefined)record.consumer_outcome=missionRecord.outcome;
   const inventory=await reconcileContinuationInventory({authorityRoot,
    expectedMissionKeys:[observed.mission_ref],records:[record]});
   const row=inventory.rows.find(r=>r.mission_key===observed.mission_ref);
@@ -167,7 +168,13 @@ export async function observeConsumerMission({authorityRoot,missionRecord,...opt
   return {...observed,status:'consumer_mission_checkpoint_reconciled',
    mission_admission_verified:true,goal_key:row.goal_key,goal_revision:row.goal_revision,
    admission_sha256:row.admission_sha256,goal_sha256:row.goal_sha256,
-   durable_checkpoint_observed:true,execution_granted:false,live_adoption_verified:false,
+   durable_checkpoint_observed:true,
+   ...(missionRecord.outcome===undefined?{}:{
+    outcome_status:row.consumer_outcome_status||'outcome_receipt_held',
+    local_readonly_outcome_reconciled:row.consumer_outcome_status==='readonly_outcome_checkpoint_reconciled',
+    outcome_receipt_sha256:row.consumer_outcome_receipt_sha256??null,
+    outcome_work_key:row.consumer_outcome_work_key??null}),
+   execution_granted:false,live_adoption_verified:false,
    heartbeat_connected:false};
  }catch{return held;}
 }
