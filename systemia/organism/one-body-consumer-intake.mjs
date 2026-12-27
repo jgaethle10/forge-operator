@@ -2,7 +2,8 @@
 // No automatic admission, grant creation, dispatch, or new state ledger.
 import fs from 'node:fs';
 import path from 'node:path';
-import {createHash} from 'node:crypto';
+import {createHash,createPublicKey} from 'node:crypto';
+import {verifyAttestation,attestations} from '../lineage/signatures.mjs';
 import {EvercraftIntakeFabric} from '../intake-fabric/intake.mjs';
 import {EvercraftPassport} from '../passport/passport.mjs';
 import {mapAdvancementConsumers} from './one-body-consumer-impact.mjs';
@@ -173,8 +174,58 @@ export async function observeConsumerMission({authorityRoot,missionRecord,...opt
     outcome_status:row.consumer_outcome_status||'outcome_receipt_held',
     local_readonly_outcome_reconciled:row.consumer_outcome_status==='readonly_outcome_checkpoint_reconciled',
     outcome_receipt_sha256:row.consumer_outcome_receipt_sha256??null,
-    outcome_work_key:row.consumer_outcome_work_key??null}),
+    outcome_work_key:row.consumer_outcome_work_key??null,
+    outcome_recorded_at:row.consumer_outcome_recorded_at??null}),
    execution_granted:false,live_adoption_verified:false,
    heartbeat_connected:false};
+ }catch{return held;}
+}
+
+
+// Accountable downstream disposition, not proof of operational adoption.
+// Trusted entry MUST be separately owner-pinned by the authorized composition
+// root; never derive it from the envelope or an untrusted candidate.
+// Neither this observation nor its signature grants authority or closes a
+// Sentinel finding. Evidence artifact custody and actual reuse are separate.
+export async function observeConsumerDisposition({consumerAttestation,consumerTrust,...options}={}){
+ const observed=await observeConsumerMission(options);
+ const held={...observed,consumer_disposition_status:'consumer_disposition_held',
+  consumer_signature_verified:false,consumer_adoption_evidence_verified:false};
+ if(observed.local_readonly_outcome_reconciled!==true)return held;
+ try{
+  const e=consumerTrust,p=consumerAttestation?.payload,c=p?.claims;
+  const identity=/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,127}$/;
+  if(e?.status!=='active'||e.role!=='one-body-consumer-reviewer'||
+     e.recipient_kind!==observed.recipient.kind||e.recipient_key!==observed.recipient.key||
+     !identity.test(e.key_id||'')||!identity.test(e.actor_id||'')||
+     !['human','service','agent'].includes(e.actor_type)||
+     typeof e.public_key_pem!=='string'||e.public_key_pem.length>2000||
+     p?.key_id!==e.key_id||p.actor?.id!==e.actor_id||p.actor?.type!==e.actor_type||
+     consumerAttestation.algorithm!=='Ed25519')return held;
+  const key=createPublicKey(e.public_key_pem);
+  if(key.asymmetricKeyType!=='ed25519')return held;
+  const expected={
+   scope:'systemia.one-body.consumer-disposition',
+   review_key:observed.review_key,fingerprint:observed.fingerprint,
+   recipient_kind:observed.recipient.kind,recipient_key:observed.recipient.key,
+   mission_key:observed.mission_ref,goal_key:observed.goal_key,
+   goal_revision:observed.goal_revision,goal_sha256:observed.goal_sha256,
+   admission_sha256:observed.admission_sha256,
+   outcome_receipt_sha256:observed.outcome_receipt_sha256,
+   work_key:observed.outcome_work_key};
+  if(!c||Object.keys(c).sort().join('|')!==[...Object.keys(expected),'disposition','evidence_sha256'].sort().join('|')||
+     Object.entries(expected).some(([k,v])=>c[k]!==v)||
+     !['reuse_reported','not_applicable_reported','further_review_required'].includes(c.disposition)||
+     !/^[a-f0-9]{64}$/.test(c.evidence_sha256||'')||
+     !Number.isFinite(Date.parse(p.issued_at))||Date.parse(p.issued_at)>Date.now()||
+     Date.parse(p.issued_at)<Date.parse(observed.outcome_recorded_at)||
+     !Number.isFinite(Date.parse(observed.outcome_recorded_at)))return held;
+  const verified=verifyAttestation(consumerAttestation,{publicKey:key,
+   expectedSubject:{type:'one-body-consumer-disposition',id:observed.review_key}});
+  if(verified.ok!==true)return held;
+  return {...held,consumer_disposition_status:c.disposition,
+   consumer_signature_verified:true,consumer_attestation_sha256:attestations.digest(consumerAttestation),
+   consumer_reported_evidence_sha256:c.evidence_sha256,
+   live_adoption_verified:false,heartbeat_connected:false};
  }catch{return held;}
 }
