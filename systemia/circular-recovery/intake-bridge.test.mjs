@@ -25,7 +25,16 @@ test('real Intake Fabric: authorization, replay, changed-content rejection and i
  for(const k of ['admissionGranted','executionGranted','heartbeatConnected','dossierVerified','sourceCustodyVerified'])assert.equal(a[k],false);
  const b=stageRecoveryResearch(input);
  assert.equal(b.state,'duplicate');assert.equal(a.candidateId,b.candidateId);
- assert.throws(()=>stageRecoveryResearch({...input,sourceDigest:'sha256:'+'b'.repeat(64)}),/recovery_intake_binding_conflict/);
+ const candidateFile=path.join(dirs.intakeStateDir,'candidates.jsonl');
+ const originalBytes=fs.readFileSync(candidateFile);
+ const expectConflict=fn=>assert.throws(fn,error=>
+  error.message==='recovery_intake_binding_conflict'&&error.cause?.message==='intake_replay_conflict');
+ expectConflict(()=>stageRecoveryResearch({...input,sourceDigest:'sha256:'+'b'.repeat(64)}));
+ expectConflict(()=>stageRecoveryResearch({...input,dossierKey:'dossier:other'}));
+ expectConflict(()=>stageRecoveryResearch({...input,record:{...record,evidence:[{source:'fixture',ref:'fixture:changed',state:'modeled'}]}}));
+ assert.deepEqual(fs.readFileSync(candidateFile),originalBytes);
+ assert.equal(stageRecoveryResearch(input).candidateId,a.candidateId);
+ assert.deepEqual(fs.readFileSync(candidateFile),originalBytes);
  assert.throws(()=>stageRecoveryResearch({...input,adapterActorRef:'adapter:unauthorized-replay'}),/recovery_intake_adapter_not_authorized/);
  const next=stageRecoveryResearch({...input,revision:2});
  assert.notEqual(next.candidateId,a.candidateId);

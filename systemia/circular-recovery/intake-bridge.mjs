@@ -31,12 +31,20 @@ export function stageRecoveryResearch({intakeStateDir,passportStateDir,...input}
  // Authorization and intake time must not come from a replayed record.
  const candidate=buildRecoveryCandidate({...input,at:new Date().toISOString()});
  const passport=new EvercraftPassport({stateDir:passportStateDir});
- // Intake resolves idempotency duplicates before its own authorization check.
+ // Preserve the adapter authorization boundary independently of Intake's own checks.
  if(passport.authorize({subject_ref:candidate.adapter_actor_ref,product:'evercraft-intake',
   scope:'intake.write.agent',at:candidate.received_at}).decision!=='allow')
    throw Error('recovery_intake_adapter_not_authorized');
  const intake=new EvercraftIntakeFabric({stateDir:intakeStateDir,passportStateDir});
- const result=intake.ingest(candidate);
+ let result;
+ try{result=intake.ingest(candidate);}
+ catch(error){
+  // Current Intake rejects changed-content replay before returning a candidate.
+  // Preserve our established adapter contract, without retrying or weakening it.
+  if(error?.message==='intake_replay_conflict')
+   throw new Error('recovery_intake_binding_conflict',{cause:error});
+  throw error;
+ }
  const saved=result.candidate;
  if(saved?.content_fingerprint!==candidate.content_fingerprint||
     saved?.idempotency_key!==candidate.idempotency_key||saved?.source_ref!==candidate.source_ref||
