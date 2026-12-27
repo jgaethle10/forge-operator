@@ -503,6 +503,28 @@ export function ingestWorldstateDispatch(state, { dispatch, observation } = {}, 
   return ingestFaieObservation(state, observation, options);
 }
 
+// Reserve at most one eligible representative for each requested dimension,
+// then fill unused slots in the existing rank order. This is selection only:
+// it does not alter signal scores, provenance, geography or admission gates.
+function selectInvestigationEvidence(ranked, expected, limit = 20) {
+  if (ranked.length <= limit) return ranked;
+  const selected = new Set([ranked[0]]);
+  const covered = new Set(ranked[0].signal.dimensions || []);
+  for (const dimension of expected) {
+    if (selected.size >= limit) break;
+    if (covered.has(dimension)) continue;
+    const candidate = ranked.find(({ signal }) => signal.dimensions.includes(dimension));
+    if (!candidate) continue;
+    selected.add(candidate);
+    for (const value of candidate.signal.dimensions) covered.add(value);
+  }
+  for (const row of ranked) {
+    if (selected.size >= limit) break;
+    selected.add(row);
+  }
+  return ranked.filter(row => selected.has(row));
+}
+
 export function buildFaieInvestigation(inputState, input, { now = new Date().toISOString() } = {}) {
   const state = structuredClone(inputState || emptyFaieState());
   const scope = normalizeScope(input);
@@ -522,10 +544,10 @@ export function buildFaieInvestigation(inputState, input, { now = new Date().toI
     .sort((a, b) =>
       (b.relevance * b.signal.signal_score) - (a.relevance * a.signal.signal_score) ||
       b.signal.observed_at.localeCompare(a.signal.observed_at)
-    )
-    .slice(0, 20);
+    );
 
-  const findings = ranked.map(({ signal, relevance }) => investigationFinding(signal, relevance));
+  const selected = selectInvestigationEvidence(ranked, expectedDimensionsForScope(scope));
+  const findings = selected.map(({ signal, relevance }) => investigationFinding(signal, relevance));
   const strongFindings = findings.filter((item) =>
     ['VERIFIED', 'OBSERVED'].includes(item.evidence_state) &&
     item.reliability >= 0.7 &&
