@@ -6,7 +6,7 @@ import path from 'node:path';
 import {EvercraftPassport} from '../passport/passport.mjs';
 import {EvercraftIntakeFabric} from '../intake-fabric/intake.mjs';
 import {mapAdvancementConsumers} from './one-body-consumer-impact.mjs';
-import {prepareConsumerReview,stageConsumerReview} from './one-body-consumer-intake.mjs';
+import {prepareConsumerReview,stageConsumerReview,observeConsumerReview} from './one-body-consumer-intake.mjs';
 
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'consumer-intake-'));
@@ -72,4 +72,38 @@ test('invalid or unselected source review fails without generating a candidate',
  assert.throws(()=>prepareConsumerReview({...f,adapterActorRef:'unknown'}),/identity_invalid/);
  const plan=prepareConsumerReview(f);
  assert.throws(()=>stageConsumerReview({...f,expectedFingerprint:plan.fingerprint,intakeStateDir:f.passportStateDir}),/state_overlap/);
+});
+
+test('consumer decision readback is source-bound and never confuses acceptance with mission adoption',t=>{
+ const f=fixture(t),plan=prepareConsumerReview(f);
+ const passport=new EvercraftPassport({stateDir:f.passportStateDir});
+ const reader='adapter:consumer-reader',admitter='adapter:consumer-admitter';
+ grant(passport,f.adapterActorRef,['intake.write.agent']);
+ grant(passport,reader,['intake.read']);
+ grant(passport,admitter,['intake.admit']);
+ const first=stageConsumerReview({...f,expectedFingerprint:plan.fingerprint});
+ const opts={...f,expectedFingerprint:plan.fingerprint,candidateId:first.candidate_id,readerActorRef:reader};
+ assert.equal(observeConsumerReview(opts).status,'awaiting_intake_decision');
+ assert.equal(observeConsumerReview({...opts,readerActorRef:'adapter:consumer-denied'}).status,'candidate_missing_or_read_denied');
+ assert.throws(()=>observeConsumerReview({...opts,expectedFingerprint:'sha256:'+'0'.repeat(64)}),/fingerprint_mismatch/);
+ const changed={...f,registry:{...f.registry,lanes:f.registry.lanes.map(l=>l.lane_key==='science-research'?{...l,proof_tests:['tests/materials.test.mjs']}:l)}};
+ const next=prepareConsumerReview(changed);
+ assert.equal(observeConsumerReview({...opts,...changed,expectedFingerprint:next.fingerprint}).status,'candidate_binding_conflict');
+ const intake=new EvercraftIntakeFabric({stateDir:f.intakeStateDir,passportStateDir:f.passportStateDir});
+ const decision={candidate_id:first.candidate_id,actor_ref:admitter,reason:'isolated synthetic review',evidence_ref:'proof:consumer-admission'};
+ intake.decideAdmission({...decision,idempotency_key:'consumer-hold-proof',decision:'hold'});
+ assert.equal(observeConsumerReview(opts).status,'intake_hold');
+ intake.decideAdmission({...decision,idempotency_key:'consumer-accept-proof',decision:'accept',mission_ref:'mission:consumer-review-proof'});
+ const accepted=observeConsumerReview(opts);
+ assert.equal(accepted.status,'intake_accepted_mission_admission_unverified');
+ assert.equal(accepted.intake_acceptance_observed,true);
+ assert.equal(accepted.mission_ref,'mission:consumer-review-proof');
+ for(const key of ['mission_admission_verified','source_custody_verified','execution_granted','live_adoption_verified','heartbeat_connected'])assert.equal(accepted[key],false);
+ assert.match(accepted.packet_receipt_hash,/^sha256:[a-f0-9]{64}$/);
+ assert.deepEqual(observeConsumerReview(opts),accepted);
+ const file=path.join(f.intakeStateDir,'admission-decisions.jsonl');
+ const rows=fs.readFileSync(file,'utf8').trim().split('\n').map(JSON.parse);
+ rows[rows.length-1].mission_ref='mission:tampered';
+ fs.writeFileSync(file,rows.map(x=>JSON.stringify(x)).join('\n')+'\n');
+ assert.equal(observeConsumerReview(opts).status,'decision_binding_conflict');
 });
