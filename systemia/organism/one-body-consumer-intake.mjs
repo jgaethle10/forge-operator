@@ -79,3 +79,59 @@ export function stageConsumerReview({intakeStateDir,passportStateDir,expectedFin
   admission_granted:false,execution_granted:false,live_adoption_verified:false,
   heartbeat_connected:false};
 }
+
+
+// Read back the actual existing Intake decision for a specific selected review.
+// The owner composition root supplies the source observations and pinned receipt.
+// No admission, grant, goal mutation, dispatch, or adoption is performed here.
+// Intake acceptance is deliberately not Systemia durable mission admission.
+export function observeConsumerReview({intakeStateDir,passportStateDir,expectedFingerprint,
+ candidateId,readerActorRef,...options}={}){
+ const plan=prepareConsumerReview(options);
+ if(!HEX.test(expectedFingerprint||'')||expectedFingerprint!==plan.fingerprint)
+  throw Error('consumer_review_fingerprint_mismatch');
+ if(!ACTOR.test(readerActorRef||'')||typeof candidateId!=='string'||
+    !/^candidate_[a-f0-9-]{36}$/.test(candidateId))
+  throw Error('consumer_review_read_identity_invalid');
+ const intakeDir=existingPrivateDir(intakeStateDir),passportDir=existingPrivateDir(passportStateDir);
+ if(intakeDir===passportDir||intakeDir.startsWith(passportDir+path.sep)||
+    passportDir.startsWith(intakeDir+path.sep))throw Error('consumer_review_state_overlap');
+ const result={schema:'evercraft.one-body.consumer-admission-observation.v1',
+  review_key:plan.review_key,fingerprint:plan.fingerprint,recipient:plan.recipient,
+  status:'held',intake_acceptance_observed:false,mission_admission_verified:false,
+  source_custody_verified:false,execution_granted:false,live_adoption_verified:false,
+  heartbeat_connected:false};
+ const intake=new EvercraftIntakeFabric({stateDir:intakeDir,passportStateDir:passportDir});
+ const at=new Date().toISOString(),actor={actor_ref:readerActorRef,at};
+ const row=intake.getCandidate(candidateId,actor);
+ if(!row)return {...result,status:'candidate_missing_or_read_denied'};
+ const c=plan.candidate;
+ if(row.candidate_id!==candidateId||
+    ['idempotency_key','external_event_id','adapter_actor_ref','source_ref','content_ref',
+     'content_fingerprint','source_type','source_trust_state'].some(k=>row[k]!==c[k])||
+    row.execution_authority_granted!==false||row.external_side_effects_authorized!==false)
+  return {...result,status:'candidate_binding_conflict'};
+ const decision=row.latest_admission_decision;
+ if(!decision)return {...result,status:'awaiting_intake_decision'};
+ const {receipt_hash,...body}=decision;
+ if(decision.schema!=='evercraft.intake.admission-decision.v1'||
+    decision.candidate_id!==candidateId||receipt_hash!==digest(body)||
+    !['accept','hold','reject'].includes(decision.decision)||
+    decision.execution_authority_granted!==false||decision.external_side_effects_authorized!==false||
+    !Number.isFinite(Date.parse(decision.decided_at))||Date.parse(decision.decided_at)>Date.parse(at))
+  return {...result,status:'decision_binding_conflict'};
+ if(decision.decision!=='accept')return {...result,status:'intake_'+decision.decision};
+ const packet=intake.buildSystemiaAdmissionPacket(candidateId,actor);
+ const {receipt_hash:packetHash,...packetBody}=packet;
+ if(packet.schema!=='evercraft.intake.systemia-admission-packet.v1'||
+    packetHash!==digest(packetBody)||packet.admission_decision_receipt!==receipt_hash||
+    packet.candidate_id!==candidateId||packet.content_fingerprint!==plan.fingerprint||
+    packet.source_ref!==c.source_ref||packet.content_ref!==c.content_ref||
+    typeof packet.mission_ref!=='string'||!packet.mission_ref||
+    packet.mission_ref!==decision.mission_ref||
+    packet.execution_authority_granted!==false||packet.external_side_effects_authorized!==false)
+  return {...result,status:'admission_packet_binding_conflict'};
+ return {...result,status:'intake_accepted_mission_admission_unverified',
+  intake_acceptance_observed:true,mission_ref:packet.mission_ref,
+  candidate_id:candidateId,decision_receipt_hash:receipt_hash,packet_receipt_hash:packetHash};
+}
