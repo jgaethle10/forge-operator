@@ -164,6 +164,7 @@ export async function reconcileContinuationInventory({authorityRoot,expectedMiss
       info.consumer_outcome_status='readonly_outcome_checkpoint_reconciled';
       info.consumer_outcome_receipt_sha256=read.sha256;
       info.consumer_outcome_work_key=o.work_key;
+      info.consumer_outcome_recorded_at=receipt.outcome_recorded_at;
      }catch{/* retain independently reconciled mission and explicit outcome hold */}
     }
    }
