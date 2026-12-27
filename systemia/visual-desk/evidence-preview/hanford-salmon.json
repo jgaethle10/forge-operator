@@ -1,0 +1,192 @@
+[
+  {
+    "schema": "evercraft.visual-desk.evidence-card.v1",
+    "id": "hanford-escapement",
+    "lane": "research",
+    "state": "reported",
+    "title": [
+      "How many salmon",
+      "returned to spawn?"
+    ],
+    "subtitle": "Hanford Reach | reported 2019–2021 estimates",
+    "kind": "comparison",
+    "unit": "fish",
+    "rows": [
+      {
+        "label": "2019",
+        "value": 65991
+      },
+      {
+        "label": "2020",
+        "value": 74717
+      },
+      {
+        "label": "2021",
+        "value": 61793
+      }
+    ],
+    "takeaway": [
+      "Estimated escapement fell in 2021."
+    ],
+    "limitation": [
+      "Single-report estimates; both origins.",
+      "Do not combine with adult-only series."
+    ],
+    "sourceLabel": "Grant PUD 2021–22 Table 54 p.68",
+    "sourceRefs": [
+      "https://www.grantpud.org/templates/galaxy/images/images/Downloads/ResourceCommittees/OtherDocuments/2022_12_15_Grant_-_Priest_Rapids_Hatchery_Monitoring_and_Evaluation_Annual_Report_for_2021-2022_Final.pdf",
+      "https://github.com/jgaethle10/forge-operator/blob/b79097dbdbe490817ef400dd5eca7d0b60ec62d6/research/earth-pulse/hanford-salmon/visual-data.json"
+    ]
+  },
+  {
+    "schema": "evercraft.visual-desk.evidence-card.v1",
+    "id": "hanford-pni",
+    "lane": "research",
+    "state": "modeled",
+    "title": [
+      "Natural influence",
+      "below the target"
+    ],
+    "subtitle": "Hanford Reach | modeled PNI",
+    "kind": "comparison",
+    "unit": "PNI",
+    "rows": [
+      {
+        "label": "2019 estimate",
+        "value": 0.852
+      },
+      {
+        "label": "2021 estimate",
+        "value": 0.407
+      },
+      {
+        "label": "Management target",
+        "value": 0.67
+      }
+    ],
+    "scaleMax": 1,
+    "takeaway": [
+      "The 2021 estimate was below target."
+    ],
+    "limitation": [
+      "Modeled selection indicator.",
+      "Not a direct measurement of genetic loss."
+    ],
+    "sourceLabel": "Grant PUD Table 57",
+    "sourceRefs": [
+      "https://www.grantpud.org/templates/galaxy/images/images/Downloads/ResourceCommittees/OtherDocuments/2022_12_15_Grant_-_Priest_Rapids_Hatchery_Monitoring_and_Evaluation_Annual_Report_for_2021-2022_Final.pdf",
+      "https://github.com/jgaethle10/forge-operator/blob/b79097dbdbe490817ef400dd5eca7d0b60ec62d6/research/earth-pulse/hanford-salmon/visual-data.json"
+    ]
+  },
+  {
+    "schema": "evercraft.visual-desk.evidence-card.v1",
+    "id": "hanford-hood-river-breeders",
+    "lane": "research",
+    "state": "modeled",
+    "title": [
+      "More fish does not",
+      "mean more breeders."
+    ],
+    "subtitle": "Hood River, Oregon | steelhead scenario",
+    "kind": "comparison",
+    "unit": "%",
+    "rows": [
+      {
+        "label": "Wild-only reference",
+        "value": 100
+      },
+      {
+        "label": "Combined modeled population",
+        "value": 36.5
+      }
+    ],
+    "scaleMax": 100,
+    "takeaway": [
+      "Effective breeder estimate: 36.5%."
+    ],
+    "limitation": [
+      "Equal relative reproductive success assumed.",
+      "Oregon steelhead, not Hanford Chinook."
+    ],
+    "sourceLabel": "Christie et al. 2012 Table 3",
+    "sourceRefs": [
+      "https://pmc.ncbi.nlm.nih.gov/articles/PMC3464026/",
+      "https://github.com/jgaethle10/forge-operator/blob/b79097dbdbe490817ef400dd5eca7d0b60ec62d6/research/earth-pulse/hanford-salmon/visual-data.json"
+    ]
+  },
+  {
+    "schema": "evercraft.visual-desk.evidence-card.v1",
+    "id": "hanford-adult-escapement",
+    "lane": "research",
+    "state": "reported",
+    "title": [
+      "A difficult year",
+      "for fall Chinook"
+    ],
+    "subtitle": "Hanford Reach | 2025 adult spawning escapement",
+    "kind": "comparison",
+    "unit": "adults",
+    "rows": [
+      {
+        "label": "Previous ten-year average",
+        "value": 75656
+      },
+      {
+        "label": "2025 estimate",
+        "value": 20181
+      }
+    ],
+    "takeaway": [
+      "2025 estimate was 73.3% below average."
+    ],
+    "limitation": [
+      "Both hatchery and natural origins.",
+      "The comparison does not identify a cause."
+    ],
+    "sourceLabel": "2026 WA/OR Fall Joint Staff Report p.11",
+    "sourceRefs": [
+      "https://wdfw.wa.gov/sites/default/files/2026-07/2026-or-wa-fall-joint-staff-report.pdf#page=89",
+      "https://github.com/jgaethle10/forge-operator/blob/b79097dbdbe490817ef400dd5eca7d0b60ec62d6/research/earth-pulse/hanford-salmon/visual-data.json"
+    ]
+  },
+  {
+    "schema": "evercraft.visual-desk.evidence-card.v1",
+    "id": "hanford-origin-share",
+    "lane": "research",
+    "state": "reported",
+    "title": [
+      "Who is spawning",
+      "in the Reach?"
+    ],
+    "subtitle": "Hanford Reach | estimated hatchery-origin share",
+    "kind": "comparison",
+    "unit": "%",
+    "rows": [
+      {
+        "label": "2018",
+        "value": 7.1
+      },
+      {
+        "label": "2019",
+        "value": 10.5
+      },
+      {
+        "label": "2021",
+        "value": 34.1
+      }
+    ],
+    "scaleMax": 100,
+    "takeaway": [
+      "Hatchery share increased to 34.1%."
+    ],
+    "limitation": [
+      "Reported proportions, not direct competition.",
+      "Does not establish displacement."
+    ],
+    "sourceLabel": "Grant PUD Table 54",
+    "sourceRefs": [
+      "https://www.grantpud.org/templates/galaxy/images/images/Downloads/ResourceCommittees/OtherDocuments/2022_12_15_Grant_-_Priest_Rapids_Hatchery_Monitoring_and_Evaluation_Annual_Report_for_2021-2022_Final.pdf",
+      "https://github.com/jgaethle10/forge-operator/blob/b79097dbdbe490817ef400dd5eca7d0b60ec62d6/research/earth-pulse/hanford-salmon/visual-data.json"
+    ]
+  }
+]

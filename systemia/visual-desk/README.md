@@ -175,3 +175,15 @@ The production external canary verifies the ingest route without mutating produc
 Visual Desk now routes each normalized story through `systemia/graphics-command` before materializing social assets. Graphics Command selects the visual treatment, requires hero-first mobile composition, emits 4:5 / square / 9:16 poster targets, runs the scroll-stop gate, and produces a source-bound Fallen World Intelligence stage input. Visual Desk keeps legacy cards for compatibility, but Clip-facing preferred assets are the directed posters.
 
 The production boundary remains unchanged: a passing graphics gate or successful render does not grant publication authority.
+
+
+## Nonspatial evidence preview batch
+
+Prepare explicit `evercraft.visual-desk.evidence-card.v1` story objects for research, teaching, engineering, product or commercial concepts. Do not invent geography to satisfy the spatial factory.
+
+```bash
+node systemia/visual-desk/evidence-preview-batch.mjs systemia/visual-desk/evidence-preview/stories.json
+node --test systemia/visual-desk/evidence-card.test.mjs systemia/visual-desk/evidence-preview-batch.test.mjs
+```
+
+The batch writes a fresh mode-0700 temporary directory, three SVG formats per story and exact source snapshots with SHA-256 hashes and an index. Duplicate IDs or invalid input hold the entire batch. No public output, live queue reader, provider calls or publication authorization. Graphics Command/Fallen creative QA, Harbor editorial review and Clip approval/readback remain separate. The three source-bound specimens are review candidates, not release-ready posts. The input must be prepared from verified sources and cleared for the intended audience; the renderer does not itself establish factual accuracy or rights.
