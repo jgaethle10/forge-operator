@@ -1,0 +1,24 @@
+name: Forest recovery continuity proof
+on:
+  pull_request:
+    paths:
+      - 'research/forest-restoration/**'
+      - 'systemia/organism/kaidance-forest-growth-cycle.mjs'
+      - 'systemia/organism/kaidance-company-heartbeat-runner.mjs'
+      - 'tests/forest-005-growth-worker.test.mjs'
+      - 'tests/kaidance-forest-growth-cycle.test.mjs'
+      - '.github/workflows/forest-recovery-continuity.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node research/forest-restoration/qcew-baseline.mjs --self-test
+      - run: node --test tests/forest-005-growth-worker.test.mjs tests/kaidance-forest-growth-cycle.test.mjs
+      - run: node --check systemia/organism/kaidance-company-heartbeat-runner.mjs
