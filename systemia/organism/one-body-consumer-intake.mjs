@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto';
 import {EvercraftIntakeFabric} from '../intake-fabric/intake.mjs';
 import {EvercraftPassport} from '../passport/passport.mjs';
 import {mapAdvancementConsumers} from './one-body-consumer-impact.mjs';
+import {reconcileContinuationInventory} from './goal-continuation-inventory.mjs';
 const HEX=/^sha256:[a-f0-9]{64}$/;
 const ACTOR=/^adapter:[a-z0-9][a-z0-9-]{2,71}$/;
 const REVIEW=/^impact-[a-f0-9]{32}$/;
@@ -134,4 +135,39 @@ export function observeConsumerReview({intakeStateDir,passportStateDir,expectedF
  return {...result,status:'intake_accepted_mission_admission_unverified',
   intake_acceptance_observed:true,mission_ref:packet.mission_ref,
   candidate_id:candidateId,decision_receipt_hash:receipt_hash,packet_receipt_hash:packetHash};
+}
+
+
+// Correlate an independently read Intake acceptance with original Systemia
+// admission bytes and the existing durable goal, using the existing inventory.
+// The caller supplies owner-reviewed locators and digest, never a new mission.
+// No dispatch, goal writes, or adoption inference.
+export async function observeConsumerMission({authorityRoot,missionRecord,...options}={}){
+ const observed=observeConsumerReview(options);
+ if(!observed.intake_acceptance_observed)return observed;
+ const held={...observed,status:'intake_accepted_mission_admission_unverified'};
+ if(!missionRecord||missionRecord.mission_key!==observed.mission_ref||
+    !/^[a-f0-9]{64}$/.test(missionRecord.admission_sha256||'')||
+    typeof missionRecord.admission_relpath!=='string'||
+    typeof missionRecord.goal_relpath!=='string')return held;
+ try{
+  const record={mission_key:observed.mission_ref,
+   admission_relpath:missionRecord.admission_relpath,
+   goal_relpath:missionRecord.goal_relpath,
+   admission_sha256:missionRecord.admission_sha256,
+   consumer_binding:{candidate_id:observed.candidate_id,review_key:observed.review_key,
+    fingerprint:observed.fingerprint,packet_receipt_hash:observed.packet_receipt_hash,
+    decision_receipt_hash:observed.decision_receipt_hash}};
+  const inventory=await reconcileContinuationInventory({authorityRoot,
+   expectedMissionKeys:[observed.mission_ref],records:[record]});
+  const row=inventory.rows.find(r=>r.mission_key===observed.mission_ref);
+  if(!row||row.consumer_binding_reconciled!==true||!Number.isSafeInteger(row.goal_revision)||
+     !['admission_checkpoint_reconciled_registry_unbound','completed_goal_successor_review_required'].includes(row.status)||
+     row.admission_sha256!==missionRecord.admission_sha256)return held;
+  return {...observed,status:'consumer_mission_checkpoint_reconciled',
+   mission_admission_verified:true,goal_key:row.goal_key,goal_revision:row.goal_revision,
+   admission_sha256:row.admission_sha256,goal_sha256:row.goal_sha256,
+   durable_checkpoint_observed:true,execution_granted:false,live_adoption_verified:false,
+   heartbeat_connected:false};
+ }catch{return held;}
 }
