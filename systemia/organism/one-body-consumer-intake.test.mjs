@@ -159,4 +159,48 @@ test('accepted review requires original mission custody and exact durable consum
  await held(writePlan(context_refs.slice(1)));
  await held(writePlan(context_refs,'candidate_'+'0'.repeat(36)));
  const final=writePlan();fs.chmodSync(path.join(authorityRoot,'goal.json'),0o644);await held(final);
+ fs.chmodSync(path.join(authorityRoot,'goal.json'),0o600);
+ const goalPath=path.join(authorityRoot,'goal.json');
+ let calls=0;
+ const registry=createCapabilityRegistry([{capability_key:'consumer-proof',work_types:['research'],
+  authority:'read-only',execute:async()=>{calls++;return {result:'complete',receipt_ref:'fixture:consumer-result'};}}]);
+ const receipt=await executePersistedGoalWork({filePath:goalPath,workKey:'review',registry});
+ assert.equal(receipt.ok,true);assert.equal(calls,1);
+ const receiptPath=path.join(authorityRoot,'dispatch.json');
+ function writeOutcome(value){
+  const raw=JSON.stringify(value);fs.writeFileSync(receiptPath,raw,{mode:0o600});
+  return {work_key:'review',receipt_relpath:'dispatch.json',
+   receipt_sha256:createHash('sha256').update(raw).digest('hex')};
+ }
+ const outcome=writeOutcome(receipt),outOpts={...input,missionRecord:{...final,outcome}};
+ const checkpointBytes=fs.readFileSync(goalPath,'utf8');
+ const done=await observeConsumerMission(outOpts);
+ assert.equal(done.mission_admission_verified,true);
+ assert.equal(done.local_readonly_outcome_reconciled,true);
+ assert.equal(done.outcome_status,'readonly_outcome_checkpoint_reconciled');
+ assert.equal(done.outcome_receipt_sha256,outcome.receipt_sha256);
+ assert.equal(done.live_adoption_verified,false);assert.equal(done.execution_granted,false);
+ assert.deepEqual(await observeConsumerMission(outOpts),done);
+ assert.equal(fs.readFileSync(goalPath,'utf8'),checkpointBytes);
+ const holdOutcome=async locator=>{
+  const result=await observeConsumerMission({...input,missionRecord:{...final,outcome:locator}});
+  assert.equal(result.mission_admission_verified,true);
+  assert.equal(result.local_readonly_outcome_reconciled,false);
+  assert.equal(result.outcome_status,'outcome_receipt_held');
+ };
+ await holdOutcome({...outcome,receipt_sha256:'0'.repeat(64)});
+ await holdOutcome({...outcome,receipt_relpath:'missing.json'});
+ await holdOutcome({...outcome,receipt_relpath:'goal.json'});
+ await holdOutcome(writeOutcome({...receipt,attempt:2}));
+ await holdOutcome(writeOutcome({...receipt,attempt_key:'wrong'}));
+ await holdOutcome(writeOutcome({...receipt,source_adapter_authority:'bounded'}));
+ await holdOutcome(writeOutcome({...receipt,end_storage_revision:receipt.end_storage_revision-1}));
+ await holdOutcome(writeOutcome({...receipt,external_effect_verified:true}));
+ await holdOutcome(writeOutcome({...receipt,state:{...receipt.state,evidence_refs:[]}}));
+ const restored=writeOutcome(receipt);fs.chmodSync(receiptPath,0o644);await holdOutcome(restored);
+ assert.equal(calls,1);
 });
+
+
+import {createCapabilityRegistry} from './capability-runtime.mjs';
+import {executePersistedGoalWork} from './goal-durable-dispatch.mjs';
