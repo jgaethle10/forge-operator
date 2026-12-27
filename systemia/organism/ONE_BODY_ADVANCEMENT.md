@@ -112,3 +112,9 @@ a new review; conflicting payloads with the same identity fail closed under
 existing Intake replay rules. Independent source custody, admission decisions,
 the durable work result, and downstream adoption must still be verified.
 No automatic consumer dispatch or runtime hookup is introduced here.
+
+## Consumer decision readback
+
+`observeConsumerReview` is an owner-private observation of the existing Intake Fabric, using the recomputed review fingerprint, exact candidate identity, independent reader's existing Passport permission, and separate private Intake/Passport directories. It distinguishes missing or unreadable candidates, mismatched source binding, pending/held/rejected review, and accepted review. The accepted path checks the existing decision and Systemia admission-packet receipt hashes and their candidate, source, content and mission references. It does not write a new decision or create a goal. Receipt hashes are consistency checks, not signatures or independent proof of custody; do not upload returned private identifiers to public Sentinel artifacts. Reader access does not establish original decision authority or trusted source custody by itself.
+
+Intake acceptance remains `intake_accepted_mission_admission_unverified`. The next review must bind the actual original Systemia control-plane admission and durable goal checkpoint using existing owner-private continuation inventory, not infer a mission from a candidate. Actual work completion and downstream reuse evidence remain separate. No scheduler, automatic dispatch, new state store, activation or execution authority is introduced.
