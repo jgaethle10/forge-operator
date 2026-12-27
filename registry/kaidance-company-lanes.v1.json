@@ -238,6 +238,27 @@
       "products": [],
       "services": [],
       "priority": 2
+    },
+    {
+      "lane_key": "circular-recovery",
+      "required_mission_keys": ["circular-recovery-research"],
+      "description": "Private ecological materials recovery research, TOWI-bound desktop screening and existing Systemia durable-goal continuity; no physical or commercial authority Includes ETLF comparative research; original owner admission and evidence required on existing heartbeat.",
+      "mode": "observe_existing_workflows",
+      "cadence_seconds": 300,
+      "products": [],
+      "services": [],
+      "priority": 2,
+      "source_files": [
+        "systemia/circular-recovery/README.md",
+        "systemia/circular-recovery/ETLF-HEARTBEAT-CONTINUATION.md",
+        "systemia/circular-recovery/continuity-bridge.mjs"
+      ],
+      "proof_tests": [
+        "systemia/circular-recovery/goal-review.test.mjs",
+        "systemia/circular-recovery/etlf-heat-budget.proof.mjs",
+        "systemia/circular-recovery/etlf-evidence-coverage.proof.mjs",
+        "systemia/circular-recovery/etlf-cross-site.proof.mjs"
+      ]
     }
   ]
 }
