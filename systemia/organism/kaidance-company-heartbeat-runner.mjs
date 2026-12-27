@@ -21,6 +21,7 @@ import {runAirCoreDevelopmentCycle} from './kaidance-aircore-development.mjs';
 import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
 import {runPrivateCompanyInventory} from './goal-continuation-inventory.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
+import {runForestCompanyPulse} from './kaidance-forest-growth-cycle.mjs';
 import {runNextgenHandoff} from './kaidance-nextgen-handoff.mjs';
 import {runFridayAtmosphere,atmosphereReviewCandidates,editionBacklog} from './kaidance-atmosphere-friday.mjs';
 import {runResearchCourierTick} from '../wing-courier/kaidance-research-custody.mjs';
@@ -724,6 +725,17 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     medical={status:'research_sub_lane_hold',source_queries:0};
    }
   }
+  // FOREST-005 uses the same committed company tick, after revenue work.
+  let forestGrowth={status:'not_admitted',new_counties:0,publication_authorized:false};
+  if(process.env.SYSTEMIA_FOREST_GROWTH_ENABLED==='true'){
+   try{
+    forestGrowth=await runForestCompanyPulse({
+     enabled:true,githubActions:process.env.GITHUB_ACTIONS==='true',
+     companyOutDir:outDir,forestOutDir:process.env.SYSTEMIA_FOREST_GROWTH_OUT_DIR||'',
+     companyTick:result.tick,companyDuplicate:result.duplicate,now:new Date()
+    });
+   }catch{forestGrowth={status:'forest_sub_lane_hold',new_counties:0,publication_authorized:false}}
+  }
   // The same company heartbeat owns Leiland + visual art-direction review.
   // This is not another scheduler or a remote code-generation worker.
   let creative={status:'held',reviewed_this_tick:0};
@@ -771,6 +783,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    creative_development:creative,
    nextgen_handoff:handoff,
    research_courier:researchCourier,
+   forest_growth:forestGrowth,
    medical_discovery:{status:medical.status,source_queries:medical.source_queries,
     publication_authorized:false,verified_clinical_outcomes:0,
     evidence_receipt:medical.receipt_hash||null},
