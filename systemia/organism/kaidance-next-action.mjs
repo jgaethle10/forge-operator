@@ -5,11 +5,14 @@ import path from 'node:path';
 import {createHash,randomBytes} from 'node:crypto';
 import {readHostedOfferRegistry} from '../payments/hosted-link-settlement-bridge.mjs';
 import {fileURLToPath} from 'node:url';
+import {projectContributionQueue} from '../contribution-engine/review-queue.mjs';
 
 const HASH=/^sha256:[a-f0-9]{64}$/;
 const safeKey=/^[a-z0-9][a-z0-9-]{1,90}$/;
 const hash=v=>'sha256:'+createHash('sha256').update(JSON.stringify(v)).digest('hex');
 const SOURCE={
+ contribution:{file:'contribution-engine/review-queue.json',
+  schema:'evercraft.contribution.review-queue.v1'},
  paymentReview:{file:'payments/systemia-review-inbox.json',
   schema:'evercraft.systemia.hosted-payment-review-inbox.v1',timestamp_field:'generated_at'},
  worlds:{file:'kaidance-worlds-saban-review/latest.json',
@@ -40,7 +43,7 @@ function readSource(base,entry,now){
   if(data?.schema!==entry.schema)return {status:STATUS.invalid,reason:'schema_mismatch'};
   if(entry.timestamp_required!==false){
    const age=new Date(now).getTime()-Date.parse(data[entry.timestamp_field||'observed_at']);
-   if(!Number.isFinite(age)||age< -60000||age>MAX_AGE_MS)
+   if(!Number.isFinite(age)||age< -60000||age>(entry.max_age_ms??MAX_AGE_MS))
     return {status:STATUS.stale,reason:'receipt_not_current'};
   }
   return {status:STATUS.fresh,data};
@@ -130,6 +133,36 @@ export function planKaidanceNextAction({
   if(value.status==='invalid'){
    choices.push(action(0,'receipts:'+key+':investigate','systemia-core',
     'reconcile_untrusted_source_receipt',key,null,'existing_systemia_operator_review'));
+  }
+ }
+ // Contribution candidates are local review receipts, never payment or admission.
+ const contribution=verified.contribution;
+ if(contribution.status==='fresh'){
+  const {receipt_hash,...body}=contribution.data;
+  const age=+at-Date.parse(body.observed_at);
+  const rows=body.candidates;
+  const seen=new Set();
+  const valid=Number.isFinite(age)&&age>=0&&age<=MAX_AGE_MS&&
+   body.execution_authorized===false&&HASH.test(receipt_hash||'')&&hash(body)===receipt_hash&&
+   Array.isArray(rows)&&rows.length<=200&&Array.isArray(body.held)&&body.held.length+rows.length<=200&&
+   Number.isSafeInteger(body.rejected)&&body.rejected>=0&&body.rejected+body.held.length+rows.length<=200&&
+   rows.every(r=>{
+    const m=typeof r?.source_url==='string'&&/^https:\/\/github\.com\/([a-zA-Z0-9_.-]+)\/([a-zA-Z0-9_.-]+)\/issues\/([1-9][0-9]*)\/?$/.exec(r.source_url);
+    if(!m||r.work_key!=='contribution:github:'+m[1].toLowerCase()+'/'+m[2].toLowerCase()+'#'+m[3]||
+       seen.has(r.work_key)||!HASH.test(r.evidence_ref||'')||!Number.isSafeInteger(r.amount_minor)||r.amount_minor<=0||
+       !/^[A-Z]{3}$/.test(r.currency||'')||r.next_action!=='verify_authoritative_evidence_and_review_scope'||
+       r.authority!=='systemia_operator_review_required'||r.dispatch_authorized!==false||
+       r.outreach_authorized!==false||r.payment_verified!==false)return false;
+    seen.add(r.work_key);return true;
+   })&&body.held.every(r=>r&&typeof r.work_key==='string'&&!seen.has(r.work_key));
+  if(!valid){
+   sourceStatus.contribution='invalid';
+   choices.push(action(0,'receipts:contribution:investigate','systemia-core',
+    'reconcile_untrusted_contribution_receipt','contribution',null,'existing_systemia_operator_review'));
+  }else{
+   for(const row of [...rows].sort((a,b)=>a.work_key.localeCompare(b.work_key)).slice(0,4))
+    choices.push(action(3,row.work_key,'revenue','verify_authoritative_evidence_and_review_scope',
+     'contribution',row.evidence_ref,'systemia_operator_review_required'));
   }
  }
  const paid=verified.paymentReview;
@@ -437,6 +470,26 @@ export function writeKaidanceNextAction({
  for(const [name,entry] of Object.entries(SOURCE)){
   sources[name]=expectedLayout?readSource(parent,entry,now):
    {status:STATUS.missing,reason:'canonical_sibling_layout_not_configured'};
+ }
+ // The same beat can project a bounded, private radar intake batch. The batch
+ // is a local observation, not independent provider attestation. It cannot
+ // refresh its own source verification timestamps or authorize execution.
+ if(expectedLayout){
+  const input=readSource(parent,{file:'contribution-engine/qualified-input.json',
+   schema:'evercraft.contribution.qualified-input.v1',max_age_ms:2*3600000},now);
+  if(input.status==='fresh'){
+   try{
+    const {receipt_hash,...body}=input.data;
+    if(!HASH.test(receipt_hash||'')||hash(body)!==receipt_hash||
+       body.execution_authorized!==false||!Array.isArray(body.rows)||body.rows.length>200||
+       Date.parse(body.observed_at)>+new Date(now)||
+       !body.rows.every(row=>row&&Number.isFinite(Date.parse(row.checkedAt))&&Date.parse(row.checkedAt)<=Date.parse(body.observed_at)))
+     throw Error('contribution_input_invalid');
+    sources.contribution={status:'fresh',data:projectContributionQueue(body.rows,{now:+new Date(now)})};
+   }catch{sources.contribution={status:'invalid',reason:'contribution_input_invalid'};}
+  }else if(input.status!=='missing'){
+   sources.contribution={status:input.status,reason:input.reason};
+  }
  }
  const stateFile=path.join(dir,'next-action-state.json');
  let previous=null;

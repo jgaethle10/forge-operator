@@ -4,7 +4,7 @@ import {createHmac,createHash} from 'node:crypto';
 // Systemia lead records. Does not fetch mail, create permits, send, or mutate a CRM.
 const VALID_MAIL_DIRECTIONS=new Set(['inbound','outbound']);
 const VALID_STAGES=new Set(['researched','verified','contact_ready','sent','replied','quoted','accepted','invoiced','paid','fulfilled']);
-const BLOCK_STATES=new Set(['opted_out','bounced','blocked','do_not_contact','customer_hold','declined']);
+const BLOCK_STATES=new Set(['opted_out','bounced','delivery_delayed','blocked','do_not_contact','customer_hold','declined']);
 const clean=v=>String(v??'').trim();
 function parseTime(value,field){
  const t=Date.parse(clean(value));
@@ -100,11 +100,12 @@ function safeCount(x){return Number.isSafeInteger(x)&&x>=0?x:null;}
  * use per-recipient conservative units; never infer deliverability from SENT.
  */
 export function reconcileGmailOutreach({
- messages=[],prospects=[],now=new Date().toISOString(),hmacKey,
+ messages=[],prospects=[],deliveryEvents=[],now=new Date().toISOString(),hmacKey,
  historyComplete=false,providerDailyCap=null,coldTarget=400,replyReserve=100,
  minimumCooldownHours=72,organizationRegistry=null
 }={}){
- assertArray(messages,'messages');assertArray(prospects,'prospects');
+ assertArray(messages,'messages');assertArray(prospects,'prospects');assertArray(deliveryEvents,'delivery_events');
+ if(deliveryEvents.length>100000)throw Error('delivery_event_batch_too_large');
  const organizations=organizationIndex(organizationRegistry);
  const clock=parseTime(now,'now'),cold=safeCount(coldTarget),reserve=safeCount(replyReserve);
  const cap=safeCount(providerDailyCap);
@@ -149,6 +150,36 @@ export function reconcileGmailOutreach({
  const usedColdBudget=Math.max(0,Math.min(cold,actualCap===null?cold:actualCap-reserve));
  const coldRemaining=actualCap===null?0:Math.max(0,Math.min(usedColdBudget,actualCap-reserve-sentUnits));
  const providerRemaining=actualCap===null?0:Math.max(0,actualCap-sentUnits);
+ // Reconciled from #2405: operator-attested DSNs can only add holds.
+ const deliveryByContact=new Map(),seenDeliveryEvents=new Map();
+ const byOutboundMessage=new Map(mail.filter(m=>m.direction==='outbound').map(m=>[m.id,m]));
+ let acceptedDeliveryEvents=0,rejectedDeliveryEvents=0;
+ for(const ev of deliveryEvents){
+  const dsnId=clean(ev?.dsn_message_id),originalId=clean(ev?.original_sent_message_id);
+  const recipient=canonicalEmail(ev?.recipient_address),kind=clean(ev?.delivery_state);
+  const sent=byOutboundMessage.get(originalId);
+  let eventTime=null;
+  try{eventTime=parseTime(ev?.occurred_at,'delivery_event_occurred_at');}catch{}
+  if(!/^[A-Za-z0-9_-]{1,256}$/.test(dsnId)||!originalId||dsnId===originalId||!recipient||
+     !['permanent_failure','temporary_delay'].includes(kind)||
+     ev?.source_kind!=='gmail_delivery_status_notification'||ev?.source_verified_by_operator!==true||
+     eventTime===null||eventTime>clock+300000||!sent||eventTime<sent.time||
+     !sent.recipients.includes(recipient)){
+    rejectedDeliveryEvents++;invalid.push('untrusted_or_unmatched_delivery_status');continue;
+  }
+  const key=digest(hmacKey,recipient);
+  // One DSN may cover several recipients; dedupe by DSN and exact recipient.
+  const eventKey=JSON.stringify([dsnId,key]),signature=JSON.stringify([originalId,kind,eventTime]);
+  const previous=seenDeliveryEvents.get(eventKey);
+  if(previous===signature)continue;
+  if(previous!==undefined){rejectedDeliveryEvents++;invalid.push('conflicting_delivery_status');}
+  else{seenDeliveryEvents.set(eventKey,signature);acceptedDeliveryEvents++;}
+  // Even a conflicting valid event may impose a more conservative hold; never clear it.
+  const prev=deliveryByContact.get(key);
+  if(!prev||(kind==='permanent_failure'&&prev.kind!=='permanent_failure')||
+      (kind===prev.kind&&eventTime>prev.time))
+    deliveryByContact.set(key,{kind,time:eventTime,dsn_ref:digest(hmacKey,'gmail-dsn:'+dsnId)});
+ }
  const provenComplete=historyComplete===true&&invalid.length===0&&actualCap!==null&&actualCap>=reserve;
 
  const addressed=new Map();
@@ -218,7 +249,10 @@ export function reconcileGmailOutreach({
   if(usedKeys.has(composite))continue;
   usedKeys.add(composite);
   const latest=addressed.get(emailKey)||groupedOpportunityLastSend.get(prospectKey)||null;
-  const status=BLOCK_STATES.has(p.contact_state)?p.contact_state:clean(p.contact_state)||'unknown';
+  const event=deliveryByContact.get(emailKey);
+  const status=BLOCK_STATES.has(p.contact_state)?p.contact_state:
+    event?.kind==='permanent_failure'?'bounced':
+    event?.kind==='temporary_delay'?'delivery_delayed':clean(p.contact_state)||'unknown';
   const stage=VALID_STAGES.has(p.stage)?p.stage:'researched';
   const inbound=mail.filter(m=>m.direction==='inbound'&&m.sender_key===emailKey&&!m.is_auto_reply&&!m.is_bounce);
   const latestBuyerReply=inbound.sort((a,b)=>b.time-a.time)[0]||null;
@@ -241,6 +275,8 @@ export function reconcileGmailOutreach({
    usedOrganizations.add(org.key);
   }
   if(suppressed)reasons.push('suppressed_or_customer_hold');
+  if(event?.kind==='permanent_failure')reasons.push('operator_attested_dsn_hard_bounce_hold');
+  if(event?.kind==='temporary_delay')reasons.push('operator_attested_dsn_delivery_delay_hold');
   if(bounceReviewKeys.has(emailKey))reasons.push('provider_bounce_review_required');
   if(recentUnresolvedBounces)reasons.push('unresolved_recent_bounce_review_required');
   if(priorContact)reasons.push('prior_contact_reconcile_before_new_outreach');
@@ -267,6 +303,7 @@ export function reconcileGmailOutreach({
     latest_inbound_ref:latestBuyerReply?'gmail:'+latestBuyerReply.id:null,
     last_reply_at:latestBuyerReply?new Date(latestBuyerReply.time).toISOString():null,
     prior_contact:priorContact,prior_organization_contact:organizationPriorContact,contact_state:status,
+    delivery_status_hold_ref:event?.dsn_ref||null,
     actionable_as_new_cold_target:reasons.length===0,
     reasons,send_authorized:false
   });
@@ -285,6 +322,10 @@ export function reconcileGmailOutreach({
     outbound_messages:mail.filter(m=>m.direction==='outbound').length,
     inbound_non_auto_messages:inboxBuyerReplies,
     newly_paid_orders_verified:0},
+  delivery_event_coverage:{accepted:acceptedDeliveryEvents,rejected:rejectedDeliveryEvents,
+    hard_bounces:[...deliveryByContact.values()].filter(x=>x.kind==='permanent_failure').length,
+    pending_delays:[...deliveryByContact.values()].filter(x=>x.kind==='temporary_delay').length,
+    operator_asserted_evidence_only:true,provider_delivery_verified:false},
   bounce_review:{contacts_held:bounceReviewKeys.size,unresolved_notices:unresolvedBounces,
     unresolved_rolling_24h_notices:recentUnresolvedBounces,permanent_failure_inferred:false},
   prospects:keyedProspects,
