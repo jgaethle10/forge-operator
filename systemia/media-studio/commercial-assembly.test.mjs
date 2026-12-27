@@ -7,6 +7,7 @@ import {spawnSync} from 'node:child_process';
 import test from 'node:test';
 import {compileApprovedCommercial,renderApprovedCommercial,assertRelayLiveDialogueApproval} from './commercial-assembly.mjs';
 import {finalizeStudioDelivery} from './studio-delivery.ts';
+import {runCommercialSeries} from './commercial-series.mjs';
 
 function ffmpeg(args){
   const r=spawnSync('ffmpeg',['-nostdin','-hide_banner','-v','error',...args],{encoding:'utf8',maxBuffer:2*1024*1024});
@@ -222,4 +223,62 @@ test('live-action source cannot use the photo-editorial freeze exception',t=>{
   assert.throws(()=>finalizeStudioDelivery({
     request:compiled.deliveryRequest,outputDir:path.join(dir,'no-bypass')
   }),/studio_delivery_photo_editorial_sources_invalid/);
+});
+
+
+test('finite series produces independently decoded hash-bound real fixture MP4s across commissions and formats', {timeout:480000},t=>{
+  const first=specimen(t),second=specimen(t);
+  const manifestPath=path.join(first.dir,'series.json'),outputRoot=path.join(first.dir,'series-output');
+  const jobs=[first,second].map(({input},index)=>{
+    const id='synthetic-series-fixture-'+index;
+    input.brief.id=id;
+    input.brief.formats=['16:9','9:16'];
+    // Different encoded source bytes, not just a renamed campaign.
+    if(index===1){
+      const source=input.brief.sourceAssets[0];
+      ffmpeg(['-y','-f','lavfi','-i','testsrc2=size=320x180:rate=30,hflip',
+        '-t','1.1','-an','-c:v','mpeg4','-q:v','8',source.path]);
+      source.sha256=sha(source.path);
+    }
+    return {id,briefId:id,variants:input.brief.formats.map(format=>{
+      const assemblyPath=id+'-'+format.replace(':','x')+'.json';
+      fs.writeFileSync(path.join(first.dir,assemblyPath),JSON.stringify({...input,format}));
+      return {format,assemblyPath};
+    })};
+  });
+  fs.writeFileSync(manifestPath,JSON.stringify({
+    schema:'evercraft.fallen.commercial-series.v1',id:'fixture-attempt',jobs
+  }));
+  const report=runCommercialSeries({manifestPath,outputRoot,mode:'render'});
+  assert.equal(report.status,'all_technical_masters_awaiting_review',JSON.stringify(report));
+  assert.equal(report.jobs.length,4);
+  assert.equal(report.customerReady,false);
+  assert.equal(report.publicationAuthority,false);
+  const hashes=new Set();
+  for(const row of report.jobs){
+    const dir=path.join(outputRoot,'fixture-attempt',row.directory);
+    const receiptPath=path.join(dir,'commercial-render-receipt.json');
+    const receipt=JSON.parse(fs.readFileSync(receiptPath,'utf8'));
+    assert.equal(sha(receiptPath),row.renderReceiptSha256);
+    assert.equal(sha(receipt.videoPath),row.mediaSha256);
+    hashes.add(row.mediaSha256);
+    const audio=JSON.parse(fs.readFileSync(receipt.audioQcReceiptPath,'utf8'));
+    assert.equal(audio.status,'accepted');
+    assert.equal(audio.sha256,row.mediaSha256);
+    const clip=JSON.parse(fs.readFileSync(receipt.clipManifestPath,'utf8'));
+    assert.equal(clip.media.sha256,row.mediaSha256);
+    assert.equal(clip.boundaries.publicationAuthorityGranted,false);
+    ffmpeg(['-xerror','-i',receipt.videoPath,'-map','0:v:0','-map','0:a:0','-f','null','-']);
+    const probe=spawnSync('ffprobe',['-v','error','-show_streams','-show_format','-of','json',receipt.videoPath],{encoding:'utf8'});
+    assert.equal(probe.status,0);
+    const metadata=JSON.parse(probe.stdout);
+    const picture=metadata.streams.find(s=>s.codec_type==='video');
+    const sound=metadata.streams.find(s=>s.codec_type==='audio');
+    assert.equal(picture.codec_name,'h264');
+    assert.equal(sound.codec_name,'aac');
+    const [w,h]=row.format.split(':').map(Number);
+    assert.ok(Math.abs(picture.width/picture.height-w/h)<.01);
+    assert.ok(Math.abs(Number(metadata.format.duration)-3)<.15);
+  }
+  assert.equal(hashes.size,4);
 });
