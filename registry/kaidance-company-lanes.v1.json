@@ -241,6 +241,7 @@
     },
     {
       "lane_key": "circular-recovery",
+      "required_mission_keys": ["circular-recovery-research"],
       "description": "Private ecological materials recovery research, TOWI-bound desktop screening and existing Systemia durable-goal continuity; no physical or commercial authority Includes ETLF comparative research; original owner admission and evidence required on existing heartbeat.",
       "mode": "observe_existing_workflows",
       "cadence_seconds": 300,

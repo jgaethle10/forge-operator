@@ -40,6 +40,7 @@ jobs:
           node systemia/circular-recovery/etlf-cross-site.proof.mjs
           python3 systemia/circular-recovery/wa-material-preview.test.py
           python3 systemia/circular-recovery/wa-workbook-inventory.test.py
+          node --test systemia/organism/goal-continuation-inventory.test.mjs
 
       - name: Verify or install media runtime
         run: |

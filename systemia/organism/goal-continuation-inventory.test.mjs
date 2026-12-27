@@ -213,3 +213,24 @@ test('same-revision checkpoint drift is refused by continuation and durable CAS 
   assert.equal(calls(),0);
  });
 });
+
+test('required research mission cannot disappear through an incomplete owner roster',async()=>{
+ await exportFixture(async({config,latest,calls})=>{
+  const requiredMissionKeys=['alpha','missing','circular-recovery-research','discovered'];
+  assert.deepEqual(await runPrivateCompanyInventory({...config,requiredMissionKeys}),{status:'private_observation_written'});
+  const observed=JSON.parse(await readFile(latest,'utf8'));
+  const by=Object.fromEntries(observed.required_missions.map(r=>[r.mission_key,r]));
+  assert.equal(by.alpha.status,'admission_checkpoint_reconciled_worker_and_capacity_unverified');
+  assert.equal(by.missing.status,'missing_inventory_binding');
+  assert.equal(by['circular-recovery-research'].status,'required_mission_missing_from_owner_roster');
+  assert.equal(by.discovered.status,'required_mission_missing_from_owner_roster');
+  assert.equal(observed.expected_count,2);
+  assert.equal(observed.rows.some(r=>r.mission_key==='circular-recovery-research'),false);
+  assert.ok(observed.required_missions.every(r=>!r.research_advanced_this_tick&&!r.execution_authorized));
+  assert.equal(calls(),0);
+  const bytes=await readFile(latest,'utf8');
+  assert.deepEqual(await runPrivateCompanyInventory({...config,requiredMissionKeys,duplicate:true}),{status:'duplicate_tick'});
+  assert.deepEqual(await runPrivateCompanyInventory({...config,requiredMissionKeys:['alpha','alpha']}),{status:'held'});
+  assert.equal(await readFile(latest,'utf8'),bytes);
+ });
+});

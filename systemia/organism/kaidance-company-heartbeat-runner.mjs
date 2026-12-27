@@ -697,7 +697,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const companyInventory=await runPrivateCompanyInventory({
    enabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
    githubActions:process.env.GITHUB_ACTIONS==='true',duplicate:result.duplicate,tick:result.tick,
-   root:sourceRoot,outDir,authorityRoot:process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT||'',now:new Date()
+   root:sourceRoot,outDir,authorityRoot:process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT||'',now:new Date(),
+   requiredMissionKeys:result.report?.lanes?.flatMap(l=>l.required_mission_keys||[])||[]
   });
   const handoff=runNextgenHandoff({
    githubActions:process.env.GITHUB_ACTIONS==='true',

@@ -419,3 +419,22 @@ test('FOREST-001 remains visible on the existing company clock without a new ser
  assert.equal(fmp.length,1);
  assert.equal(fmp[0].lane_key,'findmypart-p0');
 });
+
+test('Circular Recovery required mission survives consecutive company ticks without granting admission',()=>{
+ const lane=lanes.lanes.find(x=>x.lane_key==='circular-recovery');
+ assert.deepEqual(lane.required_mission_keys,['circular-recovery-research']);
+ const first=planCompanyHeartbeat({manifest:lanes,products,supervisor,now,worldsFingerprint:fingerprint});
+ const next=planCompanyHeartbeat({manifest:lanes,products,supervisor,previous:first.state,now:new Date(+now+300000),worldsFingerprint:fingerprint});
+ for(const tick of [first,next]){
+  assert.deepEqual(tick.report.lanes.find(x=>x.lane_key===lane.lane_key).required_mission_keys,lane.required_mission_keys);
+  assert.equal(tick.snapshot.counts.admitted,0);
+  assert.equal(tick.report.advancement.autonomous_development_workers_launched,0);
+ }
+ for(const values of [[],['../../private'],['alpha','alpha'],'alpha']){
+  const m=structuredClone(lanes);m.lanes.find(x=>x.lane_key===lane.lane_key).required_mission_keys=values;
+  assert.throws(()=>validateCompanyLanes(m,products,supervisor));
+ }
+ const duplicate=structuredClone(lanes);
+ duplicate.lanes.find(x=>x.lane_key==='science-research').required_mission_keys=lane.required_mission_keys;
+ assert.throws(()=>validateCompanyLanes(duplicate,products,supervisor),/duplicate_required/);
+});

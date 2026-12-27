@@ -166,12 +166,13 @@ async function atomicPrivateObservation(root,value){
 // the R&D environment flag alone never authorizes an estate-wide scan.
 // No registry is constructed here: actual worker binding is a separate gate.
 export async function runPrivateCompanyInventory({
- enabled=false,githubActions=false,duplicate=false,tick,root,outDir,authorityRoot='',now=new Date()
+ enabled=false,githubActions=false,duplicate=false,tick,root,outDir,authorityRoot='',now=new Date(),requiredMissionKeys=[]
 }={}){
  if(!enabled||githubActions||!authorityRoot)return {status:'not_configured'};
  if(duplicate)return {status:'duplicate_tick'};
  const clock=+new Date(now);
- if(typeof process.getuid!=='function'||!Number.isSafeInteger(tick)||
+ if(!unique(requiredMissionKeys)||requiredMissionKeys.length>2000||!requiredMissionKeys.every(id)||
+    typeof process.getuid!=='function'||!Number.isSafeInteger(tick)||
     !Number.isFinite(clock)||tick!==Math.floor(clock/300000)||
     typeof authorityRoot!=='string'||!path.isAbsolute(authorityRoot)||
     path.resolve(authorityRoot)!==authorityRoot||authorityRoot===path.parse(authorityRoot).root)
@@ -197,8 +198,20 @@ export async function runPrivateCompanyInventory({
      !Array.isArray(e.mission_keys)||!e.mission_keys.length)return {status:'held'};
   const observation=await reconcileContinuationInventory({authorityRoot,
    expectedMissionKeys:e.mission_keys,records:b.records,registry:null,now});
+  // Compare source-declared standing obligations to the separate owner roster.
+  // Never inject missing missions into the roster, bindings, or admission count.
+  const required_missions=requiredMissionKeys.map(mission_key=>{
+   const row=observation.rows.find(r=>r.mission_key===mission_key);
+   const inRoster=e.mission_keys.includes(mission_key);
+   return {mission_key,owner_roster_contains:inRoster,
+    status:!inRoster?'required_mission_missing_from_owner_roster':
+     !row?'missing_inventory_binding':row.goal_revision===undefined?row.status:
+     'admission_checkpoint_reconciled_worker_and_capacity_unverified',
+    admission_checkpoint_reconciled:inRoster&&Number.isSafeInteger(row?.goal_revision),
+    research_advanced_this_tick:false,execution_authorized:false};
+  });
   await atomicPrivateObservation(authorityRoot,{
-   ...observation,company_tick:tick,expected_source_ref:e.source_ref,
+   ...observation,required_missions,company_tick:tick,expected_source_ref:e.source_ref,
    expected_source_sha256:expected.sha256,binding_source_sha256:bindings.sha256,
    denominator_authority:'owner_supplied_not_independently_verified',
    live_registry_verified:false,live_capacity_verified:false

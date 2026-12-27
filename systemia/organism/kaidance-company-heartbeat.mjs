@@ -12,11 +12,22 @@ export function validateCompanyLanes(manifest,products,supervisor){
  if(catalogKeys.some(k=>typeof k!=='string'||!KEY.test(k))||new Set(catalogKeys).size!==catalogKeys.length)throw Error('duplicate_or_invalid_product_key');
  const serviceKeys=supervisor.services.map(s=>s.service_key);
  if(serviceKeys.some(k=>typeof k!=='string'||!KEY.test(k))||new Set(serviceKeys).size!==serviceKeys.length)throw Error('duplicate_or_invalid_service_key');
- const seen=new Set(),claimedProducts=new Set();
+ const seen=new Set(),claimedProducts=new Set(),requiredMissions=new Set();
  for(const lane of manifest.lanes){
   if(!KEY.test(lane?.lane_key)||seen.has(lane.lane_key))throw Error('invalid_or_duplicate_company_lane');
   seen.add(lane.lane_key);
   if(!['bounded_source_proof','observe_existing_workflows'].includes(lane.mode)||lane.cadence_seconds!==300)throw Error('unsupported_company_lane');
+  // Source-declared continuity obligations are not owner admission or capacity.
+  if(lane.required_mission_keys!==undefined){
+   if(lane.mode!=='observe_existing_workflows'||!Array.isArray(lane.required_mission_keys)||
+      !lane.required_mission_keys.length||lane.required_mission_keys.length>200)
+    throw Error('invalid_required_company_missions');
+   for(const key of lane.required_mission_keys){
+    if(typeof key!=='string'||!KEY.test(key)||requiredMissions.has(key))
+     throw Error('invalid_or_duplicate_required_company_mission');
+    requiredMissions.add(key);
+   }
+  }
   for(const key of lane.products||[]){
    if(!catalogKeys.includes(key)||claimedProducts.has(key))throw Error('unknown_or_duplicate_company_product_binding');
    claimedProducts.add(key);
@@ -50,6 +61,7 @@ export function planCompanyHeartbeat({manifest,products,supervisor,previous=null
   const services=(lane.services||[]).map(key=>({service_key:key,status:'configured_not_runtime_verified'}));
   return {lane_key:lane.lane_key,mode:lane.mode,product_count:(lane.products||[]).length,
    service_count:services.length,services,worker_verified:false,
+   ...(lane.required_mission_keys?{required_mission_keys:[...lane.required_mission_keys]}:{}),
    source_proof:lane.lane_key==='worlds'
     ?{source_fingerprint:worldsFingerprint||null,
       status:proof?.status||'not_run',
