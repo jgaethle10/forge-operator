@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {createSandbox} from './sandbox-model.mjs';
+import {createPlanner,mockProvider} from './sandbox-planner.mjs';
+const fresh=(provider,timeoutMs=1000)=>{const s=createSandbox();s.start();return {s,p:createPlanner({sandbox:s,provider,timeoutMs})};};
+const bounded=async promise=>{let timer;try{return await Promise.race([promise,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('test watchdog expired')),500);})]);}finally{clearTimeout(timer);}};
+test('cancel settles even if provider never responds',async()=>{let signal,check;const {s,p}=fresh((o,c,a)=>{signal=a;check=c;return new Promise(()=>{});});const task=p.step();p.cancel();assert.equal((await bounded(task)).status,'cancelled');assert.equal(signal.aborted,true);assert.equal(check(),true);assert.equal(s.snapshot().pending,null);});
+test('deadline settles a hung provider',async()=>{let signal;const {s,p}=fresh((o,c,a)=>{signal=a;return new Promise(()=>{});},20);assert.equal((await bounded(p.step())).status,'timeout');assert.equal(signal.aborted,true);assert.equal(s.snapshot().pending,null);});
+test('late fulfillment after deadline cannot propose',async()=>{let release;const {s,p}=fresh(o=>new Promise(r=>{release=()=>r({epoch:o.epoch,frame:o.frame,kind:'open'});}),20);assert.equal((await p.step()).status,'timeout');release();await new Promise(r=>setImmediate(r));assert.equal(s.snapshot().pending,null);});
+test('late rejection after cancel is consumed',async()=>{let reject;const {s,p}=fresh(()=>new Promise((_,r)=>{reject=r;}));const task=p.step();p.cancel();assert.equal((await task).status,'cancelled');reject(Error('fixture failure'));await new Promise(r=>setImmediate(r));assert.equal(s.snapshot().pending,null);});
+test('new request can run after timeout',async()=>{let calls=0;const {s,p}=fresh((o,c)=>++calls===1?new Promise(()=>{}):mockProvider(o,c),20);assert.equal((await p.step()).status,'timeout');assert.equal((await p.step()).status,'proposed');assert.equal(s.snapshot().cursor,0);});
+test('abort handler synchronous cancellation does not admit stale result',async()=>{let old;const {s,p}=fresh((o,c,signal)=>new Promise(r=>{old=()=>r({epoch:o.epoch,frame:o.frame,kind:'open'});signal.addEventListener('abort',old,{once:true});}));const task=p.step();p.cancel();assert.equal((await task).status,'cancelled');assert.equal(s.snapshot().pending,null);});
+test('synchronous provider overrun is rejected before proposal',async()=>{const {s,p}=fresh((o,c)=>{const start=performance.now();while(performance.now()-start<25){}return mockProvider(o,c);},5);assert.equal((await p.step()).status,'timeout');assert.equal(s.snapshot().pending,null);});
+test('invalid deadlines rejected',()=>{const s=createSandbox();for(const timeoutMs of [0,-1,1.5,NaN,Infinity,60001])assert.throws(()=>createPlanner({sandbox:s,provider:mockProvider,timeoutMs}),/invalid_timeout/);});
