@@ -1,0 +1,35 @@
+name: Atlas NextGen pinned stage preflight
+on:
+  pull_request:
+    paths:
+      - 'systemia/atlas/nextgen-stage.sh'
+      - 'systemia/atlas/NEXTGEN-HANDOFF.md'
+      - '.github/workflows/atlas-nextgen-stage.yml'
+  push:
+    branches:
+      - feature/atlas-nextgen-pinned-stage-20261129
+    paths:
+      - 'systemia/atlas/nextgen-stage.sh'
+      - 'systemia/atlas/NEXTGEN-HANDOFF.md'
+      - '.github/workflows/atlas-nextgen-stage.yml'
+permissions:
+  contents: read
+jobs:
+  synthetic-nextgen-stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify release script syntax
+        run: bash -n systemia/atlas/nextgen-stage.sh
+      - name: Run source-only, production-safe Atlas NextGen stage test
+        run: bash systemia/atlas/nextgen-stage.sh --verify-source "$GITHUB_WORKSPACE"
+      - name: Refuse a missing or unpinned release SHA
+        run: |
+          if bash systemia/atlas/nextgen-stage.sh --stage not-a-sha; then
+            echo "unpinned stage unexpectedly accepted"
+            exit 1
+          fi

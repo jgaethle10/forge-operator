@@ -1,0 +1,61 @@
+{
+  "schema": "evercraft.product-rebuild-contract.v1",
+  "product_key": "infinite-classroom",
+  "name": "Infinite Classroom",
+  "mission": "Help learners build understanding through authored practice, guided inquiry and optional governed tutoring that supports thinking instead of supplying answers.",
+  "audience": {
+    "primary": "learners, parents and educators",
+    "age_sensitive": true,
+    "minor_directed_runtime": true
+  },
+  "canonical_state": "source_owned_preview",
+  "legacy_provider": {
+    "dependency_allowed": false,
+    "contact_allowed": false,
+    "historical_reference_only": true
+  },
+  "owned_surfaces": [
+    "public/apps/infinite-classroom/play/index.html",
+    "systemia/classroom/tutor-core.mjs",
+    "systemia/classroom/tutor-runtime.mjs"
+  ],
+  "core_capabilities": [
+    "six authored learning worlds",
+    "foundation, builder and frontier depth bands",
+    "guided clues and explanation after learner commitment",
+    "device-local progress",
+    "offline study steps",
+    "separate adult-supervised private tutor pilot"
+  ],
+  "privacy": {
+    "public_preview_storage": "browser_local_only",
+    "public_preview_server_submission": false,
+    "student_record_pooling": false,
+    "cross_learner_model_training": false,
+    "authenticated_progress": "future_gated"
+  },
+  "boundaries": [
+    "never present the public authored preview as a live AI tutor",
+    "do not give direct answers to learner homework",
+    "no child data access in the heartbeat",
+    "no public learner identity or progress",
+    "parent or guardian consent required before child-directed private services",
+    "human educators and caregivers retain authority for safety and sensitive topics"
+  ],
+  "release_gates": [
+    "authored preview and tutor-core tests pass",
+    "independent homework verifier",
+    "child-safety evaluation",
+    "parent or guardian consent controls",
+    "accessibility and mobile acceptance",
+    "owned-model dialogue receipt before live tutor claims",
+    "immutable release and rollback receipts"
+  ],
+  "kaidance": {
+    "lane": "education-network",
+    "heartbeat_seconds": 300,
+    "automatic_code_writes": false,
+    "automatic_publication": false,
+    "systemia_goal_review_required": true
+  }
+}

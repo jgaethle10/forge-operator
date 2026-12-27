@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DAILY_LANE_TARGETS,reviewDailyAcquisition,projectInboundDailyAcquisition} from './daily-acquisition-review.mjs';
+const day='2026-12-12';
+const row=(over={})=>({opportunity_key:'synthetic:1',lane:'buyer_request',screened_at:'2026-12-12T16:00:00Z',source_url:'https://example.com/request/1',screened:true,offer_fit:true,route_verified:true,identity_verified:true,channel_rules_reviewed:true,...over});
+const review=records=>reviewDailyAcquisition({day,records});
+test('400 synthetic unique screenings reach the four daily targets without granting authority',()=>{
+ const records=Object.entries(DAILY_LANE_TARGETS).flatMap(([lane,n])=>Array.from({length:n},(_,i)=>row({lane,opportunity_key:lane+':'+i})));
+ const r=review(records);
+ assert.equal(r.totals.screened,400);assert.equal(r.totals.review_ready,400);
+ for(const c of Object.values(r.lanes))assert.equal(c.screened,c.target);
+ assert.equal(r.outreach_authorized,false);assert.equal(r.payment_verified,false);assert.equal(r.coverage_complete,false);
+});
+test('duplicate observations do not inflate throughput',()=>{const r=review([row(),row()]);assert.equal(r.totals.screened,1);assert.equal(r.duplicate_rows,1)});
+test('conflicting lanes hold the identity',()=>{const r=review([row(),row({lane:'agency_overflow'})]);assert.equal(r.totals.screened,0);assert.equal(r.holds.lane_conflict_or_invalid_lane,1)});
+test('opt out or bounce wins over positive duplicate',()=>{for(const flag of ['opted_out','bounced','suppressed']){const r=review([row(),row({[flag]:true})]);assert.equal(r.totals.suppressed,1);assert.equal(r.totals.review_ready,0)}});
+test('every duplicate requires qualification evidence',()=>{const r=review([row(),row({route_verified:false})]);assert.equal(r.totals.screened,1);assert.equal(r.totals.review_ready,0)});
+test('missing or unsafe evidence holds record',()=>{for(const source_url of ['', 'http://example.com','https://a:b@example.com'])assert.equal(review([row({source_url})]).totals.screened,0)});
+test('Pacific day boundary is enforced, not UTC day',()=>{const r=review([row({screened_at:'2026-12-13T07:59:59Z'}),row({opportunity_key:'synthetic:2',screened_at:'2026-12-13T08:00:00Z'}),row({opportunity_key:'synthetic:3',screened_at:'2026-12-12T07:59:59Z'})]);assert.equal(r.totals.screened,1);assert.equal(r.holds.outside_review_day_or_invalid_time,2)});
+test('invalid identity or missing timestamp never counts',()=>{const r=review([row({opportunity_key:'INVALID'}),row({screened_at:'2026-12-12T12:00:00'})]);assert.equal(r.totals.screened,0)});
+test('malformed day and timezone fail closed',()=>{assert.throws(()=>reviewDailyAcquisition({day:'2026-02-30'}));assert.throws(()=>reviewDailyAcquisition({day,timeZone:'Invalid/Zone'}))});
+test('empty inputs never claim discovery or paid outcomes',()=>{const r=review([]);assert.equal(r.totals.screened,0);assert.equal(r.totals.review_ready,0);assert.equal(r.outreach_authorized,false)});
+test('raw source URLs and identities are not projected in aggregate result',()=>{const s=JSON.stringify(review([row()]));assert.ok(!s.includes('example.com'));assert.ok(!s.includes('synthetic:1'))});
+
+const paid=(over={})=>({payer_key:'synthetic:payer',payer_verified:true,original_source_verified:true,current_status:'open',verified_at:'2026-12-12T15:00:00Z',channel_allowed:true,no_application_fee:true,entity_eligible:true,ai_rules_reviewed:true,scope_verified:true,terms_url:'https://example.com/terms',payment_terms_verified:true,payment_basis:'fixed_price',contingent:false,competitive:false,...over});
+test('generic ready screening is not paid demand',()=>{const r=review([row()]);assert.equal(r.totals.review_ready,1);assert.equal(r.totals.paid_demand_ready,0);assert.equal(r.paid_demand_holds.missing_paid_evidence,1)});
+test('complete paid evidence is a review candidate only',()=>{const r=review([row({paid_demand_evidence:paid()})]);assert.equal(r.totals.paid_demand_ready,1);assert.equal(r.payment_verified,false);assert.equal(r.outreach_authorized,false);assert.equal(r.paid_demand_evidence_authenticated,false)});
+test('founder channel prohibition and fee gates',()=>{for(const patch of [{source_url:'https://www.upwork.com/job/1'},{paid_demand_evidence:paid({terms_url:'https://UPWORK.COM./terms'})},{paid_demand_evidence:paid({no_application_fee:false})}])assert.equal(review([row({paid_demand_evidence:paid(),...patch})]).totals.paid_demand_ready,0)});
+test('stale, future, closed and unverified sources hold',()=>{for(const patch of [{verified_at:'2026-12-11T15:00:00Z'},{verified_at:'2026-12-12T17:00:00Z'},{current_status:'closed'},{original_source_verified:false}])assert.equal(review([row({paid_demand_evidence:paid(patch)})]).totals.paid_demand_ready,0)});
+test('unconfirmed payer, scope, entity or AI eligibility holds',()=>{for(const k of ['payer_verified','scope_verified','entity_eligible','ai_rules_reviewed'])assert.equal(review([row({paid_demand_evidence:paid({[k]:false})})]).totals.paid_demand_ready,0)});
+test('competitive, contingent, token rewards and missing terms hold',()=>{for(const patch of [{competitive:true},{contingent:true},{payment_basis:'token_reward'},{terms_url:'http://example.com'},{payment_terms_verified:false}])assert.equal(review([row({paid_demand_evidence:paid(patch)})]).totals.paid_demand_ready,0)});
+test('all duplicate evidence must pass and payer identities agree',()=>{const a=row({paid_demand_evidence:paid()});assert.equal(review([a,row()]).totals.paid_demand_ready,0);assert.equal(review([a,row({paid_demand_evidence:paid({payer_key:'other:payer'})})]).paid_demand_holds.payer_conflict,1);assert.equal(review([a,a]).totals.paid_demand_ready,1)});
+test('suppression cannot become paid demand',()=>{const r=review([row({paid_demand_evidence:paid(),suppressed:true})]);assert.equal(r.totals.paid_demand_ready,0);assert.equal(r.totals.suppressed,1)});
+test('paid demand aggregates do not expose payer or terms',()=>{const s=JSON.stringify(review([row({paid_demand_evidence:paid()})]));assert.ok(!s.includes('synthetic:payer'));assert.ok(!s.includes('example.com'))});
+
+const inboundRow=(over={})=>({message_id:'msg1',thread_id:'thread1',outbound_id:null,evidence_ref:'gmail-message:msg1',observed_at:'2026-12-12T15:00:00Z',contact_authorized:false,qualified:false,payment_verified:false,hypotheses:[{key:'audit'}],state:'current_request_review',...over});
+const inboundReport=(rows,over={})=>({schema:'evercraft.systemia.owned-reply-review.v1',lane:'inbound',review_only:true,external_effects_authorized:false,send_authority:false,provider_write_performed:false,payment_verified:false,observed_at:'2026-12-12T16:00:00Z',page_retry_required:false,rows,...over});
+test('existing inbound request becomes one private screening, not permission or cash',()=>{const r=projectInboundDailyAcquisition(inboundReport([inboundRow()]),{day});assert.equal(r.daily.lanes.permissioned_inbound.screened,1);assert.equal(r.daily.totals.review_ready,0);assert.equal(r.daily.totals.paid_demand_ready,0);assert.equal(r.daily.outreach_authorized,false);assert.equal(r.cross_day_reconciled,false)});
+test('inbound suppression clue wins without granting permission',()=>{const r=projectInboundDailyAcquisition(inboundReport([inboundRow({state:'suppression_review'})]),{day});assert.equal(r.daily.totals.suppressed,1);assert.equal(r.daily.totals.review_ready,0)});
+test('private references do not pass as other lane evidence',()=>{assert.equal(review([row({source_url:undefined,source_ref:'gmail-message:msg1'})]).totals.screened,0)});
+test('replies, malformed references, stale and authority-bearing rows held',()=>{for(const over of [{outbound_id:'sent1'},{state:'relationship_review'},{evidence_ref:'gmail-message:wrong'},{observed_at:'2026-11-20T15:00:00Z'},{contact_authorized:true}])assert.equal(projectInboundDailyAcquisition(inboundReport([inboundRow(over)]),{day}).projection_held,1)});
+test('duplicate message or thread fails closed',()=>{assert.throws(()=>projectInboundDailyAcquisition(inboundReport([inboundRow(),inboundRow()]),{day}));assert.throws(()=>projectInboundDailyAcquisition(inboundReport([inboundRow(),inboundRow({message_id:'msg2',evidence_ref:'gmail-message:msg2'})]),{day}))});
+test('non-inbound or authority-bearing report rejected',()=>{for(const over of [{lane:'replies'},{send_authority:true},{provider_write_performed:true}])assert.throws(()=>projectInboundDailyAcquisition(inboundReport([],over),{day}))});
+test('inbound projection is aggregate only and preserves page retry',()=>{const r=projectInboundDailyAcquisition(inboundReport([inboundRow({excerpt:'PRIVATE_TEST_BODY'})],{page_retry_required:true}),{day});const s=JSON.stringify(r);for(const value of ['PRIVATE_TEST_BODY','msg1','thread1','gmail-message:'])assert.ok(!s.includes(value));assert.equal(r.page_retry_required,true);assert.equal(r.daily.coverage_complete,false)});

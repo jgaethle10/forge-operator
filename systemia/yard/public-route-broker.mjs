@@ -225,6 +225,18 @@ export class YardPublicRouteBroker {
   async renewBinding(binding,{ttlMs=3600000}={}){
     const leaseId=String(binding?.route_lease_id||'').trim();
     if(!leaseId) throw new Error('route_lease_id_required');
+    // A lease is for one deployment incarnation, not just its logical name.
+    // Reject stale bindings before extending provider-side route lifetime.
+    const assertCurrent=()=>{
+      const current=this.yard.deploymentStatus(String(binding?.deployment_id||''));
+      if(current?.state!=='ready' ||
+        !binding?.instance_id || !binding?.deployment_receipt_hash ||
+        current.result?.instance_id!==binding.instance_id ||
+        current.receipt?.receipt_hash!==binding.deployment_receipt_hash){
+        throw new Error('public_route_renewal_stale_binding');
+      }
+    };
+    assertCurrent();
     const renewed=await this.#renewLease(
       leaseId,
       Math.max(60000,Math.min(86400000,Number(ttlMs||3600000)))
@@ -245,6 +257,7 @@ export class YardPublicRouteBroker {
     ){
       throw new Error('public_route_renewal_instance_mismatch');
     }
+    assertCurrent();
     const verified=await this.yard.verifyPublicRoute(
       String(binding?.deployment_id||''),
       {
@@ -252,6 +265,7 @@ export class YardPublicRouteBroker {
         allowLoopbackProof:this.allowLoopbackProof,
       }
     );
+    assertCurrent();
     const body={
       schema:'evercraft.yard.public-route-renewal.v1',
       route_lease_id:leaseId,

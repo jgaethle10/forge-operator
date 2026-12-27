@@ -1,0 +1,37 @@
+name: Engineer with Evercraft browser release proof
+on:
+  pull_request:
+    paths:
+      - 'public/apps/evercraft-academy/**'
+      - 'systemia/mcp/fabric-local-runtime.mjs'
+      - 'tests/fabric-engineer-pilot.test.mjs'
+      - 'scripts/engineer-pilot-browser.mjs'
+      - '.github/workflows/engineer-pilot-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-browser-proof:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Exact route and method boundaries
+        run: node --test tests/fabric-engineer-pilot.test.mjs
+      - name: Install isolated supported browsers
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.58.2
+          npx playwright install --with-deps chromium webkit
+      - name: Local Fabric browser acceptance
+        run: node scripts/engineer-pilot-browser.mjs
+      - name: Preserve browser evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: engineer-pilot-browser
+          path: artifacts/academy-browser
+          if-no-files-found: warn
+          retention-days: 14

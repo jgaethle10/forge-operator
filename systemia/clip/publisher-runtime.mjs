@@ -80,6 +80,33 @@ export async function publishClipMedia({request,adapters,policy}){
       brandKey:request.brandKey,
       authorizationRef:request.authorization.authorizationRef,
     });
+    if(result?.state==='reconciliation_required') return {
+      schema:'evercraft.clip.publish-receipt.v1',
+      status:'reconciliation_required',
+      requestId:request.id,
+      deliveryId:intake.receipt.deliveryId,
+      destination:request.destination,
+      brandKey:request.brandKey,
+      mediaSha256:intake.mediaSha256,
+      remoteId:result.remoteId||null,
+      url:null,
+      providerMayHavePublished:true,
+      manualReconciliationRequired:true,
+      automaticRetryAllowed:false,
+      reason:result.reason||'provider_upload_outcome_unconfirmed',
+      authorizationRef:request.authorization.authorizationRef,
+      sourceRefs:['clip-intake:'+intake.receipt.manifestDigest,...(Array.isArray(result.sourceRefs)?result.sourceRefs:[])],
+      boundaries:{
+        firstPartyClipRuntime:true,
+        verifiedAdapterRequired:true,
+        inputDigestBound:true,
+        explicitAuthorizationRequired:true,
+        providerReceiptRequired:true,
+        publicationStateAssertedFromProviderResponse:false,
+      },
+      startedAt,
+      reconciliationAt:new Date().toISOString(),
+    };
     if(result?.state!=='published') throw new Error('clip_publish_adapter_not_published');
     if(!result.remoteId) throw new Error('clip_publish_remote_id_missing');
     if(!result.url) throw new Error('clip_publish_remote_url_missing');

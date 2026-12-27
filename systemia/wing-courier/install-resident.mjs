@@ -42,10 +42,11 @@ function requiredDir(dir){
    (typeof process.getuid==='function'&&st.uid!==process.getuid()))
   throw Error('wing_resident_untrusted_private_directory');
 }
+const peer=Object.freeze({harbor:'fallen',fallen:'harbor','systemia-research':'nextgen-research','nextgen-research':'systemia-research'});
 export function evaluateWingResidentConfig({configPath,wingExpected='fallen'}={}){
  requiredFile(configPath,{secret:true});
  const cfg=JSON.parse(fs.readFileSync(configPath,'utf8'));
- if(cfg?.wing!==wingExpected||!['fallen','harbor'].includes(wingExpected))
+ if(cfg?.wing!==wingExpected||!Object.hasOwn(peer,wingExpected))
   throw Error('wing_resident_scope_mismatch');
  const url=new URL(cfg.baseUrl);
  if(url.protocol!=='https:'||url.origin!=='https://fabric.systemiacommandcenters.com'||
@@ -59,7 +60,9 @@ export function evaluateWingResidentConfig({configPath,wingExpected='fallen'}={}
  const senders=cfg.senderVerifyPublicKeys||{};
  const trustedNames=Object.keys(senders);
  if(trustedNames.length===0)throw Error('wing_resident_trusted_senders_missing');
- const expectedSender=cfg.wing==='harbor'?'fallen':'harbor';
+ const expectedSender=peer[cfg.wing];
+ if(cfg.wing.endsWith('-research')&&['intakeStateDir','passportStateDir','goalStateDir','adapterActorRef'].some(k=>Object.hasOwn(cfg,k)))
+  throw Error('wing_resident_research_custody_only');
  if(trustedNames.length!==1||trustedNames[0]!==expectedSender)
   throw Error('wing_resident_trusted_senders_scope_mismatch');
  for(const [wing,file] of Object.entries(senders)){
@@ -109,6 +112,7 @@ function ctl(...args){
 export async function installWingResident({
  configPath,activate=false,confirmOwnedHost=false,wingExpected='fallen',home=os.homedir()
 }={}){
+ if(!['fallen','harbor'].includes(wingExpected))throw Error('wing_resident_scope_mismatch');
  if(Number(process.versions.node.split('.')[0])<22)throw Error('wing_resident_node_22_required');
  if(typeof process.getuid==='function'&&process.getuid()===0)throw Error('wing_resident_root_forbidden');
  const pre=evaluateWingResidentConfig({configPath,wingExpected});

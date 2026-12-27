@@ -1,0 +1,13 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {projectCheckpointDailyAcquisition as project} from './checkpoint-daily-acquisition.mjs';
+const day='2026-12-12',observed_at='2026-12-13T01:20:00Z';
+const row=(i=1,over={})=>({prospect_key:'uk:'+i,source_ref:'https://example.com/notices/'+i,deadline_at:'2026-12-20T00:00:00Z',deadline_evidence:{original_deadline_verified:false},hypotheses:[{key:'audit'}],contact_authorized:false,checkout_authorized:false,paid_order_confirmed:false,...over});
+const report=(rows,over={})=>({schema:'evercraft.systemia.checkpoint-portfolio-review.v1',review_only:true,external_effects_authorized:false,observed_at,counts:{processed:rows.length},rows,...over});
+test('400 actual-shape synthetic scope screenings never imply qualification',()=>{const r=project(report(Array.from({length:400},(_,i)=>row(i))),{day});assert.equal(r.daily.totals.screened,400);assert.equal(r.daily.lanes.buyer_request.screened,400);assert.equal(r.daily.totals.review_ready,0);assert.equal(r.daily.totals.paid_demand_ready,0);assert.equal(r.cross_day_reconciled,false);assert.equal(r.daily.coverage_complete,false);assert.equal(r.daily.outreach_authorized,false)});
+test('no hypothesis remains screened but not qualified',()=>{assert.equal(project(report([row(1,{hypotheses:[]})]),{day}).daily.totals.screened,1)});
+test('wrong Pacific day does not count',()=>{assert.equal(project(report([row()]),{day:'2026-12-13'}).daily.totals.screened,0)});
+test('duplicates and processed-count mismatch fail closed',()=>{assert.throws(()=>project(report([row(),row()]),{day}));assert.throws(()=>project(report([row()],{counts:{processed:2}}),{day}))});
+test('invalid URL, deadline and authority are held',()=>{const r=project(report([row(1,{source_ref:'http://example.com'}),row(2,{deadline_at:observed_at}),row(3,{contact_authorized:true}),row(4,{deadline_evidence:{original_deadline_verified:true}})]),{day});assert.equal(r.projection_held,4);assert.equal(r.daily.totals.screened,0)});
+test('authority-bearing or malformed reports are rejected',()=>{for(const over of [{external_effects_authorized:true},{review_only:false},{observed_at:'2026-12-12T12:00:00'},{schema:'wrong'}])assert.throws(()=>project(report([row()],over),{day}))});
+test('aggregate never exposes raw private notice details',()=>{const s=JSON.stringify(project(report([row()]),{day}));assert.ok(!s.includes('example.com'));assert.ok(!s.includes('uk:1'))});

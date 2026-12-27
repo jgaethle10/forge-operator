@@ -101,6 +101,109 @@ function validateLane(productKey, laneName, lane, root) {
   };
 }
 
+
+// Source-only integration accounting. The unit is a catalog product, not a
+// job or a deployment. Discovery/private stages may be intentional.
+const ADOPTION_STATES = new Set([
+  'missing_contract', 'incomplete_contract', 'shared_runtime_declared',
+  'private_runtime_declared', 'discovery_only_declared',
+]);
+const DEBT_STATES = new Set(['missing_contract', 'incomplete_contract']);
+
+function adoptionState(row) {
+  if (row.contract_state === 'missing') return 'missing_contract';
+  if (row.contract_state === 'incomplete_declaration') return 'incomplete_contract';
+  if (row.contract_state === 'complete_declaration' && VALID_ADOPTION_STAGES.has(row.adoption_stage)) {
+    return row.adoption_stage + '_declared';
+  }
+  throw new Error('capability_adoption_state_invalid');
+}
+
+export function snapshotCapabilityAdoption(rows) {
+  if (!Array.isArray(rows)) throw new Error('capability_adoption_rows_invalid');
+  const products = rows.map(row => ({
+    product_key: row.product_key,
+    state: adoptionState(row),
+  })).sort((a,b) => String(a.product_key).localeCompare(String(b.product_key)));
+  const snapshot = {schema:'evercraft.capability-mesh.adoption-observation.v1', products};
+  validateAdoptionObservation(snapshot);
+  const count = state => products.filter(row => row.state === state).length;
+  return {
+    ...snapshot,
+    counts: {
+      catalog_products: products.length,
+      missing_contract: count('missing_contract'),
+      incomplete_contract: count('incomplete_contract'),
+      declaration_debt: products.filter(row => DEBT_STATES.has(row.state)).length,
+      shared_runtime_declared: count('shared_runtime_declared'),
+      private_runtime_declared: count('private_runtime_declared'),
+      discovery_only_declared: count('discovery_only_declared'),
+    },
+    runtime_verified: false,
+    execution_authorized: false,
+  };
+}
+
+function validateAdoptionObservation(observation) {
+  if (observation?.schema !== 'evercraft.capability-mesh.adoption-observation.v1' ||
+      !Array.isArray(observation.products)) throw new Error('capability_adoption_observation_invalid');
+  const seen = new Set();
+  for (const row of observation.products) {
+    if (typeof row?.product_key !== 'string' || !row.product_key.trim() ||
+        seen.has(row.product_key) || !ADOPTION_STATES.has(row.state)) {
+      throw new Error('capability_adoption_product_invalid');
+    }
+    seen.add(row.product_key);
+  }
+}
+
+// Compare two already-rendered snapshots. Catalog deletion is not repair,
+// declaration progress is not deployment, and no historical sample is not
+// evidence of zero backlog growth. Counts are derived from rows, not trusted.
+export function compareCapabilityAdoption(previous, current) {
+  validateAdoptionObservation(current);
+  if (previous == null) return {
+    schema:'evercraft.capability-mesh.adoption-delta.v1',
+    status:'baseline_required',
+    runtime_verified:false, execution_authorized:false,
+  };
+  validateAdoptionObservation(previous);
+  const before = new Map(previous.products.map(row => [row.product_key,row.state]));
+  const after = new Map(current.products.map(row => [row.product_key,row.state]));
+  const added = [], removed = [], changes = [], debtOpened = [], debtClosed = [];
+  const newDebt = [], removedDebt = [], sharedGained = [], sharedLost = [];
+  for (const key of [...new Set([...before.keys(),...after.keys()])].sort()) {
+    const from = before.get(key), to = after.get(key);
+    if (!from) {
+      added.push(key);
+      if (DEBT_STATES.has(to)) newDebt.push(key);
+      continue;
+    }
+    if (!to) {
+      removed.push(key);
+      if (DEBT_STATES.has(from)) removedDebt.push(key);
+      continue;
+    }
+    if (from === to) continue;
+    changes.push({product_key:key,from,to});
+    if (!DEBT_STATES.has(from) && DEBT_STATES.has(to)) debtOpened.push(key);
+    if (DEBT_STATES.has(from) && !DEBT_STATES.has(to)) debtClosed.push(key);
+    if (from !== 'shared_runtime_declared' && to === 'shared_runtime_declared') sharedGained.push(key);
+    if (from === 'shared_runtime_declared' && to !== 'shared_runtime_declared') sharedLost.push(key);
+  }
+  const net = newDebt.length + debtOpened.length - debtClosed.length - removedDebt.length;
+  return {
+    schema:'evercraft.capability-mesh.adoption-delta.v1',
+    status:'source_observations_compared',
+    catalog_added:added, catalog_removed:removed, changed_declarations:changes,
+    new_catalog_debt:newDebt, removed_catalog_debt:removedDebt,
+    existing_debt_opened:debtOpened, existing_debt_closed:debtClosed,
+    existing_shared_declarations_gained:sharedGained, existing_shared_declarations_lost:sharedLost,
+    declaration_debt_net_change:net,
+    runtime_verified:false, execution_authorized:false,
+  };
+}
+
 export function buildCapabilityMesh({
   root = process.cwd(),
   publicProducts,
@@ -337,6 +440,7 @@ export function buildCapabilityMesh({
       doctrine:
         'Grandfathered contract debt remains migration work. New public products and newly direct-door public products may not add uncontracted trust-chain debt.',
     },
+    adoption_observation: snapshotCapabilityAdoption(rows),
     specialist_only: specialistOnly,
     products: rows,
     truth_boundary: contracts.truth_boundary,

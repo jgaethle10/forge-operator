@@ -1,0 +1,58 @@
+{
+  "schema": "evercraft.product-rebuild-contract.v1",
+  "product_key": "evernest-atlas",
+  "name": "EverNest Atlas",
+  "mission": "Help an adult or household turn current constraints, priorities and uncertainty into a realistic 30/60/90-day stability plan without pretending outcomes are guaranteed.",
+  "audience": {
+    "primary": "adults and household decision-makers",
+    "minor_directed_runtime": false,
+    "emergency_service": false
+  },
+  "canonical_state": "source_owned_preview",
+  "legacy_provider": {
+    "dependency_allowed": false,
+    "contact_allowed": false,
+    "historical_reference_only": true
+  },
+  "owned_surfaces": [
+    "public/apps/evernest-atlas/index.html"
+  ],
+  "core_capabilities": [
+    "household-domain assessment",
+    "priority and constraint capture",
+    "30/60/90-day action planning",
+    "tradeoff and contingency mapping",
+    "browser-local plan persistence",
+    "portable JSON export and import"
+  ],
+  "privacy": {
+    "default_storage": "browser_local_only",
+    "server_submission": false,
+    "analytics": false,
+    "account_bound_private_runtime": "future_gated",
+    "sensitive_fields_required": false
+  },
+  "boundaries": [
+    "not legal, medical, financial or emergency advice",
+    "does not guarantee housing, employment, income or family outcomes",
+    "no public family or account data",
+    "no external contact, payment or application submission authority",
+    "future authenticated data requires encryption, export, deletion and audit controls"
+  ],
+  "release_gates": [
+    "functional owned preview",
+    "responsive and accessible interaction",
+    "local persistence and portable export verified",
+    "security and privacy review",
+    "independent mobile/browser acceptance",
+    "authenticated private-data architecture before server persistence",
+    "immutable release and rollback receipts"
+  ],
+  "kaidance": {
+    "lane": "community-network",
+    "heartbeat_seconds": 300,
+    "automatic_code_writes": false,
+    "automatic_publication": false,
+    "systemia_goal_review_required": true
+  }
+}

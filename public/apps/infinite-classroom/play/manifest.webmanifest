@@ -1,0 +1,15 @@
+{
+  "id": "/apps/infinite-classroom/play/",
+  "name": "Infinite Classroom",
+  "short_name": "Classroom",
+  "description": "Six friendly learning worlds with authored, privacy-first practice missions.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7faff",
+  "theme_color": "#132753",
+  "categories": ["education", "kids"],
+  "icons": [
+    {"src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+  ]
+}

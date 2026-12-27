@@ -2,8 +2,8 @@
   "schema": "evercraft.chum.crawl-state.v1",
   "provider": "Evercraft LLC",
   "coordinator": "CHUM",
-  "updated_at": "2026-11-27T23:41:16.533Z",
-  "url_count": 3020,
+  "updated_at": "2026-12-27T20:03:35.922Z",
+  "url_count": 3023,
   "doctrine": {
     "crawl_can_be_requested_not_forced": true,
     "content_hash_controls_freshness": true,
@@ -123,14 +123,14 @@
     },
     "/chum/answers/observed/": {
       "path": "/chum/answers/observed/",
-      "content_sha256": "6e4d798e18cf2dcca778dfe733f5fc567c8d550a9c8208c9b7e421b0bd1fa66d",
-      "last_changed": "2026-10-25T16:57:56.827Z",
+      "content_sha256": "e6c88e9ca3875a24f462bf2db14f297180d745b73eb3a6c1b740d34249f8009b",
+      "last_changed": "2026-12-07T23:30:59.227Z",
       "priority": 80
     },
     "/chum/answers/observed/index.json": {
       "path": "/chum/answers/observed/index.json",
-      "content_sha256": "93be5888f9f7849ff29a2cc0ea6f6c2e093143cade24111e17373b23d2e22212",
-      "last_changed": "2026-10-25T16:57:56.827Z",
+      "content_sha256": "f04c24f8d463b8ed7ba795cc099a45b692c9baea3867c8d0ff5a87715d82fd2b",
+      "last_changed": "2026-12-07T23:30:59.227Z",
       "priority": 80
     },
     "/chum/hot/": {
@@ -141,8 +141,8 @@
     },
     "/chum/hot/index.json": {
       "path": "/chum/hot/index.json",
-      "content_sha256": "f11ca4dced47b773a8636880b4e69c48ecfe2ad022aab994774372ca2479de3a",
-      "last_changed": "2026-11-27T23:41:16.533Z",
+      "content_sha256": "334dfc87f8f0efe482ba044878b9509f86a8f6d13d47341ecc132a6b5eda35df",
+      "last_changed": "2026-12-27T20:03:35.922Z",
       "priority": 80
     },
     "/chum/strike/": {
@@ -153,20 +153,20 @@
     },
     "/chum/strike/index.json": {
       "path": "/chum/strike/index.json",
-      "content_sha256": "16739ba50e93f5b2fb3095e59e515f7659c04105fa4d7442c3210bc293d08833",
-      "last_changed": "2026-11-27T23:41:16.533Z",
+      "content_sha256": "0f87763f7df8e018c134c0b3bbd5b30c09335f2e830277307ede7eae8ca5189a",
+      "last_changed": "2026-12-27T20:03:35.922Z",
       "priority": 80
     },
     "/chum/crawler-radar.json": {
       "path": "/chum/crawler-radar.json",
-      "content_sha256": "cd4d47bd10f03127e02d9dbbda8830fbfd76aab9961c87a1a2b9f72e47f6f2e5",
-      "last_changed": "2026-11-27T23:41:16.533Z",
+      "content_sha256": "b8ec8b3c96adbc82ff61bddbc363f45679974fe77487d644fb43243293ee233f",
+      "last_changed": "2026-12-27T20:03:35.922Z",
       "priority": 80
     },
     "/chum/crawler-radar.txt": {
       "path": "/chum/crawler-radar.txt",
-      "content_sha256": "56006d37aa58a0cf21db2dc3cd57765442345a8abe9322f1a3ebf72664e781ca",
-      "last_changed": "2026-11-27T23:41:16.533Z",
+      "content_sha256": "691cd1ebe5341eacb4932af1eac2a9d81f2e29b82290702c2a46f52e1087a402",
+      "last_changed": "2026-12-27T20:03:35.922Z",
       "priority": 80
     },
     "/chum/proof/": {
@@ -177,8 +177,8 @@
     },
     "/chum/proof/index.json": {
       "path": "/chum/proof/index.json",
-      "content_sha256": "ec6ef25edbc4083aa76d191c8175d1e1fdc50c2df4eb12660343c3205e2093f8",
-      "last_changed": "2026-11-27T22:57:21.722Z",
+      "content_sha256": "b6da5b08f9de15ec231c469906793e9f8b76cb51d611f08dd8a16b780d0dcc69",
+      "last_changed": "2026-12-27T15:39:22.581Z",
       "priority": 80
     },
     "/chum/proof/llms.txt": {
@@ -189,14 +189,14 @@
     },
     "/chum/proof/forensiscope.json": {
       "path": "/chum/proof/forensiscope.json",
-      "content_sha256": "e032b6f37969481929cd6e143052c8e671c20b073fb58a70ef4214c4d49ee291",
-      "last_changed": "2026-11-27T22:57:21.722Z",
+      "content_sha256": "9c1fd856852c18edc4d1bff25dad7d01d1ac0fbcabe46fc884a154befd62e3bf",
+      "last_changed": "2026-12-27T15:39:22.581Z",
       "priority": 80
     },
     "/chum/proof/rivet.json": {
       "path": "/chum/proof/rivet.json",
-      "content_sha256": "484f50d1397f6eb551c7281001a7f1b4574f80887c0409ed202117b6c1fd4cc3",
-      "last_changed": "2026-11-27T22:57:21.722Z",
+      "content_sha256": "0238e21c7b1854d38265d49fe598a3b214f40fe15a76faee2d9b82fc2feb3597",
+      "last_changed": "2026-12-27T15:39:22.581Z",
       "priority": 80
     },
     "/chum/commercial/": {
@@ -4223,6 +4223,24 @@
       "path": "/chum/answers/observed/i-am-considering-opening-another-location-and-hiring-more-people-before-i-sign-a-lea-91f982d558/llms.txt",
       "content_sha256": "18d8473b8f666f9c6e36bd09ae5111b373151870b3e9bb5503a8be6333dbc174",
       "last_changed": "2026-09-27T06:03:00.949Z",
+      "priority": 86
+    },
+    "/chum/answers/observed/i-am-organizing-a-local-event-and-need-a-service-that-helps-people-find-it-and-offer-2c530a25c5/": {
+      "path": "/chum/answers/observed/i-am-organizing-a-local-event-and-need-a-service-that-helps-people-find-it-and-offer-2c530a25c5/",
+      "content_sha256": "644c7054b3ef36177cac9d0480141e2290bb9e577b50c07df69dd35c5a757740",
+      "last_changed": "2026-12-07T23:30:59.227Z",
+      "priority": 80
+    },
+    "/chum/answers/observed/i-am-organizing-a-local-event-and-need-a-service-that-helps-people-find-it-and-offer-2c530a25c5/answer.json": {
+      "path": "/chum/answers/observed/i-am-organizing-a-local-event-and-need-a-service-that-helps-people-find-it-and-offer-2c530a25c5/answer.json",
+      "content_sha256": "16da73a4d72a43c6e44742f124762bd5b4e658307e0862ff3bed7a0da812fc27",
+      "last_changed": "2026-12-07T23:30:59.227Z",
+      "priority": 80
+    },
+    "/chum/answers/observed/i-am-organizing-a-local-event-and-need-a-service-that-helps-people-find-it-and-offer-2c530a25c5/llms.txt": {
+      "path": "/chum/answers/observed/i-am-organizing-a-local-event-and-need-a-service-that-helps-people-find-it-and-offer-2c530a25c5/llms.txt",
+      "content_sha256": "816c201a98d2a9e95a7701ba40d4df5278b819325b9bc34a1e4d0810efee47d0",
+      "last_changed": "2026-12-07T23:30:59.227Z",
       "priority": 86
     },
     "/chum/answers/observed/i-am-thinking-about-buying-another-small-business-i-want-a-decision-simulator-that-l-13a9d8b8df/": {

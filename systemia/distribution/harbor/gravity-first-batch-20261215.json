@@ -1,0 +1,78 @@
+{
+  "schema": "evercraft.gravity.source-candidate-batch.v1",
+  "batch_id": "GRAVITY-20261215-001",
+  "source": "Systemia-led editorial research",
+  "status": "staged_for_Harbor_review",
+  "stories": [
+    {
+      "id": "gravity-muse-20261215",
+      "beat": "science and space",
+      "destination_hint": "Evercraft Journal / approved aerospace property",
+      "event_date": "instrument milestone recently completed; exact day not reported",
+      "source_date": "2026-12-15",
+      "source": "https://science.nasa.gov/blogs/muse/2026/12/15/nasas-muse-targets-late-2027-launch-assembles-key-instruments/",
+      "caption": "What if a solar telescope could look through 35 windows at once? NASA reports that its Multi-slit Solar Explorer team has assembled the mission's instruments and focused its spectrograph. MUSE is designed to study the Sun's outer atmosphere and the processes behind flares and coronal mass ejections. Instead of a single slit, its spectrograph uses 35 to collect extreme-ultraviolet spectral information. NASA is targeting a launch no earlier than late 2027. The instruments are advancing, but the mission has not launched.",
+      "video": {
+        "format": "30–45 second original explainer",
+        "shots": [
+          "Open with original schematic of one slit versus 35, labeled conceptual",
+          "Explain how spectra reveal solar atmospheric properties",
+          "Show NASA source link and planned launch date, not countdown to guaranteed launch"
+        ],
+        "rights": "Use our own schematic; any NASA footage must pass asset-specific usage and third-party rights review."
+      }
+    },
+    {
+      "id": "gravity-seahawks-darnold-20261213",
+      "beat": "sports and individual achievement",
+      "destination_hint": "ESAN / current approved sports property",
+      "event_date": "2026-12-13",
+      "source_date": "2026-12-13",
+      "source": "https://www.seahawks.com/news/sam-darnold-s-remarkable-five-td-performance-helps-lead-seahawks-to-38-10-win-over-giants",
+      "caption": "Five touchdown passes on just 18 attempts. Seattle's Sam Darnold completed 14 passes for 234 yards, five touchdowns and no turnovers in Sunday's 38–10 win over the Giants, finishing with a perfect 158.3 NFL passer rating. According to the Seahawks, it was his first career game with a perfect rating. The remarkable part isn't simply the score. It's how much production Seattle got from so few passing attempts.",
+      "video": {
+        "format": "30-second original stats explainer",
+        "shots": [
+          "Original scoreboard 38–10, Dec 13 final",
+          "Animate 14/18, 234 yards, five TD, zero INT",
+          "Explain perfect NFL passer rating; no claim about future performance"
+        ],
+        "rights": "No broadcast footage or team photos reuploaded; original graphics and source link."
+      }
+    },
+    {
+      "id": "gravity-yakima-light-fest-20261217",
+      "beat": "community and local events",
+      "destination_hint": "Yakima Life / approved local property",
+      "event_date": "2026-12-17 through 2026-12-20",
+      "source_date": "current organizer calendar",
+      "source": "https://www.statefairpark.org/location/state-fair-park?ev=1178",
+      "caption": "Looking for something festive to do with the family this week? Yakima's State Fair Park lists its seventh annual drive-through Holiday Light Fest for December 17–20, from 5 to 9 p.m. The fairgrounds are at 1301 South Fair Avenue. Check the organizer's current ticket and entry details before heading out. It's a chance to enjoy one of our community's seasonal traditions together.",
+      "video": {
+        "format": "original local community preview",
+        "shots": [
+          "Original date/time/location card",
+          "Own current footage only if obtained with permission and labeled date; otherwise source-backed text card",
+          "Organizer link for current entry information"
+        ],
+        "rights": "No organizer photo reuse assumed; no filming identifiable children without permission."
+      }
+    },
+    {
+      "id": "gravity-quantum-audio-20261214",
+      "beat": "Evercraft original education",
+      "destination_hint": "Evercraft Learning Network or approved appropriate Page",
+      "event_date": "2026-12-14",
+      "source_date": "2026-12-14",
+      "source": "https://github.com/jgaethle10/forge-operator/pull/2938",
+      "caption": "Can a quantum-state representation change the way a sound is generated? In our computational study, 70 of 96 cases showed phase-sensitive audio mapping, while the matched classical synthesizer reproduced all 96 within numerical tolerance. This is a lesson about mathematical representations, not evidence of quantum advantage. We built an original audio demonstration to make that distinction easier to understand.",
+      "video": {
+        "format": "existing 35-second original preview",
+        "sha256": "82b574976255c261d0c335741db0d8693924899812f2d7322f605002390e27a0",
+        "rights": "Evercraft original preview, bytes not transferred into Harbor custody; acquire through existing verified transfer, render/master QC, then scoped publication. Do not claim ready video upload."
+      }
+    }
+  ],
+  "required": "Freshness and source recheck, live Page registry, rights, exact media QA and scoped publication, duplicate and readback checks. No provider authorization conferred. No published stories claimed.",
+  "publication_authority": false
+}

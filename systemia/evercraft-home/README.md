@@ -314,3 +314,23 @@ The browser never receives the Compute bridge URL or allocator token. Home respo
 The Control Room HTML is shared with the native Lineage service rather than forked. Native Lineage uses `/v1`; Home renders the same UI with `/api/lineage`.
 
 This handoff does not create a new Lineage account or password. Evercraft Identity proves the user, Passport authorizes the Home scope, Compute controls the resident-service bridge, and Lineage remains a read-only history surface.
+
+
+## Owner-only commercial continuity (Next Dollar OS)
+`GET /api/executive/commercial-continuity` is an aggregate-only read of
+the existing company heartbeat's committed `latest.json` and `state.json`.
+It requires the existing authenticated Passport Home session, `home.read`,
+and the configured owner subject; local-development authentication is denied.
+No new scope, credential, server or scheduler is created. Configure the
+existing `SYSTEMIA_COMPANY_HEARTBEAT_OUT_DIR` on the Home runtime only when
+the directory is the actual canonical owner-private heartbeat output.
+Absent, stale (>15 minutes), inconsistent or unsafe files produce a hold.
+The reader explicitly allowlists aggregate fields and never returns the
+whole report, customer IDs, paths, source hashes, bodies or credentials.
+The configured Home ingress must preserve the existing cookie path and
+HTTPS, and expose the private route on the same origin as the reviewed Next
+Dollar UI. No alternate public route or browser-supplied token. Separate
+existing Payments scope and authoritative refund/settlement reader remain
+unchanged; no payment or send authority follows from this route.
+Source validation is separate from deployment and authenticated owner
+readback on the live host.

@@ -31,10 +31,15 @@ jobs:
         with:
           node-version: 22
 
-      - name: Verify circular recovery desktop and admission proofs
+      - name: Verify recovered circular recovery desktop and admission proofs
         run: |
           node systemia/circular-recovery/screen.proof.mjs
           node --test systemia/circular-recovery/*.test.mjs
+          node systemia/circular-recovery/etlf-heat-budget.proof.mjs
+          node systemia/circular-recovery/etlf-evidence-coverage.proof.mjs
+          node systemia/circular-recovery/etlf-cross-site.proof.mjs
+          python3 systemia/circular-recovery/wa-material-preview.test.py
+          python3 systemia/circular-recovery/wa-workbook-inventory.test.py
 
       - name: Verify or install media runtime
         run: |
@@ -115,6 +120,9 @@ jobs:
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
+
+      - name: Verify Next Dollar private commercial and settlement surfaces
+        run: node scripts/probe-next-dollar-owned-browser.mjs
 
       - name: Verify EverMaps desktop, mobile and source-outage browser behavior
         run: node scripts/probe-evermaps-owned-browser.mjs

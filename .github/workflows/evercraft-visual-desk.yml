@@ -10,15 +10,15 @@ on:
       - 'systemia/media-studio/world-intel-stage.ts'
       - 'systemia/media-studio/world-map.ts'
       - 'systemia/media-studio/visual-theme.ts'
-      - 'systemia/radar/core.mjs'
-      - 'systemia/radar/collectors.mjs'
-      - 'systemia/radar/resident.mjs'
-      - 'systemia/radar/http.mjs'
+      - 'systemia/radar/**'
+      - 'systemia/distribution/harbor/native-public-package-delivery*.mjs'
       - 'public/visuals/**'
       - '.github/workflows/evercraft-visual-desk.yml'
   push:
     branches: [main]
     paths:
+      - 'systemia/radar/**'
+      - 'systemia/distribution/harbor/native-public-package-delivery*.mjs'
       - 'systemia/visual-desk/**'
       - 'systemia/graphics-command/**'
       - 'systemia/media-studio/visual-stage.ts'
@@ -67,6 +67,9 @@ jobs:
 
       - name: Prove Radar remains healthy after spatial projection
         run: npm run test:radar
+
+      - name: Prove approved Harbor handoff and duplicate fences
+        run: node --test systemia/distribution/harbor/native-public-package-delivery.test.mjs
 
       - name: Build source-backed specimen release
         run: |

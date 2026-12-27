@@ -156,6 +156,7 @@ export function createInferenceEngine({
       throw new Error("ollama_origin_must_be_loopback_http");
     }
     const { response, body } = await fetchJson(base + "/api/generate", {
+      redirect: "error",
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({
@@ -374,7 +375,9 @@ export function createInferenceEngine({
         raw_credential_returned: false,
       };
     },
-    async infer({ request_id, role, input }) {
+    async infer({ request_id, role, input, local_only = false }) {
+      if (local_only !== false && local_only !== true) throw new Error("inference_local_only_invalid");
+      if (local_only && providerKey !== "ollama") throw new Error("inference_local_provider_required");
       const requestId = clean(request_id, 260);
       const roleKey = clean(role, 120);
       const prompt = completeInferenceText(input, 'input');
@@ -455,6 +458,7 @@ export async function startRavenInferenceGateway({
         service: "raven-inference-gateway",
         provider: engine.provider,
         model: engine.model,
+        local_only_constraint_supported: true,
         loopback_only: true,
         base44_required: false,
         external_side_effects_authorized: false,
@@ -500,6 +504,7 @@ export async function startRavenInferenceGateway({
           request_id: body.request_id,
           role: body.role,
           input: body.input,
+          local_only: body.constraints.local_only ?? false,
         });
         return json(res, 200, {
           ...result,

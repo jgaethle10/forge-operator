@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="EverNest Atlas">
+<rect width="512" height="512" rx="112" fill="#163b36"/>
+<path d="M96 245 256 104l160 141v171H302V302h-92v114H96z" fill="#bce4d2"/>
+<path d="M256 151 129 263v115h43V264h168v114h43V263z" fill="#f3faf6"/>
+<circle cx="256" cy="243" r="35" fill="#d7a94b"/>
+</svg>

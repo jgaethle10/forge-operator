@@ -80,3 +80,37 @@ export function detectHardwareCapacity({
     observed_at:new Date().toISOString(),
   };
 }
+
+/** Review-only ceiling for a small CPU pilot on the WSL owner node.
+ * Instantaneous observation is not a Yard grant, a reservation or a dispatch.
+ * Never treat the WSL virtual disk maximum as physical backing capacity.
+ */
+export function assessEconomicHeadroom({sample,now=new Date()}={}){
+ const age=new Date(now).getTime()-Date.parse(sample?.observed_at);
+ const keys=['logical_threads','guest_idle_fraction','host_idle_fraction','guest_available_mb','host_available_mb','guest_free_gib','host_free_gib'];
+ const valid=Number.isFinite(age)&&age>=-1000&&age<=60000&&
+  sample?.environment==='wsl2_nextgen_review'&&
+  keys.every(k=>typeof sample[k]==='number'&&Number.isFinite(sample[k])&&sample[k]>=0)&&
+  Number.isSafeInteger(sample.logical_threads)&&sample.logical_threads>=1&&
+  sample.guest_idle_fraction<=1&&sample.host_idle_fraction<=1;
+ const hold=[];
+ let threads=0,memory=0;
+ if(!valid)hold.push('missing_invalid_or_stale_capacity_sample');
+ else{
+  // Owner policy defaults, not measured costs or permanent capacity.
+  // Reserve at least 4 GiB RAM in BOTH layers and 64 GiB on BOTH disks.
+  // Do not reserve host or guest memory from this observation.
+  if(Math.min(sample.guest_free_gib,sample.host_free_gib)<64)hold.push('storage_recovery_reserve');
+  if(Math.min(sample.guest_available_mb,sample.host_available_mb)<6144)hold.push('memory_headroom_below_reserve_plus_pilot');
+  if(sample.logical_threads<4||Math.min(sample.guest_idle_fraction,sample.host_idle_fraction)<0.75)hold.push('cpu_headroom_below_pilot_threshold');
+  if(!hold.length){threads=2;memory=2048;}
+ }
+ return {schema:'evercraft.compute.economic-headroom-review.v1',
+  observed_at:new Date(now).toISOString(),
+  status:hold.length?'held':'bounded_pilot_candidate',reasons:hold,
+  candidate_cpu_threads:threads,candidate_memory_mb:memory,
+  minimum_disk_reserve_gib:64,minimum_memory_reserve_mb:4096,
+  measurement_is_reservation:false,capacity_granted:false,dispatch_authorized:false,
+  third_party_workloads_authorized:false,profit_verified:false,
+  next_gate:hold.length?'wait_or_reconcile_capacity':'existing_yard_reservation_and_workload_scope_review'};
+}

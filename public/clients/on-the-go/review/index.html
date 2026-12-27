@@ -232,8 +232,20 @@ es:{previewA:'VISTA PREVIA',previewB:'· AÚN NO DISPONIBLE PARA CLIENTES',callN
 ;
 const serviceNames={semi:['Semi-synthetic oil change','Cambio de aceite semisintético'],full:['Full synthetic oil change','Cambio de aceite sintético'],rotation:['Full synthetic + tire rotation','Aceite sintético + rotación'],semirotation:['Semi-synthetic + tire rotation','Semisintético + rotación de llantas'],tires:['Tire rotation','Rotación de llantas'],battery:['Customer-supplied battery installation','Instalación de batería del cliente'],clientoil:['Customer-supplied oil & filter change','Cambio con aceite y filtro del cliente'],clientoilrotation:['Customer-supplied oil + tire rotation','Aceite del cliente + rotación de llantas']};
 let lang='en',selection=null;
+// A bounded reference in the *customer-composed* email, not browser tracking.
+// No cookie, local storage, analytics request, per-person identifier or click log.
+// It is evidence of a prepared inquiry only, not proof the email was sent.
+const inquirySourceCodes=Object.freeze({
+ 'web':'OTG-WEB','fb-post':'OTG-FB-POST','fb-reel':'OTG-FB-REEL',
+ 'ig-reel':'OTG-IG-REEL','qr':'OTG-QR','partner':'OTG-PARTNER'
+});
+function inquirySourceCode(){
+ let source='';
+ try{source=new URLSearchParams(window.location.search).get('otg_source')||'';}catch{}
+ return Object.hasOwn(inquirySourceCodes,source)?inquirySourceCodes[source]:'OTG-WEB';
+}
 function translate(next){lang=next;const t=translations[lang];document.documentElement.lang=lang;document.querySelectorAll('[data-i18n]').forEach(el=>{el.textContent=t[el.dataset.i18n]||''});document.querySelectorAll('[data-bi]').forEach(el=>{el.textContent=el.dataset[lang]||''});document.getElementById('en').setAttribute('aria-pressed',String(lang==='en'));document.getElementById('es').setAttribute('aria-pressed',String(lang==='es'));refreshSelection();updateMatch();}
-function refreshSelection(){const t=translations[lang];document.getElementById('selection').textContent=selection?t.selectionPrefix+serviceNames[selection][lang==='es'?1:0]:t.selectionEmpty;const body=[t.emailBody,selection?t.emailService+' '+serviceNames[selection][lang==='es'?1:0]:'',t.emailVehicle+' ____',t.emailCity+' ____'].filter(Boolean).join('\n');document.getElementById('emailCta').href='mailto:onthegomobileoilchange@outlook.com?subject='+encodeURIComponent(t.emailSubject)+'&body='+encodeURIComponent(body);}
+function refreshSelection(){const t=translations[lang];document.getElementById('selection').textContent=selection?t.selectionPrefix+serviceNames[selection][lang==='es'?1:0]:t.selectionEmpty;const ref=inquirySourceCode();const subject=ref==='OTG-WEB'?t.emailSubject:t.emailSubject+' ['+ref+']';const body=[t.emailBody,selection?t.emailService+' '+serviceNames[selection][lang==='es'?1:0]:'',t.emailVehicle+' ____',t.emailCity+' ____'].filter(Boolean).join('\n');document.getElementById('emailCta').href='mailto:onthegomobileoilchange@outlook.com?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(body);}
 document.getElementById('en').addEventListener('click',()=>translate('en'));
 document.getElementById('es').addEventListener('click',()=>translate('es'));
 document.getElementById('copyEmail').addEventListener('click',async()=>{

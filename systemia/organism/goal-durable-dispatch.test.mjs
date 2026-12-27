@@ -204,3 +204,66 @@ test('untrusted adapter result prose never enters persistent recovery metadata',
   assert.equal(JSON.stringify(persisted).includes(secret),false);
  });
 });
+
+import {runAdmittedGoalContinuation} from './goal-continuation-cycle.mjs';
+import {chmod} from 'node:fs/promises';
+async function continuationFixture(fn){
+ const dir=await mkdtemp(join(tmpdir(),'goal-continuation-'));await chmod(dir,0o700);
+ const now=new Date();
+ async function make(mission,plan){
+  const filePath=join(dir,mission+'.json'),goal_key=mission+'-goal';
+  await createGoalStateFile(filePath,admitGoalPlan({
+   state:createGoalState({goalKey:goal_key,missionKey:mission,objective:'bounded continuation',now}),
+   plan,now}));
+  return {filePath,goal_key,mission_key:mission,work:plan.map(t=>({work_key:t.work_key,capability_key:'owned-probe'}))};
+ }
+ try{await fn({dir,make,now});}finally{await rm(dir,{recursive:true,force:true});}
+}
+const research=(work_key,dependency_keys=[])=>({work_key,work_type:'research',dependency_keys});
+test('two independent cycles advance admitted dependencies without replay or a new scheduler',async()=>{
+ await continuationFixture(async({dir,make})=>{
+  const b=await make('alpha',[research('one'),research('two',['one'])]);const calls=[];
+  const opts={authorityRoot:dir,bindings:[b],registry:registry(async({work})=>{
+   calls.push(work.work_key);return {result:'complete',receipt_ref:'fixture:'+work.work_key};
+  })};
+  assert.equal((await runAdmittedGoalContinuation(opts)).completed,1);
+  assert.deepEqual((await readGoalState(b.filePath)).next_work_keys,['two']);
+  assert.equal((await runAdmittedGoalContinuation(opts)).completed,1);
+  const third=await runAdmittedGoalContinuation(opts);
+  assert.equal(third.attempted,0);assert.equal(third.rows[0].status,'goal_complete_successor_admission_required');
+  assert.deepEqual(calls,['one','two']);assert.equal(third.coverage_verified,false);
+ });
+});
+test('residual capacity is fair across bound missions, then resumes predecessor chain',async()=>{
+ await continuationFixture(async({dir,make})=>{
+  const a=await make('alpha',[research('a1'),research('a2',['a1'])]);
+  const b=await make('beta',[research('b1')]);const calls=[];
+  const opts={authorityRoot:dir,bindings:[a,b],registry:registry(async({work})=>{
+   calls.push(work.work_key);return {result:'complete',receipt_ref:'fixture:'+work.work_key};
+  })};
+  await runAdmittedGoalContinuation(opts);await runAdmittedGoalContinuation(opts);
+  await runAdmittedGoalContinuation(opts);assert.deepEqual(calls,['a1','b1','a2']);
+ });
+});
+test('no automatic gated work, unknown adapter effect, duplicate binding or zero-capacity execution',async()=>{
+ await continuationFixture(async({dir,make})=>{
+  const a=await make('alpha',[research('a1'),research('a2',['a1'])]);
+  const b=await make('beta',[{work_key:'pay',work_type:'payment'}]);let calls=0;
+  const opts={authorityRoot:dir,bindings:[a,b],registry:registry(async()=>{calls++;throw Error('unknown');})};
+  await assert.rejects(()=>runAdmittedGoalContinuation({...opts,bindings:[a,a]}),/duplicate/);
+  assert.equal((await runAdmittedGoalContinuation({...opts,maxDispatches:0})).attempted,0);
+  assert.equal((await runAdmittedGoalContinuation(opts)).completed,0);
+  assert.equal((await runAdmittedGoalContinuation(opts)).attempted,0);
+  assert.equal(calls,1);assert.equal((await readGoalState(a.filePath)).tasks[0].recovery_hold.auto_replay_allowed,false);
+  assert.equal((await readGoalState(b.filePath)).tasks[0].attempt,0);
+ });
+});
+test('stale continuation revision cannot invoke an adapter',async()=>{
+ await fixture(async file=>{
+  let calls=0;const state=await readGoalState(file),work=state.tasks[0];
+  await assert.rejects(()=>executePersistedGoalWork({filePath:file,workKey:'work',
+   registry:registry(async()=>{calls++;}),expectedContinuation:{revision:state.revision-1,
+    mission_key:state.mission_key,goal_key:state.goal_key,dedupe_key:work.dedupe_key,capability_key:'owned-probe'}}),/checkpoint changed/);
+  assert.equal(calls,0);assert.equal((await readGoalState(file)).revision,state.revision);
+ });
+});
