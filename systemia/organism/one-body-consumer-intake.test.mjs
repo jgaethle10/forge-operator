@@ -6,7 +6,7 @@ import path from 'node:path';
 import {EvercraftPassport} from '../passport/passport.mjs';
 import {EvercraftIntakeFabric} from '../intake-fabric/intake.mjs';
 import {mapAdvancementConsumers} from './one-body-consumer-impact.mjs';
-import {prepareConsumerReview,stageConsumerReview,observeConsumerReview,observeConsumerMission} from './one-body-consumer-intake.mjs';
+import {prepareConsumerReview,stageConsumerReview,observeConsumerReview,observeConsumerMission,observeConsumerDisposition} from './one-body-consumer-intake.mjs';
 
 function fixture(t){
  const root=fs.mkdtempSync(path.join(os.tmpdir(),'consumer-intake-'));
@@ -109,7 +109,8 @@ test('consumer decision readback is source-bound and never confuses acceptance w
 });
 
 import {admitMission} from '../control-plane/control-plane.mjs';
-import {createHash} from 'node:crypto';
+import {createHash,generateKeyPairSync} from 'node:crypto';
+import {createAttestationPayload,signAttestation} from '../lineage/signatures.mjs';
 test('accepted review requires original mission custody and exact durable consumer linkage',async t=>{
  const f=fixture(t),plan=prepareConsumerReview(f);
  const passport=new EvercraftPassport({stateDir:f.passportStateDir});
@@ -198,6 +199,51 @@ test('accepted review requires original mission custody and exact durable consum
  await holdOutcome(writeOutcome({...receipt,external_effect_verified:true}));
  await holdOutcome(writeOutcome({...receipt,state:{...receipt.state,evidence_refs:[]}}));
  const restored=writeOutcome(receipt);fs.chmodSync(receiptPath,0o644);await holdOutcome(restored);
+ fs.chmodSync(receiptPath,0o600);
+ const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+ const trust={status:'active',role:'one-body-consumer-reviewer',
+  recipient_kind:done.recipient.kind,recipient_key:done.recipient.key,key_id:'fixture-consumer-key',
+  actor_id:'fixture-consumer',actor_type:'human',public_key_pem:publicKey.export({type:'spki',format:'pem'})};
+ const claims={scope:'systemia.one-body.consumer-disposition',review_key:done.review_key,
+  fingerprint:done.fingerprint,recipient_kind:done.recipient.kind,recipient_key:done.recipient.key,
+  mission_key:done.mission_ref,goal_key:done.goal_key,goal_revision:done.goal_revision,
+  goal_sha256:done.goal_sha256,admission_sha256:done.admission_sha256,
+  outcome_receipt_sha256:done.outcome_receipt_sha256,work_key:done.outcome_work_key,
+  disposition:'reuse_reported',evidence_sha256:'a'.repeat(64)};
+ const sign=(changes={},extra={})=>signAttestation(createAttestationPayload({
+  subjectType:'one-body-consumer-disposition',subjectId:done.review_key,
+  actor:{id:trust.actor_id,type:trust.actor_type},keyId:trust.key_id,
+  claims:{...claims,...changes},issuedAt:new Date().toISOString(),...extra}),privateKey);
+ const envelope=sign(),dispositionOpts={...outOpts,consumerTrust:trust,consumerAttestation:envelope};
+ const assessed=await observeConsumerDisposition(dispositionOpts);
+ assert.equal(assessed.consumer_signature_verified,true);
+ assert.equal(assessed.consumer_disposition_status,'reuse_reported');
+ assert.equal(assessed.consumer_adoption_evidence_verified,false);
+ assert.equal(assessed.live_adoption_verified,false);
+ assert.equal(assessed.execution_granted,false);
+ assert.deepEqual(await observeConsumerDisposition(dispositionOpts),assessed);
+ const checkHeld=async changes=>{
+  const result=await observeConsumerDisposition({...dispositionOpts,...changes});
+  assert.equal(result.consumer_signature_verified,false);
+  assert.equal(result.consumer_disposition_status,'consumer_disposition_held');
+  assert.equal(result.live_adoption_verified,false);
+ };
+ await checkHeld({consumerTrust:undefined});
+ await checkHeld({consumerTrust:{...trust,status:'revoked'}});
+ await checkHeld({consumerTrust:{...trust,recipient_key:'other'}});
+ await checkHeld({consumerTrust:{...trust,actor_id:'other'}});
+ await checkHeld({consumerAttestation:sign({fingerprint:'sha256:'+'0'.repeat(64)})});
+ await checkHeld({consumerAttestation:sign({goal_revision:done.goal_revision+1})});
+ await checkHeld({consumerAttestation:sign({outcome_receipt_sha256:'0'.repeat(64)})});
+ await checkHeld({consumerAttestation:sign({disposition:'adoption_verified'})});
+ await checkHeld({consumerAttestation:sign({}, {issuedAt:'2000-01-01T00:00:00Z'})});
+ await checkHeld({consumerAttestation:sign({}, {subjectId:'other'})});
+ await checkHeld({consumerAttestation:{...envelope,signature:'AAAA'}});
+ await checkHeld({missionRecord:{...final,outcome:{...outcome,receipt_sha256:'0'.repeat(64)}}});
+ const na=await observeConsumerDisposition({...dispositionOpts,consumerAttestation:sign({disposition:'not_applicable_reported'})});
+ assert.equal(na.consumer_disposition_status,'not_applicable_reported');
+ assert.equal(na.live_adoption_verified,false);
+ assert.equal(fs.readFileSync(goalPath,'utf8'),checkpointBytes);
  assert.equal(calls,1);
 });
 
