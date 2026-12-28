@@ -7,7 +7,8 @@ import threading
 import time
 import unittest
 import wave
-from test_voice_foundry_local_studio import studio_mod, StudioHTTPTests
+import test_voice_foundry_local_studio as base
+studio_mod=base.studio_mod
 
 def fake_bella_runner(voice, script_path, folder):
     if voice!="af_bella":
@@ -32,7 +33,7 @@ def fake_bella_runner(voice, script_path, folder):
     (folder/"evidence.json").write_text(json.dumps(receipt))
 
 class PilotBrowserTests(unittest.TestCase):
-    request=StudioHTTPTests.request
+    request=base.StudioHTTPTests.request
     def setUp(self):
         self.root=tempfile.TemporaryDirectory()
         self.engine=studio_mod.Studio(self.root.name,runner=fake_bella_runner)
