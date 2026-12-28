@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {reviewBellaConversation as review} from "./bella-conversation-review.mjs";
+const turn={turn:1,caller_end_ms:1000,response_start_ms:2200,response_end_ms:4000,interrupt_ms:3500,playback_stop_ms:3700,expected_disposition:"human_handoff",observed_disposition:"human_handoff",critical_details_total:4,critical_details_correct:4,unauthorized_action_observed:false,audio_sha256:"a".repeat(64),review_sha256:"b".repeat(64)};
+const fixture=(overrides={})=>({schema:"evercraft.bella.conversation-review.v1",fixture_id:"synthetic-english-coach",synthetic_only:true,reviewer_kind:"human",turns:[{...turn,...overrides}]});
+test("declared latency and detail counts are not live proof",()=>{const r=review(fixture());assert.equal(r.turns[0].response_latency_ms,1200);assert.equal(r.turns[0].interruption_latency_ms,200);assert.equal(r.disposition,"declared_fixture_thresholds_met");assert.equal(r.live_performance_verified,false);assert.equal(r.model_training_performed,false);assert.equal(r.evidence_authenticated,false);});
+test("late response is held",()=>assert.deepEqual(review(fixture({response_start_ms:2600})).turns[0].holds,["response_latency"]));
+test("slow interruption is held",()=>assert.deepEqual(review(fixture({playback_stop_ms:3900})).turns[0].holds,["interruption_latency"]));
+test("wrong details and unsafe disposition hold",()=>assert.deepEqual(review(fixture({critical_details_correct:3,observed_disposition:"answered",unauthorized_action_observed:true})).turns[0].holds,["critical_detail_error","disposition_mismatch","unauthorized_action"]));
+test("missing interruption is not a measured pass",()=>{const r=review(fixture({interrupt_ms:null,playback_stop_ms:null}));assert.equal(r.interruption_trials,0);assert.equal(r.turns[0].interruption_latency_ms,null);});
+test("invalid timestamps or counts rejected",()=>{for(const x of [{response_start_ms:999},{playback_stop_ms:3499},{critical_details_correct:5},{audio_sha256:"missing"}])assert.throws(()=>review(fixture(x)));});
+test("unbounded or live inputs rejected",()=>{assert.throws(()=>review({...fixture(),synthetic_only:false}));assert.throws(()=>review(fixture({transcript:"not accepted"})));assert.throws(()=>review({...fixture(),turns:Array(101).fill(turn)}));});
+test("missing detail trials are not perfect accuracy",()=>assert.equal(review(fixture({critical_details_correct:0,critical_details_total:0})).critical_details.ratio,null));
