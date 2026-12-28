@@ -6,6 +6,11 @@ on:
       - 'systemia/autonomy/raven-twilio-readonly-inspect*.mjs'
       - 'systemia/mcp/fabric-local-runtime.mjs'
       - 'systemia/media-studio/voice-foundry-*.py'
+      - 'systemia/media-studio/voice-local-whisper.mjs'
+      - 'systemia/media-studio/voice-asr-evidence.mjs'
+      - 'systemia/media-studio/voice-transcript-verifier.mjs'
+      - 'tests/media-voice-local-whisper.test.mjs'
+      - 'tests/media-voice-asr-evidence.test.mjs'
       - 'systemia/media-studio/test_voice_foundry_*.py'
       - 'systemia/media-studio/start-voice-foundry-owned.py'
       - 'systemia/media-studio/test_start_voice_foundry_owned.py'
@@ -64,3 +69,28 @@ jobs:
           python -m unittest -v test_voice_foundry_multilingual_casting test_voice_foundry_original_character_recipes test_voice_foundry_workstation test_voice_foundry_local_studio test_start_voice_foundry_owned
           python voice-foundry-workstation.py --list-voices > /tmp/voices.json
           python -c "import json; c=json.load(open('/tmp/voices.json')); assert len(c)==12 and 'af_bella' not in c; assert c['ef_dora']['language']=='es-ES'; assert all(not x['releasedForEvercraft'] for x in c.values())"
+  recovered-speech-recognition-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify original ASR source and fixture integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          check() { test "$(git hash-object "$1")" = "$2"; }
+          check systemia/media-studio/voice-transcript-verifier.mjs 66416683147c4f507cc8b42e89b6f0cd709cc2f5
+          check systemia/media-studio/voice-asr-evidence.mjs 764bbac724317a29130039776a76f296338515d7
+          check systemia/media-studio/voice-local-whisper.mjs 5bd33e0cd295bcbe81b3bedd8e9e8aabadad99e8
+          check tests/media-voice-local-whisper.test.mjs 245da37bd973d0983a56cc0abbafc8d22b52551e
+          check tests/media-voice-asr-evidence.test.mjs 4bb1ed46324c6cffcaedd967468d696755f133aa
+      - name: Replay audio hash, transcript fidelity and mock recognizer contracts
+        run: |
+          ffmpeg -version
+          ffprobe -version
+          node --test tests/media-voice-local-whisper.test.mjs tests/media-voice-asr-evidence.test.mjs
