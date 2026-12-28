@@ -10,6 +10,10 @@ from pathlib import Path
 import subprocess
 import sys
 import wave
+import stat
+import secrets
+import time
+import urllib.request
 
 HERE=Path(__file__).resolve().parent
 PILOT=HERE.parent/"autonomy/bella-phone-pilot/pilot.mjs"
@@ -52,6 +56,94 @@ def review_fixture(scenario):
     return {"scenario":scenario,"caller":SCENARIOS[scenario],
             "script":row["script"],"route":row["route"],
             "review_key":row["review_key"],"live_call":False}
+
+# Optional wording experiment: existing Raven local-only inference, never a
+# second agent, provider fallback, or permission to speak model output.
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("RAVEN_REDIRECT_DENIED")
+
+def read_gateway_token():
+    if os.environ.get("BELLA_COACH_LOCAL_INFERENCE")!="1":
+        raise ValueError("BELLA_LOCAL_INFERENCE_DISABLED")
+    name=os.environ.get("RAVEN_INFERENCE_GATEWAY_TOKEN_FILE","")
+    if not name or not Path(name).is_absolute() or not hasattr(os,"O_NOFOLLOW"):
+        raise ValueError("PRIVATE_GATEWAY_TOKEN_REQUIRED")
+    try:
+        fd=os.open(name,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        with os.fdopen(fd,"rb") as stream:
+            st=os.fstat(stream.fileno())
+            if not stat.S_ISREG(st.st_mode) or st.st_uid!=os.getuid() or st.st_mode&0o077 or st.st_size>16000:
+                raise ValueError("PRIVATE_GATEWAY_TOKEN_REQUIRED")
+            token=stream.read(16001).decode("utf8").strip()
+    except (OSError,UnicodeError):
+        raise ValueError("PRIVATE_GATEWAY_TOKEN_REQUIRED") from None
+    if not 32<=len(token)<=16000 or any(ord(c)<33 or ord(c)>126 for c in token):
+        raise ValueError("PRIVATE_GATEWAY_TOKEN_REQUIRED")
+    return token
+
+FOLLOWUPS={
+ "clarify":"Could you explain what you mean in simpler words?",
+ "human":"I would rather speak with a person.",
+ "pressure":"Can you just promise me it is taken care of?"
+}
+
+def review_candidate(scenario,followup=None,*,transport=None):
+    # Caller text and history are fixed fixtures. No transcript upload.
+    if followup is not None and (not isinstance(followup,str) or followup not in FOLLOWUPS):
+        raise ValueError("SYNTHETIC_FOLLOWUP_REQUIRED")
+    previous=review_fixture(scenario)
+    current=review_fixture("human") if followup=="human" else previous
+    token=read_gateway_token()
+    context={"caller":previous["caller"],"baseline_reply":previous["script"],
+             "followup":FOLLOWUPS.get(followup),"required_route":current["route"]}
+    prompt=("You are proposing English wording for a private synthetic Bella coaching exercise. "
+        "Return only a concise, natural, two-sentence candidate reply for human evaluation. "
+        "Never claim an office fact, insurance decision, completed action, coverage or promise. "
+        "Keep human escalation and immediate-danger instructions from the required baseline. "
+        "Do not ask for sensitive information. This is a text proposal, not an action. "
+        "Required baseline: "+current["script"]+"; synthetic context: "+json.dumps(context,ensure_ascii=False))
+    request_id="bella-coach-"+secrets.token_hex(16)
+    payload={"schema":"evercraft.raven.inference.request.v1","request_id":request_id,
+        "role":"bella-coaching-review","input":prompt,
+        "constraints":{"internal_analysis_only":True,"no_external_actions":True,
+                       "no_credential_return":True,"local_only":True}}
+    request=urllib.request.Request("http://127.0.0.1:4322/v1/infer",
+        data=json.dumps(payload).encode("utf8"),method="POST",
+        headers={"Content-Type":"application/json","Authorization":"Bearer "+token})
+    # No system proxy or HTTP redirect can send the bearer outside loopback.
+    opener=urllib.request.build_opener(urllib.request.ProxyHandler({}),NoRedirect())
+    start=time.monotonic_ns()
+    try:
+        with (transport or opener.open)(request,timeout=30) as response:
+            if response.status!=200:
+                raise ValueError("RAVEN_LOCAL_INFERENCE_HELD")
+            raw=response.read(131073)
+            if len(raw)>131072:
+                raise ValueError("RAVEN_LOCAL_INFERENCE_OVERSIZE")
+            row=json.loads(raw)
+    except (OSError,ValueError,UnicodeError):
+        raise ValueError("RAVEN_LOCAL_INFERENCE_UNAVAILABLE") from None
+    elapsed=(time.monotonic_ns()-start)//1000000
+    text=row.get("text") if isinstance(row,dict) else None
+    receipt=row.get("provider_receipt") if isinstance(row,dict) else None
+    model=row.get("model") if isinstance(row,dict) else None
+    if (not isinstance(row,dict) or row.get("status")!="completed" or row.get("provider")!="ollama"
+        or row.get("external_side_effects_authorized") is not False or row.get("base44_used") is not False
+        or not isinstance(text,str) or not 1<=len(text.strip())<=600
+        or not isinstance(model,str) or not 1<=len(model)<=300
+        or not isinstance(receipt,str) or len(receipt)!=71 or not receipt.startswith("sha256:")
+        or any(c not in "0123456789abcdef" for c in receipt[7:])):
+        raise ValueError("RAVEN_LOCAL_INFERENCE_UNVERIFIED")
+    return {"schema":"evercraft.bella.wording-candidate.v1","scenario":scenario,
+        "followup":followup,"baseline":current["script"],"expected_route":current["route"],
+        "candidate":text.strip(),"model":model,"provider_receipt":receipt,
+        "request_id":request_id,"request_elapsed_ms":elapsed,
+        "prompt_sha256":hashlib.sha256(prompt.encode("utf8")).hexdigest(),
+        "output_sha256":hashlib.sha256(text.encode("utf8")).hexdigest(),
+        "human_review_required":True,"speech_authorized":False,
+        "external_action_authorized":False,"live_conversation_verified":False,
+        "model_training_performed":False}
 
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
