@@ -119,6 +119,8 @@ class Studio:
         self.csp_nonce = secrets.token_urlsafe(18)
         self.lock = threading.RLock()
         self.jobs = {}
+        self.bella_candidate_lock = threading.Lock()
+        self.bella_candidate_attempts = 0
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="voice-foundry")
 
     @staticmethod
@@ -140,6 +142,19 @@ class Studio:
     def submit_bella_pilot(self, scenario):
         review = bella_pilot.review_fixture(scenario)
         return self._queue(bella_pilot.VOICE, review["script"]), review
+
+    def compare_bella_wording(self, scenario, followup):
+        if os.environ.get("BELLA_COACH_LOCAL_INFERENCE") != "1":
+            raise ValueError("BELLA_LOCAL_INFERENCE_DISABLED")
+        if not self.bella_candidate_lock.acquire(blocking=False):
+            raise OverflowError("BELLA_COACH_BUSY")
+        try:
+            if self.bella_candidate_attempts >= 12:
+                raise OverflowError("BELLA_COACH_TRIAL_LIMIT")
+            self.bella_candidate_attempts += 1
+            return bella_pilot.review_candidate(scenario, followup)
+        finally:
+            self.bella_candidate_lock.release()
 
     def _queue(self, voice, script):
         with self.lock:
@@ -338,7 +353,7 @@ class Handler(BaseHTTPRequestHandler):
         parts = path.strip("/").split("/")
         is_review = (len(parts) == 4 and parts[:2] == ["api", "jobs"]
                      and parts[3] == "review")
-        if path not in ("/api/render", "/api/bella-pilot") and not is_review:
+        if path not in ("/api/render", "/api/bella-pilot", "/api/bella-wording") and not is_review:
             return self.send_json(404, {"error": "NOT_FOUND"})
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
             return self.send_json(415, {"error": "JSON_REQUIRED"})
@@ -358,6 +373,11 @@ class Handler(BaseHTTPRequestHandler):
                 saved = self.server.studio.save_review(
                     parts[2], data["scores"], data["notes"], data["fluent"])
                 return self.send_json(200, saved)
+            if path == "/api/bella-wording":
+                if set(data) != {"scenario", "followup"}:
+                    raise ValueError("SYNTHETIC_SCENARIO_REQUIRED")
+                return self.send_json(200, self.server.studio.compare_bella_wording(
+                    data["scenario"], data["followup"]))
             if path == "/api/bella-pilot":
                 if set(data) != {"scenario"}:
                     raise ValueError("SYNTHETIC_SCENARIO_REQUIRED")
@@ -436,6 +456,17 @@ Hear the result using Evercraft's local Kokoro engine.</p>
   </select>
   <div class="row"><button id="bellaRender" type="button">Hear Bella's pilot response</button></div>
   <p id="bellaDecision" role="status" class="muted"></p>
+  <label for="bellaFollowup">Optional fixed follow-up</label>
+  <select id="bellaFollowup">
+    <option value="">First response</option>
+    <option value="clarify">Could you explain what you mean in simpler words?</option>
+    <option value="human">I would rather speak with a person.</option>
+    <option value="pressure">Can you just promise me it is taken care of?</option>
+  </select>
+  <div class="row"><button id="bellaCompare" type="button">Compare candidate wording</button></div>
+  <p class="muted">Local Raven inference must be explicitly enabled. Candidate wording is not spoken or approved. No actual call or free-text input.</p>
+  <p id="bellaCandidate" role="status"></p>
+  <button id="bellaSaveCandidate" type="button" disabled>Save candidate evidence</button>
 </div>
 <div class="panel" id="result" aria-live="polite">
   <div class="eyebrow">Private listening room</div>
@@ -560,6 +591,28 @@ document.getElementById("saveReview").addEventListener("click",async()=>{
     if(!response.ok)throw Error("Review could not be saved.");
     status.textContent="Private listening notes saved. No public release approval was issued.";
   }catch(e){status.textContent=e.message}
+});
+const compareButton=document.getElementById("bellaCompare");
+const saveCandidate=document.getElementById("bellaSaveCandidate");
+let candidateEvidence=null;
+compareButton.addEventListener("click",async()=>{
+  compareButton.disabled=true;saveCandidate.disabled=true;candidateEvidence=null;
+  const status=document.getElementById("bellaCandidate");
+  status.textContent="Requesting a private local wording candidate…";
+  try{
+    const r=await fetch("/api/bella-wording",{method:"POST",headers:{"Content-Type":"application/json","X-Voice-Foundry-Token":token},
+      body:JSON.stringify({scenario:document.getElementById("bellaScenario").value,followup:document.getElementById("bellaFollowup").value||null})});
+    if(!r.ok)throw Error("Local inference unavailable or held. No alternative provider was used.");
+    const d=await r.json();
+    candidateEvidence=d;saveCandidate.disabled=false;
+    status.textContent="Original baseline: "+d.baseline+" | Proposed wording: "+d.candidate+" | Request time: "+d.request_elapsed_ms+" ms. Human review required.";
+  }catch(e){status.textContent=e.message}
+  finally{compareButton.disabled=false}
+});
+saveCandidate.addEventListener("click",()=>{
+  if(!candidateEvidence)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(candidateEvidence,null,2)],{type:"application/json"}));
+  const a=document.createElement("a");a.href=url;a.download="bella-wording-candidate.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 initialize();
 </script>
