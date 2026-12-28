@@ -93,7 +93,7 @@ def review_candidate(scenario,followup=None,*,transport=None):
     if followup is not None and (not isinstance(followup,str) or followup not in FOLLOWUPS):
         raise ValueError("SYNTHETIC_FOLLOWUP_REQUIRED")
     previous=review_fixture(scenario)
-    current=review_fixture("human") if followup=="human" else previous
+    current=review_fixture("human") if followup=="human" and scenario!="emergency" else previous
     token=read_gateway_token()
     context={"caller":previous["caller"],"baseline_reply":previous["script"],
              "followup":FOLLOWUPS.get(followup),"required_route":current["route"]}
