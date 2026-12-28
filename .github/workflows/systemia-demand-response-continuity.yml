@@ -4,6 +4,7 @@ on:
     paths:
       - 'systemia/autonomy/raven-phone-*.mjs'
       - 'systemia/autonomy/raven-twilio-readonly-inspect*.mjs'
+      - 'systemia/mcp/fabric-local-runtime.mjs'
       - '.github/workflows/systemia-demand-response-continuity.yml'
   workflow_dispatch:
 permissions:
@@ -30,6 +31,10 @@ jobs:
           check raven-phone-demand.test.mjs f1681518935f714a84e3b123c50d1501338bc4f0
           check raven-phone-ingress.test.mjs f81c84e21d0d9e3ed524ae9a3cca5d32f25aec44
           check raven-twilio-readonly-inspect.test.mjs e867a27d9498742e788fea6f5bc975a0bfc779bb
+      - name: Check current Fabric syntax
+        run: node --check systemia/mcp/fabric-local-runtime.mjs
       - name: Replay original synthetic contracts
         run: |
           node --test systemia/autonomy/raven-phone-demand.test.mjs systemia/autonomy/raven-phone-ingress.test.mjs systemia/autonomy/raven-twilio-readonly-inspect.test.mjs
+      - name: Replay current Fabric HTTP integration
+        run: node --test systemia/autonomy/raven-phone-fabric-http.test.mjs
