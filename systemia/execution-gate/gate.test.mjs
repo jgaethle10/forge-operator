@@ -635,3 +635,83 @@ test('start, complete and cancel replay keys cannot disclose another lease', () 
     fs.rmSync(second.root, { recursive: true, force: true });
   }
 });
+
+
+// Actual competing local Node processes; only the existing Gate/Passport/Meter
+// run against temporary fixtures. No specialist or network call is performed.
+import { spawn } from 'node:child_process';
+test('independent processes competing for a prepared lease yield one fresh dispatch permission', {timeout: 25000}, async () => {
+  const { root, gate } = setup();
+  const children = [];
+  const workerCode = `
+    import path from 'node:path';
+    import { EvercraftExecutionGate } from ${JSON.stringify(new URL('./gate.mjs', import.meta.url).href)};
+    const [root, leaseId, index] = process.argv.slice(1);
+    const gate = new EvercraftExecutionGate({
+      stateDir: path.join(root, 'gate'),
+      passportStateDir: path.join(root, 'passport'),
+      meterStateDir: path.join(root, 'meter'),
+      routeLedgerPath: path.join(root, 'routes.json'),
+    });
+    process.once('message', (msg) => {
+      if (msg !== 'start') process.exit(2);
+      try {
+        const r = gate.startExecution({
+          lease_id: leaseId,
+          idempotency_key: 'fixture:compete:' + index,
+          start_evidence_ref: 'fixture:dispatch:' + index,
+          started_at: '2026-09-27T18:02:00Z',
+        });
+        process.send({state:r.state, duplicate:r.duplicate === true,
+          dispatch_allowed:r.dispatch_allowed === true}, () => process.disconnect());
+      } catch (e) {
+        process.send({error:String(e.message)}, () => {process.exitCode=1;process.disconnect();});
+      }
+    });
+    process.send('ready');
+  `;
+  try {
+    const prepared = prepare(gate, {request:{report:'synthetic fixture'}});
+    const workers = Array.from({length:4}, (_, index) => {
+      const child = spawn(process.execPath, ['--input-type=module','-e',workerCode,root,prepared.lease.lease_id,String(index)], {
+        stdio:['ignore','ignore','ignore','ipc'],
+        env:{...process.env,NODE_OPTIONS:'',NODE_PATH:''},
+      });
+      children.push(child);
+      let resolveReady, rejectReady, resolveDone, rejectDone, result;
+      const ready = new Promise((resolve,reject)=>{resolveReady=resolve;rejectReady=reject;});
+      const done = new Promise((resolve,reject)=>{resolveDone=resolve;rejectDone=reject;});
+      // Both promises are observed even if the worker fails before readiness.
+      ready.catch(()=>{});done.catch(()=>{});
+      child.on('message',msg=>{if(msg==='ready')resolveReady();else result=msg;});
+      child.on('error',e=>{rejectReady(e);rejectDone(e);});
+      child.on('exit',(code,signal)=>{
+        if(code!==0||!result||result.error){const e=Error('fixture_worker_failed:'+String(result?.error||signal||code));rejectReady(e);rejectDone(e);}
+        else resolveDone(result);
+      });
+      return {child,ready,done};
+    });
+    let timer;
+    try {
+      await Promise.race([Promise.all(workers.map(w=>w.ready)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('fixture_ready_timeout')),8000);})]);
+    } finally {clearTimeout(timer);}
+    for(const w of workers)w.child.send('start');
+    const results = await Promise.all(workers.map(w=>w.done));
+    assert.equal(results.filter(r=>r.state==='started'&&r.dispatch_allowed&&!r.duplicate).length,1);
+    assert.equal(results.filter(r=>r.state==='started'&&!r.dispatch_allowed&&r.duplicate).length,3);
+    const restarted = new EvercraftExecutionGate({
+      stateDir:path.join(root,'gate'),passportStateDir:path.join(root,'passport'),
+      meterStateDir:path.join(root,'meter'),routeLedgerPath:path.join(root,'routes.json'),
+    });
+    assert.equal(restarted.getLease(prepared.lease.lease_id).state,'started');
+    assert.equal(restarted.passport.getActionPermitState(prepared.lease.permit_id,{at:'2026-09-27T18:03:00Z'}).consumed,true);
+    const usage=restarted.meter.getEntitlementState('ent_rivet_reports',{at:'2026-09-27T18:03:00Z'});
+    assert.equal(usage.used,1);assert.equal(usage.reserved,0);
+    const retry=restarted.startExecution({lease_id:prepared.lease.lease_id,idempotency_key:'fixture:after-restart',start_evidence_ref:'fixture:unknown-outcome',started_at:'2026-09-27T18:03:00Z'});
+    assert.equal(retry.dispatch_allowed,false);assert.equal(retry.duplicate,true);
+  } finally {
+    for(const child of children)if(child.exitCode===null&&child.signalCode===null)child.kill();
+    await Promise.all(children.map(child=>child.exitCode!==null||child.signalCode!==null?Promise.resolve():new Promise(resolve=>child.once('close',resolve))));
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});
