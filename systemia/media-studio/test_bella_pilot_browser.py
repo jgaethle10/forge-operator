@@ -84,3 +84,61 @@ class PilotBrowserTests(unittest.TestCase):
         (folder/"evidence.json").write_text(json.dumps(receipt))
         with self.assertRaisesRegex(ValueError,"UNVERIFIED_SYNTHETIC_BELLA"):
             studio_mod.verified_receipt(folder,"af_bella",receipt["script"])
+
+class LocalWordingTests(unittest.TestCase):
+    def test_disabled_gateway_fails_closed(self):
+        from unittest.mock import patch
+        with patch.dict("os.environ",{"BELLA_COACH_LOCAL_INFERENCE":"0"}):
+            with self.assertRaisesRegex(ValueError,"DISABLED"):
+                studio_mod.bella_pilot.review_candidate("hours")
+    def test_real_gateway_request_contract_with_fixture_response(self):
+        from unittest.mock import patch
+        import io
+        import os
+        module=studio_mod.bella_pilot
+        class FakeResponse(io.BytesIO):
+            status=200
+        calls=[]
+        def transport(req,timeout):
+            calls.append(json.loads(req.data))
+            self.assertEqual(req.full_url,"http://127.0.0.1:4322/v1/infer")
+            self.assertEqual(req.get_header("Authorization"),"Bearer "+"t"*40)
+            self.assertEqual(timeout,30)
+            return FakeResponse(json.dumps({"status":"completed","provider":"ollama","model":"synthetic-model",
+                "text":"I can ask a team member to help.","provider_receipt":"sha256:"+"a"*64,
+                "base44_used":False,"external_side_effects_authorized":False}).encode())
+        with tempfile.TemporaryDirectory() as tmp:
+            token=Path(tmp)/"token";token.write_text("t"*40);token.chmod(0o600)
+            with patch.dict(os.environ,{"BELLA_COACH_LOCAL_INFERENCE":"1","RAVEN_INFERENCE_GATEWAY_TOKEN_FILE":str(token)}):
+                r=module.review_candidate("hours","human",transport=transport)
+                self.assertEqual(r["expected_route"],"human_review")
+                self.assertFalse(r["speech_authorized"])
+                self.assertFalse(r["live_conversation_verified"])
+                self.assertTrue(calls[0]["constraints"]["local_only"])
+                self.assertTrue(calls[0]["constraints"]["no_external_actions"])
+                self.assertNotIn("t"*40,json.dumps(r))
+                emergency=module.review_candidate("emergency","human",transport=transport)
+                self.assertEqual(emergency["expected_route"],"emergency_instruction")
+                with self.assertRaises(ValueError):
+                    module.review_candidate("hours","raw arbitrary text",transport=transport)
+                token.chmod(0o644)
+                with self.assertRaisesRegex(ValueError,"PRIVATE_GATEWAY_TOKEN"):
+                    module.review_candidate("hours",transport=transport)
+        self.assertEqual(len(calls),2)
+    def test_hosted_or_action_authorized_fixture_response_rejected(self):
+        import io
+        from unittest.mock import patch
+        class FakeResponse(io.BytesIO):
+            status=200
+        base={"status":"completed","provider":"ollama","model":"fixture","text":"candidate",
+            "provider_receipt":"sha256:"+"a"*64,"base44_used":False,"external_side_effects_authorized":False}
+        module=studio_mod.bella_pilot
+        with patch.object(module,"read_gateway_token",return_value="t"*40):
+            for updates in [{"provider":"openai"},{"external_side_effects_authorized":True},{"provider_receipt":"invalid"}]:
+                def transport(req,timeout):
+                    return FakeResponse(json.dumps({**base,**updates}).encode())
+                with self.assertRaisesRegex(ValueError,"UNVERIFIED"):
+                    module.review_candidate("hours",transport=transport)
+    def test_redirect_denied(self):
+        with self.assertRaisesRegex(ValueError,"REDIRECT_DENIED"):
+            studio_mod.bella_pilot.NoRedirect().redirect_request(None,None,302,"",{},"https://example.com")
