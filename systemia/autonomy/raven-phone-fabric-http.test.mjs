@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { createHmac } from 'node:crypto';
@@ -134,8 +135,34 @@ test('explicit opt-in is required even with credentials and private storage',asy
 
 test('standalone service host cannot reach internal communications ingress',async()=>{
   await withRuntime({},async(runtime,dir)=>{
-    const result=await send(runtime.url,signedPayload(),{host:'evercraftpropertyservices.com'});
+    // Fetch may normalize the Host header to the URL host. Use actual HTTP
+    // request options so this exercises the custom-host route, not loopback.
+    const packet=signedPayload();
+    const result=await new Promise((resolve,reject)=>{
+      const req=http.request(new URL(runtime.url+route),{
+        method:'POST',
+        headers:{
+          host:'evercraftpropertyservices.com',
+          'content-type':'application/json',
+          'content-length':Buffer.byteLength(packet.body),
+          'x-evercraft-timestamp':packet.timestamp,
+          'x-evercraft-signature':packet.signature,
+        },
+      },res=>{
+        const chunks=[];
+        res.on('data',chunk=>chunks.push(chunk));
+        res.on('error',reject);
+        res.on('end',()=>{
+          try{resolve({status:res.statusCode,body:JSON.parse(Buffer.concat(chunks).toString('utf8'))});}
+          catch(e){reject(e);}
+        });
+      });
+      req.on('error',reject);
+      req.setTimeout(5000,()=>req.destroy(new Error('fixture_request_timeout')));
+      req.end(packet.body);
+    });
     assert.equal(result.status,404);
+    assert.equal(result.body.error,'service_public_path_not_found');
     assert.equal(fs.readdirSync(dir).length,0);
   });
 });
