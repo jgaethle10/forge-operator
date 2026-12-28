@@ -8,6 +8,9 @@ on:
       - 'systemia/autonomy/raven-twilio-readonly-inspect*.mjs'
       - 'systemia/mcp/fabric-local-runtime.mjs'
       - 'systemia/media-studio/voice-foundry-*.py'
+      - 'systemia/media-studio/bella-pilot-browser.py'
+      - 'systemia/media-studio/test_bella_pilot_browser.py'
+      - 'systemia/media-studio/voice-foundry/bella_native_audition.py'
       - 'systemia/media-studio/voice-local-whisper.mjs'
       - 'systemia/media-studio/voice-asr-evidence.mjs'
       - 'systemia/media-studio/voice-transcript-verifier.mjs'
@@ -69,12 +72,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Replay existing offline voice safeguards
         shell: bash
         run: |
           set -euo pipefail
           cd systemia/media-studio
-          python -m unittest -v test_voice_foundry_multilingual_casting test_voice_foundry_original_character_recipes test_voice_foundry_workstation test_voice_foundry_local_studio test_start_voice_foundry_owned
+          python -m unittest -v test_voice_foundry_multilingual_casting test_voice_foundry_original_character_recipes test_voice_foundry_workstation test_voice_foundry_local_studio test_start_voice_foundry_owned test_bella_pilot_browser
           python voice-foundry-workstation.py --list-voices > /tmp/voices.json
           python -c "import json; c=json.load(open('/tmp/voices.json')); assert len(c)==12 and 'af_bella' not in c; assert c['ef_dora']['language']=='es-ES'; assert all(not x['releasedForEvercraft'] for x in c.values())"
   recovered-speech-recognition-contract:
