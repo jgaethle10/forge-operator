@@ -42,3 +42,25 @@ test('missing, malformed and ambiguous sources hold without invented routing',()
   assert.equal(r.execution_authority,false);
  }
 });
+
+
+import fs from 'node:fs';
+import {renderCapabilityMesh} from '../capability-mesh/mesh.mjs';
+import {fileURLToPath} from 'node:url';
+test('actual shared gate contribution maps to existing core and product review recipients without authority',()=>{
+ const root=fileURLToPath(new URL('../../',import.meta.url));
+ const actualRegistry=JSON.parse(fs.readFileSync(new URL('../../registry/kaidance-company-lanes.v1.json',import.meta.url),'utf8'));
+ const core=actualRegistry.lanes.find(x=>x.lane_key==='systemia-core');
+ assert.equal(core.mode,'observe_existing_workflows');assert.equal(core.cadence_seconds,300);
+ const gatePaths=['systemia/execution-gate/gate.mjs','systemia/execution-gate/gate.test.mjs'];
+ const actualReview={schema:'evercraft.one-body.advancement-review.v1',contribution_key:'execution-gate-recovery',base:'0496ddbbf00599325e7799f6b47994009160d832',head:'b814fcc785e27b69bfd07b4d7236b3aa16985910',files:gatePaths.map(path=>({path})),consumers:[]};
+ const result=mapAdvancementConsumers({review:actualReview,mesh:renderCapabilityMesh(root),registry:actualRegistry});
+ assert.equal(result.status,'explicit_reference_review_ready');
+ for(const [kind,key] of [['lane','systemia-core'],['lane','energy-infrastructure'],['product','aliev']]){
+  const row=result.recipients.find(x=>x.kind===kind&&x.key===key);
+  assert.ok(row,key);assert.deepEqual(row.matched_paths,gatePaths);
+ }
+ assert.deepEqual(result.unmapped_paths,[]);
+ assert.equal(result.coverage_complete,false);assert.equal(result.live_adoption_verified,false);
+ assert.equal(result.execution_authority,false);assert.ok(result.recipients.every(x=>!x.acknowledged&&!x.dispatch_authorized));
+});
