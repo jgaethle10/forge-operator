@@ -89,6 +89,12 @@ jobs:
           check systemia/media-studio/voice-local-whisper.mjs 5bd33e0cd295bcbe81b3bedd8e9e8aabadad99e8
           check tests/media-voice-local-whisper.test.mjs 245da37bd973d0983a56cc0abbafc8d22b52551e
           check tests/media-voice-asr-evidence.test.mjs 4bb1ed46324c6cffcaedd967468d696755f133aa
+      - name: Provide existing media test dependency on ephemeral runner
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
       - name: Replay audio hash, transcript fidelity and mock recognizer contracts
         run: |
           ffmpeg -version
