@@ -38,6 +38,9 @@ spec = importlib.util.spec_from_file_location(
     "voice_foundry_workstation", HERE / "voice-foundry-workstation.py")
 workstation = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(workstation)
+bella_spec = importlib.util.spec_from_file_location("bella_pilot_browser", HERE / "bella-pilot-browser.py")
+bella_pilot = importlib.util.module_from_spec(bella_spec)
+bella_spec.loader.exec_module(bella_pilot)
 
 PORT = 8766
 MAX_POST_BYTES = 4096
@@ -80,6 +83,10 @@ def verified_receipt(folder, voice, script):
             or d.get("humanPronunciationApproved") is not False
             or d.get("genuineNativeSynthesis") is not True):
         raise ValueError("UNVERIFIED_VOICE_GENERATION_OR_RELEASE_STATE")
+    if voice == bella_pilot.VOICE and (d.get("syntheticBellaPilot") is not True or
+            d.get("liveConversationVerified") is not False or
+            d.get("resolvedProfile", {}).get("voiceId") != bella_pilot.VOICE):
+        raise ValueError("UNVERIFIED_SYNTHETIC_BELLA_RECEIPT")
     for filename, digest_field in (("native.wav", "nativeWavSha256"),
                                    ("preview.mp3", "previewMp3Sha256")):
         if d.get("nativeWav" if filename.endswith("wav") else "previewMp3") != filename:
@@ -116,15 +123,25 @@ class Studio:
 
     @staticmethod
     def _default_runner(voice, text_path, folder):
+        command = ([sys.executable, str(HERE / "bella-pilot-browser.py"), str(text_path), str(folder)]
+                   if voice == bella_pilot.VOICE else
+                   [sys.executable, str(HERE / "voice-foundry-workstation.py"),
+                    "--voice", voice, "--text-file", str(text_path), "--output", str(folder)])
         p = subprocess.run(
-            [sys.executable, str(HERE / "voice-foundry-workstation.py"),
-             "--voice", voice, "--text-file", str(text_path), "--output", str(folder)],
+            command,
             text=True, capture_output=True, timeout=360, check=False)
         if p.returncode:
             raise RuntimeError("NATIVE_WORKSTATION_RENDER_FAILED")
 
     def submit(self, voice, text):
         script, _ = workstation.validate(voice, text)
+        return self._queue(voice, script)
+
+    def submit_bella_pilot(self, scenario):
+        review = bella_pilot.review_fixture(scenario)
+        return self._queue(bella_pilot.VOICE, review["script"]), review
+
+    def _queue(self, voice, script):
         with self.lock:
             pending = sum(j["state"] in ("queued", "rendering") for j in self.jobs.values())
             if pending >= MAX_PENDING or len(self.jobs) >= MAX_JOBS_PER_SESSION:
@@ -321,7 +338,7 @@ class Handler(BaseHTTPRequestHandler):
         parts = path.strip("/").split("/")
         is_review = (len(parts) == 4 and parts[:2] == ["api", "jobs"]
                      and parts[3] == "review")
-        if path != "/api/render" and not is_review:
+        if path not in ("/api/render", "/api/bella-pilot") and not is_review:
             return self.send_json(404, {"error": "NOT_FOUND"})
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
             return self.send_json(415, {"error": "JSON_REQUIRED"})
@@ -341,6 +358,11 @@ class Handler(BaseHTTPRequestHandler):
                 saved = self.server.studio.save_review(
                     parts[2], data["scores"], data["notes"], data["fluent"])
                 return self.send_json(200, saved)
+            if path == "/api/bella-pilot":
+                if set(data) != {"scenario"}:
+                    raise ValueError("SYNTHETIC_SCENARIO_REQUIRED")
+                jobid, review = self.server.studio.submit_bella_pilot(data["scenario"])
+                return self.send_json(202, {"jobId": jobid, "state": "queued", "pilot": review})
             if set(data) != {"voice", "script"}:
                 raise ValueError("INVALID_FIELDS")
             jobid = self.server.studio.submit(data["voice"], data["script"])
@@ -399,6 +421,22 @@ Hear the result using Evercraft's local Kokoro engine.</p>
   <div class="row"><button id="render">Generate private audition</button>
     <span class="muted" id="progress" role="status" aria-live="polite">Ready to audition</span></div>
 </div>
+<div class="panel">
+  <div class="eyebrow">Bella · English conversation practice</div>
+  <h2>Review a synthetic caller scenario</h2>
+  <p>Choose a fixed test caller. Hear the original pilot response using native af_bella if the owned model is available. No microphone, customer information, live call or model training.</p>
+  <label for="bellaScenario">Test caller</label>
+  <select id="bellaScenario">
+    <option value="hours">What are your office hours?</option>
+    <option value="callback">Can someone call me back?</option>
+    <option value="coverage">Can you tell me whether I am covered?</option>
+    <option value="claim">I need help with a claim.</option>
+    <option value="human">I would like to speak to a person.</option>
+    <option value="emergency">There is an immediate danger.</option>
+  </select>
+  <div class="row"><button id="bellaRender" type="button">Hear Bella's pilot response</button></div>
+  <p id="bellaDecision" role="status" class="muted"></p>
+</div>
 <div class="panel" id="result" aria-live="polite">
   <div class="eyebrow">Private listening room</div>
   <h2>Your take is ready.</h2>
@@ -417,7 +455,7 @@ Hear the result using Evercraft's local Kokoro engine.</p>
   </div>
 </div>
 <p class="foot">All processing runs on this computer. No public access, voice cloning, uploads,
-or automatic publication. Bella V05 stays protected in its separate approved-reference lab.
+or automatic publication. Bella V05 stays protected; its pilot playback accepts only original synthetic oracle responses.
 This local-only prototype is not accessible from an iPhone on another device.</p>
 </main>
 <script nonce="@@NONCE@@">
@@ -467,16 +505,21 @@ async function initialize(){
   }catch(e){progress.textContent="Voice catalog unavailable."}
 }
 lang.addEventListener("change",loadVoices);
-button.addEventListener("click",async()=>{
-  if(button.disabled)return;
-  button.disabled=true;result.style.display="none";
+const bellaButton=document.getElementById("bellaRender");
+async function runAudition(endpoint,payload){
+  if(button.disabled||bellaButton.disabled)return;
+  button.disabled=true;bellaButton.disabled=true;result.style.display="none";
+  player.pause();currentJobId=null;
+  document.getElementById("bellaDecision").textContent="";
+  document.getElementById("reviewStatus").textContent="";
   progress.textContent="Submitting your private audition…";
   try{
-    const req=await fetch("/api/render",{method:"POST",
+    const req=await fetch(endpoint,{method:"POST",
       headers:{"Content-Type":"application/json","X-Voice-Foundry-Token":token},
-      body:JSON.stringify({voice:voice.value,script:script.value})});
+      body:JSON.stringify(payload)});
     if(!req.ok){throw Error("Please check the selected voice, text length or queue capacity.");}
     const created=await req.json();
+    if(created.pilot)document.getElementById("bellaDecision").textContent="Expected route: "+created.pilot.route+" | "+created.pilot.script;
     const id=created.jobId;
     for(let i=0;i<360;i++){
       const r=await fetch("/api/jobs/"+id);
@@ -498,8 +541,10 @@ button.addEventListener("click",async()=>{
     }
     throw Error("Review is still processing. Try again later.");
   }catch(e){progress.textContent=e.message}
-  finally{button.disabled=false}
-});
+  finally{button.disabled=false;bellaButton.disabled=false}
+}
+button.addEventListener("click",()=>runAudition("/api/render",{voice:voice.value,script:script.value}));
+bellaButton.addEventListener("click",()=>runAudition("/api/bella-pilot",{scenario:document.getElementById("bellaScenario").value}));
 document.getElementById("saveReview").addEventListener("click",async()=>{
   if(!currentJobId)return;
   const scores={};
