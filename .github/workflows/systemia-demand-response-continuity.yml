@@ -1,0 +1,35 @@
+name: Systemia Demand Response Continuity
+on:
+  pull_request:
+    paths:
+      - 'systemia/autonomy/raven-phone-*.mjs'
+      - 'systemia/autonomy/raven-twilio-readonly-inspect*.mjs'
+      - '.github/workflows/systemia-demand-response-continuity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovered-phone-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify recovered blob identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          check() { test "$(git hash-object "systemia/autonomy/$1")" = "$2"; }
+          check raven-phone-demand.mjs a511189382feb5910173b677da27163013dc44fb
+          check raven-phone-ingress.mjs 341409d601009cdf9bb3c14c56fa3817fc65b7f6
+          check raven-twilio-readonly-inspect.mjs fcc982a4e0e179b705e33f8a601ba6a446d5464f
+          check raven-phone-demand.test.mjs f1681518935f714a84e3b123c50d1501338bc4f0
+          check raven-phone-ingress.test.mjs f81c84e21d0d9e3ed524ae9a3cca5d32f25aec44
+          check raven-twilio-readonly-inspect.test.mjs e867a27d9498742e788fea6f5bc975a0bfc779bb
+      - name: Replay original synthetic contracts
+        run: |
+          node --test systemia/autonomy/raven-phone-demand.test.mjs systemia/autonomy/raven-phone-ingress.test.mjs systemia/autonomy/raven-twilio-readonly-inspect.test.mjs
