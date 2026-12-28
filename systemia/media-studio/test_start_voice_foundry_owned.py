@@ -109,6 +109,34 @@ class OwnedVoiceLaunchTests(unittest.TestCase):
                     app.bella_native_proof(str(root))
                 run.assert_not_called()
 
+    def test_native_proof_preserves_hash_bound_fixture_and_private_receipt(self):
+        # Synthetic PCM/MP3 fixture only, not a neural audio claim.
+        import tempfile, json, hashlib
+        from types import SimpleNamespace
+        from test_bella_pilot_browser import fake_bella_runner
+        from unittest.mock import Mock
+        from subprocess import CompletedProcess
+        review={"route":"callback_request_review","script":"A synthetic practice response.","review_key":"a"*64}
+        module=SimpleNamespace(VOICE="af_bella",review_fixture=Mock(return_value=review),
+            sha=lambda p:hashlib.sha256(Path(p).read_bytes()).hexdigest())
+        def fixture_renderer(args,**kwargs):
+            self.assertEqual(kwargs["env"]["HF_HUB_OFFLINE"],"1")
+            fake_bella_runner("af_bella",Path(args[2]),Path(args[3]))
+            return CompletedProcess(args,0)
+        with tempfile.TemporaryDirectory() as tmp:
+            with patch.object(app,"bella_preflight",return_value={"localDependenciesPresent":True,"originalPilotReplayAvailable":True}), \
+                 patch.object(app,"load_bella_pilot",return_value=module), \
+                 patch.object(app.subprocess,"run",side_effect=fixture_renderer):
+                r=app.bella_native_proof(tmp)
+            proof=Path(r["directory"])
+            self.assertTrue((proof/"audio/native.wav").is_file())
+            self.assertEqual(r["wav_sha256"],module.sha(proof/"audio/native.wav"))
+            self.assertEqual((proof/"proof.json").stat().st_mode&0o777,0o600)
+            self.assertFalse((proof/"script.txt").exists())
+            self.assertFalse(json.loads((proof/"proof.json").read_text())["live_conversation_verified"])
+            self.assertFalse(r["human_listening_approved"])
+            self.assertFalse(r["release_authorized"])
+
 
 if __name__=="__main__":
     unittest.main()
