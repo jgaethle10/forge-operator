@@ -715,3 +715,47 @@ test('independent processes competing for a prepared lease yield one fresh dispa
     fs.rmSync(root,{recursive:true,force:true});
   }
 });
+
+
+test('interrupted start after durable permit consumption holds instead of issuing fresh dispatch authority', () => {
+  // Build the actual durable intermediate state using existing APIs. This
+  // models an interruption at two boundaries; it is not a power-loss test.
+  for (const meterAlreadyCommitted of [false,true]) {
+    const {root,gate,passport,meter}=setup();
+    try {
+      const prepared=prepare(gate,{request:{report:'synthetic interrupted start'}});
+      const lease=prepared.lease, id=lease.lease_id;
+      const consumed=passport.consumeActionPermit({
+        permit_id:lease.permit_id,actor_ref:lease.actor_ref,
+        request_fingerprint:lease.request_fingerprint,
+        idempotency_key:'execution:'+id+':permit:consume',
+        evidence_ref:'fixture:interrupted-start',consumed_at:'2026-09-27T18:01:00Z',
+      });
+      assert.equal(consumed.state,'consumed');
+      if(meterAlreadyCommitted)meter.commitReservation({
+        reservation_id:lease.meter_reservation_id,
+        idempotency_key:'execution:'+id+':meter:commit',
+        evidence_ref:'fixture:interrupted-start',source:'evercraft_execution_gate',
+        occurred_at:'2026-09-27T18:01:00Z',
+      });
+      const restarted=new EvercraftExecutionGate({
+        stateDir:path.join(root,'gate'),passportStateDir:path.join(root,'passport'),
+        meterStateDir:path.join(root,'meter'),routeLedgerPath:path.join(root,'routes.json'),
+      });
+      assert.equal(restarted.getLease(id).state,'prepared');
+      const retry={lease_id:id,idempotency_key:'fixture:interrupted:retry',
+        start_evidence_ref:'fixture:retry',started_at:'2026-09-27T18:02:00Z'};
+      const held=restarted.startExecution(retry);
+      assert.equal(held.state,'start_failed');
+      assert.equal(held.dispatch_allowed,false);
+      assert.equal(held.lease.reconciliation_required,true);
+      assert.equal(held.lease.failure_reason,'fresh_permit_consumption_required');
+      assert.equal(restarted.startExecution(retry).dispatch_allowed,false);
+      assert.throws(()=>restarted.startExecution({...retry,idempotency_key:'fixture:another-retry'}),/lease_not_prepared/);
+      const state=restarted.meter.getEntitlementState('ent_rivet_reports',{at:'2026-09-27T18:03:00Z'});
+      assert.equal(state.used,meterAlreadyCommitted?1:0);
+      assert.equal(state.reserved,meterAlreadyCommitted?0:1);
+      assert.equal(restarted.passport.getActionPermitState(lease.permit_id,{at:'2026-09-27T18:03:00Z'}).consumed,true);
+    } finally {fs.rmSync(root,{recursive:true,force:true});}
+  }
+});

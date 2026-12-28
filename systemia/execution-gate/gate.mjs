@@ -596,6 +596,27 @@ export class EvercraftExecutionGate {
         return { state: 'start_failed', lease: failed, dispatch_allowed: false };
       }
 
+      // A persisted permit consumption without a persisted STARTED event
+      // is an interrupted start, not a new dispatch authorization. Preserve
+      // capacity and evidence for reconciliation; never replay the specialist.
+      if (permitConsumption.state !== 'consumed') {
+        const failed = this.#leaseEvent({
+          leaseId,
+          idempotencyKey,
+          state: 'start_failed',
+          base: current,
+          at: startedAt,
+          extra: {
+            failure_stage: 'passport_permit_reconciliation',
+            failure_reason: 'fresh_permit_consumption_required',
+            permit_consumption_receipt: permitConsumption.receipt?.receipt_hash || null,
+            reconciliation_required: true,
+            dispatch_allowed: false,
+          },
+        });
+        return { state: 'start_failed', lease: failed, dispatch_allowed: false };
+      }
+
       let meterCommit = null;
       if (current.meter_reservation_id) {
         try {
