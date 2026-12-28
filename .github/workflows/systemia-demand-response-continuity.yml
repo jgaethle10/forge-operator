@@ -5,6 +5,10 @@ on:
       - 'systemia/autonomy/raven-phone-*.mjs'
       - 'systemia/autonomy/raven-twilio-readonly-inspect*.mjs'
       - 'systemia/mcp/fabric-local-runtime.mjs'
+      - 'systemia/media-studio/voice-foundry-*.py'
+      - 'systemia/media-studio/test_voice_foundry_*.py'
+      - 'systemia/media-studio/start-voice-foundry-owned.py'
+      - 'systemia/media-studio/test_start_voice_foundry_owned.py'
       - '.github/workflows/systemia-demand-response-continuity.yml'
   workflow_dispatch:
 permissions:
@@ -38,3 +42,25 @@ jobs:
           node --test systemia/autonomy/raven-phone-demand.test.mjs systemia/autonomy/raven-phone-ingress.test.mjs systemia/autonomy/raven-twilio-readonly-inspect.test.mjs
       - name: Replay current Fabric HTTP integration
         run: node --test systemia/autonomy/raven-phone-fabric-http.test.mjs
+  recovered-voice-workstation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_DATASETS_OFFLINE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Replay existing offline voice safeguards
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd systemia/media-studio
+          python -m unittest -v test_voice_foundry_multilingual_casting test_voice_foundry_original_character_recipes test_voice_foundry_workstation test_voice_foundry_local_studio test_start_voice_foundry_owned
+          python voice-foundry-workstation.py --list-voices > /tmp/voices.json
+          python -c "import json; c=json.load(open('/tmp/voices.json')); assert len(c)==12 and 'af_bella' not in c; assert c['ef_dora']['language']=='es-ES'; assert all(not x['releasedForEvercraft'] for x in c.values())"
