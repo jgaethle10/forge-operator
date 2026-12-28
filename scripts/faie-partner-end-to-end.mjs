@@ -3,6 +3,7 @@
 // --require-ui-parity additionally proves the deployed owned HTML exactly matches this revision.
 import { readFileSync } from 'node:fs';
 import { createHash } from 'node:crypto';
+import { summarizeWaterGate } from '../systemia/faie/water-gate-diagnostic.mjs';
 
 const origin = (process.env.EVERCRAFT_OPERATOR_EDGE_ORIGIN || 'https://fabric.systemiacommandcenters.com').replace(/\/+$/, '');
 const expected = 'https://fabric.systemiacommandcenters.com';
@@ -106,6 +107,7 @@ try {
     ],
     horizon_days: 90
   });
+  receipt.water_gate_diagnostic = summarizeWaterGate(before, inv);
   check(inv.schema === 'evercraft.faie.investigation.v1', 'investigation_schema');
   check(Array.isArray(inv.findings) && inv.findings.length > 0, 'real_findings_returned');
   check(Array.isArray(inv.unknowns) && inv.unknowns.length > 0, 'unknowns_not_suppressed');
