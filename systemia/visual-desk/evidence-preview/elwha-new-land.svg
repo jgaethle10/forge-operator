@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350" role="img">
+<title>A river builds land. Then reshapes it.</title>
+<desc>New land decreased by 4.5 ha | between 2016 and 2018. | Published estimates and arithmetic. | Not a new survey or permanent habitat. | https://doi.org/10.3389/fevo.2023.1233903 | https://github.com/jgaethle10/forge-operator/blob/de33735ead78ade937d553ed13eb9b690d187556/systemia/research/earth-pulse-elwha-hanford-20261215/receipt.json</desc>
+<rect width="1080" height="1350" fill="#080b0b"/>
+<rect x="60" y="187" width="8" height="48" rx="4" fill="#4fb8ff"/>
+<text x="84" y="221" font-family="Arial,sans-serif" font-size="28" fill="#b7bdc5" font-weight="700">EVERCRAFT / RESEARCH</text>
+<text x="84" y="269" font-family="Arial,sans-serif" font-size="24" fill="#b79a56" font-weight="700">REPORTED EVIDENCE  •  REVIEW PREVIEW</text>
+<text x="82" y="350" font-family="Arial,sans-serif" font-size="60" fill="#f5f5f2" font-weight="700">A river builds land.</text>
+<text x="82" y="420" font-family="Arial,sans-serif" font-size="60" fill="#f5f5f2" font-weight="700">Then reshapes it.</text>
+<text x="84" y="475" font-family="Arial,sans-serif" font-size="30" fill="#b7bdc5" font-weight="400">Elwha River delta | New surface area</text>
+<rect x="70" y="509" width="940" height="350" rx="24" fill="#111719"/>
+<text x="100" y="557" font-family="Arial,sans-serif" font-size="28" fill="#f5f5f2" font-weight="700">2016 | derived estimate</text>
+<rect x="100" y="573" width="680" height="26" rx="13" fill="#283236"/>
+<rect x="100" y="573" width="680" height="26" rx="13" fill="#4fb8ff"/>
+<text x="796" y="595" font-family="Arial,sans-serif" font-size="26" fill="#f5f5f2" font-weight="700">31.3 ha</text>
+<text x="100" y="697" font-family="Arial,sans-serif" font-size="28" fill="#f5f5f2" font-weight="700">2018 | reported estimate</text>
+<rect x="100" y="713" width="680" height="26" rx="13" fill="#283236"/>
+<rect x="100" y="713" width="582.2364217252396" height="26" rx="13" fill="#b79a56"/>
+<text x="796" y="735" font-family="Arial,sans-serif" font-size="26" fill="#f5f5f2" font-weight="700">26.8 ha</text>
+<text x="100" y="839" font-family="Arial,sans-serif" font-size="22" fill="#b7bdc5" font-weight="400">Common zero-based scale: 0–31.3 ha</text>
+<text x="84" y="923" font-family="Arial,sans-serif" font-size="33" fill="#f5f5f2" font-weight="700">New land decreased by 4.5 ha</text>
+<text x="84" y="965" font-family="Arial,sans-serif" font-size="33" fill="#f5f5f2" font-weight="700">between 2016 and 2018.</text>
+<text x="84" y="1040" font-family="Arial,sans-serif" font-size="26" fill="#b7bdc5" font-weight="400">Published estimates and arithmetic.</text>
+<text x="84" y="1074" font-family="Arial,sans-serif" font-size="26" fill="#b7bdc5" font-weight="400">Not a new survey or permanent habitat.</text>
+<rect x="84" y="1102" width="912" height="2" rx="0" fill="#283236"/>
+<text x="84" y="1149" font-family="Arial,sans-serif" font-size="23" fill="#b7bdc5" font-weight="400">Perry et al. (2023) | Earth Pulse receipt</text>
+</svg>
