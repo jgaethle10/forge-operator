@@ -44,6 +44,7 @@ import { renderEarthWorksSimulator } from './earthworks-simulator-page.mjs';
 import { serveAidenLab } from './aiden-lab-public-route.mjs';
 import { serveRewardsPreview } from './rewards-public-route.mjs';
 import { createFabricFaieSurface } from './fabric-faie-runtime.mjs';
+import { createRavenPhoneIngress } from '../autonomy/raven-phone-ingress.mjs';
 import {gatherGitEntriesAsync,makePublicSnapshot} from '../hudson/publish-public-snapshot.mjs';
 import {createHudsonFeedCache} from '../hudson/public-feed-cache.mjs';
 import { resolveRomanContinuity } from '../domain-shield/roman-funnel.mjs';
@@ -427,6 +428,10 @@ export async function startFabricLocalRuntime({
   faieStateDir='',
   faieCollectorConfig=null,
   faieSurfaceEnabled=true,
+  // Explicit in-process opt-in for isolated replay; never inherited from legacy environment.
+  ravenPhoneIngressEnabled=false,
+  ravenPhoneIngressSecret='',
+  ravenPhoneIngressDir='',
   visualStateDir='',
   visualOrigin='',
   visualIngestToken='',
@@ -451,6 +456,9 @@ export async function startFabricLocalRuntime({
   wingCourierRouteEnabled=process.env.EVERCRAFT_WING_COURIER_ROUTE_ENABLED==='1',
 }={}) {
   const wingCourierProxy=createWingCourierFabricProxy({enabled:wingCourierRouteEnabled});
+  const phoneIngress=createRavenPhoneIngress(ravenPhoneIngressEnabled===true ? {
+    secret:ravenPhoneIngressSecret,stateDir:ravenPhoneIngressDir,
+  } : {});
   // Explicit owner-local opt-in; package and signer paths never come from clients.
   const fallenBootstrap=createFallenBootstrap({
     enabled:process.env.EVERCRAFT_FALLEN_BOOTSTRAP_ENABLED==='1',
@@ -839,6 +847,11 @@ export async function startFabricLocalRuntime({
     visual_desk_ingest_ready:visualIngestReady(),
     visual_desk_ingest_authority:'authenticated_materialization_only',
     visual_desk_ingest_publication_authority:false,
+    raven_phone_private_ingress_ready:phoneIngress.ready,
+    raven_phone_private_ingress_path:phoneIngress.path,
+    raven_phone_private_ingress_state:phoneIngress.state,
+    raven_phone_outbound_authority:false,
+    raven_phone_payment_authority:false,
     faie_native_surface:Boolean(faieSurface),
     faie_public_path:faieSurface?'/faie/':null,
     faie_public_api:faieSurface?'/api/faie':null,
@@ -881,6 +894,9 @@ export async function startFabricLocalRuntime({
         if(req.method==='HEAD')return res.end();
         return res.end(payload);
       }
+
+      // Preserve custom-host isolation above. No public CORS or legacy env activation.
+      if(await phoneIngress.handle(req,res))return;
 
       // Private, optional department-to-department envelope relay over the
       // already-owned Fabric HTTPS frontend. Disabled without an explicit
