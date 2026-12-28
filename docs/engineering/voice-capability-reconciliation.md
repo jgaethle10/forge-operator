@@ -53,3 +53,23 @@ The current preceding CI checkpoint [52379417845](https://github.com/jgaethle10/
 Preceding combined CI [52380810277](https://github.com/jgaethle10/forge-operator/actions/runs/52380810277) at `5cf787b874fc3e5052c06e683ba37c597a9012e3` passed 24 original phone tests, 23 recovered pilot tests, 8 coaching tests, 6 Fabric HTTP tests, 35 workstation tests, and 14 ASR tests: 110/110. These are synthetic/protocol proofs, not live speech.
 
 Extend the existing local Voice Foundry studio and its existing single-worker queue instead of opening a new service. Six fixed English caller scenarios use the original December pilot's actual Node oracle and its native English af_bella renderer (`voice-foundry/bella_native_audition.py`); the new adapter uses the existing native function and fails closed if the approved local model is unavailable. The normal stock catalog still excludes Bella. The pilot accepts scenario keys only, not arbitrary scripts, customer information or microphone recordings; retains private synthetic review artifacts, with the existing audio digest checks, playback, and human listening scorecard. This is controlled playback, not live conversational inference, speech recognition or training. New HTTP tests use mock audio, not neural inference, and fresh CI plus actual owned-node native audio listening are required. The offline launch path remains loopback only, not reachable from the office or another phone without separately approved existing authenticated access. Do not proxy publicly or expose private tokens. No live service, office install, spending or model acquisition.
+
+## Owned host verification gate
+
+At pin `238e2dd44980962ec1fe4b500dbe01ef2a27e535`, [CI 52383069611](https://github.com/jgaethle10/forge-operator/actions/runs/52383069611) passed all 118 tests: 61 phone, pilot, coaching and HTTP cases; 43 workstation and browser cases; 14 ASR cases. Browser wording comparisons use Raven's existing local-only inference request contract and fixed synthetic follow-ups. Test model replies and audio are fixtures; no genuine inference, telephone connection or audio rendering claim follows from these receipts.
+
+The existing owned launcher now has two operator modes. From an independently reviewed checkout on the actual owned Linux inference host, using the already installed Python environment:
+
+```sh
+python3 systemia/media-studio/start-voice-foundry-owned.py --bella-check-only
+```
+
+This replays the original callback scenario, checks dependency presence, observes only existing Raven loopback health metadata and checks the existing token-file permission gate if explicitly enabled. No model download, inference, credential disclosure or install. A reported local provider is not independent model/process verification.
+
+For a deliberate synthetic native audio test after preflight, use the existing owner-only Voice Foundry review directory (or another already authorized owner-only directory):
+
+```sh
+python3 systemia/media-studio/start-voice-foundry-owned.py --bella-native-proof --data-dir "$HOME/.local/share/evercraft/voice-foundry/reviews"
+```
+
+This invokes the original Bella native English renderer for one fixed callback response, enforces offline settings, validates the actual generated WAV/MP3 against the existing receipt verifier and retains a unique private proof folder with hashes and elapsed rendering time. A missing dependency, model or unsafe output directory holds. This tests native synthesis, not naturalness or streaming latency; operator listening and weight-digest verification remain separate. No new daemon, production activation, provider fallback, live call, training or office install. The new operator flags are staged and require fresh CI. ChatGPT's public Evercraft connector provides discovery, not terminal control or authenticated deployment; no owned-node execution is claimed.
