@@ -38,9 +38,14 @@ jobs:
           node systemia/circular-recovery/etlf-heat-budget.proof.mjs
           node systemia/circular-recovery/etlf-evidence-coverage.proof.mjs
           node systemia/circular-recovery/etlf-cross-site.proof.mjs
-          python3 systemia/circular-recovery/wa-material-preview.test.py
-          python3 systemia/circular-recovery/wa-workbook-inventory.test.py
+          # Dynamic fixture imports must not leave untracked bytecode before the strict QA proof.
+          python3 -B systemia/circular-recovery/wa-material-preview.test.py
+          python3 -B systemia/circular-recovery/wa-workbook-inventory.test.py
           node --test systemia/organism/goal-continuation-inventory.test.mjs
+          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+            echo 'Recovered proof step changed checkout; retain strict QA hold.' >&2
+            exit 1
+          fi
 
       - name: Verify or install media runtime
         run: |
