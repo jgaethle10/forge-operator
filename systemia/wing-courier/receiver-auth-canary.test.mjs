@@ -29,7 +29,7 @@ function fixture(t,wing='fallen'){
   receiverPrivateKeyFile:secret('fallen.decrypt.key',privatePem(receiver.privateKey)),
   receiverSigningKeyFile:secret('fallen.sign.key',privatePem(ack.privateKey)),
   destinationDir:dest,
-  senderVerifyPublicKeys:{[wing==='harbor'?'fallen':'harbor']:secret('trusted-signer.pub',publicPem(sender.publicKey))}
+  senderVerifyPublicKeys:{[({'harbor':'fallen','fallen':'harbor','systemia-research':'nextgen-research','nextgen-research':'systemia-research'})[wing]]:secret('trusted-signer.pub',publicPem(sender.publicKey))}
  };
  const configPath=secret('config.json',JSON.stringify(cfg));
  return {configPath,token};
@@ -173,4 +173,48 @@ test('Harbor never sends receiver token to disabled route or unsafe anonymous su
  assert.equal(unsafe.reason,'unexpected_anonymous_access');
  assert.equal(count,1);
  assert.throws(()=>receiverAuthUrlForWing('saban'),/unsupported_wing/);
+});
+
+test('research peers use only their exact owned inbox and never expose tokens or inbox items',async t=>{
+ for(const wing of ['systemia-research','nextgen-research']){
+  const f=fixture(t,wing),calls=[];
+  const report=await probe(f.configPath,async(url,opts)=>{
+   calls.push({url,opts});
+   return calls.length===1?denied(401):inbox({wing,items:[{private:'not-for-output'}]});
+  },true,wing);
+  assert.equal(report.authenticatedRouteReady,true);
+  assert.equal(report.systemiaAdmissionGranted,false);
+  assert.equal(calls.length,2);
+  assert.ok(calls.every(c=>c.url==='https://fabric.systemiacommandcenters.com/api/internal/wing-courier/v1/inbox?wing='+wing));
+  assert.equal(calls[0].opts.headers.authorization,undefined);
+  assert.equal(calls[1].opts.headers.authorization,'Bearer '+f.token);
+  assert.doesNotMatch(JSON.stringify(report),/not-for-output|items/);
+  assert.doesNotMatch(JSON.stringify(report),new RegExp(f.token));
+ }
+});
+
+test('research config cannot trust commercial signers or configure Intake',async t=>{
+ const f=fixture(t,'nextgen-research');
+ const cfg=JSON.parse(fs.readFileSync(f.configPath,'utf8'));
+ const key=cfg.senderVerifyPublicKeys['systemia-research'];
+ cfg.senderVerifyPublicKeys={harbor:key};
+ fs.writeFileSync(f.configPath,JSON.stringify(cfg));
+ await assert.rejects(()=>probe(f.configPath,()=>{throw Error('must not fetch')},true,'nextgen-research'),/trusted_senders_scope_mismatch/);
+ cfg.senderVerifyPublicKeys={'systemia-research':key};
+ cfg.intakeStateDir=cfg.destinationDir;
+ cfg.passportStateDir=cfg.destinationDir;
+ fs.writeFileSync(f.configPath,JSON.stringify(cfg));
+ await assert.rejects(()=>probe(f.configPath,()=>{throw Error('must not fetch')},true,'nextgen-research'),/research_custody_only/);
+});
+
+test('research identity cannot accept commercial inbox schema or unexpected anonymous success',async t=>{
+ const f=fixture(t,'systemia-research');
+ let count=0;
+ const wrong=await probe(f.configPath,async()=>++count===1?denied(401):inbox({wing:'fallen'}),true,'systemia-research');
+ assert.equal(wrong.authenticatedRouteReady,false);
+ assert.equal(wrong.reason,'broker_inbox_contract_mismatch');
+ count=0;
+ const anonymous=await probe(f.configPath,async()=>{count++;return inbox({wing:'systemia-research'})},true,'systemia-research');
+ assert.equal(count,1);
+ assert.equal(anonymous.authenticatedRouteReady,false);
 });

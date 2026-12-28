@@ -46,3 +46,23 @@ for(const initialLoc of [STUDIO,RELATIVE]){
     }finally{fs.rmSync(root,{recursive:true,force:true})}
   });
 }
+
+const STATUS='https://jgaethle10.github.io/forge-operator/site-status/roman/';
+const STATUS_PATH=new URL(STATUS).pathname;
+for(const initialLoc of [STATUS,STATUS_PATH]){
+  test('crawl pressure retains existing technical status URL over two refreshes',async()=>{
+    const root=makeTempSitemap(initialLoc);
+    try{
+      for(const now of ['2026-12-08T16:00:00.000Z','2026-12-08T16:15:00.000Z']){
+        await buildCrawlPressure({root,now,origin:'',broadcast:false});
+        const xml=fs.readFileSync(path.join(root,'public','sitemap.xml'),'utf8');
+        assert.equal(xml.split('<loc>'+STATUS+'</loc>').length-1,1);
+        assert.equal(xml.split('<loc>'+STATUS_PATH+'</loc>').length-1,0);
+        assert.equal(xml.split('<loc>/evidence/</loc>').length-1,1);
+        assert.doesNotMatch(xml,/<loc>[^<]*\/campaigns\/roman\//);
+        const state=JSON.parse(fs.readFileSync(path.join(root,'public','chum','crawl-state.json'),'utf8'));
+        assert.equal(Boolean(state.entries[STATUS_PATH]),false);
+      }
+    }finally{fs.rmSync(root,{recursive:true,force:true})}
+  });
+}

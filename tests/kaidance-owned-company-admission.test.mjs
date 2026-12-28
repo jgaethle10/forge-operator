@@ -59,3 +59,28 @@ test('existing organism and Core use one bool, one resident, one publisher, and 
  assert.doesNotMatch(fs.readFileSync('systemia/compute/kaidance-company-resident-admission.mjs','utf8'),
   /setInterval\(|setTimeout\(|systemctl|cron:|spawn\(/);
 });
+
+test('archive private flag is stripped from inherited environments and unrelated children',async()=>{
+ const {residentChildEnv}=await import('../systemia/core/resident-supervisor.mjs');
+ const os=await import('node:os');
+ const env={KEEP:'yes',SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED:'true',SYSTEMIA_GMAIL_ARCHIVE_ROOT:'/untrusted'};
+ const archive={enabled:true,root:'/untrusted/override'};
+ for(const service of ['portfolio-sentinel','mission-publisher','unknown'])
+  assert.deepEqual(residentChildEnv(env,service,null,archive),{KEEP:'yes'});
+ assert.deepEqual(residentChildEnv(env,'kaidance-company-heartbeat'),{KEEP:'yes'});
+ assert.deepEqual(residentChildEnv({...env,GITHUB_ACTIONS:'true'},'kaidance-company-heartbeat',null,archive),{KEEP:'yes',GITHUB_ACTIONS:'true'});
+ const result=residentChildEnv(env,'kaidance-company-heartbeat',null,archive);
+ assert.deepEqual(result,os.hostname().toLowerCase()==='nextgen'?{
+  KEEP:'yes',SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED:'true',
+  SYSTEMIA_GMAIL_ARCHIVE_ROOT:path.join(os.homedir(),'.local/state/evercraft-revenue-desk')
+ }:{KEEP:'yes'});
+ assert.equal(env.SYSTEMIA_GMAIL_ARCHIVE_ROOT,'/untrusted');
+});
+test('Core uses explicit local archive configuration and the company child uses the dedicated binding',()=>{
+ const core=fs.readFileSync('systemia/compute/runtime-node.mjs','utf8');
+ const runner=fs.readFileSync('systemia/organism/kaidance-company-heartbeat-runner.mjs','utf8');
+ assert.match(core,/privateRevenueArchive: companyHeartbeat\.enabled && kaidanceDeploymentId === 'kaidance-local-resident'/);
+ assert.match(core,/enabled: process\.env\.SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED === 'true'/);
+ assert.doesNotMatch(core,/body\.input\?\.gmail_archive/);
+ assert.match(runner,/root:process\.env\.SYSTEMIA_GMAIL_ARCHIVE_ROOT\|\|''/);
+});

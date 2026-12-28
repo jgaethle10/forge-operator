@@ -456,3 +456,43 @@ test('dispatch recheck detects a new organization hold after permit minting',()=
   assert.ok(ledger.recheckContactBeforeDispatch(check).reasons.includes('organization_registry_missing_or_ambiguous'));
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
+
+test('contact receipt rejects wrong resource and channel before consuming exact permit', () => {
+  const {root,passport,ledger}=setup();
+  try {
+    grantEmail(passport);
+    const prepared=ledger.prepareContactPermit({
+      subject_ref:'contact:acme',channel:'email',actor_ref:'agent:relationship-assistant',
+      content:'approved proof',at:'2026-09-27T18:00:00Z',
+      permit_id:'permit_receipt_scope',permit_idempotency_key:'permit:receipt:scope'
+    });
+    const input={permit_id:'permit_receipt_scope',permit_consumption_idempotency_key:'consume:receipt:scope',
+      interaction_idempotency_key:'event:receipt:scope',subject_ref:'contact:acme',
+      channel:'email',actor_ref:'agent:relationship-assistant',
+      content_fingerprint:prepared.preflight.signals.content_fingerprint,
+      provider_evidence_ref:'mail:provider:fixture',occurred_at:'2026-09-27T18:01:00Z'};
+    assert.throws(()=>ledger.finalizePermittedContact({...input,subject_ref:'contact:alternate'}),/contact_receipt_permit_scope_mismatch/);
+    assert.throws(()=>ledger.finalizePermittedContact({...input,channel:'sms'}),/contact_receipt_permit_scope_mismatch/);
+    assert.equal(passport.getActionPermitState(input.permit_id,{at:input.occurred_at}).consumed,false);
+    assert.equal(ledger.finalizePermittedContact(input).state,'finalized');
+    assert.equal(ledger.finalizePermittedContact(input).state,'finalized');
+    assert.throws(()=>ledger.finalizePermittedContact({...input,provider_evidence_ref:'mail:provider:different'}),/contact_receipt_consumption_mismatch/);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});
+test('contact receipt cannot report a conflicting interaction idempotency key as finalized',()=>{
+  const {root,passport,ledger}=setup();
+  try {
+    grantEmail(passport);
+    ledger.recordEvent({idempotency_key:'event:collision',subject_ref:'contact:alternate',
+      channel:'email',direction:'inbound',event_type:'message',
+      evidence_ref:'mail:fixture:inbound',occurred_at:'2026-09-27T17:00:00Z'});
+    const prepared=ledger.prepareContactPermit({subject_ref:'contact:acme',channel:'email',
+      actor_ref:'agent:relationship-assistant',content:'approved message',at:'2026-09-27T18:00:00Z',
+      permit_id:'permit_collision',permit_idempotency_key:'permit:collision'});
+    assert.throws(()=>ledger.finalizePermittedContact({permit_id:'permit_collision',
+      permit_consumption_idempotency_key:'consume:collision',interaction_idempotency_key:'event:collision',
+      subject_ref:'contact:acme',channel:'email',actor_ref:'agent:relationship-assistant',
+      content_fingerprint:prepared.preflight.signals.content_fingerprint,
+      provider_evidence_ref:'mail:provider:fixture',occurred_at:'2026-09-27T18:01:00Z'}),/contact_receipt_interaction_mismatch/);
+  } finally {fs.rmSync(root,{recursive:true,force:true});}
+});

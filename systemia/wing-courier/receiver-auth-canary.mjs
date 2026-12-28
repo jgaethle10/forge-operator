@@ -8,7 +8,7 @@ import {evaluateWingResidentConfig} from './install-resident.mjs';
 
 export const RECEIVER_AUTH_URL='https://fabric.systemiacommandcenters.com/api/internal/wing-courier/v1/inbox?wing=fallen';
 export function receiverAuthUrlForWing(wing='fallen'){
- if(!['fallen','harbor'].includes(wing))fail('unsupported_wing');
+ if(!['fallen','harbor','systemia-research','nextgen-research'].includes(wing))fail('unsupported_wing');
  return 'https://fabric.systemiacommandcenters.com/api/internal/wing-courier/v1/inbox?wing='+wing;
 }
 const LIMIT=65536;

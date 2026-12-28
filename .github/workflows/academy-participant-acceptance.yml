@@ -1,0 +1,24 @@
+name: Academy participant security acceptance
+on:
+  pull_request:
+    paths:
+      - 'systemia/evercraft-home/**'
+      - 'systemia/raven/**'
+      - 'tests/academy-*.test.mjs'
+      - '.github/workflows/academy-participant-acceptance.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  participant-boundary:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify auth, scoped inference and provider isolation
+        run: node --test tests/academy-participant-http.test.mjs tests/academy-local-inference-boundary.test.mjs tests/academy-research-pilot.test.mjs tests/academy-execution-admission.test.mjs tests/academy-contribution-intake.test.mjs tests/academy-contribution-integrated.test.mjs tests/academy-research-access.test.mjs tests/academy-research-home-binding.test.mjs tests/academy-local-research-slot.test.mjs tests/academy-research-workspace.test.mjs tests/academy-readiness.test.mjs
+      - name: Preserve existing owner runtime compatibility
+        run: node systemia/compute/evercraft-home-runtime.proof.mjs

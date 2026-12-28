@@ -1,0 +1,18 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Reality Engine 003</title><style>body{background:#111827;color:#e5e7eb;font:16px system-ui;margin:24px}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:16px}canvas{width:100%;image-rendering:pixelated;background:#222}button{padding:12px}pre{white-space:pre-wrap}h2{font-size:16px}</style><h1>REALITY-003 | Perspective laboratory</h1><p>CPU reference raycasting. Reprojection eligibility is diagnostic only; every current frame is fully rendered.</p><button id="pause">Pause</button> <button id="reset">Reset</button><main><section><h2>Reference color</h2><canvas id="color" width="256" height="144"></canvas></section><section><h2>Depth (near = bright)</h2><canvas id="depth" width="256" height="144"></canvas></section><section><h2>Object identity</h2><canvas id="ids" width="256" height="144"></canvas></section><section><h2>Motion (red/green)</h2><canvas id="motion" width="256" height="144"></canvas></section></main><pre id="stats"></pre><script type="module">
+import {W,H,render,classify} from './depth-motion.mjs';
+const ctx=Object.fromEntries(['color','depth','ids','motion'].map(k=>[k,document.getElementById(k).getContext('2d')]));
+let f=0,prev=null,run=true,last=0,sum=0,n=0;
+const palette=[[40,50,65],[75,140,80],[230,70,60],[230,190,70],[80,180,220],[170,100,230]];
+function buffer(fn){const im=new ImageData(W,H);for(let i=0;i<W*H;i++)im.data.set([...fn(i),255],4*i);return im}
+function tick(t){requestAnimationFrame(tick);if(!run||t-last<100)return;last=t;const start=performance.now(),r=render(f),ms=performance.now()-start;sum+=ms;n++;
+ctx.color.putImageData(new ImageData(r.color,W,H),0,0);
+ctx.depth.putImageData(buffer(i=>{const d=Number.isFinite(r.depth[i])?Math.round(255*Math.exp(-r.depth[i]/35)):0;return[d,d,d]}),0,0);
+ctx.ids.putImageData(buffer(i=>palette[r.ids[i]]),0,0);
+ctx.motion.putImageData(buffer(i=>r.ids[i]?[128+r.motion[2*i]*30,128+r.motion[2*i+1]*30,128]:[0,0,0]),0,0);
+const c=prev?classify(r,prev):null;
+document.getElementById('stats').textContent=JSON.stringify({frame:f,referenceMeanMs:sum/n,diagnostics:c,exactCandidateFraction:c&&c.candidate?c.exact/c.candidate:null,optimized3DPath:false},null,2);
+prev=r;if(++f>=400){f=0;prev=null}}
+document.getElementById('pause').onclick=e=>{run=!run;e.target.textContent=run?'Pause':'Resume'};
+document.getElementById('reset').onclick=()=>{f=0;prev=null;sum=0;n=0;run=true;document.getElementById('pause').textContent='Pause'};
+requestAnimationFrame(tick);
+</script></html>

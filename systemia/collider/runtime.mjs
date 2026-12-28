@@ -178,6 +178,8 @@ export class KaidanceRuntime {
       mission_fabric_report_receipt: this.lastMissionFabricReport?.receipt_hash || null,
       mission_fabric_degraded_required_sources:
         this.lastMissionFabricReport?.degraded_required_sources?.length ?? null,
+      mission_review_accounting: this.lastMissionFabricReport?.review_accounting || null,
+      count_semantics: 'mission_review_envelope_not_engineering_progress',
       safe_holds: Array.isArray(this.lastMissionFabricReport?.safe_holds)
         ? this.lastMissionFabricReport.safe_holds.map((row) => ({
             category: String(row.category || ''),

@@ -1,0 +1,37 @@
+name: Kaidance owner-confirmed hackathons
+
+on:
+  pull_request:
+    paths:
+      - 'registry/kaidance-hackathon-intake.v1.json'
+      - 'registry/kaidance-company-lanes.v1.json'
+      - 'systemia/organism/kaidance-hackathon-intake.mjs'
+      - 'systemia/organism/kaidance-company-heartbeat-runner.mjs'
+      - 'tests/kaidance-hackathon-intake.test.mjs'
+      - 'tests/kaidance-company-heartbeat.test.mjs'
+      - '.github/workflows/kaidance-owner-hackathons.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'registry/kaidance-hackathon-intake.v1.json'
+      - 'registry/kaidance-company-lanes.v1.json'
+      - 'systemia/organism/kaidance-hackathon-intake.mjs'
+      - 'systemia/organism/kaidance-company-heartbeat-runner.mjs'
+      - 'tests/kaidance-hackathon-intake.test.mjs'
+      - 'tests/kaidance-company-heartbeat.test.mjs'
+      - '.github/workflows/kaidance-owner-hackathons.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate owner welcome source and existing clock only
+        run: node --test tests/kaidance-hackathon-intake.test.mjs tests/kaidance-company-heartbeat.test.mjs tests/kaidance-owned-company-admission.test.mjs

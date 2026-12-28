@@ -111,6 +111,9 @@ jobs:
           npm install --no-save --no-audit --no-fund playwright@1.63.0
           npx playwright install --with-deps chromium
 
+      - name: Verify Next Dollar private commercial and settlement surfaces
+        run: node scripts/probe-next-dollar-owned-browser.mjs
+
       - name: Verify EverMaps desktop, mobile and source-outage browser behavior
         run: node scripts/probe-evermaps-owned-browser.mjs
 

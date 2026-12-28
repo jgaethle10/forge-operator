@@ -61,6 +61,16 @@ export class EvercraftIdentity {
     this.sessionControlFile = path.join(this.stateDir, "session-control.json");
   }
 
+  // Serialize all account-index writers. A crashed writer leaves a hold for
+  // operator inspection; never steal the lock or overwrite an existing account.
+  #withAccountWrite(fn) {
+    fs.mkdirSync(this.stateDir, { recursive: true, mode: 0o700 });
+    const lock = path.join(this.stateDir, ".account-write-lock");
+    try { fs.mkdirSync(lock, { mode: 0o700 }); }
+    catch (e) { if (e.code === "EEXIST") throw new Error("identity_account_write_held"); throw e; }
+    try { return fn(); } finally { fs.rmdirSync(lock); }
+  }
+
   #loginIndex() {
     if (!fs.existsSync(this.loginIndexFile)) return {};
     return JSON.parse(fs.readFileSync(this.loginIndexFile, "utf8"));
@@ -182,7 +192,8 @@ export class EvercraftIdentity {
 
   subjectForLogin(login) {
     const key = safeLogin(login);
-    const subjectRef = this.#loginIndex()[key];
+    const index = this.#loginIndex();
+    const subjectRef = Object.hasOwn(index, key) ? index[key] : null;
     return subjectRef ? this.getSubject(subjectRef) : null;
   }
 
@@ -199,6 +210,7 @@ export class EvercraftIdentity {
     const name = required(displayName, "display_name");
     const secret = validatePassword(password);
     const authority = required(authorityReceiptRef, "authority_receipt_ref");
+    return this.#withAccountWrite(() => {
     const index = this.#loginIndex();
 
     if (Object.keys(index).length > 0) throw new Error("identity_bootstrap_already_completed");
@@ -250,6 +262,71 @@ export class EvercraftIdentity {
       },
       receipt: event,
     };
+    });
+  }
+
+  // Trusted local operator entrypoint ONLY. Not a public signup/claim endpoint.
+  // The injected authority verifier must independently validate the founder's
+  // approval and the adult participant's informed consent for this exact login.
+  // Identity creation grants no Passport scopes, entitlement, work or payment.
+  provisionAcademyParticipant({
+    ownerSubjectRef, login, displayName, password, authorityReceiptRef,
+    consentReceiptRef, verifyEnrollment,
+  } = {}) {
+    const ownerRef = required(ownerSubjectRef, "owner_subject_ref");
+    const loginName = safeLogin(login);
+    const name = required(displayName, "display_name");
+    const secret = validatePassword(password);
+    const authority = required(authorityReceiptRef, "authority_receipt_ref");
+    const consent = required(consentReceiptRef, "consent_receipt_ref");
+    const isHash = x => /^sha256:[a-f0-9]{64}$/.test(x);
+    if (name.length > 120 || !isHash(authority) || !isHash(consent) || authority === consent ||
+        typeof verifyEnrollment !== "function") throw new Error("participant_enrollment_evidence_required");
+    const st = fs.lstatSync(this.stateDir);
+    if (!st.isDirectory() || st.isSymbolicLink() || fs.realpathSync(this.stateDir) !== this.stateDir ||
+        st.uid !== process.getuid() || (st.mode & 0o077) !== 0) throw new Error("participant_private_identity_root_required");
+    return this.#withAccountWrite(() => {
+      const index = this.#loginIndex();
+      const owner = this.getSubject(ownerRef);
+      if (!owner || owner.status !== "active" || !owner.bootstrap_authority_receipt_ref ||
+          !Object.hasOwn(index, owner.login) || index[owner.login] !== ownerRef)
+        throw new Error("participant_owner_required");
+      if (Object.hasOwn(index, loginName) || loginName in Object.prototype)
+        throw new Error("participant_login_exists");
+      // Derive an opaque subject from the single-use approval, not personal data.
+      const ref = "user:academy:" + sha256("academy-enrollment-v1:" + authority).slice(7);
+      if (this.getSubject(ref)) throw new Error("participant_enrollment_already_used_or_held");
+      const binding = Object.freeze({ owner_subject_ref: ownerRef, login: loginName, display_name: name,
+        authority_receipt_ref: authority, consent_receipt_ref: consent });
+      const proof = verifyEnrollment(binding);
+      if (proof?.approved !== true || proof.adult_eligibility_verified !== true ||
+          !Object.keys(binding).every(k => proof[k] === binding[k]) ||
+          typeof proof.expires_at !== "string" || !(Date.parse(proof.expires_at) > Date.now()))
+        throw new Error("participant_enrollment_denied");
+      const now = new Date().toISOString();
+      const salt = randomBytes(24).toString("base64url");
+      const hash = passwordDigest(secret, salt).toString("base64url");
+      const subject = receipt({
+        schema: IDENTITY_SCHEMA, subject_ref: ref, login: loginName, display_name: name,
+        status: "active", credential: { scheme: "scrypt-v1", salt, hash,
+          params: { N: SCRYPT.N, r: SCRYPT.r, p: SCRYPT.p, keylen: SCRYPT.keylen } },
+        enrollment_authority_receipt_ref: authority, enrollment_consent_receipt_ref: consent,
+        created_at: now, updated_at: now,
+      });
+      const event = receipt({
+        schema: "evercraft.identity.event.v1", event_id: "identity_event_" + randomUUID(),
+        type: "academy.participant.provisioned", subject_ref: ref, login: loginName,
+        authority_receipt_ref: authority, consent_receipt_ref: consent, occurred_at: now,
+      });
+      // Publish login last. A partial failure may leave an unreachable subject
+      // for operator reconciliation; it cannot silently become a login.
+      atomicJson(this.#subjectFile(ref), subject);
+      this.#appendEvent(event);
+      atomicJson(this.loginIndexFile, { ...index, [loginName]: ref });
+      return { state: "provisioned", subject: { subject_ref: ref, login: loginName,
+        display_name: name, status: "active", receipt_hash: subject.receipt_hash },
+        receipt: event, passport_grants_issued: false, compute_entitlement_issued: false };
+    });
   }
 
   authenticatePassword({ login, password } = {}) {

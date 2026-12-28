@@ -563,17 +563,32 @@ export class EvercraftInteractionLedger {
     );
     const occurredAt = iso(input?.occurred_at || new Date().toISOString(), 'occurred_at');
 
+    const permitId = requiredString(input?.permit_id, 'permit_id');
+    const permit = this.passport.getActionPermitState(permitId, { at: occurredAt });
+    // The provider receipt must be attributed to the exact permitted resource
+    // and channel, not a different caller-selected contact or channel.
+    if (permit.resource_ref !== subjectRef || permit.scope !== 'contact.' + channel)
+      throw new Error('contact_receipt_permit_scope_mismatch');
     const consumption = this.passport.consumeActionPermit({
       idempotency_key: requiredString(
         input?.permit_consumption_idempotency_key,
         'permit_consumption_idempotency_key'
       ),
-      permit_id: requiredString(input?.permit_id, 'permit_id'),
+      permit_id: permitId,
       actor_ref: actorRef,
       request_fingerprint: contentFingerprint,
       evidence_ref: providerEvidenceRef,
       consumed_at: occurredAt,
     });
+
+    // Passport's duplicate receipt is keyed by idempotency key; verify the
+    // returned original tuple before allowing an interaction to be recorded.
+    const c = consumption.consumption;
+    if (!c || c.permit_id !== permitId || c.actor_ref !== actorRef ||
+        c.resource_ref !== subjectRef || c.scope !== 'contact.' + channel ||
+        c.request_fingerprint !== contentFingerprint || c.evidence_ref !== providerEvidenceRef ||
+        c.consumed_at !== occurredAt)
+      throw new Error('contact_receipt_consumption_mismatch');
 
     const recorded = this.recordEvent({
       idempotency_key: requiredString(
@@ -588,6 +603,13 @@ export class EvercraftInteractionLedger {
       evidence_ref: providerEvidenceRef,
       occurred_at: occurredAt,
     });
+
+    const event = recorded.event;
+    if (!event || event.subject_ref !== subjectRef || event.channel !== channel ||
+        event.direction !== 'outbound' || event.event_type !== 'message' ||
+        event.content_fingerprint !== contentFingerprint || event.evidence_ref !== providerEvidenceRef ||
+        event.occurred_at !== occurredAt)
+      throw new Error('contact_receipt_interaction_mismatch');
 
     return {
       state: 'finalized',

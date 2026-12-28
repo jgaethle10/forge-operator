@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
-import { buildCapabilityMesh, renderCapabilityMesh } from './mesh.mjs';
+import { buildCapabilityMesh, renderCapabilityMesh, snapshotCapabilityAdoption, compareCapabilityAdoption } from './mesh.mjs';
 
 test('production capability mesh is deterministic and every public product is represented', () => {
   const root = process.cwd();
@@ -392,4 +392,64 @@ test('FindMyPart contract is not debt even while its post-cutover public door is
   assert.equal(part.adoption_stage, 'shared_runtime');
   assert.equal(part.direct_door.direct_callable, false);
   assert.equal(mesh.priority_queues.direct_door_without_contract.includes('findmypart'), false);
+});
+
+const adoptionRows = entries => entries.map(([product_key,state])=>({
+  product_key,
+  contract_state: state==='missing'?'missing':state==='incomplete'?'incomplete_declaration':'complete_declaration',
+  adoption_stage: state==='missing'?'missing':state==='incomplete'?'shared_runtime':state,
+}));
+
+test('adoption observation reconciles existing source rows without claiming runtime authority',()=>{
+  const mesh=renderCapabilityMesh(process.cwd());
+  const observed=mesh.adoption_observation;
+  assert.equal(observed.counts.catalog_products,mesh.summary.public_product_count);
+  assert.equal(observed.counts.declaration_debt,mesh.summary.missing_contract_count+mesh.summary.incomplete_contract_declaration_count);
+  assert.equal(observed.counts.shared_runtime_declared,mesh.summary.shared_runtime_contract_count);
+  assert.equal(observed.counts.private_runtime_declared,mesh.summary.private_runtime_contract_count);
+  assert.equal(observed.counts.discovery_only_declared,mesh.summary.discovery_only_contract_count);
+  assert.equal(observed.runtime_verified,false);
+  assert.equal(observed.execution_authorized,false);
+  assert.deepEqual(snapshotCapabilityAdoption([...mesh.products].reverse()),observed);
+});
+
+test('adoption comparison distinguishes repair, regression, added debt and removed catalog debt',()=>{
+  const prior=snapshotCapabilityAdoption(adoptionRows([
+    ['repair','missing'],['regression','shared_runtime'],['removed','incomplete'],
+    ['upgrade','discovery_only'],['same','private_runtime'],
+  ]));
+  const next=snapshotCapabilityAdoption(adoptionRows([
+    ['repair','discovery_only'],['regression','incomplete'],['new','missing'],
+    ['upgrade','shared_runtime'],['same','private_runtime'],
+  ]));
+  const delta=compareCapabilityAdoption(prior,next);
+  assert.deepEqual(delta.existing_debt_closed,['repair']);
+  assert.deepEqual(delta.existing_debt_opened,['regression']);
+  assert.deepEqual(delta.new_catalog_debt,['new']);
+  assert.deepEqual(delta.removed_catalog_debt,['removed']);
+  assert.deepEqual(delta.catalog_removed,['removed']);
+  assert.deepEqual(delta.existing_shared_declarations_gained,['upgrade']);
+  assert.deepEqual(delta.existing_shared_declarations_lost,['regression']);
+  assert.equal(delta.declaration_debt_net_change,next.counts.declaration_debt-prior.counts.declaration_debt);
+  assert.equal(delta.runtime_verified,false);
+  assert.equal(delta.execution_authorized,false);
+});
+
+test('first observation is a baseline, not zero backlog growth or work completed',()=>{
+  const current=snapshotCapabilityAdoption(adoptionRows([['demo','missing']]));
+  const delta=compareCapabilityAdoption(null,current);
+  assert.equal(delta.status,'baseline_required');
+  assert.equal(Object.hasOwn(delta,'declaration_debt_net_change'),false);
+  const unchanged=compareCapabilityAdoption(current,current);
+  assert.equal(unchanged.declaration_debt_net_change,0);
+  assert.deepEqual(unchanged.changed_declarations,[]);
+});
+
+test('adoption comparison rejects malformed identity or stage and derives changes from rows',()=>{
+  const current=snapshotCapabilityAdoption(adoptionRows([['demo','missing']]));
+  assert.throws(()=>snapshotCapabilityAdoption(adoptionRows([['demo','missing'],['demo','shared_runtime']])),/capability_adoption_product_invalid/);
+  assert.throws(()=>compareCapabilityAdoption({...current,products:[{product_key:'demo',state:'running'}]},current),/capability_adoption_product_invalid/);
+  assert.throws(()=>compareCapabilityAdoption({schema:'wrong'},current),/capability_adoption_observation_invalid/);
+  const changed=snapshotCapabilityAdoption(adoptionRows([['demo','shared_runtime']]));
+  assert.equal(compareCapabilityAdoption({...current,counts:{declaration_debt:1000}},changed).declaration_debt_net_change,-1);
 });

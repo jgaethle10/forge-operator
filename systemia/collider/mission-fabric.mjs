@@ -40,6 +40,19 @@ function validateSafeHold(value) {
   return count > 0 ? { category, count } : null;
 }
 
+function validateCompanyAccounting(value,counts) {
+  if (value == null) return null;
+  const {source_scanned,source_changed,outstanding_held}=value;
+  if(value.schema!=='evercraft.kaidance.company-review-accounting.v1'||
+     value.review_envelope_only!==true||value.engineering_progress_implied!==false||
+     [source_scanned,source_changed,outstanding_held].some(n=>!Number.isSafeInteger(n)||n<0)||
+     counts.admitted!==0||counts.held!==outstanding_held||
+     counts.changed!==Math.max(source_changed,outstanding_held)||
+     counts.scanned!==Math.max(source_scanned,counts.changed))
+    throw Error('mission_snapshot_company_accounting_invalid');
+  return {source_scanned,source_changed,outstanding_held};
+}
+
 function validateSnapshot(snapshot) {
   if (!snapshot || snapshot.schema !== 'evercraft.kaidance.mission-snapshot.v1') {
     throw new Error('mission_snapshot_schema_invalid');
@@ -62,6 +75,7 @@ function validateSnapshot(snapshot) {
     observed_at: clean(snapshot.observed_at),
     evidence_refs: unique(snapshot.evidence_refs || []),
     safe_hold: validateSafeHold(snapshot.safe_hold),
+    company_accounting: validateCompanyAccounting(snapshot.count_accounting,{scanned,changed,admitted,held}),
   };
 }
 
@@ -146,6 +160,7 @@ export function aggregateMissionSnapshots({
       report.snapshot_ref = snapshot.snapshot_ref || null;
       report.observed_at = snapshot.observed_at || null;
       report.safe_hold = snapshot.safe_hold || null;
+      if(snapshot.company_accounting) report.company_accounting=snapshot.company_accounting;
       sourceReports.push(report);
       accepted.push({
         ...snapshot,
@@ -169,6 +184,17 @@ export function aggregateMissionSnapshots({
     held: acc.held + source.held,
   }), { scanned: 0, changed: 0, admitted: 0, held: 0 });
 
+  // The v1 aggregate includes review dispositions and synthetic holds. Only
+  // explicitly accounted company sources have a known producer delta.
+  const accounted=accepted.filter(source=>source.company_accounting);
+  const reviewAccounting={
+    schema:'evercraft.kaidance.mission-review-accounting.v1',
+    known_company_source_changed:accounted.reduce((n,s)=>n+s.company_accounting.source_changed,0),
+    accounted_company_sources:accounted.length,
+    unclassified_or_synthetic_sources:accepted.length-accounted.length,
+    aggregate_changed_is_review_envelope:true,
+    engineering_progress_implied:false,
+  };
   const safeHoldMap = new Map();
   for (const source of accepted) {
     if (!source.safe_hold) continue;
@@ -212,6 +238,7 @@ export function aggregateMissionSnapshots({
     aggregate_snapshot_ref: snapshot.snapshot_ref,
     counts,
     safe_holds: safeHolds,
+    review_accounting: reviewAccounting,
   };
 
   return {

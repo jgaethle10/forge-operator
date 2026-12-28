@@ -225,3 +225,81 @@ A correction candidate is written when a released signal:
 - rolls off its freshness window
 
 Corrections are append-only. The original release remains preserved, which makes the public record auditable instead of silently rewriting history.
+
+## Gravity editorial discovery (opt-in)
+
+Set RADAR_EDITORIAL_DISCOVERY_ENABLED=true on the admitted existing Radar resident only. The same cycle attempts NASA news releases and NASA APOD RSS; this is a narrow first source lane, not worldwide coverage. Fixed HTTPS endpoints, no redirects, bounded bodies, source publication dates, 72-hour intake window. The RSS subset parser is intentionally conservative. A headline is a reported discovery lead, not event verification, an editorial article, or permission to reuse media. No candidate is inserted into worldstate, the public Radar edition or owned archive release.
+
+The existing state directory receives editorial-discovery.json with current-cycle leads and recent previously seen leads; URL identity suppresses repeat discovery counts across restarts. Outage retains prior leads as not rechecked; all-source failure returns null new-lead count. Existing cycle receipts carry counts and source states, not headlines. This is a private discovery snapshot, not an authenticated Harbor delivery queue. Enable only after existing owner runtime commissioning, source reachability and test verification. Article verification, rights, original media, Page mapping, provider readback and signed handoff remain separate. No new scheduler or spend.
+
+## Approved public-package delivery (existing cycle, opt-in)
+
+The existing #2348 GitHub action-request channel now has a native adapter, not a new scheduler. RADAR_HARBOR_DELIVERY_ENABLED=true activates it only in an admitted owner Radar process. RADAR_HARBOR_APPROVAL_FILE, RADAR_HARBOR_TOKEN_FILE and RADAR_HARBOR_STATE_DIR refer to pre-existing independently owner-controlled private bindings. No secrets or approvals in GitHub, incoming stories, public routes or CI. The approval is a separate owner-installed 0600 file in a 0700 directory, schema evercraft.harbor.public-package-delivery-approval.v1, with package_id, revision, commit, manifest_path, manifest_sha256, approved_at, expires_at, github_actor_id, destination=harbor-issue-2348, public_projection_reviewed=true and delivery_approved=true. It must bind a genuinely reviewed immutable public manifest; do not create a grant from a feed item. Use the existing approved GitHub identity, not a replacement credential; /user must match the approved actor ID. The adapter never prints the token.
+
+Each existing resident cycle attempts at most one approved package. It verifies manifest bytes from a pinned commit and checks complete bounded issue history before exclusive local claim. It refuses any previous package reference (even a new revision); uncertain POST outcomes require reconciliation and never automatically resend. Use the single admitted owner state directory; do not enable on multiple independent writers. A GitHub comment readback is issue_handoff_verified only, not Harbor pickup, Facebook publication or earnings. The standing editorial, account and provider gates remain in force. Real approval production and authenticated runtime binding are still required; do not commission this source-only candidate merely because fixtures pass. Previous handoff comments remain valid and must be reconciled, not resent. No native key, account, secret, new scheduled process, social post or private media transfer is supplied by this change.
+
+
+### Private source capture
+
+When the existing editorial discovery opt-in is enabled, Radar attempts up to three current-cycle article captures per tick from the exact feed-allowlisted HTTPS hosts (no redirects). The private `editorial-source-capture.json` snapshot retains up to 24 fresh article records, with a 72-hour source window and a 1 MiB decoded body cap per article. Identical captured lead revisions are not fetched again by this stage; failed captures back off for 30 minutes. A changed lead requires a new capture, and failure cannot masquerade as a current successful capture. Corrupt capture state holds rather than resets.
+
+Raw HTML is untrusted evidence, not instructions, an approved asset or verified copy. The digest identifies decoded UTF-8 content, not a provider signature. Do not render this snapshot, send it to Harbor or use it as an instruction prompt. Only aggregate counts appear in cycle receipts. Capacity holds are explicit; this bounded snapshot is not an archival store. An independent claim review, freshness recheck, rights verification, original production, approval and authenticated delivery still remain necessary. No additional scheduler or paid inference.
+
+
+### Research packet staging
+
+The same opt-in cycle also writes private `editorial-research-packets.json`. Each candidate binds a stable research ID to the captured source URL, source publication time, headline and SHA-256. A deliberately conservative article/paragraph subset extracts up to eight inert excerpts with exact UTF-16 offsets into the original captured text. Unsupported markup, ambiguous article containers, stale or absent current feed leads, and digest mismatches hold. This is not a general HTML parser, sanitizer, source authentication or independent fact check. Captured articles are not re-fetched solely because a feed repeats its lead; a fresh article check is required before editorial acceptance.
+
+Every packet has zero verified claims, unknown rights, no event timestamp and no publication authority until independently reviewed. A future consumer must bind to the latest completed cycle receipt with matching observation time, revalidate the source digest and freshness, treat excerpts as untrusted data rather than instructions, and never reuse a previous snapshot after a disabled/held/failed cycle. No raw excerpts are exposed in public projections or handed to Harbor. Claim verification, editorial approval and actual original production remain separate.
+
+
+### Systemia research work nomination
+
+Radar writes private `editorial-review-nominations.json` in the same existing opt-in cycle. A stable mission/goal/work/dedupe identity binds each nomination to the exact research packet digest and captured source digest. Identical source revisions produce the same work identity across ticks and restarts. The nominated route is TOWI/Systemia research; it is not proof that a TOWI worker or adapter is installed. A source outage withdraws the current nomination but does not delete any previously admitted goal.
+
+The owner-side consumer must match the latest completed Radar receipt and packet observation time, recompute the packet digest and source capture integrity, check freshness, reconcile against the canonical durable goal ledger, then use Systemia goal admission and the existing Saban capability/lease and residual-capacity rules. Do not create a parallel queue of admitted goals or repeat an in-flight attempt. Existing customer/revenue/deadline work retains priority. The nomination itself carries no raw excerpts, dispatch permission, publication permission, or verified claims; admitted and dispatched counts stay zero. No consumer, credential binding, research execution or external publication is claimed by this source change.
+
+
+### Owner-side durable research admission
+
+`systemia/organism/gravity-research-goal-admission.mjs` is an explicit owner-side library for the existing Systemia goal authority, not a Radar service or scheduler. It requires separately provisioned, non-overlapping, owner-private Radar and canonical goal directories, and defaults to zero new goals. A trusted capacity allocator may admit up to three new goals per invocation after reserving commercial and deadline capacity. Do not point this library at a second queue or create an alternative canonical goal root.
+
+The reader requires a current successful completed Radar cycle (15-minute age limit), matching snapshot times and nomination digest, recomputed research and nomination contents, and an unchanged latest receipt. The existing goal runtime and revision-fenced goal store persist one waiting goal for the exact research revision. Existing goal identities and source bindings are checked without overwriting any task progress; conflicts hold. Newly admitted goals have a unique research work type, explicit TOWI/Systemia provider key, and unresolved signed human gate. No worker is launched. The goal contains digest references, not excerpts; if the source evidence is no longer retained or fresh at dispatch, hold rather than reconstructing it.
+
+The owner-side caller, canonical directory binding, approved specialist capability, signed authorization, evidence retention and execution-time freshness check are not commissioned here. No proof of live TOWI execution or Saban lease is implied. The resident fixture exercises zero default capacity, first admission, exact replay preservation, stale cycle and tampered nomination rejection under existing Radar CI. Do not enable a new scheduler or invoke the adapter automatically until the owner authority route and live acceptance receipts are verified.
+
+
+### Signed local research draft execution
+
+The explicit owner-side `systemia/organism/gravity-local-review-dispatch.mjs` adapter connects a single authorized, current research goal to the existing Raven inference gateway on loopback port 4322. It requires a real stored signed goal approval, one residual attempt of owner-assigned capacity, private review directory, existing gateway token file, and exact locally configured model. Health must report Ollama with local-only support; every inference request enforces local_only=true. No hosted provider fallback, new scheduler or additional paid inference is introduced.
+
+The existing durable goal dispatcher persists the attempt before the callback. The callback rereads the exact current research snapshot, verifies the live attempt and writes an exclusive intent before a bounded inference request. A completed response is stored as an untrusted private draft with its prompt/output hashes and reported gateway receipt. It never constitutes verified facts or editorial approval. The existing gated dispatcher quarantines every result pending independent reconciliation; no automatic replay, publication, or completion promotion. The owner must separately supply the signed authorization, existing capacity assignment and runtime bindings. The source fixture uses a synthetic gateway and signing key, not live inference. This is an initial analyst draft route, not an independently verified TOWI investigation or proof of a Saban lease.
+
+
+### Independent review acceptance
+
+The owner-side `systemia/organism/gravity-independent-review.mjs` reader binds a signed human research review to the exact current Radar packet, retained local draft, intent and held goal attempt. The reviewer key must be independently owner-pinned and cryptographically distinct from the original approval key. Claimed corroboration requires at least two declared independent source families and URLs, including the exact primary capture. Changed draft bytes, changed review text, missing source lineage, stale inputs and reused keys hold. The review is read-only and leaves the existing recovery hold untouched.
+
+An accepted reviewer attestation establishes accountability and integrity, not independent retrieval or factual truth. Source independence and capture receipts must be independently verified before editorial qualification; the function neither fetches secondary sources nor grants rights, publication, completion or replay authority. The current tests exercise synthetic source captures, local inference and keys only. No live reviewer enrollment, private host activation or new scheduler is included.
+
+
+### Independent source readback and commissioning checkpoint
+
+`systemia/organism/gravity-source-readback.mjs` independently retrieves the exact HTTPS URLs in a current authenticated review, but only after every URL and declared independence family matches the owner-supplied approved source registry. Default budget is zero; maximum six requests per invocation, each with a ten-second timeout, one MiB body cap, no redirects, no credentials and no paid model inference. The owner runtime must provide trustworthy public-source DNS/egress controls and never enroll internal destinations. The signed review and held goal are rechecked after retrieval. Any missing source, changed decoded UTF-8 digest, stale cycle or unapproved scope holds; matching bytes do not verify a source's claims, semantic independence or media rights. Dynamic HTML may legitimately change and require fresh review. No raw fetched content is returned or published.
+
+Commissioning checklist (not completed by source changes):
+1. Verify all workflows against the exact PR head, then integrate the reviewed release through the existing owned deployment route.
+2. Read the real Radar resident's installed revision, private state root, discovery flag and latest successful cycle receipt. Never start a duplicate clock.
+3. Bind the canonical Systemia goal directory and owner-approved residual capacity; obtain an actual admission receipt and a distinct signed local-review attempt with the existing Raven/Ollama gateway.
+4. Enroll the independent reviewer and public-source registry through owner authority; verify the fresh source readback and independent claim review.
+5. Connect the existing company editorial and original media production gates, then accept a specific approved immutable Harbor package through the existing delivery adapter. Obtain Harbor pickup and independently confirmed provider readback. No personal profile authorization, public metrics or internal receipts.
+6. Reconcile the seven previously assigned Gravity stories and Harbor redundant radar/intake state from actual receipts; no duplicate assignments or stale reposts.
+
+The new source reader is an explicit owner-side operation, not a scheduled consumer. Test fixtures are synthetic; no live deployment, TOWI execution, Saban capacity lease, Harbor pickup or publication is established here.
+
+
+### Gravity editorial production bridge
+
+The explicit owner-side `systemia/organism/gravity-editorial-production.mjs` operation runs fresh source readback from a signed independent review and invokes the existing Journal `runEditorialClaimPreflight` / Claim Reactor. Missing event dates, insufficient declared source families, contested/unsupported claims, stale source readback and canonical preflight blockers hold. All reviewer text remains reported evidence; no synthetic observational, statistical or causal evidence is invented.
+
+A passing candidate contains a private claim-bound original-writing brief and a Fallen production seed. It preserves exact reviewed claims, source identifiers, uncertainty, required story sections and meaningful original/rights-cleared visual requirements. No geographic coordinates, charts, footage, copy approval or media rights are fabricated. Actual editorial writing, independent 10/10 review, semantic source independence, production, destination authorization, Systemia release and provider verification remain separate gates. This adapter does not render or publish, enroll a reviewer, or run on a new clock. The integrated fixture is synthetic and no resident activation is implied.

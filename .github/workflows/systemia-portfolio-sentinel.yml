@@ -7,6 +7,8 @@ on:
       - main
     paths:
       - "systemia/organism/portfolio-sentinel**"
+      - "systemia/organism/one-body-advancement**"
+      - "systemia/organism/one-body-peer-rejoin**"
       - "systemia/organism/estate-convergence.mjs"
       - "systemia/saban/estate-inventory.snapshot.json"
       - "systemia/saban/estate-dispositions.json"
@@ -36,6 +38,8 @@ on:
   pull_request:
     paths:
       - "systemia/organism/portfolio-sentinel**"
+      - "systemia/organism/one-body-advancement**"
+      - "systemia/organism/one-body-peer-rejoin**"
       - "systemia/organism/estate-convergence.mjs"
       - "systemia/saban/estate-inventory.snapshot.json"
       - "systemia/saban/estate-dispositions.json"
@@ -96,6 +100,9 @@ jobs:
 
       - name: Prove Sentinel contract
         run: node systemia/organism/portfolio-sentinel.proof.mjs
+
+      - name: Prove One Body advancement feedback
+        run: node --test systemia/organism/one-body-advancement.test.mjs
 
       - name: Prove Journal freshness forcing function
         run: node --test systemia/organism/journal-freshness.test.mjs

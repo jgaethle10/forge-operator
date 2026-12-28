@@ -173,6 +173,7 @@ export class PublicRelayHostController {
       route_scope:relayHost.route_scope,
       route_verified:relayHost.route_verified===true,
       instance_id:relayHost.broker_instance_id||null,
+      deployment_receipt_hash:relayHost.broker_deployment_receipt||null,
     },{ttlMs});
     const body={
       ...relayHost,
@@ -337,6 +338,7 @@ export class PublicRelayHostController {
       route_scope:publication.route_scope,
       route_verified:publication.route_verified===true,
       instance_id:publication.bridge_instance_id||null,
+      deployment_receipt_hash:publication.bridge_deployment_receipt||null,
     },{ttlMs});
 
     const body={
