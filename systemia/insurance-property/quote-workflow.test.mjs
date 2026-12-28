@@ -91,3 +91,40 @@ test("review summary never embeds researched values or source references",()=>{
  const r=JSON.stringify(summarizeQuoteReview(makeDossier(fixture),GENERAL_PROFILE));
  assert.ok(!r.includes("100 Synthetic Ave"));assert.ok(!r.includes("synthetic:characteristics"));
 });
+
+function useFixture(codes,{status="single_record_candidate",source_ref="synthetic:land-use"}={}){
+ const r=structuredClone(fixture);
+ r.assessor.property={status,source_ref,records:codes.map(USE_CODE=>({USE_CODE}))};
+ return r;
+}
+test("exact Washington residential codes expose parcel context only",()=>{
+ for(const [code,label] of [[11,"single-family residential"],["12","multi-family residential (2–4 units)"],[13,"multi-family residential (5 or more units)"],[14,"residential condominium"],[15,"mobile home park or court"],[19,"vacation or cabin"]]){
+  const d=makeDossier(useFixture([code]));
+  assert.deepEqual(d.fields.parcel_residential_class.candidates,[label]);
+  assert.equal(d.fields.parcel_residential_class.status,"parcel_land_use_context");
+  assert.equal(d.fields.parcel_residential_class.value,null);
+  assert.equal(d.fields.dwelling_type.value,null);
+  assert.match(d.fields.parcel_residential_class.notes,/458-53-030/);
+ }
+});
+test("unknown extended or conflicting use codes do not infer parcel or unit type",()=>{
+ for(const r of [useFixture([131]),useFixture(["13A"]),useFixture([12,13],{status:"multiple_records_review"}),useFixture([13],{source_ref:null}),useFixture([51])]){
+  const d=makeDossier(r);
+  assert.deepEqual(d.fields.parcel_residential_class.candidates,[]);
+  assert.equal(d.fields.dwelling_type.value,null);
+ }
+});
+test("apartment-like unit suffix and unresolved identity do not establish a dwelling type",()=>{
+ const r=useFixture([13]);r.identity.parcel.SITUS_ADDR="100 Synthetic Ave Unit 7A";
+ assert.equal(makeDossier(r).fields.dwelling_type.value,null);
+ r.identity.status="ambiguous";
+ assert.deepEqual(makeDossier(r).fields.parcel_residential_class.candidates,[]);
+});
+test("land use context cannot auto-populate a carrier dwelling answer",()=>{
+ const d=makeDossier(useFixture([13]));
+ const p={...GENERAL_PROFILE,pages:[{title:"Synthetic renters review",questions:[{id:"dwelling",prompt:"Dwelling type",field:"dwelling_type"},{id:"parcel",prompt:"Parcel class",field:"parcel_residential_class"}]}]};
+ const r=projectQuote(d,p);
+ assert.equal(r.quote_submission_authorized,false);
+ assert.equal(r.pages[0].questions[0].value,null);
+ assert.equal(r.pages[0].questions[1].value,null);
+});
