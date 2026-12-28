@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'systemia/autonomy/raven-phone-*.mjs'
+      - 'systemia/autonomy/bella-conversation-review*.mjs'
       - 'systemia/autonomy/raven-twilio-readonly-inspect*.mjs'
       - 'systemia/mcp/fabric-local-runtime.mjs'
       - 'systemia/media-studio/voice-foundry-*.py'
@@ -45,6 +46,8 @@ jobs:
       - name: Replay original synthetic contracts
         run: |
           node --test systemia/autonomy/raven-phone-demand.test.mjs systemia/autonomy/raven-phone-ingress.test.mjs systemia/autonomy/raven-twilio-readonly-inspect.test.mjs
+      - name: Replay synthetic Bella coaching review
+        run: node --test systemia/autonomy/bella-conversation-review.test.mjs
       - name: Replay current Fabric HTTP integration
         run: node --test systemia/autonomy/raven-phone-fabric-http.test.mjs
   recovered-voice-workstation:
