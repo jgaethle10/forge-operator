@@ -250,3 +250,32 @@ test('matched paraphrase stress changes only source wording and exposes narrow b
  assert.equal(b.provider_calls,0);assert.equal(b.inference_performed,false);
  assert.throws(()=>createFixtureCorpus({surfaceForm:'unsupported'}),/invalid_memory_surface_form/);
 });
+
+test('linked evidence requires a two-record reference join and preserves abstention on unrelated facts',t=>{
+ const corpus=createFixtureCorpus({surfaceForm:'linked'});t.after(corpus.close);
+ for(const row of plan){
+  const {draft,retrieval}=memoryPacket(row,corpus);
+  assert.equal(memoryBaselineChoice(draft.input,{matchParaphrase:true,followReference:true}),row.expected);
+  if(row.arm!=='no_context'){
+   assert.equal(retrieval.record_count,row.kind==='recall'?2:3);
+   assert.equal(retrieval.conflict_warning_count,row.kind==='recall'?0:2);
+  }
+ }
+ const b=runMemoryBaselines({surfaceForm:'linked'});
+ assert.equal(b.surface_form,'linked');
+ assert.equal(b.plan_sha256,runMemoryBaselines().plan_sha256);
+ assert.equal(b.comparisons.always_abstain.strict_pass,48);
+ assert.equal(b.comparisons.exact_evidence_match.strict_pass,48);
+ assert.equal(b.comparisons.two_template_evidence_match.strict_pass,48);
+ assert.equal(b.comparisons.reference_graph_match.strict_pass,72);
+ assert.equal(b.comparisons.reference_graph_match.all_correct_triplets,24);
+ assert.equal(b.inference_performed,false);
+ const row=plan.find(r=>r.kind==='recall'&&r.arm==='relevant_context'),{draft}=memoryPacket(row,corpus);
+ const index=draft.input.lastIndexOf('\n')+1,body=JSON.parse(draft.input.slice(index));
+ for(const context of [body.context.filter(r=>!r.text.includes('reference LINK-')),body.context.filter(r=>r.text.includes('reference LINK-'))]){
+  assert.equal(context.length,1);
+  assert.notEqual(memoryBaselineChoice(draft.input.slice(0,index)+JSON.stringify({...body,context}),{followReference:true}),row.expected);
+ }
+ const reversed=draft.input.slice(0,index)+JSON.stringify({...body,context:[...body.context].reverse()});
+ assert.equal(memoryBaselineChoice(reversed,{followReference:true}),row.expected);
+});

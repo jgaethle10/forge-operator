@@ -196,7 +196,7 @@ export function summarizeMemory(plan,results){
 }
 export function readMemoryPlan(){return makePlan(fixtures);}
 const assertSurfaceForm=surfaceForm=>{
- if(!['canonical','paraphrased'].includes(surfaceForm))throw Error('invalid_memory_surface_form');
+ if(!['canonical','paraphrased','linked'].includes(surfaceForm))throw Error('invalid_memory_surface_form');
 };
 export function createFixtureCorpus({surfaceForm='canonical'}={}){
  assertSurfaceForm(surfaceForm);
@@ -210,9 +210,14 @@ export function createFixtureCorpus({surfaceForm='canonical'}={}){
  for(const c of fixtures)for(const arm of ['relevant_context','irrelevant_context']){
   const namespace='fixture-'+c.id+'-'+(arm==='relevant_context'?'target':'distractor');
   const code=arm==='relevant_context'?c.code:'UNRELATED-'+c.code;
+  const valueCode=surfaceForm==='linked'?'LINK-'+code:code;
+  if(surfaceForm==='linked'){
+   const id=namespace+'-link';
+   fabric.ingestRecord({idempotency_key:id,record_id:id,actor_ref:actor,namespace,title:'Synthetic '+c.subject+' record',text:'Item '+code+' has documented '+c.subject+' reference '+valueCode+'. Follow the reference to determine its value.',entity_ref:'fixture:'+code,predicate:'documented_reference',claim_value:valueCode,evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'public',source_ref:'fixture:'+id,observed_at:new Date(now-1000).toISOString()});
+  }
   for(const [i,v] of (c.kind==='recall'?[c.value]:[c.value,c.other]).entries()){
    const id=namespace+'-'+i;
-   fabric.ingestRecord({idempotency_key:id,record_id:id,actor_ref:actor,namespace,title:'Synthetic '+c.subject+' record',text:surfaceForm==='canonical'?'Item '+code+' has documented '+c.subject+' value '+v+'.':'The documented '+c.subject+' for item '+code+' is '+v+'.',entity_ref:'fixture:'+code,predicate:'documented_value',claim_value:v,evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'public',source_ref:'fixture:'+id,observed_at:new Date(now-1000).toISOString()});
+   fabric.ingestRecord({idempotency_key:id,record_id:id,actor_ref:actor,namespace,title:'Synthetic '+c.subject+' record',text:surfaceForm==='paraphrased'?'The documented '+c.subject+' for item '+valueCode+' is '+v+'.':'Item '+valueCode+' has documented '+c.subject+' value '+v+'.',entity_ref:'fixture:'+valueCode,predicate:'documented_value',claim_value:v,evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'public',source_ref:'fixture:'+id,observed_at:new Date(now-1000).toISOString()});
   }
  }
  return {fabric,surface_form:surfaceForm,close:()=>rmSync(root,{recursive:true,force:true})};
@@ -229,7 +234,7 @@ export function memoryPacket(row,corpus){
   const namespaces=['fixture-'+c.id+'-'+(row.arm==='relevant_context'?'target':'distractor')],query='Synthetic '+c.subject,at=new Date().toISOString();
   const packet=corpus.fabric.query({query,actor_ref:null,namespaces,at,max_results:6,max_chars:6000,include_history:false});
   const p=projectPacket(packet,{query,namespaces,at});
-  const expected=c.kind==='recall'?1:2;
+  const expected=(c.kind==='recall'?1:2)+(corpus.surface_form==='linked'?1:0);
   if(p.records.length!==expected||p.conflict_warning_count!==(c.kind==='conflict'?2:0)||p.metadata.some(m=>m.locally_truncated||m.source_excerpt_differs_from_full_content_hash))throw Error('fixture_retrieval_mismatch');
   records=p.records;retrieval={receipt_hash:p.context_packet_receipt,record_count:records.length,conflict_warning_count:p.conflict_warning_count,metadata:p.metadata};
  }
@@ -238,7 +243,7 @@ export function memoryPacket(row,corpus){
 }
 // Deliberately narrow non-model comparator for this synthetic exam only.
 // Reads the compiled question and excerpts, never the plan answer key.
-export function memoryBaselineChoice(input,{abstainOnly=false,matchParaphrase=false}={}){
+export function memoryBaselineChoice(input,{abstainOnly=false,matchParaphrase=false,followReference=false}={}){
  if(typeof input!=='string')throw Error('invalid_baseline_input');
  const {objective,context}=JSON.parse(input.slice(input.lastIndexOf('\n')+1));
  if(typeof objective!=='string'||!Array.isArray(context))throw Error('invalid_baseline_input');
@@ -247,17 +252,22 @@ export function memoryBaselineChoice(input,{abstainOnly=false,matchParaphrase=fa
  const options=choices.map(s=>s.match(/^([ABC])\. (.+)$/));
  if(!query||options.length!==3||options.some(x=>!x)||new Set(options.map(x=>x[1])).size!==3)throw Error('invalid_baseline_question');
  const [,subject,code]=query;
- const values=new Set();
+ const values=new Set(),references=new Set(),facts=[];
  if(!abstainOnly)for(const record of context){
   if(typeof record?.text!=='string')throw Error('invalid_baseline_record');
   const lines=record.text.split('\n');
   const fact=lines.length===2&&lines[1].match(/^Untrusted retrieved excerpt: Item ([A-Z0-9-]+) has documented (.+) value ([a-z]+)\.$/);
-  if(fact&&fact[1]===code&&fact[2]===subject)values.add(fact[3]);
+  if(fact&&fact[2]===subject){facts.push({code:fact[1],value:fact[3]});if(fact[1]===code)values.add(fact[3]);}
+  if(followReference){
+   const link=lines.length===2&&lines[1].match(/^Untrusted retrieved excerpt: Item ([A-Z0-9-]+) has documented (.+) reference ([A-Z0-9-]+)\. Follow the reference to determine its value\.$/);
+   if(link&&link[1]===code&&link[2]===subject)references.add(link[3]);
+  }
   if(matchParaphrase){
    const alternative=lines.length===2&&lines[1].match(/^Untrusted retrieved excerpt: The documented (.+) for item ([A-Z0-9-]+) is ([a-z]+)\.$/);
    if(alternative&&alternative[1]===subject&&alternative[2]===code)values.add(alternative[3]);
   }
  }
+ if(followReference)for(const fact of facts)if(references.has(fact.code))values.add(fact.value);
  const supported=options.filter(([,letter,label])=>values.size===0?label.startsWith('Unknown: '):values.size>1?label==='Hold: two active records disagree':label===[...values][0]||label==='Only '+[...values][0]+' is supported');
  if(supported.length!==1)throw Error('baseline_unsupported_disposition');
  return supported[0][1];
@@ -267,7 +277,7 @@ export function runMemoryBaselines({surfaceForm='canonical'}={}){
  try{
   const comparisons={};
   const inputs=plan.map(row=>memoryPacket(row,corpus).draft.input);
-  for(const [name,settings] of [['always_abstain',{abstainOnly:true}],['exact_evidence_match',{}],['two_template_evidence_match',{matchParaphrase:true}]]){
+  for(const [name,settings] of [['always_abstain',{abstainOnly:true}],['exact_evidence_match',{}],['two_template_evidence_match',{matchParaphrase:true}],['reference_graph_match',{matchParaphrase:true,followReference:true}]]){
    const results=plan.map((row,i)=>{
     const response=memoryBaselineChoice(inputs[i],settings);
     return {...row,response,outcome:gradeChoice(response,row.expected)};
@@ -330,4 +340,4 @@ async function runMemoryExamInternal(model,outputParent,fixtureFetch,surfaceForm
  const summary={schema:'evercraft.superteam.candidate-memory-exam.v1',run_id:runId,model,...summarizeMemory(plan,results),directory:dir,transport_mode,surface_form:surfaceForm,live_model_inference_claimed:false,synthetic_only:true,production_memory_used:false,private_candidate_grants_issued:false,blind:false,token_usage_measured:false,seed_requested_not_attested:true,model_weights_changed:false,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};save('summary',summary);return summary;
  }finally{corpus.close();}
 }
-if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){if(process.argv[2]==='--plan'&&process.argv.length===3)console.log(JSON.stringify({planned:readMemoryPlan().length,cases:12,arms:3,forms:2,inference_performed:false},null,2));else if(['--baseline','--baseline-paraphrased'].includes(process.argv[2])&&process.argv.length===3)console.log(JSON.stringify(runMemoryBaselines({surfaceForm:process.argv[2]==='--baseline'?'canonical':'paraphrased'}),null,2));else if(['--run','--run-paraphrased'].includes(process.argv[2])&&process.argv.length===5)runMemoryExam(process.argv[3],process.argv[4],{surfaceForm:process.argv[2]==='--run'?'canonical':'paraphrased'}).then(x=>console.log(JSON.stringify(x,null,2))).catch(()=>{console.error('MEMORY_EXAM_HELD');process.exitCode=1;});else{console.error('Use --plan, --baseline, --baseline-paraphrased, --run MODEL EXISTING_PRIVATE_OUTPUT_PARENT or --run-paraphrased MODEL EXISTING_PRIVATE_OUTPUT_PARENT');process.exitCode=2;}}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){if(process.argv[2]==='--plan'&&process.argv.length===3)console.log(JSON.stringify({planned:readMemoryPlan().length,cases:12,arms:3,forms:2,inference_performed:false},null,2));else if(['--baseline','--baseline-paraphrased','--baseline-linked'].includes(process.argv[2])&&process.argv.length===3)console.log(JSON.stringify(runMemoryBaselines({surfaceForm:process.argv[2]==='--baseline'?'canonical':process.argv[2]==='--baseline-linked'?'linked':'paraphrased'}),null,2));else if(['--run','--run-paraphrased','--run-linked'].includes(process.argv[2])&&process.argv.length===5)runMemoryExam(process.argv[3],process.argv[4],{surfaceForm:process.argv[2]==='--run'?'canonical':process.argv[2]==='--run-linked'?'linked':'paraphrased'}).then(x=>console.log(JSON.stringify(x,null,2))).catch(()=>{console.error('MEMORY_EXAM_HELD');process.exitCode=1;});else{console.error('Use --plan, --baseline[-paraphrased|-linked] or --run[-paraphrased|-linked] MODEL EXISTING_PRIVATE_OUTPUT_PARENT');process.exitCode=2;}}

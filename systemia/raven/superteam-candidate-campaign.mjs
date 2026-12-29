@@ -48,7 +48,7 @@ export function verifyMemoryArtifacts(summary,parent){
  const read=name=>JSON.parse(readFileSync(join(dir,name+'.json'),'utf8'));
  const plan=readMemoryPlan(),planHash=sha(JSON.stringify(plan)),stored=read('plan');
  if(!['mocked_fixture','local_loopback_unattested'].includes(summary.transport_mode)||
-    stored.transport_mode!==summary.transport_mode||!['canonical','paraphrased'].includes(summary.surface_form)||stored.surface_form!==summary.surface_form||stored.run_id!==summary.run_id||stored.model!==summary.model||
+    stored.transport_mode!==summary.transport_mode||!['canonical','paraphrased','linked'].includes(summary.surface_form)||stored.surface_form!==summary.surface_form||stored.run_id!==summary.run_id||stored.model!==summary.model||
     stored.execution_authorized!==false||stored.fixture_kind!=='synthetic'||
     stored.plan_sha256!==planHash||sha(JSON.stringify(stored.plan))!==planHash||
     summary.plan_sha256!==planHash||JSON.stringify(read('summary'))!==JSON.stringify(summary))throw Error('memory_artifact_binding_failure');
