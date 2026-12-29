@@ -134,8 +134,8 @@ assert.equal(partial.records[0].charging_sessions_count,0);
 const global=inspectLegacyAliEvGlobalLayerRecovery();
 assert.equal(global.historical_layer_count,15);
 assert.equal(new Set(global.layers.map(x=>x.entity)).size,15);
-assert.equal(global.exact_adapter_route_count,5);
-assert.equal(global.unmapped_layer_count,10);
+assert.equal(global.exact_adapter_route_count,8);
+assert.equal(global.unmapped_layer_count,7);
 assert.deepEqual(Object.fromEntries(['stock','registrations','usage','infrastructure','indicator'].map(kind=>[kind,global.layers.filter(x=>x.kind===kind).length])),{stock:10,registrations:2,usage:1,infrastructure:1,indicator:1});
 assert.equal(global.layers.find(x=>x.entity==='EVObservedUsageAggregate').owned_adapter_domain,'observed_sessions');
 assert.equal(global.layers.find(x=>x.entity==='MalaysiaEVRegistrationMonthly').owned_adapter_domain,'ev_registration_flow');
@@ -293,3 +293,64 @@ try{
 }finally{fs.rmSync(flowRoot,{recursive:true,force:true});}
 assert.equal(global.layers.find(x=>x.entity==='EVRegistrationAggregate').owned_adapter_domain,'ev_registration_flow');
 console.log('ALIEV_REGISTRATION_FLOW_ADAPTER_PROOF_PASS');
+
+const commonStock={source_name:'Synthetic',source_url:'https://example.test/stock',data_status:'verified',source_retrieved_at:'2026-12-29T20:00:00Z'};
+const usHistory={...commonStock,aggregate_key:'us-proof',country_code:'US',state_code:'WA',county_name:'Yakima',geography_type:'county',reference_date:'2026-06-30',vehicle_class:'light duty',bev_count:0};
+const onHistory={...commonStock,aggregate_key:'on-proof',country_code:'CA',jurisdiction:'Ontario',geography_type:'fsa',geography_code:'M5V',period_end:'2026-06-30',bev_count:0};
+const sgHistory={...commonStock,aggregate_key:'sg-proof',country_code:'SG',reference_date:'2026-07-31',vehicle_category:'Cars',source_fuel_type:'Hybrid',observed_count:0,source_document_code:'M09'};
+const stockCases=[
+ ['EVStockHistoryAggregate',usHistory,[{county_name:'King'},{state_code:'MD'},{reference_date:'2025-06-30'},{vehicle_class:'motorcycle'}]],
+ ['EVAdoptionAggregate',onHistory,[{geography_code:'M4B'},{period_end:'2025-06-30'}]],
+ ['SingaporeEVStockMonthly',sgHistory,[{source_fuel_type:'Electric'},{vehicle_category:'Motorcycles'},{reference_date:'2026-06-30'}]]
+];
+const stockAdapt=(entity,rows)=>adaptLegacyAliEvEntity({entityName:entity,rows});
+const historyRows=[];
+for(const [entity,row,variants] of stockCases){
+ const r=stockAdapt(entity,[row,...variants.map(patch=>({...row,...patch}))]);
+ assert.equal(r.domain,'ev_stock_geography');assert.equal(r.accepted,variants.length+1);
+ assert.equal(new Set(r.records.map(x=>x.record_key)).size,r.accepted);
+ assert.ok(r.records.every(x=>!x.current_coverage_verified&&!x.commercial_rights_verified&&x.evidence_state==='HISTORICAL_STOCK_SOURCE_REVIEW_REQUIRED'));
+ assert.equal(global.layers.find(x=>x.entity===entity).owned_adapter_domain,'ev_stock_geography');
+ historyRows.push(...r.records);
+}
+assert.equal(historyRows.length,12);
+assert.equal(new Set(historyRows.map(x=>x.record_key)).size,12);
+const initialUs=historyRows[0];
+assert.equal(initialUs.state,'WA');assert.equal(initialUs.bev_count,0);assert.equal(initialUs.phev_count,null);
+assert.equal(historyRows.find(x=>x.country_code==='CA').stock_scope,'fsa');
+assert.equal(historyRows.find(x=>x.country_code==='SG').source_fuel_type,'Hybrid');
+assert.equal(historyRows.find(x=>x.country_code==='SG').observed_count,0);
+for(const [entity,row,patch,reason] of [
+ ['EVStockHistoryAggregate',usHistory,{geography_type:null},'stock_scope_not_supported'],
+ ['EVStockHistoryAggregate',usHistory,{state_code:'CA'},'stock_scope_not_supported'],
+ ['EVStockHistoryAggregate',usHistory,{reference_date:'2026-02-30'},'stock_reference_date_invalid'],
+ ['EVStockHistoryAggregate',usHistory,{bev_count:10,total_ev_count:8},'stock_counts_conflict'],
+ ['EVStockHistoryAggregate',usHistory,{total_ev_count:10,non_ev_count:3,total_vehicle_count:12},'stock_counts_conflict'],
+ ['EVAdoptionAggregate',onHistory,{geography_code:'M5V 1A1'},'stock_scope_not_supported'],
+ ['EVAdoptionAggregate',onHistory,{period_start:'2026-07-01'},'stock_reference_date_invalid'],
+ ['EVAdoptionAggregate',onHistory,{bev_count:null},'stock_counts_unknown_or_invalid'],
+ ['SingaporeEVStockMonthly',sgHistory,{source_document_code:'other'},'stock_scope_not_supported'],
+ ['SingaporeEVStockMonthly',sgHistory,{observed_count:'0'},'stock_counts_unknown_or_invalid'],
+ ['SingaporeEVStockMonthly',sgHistory,{country_code:'US'},'stock_country_unresolved'],
+ ['SingaporeEVStockMonthly',sgHistory,{data_status:'estimated'},'stock_source_status_held'],
+ ['SingaporeEVStockMonthly',sgHistory,{confidence_pct:0},'stock_confidence_invalid'],
+ ['SingaporeEVStockMonthly',sgHistory,{source_url:'http://example.test'},'stock_source_reference_invalid'],
+ ['SingaporeEVStockMonthly',sgHistory,{aggregate_key:''},'stock_identity_unresolved'],
+ ['EVAdoptionAggregate',onHistory,{evidence_state:'MODELED'},'stock_source_status_held']
+]){
+ const r=stockAdapt(entity,[{...row,...patch}]);assert.equal(r.accepted,0);assert.equal(r.exclusions[0].reason,reason);
+}
+assert.equal(stockAdapt('EVStockHistoryAggregate',[{...usHistory,data_status:'imported'}]).accepted,1);
+const historyRoot=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-stock-history-proof-'));
+try{
+ assert.equal(ingestAliEvDomainRecords({stateDir:historyRoot,domain:'ev_stock_geography',records:historyRows}).inserted,12);
+ assert.equal(queryAliEvDomain({stateDir:historyRoot,domain:'ev_stock_geography'}).length,12);
+ assert.equal(queryAliEvDomain({stateDir:historyRoot,domain:'ev_stock_geography',state:'WA'}).length,4);
+ assert.equal(queryAliEvDomain({stateDir:historyRoot,domain:'ev_stock_geography',state:'MD'}).length,1);
+ for(const d of ['local_ev_stock','ev_registration_flow','observed_sessions','charging_inventory'])assert.equal(queryAliEvDomain({stateDir:historyRoot,domain:d}).length,0);
+ const correction=stockAdapt('EVStockHistoryAggregate',[{...usHistory,bev_count:5,source_retrieved_at:'2026-12-29T21:00:00Z'}]);
+ assert.equal(correction.records[0].record_key,initialUs.record_key);
+ assert.equal(ingestAliEvDomainRecords({stateDir:historyRoot,domain:'ev_stock_geography',records:correction.records}).updated,1);
+ assert.equal(queryAliEvDomain({stateDir:historyRoot,domain:'ev_stock_geography'}).find(x=>x.record_key===initialUs.record_key).bev_count,5);
+}finally{fs.rmSync(historyRoot,{recursive:true,force:true});}
+console.log('ALIEV_HISTORICAL_STOCK_SCOPE_PROOF_PASS');
