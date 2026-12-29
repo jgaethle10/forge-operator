@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { adaptLegacyAliEvEntity, normalizeUsState } from './aliev-domain-adapter.mjs';
+import { adaptLegacyAliEvEntity, normalizeUsState, inspectLegacyAliEvGlobalLayerRecovery } from './aliev-domain-adapter.mjs';
 
 assert.equal(normalizeUsState('Washington'),'WA');
 assert.equal(normalizeUsState('wa'),'WA');
@@ -82,13 +82,24 @@ console.log(JSON.stringify({
   migration_lineage_preserved:true
 },null,2));
 
-const month={id:'proof',aggregate_key:'station:2026-08',station_external_id:'station',period_start:'2026-08-01',period_granularity:'month',charging_sessions_count:0};
+const month={id:'proof',aggregate_key:'station:2026-08',station_external_id:'station',period_start:'2026-08-01',period_granularity:'month',charging_sessions_count:0,source_ref:'synthetic-source',data_status:'verified'};
 const validPeriods=adaptLegacyAliEvEntity({entityName:'EVObservedUsageAggregate',rows:[month,{...month,id:'proof2',aggregate_key:'station:2026-09',period_start:'2026-09-01',charging_sessions_count:8}]});
 assert.equal(validPeriods.accepted,2);
 assert.equal(validPeriods.records[0].charging_sessions_count,0);
 assert.notEqual(validPeriods.records[0].record_key,validPeriods.records[1].record_key);
 assert.equal(validPeriods.records[0].record_key,'legacy:EVObservedUsageAggregate:station:2026-08');
 const badCases=[
+ [{data_status:'estimated'},'estimated_usage_not_observed'],
+ [{evidence_state:'MODELED'},'estimated_usage_not_observed'],
+ [{evidence_state:'ESTIMATED_USAGE'},'estimated_usage_not_observed'],
+ [{confidence_pct:0},'observed_confidence_invalid_or_nonpositive'],
+ [{confidence_pct:-1},'observed_confidence_invalid_or_nonpositive'],
+ [{confidence_pct:101},'observed_confidence_invalid_or_nonpositive'],
+ [{confidence_pct:'100'},'observed_confidence_invalid_or_nonpositive'],
+ [{confidence_pct:NaN},'observed_confidence_invalid_or_nonpositive'],
+ [{source_ref:null},'observed_source_reference_missing'],
+ [{period_granularity:'custom'},'custom_observed_period_unresolved'],
+ [{period_granularity:'custom',period_end:'2026-07-31'},'custom_observed_period_unresolved'],
  [{charging_sessions_count:null},'observed_session_count_unknown_or_invalid'],
  [{charging_sessions_count:undefined},'observed_session_count_unknown_or_invalid'],
  [{charging_sessions_count:-1},'observed_session_count_unknown_or_invalid'],
@@ -110,3 +121,24 @@ for(const [patch,reason] of badCases){
  assert.equal(held.exclusions[0].reason,reason);
 }
 console.log('ALIEV_OBSERVED_AGGREGATE_ADMISSION_REGRESSION_PASS');
+
+const partial=adaptLegacyAliEvEntity({entityName:'EVObservedUsageAggregate',rows:[{...month,data_status:'imported',confidence_pct:100,period_granularity:'custom',period_end:'2026-08-12'}]});
+assert.equal(partial.accepted,1);
+assert.equal(partial.records[0].data_status,'imported');
+assert.equal(partial.records[0].period_end,'2026-08-12');
+assert.equal(partial.records[0].charging_sessions_count,0);
+const global=inspectLegacyAliEvGlobalLayerRecovery();
+assert.equal(global.historical_layer_count,15);
+assert.equal(new Set(global.layers.map(x=>x.entity)).size,15);
+assert.equal(global.exact_adapter_route_count,1);
+assert.equal(global.unmapped_layer_count,14);
+assert.deepEqual(Object.fromEntries(['stock','registrations','usage','infrastructure','indicator'].map(kind=>[kind,global.layers.filter(x=>x.kind===kind).length])),{stock:10,registrations:2,usage:1,infrastructure:1,indicator:1});
+assert.equal(global.layers.find(x=>x.entity==='EVObservedUsageAggregate').owned_adapter_domain,'observed_sessions');
+assert.equal(global.layers.find(x=>x.entity==='MalaysiaEVRegistrationMonthly').owned_adapter_domain,null);
+assert.equal(global.layers.find(x=>x.entity==='MalaysiaEVChargerStateSnapshot').kind,'infrastructure');
+assert.ok(global.layers.every(x=>!x.raw_rows_verified&&!x.commercial_rights_verified));
+assert.equal(global.current_coverage_verified,false);
+assert.equal(global.execution_authorized,false);
+assert.equal(global.commercial_release_authorized,false);
+assert.throws(()=>adaptLegacyAliEvEntity({entityName:'EVStockGeoAggregate',rows:[{}]}),/unsupported_legacy_entity/);
+console.log('ALIEV_GLOBAL_LAYER_RECOVERY_PARITY_PASS');
