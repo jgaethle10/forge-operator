@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {guardAliEvPublicCommerce,ALIEV_PUBLIC_ID} from '../systemia/chum/aliev-commerce-catalog-guard.mjs';
 const j=(p)=>JSON.parse(fs.readFileSync(p,'utf8'));
 
@@ -59,4 +63,39 @@ test('a mere URL without provider-verification flag cannot enable purchase state
    verified_hosted_checkout:false}};
  const r=guardAliEvPublicCommerce(offer,fake);
  assert.equal(r.machine_state,'human_offer_checkout_not_verified');
+});
+
+test('retired venture cannot be advertised in the active machine snapshot',()=>{
+ const retired=x=>/^(?:product:)?rivet(?:-|$)/i.test(String(x.public_id||'').trim());
+ assert.ok(!machine.offers.some(retired));
+ assert.equal(machine.offer_count,machine.offers.length);
+ assert.equal(machine.sell_now_count,machine.offers.filter(x=>x.commercial_state==='sell_now').length);
+ assert.equal(machine.discovery_count,machine.offer_count-machine.sell_now_count);
+});
+
+test('cached stale offers cannot restore retired identity during the real sync',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-retirement-sync-'));
+ try {
+  const output=path.join(root,'public/.well-known/evercraft-machine-catalog.json');
+  fs.mkdirSync(path.dirname(output),{recursive:true});
+  fs.mkdirSync(path.join(root,'governance'),{recursive:true});
+  fs.writeFileSync(path.join(root,'governance/aliev-current-commercial-direction.v1.json'),JSON.stringify(direction));
+  const active={public_id:'findmypart-fixture-v1',name:'Unrelated fixture',commercial_state:'discovery_only'};
+  const stale=['rivet-site-underwriting-v1','RIVET-site-underwriting-v1','product:rivet'].map(public_id=>({public_id,name:'Retired fixture',commercial_state:'sell_now'}));
+  fs.writeFileSync(output,JSON.stringify({...machine,offers:[offer,active,...stale]}));
+  const script=fileURLToPath(new URL('../systemia/chum/sync-public-discovery.mjs',import.meta.url));
+  const env={...process.env,EVERCRAFT_MACHINE_CATALOG_URL:'',EVERCRAFT_MACHINE_COMMERCE_GATEWAY_URL:''};
+  const sync=()=>{
+   const run=spawnSync(process.execPath,[script],{cwd:root,env,encoding:'utf8'});
+   assert.equal(run.status,0,run.stderr||run.error?.message||'sync failed');
+   return JSON.parse(fs.readFileSync(output,'utf8'));
+  };
+  const first=sync();
+  assert.deepEqual(first.offers.map(x=>x.public_id).sort(),[ALIEV_PUBLIC_ID,active.public_id].sort());
+  assert.equal(first.offers.find(x=>x.public_id===ALIEV_PUBLIC_ID).machine_state,'human_offer_checkout_not_verified');
+  assert.equal(first.offers.find(x=>x.public_id===active.public_id).commercial_state,'discovery_only');
+  assert.equal(first.offer_count,2);
+  assert.equal(first.sell_now_count,1);
+  assert.deepEqual(sync(),first);
+ } finally {fs.rmSync(root,{recursive:true,force:true});}
 });
