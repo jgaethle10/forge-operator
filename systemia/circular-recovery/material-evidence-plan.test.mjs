@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {prepareMaterialRecoveryEvidence} from './material-evidence-plan.mjs';
+const digest=x=>'sha256:'+createHash('sha256').update(JSON.stringify(x)).digest('hex');
+test('reconciled public data stays reported context with exact cell provenance and no mutation',()=>{
+ const dossier={schema:'evercraft.towi.dossier.v1',dossier_id:'towi-dossier:fixture',subject_key:'fixture-plastic',publication_authority:false,research_evidence:[]};
+ const options=()=>({seedId:'cr-001-plastic',towiResident:{dossier:()=>structuredClone(dossier)},dossierId:dossier.dossier_id,expectedDossierDigest:digest(dossier),expectedSubjectKey:dossier.subject_key});
+ const before=digest(dossier),p=prepareMaterialRecoveryEvidence(options());
+ assert.equal(p.materialEvidencePending.length,5);
+ assert.equal(p.materialAgencyFamilies,1);
+ assert.equal(p.ownerReportedReconciliationMatched,true);
+ assert.equal(p.availableSupplyVerified,false);
+ assert.equal(p.publicationAuthority,false);
+ assert.equal(p.executionAuthority,false);
+ assert.equal(digest(dossier),before);
+ assert.ok(p.materialEvidencePending.every(e=>e.evidence_state==='reported'&&e.relationship==='context'&&e.independence_group==='wa-ecology'&&e.provenance_refs.some(r=>r.startsWith('ecology-workbook:'))));
+ dossier.research_evidence.push(...p.materialEvidencePending);
+ assert.equal(prepareMaterialRecoveryEvidence(options()).materialEvidenceAlreadyPresent,5);
+ assert.throws(()=>prepareMaterialRecoveryEvidence({...options(),expectedDossierDigest:before}),/revision_mismatch/);
+ assert.throws(()=>prepareMaterialRecoveryEvidence({...options(),seedId:'cr-005-heat'}),/material_seed_not_supported/);
+});

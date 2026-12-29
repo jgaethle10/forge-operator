@@ -16,6 +16,8 @@ on:
       - "systemia/network/remote-operator.proof.mjs"
       - "systemia/network/REMOTE_OPERATOR.md"
       - "systemia/remote-operator/**"
+      - "scripts/validate-fabric-remote-operator-status.mjs"
+      - "tests/validate-fabric-remote-operator-status.test.mjs"
       - "plugins/evercraft-remote-operator/**"
       - "server.ts"
       - ".github/workflows/evercraft-remote-operator.yml"
@@ -35,6 +37,8 @@ on:
       - "systemia/network/remote-operator.proof.mjs"
       - "systemia/network/REMOTE_OPERATOR.md"
       - "systemia/remote-operator/**"
+      - "scripts/validate-fabric-remote-operator-status.mjs"
+      - "tests/validate-fabric-remote-operator-status.test.mjs"
       - "plugins/evercraft-remote-operator/**"
       - "server.ts"
       - ".github/workflows/evercraft-remote-operator.yml"
@@ -58,6 +62,12 @@ jobs:
         run: node systemia/network/remote-operator.proof.mjs
       - name: Prove MCP gateway boundary
         run: node systemia/remote-operator/mcp-gateway.test.mjs
+      - name: Prove exact Passport approval binding
+        run: node --test systemia/remote-operator/passport-approval-verifier.test.mjs
+      - name: Prove shared bounded status contract
+        run: node --test tests/validate-fabric-remote-operator-status.test.mjs
+      - name: Prove fail-closed pinned recovery probe
+        run: node --test systemia/remote-operator/recovery-probe.test.mjs
       - name: Prove Chromebook edge resident wiring
         run: node --test tests/fabric-owned-edge-installer.test.mjs
       - name: Typecheck Forge integration

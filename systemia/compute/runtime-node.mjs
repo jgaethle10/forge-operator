@@ -3122,6 +3122,10 @@ export async function startEvercraftComputeNode({
             privateRevenueArchive: companyHeartbeat.enabled && kaidanceDeploymentId === 'kaidance-local-resident' ? {
               enabled: process.env.SYSTEMIA_KAIDANCE_GMAIL_ARCHIVE_ENABLED === 'true',
             } : null,
+            // Internal Ops uses only the existing local owner-admitted company cycle.
+            privateInternalOps: companyHeartbeat.enabled && kaidanceDeploymentId === 'kaidance-local-resident' ? {
+              enabled: process.env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED === 'true',
+            } : null,
             // Only local owner configuration, never remote request input.
             privateResearch: companyHeartbeat.enabled ? {
               enabled: process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED === 'true',

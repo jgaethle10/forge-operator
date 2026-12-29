@@ -9,6 +9,10 @@ on:
       - 'systemia/organism/kaidance-company-heartbeat.mjs'
       - 'systemia/organism/kaidance-company-heartbeat-runner.mjs'
       - 'tests/kaidance-company-heartbeat.test.mjs'
+      - 'tests/internal-ops-nextgen-resident.test.mjs'
+      - 'systemia/internal-ops/decision-lab/**'
+      - 'systemia/core/resident-supervisor.mjs'
+      - 'systemia/compute/runtime-node.mjs'
       - 'systemia/organism/kaidance-atmosphere-friday.mjs'
       - 'tests/kaidance-atmosphere-friday.test.mjs'
       - 'systemia/organism/kaidance-next-action.mjs'
@@ -24,6 +28,10 @@ on:
       - 'systemia/organism/kaidance-company-heartbeat.mjs'
       - 'systemia/organism/kaidance-company-heartbeat-runner.mjs'
       - 'tests/kaidance-company-heartbeat.test.mjs'
+      - 'tests/internal-ops-nextgen-resident.test.mjs'
+      - 'systemia/internal-ops/decision-lab/**'
+      - 'systemia/core/resident-supervisor.mjs'
+      - 'systemia/compute/runtime-node.mjs'
       - 'systemia/organism/kaidance-atmosphere-friday.mjs'
       - 'tests/kaidance-atmosphere-friday.test.mjs'
       - 'systemia/organism/kaidance-next-action.mjs'
@@ -45,3 +53,5 @@ jobs:
           node-version: '22'
       - name: Prove canonical company lanes and FindMyPart P0 non-execution boundary
         run: node --test tests/kaidance-company-heartbeat.test.mjs tests/kaidance-findmypart-demand-evidence.test.mjs tests/kaidance-hackathon-intake.test.mjs tests/kaidance-atmosphere-friday.test.mjs tests/kaidance-next-action.test.mjs
+      - name: Prove owner-only Internal Ops admission and private simulator memory
+        run: node --test tests/internal-ops-nextgen-resident.test.mjs systemia/internal-ops/decision-lab/continuity.test.mjs

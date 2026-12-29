@@ -1,0 +1,109 @@
+[
+  {
+    "schema": "evercraft.visual-desk.evidence-card.v1",
+    "id": "elwha-new-land",
+    "lane": "research",
+    "state": "reported",
+    "title": [
+      "A river builds land.",
+      "Then reshapes it."
+    ],
+    "subtitle": "Elwha River delta | New surface area",
+    "kind": "comparison",
+    "unit": "ha",
+    "rows": [
+      {
+        "label": "2016 | derived estimate",
+        "value": 31.3
+      },
+      {
+        "label": "2018 | reported estimate",
+        "value": 26.8
+      }
+    ],
+    "takeaway": [
+      "New land decreased by 4.5 ha",
+      "between 2016 and 2018."
+    ],
+    "limitation": [
+      "Published estimates and arithmetic.",
+      "Not a new survey or permanent habitat."
+    ],
+    "sourceLabel": "Perry et al. (2023) | Earth Pulse receipt",
+    "sourceRefs": [
+      "https://doi.org/10.3389/fevo.2023.1233903",
+      "https://github.com/jgaethle10/forge-operator/blob/de33735ead78ade937d553ed13eb9b690d187556/systemia/research/earth-pulse-elwha-hanford-20261215/receipt.json"
+    ]
+  },
+  {
+    "schema": "evercraft.visual-desk.evidence-card.v1",
+    "id": "quantum-audio-lesson",
+    "lane": "teaching",
+    "state": "synthetic",
+    "title": [
+      "Can a sound reveal",
+      "relative phase?"
+    ],
+    "subtitle": "A lesson from our classical simulation",
+    "kind": "comparison",
+    "unit": "cases",
+    "rows": [
+      {
+        "label": "Classical match within tolerance",
+        "value": 96
+      },
+      {
+        "label": "Phase-sensitive audio mapping",
+        "value": 70
+      }
+    ],
+    "scaleMax": 96,
+    "takeaway": [
+      "Phase can change the mapped sound.",
+      "A classical synthesizer can match it."
+    ],
+    "limitation": [
+      "Categories overlap; not a partition.",
+      "No quantum hardware or advantage."
+    ],
+    "sourceLabel": "Evercraft Research | QAUDIO-20261214-A",
+    "sourceRefs": [
+      "https://github.com/jgaethle10/forge-operator/blob/c9c4a074dcca3b2b9d8a43c8251080d0bf171537/systemia/research/quantum-audio-20261214/run.json"
+    ]
+  },
+  {
+    "schema": "evercraft.visual-desk.evidence-card.v1",
+    "id": "clip-upload-verification",
+    "lane": "engineering",
+    "state": "observed",
+    "title": [
+      "An upload is not",
+      "a verified publish."
+    ],
+    "subtitle": "Inside Evercraft Clip's source contract",
+    "kind": "sequence",
+    "rows": [
+      {
+        "label": "Upload returns a video ID"
+      },
+      {
+        "label": "Read the video resource again"
+      },
+      {
+        "label": "Check channel, visibility, processing"
+      }
+    ],
+    "takeaway": [
+      "If readback is unconfirmed, hold.",
+      "Do not blindly upload again."
+    ],
+    "limitation": [
+      "Implemented source behavior.",
+      "No live provider upload demonstrated."
+    ],
+    "sourceLabel": "Evercraft Clip | pinned source",
+    "sourceRefs": [
+      "https://github.com/jgaethle10/forge-operator/blob/35e8562d6f9c93d5e09e937af78f16bfe1da7351/systemia/clip/youtube-publisher.mjs"
+    ]
+  }
+]

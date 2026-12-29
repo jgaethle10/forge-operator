@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   buildFaieComparison,
   buildFaieInvestigation,
+  inspectFaieWaterSelection,
   emptyFaieState,
   ingestFaieObservation,
   ingestWorldstateDispatch,
@@ -290,4 +291,93 @@ test('USDM caveats never imply soil, water-right, or crop measurements', () => {
   assert.ok(!inv.coverage.covered_dimensions.includes('soil'));
   assert.ok(!inv.coverage.covered_dimensions.includes('water'));
   assert.ok(inv.coverage.missing_dimensions.includes('soil'));
+});
+
+test('coverage-aware selection retains eligible water evidence under weather crowd-out', () => {
+  // Synthetic reproduction, not a diagnosis of the live store.
+  const scope = {
+    question: 'Yakima water irrigation and regional food production infrastructure',
+    region_keys: ['yakima-wa'], horizon_days: 90
+  };
+  const water = ingestFaieObservation(emptyFaieState(), observation({
+    observation_id: 'fixture:cap-water',
+    evidence_state: 'observed', reliability: 0.75, anomaly_score: 0.15,
+    summary: 'Yakima river gauge observation.',
+    facts: { severity: 0.15 }
+  }), { now: NOW });
+  assert.equal(water.decision.action, 'admitted');
+  const waterId = water.decision.signal.signal_id;
+  const run = (state) => buildFaieInvestigation(state, scope, { now: NOW }).investigation;
+  const alone = run(water.state);
+  assert.ok(alone.findings.some(row => row.signal_id === waterId && row.dimensions.includes('water')));
+  let state = water.state;
+  for (let i = 0; i < 20; i++) {
+    const alert = ingestFaieObservation(state, observation({
+      observation_id: 'fixture:cap-alert-' + i,
+      source_system: 'fixture-weather', source_family: 'nws-api',
+      domains: ['weather', 'infrastructure'], kind: 'hazard_alert',
+      summary: 'Yakima regional food production infrastructure hazard alert.',
+      evidence_state: 'verified', reliability: 1, anomaly_score: 1,
+      provenance_refs: ['https://example.gov/weather-fixture'],
+      facts: { severity: 1 }
+    }), { now: NOW });
+    assert.equal(alert.decision.action, 'admitted');
+    assert.ok(!alert.decision.signal.dimensions.includes('water'));
+    state = alert.state;
+    if (i === 18) {
+      const beforeCap = run(state);
+      assert.equal(beforeCap.findings.length, 20);
+      assert.ok(beforeCap.findings.some(row => row.signal_id === waterId));
+    }
+  }
+  const crowded = run(state);
+  assert.equal(crowded.findings.length, 20);
+  assert.equal(crowded.findings.filter(row => row.source_family === 'nws-api').length, 19);
+  assert.equal(crowded.findings[0].source_family, 'nws-api');
+  const selectedWater = crowded.findings.find(row => row.signal_id === waterId);
+  assert.ok(selectedWater);
+  assert.deepEqual(selectedWater.provenance_refs, water.decision.signal.provenance_refs);
+  assert.equal(selectedWater.evidence_state, water.decision.signal.evidence_state);
+  assert.equal(selectedWater.signal_score, water.decision.signal.signal_score);
+  assert.ok(crowded.coverage.covered_dimensions.includes('water'));
+  assert.ok(!crowded.coverage.missing_dimensions.includes('water'));
+  assert.equal(crowded.decision_authority, false);
+  assert.ok(state.signals[waterId], 'admitted water signal remains in state');
+  assert.deepEqual(run(state).findings, crowded.findings, 'stable repeated selection');
+
+  for (const override of [
+    { observed_at: '2025-01-01T00:00:00.000Z' },
+    { region_keys: ['unrelated-region'] },
+    { signal_score: 0.1 }
+  ]) {
+    const excluded = structuredClone(state);
+    Object.assign(excluded.signals[waterId], override);
+    const result = run(excluded);
+    assert.equal(result.findings.length, 20);
+    assert.ok(result.findings.every(row => row.source_family === 'nws-api'));
+    assert.ok(result.coverage.missing_dimensions.includes('water'));
+    assert.ok(result.evidence_acquisition_queue.some(row => row.dimension === 'water'));
+    assert.equal(result.decision_authority, false);
+  }
+});
+
+
+test('owner water selection replay accounts for the actual horizon, relevance and score gates',()=>{
+ const scope={question:'Yakima water irrigation',region_keys:['yakima-wa'],horizon_days:90};
+ const initial=ingestFaieObservation(emptyFaieState(),observation({source_family:'usgs-water-data-api'}),{now:NOW}).state;
+ const original=Object.values(initial.signals)[0];
+ const state=structuredClone(initial);
+ state.signals={good:{...original},old:{...original,observed_at:'2025-01-01T00:00:00.000Z'},
+   unrelated:{...original,region_keys:['unrelated-region']},weak:{...original,signal_score:0.1},
+   unclassified:{...original,dimensions:['resilience']}};
+ const before=JSON.stringify(state);
+ const diagnostic=inspectFaieWaterSelection(state,scope,{now:NOW});
+ assert.deepEqual(diagnostic.counts,{water_in_store:4,water_source_signals:5,water_source_without_water_dimension:1,
+   water_within_horizon:3,water_above_relevance_threshold:2,water_eligible:1,water_selected:1});
+ const result=buildFaieInvestigation(state,scope,{now:NOW}).investigation;
+ assert.equal(result.findings.filter(row=>row.dimensions.includes('water')).length,diagnostic.counts.water_selected);
+ assert.equal(JSON.stringify(state),before);
+ assert.equal(diagnostic.root_cause_verified,false);assert.equal(diagnostic.release_authority,false);
+ assert.ok(!JSON.stringify(result).includes('private-water-selection-diagnostic'));
+ assert.ok(!JSON.stringify(diagnostic).includes('Yakima'));
 });

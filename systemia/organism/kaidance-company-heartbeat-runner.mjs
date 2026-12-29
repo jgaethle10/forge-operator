@@ -22,6 +22,7 @@ import {runPrivateResearchContinuity} from './kaidance-rd-continuity.mjs';
 import {inspectAliEvSessionContinuity,alievSessionReviewCandidate} from './kaidance-aliev-session-continuity.mjs';
 import {runPrivateCompanyInventory} from './goal-continuation-inventory.mjs';
 import {runMedicalNextgenPulse} from './kaidance-medical-nextgen-cycle.mjs';
+import {runForestCompanyPulse} from './kaidance-forest-growth-cycle.mjs';
 import {runNextgenHandoff} from './kaidance-nextgen-handoff.mjs';
 import {runFridayAtmosphere,atmosphereReviewCandidates,editionBacklog} from './kaidance-atmosphere-friday.mjs';
 import {runResearchCourierTick} from '../wing-courier/kaidance-research-custody.mjs';
@@ -29,6 +30,7 @@ import {runPromptForgeTick} from '../prompt-forge/durable-planning.mjs';
 import {runResidentPhoneCanary} from '../mission-bridge/resident-phone-canary.mjs';
 import {inspectEarthPulseSource,earthPulseReviewCandidate} from './kaidance-earth-pulse-source.mjs';
 import {reviewGemsResearchSource} from './kaidance-gems-research-continuity.mjs';
+import {runInternalOpsContinuity} from '../internal-ops/decision-lab/continuity.mjs';
 import {inspectHackathonIntake} from './kaidance-hackathon-intake.mjs';
 import {inspectFindMyPartDemand,findMyPartRevenueReviewCandidate} from './kaidance-findmypart-demand-evidence.mjs';
 import {runEventOpportunityScout} from '../events/event-opportunity-scout-runner.mjs';
@@ -226,7 +228,7 @@ export function classifyGlobalOpportunityReceipt(value,now=new Date()){
  const sourceAge=clock-Date.parse(value.last_source_checked_at||'');
  if(!Number.isFinite(sourceAge)||sourceAge< -60000||sourceAge>24*3600000)
   return {status:'stale',review_candidates:[],sources_observed:0};
- const accepted=new Set(['faie','evermaps','evercraft-research','evercraft-remote-ops','site-survive']);
+ const accepted=new Set(['faie','evermaps','evercraft-research','evercraft-remote-ops','site-survive','evercraft-property-services']);
  const valid=value.review_candidates.every(row=>
    /^global:worldbank:op[0-9]{6,10}$/.test(row?.work_key||'')&&
    /^https:\/\/projects\.worldbank\.org\/en\/projects-operations\/procurement-detail\/OP[0-9]{6,10}$/.test(row?.source_url||'')&&
@@ -425,7 +427,7 @@ export function runCompanyHeartbeat({
  now=new Date(),proveWorlds=false,proveLearning=false,proveAirCore=false,
  learningCycle=runLearningCommunityCycle,aircoreCycle=runAirCoreDevelopmentCycle,
  spawn=spawnSync,aiwReceipt=null,globalOpportunityReceipt=null,networkDevelopmentReceipt=null,
- worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,rdAuthorityRoot='',
+ worldRadioDevelopmentReceipt=null,rdContinuityEnabled=false,rdAuthorityRoot='',internalOpsEnabled=false,
  revenuePulseEnabled=false,buyerDiscoveryDirectory='',commercialContinuityEnabled=false,
  commercialContinuityRoot='',commercialHistoricalFile='',commercialRecentFile='',atmosphereFriday={status:'not_observed',editions:[],publication_authorized:false}
 }={}){
@@ -532,7 +534,11 @@ export function runCompanyHeartbeat({
    any_buyer_contact:false,any_sponsor_commitment:false};
  const commercial=runRevenuePulse({enabled:revenuePulseEnabled,directory:buyerDiscoveryDirectory,root:repo,now});
  const continuity=commercialContinuityPulse({enabled:commercialContinuityEnabled,root:commercialContinuityRoot,historicalFile:commercialHistoricalFile,recentFile:commercialRecentFile,now});
+ // Preserve existing revenue/research lanes; only admit private simulator memory.
+ // Live model lifecycle remains held until supervisor termination and Saban arbitration are proven.
+ const internalOps=runInternalOpsContinuity({enabled:internalOpsEnabled,allowAI:false,root:repo,outDir:out,now,spawn});
  const report={...planned.report,proof,commercial_continuity:continuity.summary,commercial_demand:commercial.summary,event_discovery:eventDiscovery,infrastructure_watch:aiw,
+  internal_ops:internalOps,
   research_continuity:researchContinuity,gems_research:gemsResearch,
   hackathon_opportunities:{...hackathons,candidates:undefined},
   findmypart_p0:findmypart,earth_pulse:earthPulse,atmosphere_friday:atmosphereFriday,aliev_session_continuity:alievSessions,
@@ -681,6 +687,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
     proveAirCore:process.argv.includes('--prove-aircore')||process.env.SYSTEMIA_KAIDANCE_AIRCORE_SOURCE_PROOFS==='true',
     aiwReceipt,globalOpportunityReceipt,networkDevelopmentReceipt,worldRadioDevelopmentReceipt,
     rdContinuityEnabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
+    internalOpsEnabled:process.env.SYSTEMIA_KAIDANCE_INTERNAL_OPS_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
     rdAuthorityRoot:process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT||'',
     revenuePulseEnabled:process.env.SYSTEMIA_KAIDANCE_REVENUE_PULSE_ENABLED==='true'&&process.env.GITHUB_ACTIONS!=='true',
     buyerDiscoveryDirectory:process.env.SYSTEMIA_KAIDANCE_BUYER_DISCOVERY_DIR||'',
@@ -703,7 +710,8 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
   const companyInventory=await runPrivateCompanyInventory({
    enabled:process.env.SYSTEMIA_KAIDANCE_RD_CONTINUITY_ENABLED==='true',
    githubActions:process.env.GITHUB_ACTIONS==='true',duplicate:result.duplicate,tick:result.tick,
-   root:sourceRoot,outDir,authorityRoot:process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT||'',now:new Date()
+   root:sourceRoot,outDir,authorityRoot:process.env.SYSTEMIA_KAIDANCE_RD_AUTHORITY_ROOT||'',now:new Date(),
+   requiredMissionKeys:result.report?.lanes?.flatMap(l=>l.required_mission_keys||[])||[]
   });
   const handoff=runNextgenHandoff({
    githubActions:process.env.GITHUB_ACTIONS==='true',
@@ -737,6 +745,17 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    }catch{
     medical={status:'research_sub_lane_hold',source_queries:0};
    }
+  }
+  // FOREST-005 uses the same committed company tick, after revenue work.
+  let forestGrowth={status:'not_admitted',new_counties:0,publication_authorized:false};
+  if(process.env.SYSTEMIA_FOREST_GROWTH_ENABLED==='true'){
+   try{
+    forestGrowth=await runForestCompanyPulse({
+     enabled:true,githubActions:process.env.GITHUB_ACTIONS==='true',
+     companyOutDir:outDir,forestOutDir:process.env.SYSTEMIA_FOREST_GROWTH_OUT_DIR||'',
+     companyTick:result.tick,companyDuplicate:result.duplicate,now:new Date()
+    });
+   }catch{forestGrowth={status:'forest_sub_lane_hold',new_counties:0,publication_authorized:false}}
   }
   // The same company heartbeat owns Leiland + visual art-direction review.
   // This is not another scheduler or a remote code-generation worker.
@@ -785,6 +804,7 @@ if(process.argv[1]&&path.resolve(process.argv[1])===fileURLToPath(import.meta.ur
    creative_development:creative,
    nextgen_handoff:handoff,
    research_courier:researchCourier,
+   forest_growth:forestGrowth,
    prompt_forge:{status:promptForge.status,execution_authorized:false,hosted_inference_allowed:false},
    phone_bridge_canary:phoneBridge,
    medical_discovery:{status:medical.status,source_queries:medical.source_queries,

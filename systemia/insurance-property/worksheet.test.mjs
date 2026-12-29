@@ -1,0 +1,15 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {preparePropertyWorksheet as prepare} from "./worksheet.mjs";
+const asOf="2026-12-17T00:00:00Z";
+const obs=(value,extra={})=>({value,kind:"official_record",source_ref:"synthetic:record",retrieved_at:"2026-12-16T00:00:00Z",...extra});
+const run=observations=>prepare({observations,asOf});
+test("blank input preserves missing fields and human review",()=>{const r=run({});assert.equal(r.fields.year_built.status,"missing");assert.equal(r.quote_submission_authorized,false);assert.equal(r.human_review_required,true)});
+test("official evidence carries provenance",()=>{const r=run({year_built:[obs(1972)]});assert.equal(r.fields.year_built.value,1972);assert.equal(r.fields.year_built.evidence[0].source_ref,"synthetic:record")});
+test("conflicting evidence never selects a value",()=>{const r=run({station_road_miles:[obs(0.13,{method:"road_route"}),obs(1.7,{method:"road_route"})]});assert.equal(r.fields.station_road_miles.status,"conflict");assert.equal(r.fields.station_road_miles.value,null)});
+test("straight-line station distance is rejected",()=>{assert.equal(run({station_road_miles:[obs(1,{method:"straight_line"})]}).fields.station_road_miles.value,null)});
+test("hydrant requires measurement method",()=>{assert.equal(run({hydrant_feet:[obs(300)]}).fields.hydrant_feet.value,null);assert.equal(run({hydrant_feet:[obs(300,{method:"rating_report",kind:"licensed_rating_report"})]}).fields.hydrant_feet.value,300)});
+test("secondary records are not authoritative",()=>{assert.equal(run({roof_year:[obs(2018,{kind:"secondary_record"})]}).fields.roof_year.status,"needs_review")});
+test("separate area fields are never added",()=>{const r=run({above_grade_sqft:[obs(1200)],finished_basement_sqft:[obs(600)]});assert.equal(r.fields.gross_building_sqft.status,"missing")});
+test("invalid calendar and future evidence rejected",()=>{assert.equal(run({purchase_date:[obs("2025-02-30")]}).fields.purchase_date.value,null);assert.equal(run({year_built:[obs(2000,{retrieved_at:"2027-01-01"})]}).fields.year_built.value,null)});
+test("no inferred flood safety or eligibility",()=>{const r=run({flood_zone:[obs("X")]});assert.equal(r.coverage_or_eligibility_decision,null);assert.equal(r.quote_submission_authorized,false)});

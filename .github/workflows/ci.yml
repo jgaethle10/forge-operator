@@ -31,6 +31,22 @@ jobs:
         with:
           node-version: 22
 
+      - name: Verify recovered circular recovery desktop and admission proofs
+        run: |
+          node systemia/circular-recovery/screen.proof.mjs
+          node --test systemia/circular-recovery/*.test.mjs
+          node systemia/circular-recovery/etlf-heat-budget.proof.mjs
+          node systemia/circular-recovery/etlf-evidence-coverage.proof.mjs
+          node systemia/circular-recovery/etlf-cross-site.proof.mjs
+          # Dynamic fixture imports must not leave untracked bytecode before the strict QA proof.
+          python3 -B systemia/circular-recovery/wa-material-preview.test.py
+          python3 -B systemia/circular-recovery/wa-workbook-inventory.test.py
+          node --test systemia/organism/goal-continuation-inventory.test.mjs
+          if [ -n "$(git status --porcelain --untracked-files=all)" ]; then
+            echo 'Recovered proof step changed checkout; retain strict QA hold.' >&2
+            exit 1
+          fi
+
       - name: Verify or install media runtime
         run: |
           set -euo pipefail
@@ -55,7 +71,9 @@ jobs:
           ffprobe -hide_banner -version | head -n 1
 
       - name: Install
-        run: npm install --no-audit --no-fund
+        # No committed lockfile in this repository. Do not generate an untracked
+        # lockfile before the revision-pinned engineering canary.
+        run: npm install --no-package-lock --no-audit --no-fund
 
       - name: Typecheck and build
         run: npm run check
@@ -360,3 +378,32 @@ jobs:
       - name: Stop smoke container
         if: always()
         run: docker rm -f forge-smoke || true
+
+  live-control-acceptance:
+    # Isolate this synthetic browser proof from unrelated FFmpeg/container setup.
+    # Draft branch only; same workflow, no persistent runtime or new scheduler.
+    if: github.event_name == 'pull_request' && (github.head_ref == 'proof/os-live-control-session-contract-20261221' || github.head_ref == 'systemia/nextgen-internal-ops-continuity-20261224')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify Live Control deterministic fixtures
+        run: |
+          set -euo pipefail
+          node --test docs/engineering/os-live-control/session-contract.proof.mjs
+          node docs/engineering/os-live-control/sandbox-model.test.mjs
+          node docs/engineering/os-live-control/sandbox-planner.test.mjs
+          node --test docs/engineering/os-live-control/sandbox-planner-deadline.test.mjs
+          node docs/engineering/os-live-control/sandbox-visual.test.mjs
+          node docs/engineering/os-live-control/sandbox-commands.test.mjs
+      - name: Prepare pinned Chromium for synthetic fixture
+        run: |
+          set -euo pipefail
+          npm install --no-save --no-audit --no-fund playwright@1.63.0
+          npx playwright install --with-deps chromium
+      - name: Verify synthetic Live Control browser acceptance
+        timeout-minutes: 3
+        run: node docs/engineering/os-live-control/browser-proof.mjs
