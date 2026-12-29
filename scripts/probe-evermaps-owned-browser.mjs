@@ -139,6 +139,34 @@ try{
   assert(initial.credit_hint_overlap===false,profile.name+' geographic attribution overlaps map controls');
   assert(initial.attribution.includes('OpenStreetMap contributors')&&initial.attribution.includes('Natural Earth'),profile.name+' missing both geographic source credits');
   assert(initial.safety_language,profile.name+' missing incident limitation');
+  // Community exploration is a separate, source-linked public-place preview, not map incident data.
+  const community=page.locator('#yakima-community');
+  assert(await community.locator('.em-place').count()===3,profile.name+' missing three place records');
+  const placeIds=['yakima-convention-center','yakima-air-terminal','yakima-central-library'];
+  const checkedPlaces=[];
+  for(const id of placeIds){
+   const place=community.locator('[data-place-id="'+id+'"]');
+   const summary=place.locator('summary');
+   if(!(await place.evaluate(el=>el.open)))await summary.click();
+   assert(await place.evaluate(el=>el.open),profile.name+' place did not open: '+id);
+   assert(await place.locator('dd').count()===4,profile.name+' missing evidence limits: '+id);
+   const states=await place.locator('dd').allTextContents();
+   assert(states.filter(s=>s==='Unknown').length===3&&states.includes('Not established'),profile.name+' unsupported site conclusion: '+id);
+   const sources=await place.locator('a[href^="https://"]').count();
+   assert(sources>=1,profile.name+' missing official source: '+id);
+   await summary.click();
+   assert(!(await place.evaluate(el=>el.open)),profile.name+' place did not close: '+id);
+   await summary.click();
+   checkedPlaces.push({id,states,official_source_links:sources});
+  }
+  const resolved=await community.locator('a[href="../rewards/"]').first().evaluate(el=>new URL(el.href).pathname);
+  assert(resolved==='/rewards/',profile.name+' incorrect rewards link resolution');
+  const communityWidth=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth}));
+  assert(communityWidth.document<=communityWidth.viewport+3,profile.name+' expanded community overflow');
+  await community.locator('[data-place-id="yakima-convention-center"] > summary').scrollIntoViewIfNeeded();
+  await page.screenshot({path:output+'/'+profile.name+'-community.png',animations:'disabled',timeout:10000});
+  receipt.community_checks??=[];
+  receipt.community_checks.push({profile:profile.name,places:checkedPlaces,rewards_path:resolved,width:communityWidth,status:'PASS',screenshot:profile.name+'-community.png',scope:'Disclosure controls and source links only; no live parcel or partner verification'});
   await page.screenshot({path:output+'/'+profile.name+'-normal.png',animations:'disabled',timeout:10000});
   await page.locator('#em-increase').click();
   await page.waitForFunction(()=>document.querySelector('#em-zoom-label')?.textContent?.includes('6'));
