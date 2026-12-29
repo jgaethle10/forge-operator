@@ -62,6 +62,8 @@ jobs:
         run: node systemia/network/remote-operator.proof.mjs
       - name: Prove MCP gateway boundary
         run: node systemia/remote-operator/mcp-gateway.test.mjs
+      - name: Prove ChatGPT status admission contract
+        run: node --test systemia/remote-operator/chatgpt-status-admission.test.mjs
       - name: Prove exact Passport approval binding
         run: node --test systemia/remote-operator/passport-approval-verifier.test.mjs
       - name: Prove shared bounded status contract
