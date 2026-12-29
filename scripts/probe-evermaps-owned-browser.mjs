@@ -149,6 +149,15 @@ try{
    assert(route.request().method()==='POST'&&typeof body.problem==='string',profile.name+' needs discovery must use explicit POST');
    await route.fulfill({status:needUnavailable?503:200,contentType:'application/json',body:JSON.stringify(needUnavailable?{ok:false}:{ok:true,schema:'evercraft.chum.intent-routing.v3',matches:[{product_key:'career-command',name:'Evercraft Career Command'},{product_key:'../../private',name:'Rejected private route'}]})});
   });
+
+  let householdRequests=0;
+  await page.route('**/api/household-fabric/yakima/today?view=needs',async route=>{
+   householdRequests++;
+   assert(route.request().method()==='GET'&&new URL(route.request().url()).search==='?view=needs',profile.name+' household feed must not receive the need text');
+   const stamp=new Date().toISOString(),observed=new Date(Date.now()-60000).toISOString();
+   const row={id:'qa-work',title:'Synthetic recent work resource',category:'job',source_name:'Synthetic test source',source_url:'https://example.invalid/work',observed_at:observed,expires_at:null,evidence_label:'public'};
+   await route.fulfill({status:needUnavailable?503:200,contentType:'application/json',body:JSON.stringify(needUnavailable?{ok:false}:{ok:true,schema:'evercraft.household-fabric.public-needs.v1',geography:'yakima-wa',generated_at:stamp,checked_at:stamp,availability_verified:false,opportunities:[row,{...row,id:'qa-meal',title:'Unrelated synthetic meal',category:'meal'},{...row,id:'qa-unsafe',title:'Rejected link',source_url:'javascript:alert(1)'}]})});
+  });
   const need=page.locator('#yakima-need');
   await need.locator('#em-need-input').fill('I need a job in Yakima');
   assert(needRequests===0,profile.name+' typing triggered a request');
@@ -158,19 +167,25 @@ try{
   assert(await need.getByRole('link',{name:'Explore Evercraft Opportunity Fabric'}).count()===1,profile.name+' opportunity fabric path missing');
   assert(await need.getByRole('link',{name:/Evercraft Career Command/}).count()===1,profile.name+' CHUM match missing');
   assert(await need.getByText('Rejected private route').count()===0,profile.name+' unapproved match exposed');
+  await need.getByRole('link',{name:/Synthetic recent work resource/}).waitFor();
+  assert(await need.getByText('Unrelated synthetic meal').count()===0,profile.name+' unrelated feed record surfaced');
+  assert(await need.getByText('Rejected link').count()===0,profile.name+' unsafe feed link surfaced');
   await need.scrollIntoViewIfNeeded();
   await page.screenshot({path:output+'/'+profile.name+'-needs.png',animations:'disabled',timeout:10000});
   await need.locator('#em-need-input').fill('example@example.invalid');
   await need.locator('#em-need-search').click();
   assert((await need.locator('#em-need-status').innerText()).includes('Remove contact details'),profile.name+' basic privacy guard failed');
-  assert(needRequests===1,profile.name+' privacy test sent request');
+  assert(needRequests===1&&householdRequests===1,profile.name+' privacy test sent request');
   needUnavailable=true;
   await need.locator('[data-need-example="Necesito trabajo"]').click();
   await page.waitForFunction(()=>document.querySelector('#em-need-status')?.textContent.includes('Discovery service unavailable'));
   assert(await need.getByRole('link',{name:'Search Washington job openings'}).count()===1,profile.name+' offline local resource missing');
   assert(await need.getByRole('link',{name:/Evercraft Career Command/}).count()===0,profile.name+' stale catalog match remained');
+  await need.getByText('Household Fabric feed unavailable or stale. Use the source-linked resources instead.').waitFor();
+  assert(await need.getByText('Synthetic recent work resource').count()===0,profile.name+' stale household result remained');
+  assert(householdRequests===2,profile.name+' household feed count mismatch');
   receipt.need_checks??=[];
-  receipt.need_checks.push({profile:profile.name,status:'PASS',requests:needRequests,screenshot:profile.name+'-needs.png',scope:'Synthetic CHUM response; no actual job or placement claimed'});
+  receipt.need_checks.push({profile:profile.name,status:'PASS',requests:needRequests,screenshot:profile.name+'-needs.png',scope:'Synthetic CHUM and household feed responses; no actual job or placement claimed',household_requests:householdRequests});
 
   const resources=community.getByRole('region',{name:/What do you need today/});
   assert(await resources.locator('a[data-resource-id]').count()===9,profile.name+' missing community resource links');
