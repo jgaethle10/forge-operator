@@ -137,6 +137,33 @@ class OwnedVoiceLaunchTests(unittest.TestCase):
             self.assertFalse(r["human_listening_approved"])
             self.assertFalse(r["release_authorized"])
 
+    def test_bella_preflight_distinguishes_asr_configuration_from_verified_pins(self):
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+        fake=SimpleNamespace(NoRedirect=app.urllib.request.HTTPRedirectHandler,
+            review_fixture=Mock(return_value={"route":"callback_request_review"}),
+            read_gateway_token=Mock(side_effect=ValueError("DISABLED")),
+            local_asr_config=Mock(return_value=("/private/cli","/private/model","a"*64,"b"*64)))
+        opener=Mock();opener.open.side_effect=OSError("fixture unavailable")
+        with patch.object(app,"load_bella_pilot",return_value=fake), \
+             patch.object(app.urllib.request,"build_opener",return_value=opener), \
+             patch.dict(app.os.environ,{"BELLA_COACH_LOCAL_ASR":"0"}):
+            result=app.bella_preflight()
+            self.assertFalse(result["localAsrOptIn"])
+            self.assertFalse(result["localAsrConfigurationPresent"])
+            fake.local_asr_config.assert_not_called()
+        with patch.object(app,"load_bella_pilot",return_value=fake), \
+             patch.object(app.urllib.request,"build_opener",return_value=opener), \
+             patch.dict(app.os.environ,{"BELLA_COACH_LOCAL_ASR":"1"}):
+            result=app.bella_preflight()
+            self.assertTrue(result["localAsrOptIn"])
+            self.assertTrue(result["localAsrConfigurationPresent"])
+            self.assertFalse(result["localAsrPinsVerified"])
+            self.assertNotIn("/private/",str(result))
+            self.assertFalse(result["nativeAudioVerified"])
+            fake.local_asr_config.side_effect=ValueError("missing fixture")
+            self.assertFalse(app.bella_preflight()["localAsrConfigurationPresent"])
+
 
 if __name__=="__main__":
     unittest.main()
