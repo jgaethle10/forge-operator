@@ -81,3 +81,32 @@ console.log(JSON.stringify({
   tariff_null_not_zero:true,
   migration_lineage_preserved:true
 },null,2));
+
+const month={id:'proof',aggregate_key:'station:2026-08',station_external_id:'station',period_start:'2026-08-01',period_granularity:'month',charging_sessions_count:0};
+const validPeriods=adaptLegacyAliEvEntity({entityName:'EVObservedUsageAggregate',rows:[month,{...month,id:'proof2',aggregate_key:'station:2026-09',period_start:'2026-09-01',charging_sessions_count:8}]});
+assert.equal(validPeriods.accepted,2);
+assert.equal(validPeriods.records[0].charging_sessions_count,0);
+assert.notEqual(validPeriods.records[0].record_key,validPeriods.records[1].record_key);
+assert.equal(validPeriods.records[0].record_key,'legacy:EVObservedUsageAggregate:station:2026-08');
+const badCases=[
+ [{charging_sessions_count:null},'observed_session_count_unknown_or_invalid'],
+ [{charging_sessions_count:undefined},'observed_session_count_unknown_or_invalid'],
+ [{charging_sessions_count:-1},'observed_session_count_unknown_or_invalid'],
+ [{charging_sessions_count:1.5},'observed_session_count_unknown_or_invalid'],
+ [{charging_sessions_count:'8'},'observed_session_count_unknown_or_invalid'],
+ [{aggregate_key:''},'observed_aggregate_key_missing'],
+ [{external_id:'station'},'observed_aggregate_identity_ambiguous'],
+ [{aggregate_key:'x/y'},'observed_aggregate_key_requires_reconciliation'],
+ [{aggregate_key:'x'.repeat(160)},'observed_aggregate_key_requires_reconciliation'],
+ [{created_from_schema_version:'RETIRED_DUPLICATE_v1'},'retired_observed_aggregate'],
+ [{data_status:'retired'},'retired_observed_aggregate'],
+ [{station_external_id:''},'observed_station_period_unresolved'],
+ [{period_start:'not-a-date'},'observed_station_period_unresolved'],
+ [{period_granularity:''},'observed_station_period_unresolved']
+];
+for(const [patch,reason] of badCases){
+ const held=adaptLegacyAliEvEntity({entityName:'EVObservedUsageAggregate',rows:[{...month,...patch}]});
+ assert.equal(held.accepted,0);assert.equal(held.excluded,1);
+ assert.equal(held.exclusions[0].reason,reason);
+}
+console.log('ALIEV_OBSERVED_AGGREGATE_ADMISSION_REGRESSION_PASS');
