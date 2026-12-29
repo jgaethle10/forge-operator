@@ -14,6 +14,8 @@ export const ALIEV_LEGACY_DOMAIN_MAP={
   EVStateStockApproxAggregate:'local_ev_stock',
   // Distinct scope inside the existing owned domain store; not a statewide proxy.
   EVStockGeoAggregate:'ev_stock_geography',
+  // Archived planning rollups never enter operating inventory.
+  MalaysiaEVChargerStateSnapshot:'ev_infrastructure_planning',
   RivetMarketEvidence:'deep_market_evidence',
   RivetExternalEvidence:'deep_market_evidence',
   RivetSiteBenchmark:'deep_market_evidence',
@@ -108,6 +110,10 @@ function inspectGlobalLayerRecovery(layers,routes){
 export function inspectLegacyAliEvGlobalLayerRecovery(){return inspectGlobalLayerRecovery(HISTORICAL_GLOBAL_LAYERS,ALIEV_LEGACY_DOMAIN_MAP);}
 
 function migrationKey(entity,row,index){
+  if(entity==='MalaysiaEVChargerStateSnapshot'){
+    const identity=[row.country_code,row.state_name,row.source_name,row.source_url,row.dedup_slice_buffer_km,row.source_vintage_min,row.source_vintage_max,row.aggregate_key];
+    return 'legacy:MalaysiaEVChargerStateSnapshot:'+createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  }
   if(entity==='EVStockGeoAggregate'){
     const identity=[row.country_code,row.region_code,row.geography_type,row.geography_code,row.reference_date,row.vehicle_class,row.source_name,row.source_dataset_id??null,row.source_resource_id,row.aggregate_key];
     return 'legacy:EVStockGeoAggregate:'+createHash('sha256').update(JSON.stringify(identity)).digest('hex');
@@ -140,6 +146,15 @@ function common(entity,row,index){
 }
 function transform(entity,row,index){
   const out=common(entity,row,index);
+  if(entity==='MalaysiaEVChargerStateSnapshot'){
+    // Remove accidental US normalization performed by common() on historical foreign state names.
+    delete out.state;delete out.state_code;delete out.postal_code;
+    out.evidence_state='HISTORICAL_PLANNING_SOURCE_REVIEW_REQUIRED';
+    out.operational_status='not_asserted_operational';
+    out.planning_semantics='Source-reported 2023–2024 existing/proposed charger counts, based on the 5 km representation slice; not current operating inventory, availability, or observed sessions.';
+    out.commercial_rights_verified=false;out.current_coverage_verified=false;
+    for(const key of ['ac_chargers','dc_chargers','source_layer_feature_count'])out[key]=row[key]??null;
+  }
   if(entity==='EVStockGeoAggregate'){
     out.state='CA';out.postal_code=row.geography_code;
     out.stock_semantics='Dated registered vehicle stock for the exact ZIP and vehicle class; not registration flow, adoption share, charging demand or statewide stock.';
@@ -215,6 +230,28 @@ function geoStockHold(row){
  if(row.total_ev_count!=null&&(row.bev_count??0)+(row.phev_count??0)>row.total_ev_count)return 'geo_stock_counts_conflict';
  return null;
 }
+// Original PLANMalaysia state snapshot schema, increment 10. Structural gate only.
+function malaysiaPlanningHold(row){
+ if(typeof row.aggregate_key!=='string'||!row.aggregate_key.trim()||row.aggregate_key.length>512||row.aggregate_key!==row.aggregate_key.trim())return 'planning_identity_unresolved';
+ if(row.country_code!=='MY'||typeof row.state_name!=='string'||!row.state_name.trim()||row.state_name.length>120||row.state_name!==row.state_name.trim())return 'planning_scope_unresolved';
+ if(!['verified','imported'].includes(lower(row.data_status))||/^RETIRED_DUPLICATE/i.test(clean(row.created_from_schema_version))||/^(?:ESTIMATED|MODELED)(?:_|$)/i.test(clean(row.evidence_state)))return 'planning_source_status_held';
+ if(row.dedup_slice_buffer_km!==5)return 'planning_dedup_slice_unverified';
+ // The archived layer is a 2023–24 vintage, not a 2026 operating inventory.
+ const vintage=v=>{
+   if(typeof v!=='string'||!/^202[34](?:-\d{2}-\d{2})?$/.test(v))return null;
+   if(v.length===4)return Number(v)*10000;
+   const ms=Date.parse(v);
+   return Number.isFinite(ms)&&new Date(ms).toISOString().slice(0,10)===v?Number(v.replace(/-/g,'')):null;
+ };
+ const start=vintage(row.source_vintage_min),end=vintage(row.source_vintage_max);
+ if(start===null||end===null||start>end)return 'planning_vintage_unresolved';
+ if(typeof row.source_name!=='string'||!row.source_name.trim()||row.source_name.length>2048||typeof row.source_url!=='string'||row.source_url.length>2048||!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::443)?(?:[/?#][^\s]*)?$/i.test(row.source_url))return 'planning_source_reference_missing_or_invalid';
+ if(row.confidence_pct!=null&&(typeof row.confidence_pct!=='number'||!Number.isFinite(row.confidence_pct)||row.confidence_pct<=0||row.confidence_pct>100))return 'planning_confidence_invalid';
+ const count=v=>Number.isSafeInteger(v)&&v>=0;
+ if(![row.location_rows,row.existing_chargers,row.proposed_chargers].every(count)||[row.ac_chargers,row.dc_chargers,row.source_layer_feature_count].some(v=>v!=null&&!count(v)))return 'planning_counts_missing_or_invalid';
+ if(row.source_layer_feature_count!=null&&row.location_rows>row.source_layer_feature_count)return 'planning_feature_counts_conflict';
+ return null;
+}
 export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
   const domain=ALIEV_LEGACY_DOMAIN_MAP[entityName];
   if(!domain)throw new Error('unsupported_legacy_entity:'+entityName);
@@ -235,6 +272,10 @@ export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
     }
     if(entityName==='EVStockGeoAggregate'){
       const reason=geoStockHold(row);
+      if(reason){excluded.push({id:clean(row.id)||null,reason});return;}
+    }
+    if(entityName==='MalaysiaEVChargerStateSnapshot'){
+      const reason=malaysiaPlanningHold(row);
       if(reason){excluded.push({id:clean(row.id)||null,reason});return;}
     }
     const record=transform(entityName,row,index);
