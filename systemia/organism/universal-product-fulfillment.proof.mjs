@@ -11,7 +11,12 @@ const SELL_NOW = catalog.offers
 const audit = auditFulfillmentRegistry({ sellNowIds: SELL_NOW });
 assert.equal(audit.pass, true);
 assert.equal(audit.expected_sell_now_count, SELL_NOW.length);
-assert.equal(SELL_NOW.length, 17, 'current canonical sell-now count changed; add/remove fulfillment profiles deliberately');
+// Founder retirement #2175 / #1192 deliberately removes the retired profile.
+assert.equal(SELL_NOW.length, 16, 'current canonical sell-now count changed; add/remove fulfillment profiles deliberately');
+assert.equal(audit.profile_count, SELL_NOW.length);
+assert.deepEqual(audit.orphaned, []);
+assert.equal(getFulfillmentProfile('rivet-site-underwriting-v1'), null);
+assert(getFulfillmentProfile('aliev-site-opportunity-snapshot-v1'));
 assert.equal(audit.covered_sell_now_count, SELL_NOW.length);
 assert.deepEqual(audit.missing, []);
 assert.deepEqual(audit.invalid, []);
@@ -46,6 +51,11 @@ assert.equal(plan.completion_receipt_required, true);
 assert(plan.tasks.some((t) => t.work_key === 'parallel-quality-pass'));
 assert(plan.tasks.some((t) => t.work_key === 'completion-receipt'));
 assert.equal(plan.authority.production_mutation, 'not_authorized_by_payment');
+
+// Unit fixture only: even purported verified payment cannot start a new retired-product plan.
+const retired = buildUniversalFulfillmentPlan({ payment:{...payment,public_id:'rivet-site-underwriting-v1'} });
+assert.equal(retired.authorized,false);
+assert(retired.reasons.includes('unknown_sell_now_product'));
 
 const synthetic = buildUniversalFulfillmentPlan({ payment:{...payment,synthetic:true} });
 assert.equal(synthetic.authorized,false);
