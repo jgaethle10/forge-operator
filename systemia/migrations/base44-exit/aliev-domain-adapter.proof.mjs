@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ingestAliEvDomainRecords, queryAliEvDomain } from '../../aliev/domain-store.mjs';
-import { inspectOwnedAliEvGlobalLayer, buildSessionFreshness, buildOwnedAliEvSiteSnapshot, reviewMatchedUsage } from '../../aliev/source-engine.mjs';
+import { inspectOwnedAliEvGlobalLayer, buildSessionFreshness, buildOwnedAliEvSiteSnapshot, reviewMatchedUsage, buildAliEvSiteEvidenceReview } from '../../aliev/source-engine.mjs';
 import { adaptLegacyAliEvEntity, normalizeUsState, inspectLegacyAliEvGlobalLayerRecovery } from './aliev-domain-adapter.mjs';
 
 assert.equal(normalizeUsState('Washington'),'WA');
@@ -579,6 +579,25 @@ try{
  assert.equal(snap.source_coverage_manifest.domains.observed_sessions.state,'USAGE_RECORDS_PRESENT_REVIEW_REQUIRED');
  assert.equal(snap.coverage_contract.sessions_utilization.state,'USAGE_RECORDS_PRESENT_REVIEW_REQUIRED');
  assert.equal(snap.session_evidence_review.observed_session_total,null);
+ const activeReview=buildAliEvSiteEvidenceReview({snapshot:snap,expectedAddress:'Synthetic review site'});
+ assert.equal(activeReview.state,'HUMAN_REVIEW_REQUIRED');
+ assert.equal(activeReview.sections.length,14);
+ assert.equal(activeReview.scope,'single_site_evidence_review');
+ assert.equal(activeReview.session_evidence.returned_candidate_records,2);
+ assert.equal(activeReview.session_evidence.observed_session_total,null);
+ assert.equal(activeReview.session_evidence.verified_source_refresh_at,null);
+ assert.equal(activeReview.session_evidence.latest_explicit_event_timestamp,null);
+ assert.equal(activeReview.session_evidence.aggregate_period_end,'2027-01-01T00:00:00.000Z');
+ for(const key of ['offer_binding_verified','commercial_rights_verified','source_authenticity_verified','delivery_authorized','complete_three_node_pilot','verified_diligence_signal'])assert.equal(activeReview[key],false);
+ assert.equal(buildAliEvSiteEvidenceReview({snapshot:snap,expectedAddress:'Other site'}).state,'HELD_ADDRESS_BINDING');
+ assert.equal(buildAliEvSiteEvidenceReview({snapshot:{...snap,source_coverage_manifest:null},expectedAddress:'Synthetic review site'}).state,'HELD_SOURCE_MANIFEST');
+ assert.equal(buildAliEvSiteEvidenceReview({snapshot:{...snap,session_evidence_review:null},expectedAddress:'Synthetic review site'}).state,'HELD_SESSION_CONTRACT');
+ assert.equal(buildAliEvSiteEvidenceReview({snapshot:{...snap,session_freshness:{...snap.session_freshness,latest_observed_at:'2026-12-29T19:00:00.000Z'}},expectedAddress:'Synthetic review site'}).state,'HELD_SESSION_TIMESTAMP_MISMATCH');
+ assert.equal(buildAliEvSiteEvidenceReview({snapshot:{...snap,retrieved_at:'invalid'},expectedAddress:'Synthetic review site'}).state,'HELD_SESSION_TIMESTAMP_MISMATCH');
+ assert.equal(buildAliEvSiteEvidenceReview({snapshot:{...snap,session_evidence_review:{...snap.session_evidence_review,observed_session_total:21}},expectedAddress:'Synthetic review site'}).state,'HELD_SESSION_CONTRACT');
+ const sensitiveReview=buildAliEvSiteEvidenceReview({snapshot:{...snap,nearby_observed_usage:snap.nearby_observed_usage.map(x=>({...x,private_notes:'synthetic-private'}))},expectedAddress:'Synthetic review site'});
+ assert.equal(sensitiveReview.state,'HUMAN_REVIEW_REQUIRED');assert.ok(!JSON.stringify(sensitiveReview).includes('synthetic-private'));
+
  for(const key of ['source_authenticity_verified','cross_source_overlap_reconciled','commercial_rights_verified','current_coverage_verified','verified_diligence_signal'])assert.equal(snap.session_evidence_review[key],false);
  const empty=await buildOwnedAliEvSiteSnapshot({address:'Synthetic absent site',domainStateDir:path.join(reviewRoot,'empty'),now:()=>reportClock,geocode:async()=>coords,refreshDomains:async()=>null});
  assert.equal(empty.session_evidence_review.state,'NOT_OBSERVABLE');assert.equal(empty.session_evidence_review.observed_session_total,null);
