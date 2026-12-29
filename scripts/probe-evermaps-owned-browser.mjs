@@ -141,6 +141,37 @@ try{
   assert(initial.safety_language,profile.name+' missing incident limitation');
   // Community exploration is a separate, source-linked public-place preview, not map incident data.
   const community=page.locator('#yakima-community');
+  // Stub existing read-only CHUM transport, not a job provider or real opportunity.
+  let needRequests=0,needUnavailable=false;
+  await page.route('**/api/discover',async route=>{
+   needRequests++;
+   const body=route.request().postDataJSON();
+   assert(route.request().method()==='POST'&&typeof body.problem==='string',profile.name+' needs discovery must use explicit POST');
+   await route.fulfill({status:needUnavailable?503:200,contentType:'application/json',body:JSON.stringify(needUnavailable?{ok:false}:{ok:true,schema:'evercraft.chum.intent-routing.v3',matches:[{product_key:'career-command',name:'Evercraft Career Command'},{product_key:'../../private',name:'Rejected private route'}]})});
+  });
+  const need=page.locator('#yakima-need');
+  await need.locator('#em-need-input').fill('I need a job in Yakima');
+  assert(needRequests===0,profile.name+' typing triggered a request');
+  await need.locator('#em-need-search').click();
+  await page.waitForFunction(()=>document.querySelector('#em-need-status')?.textContent.includes('Catalog suggestions returned'));
+  assert(await need.getByRole('link',{name:'Search Washington job openings'}).count()===1,profile.name+' official employment path missing');
+  assert(await need.getByRole('link',{name:'Explore Evercraft Opportunity Fabric'}).count()===1,profile.name+' opportunity fabric path missing');
+  assert(await need.getByRole('link',{name:/Evercraft Career Command/}).count()===1,profile.name+' CHUM match missing');
+  assert(await need.getByText('Rejected private route').count()===0,profile.name+' unapproved match exposed');
+  await need.scrollIntoViewIfNeeded();
+  await page.screenshot({path:output+'/'+profile.name+'-needs.png',animations:'disabled',timeout:10000});
+  await need.locator('#em-need-input').fill('example@example.invalid');
+  await need.locator('#em-need-search').click();
+  assert((await need.locator('#em-need-status').innerText()).includes('Remove contact details'),profile.name+' basic privacy guard failed');
+  assert(needRequests===1,profile.name+' privacy test sent request');
+  needUnavailable=true;
+  await need.locator('[data-need-example="Necesito trabajo"]').click();
+  await page.waitForFunction(()=>document.querySelector('#em-need-status')?.textContent.includes('Discovery service unavailable'));
+  assert(await need.getByRole('link',{name:'Search Washington job openings'}).count()===1,profile.name+' offline local resource missing');
+  assert(await need.getByRole('link',{name:/Evercraft Career Command/}).count()===0,profile.name+' stale catalog match remained');
+  receipt.need_checks??=[];
+  receipt.need_checks.push({profile:profile.name,status:'PASS',requests:needRequests,screenshot:profile.name+'-needs.png',scope:'Synthetic CHUM response; no actual job or placement claimed'});
+
   const resources=community.getByRole('region',{name:/What do you need today/});
   assert(await resources.locator('a[data-resource-id]').count()===9,profile.name+' missing community resource links');
   assert(await resources.locator('[data-resource-category]').count()===3,profile.name+' missing resource groups');
