@@ -431,6 +431,12 @@ try{
  }
  const cap=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate',limit:1});
  assert.equal(cap.returned_count,1);assert.equal(cap.response_capped,true);assert.equal(cap.source_total,null);
+ assert.equal(cap.read_metrics.objects_read,1);assert.ok(cap.next_cursor);
+ const second=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate',limit:1,cursor:cap.next_cursor});
+ assert.equal(second.returned_count,1);assert.equal(second.next_cursor,null);assert.equal(second.response_capped,false);
+ assert.notEqual(cap.rows[0].provenance.object_sha256,second.rows[0].provenance.object_sha256);
+ assert.equal(inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'UKEVStockAggregate',cursor:cap.next_cursor}).state,'HELD_INVALID_CURSOR');
+ assert.equal(inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate',cursor:'bad!'}).state,'HELD_INVALID_CURSOR');
  const sg=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'SingaporeEVStockMonthly'});
  assert.ok(sg.rows.some(x=>x.fields.observed_count===0&&x.fields.source_fuel_type==='Hybrid'));
  const uk=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'UKEVStockAggregate'});
@@ -445,19 +451,55 @@ try{
  const serialized=JSON.stringify(usageView);
  assert.ok(!/synthetic-secret|synthetic-driver|synthetic-tag|synthetic-private|driver_id|id_tag|private_notes/.test(serialized));
  assert.ok(usageView.rows.some(x=>x.provenance.source_origin==='https://example.test'));
- ingestAliEvDomainRecords({stateDir:explorerRoot,domain:'ev_stock_geography',records:[{...internationalRows[0],record_key:'synthetic-forged',source_retrieved_at:'2026-12-29T23:00:00Z'}]});
+ ingestAliEvDomainRecords({stateDir:explorerRoot,domain:'ev_stock_geography',records:[{...internationalRows[0],record_key:'legacy:JapanEVStockAggregate:synthetic-forged',source_retrieved_at:'2026-12-29T23:00:00Z'}]});
  const held=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate',limit:1});
  assert.equal(held.state,'WITHHELD_STRUCTURAL_REVIEW');assert.equal(held.withheld_count,1);assert.equal(held.response_capped,true);
  assert.equal(held.returned_count,0);
+ assert.equal(inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate',cursor:cap.next_cursor}).state,'HELD_STALE_CURSOR');
+ assert.ok(held.next_cursor);
+ const afterHold=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate',cursor:held.next_cursor});
+ assert.equal(afterHold.returned_count,2);assert.equal(afterHold.next_cursor,null);
  assert.throws(()=>inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'toString'}),/global_review_entity_not_mapped/);
  assert.throws(()=>inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate',limit:101}),/global_review_limit_invalid/);
  const absent=inspectOwnedAliEvGlobalLayer({stateDir:path.join(explorerRoot,'empty'),entityName:'JapanEVStockAggregate'});
  assert.equal(absent.state,'NO_MATCHING_LOCAL_ROWS');assert.equal(absent.source_total,null);
  // Corruption must be held, not represented as no records or a successful read.
  const index=JSON.parse(fs.readFileSync(path.join(explorerRoot,'domains','ev_stock_geography','index.json'),'utf8'));
- const object=Object.values(index.entries)[0].sha256;
+ const object=index.entries[internationalRows[0].record_key].sha256;
  fs.writeFileSync(path.join(explorerRoot,'domains','ev_stock_geography','objects',object+'.json'),'corrupt');
  const corrupt=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate'});
  assert.equal(corrupt.state,'HELD_LOCAL_READ_FAILED');assert.equal(corrupt.returned_count,null);
 }finally{fs.rmSync(explorerRoot,{recursive:true,force:true});}
 console.log('ALIEV_GLOBAL_EXPLORER_REVIEW_PROOF_PASS');
+
+const pageRoot=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-index-page-proof-'));
+try{
+ const domain='ev_stock_geography';
+ const japan=internationalRows.filter(x=>x.migration_lineage.source_entity==='JapanEVStockAggregate');
+ const unrelated=adaptLegacyAliEvEntity({entityName:'EVStockHistoryAggregate',rows:Array.from({length:256},(_,i)=>({...usHistory,county_name:'Synthetic county '+i,aggregate_key:'synthetic-county-'+i}))});
+ assert.equal(unrelated.accepted,256);
+ const rows=[...japan,...unrelated.records].map(r=>({...r,source_retrieved_at:'2026-12-29T20:00:00Z'}));
+ assert.equal(ingestAliEvDomainRecords({stateDir:pageRoot,domain,records:rows}).inserted,258);
+ const indexPath=path.join(pageRoot,'domains',domain,'index.json');
+ const index=JSON.parse(fs.readFileSync(indexPath,'utf8'));
+ const unrelatedKey=unrelated.records[0].record_key;
+ fs.writeFileSync(path.join(pageRoot,'domains',domain,'objects',index.entries[unrelatedKey].sha256+'.json'),'corrupt unrelated object');
+ const first=inspectOwnedAliEvGlobalLayer({stateDir:pageRoot,entityName:'JapanEVStockAggregate',limit:1});
+ assert.equal(first.state,'HISTORICAL_REVIEW_ONLY');assert.equal(first.read_metrics.objects_read,1);assert.equal(first.returned_count,1);assert.ok(first.next_cursor);
+ const second=inspectOwnedAliEvGlobalLayer({stateDir:pageRoot,entityName:'JapanEVStockAggregate',limit:1,cursor:first.next_cursor});
+ assert.equal(second.state,'HISTORICAL_REVIEW_ONLY');assert.equal(second.read_metrics.objects_read,1);assert.equal(second.next_cursor,null);
+ assert.notEqual(first.rows[0].provenance.object_sha256,second.rows[0].provenance.object_sha256);
+ const repeated=inspectOwnedAliEvGlobalLayer({stateDir:pageRoot,entityName:'JapanEVStockAggregate',limit:1});
+ assert.equal(repeated.next_cursor,first.next_cursor);assert.deepEqual(repeated.rows,first.rows);
+ const ordered=japan.map(x=>x.record_key).sort();
+ assert.equal(first.rows[0].provenance.object_sha256,index.entries[ordered[0]].sha256);
+ assert.equal(second.rows[0].provenance.object_sha256,index.entries[ordered[1]].sha256);
+ // An unselected corrupt object is not opened and is not certified healthy.
+ assert.throws(()=>queryAliEvDomain({stateDir:pageRoot,domain}),/domain_object_integrity_failed/);
+ const selected=path.join(pageRoot,'domains',domain,'objects',index.entries[ordered[0]].sha256+'.json');
+ fs.truncateSync(selected,1024*1024+1);
+ assert.equal(inspectOwnedAliEvGlobalLayer({stateDir:pageRoot,entityName:'JapanEVStockAggregate',limit:1}).state,'HELD_LOCAL_READ_FAILED');
+ fs.truncateSync(indexPath,32*1024*1024+1);
+ assert.equal(inspectOwnedAliEvGlobalLayer({stateDir:pageRoot,entityName:'JapanEVStockAggregate',limit:1}).state,'HELD_LOCAL_READ_FAILED');
+}finally{fs.rmSync(pageRoot,{recursive:true,force:true});}
+console.log('ALIEV_GLOBAL_EXPLORER_INDEX_PAGE_PROOF_PASS');
