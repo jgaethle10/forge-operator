@@ -16,6 +16,8 @@ export const ALIEV_LEGACY_DOMAIN_MAP={
   EVStockGeoAggregate:'ev_stock_geography',
   // Archived planning rollups never enter operating inventory.
   MalaysiaEVChargerStateSnapshot:'ev_infrastructure_planning',
+  EVRegistrationAggregate:'ev_registration_flow',
+  MalaysiaEVRegistrationMonthly:'ev_registration_flow',
   RivetMarketEvidence:'deep_market_evidence',
   RivetExternalEvidence:'deep_market_evidence',
   RivetSiteBenchmark:'deep_market_evidence',
@@ -110,6 +112,12 @@ function inspectGlobalLayerRecovery(layers,routes){
 export function inspectLegacyAliEvGlobalLayerRecovery(){return inspectGlobalLayerRecovery(HISTORICAL_GLOBAL_LAYERS,ALIEV_LEGACY_DOMAIN_MAP);}
 
 function migrationKey(entity,row,index){
+  if(entity==='EVRegistrationAggregate'||entity==='MalaysiaEVRegistrationMonthly'){
+    const my=entity==='MalaysiaEVRegistrationMonthly';
+    const period=my?row.reference_month.slice(0,7):row.reference_period.replace('-','');
+    const identity=[entity,row.country_code,period,my?'national':row.geography_name,my?null:row.geography_dguid??null,my?null:row.geography_type??null,row.vehicle_type,my?row.source_fuel_type:row.fuel_type,row.source_name,my?row.source_dataset_id:row.source_table,my?null:row.source_vector??null,my?null:row.source_coordinate??null,my?null:row.statistic_name??null];
+    return 'legacy:'+entity+':'+createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  }
   if(entity==='MalaysiaEVChargerStateSnapshot'){
     const identity=[row.country_code,row.state_name,row.source_name,row.source_url,row.dedup_slice_buffer_km,row.source_vintage_min,row.source_vintage_max,row.aggregate_key];
     return 'legacy:MalaysiaEVChargerStateSnapshot:'+createHash('sha256').update(JSON.stringify(identity)).digest('hex');
@@ -146,6 +154,16 @@ function common(entity,row,index){
 }
 function transform(entity,row,index){
   const out=common(entity,row,index);
+  if(entity==='EVRegistrationAggregate'||entity==='MalaysiaEVRegistrationMonthly'){
+    const my=entity==='MalaysiaEVRegistrationMonthly';
+    delete out.state;delete out.state_code;delete out.postal_code;
+    out.evidence_state='HISTORICAL_REGISTRATION_FLOW_SOURCE_REVIEW_REQUIRED';
+    out.registration_flow_count=my?row.registrations:row.registration_count;
+    out.registration_flow_period=my?row.reference_month.slice(0,7):row.reference_period.replace('-','');
+    out.registration_flow_granularity=my?'month':'quarter';
+    out.registration_flow_semantics='Source-reported new registrations during a period; not registered stock, unique drivers, charging demand or adoption share. Source fuel labels remain unmodified.';
+    out.commercial_rights_verified=false;out.current_coverage_verified=false;
+  }
   if(entity==='MalaysiaEVChargerStateSnapshot'){
     // Remove accidental US normalization performed by common() on historical foreign state names.
     delete out.state;delete out.state_code;delete out.postal_code;
@@ -252,6 +270,24 @@ function malaysiaPlanningHold(row){
  if(row.source_layer_feature_count!=null&&row.location_rows>row.source_layer_feature_count)return 'planning_feature_counts_conflict';
  return null;
 }
+// Recovered structural metadata and historical source-ledger scope; not a source authenticity check.
+function registrationFlowHold(row,entity){
+ const bounded=v=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=512;
+ if(!bounded(row.aggregate_key))return 'registration_identity_unresolved';
+ const my=entity==='MalaysiaEVRegistrationMonthly';
+ if(row.country_code!==(my?'MY':'CA'))return 'registration_country_unresolved';
+ if(!['verified','imported'].includes(lower(row.data_status))||/^(?:ESTIMATED|MODELED)(?:_|$)/i.test(clean(row.evidence_state))||/^RETIRED_DUPLICATE/i.test(clean(row.created_from_schema_version)))return 'registration_source_status_held';
+ const period=my?row.reference_month:row.reference_period;
+ const month=v=>typeof v==='string'&&/^\d{4}-(?:0[1-9]|1[0-2])(?:-01)?$/.test(v);
+ if(my?!month(period):typeof period!=='string'||!/^\d{4}-?Q[1-4]$/.test(period))return 'registration_period_unresolved';
+ if(![row.source_name,my?row.source_dataset_id:row.source_table,row.vehicle_type,my?row.source_fuel_type:row.fuel_type].every(bounded))return 'registration_source_or_category_missing';
+ if(!my&&(!bounded(row.geography_name)||row.source_table!=='20-10-0025-01'||(row.period_granularity!=null&&row.period_granularity!=='quarter')))return 'registration_scope_not_supported';
+ if(typeof row.source_url!=='string'||row.source_url.length>2048||!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::443)?(?:[/?#][^\s]*)?$/i.test(row.source_url))return 'registration_source_url_invalid';
+ if(row.confidence_pct!=null&&(typeof row.confidence_pct!=='number'||!Number.isFinite(row.confidence_pct)||row.confidence_pct<=0||row.confidence_pct>100))return 'registration_confidence_invalid';
+ const value=my?row.registrations:row.registration_count;
+ if(!Number.isSafeInteger(value)||value<0)return 'registration_count_unknown_or_invalid';
+ return null;
+}
 export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
   const domain=ALIEV_LEGACY_DOMAIN_MAP[entityName];
   if(!domain)throw new Error('unsupported_legacy_entity:'+entityName);
@@ -276,6 +312,10 @@ export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
     }
     if(entityName==='MalaysiaEVChargerStateSnapshot'){
       const reason=malaysiaPlanningHold(row);
+      if(reason){excluded.push({id:clean(row.id)||null,reason});return;}
+    }
+    if(entityName==='EVRegistrationAggregate'||entityName==='MalaysiaEVRegistrationMonthly'){
+      const reason=registrationFlowHold(row,entityName);
       if(reason){excluded.push({id:clean(row.id)||null,reason});return;}
     }
     const record=transform(entityName,row,index);
