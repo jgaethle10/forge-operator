@@ -18,7 +18,10 @@ function evaluatePropertyTrial({fixtureId,revision,dossier,baseline,timing}={}){
   if(candidate&&!admissible||!candidate&&d?.value!=null){outcomes[key]="unsupported_candidate";continue;}
   if(!b||b.status==="unknown"){outcomes[key]="baseline_missing";continue;}
   if(!["observed_value","expected_withheld"].includes(b.status)||b.independent_review_declared!==true||!str(b.source_ref)||!stamp(b.observed_at)||b.status==="observed_value"&&!scalar(b.value)||b.status==="expected_withheld"&&b.value!=null){outcomes[key]="baseline_invalid";continue;}
-  if(b.status==="expected_withheld"){outcomes[key]=admissible?"unexpected_candidate":"correctly_withheld";continue;}
+  // A shared source cannot independently confirm either a value or an abstention.
+  if(b.status==="expected_withheld"){
+   outcomes[key]=admissible?"unexpected_candidate":str(d.source_ref)&&b.source_ref.trim()===d.source_ref.trim()?"baseline_not_distinct":"correctly_withheld";continue;
+  }
   if(!admissible){outcomes[key]="expected_value_withheld";continue;}
   if(b.source_ref.trim()===d.source_ref.trim()){outcomes[key]="baseline_not_distinct";continue;}
   outcomes[key]=Object.is(b.value,d.value)?"exact_match":"mismatch";

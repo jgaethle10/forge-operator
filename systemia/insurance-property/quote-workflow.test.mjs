@@ -128,3 +128,18 @@ test("land use context cannot auto-populate a carrier dwelling answer",()=>{
  assert.equal(r.pages[0].questions[0].value,null);
  assert.equal(r.pages[0].questions[1].value,null);
 });
+
+test("benchmark same-source abstention cannot complete independent comparison or support timing",()=>{
+ const d=structuredClone(validationDossier);
+ d.fields.purchase_date.source_ref="synthetic:shared-missing-source";
+ const b={...validationBaseline,purchase_date:{...validationBaseline.purchase_date,source_ref:" synthetic:shared-missing-source "}};
+ const r=trial({dossier:d,baseline:b});
+ assert.equal(r.outcomes.purchase_date,"baseline_not_distinct");
+ assert.equal(r.counts.baseline_not_distinct,1);
+ assert.equal(r.comparison_complete,false);
+ assert.equal(r.time_delta_ms,null);
+ assert.equal(r.commercial_release_authorized,false);
+ const independent=trial({dossier:d});
+ assert.equal(independent.outcomes.purchase_date,"correctly_withheld");
+ assert.equal(independent.comparison_complete,true);
+});
