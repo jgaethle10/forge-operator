@@ -93,7 +93,8 @@ function publicOffer(offer) {
     confirmation: String(offer.confirmation || ''),
     public_url: sourcePublicUrl || fallbackPublicUrl,
     public_url_source: sourcePublicUrl
-      ? 'source_catalog'
+      ? (!live && ['source_catalog','owned_gateway_fallback','owned_fabric_capability_fallback'].includes(offer.public_url_source)
+        ? offer.public_url_source : 'source_catalog')
       : (fallbackPublicUrl
         ? (gateway ? 'owned_gateway_fallback' : 'owned_fabric_capability_fallback')
         : 'held_no_owned_public_url'),
