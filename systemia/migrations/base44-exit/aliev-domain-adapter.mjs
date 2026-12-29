@@ -19,6 +19,91 @@ export const ALIEV_LEGACY_DOMAIN_MAP={
   EVOpsSourceRecord:'provenance',
 };
 
+// Historical GlobalEVExplorer contract (verified archive member, not a source registry or an ingest allowlist).
+// Limits describe legacy query caps; they are not source counts or completeness evidence.
+const HISTORICAL_GLOBAL_LAYERS=[
+  [
+    "JapanEVStockAggregate",
+    "stock",
+    100
+  ],
+  [
+    "SingaporeEVStockMonthly",
+    "stock",
+    500
+  ],
+  [
+    "MalaysiaEVRegistrationMonthly",
+    "registrations",
+    500
+  ],
+  [
+    "NZLightEVStockAnnual",
+    "stock",
+    100
+  ],
+  [
+    "AustraliaEVStockAggregate",
+    "stock",
+    150
+  ],
+  [
+    "EurostatEVStockAggregate",
+    "stock",
+    100
+  ],
+  [
+    "UKEVStockAggregate",
+    "stock",
+    100
+  ],
+  [
+    "KoreaEVIndicator",
+    "indicator",
+    100
+  ],
+  [
+    "TaipeiEVStockMonthly",
+    "stock",
+    100
+  ],
+  [
+    "EVRegistrationAggregate",
+    "registrations",
+    250
+  ],
+  [
+    "EVAdoptionAggregate",
+    "stock",
+    250
+  ],
+  [
+    "EVStockHistoryAggregate",
+    "stock",
+    100
+  ],
+  [
+    "EVStockGeoAggregate",
+    "stock",
+    100
+  ],
+  [
+    "EVObservedUsageAggregate",
+    "usage",
+    100
+  ],
+  [
+    "MalaysiaEVChargerStateSnapshot",
+    "infrastructure",
+    100
+  ]
+];
+function inspectGlobalLayerRecovery(layers,routes){
+ const rows=layers.map(([entity,kind,legacy_read_limit])=>({entity,kind,legacy_read_limit,owned_adapter_domain:Object.prototype.hasOwnProperty.call(routes,entity)?routes[entity]:null,coverage_state:Object.prototype.hasOwnProperty.call(routes,entity)?'adapter_route_exists_review_required':'exact_adapter_route_unmapped',raw_rows_verified:false,commercial_rights_verified:false}));
+ return {schema:'evercraft.aliev.global-layer-recovery.v1',historical_source_sha256:'b9ba833ae1b3063899a40d9a40670ed02bb2cde56e717ff9dffa802dc5d7f80b',historical_layer_count:rows.length,exact_adapter_route_count:rows.filter(x=>x.owned_adapter_domain!==null).length,unmapped_layer_count:rows.filter(x=>x.owned_adapter_domain===null).length,current_coverage_verified:false,execution_authorized:false,commercial_release_authorized:false,layers:rows};
+}
+export function inspectLegacyAliEvGlobalLayerRecovery(){return inspectGlobalLayerRecovery(HISTORICAL_GLOBAL_LAYERS,ALIEV_LEGACY_DOMAIN_MAP);}
+
 function migrationKey(entity,row,index){
   const candidates=[
     row?.external_id,row?.aggregate_key,row?.profile_key,row?.snapshot_key,
@@ -85,6 +170,11 @@ function transform(entity,row,index){
 // Admission of observed aggregates only; excluded originals remain in archival custody.
 function observedAggregateHold(row){
   if(/^RETIRED_DUPLICATE/i.test(clean(row.created_from_schema_version))||lower(row.data_status)==='retired')return 'retired_observed_aggregate';
+  // Imported partial observations are not estimates; keep their original status.
+  if(lower(row.data_status)==='estimated'||/^(?:MODELED|ESTIMATED)(?:_|$)/i.test(clean(row.evidence_state)))return 'estimated_usage_not_observed';
+  if(row.confidence_pct!==undefined&&row.confidence_pct!==null&&(typeof row.confidence_pct!=='number'||!Number.isFinite(row.confidence_pct)||row.confidence_pct<=0||row.confidence_pct>100))return 'observed_confidence_invalid_or_nonpositive';
+  if(!clean(row.source_ref)&&!clean(row.source_url))return 'observed_source_reference_missing';
+  if(lower(row.period_granularity)==='custom'&&(!Number.isFinite(Date.parse(clean(row.period_end)))||Date.parse(clean(row.period_end))<=Date.parse(clean(row.period_start))))return 'custom_observed_period_unresolved';
   const key=clean(row.aggregate_key);
   if(!key)return 'observed_aggregate_key_missing';
   // Do not silently change an existing identity or let the store truncate/sanitize it.
