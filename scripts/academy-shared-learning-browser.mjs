@@ -5,6 +5,7 @@ import {once} from 'node:events';
 import {readFile,mkdir,writeFile} from 'node:fs/promises';
 import {resolve,dirname} from 'node:path';
 import {chromium,webkit} from 'playwright';
+import {startFabricLocalRuntime} from '../systemia/mcp/fabric-local-runtime.mjs';
 
 const root=resolve('public'), base='/apps/evercraft-academy/';
 const catalog=JSON.parse(await readFile(resolve(root,'apps/evercraft-academy/learning-catalog.json'),'utf8'));
@@ -98,3 +99,52 @@ try{
  }
  await writeFile(out+'/receipt.json',JSON.stringify(receipt,null,2)+'\n');
 }finally{await new Promise(r=>server.close(r))}
+
+
+// Exercise the real opt-in route on an isolated instance of the existing Fabric runtime.
+const fabric=await startFabricLocalRuntime({host:'127.0.0.1',port:0,catalog:[],faieSurfaceEnabled:false,academyLearningRouteEnabled:true});
+const routeReceipts=[];
+try{
+ for(const [name,engine,viewport] of [['desktop',chromium,{width:1280,height:900}],['phone',webkit,{width:390,height:844}]]){
+  const browser=await engine.launch();
+  try{
+   const context=await browser.newContext({viewport,isMobile:name==='phone',hasTouch:name==='phone'});
+   const outside=[],errors=[],cspViolations=[];
+   await context.route('**/*',route=>{
+    const u=new URL(route.request().url());
+    if(u.origin===fabric.url||u.protocol==='data:')return route.continue();
+    outside.push(u.href);return route.abort();
+   });
+   const page=await context.newPage();
+   page.on('pageerror',e=>errors.push(e.message));
+   page.on('console',m=>{if(m.type()==='error'&&/content.security.policy|refused to execute|script-src/i.test(m.text()))cspViolations.push(m.text())});
+   assert.equal((await page.goto(fabric.url+'/learn/')).status(),200);
+   assert.equal(await noOverflow(page),true);
+   await page.getByRole('link',{name:'Practice using Copilot'}).click();
+   await page.waitForURL('**/learn/copilot/');
+   await page.locator('#start').click();
+   await page.locator('#open').click();
+   await page.locator('#question').click();
+   assert.match(await page.locator('#reply').textContent(),/Friday/);
+   await page.locator('#next').click();
+   await page.locator('#wrong').click();
+   assert.match(await page.locator('#feedback').textContent(),/Try again/);
+   await page.locator('#right').click();
+   assert.match(await page.locator('#feedback').textContent(),/caught the AI mistake/);
+   await page.locator('#finish').click();
+   await page.locator('#restart').click();
+   assert.equal(await page.locator('#open').isEnabled(),true);
+   await page.screenshot({path:out+'/'+name+'-fabric-lesson.png',fullPage:true});
+   await page.goto(fabric.url+'/learn/');
+   await page.getByRole('link',{name:'Explore the full learning library'}).click();
+   assert.equal(await page.locator('[data-lesson]').count(),6);
+   assert.equal(await page.getByText('Hosted exhibit pending dependency review.',{exact:true}).count(),3);
+   assert.equal(await noOverflow(page),true);
+   await page.screenshot({path:out+'/'+name+'-fabric-library.png',fullPage:true});
+   assert.deepEqual(errors,[]);assert.deepEqual(cspViolations,[]);assert.deepEqual(outside,[]);
+   routeReceipts.push({device:name,engine:engine.name(),existing_fabric_route:true,owner_opt_in:true,lesson_executed_under_hosted_csp:true,hosted_catalog_entries:6,held_exhibits:3,physical_device:false,public_deployment:false});
+   await context.close();
+  }finally{await browser.close()}
+ }
+ await writeFile(out+'/fabric-route-receipt.json',JSON.stringify(routeReceipts,null,2)+'\n');
+}finally{await fabric.close()}
