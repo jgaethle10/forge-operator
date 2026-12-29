@@ -129,3 +129,39 @@ export function reviewCoachingSequence(input){
    history_execution_authorized:false,actual_audio_measured:false,live_conversation_verified:false,
    speech_authorized:false,model_training_performed:false,production_authorized:false};
 }
+
+// Derive a minimal review-only handoff directly from validated events.
+// No transcript, contact identifier, prior intent or stale action ticket leaves
+// this projection. Callers cannot supply a precomputed decision or summary.
+export function projectCoachingHandoff(input){
+ const review=reviewCoachingSequence(input);
+ const last=review.turns.at(-1);
+ const route=last.decision.route;
+ const nextStep={
+   human_review:'human_review_required',
+   callback_request_review:'callback_request_requires_review',
+   approved_fact_required:'verify_agency_fact_before_answering',
+   language_selection:'confirm_preferred_language',
+   emergency_instruction:'end_practice_immediate_danger'
+ }[route];
+ if(!nextStep)throw Error('unknown_review_route');
+ return Object.freeze({
+   schema:'evercraft.bella.synthetic-handoff-review.v1',
+   fixture_id:review.fixture_id,
+   turn_count:review.turns.length,
+   current_intent:last.current_intent,
+   preferred_language:last.language,
+   human_preference_latched:last.human_preference_latched,
+   route,next_step:nextStep,
+   current_review_key:review.current_review_key,
+   correction_count:review.turns.filter(t=>t.intent_replaced).length,
+   routine_followup_held:review.emergency_ended,
+   human_review_required:true,
+   evidence_authenticated:false,
+   customer_contact_created:false,
+   account_note_written:false,
+   dispatch_authorized:false,
+   external_action_authorized:false,
+   production_authorized:false
+ });
+}
