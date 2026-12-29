@@ -181,6 +181,28 @@
       "priority": 3,
       "next_work": "reconcile_all_remaining_historical_deep_learning_and_infinite_classroom_builds_without_provider_contact",
       "release_gate": "legacy_fidelity_inventory_rights_and_explicit_disposition"
+    },
+    {
+      "key": "engineer-with-evercraft",
+      "family": "education",
+      "product_keys": [],
+      "age_sensitive": true,
+      "source_files": [
+        "public/apps/evercraft-academy/start.html",
+        "systemia/mcp/fabric-local-runtime.mjs",
+        "systemia/evercraft-home/academy-participant-http.mjs",
+        "systemia/evercraft-home/academy-research-workspace.mjs",
+        "tests/fabric-engineer-pilot.test.mjs",
+        "tests/academy-research-workspace.test.mjs"
+      ],
+      "proof_tests": [
+        "tests/fabric-engineer-pilot.test.mjs",
+        "tests/academy-research-workspace.test.mjs"
+      ],
+      "maturity": "owned_free_local_workspace_and_separately_gated_research_pilot",
+      "priority": 1,
+      "next_work": "review_free_builder_source_and_participant_feedback_then_verify_owned_scoped_research_and_device_acceptance",
+      "release_gate": "reviewed_source_browser_proofs_owned_release_readback_and_separate_authorized_participant_receipts"
     }
   ]
 }
