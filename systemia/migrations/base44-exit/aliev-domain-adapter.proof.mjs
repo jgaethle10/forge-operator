@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ingestAliEvDomainRecords, queryAliEvDomain } from '../../aliev/domain-store.mjs';
+import { inspectOwnedAliEvGlobalLayer } from '../../aliev/source-engine.mjs';
 import { adaptLegacyAliEvEntity, normalizeUsState, inspectLegacyAliEvGlobalLayerRecovery } from './aliev-domain-adapter.mjs';
 
 assert.equal(normalizeUsState('Washington'),'WA');
@@ -408,3 +409,55 @@ try{
  assert.equal(queryAliEvDomain({stateDir:intlRoot,domain:'ev_stock_geography'}).find(r=>r.record_key===internationalRows[0].record_key).observed_count,5);
 }finally{fs.rmSync(intlRoot,{recursive:true,force:true});}
 console.log('ALIEV_COMPLETE_GLOBAL_LAYER_ADAPTER_PROOF_PASS');
+
+const explorerRoot=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-global-explorer-proof-'));
+try{
+ const fixtures=[...geo.records,...plan.records,...caRecords.records,...myRecords.records,...historyRows,...internationalRows,...indicatorRows,...validPeriods.records];
+ for(const layer of global.layers){
+  const records=fixtures.filter(x=>x.migration_lineage.source_entity===layer.entity);
+  assert.ok(records.length>0,'missing fixture '+layer.entity);
+  ingestAliEvDomainRecords({stateDir:explorerRoot,domain:layer.owned_adapter_domain,records});
+  const view=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:layer.entity,limit:100});
+  assert.equal(view.state,'HISTORICAL_REVIEW_ONLY',layer.entity);
+  assert.equal(view.returned_count,records.length,layer.entity);
+  assert.equal(view.withheld_count,0,layer.entity);
+  assert.equal(view.response_capped,false);
+  assert.equal(view.source_total,null);
+  assert.equal(view.latest_observed_at,null);
+  assert.equal(view.current_coverage_verified,false);
+  assert.equal(view.commercial_release_authorized,false);
+  assert.equal(view.execution_authorized,false);
+  assert.ok(view.rows.every(x=>x.entity===layer.entity&&x.kind===layer.kind&&/^[a-f0-9]{64}$/.test(x.provenance.object_sha256)&&!x.commercial_rights_verified));
+ }
+ const cap=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate',limit:1});
+ assert.equal(cap.returned_count,1);assert.equal(cap.response_capped,true);assert.equal(cap.source_total,null);
+ const sg=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'SingaporeEVStockMonthly'});
+ assert.ok(sg.rows.some(x=>x.fields.observed_count===0&&x.fields.source_fuel_type==='Hybrid'));
+ const uk=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'UKEVStockAggregate'});
+ assert.ok(uk.rows.every(x=>x.fields.phev_petrol_count===null));
+ const eu=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'EurostatEVStockAggregate'});
+ assert.ok(eu.rows.every(x=>x.fields.bev_status_flag==='p'));
+ const kr=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'KoreaEVIndicator'});
+ assert.ok(kr.rows.every(x=>x.fields.value===13&&!Object.hasOwn(x.fields,'bev_count')));
+ const sensitive={...validPeriods.records[0],source_url:'https://example.test/usage?access_token=synthetic-secret',source_retrieved_at:'2026-12-29T22:00:00Z',driver_id:'synthetic-driver',id_tag:'synthetic-tag',private_notes:'synthetic-private'};
+ ingestAliEvDomainRecords({stateDir:explorerRoot,domain:'observed_sessions',records:[sensitive]});
+ const usageView=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'EVObservedUsageAggregate'});
+ const serialized=JSON.stringify(usageView);
+ assert.ok(!/synthetic-secret|synthetic-driver|synthetic-tag|synthetic-private|driver_id|id_tag|private_notes/.test(serialized));
+ assert.ok(usageView.rows.some(x=>x.provenance.source_origin==='https://example.test'));
+ ingestAliEvDomainRecords({stateDir:explorerRoot,domain:'ev_stock_geography',records:[{...internationalRows[0],record_key:'synthetic-forged',source_retrieved_at:'2026-12-29T23:00:00Z'}]});
+ const held=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate',limit:1});
+ assert.equal(held.state,'WITHHELD_STRUCTURAL_REVIEW');assert.equal(held.withheld_count,1);assert.equal(held.response_capped,true);
+ assert.equal(held.returned_count,0);
+ assert.throws(()=>inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'toString'}),/global_review_entity_not_mapped/);
+ assert.throws(()=>inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate',limit:101}),/global_review_limit_invalid/);
+ const absent=inspectOwnedAliEvGlobalLayer({stateDir:path.join(explorerRoot,'empty'),entityName:'JapanEVStockAggregate'});
+ assert.equal(absent.state,'NO_MATCHING_LOCAL_ROWS');assert.equal(absent.source_total,null);
+ // Corruption must be held, not represented as no records or a successful read.
+ const index=JSON.parse(fs.readFileSync(path.join(explorerRoot,'domains','ev_stock_geography','index.json'),'utf8'));
+ const object=Object.values(index.entries)[0].sha256;
+ fs.writeFileSync(path.join(explorerRoot,'domains','ev_stock_geography','objects',object+'.json'),'corrupt');
+ const corrupt=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:'JapanEVStockAggregate'});
+ assert.equal(corrupt.state,'HELD_LOCAL_READ_FAILED');assert.equal(corrupt.returned_count,null);
+}finally{fs.rmSync(explorerRoot,{recursive:true,force:true});}
+console.log('ALIEV_GLOBAL_EXPLORER_REVIEW_PROOF_PASS');
