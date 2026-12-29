@@ -1,0 +1,40 @@
+{
+  "schema": "evercraft.academy.lesson-descriptor.v1",
+  "id": "ai.workplace.teams-copilot.first-meeting",
+  "version": "1.0.0",
+  "title": "Your first meeting with Copilot",
+  "language": "en",
+  "audience": "adult beginner; no technical experience assumed",
+  "depth": "guided",
+  "estimated_minutes": 3,
+  "objectives": [
+    "Find Copilot if available",
+    "Ask a question about meeting responsibilities",
+    "Check an AI-generated deadline against the conversation"
+  ],
+  "source": {
+    "path": "copilot-first-meeting.html",
+    "origin": "Evercraft-authored standalone lesson, 2026-12-28",
+    "bytes": 11195,
+    "sha256": "8ab888b883172ab589c33947e61190ce02f2ad7dd478a307db17fbf6888f8970",
+    "git_blob": "2d601953f5bfb85ebc1bf5aabdcba1f4926fa4d1",
+    "reference": "https://support.microsoft.com/en-us/teams/copilot/catch-up-on-meetings-with-microsoft-365-copilot-in-teams",
+    "rights": "original Evercraft-authored practice; references Microsoft product by name; independent, not Microsoft training"
+  },
+  "simulation": "fictional conversation, authored responses; no live inference",
+  "data": "no learner data collection, telemetry, account or microphone access",
+  "delivery": [
+    "standalone HTML",
+    "static instructions with JavaScript disabled"
+  ],
+  "review": {
+    "date": "2026-12-28",
+    "source_integrity": "verified",
+    "isolated_browser": "passed at 320/375/768/1280 px",
+    "hosted_route": "not_verified",
+    "learner_completion": "not_observed",
+    "keyboard_zoom": "not_verified",
+    "release": "draft_source_only",
+    "owner": "existing Evercraft Academy / education rebuild #1873"
+  }
+}
