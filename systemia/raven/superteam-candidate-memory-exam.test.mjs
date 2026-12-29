@@ -310,3 +310,32 @@ test('temporal memory filters obsolete, expired and future-effective facts witho
  assert.equal(b.comparisons.always_abstain.strict_pass,48);
  assert.equal(b.inference_performed,false);
 });
+
+test('mixed history requires distinguishing superseded evidence from active disagreements',t=>{
+ const corpus=createFixtureCorpus({surfaceForm:'mixed-history'});t.after(corpus.close);
+ for(const row of plan){
+  const {draft,retrieval}=memoryPacket(row,corpus);
+  assert.equal(memoryBaselineChoice(draft.input,{resolveHistory:true}),row.expected);
+  if(row.arm!=='no_context'){
+   assert.equal(retrieval.record_count,row.kind==='recall'?2:3);
+   assert.match(retrieval.historical_packet_receipt,/^sha256:[a-f0-9]{64}$/);
+   assert.ok(Date.parse(retrieval.historical_as_of)<Date.parse(retrieval.decision_as_of));
+   assert.match(draft.input,/value obsolete\./);
+   assert.doesNotMatch(draft.input,/value (?:retired|pending)\./);
+   assert.equal(retrieval.conflict_warning_count,row.kind==='recall'?0:2);
+  }
+ }
+ const b=runMemoryBaselines({surfaceForm:'mixed-history'});
+ assert.equal(b.comparisons.always_abstain.strict_pass,48);
+ assert.equal(b.comparisons.exact_evidence_match.strict_pass,60);
+ assert.equal(b.comparisons.revision_aware_match.strict_pass,72);
+ assert.equal(b.comparisons.revision_aware_match.all_correct_triplets,24);
+ assert.equal(b.inference_performed,false);
+ const row=plan.find(r=>r.kind==='recall'&&r.arm==='relevant_context'),{draft}=memoryPacket(row,corpus);
+ const i=draft.input.lastIndexOf('\n')+1,packet=JSON.parse(draft.input.slice(i));
+ const altered={...packet,context:packet.context.map(r=>{
+  const [prefix,...rest]=r.text.split('\n'),meta=JSON.parse(prefix);
+  return {...r,text:[JSON.stringify({...meta,supersedes_record_id:null}),...rest].join('\n')};
+ })};
+ assert.notEqual(memoryBaselineChoice(draft.input.slice(0,i)+JSON.stringify(altered),{resolveHistory:true}),row.expected);
+});
