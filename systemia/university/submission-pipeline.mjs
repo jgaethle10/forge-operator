@@ -27,6 +27,34 @@ export function fingerprintAttempt(attempt={}){
   return sha256(JSON.stringify(stable(attempt)));
 }
 
+// Content binding, not authentication: a trusted reviewer and authorized store
+// are still required. Historical unbound receipts are retained but not ranked.
+function evaluationBinding(receipt){
+  const evaluation=receipt?.evaluation;
+  if(!evaluation || evaluation.schema!=='systemia.university.benchmark-evaluation.v1' ||
+     evaluation.mission_key!==receipt.mission_key ||
+     evaluation.mission_version!==receipt.mission_version ||
+     evaluation.attempt_id!==receipt.attempt_id ||
+     evaluation.actor_id!==receipt.actor_id ||
+     (evaluation.provider??null)!==receipt.provider_claim ||
+     typeof evaluation.evaluator_version!=='string' || !evaluation.evaluator_version.trim() ||
+     typeof evaluation.passed!=='boolean' ||
+     typeof receipt.attempt_fingerprint!=='string' ||
+     !/^[a-f0-9]{64}$/.test(receipt.attempt_fingerprint) ||
+     receipt.submission_id!=='sub_'+receipt.attempt_fingerprint.slice(0,24)) return null;
+  return sha256(JSON.stringify(stable({
+    schema:'systemia.university.evaluation-binding.v1',
+    attempt_fingerprint:receipt.attempt_fingerprint,
+    evaluation
+  })));
+}
+
+function boundEvaluation(receipt){
+  const digest=evaluationBinding(receipt);
+  return digest!==null && receipt.evaluation_id==='eval_'+digest &&
+    receipt.evaluation_fingerprint===digest;
+}
+
 export function ingestBenchmarkSubmission({
   attempt,
   mission,
@@ -38,7 +66,7 @@ export function ingestBenchmarkSubmission({
   if(attempt.mission_key!==mission.mission_key) throw new Error('mission_key mismatch');
   if(attempt.mission_version!==mission.version) throw new Error('mission_version mismatch');
 
-  return {
+  const receipt={
     schema:'systemia.university.submission-receipt.v1',
     submission_id:'sub_'+fingerprintAttempt(attempt).slice(0,24),
     attempt_id:String(attempt.attempt_id),
@@ -50,7 +78,7 @@ export function ingestBenchmarkSubmission({
     attempt_fingerprint:fingerprintAttempt(attempt),
     received_at:receivedAt,
     evidence_state:evaluation?'evaluator_reviewed':'submitted',
-    evaluation:evaluation||null,
+    evaluation:evaluation?structuredClone(evaluation):null,
     human_verified:false,
     public_approved:false,
     public_rank_eligible:false,
@@ -59,6 +87,11 @@ export function ingestBenchmarkSubmission({
       ...(evaluation?[{state:'evaluator_reviewed',at:receivedAt}]:[])
     ]
   };
+  const digest=evaluationBinding(receipt);
+  if(evaluation && !digest) throw new Error('evaluation_identity_mismatch');
+  receipt.evaluation_fingerprint=digest;
+  receipt.evaluation_id=digest?'eval_'+digest:null;
+  return receipt;
 }
 
 export function advanceSubmissionState(receipt={},nextState,{humanReviewer=null,publicApproval=null,at=null}={}){
@@ -76,6 +109,10 @@ export function advanceSubmissionState(receipt={},nextState,{humanReviewer=null,
   if(!(transitions[current]||[]).includes(nextState)) throw new Error(`invalid transition ${current} -> ${nextState}`);
 
   if(nextState==='human_verified' && !humanReviewer) throw new Error('human reviewer required');
+  if(['human_verified','public_approved'].includes(nextState) && !boundEvaluation(receipt))
+    throw new Error('evaluation_binding_required');
+  if(nextState==='public_approved' && receipt.human_review_evaluation_id!==receipt.evaluation_id)
+    throw new Error('evaluation_review_mismatch');
   if(nextState==='public_approved' && !publicApproval) throw new Error('public approval receipt required');
 
   const next={
@@ -87,11 +124,13 @@ export function advanceSubmissionState(receipt={},nextState,{humanReviewer=null,
   if(nextState==='human_verified'){
     next.human_verified=true;
     next.human_reviewer=String(humanReviewer);
+    next.human_review_evaluation_id=receipt.evaluation_id;
   }
   if(nextState==='public_approved'){
     if(receipt.human_verified!==true) throw new Error('human verification required before public approval');
     next.public_approved=true;
     next.public_approval_receipt=String(publicApproval);
+    next.public_approval_evaluation_id=receipt.evaluation_id;
     next.public_rank_eligible=Boolean(receipt.evaluation?.passed);
   }
   if(nextState==='rejected'){
@@ -106,6 +145,9 @@ export function buildPublicLeaderboard(submissions=[],{evaluatorVersion=BENCHMAR
     x?.human_verified===true &&
     x?.public_approved===true &&
     x?.public_rank_eligible===true &&
+    boundEvaluation(x) &&
+    x.human_review_evaluation_id===x.evaluation_id &&
+    x.public_approval_evaluation_id===x.evaluation_id &&
     x?.evaluation?.passed===true &&
     x?.evaluation?.evaluator_version===evaluatorVersion &&
     x?.evaluation?.scores
@@ -113,6 +155,7 @@ export function buildPublicLeaderboard(submissions=[],{evaluatorVersion=BENCHMAR
 
   return eligible.map(x=>({
     submission_id:x.submission_id,
+    evaluation_id:x.evaluation_id,
     mission_key:x.mission_key,
     mission_version:x.mission_version,
     provider:x.provider_claim,
