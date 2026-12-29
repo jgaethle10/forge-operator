@@ -86,3 +86,12 @@ export async function observeNycSessionPublisher({fetchImpl=fetch,now=new Date()
  }
  return result;
 }
+
+/** Compare bounded aggregate observations, never declare full raw-corpus equality or ingest authority. */
+export function compareNycSessionPublisherObservations(previous,current){
+ const valid=x=>x?.schema==='evercraft.aliev.nyc-session-publisher-observation.v1'&&x.state==='publisher_observed_not_ingested'&&x.source_url===ENDPOINT&&typeof x.aggregate_fingerprint_sha256==='string'&&/^[a-f0-9]{64}$/.test(x.aggregate_fingerprint_sha256)&&Number.isFinite(Date.parse(x.checked_at))&&Array.isArray(x.partitions)&&x.partitions.length===3&&x.partitions.every(p=>typeof p.month==='string'&&/^\d{4}-(?:0[1-9]|1[0-2])$/.test(p.month));
+ const base={schema:'evercraft.aliev.nyc-aggregate-comparison.v1',raw_corpus_equality_verified:false,source_ingest_authorized:false,live_refresh_verified:false};
+ if(!valid(previous)||!valid(current)||Date.parse(current.checked_at)<Date.parse(previous.checked_at))return {...base,state:'HELD_COMPARISON_UNAVAILABLE'};
+ if(previous.partitions.map(p=>p.month).join(',')!==current.partitions.map(p=>p.month).join(','))return {...base,state:'ROLLING_WINDOW_CHANGED_REBASE_REQUIRED'};
+ return {...base,state:previous.aggregate_fingerprint_sha256===current.aggregate_fingerprint_sha256?'NO_AGGREGATE_CHANGE_DETECTED':'AGGREGATE_CHANGE_DETECTED_RECONCILE'};
+}
