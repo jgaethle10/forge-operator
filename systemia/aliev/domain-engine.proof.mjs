@@ -90,7 +90,13 @@ try{
   assert.equal(snapshot.utility_rate_candidates[0].rate_name,'EV-1');
   assert.equal(snapshot.utility_service_area_candidates[0].utility_name,'Owned Utility Candidate');
   assert.equal(snapshot.parcel_planning[0].parking_spaces,80);
-  assert.equal(snapshot.source_coverage_manifest.domains.observed_sessions.state,'OBSERVED_VERIFIED');
+  assert.equal(snapshot.source_coverage_manifest.domains.observed_sessions.state,'USAGE_RECORDS_PRESENT_REVIEW_REQUIRED');
+  assert.equal(snapshot.coverage_contract.sessions_utilization.state,'USAGE_RECORDS_PRESENT_REVIEW_REQUIRED');
+  assert.equal(snapshot.session_evidence_review.verified_diligence_signal,false);
+  assert.equal(snapshot.session_evidence_review.observed_session_total,null);
+  assert.equal(snapshot.session_freshness.latest_observed_at,null);
+  assert.equal(snapshot.session_freshness.refreshed_at,null);
+  assert.equal(snapshot.session_freshness.source_scan_receipt_verified,false);
   assert.equal(snapshot.source_coverage_manifest.domains.parcel_planning.state,'CONNECTED');
   assert.equal(geocodeCalls,1);
 
