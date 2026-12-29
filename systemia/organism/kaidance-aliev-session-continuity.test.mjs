@@ -24,3 +24,40 @@ test('malformed entry rejected',()=>fixture((root,write)=>{const indexFile=write
 test('loose file mode rejected',()=>fixture((root,write)=>{const indexFile=write(key,index,0o644);assert.equal(inspect({root,now,indexFile}).source_index.indexed_records,null);}));
 test('symlink source rejected',()=>fixture((root,write)=>{const source=write('other.json',index);const indexFile=path.join(root,key);fs.mkdirSync(path.dirname(indexFile),{recursive:true});fs.symlinkSync(source,indexFile);assert.equal(inspect({root,now,indexFile}).source_index.indexed_records,null);}));
 test('candidate is stable review-only priority behind FindMyPart',()=>fixture(root=>{const c=candidate(inspect({root,now}));assert.equal(c.work_key,'aliev:session-freshness-reconcile');assert.equal(c.priority,1);assert.equal(c.execution_authorized,false);assert.equal(c.source_ingest_authorized,false);}));
+
+const historicalFamilies={
+ ...base,accepted_spatial_site_period_rows:3,unique_spatial_sites:2,observed_sessions_represented:30,jurisdiction_count:2,jurisdictions:['WA','NY'],
+ source_families:[
+  {id:'old-wa',jurisdiction:'WA',spatial_rows:1,unique_spatial_sites:1,observed_sessions:10,period_start:'2018-01-01T00:00:00Z',period_end:'2019-01-01T00:00:00Z'},
+  {id:'recent-ny',jurisdiction:'NY',spatial_rows:2,unique_spatial_sites:1,observed_sessions:20,period_start:'2026-09-01T00:00:00Z',period_end:'2026-10-01T00:00:00Z'}
+ ]
+};
+test('historical source families reconcile while period boundaries never become observation timestamps',()=>fixture((root,write)=>{
+ write('systemia/rivet/session-coverage-baseline.json',historicalFamilies);
+ const r=inspect({root,now});const s=r.historical_source_scorecard;
+ assert.equal(s.state,'reconciled_historical_only');assert.equal(s.represented_sessions,30);
+ assert.equal(s.recorded_sites,2);assert.equal(s.site_period_rows,3);
+ assert.equal(s.historical_sessions_at_least_365_days_old,10);
+ const ny=s.families.find(x=>x.jurisdiction==='NY');
+ assert.equal(ny.period_extends_past_baseline,true);
+ assert.equal(ny.observation_age_lower_bound_days,s.baseline_age_days);
+ assert.equal(ny.latest_observed_at,null);
+ assert.equal(s.live,false);assert.equal(s.current_coverage_verified,false);
+ assert.equal(s.commercial_rights_verified,false);assert.equal(r.latest_observed_at,null);
+ assert.equal(r.live_source_refresh_verified,false);assert.equal(r.execution_authorized,false);
+}));
+test('duplicate families, mismatched totals, wrong jurisdiction and impossible time intervals withhold scorecard',()=>fixture((root,write)=>{
+ for(const mutate of [
+  b=>b.source_families.push({...b.source_families[0]}),
+  b=>b.observed_sessions_represented++,
+  b=>b.jurisdictions=['WA','CA'],
+  b=>b.source_families[0].period_start='2027-01-01T00:00:00Z',
+  b=>b.source_families=[],
+ ]) {
+  const b=JSON.parse(JSON.stringify(historicalFamilies));mutate(b);
+  write('systemia/rivet/session-coverage-baseline.json',b);
+  const s=inspect({root,now}).historical_source_scorecard;
+  assert.equal(s.state,'held');assert.equal(s.live,false);assert.equal(s.families.length,0);
+  assert.equal(s.historical_sessions_at_least_365_days_old,null);
+ }
+}));
