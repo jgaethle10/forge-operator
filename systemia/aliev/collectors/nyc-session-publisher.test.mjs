@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {publisherMonths,observeNycSessionPublisher as observe} from './nyc-session-publisher.mjs';
+import {publisherMonths,observeNycSessionPublisher as observe,compareNycSessionPublisherObservations as compare} from './nyc-session-publisher.mjs';
 const now=new Date('2026-12-04T19:00:00Z');
 const summary=[{rows:'100',latest_date:'2026-11-08T00:00:00.000'}];
 const nov=[{session_status:'PAID',rows:'10',latest_date:'2026-11-08T00:00:00.000'},{session_status:'INVALID',rows:'2',latest_date:'2026-11-07T00:00:00.000'}];
@@ -62,5 +62,20 @@ test('aggregate selection remains four requests with no raw identifiers',async()
   assert.match(sel,/sum\(energy_provided_kwh\)/);
   assert.match(sel,/sum\(charge_duration_min\)/);
   assert.doesNotMatch(sel,/driver_id|id_tag/);assert.equal(opts.method,'GET');
+ }
+});
+
+test('comparison distinguishes aggregate corrections, unchanged signal and window shift without asserting raw equality',async()=>{
+ const a=await observe({now,fetchImpl:mock([summary,[],nov,[]])});
+ const b=await observe({now:new Date('2026-12-04T20:00:00Z'),fetchImpl:mock([summary,[],nov,[]])});
+ const c=await observe({now:new Date('2026-12-04T21:00:00Z'),fetchImpl:mock([summary,[],[{...nov[0],energy_sum:'10.25'},nov[1]],[]])});
+ const next=await observe({now:new Date('2027-01-02T19:00:00Z'),fetchImpl:mock([summary,[],[],nov])});
+ assert.equal(compare(a,b).state,'NO_AGGREGATE_CHANGE_DETECTED');
+ assert.equal(compare(b,c).state,'AGGREGATE_CHANGE_DETECTED_RECONCILE');
+ assert.equal(compare(c,next).state,'ROLLING_WINDOW_CHANGED_REBASE_REQUIRED');
+ assert.equal(compare(c,a).state,'HELD_COMPARISON_UNAVAILABLE');
+ assert.equal(compare(a,{...b,aggregate_fingerprint_sha256:null}).state,'HELD_COMPARISON_UNAVAILABLE');
+ for(const pair of [[a,b],[b,c],[c,next],[c,a]]){
+  const r=compare(...pair);assert.equal(r.raw_corpus_equality_verified,false);assert.equal(r.source_ingest_authorized,false);assert.equal(r.live_refresh_verified,false);
  }
 });
