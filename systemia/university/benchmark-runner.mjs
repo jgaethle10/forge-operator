@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
-import { evaluateBenchmarkAttempt } from './benchmark-engine.mjs';
+import { evaluateBenchmarkAttempt, BENCHMARK_EVALUATOR_VERSION } from './benchmark-engine.mjs';
 
 const args=process.argv.slice(2);
 function value(flag){
@@ -9,7 +9,7 @@ function value(flag){
 }
 const missionPath=value('--mission');
 const attemptPath=value('--attempt');
-const evaluatorVersion=value('--evaluator-version')||'1.0.0';
+const evaluatorVersion=value('--evaluator-version')||BENCHMARK_EVALUATOR_VERSION;
 if(!missionPath || !attemptPath){
   console.error('usage: node systemia/university/benchmark-runner.mjs --mission <mission.json> --attempt <attempt.json> [--evaluator-version <version>]');
   process.exit(2);
