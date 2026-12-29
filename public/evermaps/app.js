@@ -363,3 +363,76 @@ setInterval(()=>{
   else{renderMarkers();renderList()}
  }
 },60000);
+
+// Community needs entry: consumer of the existing CHUM router, not a second general-purpose matcher.
+// Local resource suggestions are a small curated navigation layer, independent of commerce.
+function communityNeeds(){
+ const input=document.querySelector('#em-need-input'),button=document.querySelector('#em-need-search');
+ const status=document.querySelector('#em-need-status'),results=document.querySelector('#em-need-results');
+ if(!input||!button||!status||!results)return;
+ const localTopics=[
+  {pattern:/\b(job|jobs|work|employment|career|income|trabajo|empleo|capacitación|training)\b/i,ids:['worksource-worker','yvl-career'],links:[['Search Washington job openings','https://www.worksourcewa.com/'],['Explore Evercraft Opportunity Fabric','../chum/products/opportunity-fabric/'],['Evercraft Partners (expression of interest)','../partners/']]},
+  {pattern:/\b(business|entrepreneur|startup|negocio|empresa|hire|hiring|employer|contratar)\b/i,ids:['sbdc-yakima','yvl-business','esd-yakima','worksource-business'],links:[]},
+  {pattern:/\b(volunteer|community|food|support|help|voluntariado|comunidad|ayuda|transit|bus|autobús)\b/i,ids:['yvc-resources','transit-schedules','volunteer-yakima'],links:[]},
+  {pattern:/\b(home|house|property|roof|repair|maintenance|casa|hogar|reparación)\b/i,ids:[],links:[['Evercraft Property Services (discovery)','../chum/products/evercraft-property-services/'],['Contractor Cloud (discovery)','../chum/products/contractor-cloud/']]},
+  {pattern:/\b(savings|deals|rewards|ahorro|descuentos|recompensas)\b/i,ids:[],links:[['Evercraft Rewards (synthetic preview)','../rewards/']]}
+ ];
+ const publicKeys=new Set(['career-command','opportunity-fabric','evercraft-property-services','contractor-cloud','evernest','eventwave','evercraft-rewards','aliev','faie','evercraft-circles','evercraft-home','evercraft-front-door']);
+ let generation=0,controller;
+ function section(title,links){
+  const node=document.createElement('section');
+  const h=document.createElement('h3');h.textContent=title;node.append(h);
+  const seen=new Set();
+  for(const [label,href] of links){
+   if(seen.has(href))continue;seen.add(href);
+   const a=document.createElement('a');a.href=href;a.textContent=label;a.rel='noreferrer';node.append(a);
+  }
+  if(seen.size)results.append(node);
+  return seen.size;
+ }
+ async function search(){
+  const request=++generation;controller?.abort();
+  results.replaceChildren();
+  const q=input.value.trim();
+  if(q.length<3||q.length>240){status.textContent='Enter a general need (3–240 characters).';return;}
+  // A narrow privacy guard is not comprehensive; users must keep descriptions non-sensitive.
+  if(/[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{3}[- .]?\d{3}[- .]?\d{4}\b|\b\d{3}-\d{2}-\d{4}\b|\b\d{5,}\b/i.test(q)){
+   status.textContent='Remove contact details or account/identity numbers before searching.';return;
+  }
+  const local=[];
+  for(const topic of localTopics.filter(t=>t.pattern.test(q))){
+   for(const id of topic.ids){
+    const a=document.querySelector('[data-resource-id="'+id+'"]');
+    if(a)local.push([a.textContent.trim().replace(/\s+/g,' '),a.href]);
+   }
+   local.push(...topic.links);
+  }
+  section('Local resources and suggested pathways',local);
+  if(pagesPreview){status.textContent='Static preview: local suggestions only. The owned discovery service is not called from this preview.';return;}
+  status.textContent='Checking the existing Evercraft discovery service…';
+  controller=new AbortController();
+  const signal=controller.signal;
+  const timer=setTimeout(()=>controller.abort(),12000);
+  try{
+   const response=await fetch('/api/discover',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({problem:q,limit:8}),signal,cache:'no-store',credentials:'omit',redirect:'error'});
+   if(!response.ok)throw Error('unavailable');
+   const data=await response.json();
+   if(request!==generation)return;
+   if(data?.ok!==true||data.schema!=='evercraft.chum.intent-routing.v3'||!Array.isArray(data.matches)||data.matches.length>10)throw Error('invalid');
+   const matched=[];
+   for(const row of data.matches){
+    if(!publicKeys.has(row?.product_key)||typeof row.name!=='string'||row.name.length>120)continue;
+    matched.push([row.name+' (capability information; availability not verified)','../chum/products/'+row.product_key+'/']);
+   }
+   const count=section('Evercraft catalog matches',matched);
+   status.textContent=count?'Catalog suggestions returned. Review each source before taking action.':'No eligible community catalog matches returned. Browse local resources or the full directory.';
+  }catch{
+   if(request===generation)status.textContent='Discovery service unavailable. Local suggestions remain available; no live opportunities are inferred.';
+  }finally{clearTimeout(timer);}
+ }
+ button.addEventListener('click',search);
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search();}});
+ input.addEventListener('input',()=>{generation++;controller?.abort();results.replaceChildren();status.textContent='Press Find resources to search.';});
+ document.querySelectorAll('[data-need-example]').forEach(b=>b.addEventListener('click',()=>{input.value=b.dataset.needExample;search();}));
+}
+communityNeeds();
