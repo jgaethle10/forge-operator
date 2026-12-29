@@ -69,4 +69,5 @@ jobs:
           if-no-files-found: error
       - name: Report native audio review hold
         if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch') }}
-        run: echo 'REVIEW_HELD: source regression only; native rendering and audio artifact upload require explicit dispatch in a private repository.'
+        run: |
+          echo 'REVIEW_HELD: source regression only; native rendering and audio artifact upload require explicit dispatch in a private repository.'
