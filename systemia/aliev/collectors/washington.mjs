@@ -43,6 +43,43 @@ export function inspectWashingtonTrafficResponse(body,{reportingYear=2025}={}){
  return {accepted,excluded};
 }
 
+// Official distribution metadata, not a downloaded or verified archive.
+export const WSDOT_TRAFFIC_ARCHIVE_REVIEW=Object.freeze({
+ year:2025,publication_date:'2026-07-08',published_feature_count:6615,
+ archive_url:'https://data.wsdot.wa.gov/geospatial/DOT_TDO/TrafficGeoportal/2025_TrafficCounts.zip',
+ metadata_url:'https://data.wsdot.wa.gov/geospatial/DOT_TDO/TrafficGeoportal/TrafficCounts2025_FGDC.htm',
+ native_crs_description:'NAD 1983 HARN StatePlane Washington South FIPS 4602 Feet',
+ target_crs:'EPSG:4326',
+ // Publisher bounds rounded to six decimals; tolerate minor transformation/rounding differences only.
+ bounds:[-124.673250,45.505057,-116.864661,49.042512]
+});
+/** Review a converted point collection; does not download, transform, verify original bytes, or ingest. */
+export function reviewWashingtonTrafficArchive({collection,conversionReceipt}={}){
+ const spec=WSDOT_TRAFFIC_ARCHIVE_REVIEW;
+ const base={schema:'evercraft.aliev.wsdot-archive-review.v1',reporting_year:spec.year,publisher_declared_feature_count:spec.published_feature_count,archive_url:spec.archive_url,original_archive_verified:false,coordinate_transformation_verified:false,commercial_rights_verified:false,ingestion_authorized:false,records_written:0,source_identity_reconciled:false};
+ const hold=reason=>({...base,state:'HELD_ARCHIVE_REVIEW',reason,returned_features:null,valid_aadt_records:null,missing_aadt_records:null});
+ if(conversionReceipt?.source_url!==spec.archive_url||conversionReceipt?.target_crs!==spec.target_crs||typeof conversionReceipt?.archive_sha256!=='string'||!/^[a-f0-9]{64}$/.test(conversionReceipt.archive_sha256))return hold('conversion_lineage_missing');
+ if(collection?.type!=='FeatureCollection'||!Array.isArray(collection.features)||collection.features.length!==spec.published_feature_count||collection.exceededTransferLimit===true||collection.properties?.exceededTransferLimit===true)return hold('publisher_feature_count_mismatch');
+ if(collection.crs!=null)return hold('explicit_crs_requires_independent_review');
+ const ids=new Set(),locations=new Set();let measured=0,missing=0,zeros=0,duplicateLocationCandidates=0;
+ const [west,south,east,north]=spec.bounds;
+ for(const feature of collection.features){
+  const p=feature?.properties,c=feature?.geometry?.coordinates;
+  if(feature?.type!=='Feature'||feature.geometry?.type!=='Point'||!Array.isArray(c)||c.length!==2||!c.every(Number.isFinite)||c[0]<west-0.001||c[0]>east+0.001||c[1]<south-0.001||c[1]>north+0.001)return hold('point_geometry_or_bounds_invalid');
+  if(!p||!Number.isSafeInteger(p.OBJECTID)||p.OBJECTID<=0||ids.has(p.OBJECTID))return hold('archive_feature_identity_invalid');
+  ids.add(p.OBJECTID);
+  if(p.ReportingYear!==spec.year)return hold('archive_reporting_year_mismatch');
+  if(typeof p.RouteIdentifier!=='string'||!p.RouteIdentifier.trim()||typeof p.Location!=='string'||!p.Location.trim()||typeof p.AccumulatedRouteMile!=='number'||!Number.isFinite(p.AccumulatedRouteMile)||p.AccumulatedRouteMile<0||typeof p.DirectionOfTravel!=='string'||!p.DirectionOfTravel.trim())return hold('route_event_fields_unresolved');
+  const location=JSON.stringify([p.RouteIdentifier.trim(),p.AccumulatedRouteMile,p.DirectionOfTravel.trim()]);
+  if(locations.has(location))duplicateLocationCandidates++;
+  locations.add(location);
+  if(p.AADT==null){missing++;continue;}
+  if(!Number.isSafeInteger(p.AADT)||p.AADT<0)return hold('archive_aadt_invalid');
+  measured++;if(p.AADT===0)zeros++;
+ }
+ return {...base,state:'STRUCTURAL_REVIEW_PASSED_ORIGINAL_BYTES_UNVERIFIED',reason:null,returned_features:collection.features.length,valid_aadt_records:measured,missing_aadt_records:missing,zero_aadt_records:zeros,duplicate_route_event_candidates:duplicateLocationCandidates,claimed_archive_sha256:conversionReceipt.archive_sha256,semantics:'Metadata count and structural coordinate checks only. OBJECTID is dataset-local; route event matches are candidates, not proven cross-year identity. No source or conversion authenticity inferred.'};
+}
+
 export async function collectWashingtonTraffic({
   stateDir,latitude,longitude,fetchImpl=fetch,retrievedAt=new Date().toISOString()
 }={}){
