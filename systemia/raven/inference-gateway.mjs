@@ -22,7 +22,7 @@ function clean(value, max = 50000) {
 // A short successful-looking answer must not conceal a clipped observation.
 const MAX_INFERENCE_TEXT_CHARS = 50000;
 
-function completeInferenceText(value, kind) {
+export function completeInferenceText(value, kind) {
   const text = clean(value, Number.MAX_SAFE_INTEGER);
   if (text.length > MAX_INFERENCE_TEXT_CHARS) {
     throw new Error('raven_inference_' + kind + '_exceeds_limit');

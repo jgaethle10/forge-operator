@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readMemoryPlan,createFixtureCorpus,memoryPacket,summarizeMemory,memoryFetch} from './superteam-candidate-memory-exam.mjs';
+import {readMemoryPlan,createFixtureCorpus,memoryPacket,summarizeMemory,memoryFetch,verifyMemoryInference} from './superteam-candidate-memory-exam.mjs';
+import {createInferenceEngine} from './inference-gateway.mjs';
+import {createHash} from 'node:crypto';
 import {compileCandidateProfile} from './superteam-candidate-compiler.mjs';
 const plan=readMemoryPlan();
 test('72 trials, 24 matched triplets, 6 agents and 3 arms',()=>{
@@ -107,4 +109,38 @@ test('memory plans and observed rows retain exact pinned trial identity and answ
  const {seed,...missingSeed}=valid;
  assert.throws(()=>summarizeMemory(plan,[missingSeed]),/invalid_result/);
  assert.equal(memoryPacket(p,corpus).draft.agent_id,p.agent_id);
+});
+
+test('memory inference binds actual normalized prompt, answer, model and local receipt',async t=>{
+ const corpus=createFixtureCorpus();t.after(corpus.close);
+ const row=plan.find(r=>r.arm==='relevant_context'),{draft}=memoryPacket(row,corpus);
+ const scope={requestId:'fixture-run:2',role:row.agent_id,model:'fixture-model',input:draft.input};
+ const digest=s=>'sha256:'+createHash('sha256').update(s).digest('hex');
+ let sent;
+ const engine=createInferenceEngine({provider:'ollama',model:scope.model,fetchImpl:memoryFetch(row.seed,async(url,init)=>{
+  sent=JSON.parse(init.body);
+  return {ok:true,json:async()=>({response:row.expected,model:'fixture-model:latest',done:true,done_reason:'stop'})};
+ })});
+ const result=await engine.infer({request_id:scope.requestId,role:scope.role,input:scope.input,local_only:true});
+ const verified=verifyMemoryInference(result,scope);
+ assert.equal(verified.sent_prompt_sha256,digest(sent.prompt));
+ assert.notEqual(verified.sent_prompt_sha256,draft.input_sha256);
+ assert.equal(verified.inference_receipt_integrity_checked,true);
+ assert.equal(verified.provider_attestation_verified,false);
+ assert.equal(sent.options.seed,row.seed);
+ const reseal=(patch,outer={})=>{const receipt={...result.receipt,...patch};return {...result,...outer,receipt,provider_receipt:digest(JSON.stringify(receipt))};};
+ for(const altered of [
+  {...result,provider_receipt:'wrong'},
+  {...result,text:'Z'},
+  reseal({request_id:'other-run:2'}),
+  reseal({role:'wrong-role'}),
+  reseal({model:'other-model'},{model:'other-model'}),
+  reseal({provider:'openai'},{provider:'openai'}),
+  reseal({prompt_sha256:draft.input_sha256}),
+  reseal({output_sha256:digest('Z')}),
+  reseal({external_side_effects_authorized:true}),
+  reseal({credential_ref:'unexpected'}),
+  reseal({completed_at:'2000-01-01T00:00:00.000Z'},{completed_at:'2000-01-01T00:00:00.000Z'})
+ ])assert.throws(()=>verifyMemoryInference(altered,scope),/memory_inference_receipt_binding_failure/);
+ assert.throws(()=>verifyMemoryInference(result,{...scope,input:'different question'}),/memory_inference_receipt_binding_failure/);
 });

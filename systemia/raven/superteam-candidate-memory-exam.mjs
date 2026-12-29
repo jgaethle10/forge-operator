@@ -9,6 +9,7 @@ import {EvercraftContextFabric} from '../context-fabric/fabric.mjs';
 import {compileCandidateProfile} from './superteam-candidate-compiler.mjs';
 import {projectPacket} from './superteam-candidate-memory.mjs';
 import {gradeChoice,controlledFetch} from './superteam-candidate-exam.mjs';
+import {completeInferenceText} from './inference-gateway.mjs';
 const fixtures=[
   {
     "id": "continuity-recall",
@@ -232,6 +233,24 @@ export function memoryPacket(row,corpus){
  return {draft,retrieval};
 }
 export function memoryFetch(seed,fetchImpl=globalThis.fetch){if(![101,202].includes(seed))throw Error('invalid_seed');return controlledFetch((url,init)=>{if(init.method==='POST'){const b=JSON.parse(init.body);b.options={...b.options,seed};return fetchImpl(url,{...init,body:JSON.stringify(b)});}return fetchImpl(url,init);});}
+// Verify local receipt consistency; an unsigned digest is not provider attestation.
+export function verifyMemoryInference(result,{requestId,role,model,input}){
+ const receipt=result?.receipt;
+ const prompt=completeInferenceText(input,'input');
+ const modelName=value=>typeof value==='string'?value.trim().toLowerCase().replace(/:latest$/,''):'';
+ const started=Date.parse(receipt?.started_at),completed=Date.parse(receipt?.completed_at);
+ if(!receipt||typeof result.text!=='string'||!result.text||result.text!==completeInferenceText(result.text,'output')||
+    result.status!=='completed'||receipt.schema!=='evercraft.raven.provider-inference-receipt.v1'||
+    receipt.request_id!==requestId||receipt.role!==role||receipt.provider!=='ollama'||result.provider!=='ollama'||
+    !modelName(model)||modelName(receipt.model)!==modelName(model)||result.model!==receipt.model||
+    receipt.provider_request_id!==null||receipt.credential_ref!==null||
+    receipt.prompt_sha256!==sha(prompt)||receipt.output_sha256!==sha(result.text)||
+    receipt.base44_used!==false||receipt.external_side_effects_authorized!==false||receipt.raw_credential_returned!==false||
+    !Number.isFinite(started)||!Number.isFinite(completed)||completed<started||
+    result.started_at!==receipt.started_at||result.completed_at!==receipt.completed_at||
+    result.provider_receipt!==sha(JSON.stringify(receipt)))throw Error('memory_inference_receipt_binding_failure');
+ return {sent_prompt_sha256:sha(prompt),inference_receipt_integrity_checked:true,provider_attestation_verified:false};
+}
 export async function runMemoryExam(model,outputParent){
  if(typeof model!=='string'||!model.trim()||typeof outputParent!=='string'||!outputParent.trim())throw Error('explicit_model_and_output_parent_required');
  const {createInferenceEngine}=await import('./inference-gateway.mjs');
@@ -244,7 +263,12 @@ export async function runMemoryExam(model,outputParent){
  save('validation',await Promise.all([...engines.values()].map(e=>e.validate())));
  for(const [i,row] of plan.entries()){
   const {draft,retrieval}=memoryPacket(row,corpus);let result={...row,input_sha256:draft.input_sha256,definition_sha256:draft.definition_sha256,retrieval};
-  try{const r=await engines.get(row.seed).infer({request_id:runId+':'+i,role:row.agent_id,input:draft.input,local_only:true});result={...result,response:r.text,provider_receipt:r.provider_receipt,receipt:r.receipt,outcome:gradeChoice(r.text,row.expected)};}catch{result={...result,outcome:'inference_error'};}
+  const requestId=runId+':'+i;
+  try{
+   const r=await engines.get(row.seed).infer({request_id:requestId,role:row.agent_id,input:draft.input,local_only:true});
+   const binding=verifyMemoryInference(r,{requestId,role:row.agent_id,model,input:draft.input});
+   result={...result,...binding,response:r.text,provider_receipt:r.provider_receipt,receipt:r.receipt,outcome:gradeChoice(r.text,row.expected)};
+  }catch(e){result={...result,outcome:'inference_error',inference_receipt_integrity_checked:false,provider_attestation_verified:false,inference_failure_kind:e?.message==='memory_inference_receipt_binding_failure'?'receipt_binding_failure':'inference_failed'};}
   save(String(i).padStart(3,'0'),result);results.push(result);console.log(i+1+'/'+plan.length,row.agent_id,row.arm,result.outcome);
  }
  const summary={schema:'evercraft.superteam.candidate-memory-exam.v1',run_id:runId,model,...summarizeMemory(plan,results),directory:dir,synthetic_only:true,production_memory_used:false,private_candidate_grants_issued:false,blind:false,token_usage_measured:false,seed_requested_not_attested:true,model_weights_changed:false,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};save('summary',summary);return summary;
