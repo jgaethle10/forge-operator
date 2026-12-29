@@ -56,5 +56,7 @@ jobs:
             systemia/raven/run-tieton-recovery-review.test.mjs
       - name: Prove recovered offline model route policy (no inference)
         run: node --test systemia/raven/benchmarks/model-route-policy.candidate.test.mjs
+      - name: Prove recovered Superteam candidate curriculum and scoped memory (fixtures only)
+        run: node --test systemia/raven/superteam-candidate-compiler.test.mjs systemia/raven/superteam-candidate-exam.test.mjs systemia/raven/superteam-candidate-memory.test.mjs systemia/raven/superteam-candidate-memory-exam.test.mjs
       - name: Prove Raven resident runtime wiring
         run: node --test systemia/raven/resident-runner.test.mjs
