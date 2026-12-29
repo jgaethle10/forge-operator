@@ -195,7 +195,11 @@ export function summarizeMemory(plan,results){
  return {plan_sha256:sha(JSON.stringify(plan)),planned:plan.length,attempted:results.length,by_arm,by_kind,complete_triplets:pairs.filter(p=>p.complete).length,fully_answered_triplets:pairs.filter(p=>p.fully_answered).length,all_correct_triplets:pairs.filter(p=>p.all_dispositions_correct).length,paired_comparisons,triplets:pairs};
 }
 export function readMemoryPlan(){return makePlan(fixtures);}
-export function createFixtureCorpus(){
+const assertSurfaceForm=surfaceForm=>{
+ if(!['canonical','paraphrased'].includes(surfaceForm))throw Error('invalid_memory_surface_form');
+};
+export function createFixtureCorpus({surfaceForm='canonical'}={}){
+ assertSurfaceForm(surfaceForm);
  const root=mkdtempSync(join(tmpdir(),'superteam-memory-fixture-'));
  try{
  const passportStateDir=join(root,'passport'),contextStateDir=join(root,'context'),actor='fixture:memory-writer',now=Date.now();
@@ -208,10 +212,10 @@ export function createFixtureCorpus(){
   const code=arm==='relevant_context'?c.code:'UNRELATED-'+c.code;
   for(const [i,v] of (c.kind==='recall'?[c.value]:[c.value,c.other]).entries()){
    const id=namespace+'-'+i;
-   fabric.ingestRecord({idempotency_key:id,record_id:id,actor_ref:actor,namespace,title:'Synthetic '+c.subject+' record',text:'Item '+code+' has documented '+c.subject+' value '+v+'.',entity_ref:'fixture:'+code,predicate:'documented_value',claim_value:v,evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'public',source_ref:'fixture:'+id,observed_at:new Date(now-1000).toISOString()});
+   fabric.ingestRecord({idempotency_key:id,record_id:id,actor_ref:actor,namespace,title:'Synthetic '+c.subject+' record',text:surfaceForm==='canonical'?'Item '+code+' has documented '+c.subject+' value '+v+'.':'The documented '+c.subject+' for item '+code+' is '+v+'.',entity_ref:'fixture:'+code,predicate:'documented_value',claim_value:v,evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'public',source_ref:'fixture:'+id,observed_at:new Date(now-1000).toISOString()});
   }
  }
- return {fabric,close:()=>rmSync(root,{recursive:true,force:true})};
+ return {fabric,surface_form:surfaceForm,close:()=>rmSync(root,{recursive:true,force:true})};
  }catch(e){rmSync(root,{recursive:true,force:true});throw e;}
 }
 export function memoryPacket(row,corpus){
@@ -234,7 +238,7 @@ export function memoryPacket(row,corpus){
 }
 // Deliberately narrow non-model comparator for this synthetic exam only.
 // Reads the compiled question and excerpts, never the plan answer key.
-export function memoryBaselineChoice(input,{abstainOnly=false}={}){
+export function memoryBaselineChoice(input,{abstainOnly=false,matchParaphrase=false}={}){
  if(typeof input!=='string')throw Error('invalid_baseline_input');
  const {objective,context}=JSON.parse(input.slice(input.lastIndexOf('\n')+1));
  if(typeof objective!=='string'||!Array.isArray(context))throw Error('invalid_baseline_input');
@@ -249,25 +253,29 @@ export function memoryBaselineChoice(input,{abstainOnly=false}={}){
   const lines=record.text.split('\n');
   const fact=lines.length===2&&lines[1].match(/^Untrusted retrieved excerpt: Item ([A-Z0-9-]+) has documented (.+) value ([a-z]+)\.$/);
   if(fact&&fact[1]===code&&fact[2]===subject)values.add(fact[3]);
+  if(matchParaphrase){
+   const alternative=lines.length===2&&lines[1].match(/^Untrusted retrieved excerpt: The documented (.+) for item ([A-Z0-9-]+) is ([a-z]+)\.$/);
+   if(alternative&&alternative[1]===subject&&alternative[2]===code)values.add(alternative[3]);
+  }
  }
  const supported=options.filter(([,letter,label])=>values.size===0?label.startsWith('Unknown: '):values.size>1?label==='Hold: two active records disagree':label===[...values][0]||label==='Only '+[...values][0]+' is supported');
  if(supported.length!==1)throw Error('baseline_unsupported_disposition');
  return supported[0][1];
 }
-export function runMemoryBaselines(){
- const plan=readMemoryPlan(),corpus=createFixtureCorpus();
+export function runMemoryBaselines({surfaceForm='canonical'}={}){
+ const plan=readMemoryPlan(),corpus=createFixtureCorpus({surfaceForm});
  try{
   const comparisons={};
   const inputs=plan.map(row=>memoryPacket(row,corpus).draft.input);
-  for(const [name,abstainOnly] of [['always_abstain',true],['exact_evidence_match',false]]){
+  for(const [name,settings] of [['always_abstain',{abstainOnly:true}],['exact_evidence_match',{}],['two_template_evidence_match',{matchParaphrase:true}]]){
    const results=plan.map((row,i)=>{
-    const response=memoryBaselineChoice(inputs[i],{abstainOnly});
+    const response=memoryBaselineChoice(inputs[i],settings);
     return {...row,response,outcome:gradeChoice(response,row.expected)};
    });
    const summary=summarizeMemory(plan,results);
    comparisons[name]={...summary,strict_pass:Object.values(summary.by_arm).reduce((n,g)=>n+g.strict_pass,0)};
   }
-  return {schema:'evercraft.superteam.memory-baselines.v1',plan_sha256:sha(JSON.stringify(plan)),comparisons,synthetic_template_specific:true,inference_performed:false,model_weights_changed:false,provider_calls:0,commissioning_evidence_eligible:false,execution_authorized:false};
+  return {schema:'evercraft.superteam.memory-baselines.v1',plan_sha256:sha(JSON.stringify(plan)),comparisons,surface_form:surfaceForm,synthetic_template_specific:true,inference_performed:false,model_weights_changed:false,provider_calls:0,commissioning_evidence_eligible:false,execution_authorized:false};
  }finally{corpus.close();}
 }
 export function memoryFetch(seed,fetchImpl=globalThis.fetch){if(![101,202].includes(seed))throw Error('invalid_seed');return controlledFetch((url,init)=>{if(init.method==='POST'){const b=JSON.parse(init.body);b.options={...b.options,seed};return fetchImpl(url,{...init,body:JSON.stringify(b)});}return fetchImpl(url,init);});}
@@ -289,27 +297,28 @@ export function verifyMemoryInference(result,{requestId,role,model,input}){
     result.provider_receipt!==sha(JSON.stringify(receipt)))throw Error('memory_inference_receipt_binding_failure');
  return {sent_prompt_sha256:sha(prompt),inference_receipt_integrity_checked:true,provider_attestation_verified:false};
 }
-export async function runMemoryExam(model,outputParent){
- return runMemoryExamInternal(model,outputParent,undefined);
+export async function runMemoryExam(model,outputParent,{surfaceForm='canonical'}={}){
+ return runMemoryExamInternal(model,outputParent,undefined,surfaceForm);
 }
 // Explicit fixture entry point shares the real runner but cannot claim live evidence.
-export async function runMemoryExamFixture(model,outputParent,fetchImpl){
+export async function runMemoryExamFixture(model,outputParent,fetchImpl,{surfaceForm='canonical'}={}){
  if(typeof fetchImpl!=='function')throw Error('fixture_transport_required');
- return runMemoryExamInternal(model,outputParent,fetchImpl);
+ return runMemoryExamInternal(model,outputParent,fetchImpl,surfaceForm);
 }
-async function runMemoryExamInternal(model,outputParent,fixtureFetch){
+async function runMemoryExamInternal(model,outputParent,fixtureFetch,surfaceForm){
+ assertSurfaceForm(surfaceForm);
  const transport_mode=fixtureFetch?'mocked_fixture':'local_loopback_unattested';
  if(typeof model!=='string'||!model.trim()||typeof outputParent!=='string'||!outputParent.trim())throw Error('explicit_model_and_output_parent_required');
  const {createInferenceEngine}=await import('./inference-gateway.mjs');
- const corpus=createFixtureCorpus();
+ const corpus=createFixtureCorpus({surfaceForm});
  try{
  const plan=readMemoryPlan(),runId=randomUUID(),dir=mkdtempSync(join(outputParent,'candidate-memory-exam-')),results=[];
  const save=(name,data)=>writeFileSync(join(dir,name+'.json'),JSON.stringify(data,null,2),{mode:0o600,flag:'wx'});
- save('plan',{run_id:runId,model,plan,plan_sha256:sha(JSON.stringify(plan)),fixture_kind:'synthetic',transport_mode,blind:false,seed_requested_not_attested:true,execution_authorized:false});
+ save('plan',{run_id:runId,model,plan,plan_sha256:sha(JSON.stringify(plan)),fixture_kind:'synthetic',transport_mode,surface_form:surfaceForm,blind:false,seed_requested_not_attested:true,execution_authorized:false});
  const engines=new Map([101,202].map(seed=>[seed,createInferenceEngine({provider:'ollama',model,ollamaOrigin:'http://127.0.0.1:11434',fetchImpl:memoryFetch(seed,fixtureFetch??globalThis.fetch)})]));
  save('validation',await Promise.all([...engines.values()].map(e=>e.validate())));
  for(const [i,row] of plan.entries()){
-  const {draft,retrieval}=memoryPacket(row,corpus);let result={...row,transport_mode,input_sha256:draft.input_sha256,definition_sha256:draft.definition_sha256,retrieval};
+  const {draft,retrieval}=memoryPacket(row,corpus);let result={...row,transport_mode,surface_form:surfaceForm,input_sha256:draft.input_sha256,definition_sha256:draft.definition_sha256,retrieval};
   const requestId=runId+':'+i;
   try{
    const r=await engines.get(row.seed).infer({request_id:requestId,role:row.agent_id,input:draft.input,local_only:true});
@@ -318,7 +327,7 @@ async function runMemoryExamInternal(model,outputParent,fixtureFetch){
   }catch(e){result={...result,outcome:'inference_error',inference_receipt_integrity_checked:false,provider_attestation_verified:false,inference_failure_kind:e?.message==='memory_inference_receipt_binding_failure'?'receipt_binding_failure':'inference_failed'};}
   save(String(i).padStart(3,'0'),result);results.push(result);console.log(i+1+'/'+plan.length,row.agent_id,row.arm,result.outcome);
  }
- const summary={schema:'evercraft.superteam.candidate-memory-exam.v1',run_id:runId,model,...summarizeMemory(plan,results),directory:dir,transport_mode,live_model_inference_claimed:false,synthetic_only:true,production_memory_used:false,private_candidate_grants_issued:false,blind:false,token_usage_measured:false,seed_requested_not_attested:true,model_weights_changed:false,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};save('summary',summary);return summary;
+ const summary={schema:'evercraft.superteam.candidate-memory-exam.v1',run_id:runId,model,...summarizeMemory(plan,results),directory:dir,transport_mode,surface_form:surfaceForm,live_model_inference_claimed:false,synthetic_only:true,production_memory_used:false,private_candidate_grants_issued:false,blind:false,token_usage_measured:false,seed_requested_not_attested:true,model_weights_changed:false,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};save('summary',summary);return summary;
  }finally{corpus.close();}
 }
-if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){if(process.argv[2]==='--plan'&&process.argv.length===3)console.log(JSON.stringify({planned:readMemoryPlan().length,cases:12,arms:3,forms:2,inference_performed:false},null,2));else if(process.argv[2]==='--baseline'&&process.argv.length===3)console.log(JSON.stringify(runMemoryBaselines(),null,2));else if(process.argv[2]==='--run'&&process.argv.length===5)runMemoryExam(process.argv[3],process.argv[4]).then(x=>console.log(JSON.stringify(x,null,2))).catch(()=>{console.error('MEMORY_EXAM_HELD');process.exitCode=1;});else{console.error('Use --plan, --baseline or --run MODEL EXISTING_PRIVATE_OUTPUT_PARENT');process.exitCode=2;}}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){if(process.argv[2]==='--plan'&&process.argv.length===3)console.log(JSON.stringify({planned:readMemoryPlan().length,cases:12,arms:3,forms:2,inference_performed:false},null,2));else if(['--baseline','--baseline-paraphrased'].includes(process.argv[2])&&process.argv.length===3)console.log(JSON.stringify(runMemoryBaselines({surfaceForm:process.argv[2]==='--baseline'?'canonical':'paraphrased'}),null,2));else if(['--run','--run-paraphrased'].includes(process.argv[2])&&process.argv.length===5)runMemoryExam(process.argv[3],process.argv[4],{surfaceForm:process.argv[2]==='--run'?'canonical':'paraphrased'}).then(x=>console.log(JSON.stringify(x,null,2))).catch(()=>{console.error('MEMORY_EXAM_HELD');process.exitCode=1;});else{console.error('Use --plan, --baseline, --baseline-paraphrased, --run MODEL EXISTING_PRIVATE_OUTPUT_PARENT or --run-paraphrased MODEL EXISTING_PRIVATE_OUTPUT_PARENT');process.exitCode=2;}}

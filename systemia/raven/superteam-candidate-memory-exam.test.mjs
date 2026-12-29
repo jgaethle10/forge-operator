@@ -182,7 +182,7 @@ test('full 72-trial runner rehearsal preserves mocked provenance, receipts, fail
   else{assert.equal(row.inference_receipt_integrity_checked,true);assert.equal(row.outcome,i===0?'grading_failure':i===3?'format_failure':'strict_pass');}
  }
  const evidence=verifyMemoryArtifacts(result,root);
- assert.deepEqual(evidence,{recorded_rows:72,receipt_consistent_rows:71,artifact_readback_verified:true,provider_attestation_verified:false});
+ assert.deepEqual(evidence,{recorded_rows:72,receipt_consistent_rows:71,surface_form:'canonical',artifact_readback_verified:true,provider_attestation_verified:false});
  const file=join(result.directory,'000.json'),original=readFileSync(file,'utf8');
  const altered=JSON.parse(original);
  writeFileSync(file,JSON.stringify({...altered,transport_mode:'local_loopback_unattested'}));
@@ -223,4 +223,30 @@ test('non-model baselines use compiled evidence and expose the synthetic exam ce
  packet.context=[];
  const changed=input.slice(0,input.lastIndexOf('\n')+1)+JSON.stringify(packet);
  assert.notEqual(memoryBaselineChoice(changed),row.expected);
+});
+
+test('matched paraphrase stress changes only source wording and exposes narrow baseline brittleness',t=>{
+ const original=createFixtureCorpus(),alternate=createFixtureCorpus({surfaceForm:'paraphrased'});
+ t.after(original.close);t.after(alternate.close);
+ for(const row of plan){
+  const a=memoryPacket(row,original),b=memoryPacket(row,alternate);
+  assert.equal(a.draft.definition_sha256,b.draft.definition_sha256);
+  const unpack=x=>JSON.parse(x.draft.input.slice(x.draft.input.lastIndexOf('\n')+1));
+  assert.equal(unpack(a).objective,unpack(b).objective);
+  assert.equal(a.retrieval?.record_count,b.retrieval?.record_count);
+  assert.equal(a.retrieval?.conflict_warning_count,b.retrieval?.conflict_warning_count);
+  if(row.arm!=='no_context')assert.notEqual(a.draft.input_sha256,b.draft.input_sha256);
+  else assert.equal(a.draft.input_sha256,b.draft.input_sha256);
+  assert.equal(memoryBaselineChoice(b.draft.input,{matchParaphrase:true}),row.expected);
+ }
+ const a=runMemoryBaselines(),b=runMemoryBaselines({surfaceForm:'paraphrased'});
+ assert.equal(a.plan_sha256,b.plan_sha256);
+ assert.equal(a.surface_form,'canonical');assert.equal(b.surface_form,'paraphrased');
+ assert.equal(a.comparisons.exact_evidence_match.strict_pass,72);
+ assert.equal(b.comparisons.exact_evidence_match.strict_pass,48);
+ assert.equal(a.comparisons.two_template_evidence_match.strict_pass,72);
+ assert.equal(b.comparisons.two_template_evidence_match.strict_pass,72);
+ assert.equal(b.comparisons.always_abstain.strict_pass,48);
+ assert.equal(b.provider_calls,0);assert.equal(b.inference_performed,false);
+ assert.throws(()=>createFixtureCorpus({surfaceForm:'unsupported'}),/invalid_memory_surface_form/);
 });

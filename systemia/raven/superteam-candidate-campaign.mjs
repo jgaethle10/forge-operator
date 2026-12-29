@@ -48,13 +48,13 @@ export function verifyMemoryArtifacts(summary,parent){
  const read=name=>JSON.parse(readFileSync(join(dir,name+'.json'),'utf8'));
  const plan=readMemoryPlan(),planHash=sha(JSON.stringify(plan)),stored=read('plan');
  if(!['mocked_fixture','local_loopback_unattested'].includes(summary.transport_mode)||
-    stored.transport_mode!==summary.transport_mode||stored.run_id!==summary.run_id||stored.model!==summary.model||
+    stored.transport_mode!==summary.transport_mode||!['canonical','paraphrased'].includes(summary.surface_form)||stored.surface_form!==summary.surface_form||stored.run_id!==summary.run_id||stored.model!==summary.model||
     stored.execution_authorized!==false||stored.fixture_kind!=='synthetic'||
     stored.plan_sha256!==planHash||sha(JSON.stringify(stored.plan))!==planHash||
     summary.plan_sha256!==planHash||JSON.stringify(read('summary'))!==JSON.stringify(summary))throw Error('memory_artifact_binding_failure');
  const rows=plan.map((p,i)=>{
   const row=read(String(i).padStart(3,'0'));
-  if(row.id!==p.id||row.transport_mode!==summary.transport_mode||row.provider_attestation_verified!==false||
+  if(row.id!==p.id||row.transport_mode!==summary.transport_mode||row.surface_form!==summary.surface_form||row.provider_attestation_verified!==false||
      row.inference_receipt_integrity_checked!==(row.outcome!=='inference_error'))throw Error('memory_artifact_binding_failure');
   if(row.outcome==='inference_error'){
    if(row.response!==undefined||row.receipt!==undefined||row.provider_receipt!==undefined)throw Error('memory_artifact_binding_failure');
@@ -66,7 +66,7 @@ export function verifyMemoryArtifacts(summary,parent){
  });
  const recomputed=summarizeMemory(plan,rows);
  if(Object.keys(recomputed).some(k=>JSON.stringify(recomputed[k])!==JSON.stringify(summary[k])))throw Error('memory_artifact_summary_mismatch');
- return {recorded_rows:rows.length,receipt_consistent_rows:rows.filter(r=>r.inference_receipt_integrity_checked).length,artifact_readback_verified:true,provider_attestation_verified:false};
+ return {recorded_rows:rows.length,receipt_consistent_rows:rows.filter(r=>r.inference_receipt_integrity_checked).length,surface_form:summary.surface_form,artifact_readback_verified:true,provider_attestation_verified:false};
 }
 export async function runCampaignSuite({suite,model,outputParent}={}){
  if(!Object.hasOwn(suites,suite)||typeof model!=='string'||!model.trim())throw Error('explicit_suite_and_model_required');
