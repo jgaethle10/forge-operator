@@ -37,3 +37,31 @@ test('missing or zero configuration stays distinct and never establishes root ca
  assert.equal(zero.review_hint,'check_unconfigured_gauges_and_other_water_sources');
  assert.equal(zero.root_cause_verified,false);
 });
+
+
+test('last cycle distinguishes water collector response counts from findings and admission',()=>{
+ const d=summarizeWaterGate({last_cycle:{status:'ok',official_observations_seen:40,official_collector_receipts:[
+  {source_id:'usgs-water-latest-continuous',status:'ok',item_count:4,raw_url:'https://private.example/secret',reason:'PRIVATE_SENTINEL'},
+  {source_id:'nwps-river-gauges',status:'disabled',item_count:0},
+  {source_id:'private-source',status:'ok',item_count:36}
+ ]}},{findings:[]});
+ const c=d.last_cycle_water_collectors;
+ assert.equal(c.official_observations_seen,40);
+ assert.deepEqual(c.sources.map(x=>x.condition),['observations_reported','collector_disabled']);
+ assert.deepEqual(c.sources.map(x=>x.item_count),[4,0]);
+ assert.equal(c.admission_by_source_verified,false);assert.equal(c.freshness_verified,false);assert.equal(c.scope_relevance_verified,false);
+ assert.equal(d.observed_condition,'no_returned_water_findings');assert.equal(d.release_authority,false);
+ assert.ok(!JSON.stringify(d).includes('PRIVATE_SENTINEL'));assert.ok(!JSON.stringify(d).includes('private.example'));assert.ok(!JSON.stringify(d).includes('private-source'));
+});
+test('zero, missing, invalid and duplicate source receipts do not imply water availability',()=>{
+ const inspect=receipts=>summarizeWaterGate({last_cycle:{official_collector_receipts:receipts}},{}).last_cycle_water_collectors.sources[0];
+ const row={source_id:'usgs-water-latest-continuous',status:'ok',item_count:0};
+ assert.equal(inspect([row]).condition,'zero_observations_reported');
+ assert.equal(inspect([]).condition,'source_receipt_missing');
+ assert.equal(inspect(null).condition,'receipt_list_unavailable');
+ assert.equal(inspect([row,row]).condition,'duplicate_source_receipt');assert.equal(inspect([row,row]).item_count,null);
+ assert.equal(inspect([{...row,item_count:-1}]).condition,'returned_count_unreported');
+ assert.equal(inspect([{...row,status:'partial'}]).condition,'collector_degraded');
+ assert.equal(inspect([{...row,status:'PRIVATE_SENTINEL'}]).condition,'source_status_unverified');
+ assert.equal(inspect(Array(101).fill(row)).condition,'receipt_list_unavailable');
+});

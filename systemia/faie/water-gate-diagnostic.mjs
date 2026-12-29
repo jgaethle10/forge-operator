@@ -5,6 +5,28 @@ const token=v=>typeof v==='string'&&/^[a-z0-9][a-z0-9_-]{0,79}$/.test(v)?v:null;
 const tokens=v=>Array.isArray(v)?[...new Set(v.slice(0,100).map(token).filter(Boolean))].slice(0,30):[];
 const rows=v=>Array.isArray(v)?v.filter(x=>x&&typeof x==='object'&&!Array.isArray(x)):[];
 const linked=row=>Array.isArray(row.provenance_refs)&&row.provenance_refs.some(ref=>typeof ref==='string'&&/^https?:\/\//.test(ref));
+// Reuse existing health.last_cycle receipts, not another collector or request.
+// Fixed source IDs and finite statuses prevent leakage of free-form fields.
+// A returned observation is not proof of admission, freshness or relevance.
+function waterCollectorReceipts(health){
+ const cycle=health?.last_cycle;
+ const receipts=cycle?.official_collector_receipts;
+ const known=['usgs-water-latest-continuous','nwps-river-gauges'];
+ const bounded=Array.isArray(receipts)&&receipts.length<=100;
+ const sources=known.map(source_id=>{
+  const matches=bounded?receipts.filter(r=>r&&r.source_id===source_id):[];
+  const status=matches.length===1&&['ok','partial','error','disabled'].includes(matches[0].status)?matches[0].status:null;
+  const items=status===null?null:count(matches[0].item_count);
+  const condition=!bounded?'receipt_list_unavailable':matches.length===0?'source_receipt_missing':
+   matches.length!==1?'duplicate_source_receipt':status===null?'source_status_unverified':
+   status==='disabled'?'collector_disabled':status!=='ok'?'collector_degraded':
+   items===null?'returned_count_unreported':items===0?'zero_observations_reported':'observations_reported';
+  return {source_id,status,item_count:items,condition};
+ });
+ return {cycle_status:['ok','partial','failed'].includes(cycle?.status)?cycle.status:null,
+  official_observations_seen:count(cycle?.official_observations_seen),sources,
+  admission_by_source_verified:false,freshness_verified:false,scope_relevance_verified:false};
+}
 export function summarizeWaterGate(health,investigation){
  const c=health?.official_collectors??{};
  const findings=rows(investigation?.findings);
@@ -25,6 +47,7 @@ export function summarizeWaterGate(health,investigation){
    usgs_sites:count(c.usgs_water_site_count),
    nwps_gauges:count(c.nwps_gauge_count)
   },
+  last_cycle_water_collectors:waterCollectorReceipts(health),
   investigation:{
    findings:findings.length,water_findings:water.length,water_source_linked:waterLinked.length,
    source_families:tokens(findings.map(x=>x.source_family)),
