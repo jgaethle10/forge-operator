@@ -55,7 +55,7 @@ jobs:
           printf '%s  %s\n' '308378c9ff3d6842e6f4cdc08b045561145abecfdc6d5517740dad3a522fc307' systemia/autonomy/bella-phone-pilot/pilot.mjs '673fb72973fa8a28988eb4c16ba65f1b6511c87d820c1510e92924987aa17744' systemia/autonomy/bella-phone-pilot/pilot.test.mjs | sha256sum -c -
           node --test systemia/autonomy/bella-phone-pilot/pilot.test.mjs
       - name: Replay synthetic Bella coaching review
-        run: node --test systemia/autonomy/bella-conversation-review.test.mjs
+        run: node --test systemia/autonomy/bella-conversation-review.test.mjs systemia/autonomy/bella-phone-pilot/coaching-curriculum.test.mjs
       - name: Replay current Fabric HTTP integration
         run: node --test systemia/autonomy/raven-phone-fabric-http.test.mjs
   recovered-voice-workstation:
