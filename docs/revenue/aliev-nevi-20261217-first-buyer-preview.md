@@ -65,3 +65,24 @@ This section consolidates the public-source findings recorded in [mission #3027,
 - Compare the completed three-node pack against a manual same-scope research baseline, including verification and review time. Record negative findings and missing evidence. Confirm delivery capacity, scope, existing checkout and tax handling before accepting a payment.
 
 **Sample progress:** source register and provisional comparative priorities documented; primary inventory, parcel identity, traffic, utility/tariff and economics incomplete; buyer-specific review, delivery capacity and checkout unverified. Existing $250 pilot only; no new SKU, buyer, offer authority, outreach, payment, release or deployment.
+
+
+## December 29 follow-up — operator inventory and corridor eligibility correction
+
+**Internal review, not delivered.** Public-source readback December 29, 2026. Retain earlier preview as dated history; the findings below supersede the one-station Ellensburg picture. No measured demand, live operational status, parcel qualification or customer authorization.
+
+| Ellensburg operator listing | Listed stalls | Maximum listed power per charger | Primary operator reference |
+| --- | ---: | ---: | --- |
+| 1500 Canyon Road | 12 | 250 kW | https://www.tesla.com/findus/location/supercharger/EllensburgWASupercharger22 |
+| 1620 Canyon Road | 5 | 120 kW | https://www.tesla.com/findus/location/supercharger/ellensburgwasupercharger |
+| South Water Street | 16 | 325 kW | https://www.tesla.com/findus/location/supercharger/458005%3BStreet-level |
+
+Three distinct operator listing pages, 33 listed stalls total, 21 more than the earlier single-listing sample. Bounded operator-listed subtotal, not complete 15-mile inventory, live availability, simultaneous output, connector eligibility or utilization. Do not sum nameplate kW as site capacity. Defer incremental capacity recommendation pending port-level inventory, actual demand and grid review. City electric utility https://ellensburgwa.gov/1030/Electric-Utility is regional context, not exact service assignment or tariff applicability.
+
+**Goldendale:** Energy Northwest's project completion announcement https://www.energy-northwest.com/news-releases/energy-northwest-completes-state-route-14-electric-vehicle-charging-station-project/ confirms the completed SR-14 project including Goldendale, Bingen and Stevenson, with operation asserted at announcement time, not live status. Two directories referencing station 390853 at 1040 E Broadway report differing network labels (FLO versus ChargePoint): https://dcfctracker.com/stations/390853 and https://refuelstations.com/washington/goldendale/charging-stations/390853-1040-e-broadway-street. Keep network identity unresolved; do not count as separate stations; prior 100 kW/one-stall claim remains secondary only.
+
+**Toppenish and corridor boundary:** Official NOFO/RFP extracted Table 3 (printed p14), https://apps.wsdot.wa.gov/sites/default/files/2026-10/WSDOT-NEVI-Round2-NOFO-RFP.pdf, readable as text: US97-A ARM 0–61, one anticipated site; I90-A ARM 56.7–79.1; I90-B ARM 132.7–194.5. US97-A endpoint description says I-82 junction to Columbia River. Visual screenshot retrieval failed. Do not equate ARM with signed mileposts: older official sketch https://wsdot.wa.gov/sites/default/files/2021-10/CSS260-US97-SR22JctToppenish-i82JctUnionGap.pdf describes Toppenish-to-I-82 corridor. Need exact WSDOT linear-reference crosswalk and current segment map before eligibility inference. Round 1 withdrawals are not Round 2 awards. Current https://wsdot.wa.gov/business-wsdot/grants/zero-emission-vehicle-grants/national-electric-vehicle-infrastructure-grant supports up to $69M statewide, no node allocation established.
+
+**Missing evidence:** WSDOT 2025 traffic count and segment metadata https://data.wsdot.wa.gov/geospatial/DOT_TDO/TrafficGeoportal/TrafficCounts2025_FGDC.htm and https://data.wsdot.wa.gov/geospatial/DOT_TDO/TrafficGeoportal/TrafficSections2025_FGDC.htm available, actual location-bound 2025 AADT rows not obtained. All nodes need consistent primary inventory geometry, eligibility, parcel/host identity, utility/tariff, rights, actual session observations and independent review. Three geographies remain research nodes only, common market and site identities unverified. No pack completion, paid buyer, checkout, outreach, deployment or purchase.
+
+Engineering dependency: #2997 three-node review draft c35f5728628bbf718c42e613540ecf1f9dc4bc84. This source register is human research, not an executed library output. No automated admission or production import.
