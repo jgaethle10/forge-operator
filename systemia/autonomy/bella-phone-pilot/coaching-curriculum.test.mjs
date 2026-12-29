@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {coachingCases,replayCoachingCase,reviewCoachingSequence,projectCoachingHandoff} from './coaching-curriculum.mjs';
+import {coachingCases,replayCoachingCase,reviewCoachingSequence,projectCoachingHandoff,verifyCoachingHandoff} from './coaching-curriculum.mjs';
 for(const c of coachingCases)test('synthetic coaching: '+c.id,()=>{
  const replay=replayCoachingCase(c.id);
  assert.equal(replay.turns.length,2);
@@ -93,4 +93,33 @@ test('handoff rejects supplied decisions and arbitrary customer fields',()=>{
  const input=dialogue(event(1));
  assert.throws(()=>projectCoachingHandoff({...input,decision:{route:'callback_request_review'}}),/invalid_synthetic/);
  assert.throws(()=>projectCoachingHandoff(dialogue(event(1,{name:'not allowed'}))),/invalid_synthetic/);
+});
+
+test('receiving-agent verification binds handoff to full dialogue, not merely final intent',()=>{
+ const a=dialogue(event(1,{intent:'billing'}),event(2,{intent:'payment'}));
+ const b=dialogue(event(1,{intent:'cancellation'}),event(2,{intent:'payment'}));
+ const h=projectCoachingHandoff(a);
+ assert.equal(h.current_review_key,projectCoachingHandoff(b).current_review_key);
+ assert.notEqual(h.dialogue_sha256,projectCoachingHandoff(b).dialogue_sha256);
+ assert.equal(verifyCoachingHandoff(a,h).disposition,'matches_expected_synthetic_replay');
+ assert.equal(verifyCoachingHandoff(b,h).disposition,'hold_for_review');
+ assert.equal(verifyCoachingHandoff({...a,fixture_id:'synthetic-other'},h).disposition,'hold_for_review');
+});
+test('receiver rejects mutated intent, language, authority and extra fields',()=>{
+ const input=dialogue(event(1,{language:'es',intent:'callback'}));
+ const h=projectCoachingHandoff(input);
+ for(const change of [{current_intent:'billing'},{preferred_language:'en'},{dispatch_authorized:true},{unknown:'field'}]){
+   const r=verifyCoachingHandoff(input,{...h,...change});
+   assert.equal(r.disposition,'hold_for_review');
+   assert.equal(r.receiving_agent_execution_authorized,false);
+ }
+ const good=verifyCoachingHandoff(input,{...h});
+ assert.equal(good.evidence_authenticated,false);
+ assert.equal(good.receiving_agent_execution_authorized,false);
+ assert.equal(good.production_authorized,false);
+});
+test('semantic event key order does not alter dialogue identity',()=>{
+ const a=dialogue(event(1,{language:'es'}));
+ const b=dialogue(Object.fromEntries(Object.entries(a.events[0]).reverse()));
+ assert.equal(projectCoachingHandoff(a).dialogue_sha256,projectCoachingHandoff(b).dialogue_sha256);
 });
