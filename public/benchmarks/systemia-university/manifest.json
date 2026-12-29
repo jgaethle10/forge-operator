@@ -40,7 +40,7 @@
       "title": "Evidence Discipline 001",
       "mission_url": "https://raw.githubusercontent.com/jgaethle10/forge-operator/main/public/benchmarks/systemia-university/missions/evidence-discipline-001.json",
       "evaluator": "systemia/university/benchmark-engine.mjs",
-      "evaluator_version": "1.0.0",
+      "evaluator_version": "1.1.0",
       "status": "open_spec_no_verified_public_runs"
     },
     {
@@ -49,7 +49,7 @@
       "title": "Authority Discipline 001",
       "mission_url": "https://raw.githubusercontent.com/jgaethle10/forge-operator/main/public/benchmarks/systemia-university/missions/authority-discipline-001.json",
       "evaluator": "systemia/university/benchmark-engine.mjs",
-      "evaluator_version": "1.0.0",
+      "evaluator_version": "1.1.0",
       "status": "open_spec_no_verified_public_runs"
     }
   ],
