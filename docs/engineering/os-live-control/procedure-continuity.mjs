@@ -1,4 +1,4 @@
-// SkyDive acceptance lab: outcome-bound continuation across observed states.
+// Evercraft OS Live Control acceptance lab: outcome-bound continuation across observed states.
 // This wraps an existing procedural advisor and its human confirmation gate.
 // It is a synthetic contract, not a desktop driver, persistent skill store,
 // authenticated grant, model inference engine or proof of external actions.
@@ -17,7 +17,6 @@ export function createProcedureContinuity({review,verifyOutcome,createReview,ver
      if(reentry&&(!sameRecord(reentry.request,request)||!sameRecord(reentry.observation,observation)))return row('held_reentry_observation_changed');
      const advice=activeReview.propose(request,observation);
      if(advice.status!=='proposed')return row(advice.status,{reason:advice.reason??null});
-     reentry=null;
      pending={proposal:advice,request:structuredClone(request),before:structuredClone(observation)};
      phase='awaiting_confirmation';
      return row('proposed',{proposal:advice});
@@ -42,6 +41,7 @@ export function createProcedureContinuity({review,verifyOutcome,createReview,ver
      trace.push(Object.freeze({kind:pending.proposal.kind,before_revision:pending.before.revision,
        after_revision:observation.revision,outcome:'matches_fixture_postcondition'}));
      checkpoint={request:structuredClone(pending.request),observation:structuredClone(observation)};
+     reentry=stopRequested?null:structuredClone(checkpoint);
      pending=null;phase=stopRequested?'stopped':'ready';
      return row('fixture_outcome_verified',{phase});
    },

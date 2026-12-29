@@ -1,4 +1,4 @@
-// Existing SkyDive browser sandbox: wire the actual synthetic procedure engine.
+// Existing Evercraft OS Live Control browser sandbox: wire the actual synthetic procedure engine.
 // All state is fictional and local to this page. No carrier or desktop input.
 import {fictionalRequest as request,createAgencyReviewSession,verifyAgencyOutcome,verifyAgencyResume,verifyAgencyReconciliation} from './agency-workflow.mjs';
 import {createProcedureContinuity} from './procedure-continuity.mjs';
@@ -12,6 +12,7 @@ const makeView=(index,revision,patch={})=>({
 });
 let session,view,proposal=null,status='not_started',fault=false;
 const start=()=>{
+ if(session?.snapshot().unresolved_step&&['awaiting_outcome','outcome_uncertain'].includes(session.snapshot().status))return;
  session?.stop();
  session=createProcedureContinuity({review:createAgencyReviewSession(),verifyOutcome:verifyAgencyOutcome,
  createReview:createAgencyReviewSession,verifyResume:verifyAgencyResume,verifyReconcile:verifyAgencyReconciliation});
@@ -24,6 +25,7 @@ function render(){
  el('status').textContent=status;
  el('why').textContent=proposal?.why??(status==='review_ready'?'Draft matches the fictional request. Nothing submitted.':'');
  el('count').textContent=String(snapshot?.observed_steps.length??0);
+ el('start').disabled=['awaiting_outcome','outcome_uncertain'].includes(phase);
  el('propose').disabled=phase!=='ready'||status==='review_ready';
  el('confirm').disabled=phase!=='awaiting_confirmation'||!proposal;
  el('fault').disabled=el('confirm').disabled;
@@ -62,5 +64,6 @@ el('resume').onclick=()=>{
 el('reconcile').onclick=()=>{
  view={...view,revision:view.revision+1};status=session.reconcile(request,view,'replan_same_request').status;render();
 };
+window.addEventListener('keydown',e=>{if(e.key==='Escape'&&session&&!session.snapshot().stop_requested){status=session.stop().status;proposal=null;render();}});
 window.addEventListener('pagehide',()=>session?.stop());
 render();

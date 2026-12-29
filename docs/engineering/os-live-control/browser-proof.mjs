@@ -80,12 +80,26 @@ try {
       assert.match(await page.locator('#agency-why').textContent(),/specific vehicle/);
       await agencyClick('confirm');await agencyText('screen','vehicle_detail');await agencyText('count','2');
     });
+    await test('agency unresolved outcome blocks restart and Escape preserves uncertainty',async()=>{
+      await agencyReset();await agencyClick('propose');await agencyClick('fault');
+      assert.ok(await page.locator('#agency-start').isDisabled());
+      await page.keyboard.press('Escape');await agencyText('status','outcome_uncertain');
+      assert.ok(await page.locator('#agency-start').isDisabled());
+      await agencyClick('inspect');await agencyText('count','1');
+      assert.ok(await page.locator('#agency-propose').isDisabled());
+      assert.ok(await page.locator('#agency-start').isEnabled());
+    });
+    await test('agency Escape invalidates an unconfirmed proposal',async()=>{
+      await agencyReset();await agencyClick('propose');await page.keyboard.press('Escape');
+      await agencyText('status','stopped');await agencyText('count','0');
+      assert.ok(await page.locator('#agency-confirm').isDisabled());
+    });
     await test('layout and isolation',async()=>{await reset();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);});
     await page.close();
   }
   await decoder.close();
   const passed=results.filter(r=>r.status==='pass').length;
   console.log(JSON.stringify({schema:'evercraft.live-control.synthetic-browser-proof.v1',revision:process.env.GITHUB_SHA||null,browser:browser.version(),passed,total:results.length,results},null,2));
-  if(passed!==28||results.length!==28)process.exitCode=1;
+  if(passed!==32||results.length!==32)process.exitCode=1;
 } catch(e){console.error(JSON.stringify({status:'blocked_or_failed',error:String(e).slice(0,500),results}));process.exitCode=2;}
 finally{if(browser)await browser.close();if(server.listening)await new Promise(resolve=>server.close(resolve));}

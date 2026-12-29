@@ -20,7 +20,7 @@ export function evaluateTransferredHint(request,input,result){
  const local=adviseAgencyStep(request,view);
  if(local.status!=='proposed')return held(local.reason);
  if(!result||result.namespace!=='systemia'||result.kind!=='synthetic_procedure_candidate'||
- result.entity_ref!=='skydive:synthetic-navigation:account_summary:vehicle_detail'||
+ result.entity_ref!=='os-live-control:synthetic-navigation:account_summary:vehicle_detail'||
  result.predicate!=='next_proposal_candidate'||result.evidence_state!=='modeled'||
  result.content_trust_state!=='derived_summary'||result.content_is_instruction!==false||
  result.source_authority_inherited!==false||result.active_conflict_present!==false)

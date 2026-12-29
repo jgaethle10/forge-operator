@@ -269,7 +269,7 @@ test('candidate must match replay and explicit synthetic review before preparing
  assert.equal(prepareNavigationContext(input).evidence_state,'modeled');
 });
 test('existing Context Fabric shares reviewed synthetic context with a different scoped actor, not execution permission',()=>{
- const root=fs.mkdtempSync(path.join(os.tmpdir(),'skydive-learning-'));
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'os-live-control-learning-'));
  try{
    const passportStateDir=path.join(root,'passport'),stateDir=path.join(root,'context');
    const passport=new EvercraftPassport({stateDir:passportStateDir});
@@ -286,7 +286,7 @@ test('existing Context Fabric shares reviewed synthetic context with a different
    const record=fabric.ingestRecord(input);
    assert.equal(record.state,'recorded');
    assert.equal(fabric.ingestRecord(input).state,'duplicate');
-   const ask=actor_ref=>fabric.query({query:'skydive navigation',actor_ref,at,namespaces:['systemia']});
+   const ask=actor_ref=>fabric.query({query:'os-live-control navigation',actor_ref,at,namespaces:['systemia']});
    assert.equal(ask('synthetic:outsider').result_count,0);
    const result=ask('synthetic:learner').results[0];
    assert.equal(result.claim_value,'open_coverage_editor');
@@ -319,4 +319,16 @@ test('existing Context Fabric shares reviewed synthetic context with a different
    assert.equal(ask('synthetic:learner').conflict_count,1);
    assert.equal(evaluateTransferredHint(req,compact,ask('synthetic:learner').results[0]).reason,'missing_conflicted_or_incompatible_hint');
  }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('verified checkpoint binds the next proposal even after a rejected step',()=>{
+ const s=continuity();
+ confirmStep(s,mockView('account_search',1));
+ const verified=mockView('account_summary',2);
+ assert.equal(s.observe(verified).status,'fixture_outcome_verified');
+ assert.equal(s.propose(req,mockView('account_search',1)).status,'held_reentry_observation_changed');
+ const p=s.propose(req,verified).proposal;
+ assert.equal(s.confirm(p,req,verified,'reject').status,'held_operator_did_not_confirm');
+ assert.equal(s.propose(req,mockView('policy_detail',3)).status,'held_reentry_observation_changed');
+ assert.equal(s.propose(req,verified).proposal.kind,'open_policy');
 });

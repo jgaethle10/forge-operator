@@ -1,4 +1,4 @@
-// Synthetic agency task knowledge for the existing SkyDive acceptance lab.
+// Synthetic agency task knowledge for the existing Evercraft OS Live Control acceptance lab.
 // Fictional fields only. No credentials, screenshots, real customer records,
 // carrier integration, host input, actual policy save or external effects.
 const template=Object.freeze({
@@ -23,7 +23,7 @@ const steps=[
  {screen:'coverage_editor',kind:'prepare_draft',target:'requested_coverage_fields',why:'Prepare the requested coverages and effective date only.'}
 ];
 export function adviseAgencyStep(request,view){
- const base={schema:'evercraft.skydive.synthetic-agency-advice.v1',native_input_authorized:false,policy_save_authorized:false,external_action_authorized:false};
+ const base={schema:'evercraft.live-control.synthetic-agency-advice.v1',native_input_authorized:false,policy_save_authorized:false,external_action_authorized:false};
  const hold=(reason)=>({...base,status:'hold',reason});
  if(!exact(request,keys)||!same(request,template,keys))return hold('unsupported_fictional_request');
  if(!observed(view))return hold('unknown_or_unverified_screen');
