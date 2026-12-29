@@ -28,17 +28,20 @@ jobs:
           python systemia/media-studio/voice-bella-native-duration-study.py --verify-only
           python -m unittest discover -s systemia/media-studio -p test_voice_bella_native_duration_study.py -v
       - name: Install original Kokoro V05 runtime
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq espeak-ng libsndfile1
           python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'soundfile>=0.12,<1.0'
       - name: Render genuine native Bella and inspect model predicted token durations
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         env:
           HF_HUB_DISABLE_TELEMETRY: '1'
         run: |
           python systemia/media-studio/voice-bella-native-duration-study.py \
             --output bella-native-duration-private
       - name: Verify actual dry WAVs, model frame counts and private review holds
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           python - <<'PY'
           import hashlib,json,pathlib,wave
@@ -69,8 +72,12 @@ jobs:
           print('PASS: model-predicted timing surfaced for same-word Bella comparisons, release blocked')
           PY
       - uses: actions/upload-artifact@v4
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         with:
           name: bella-native-model-word-durations-private-review
           path: bella-native-duration-private/
           retention-days: 7
           if-no-files-found: error
+      - name: Report native audio review hold
+        if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch') }}
+        run: echo 'REVIEW_HELD: source regression only; native rendering and audio artifact upload require explicit dispatch in a private repository.'

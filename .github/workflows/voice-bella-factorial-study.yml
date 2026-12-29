@@ -36,15 +36,18 @@ jobs:
           python -m unittest discover -s systemia/media-studio -p test_voice_bella_actor_lab.py -v
           python -m unittest discover -s systemia/media-studio -p test_voice_bella_mobile_export.py -v
       - name: Install original Kokoro Bella synthesizer
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq espeak-ng libsndfile1 ffmpeg
           python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'soundfile>=0.12,<1.0'
       - name: Produce eight authentic Bella study recordings
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         env:
           HF_HUB_DISABLE_TELEMETRY: '1'
         run: python systemia/media-studio/voice-bella-factorial-study.py bella-factorial-audition
       - name: Independently verify original audio bytes and review holds
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           python - <<'PY'
           import hashlib,json,pathlib,wave
@@ -70,6 +73,7 @@ jobs:
           print('PASS: 8 unique original Bella audio files; real PCM/hash/timing evidence; release held')
           PY
       - name: Export original-take-derived phone reels with verified source hashes
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           python systemia/media-studio/voice-bella-mobile-export.py \
             --source bella-factorial-audition \
@@ -90,14 +94,19 @@ jobs:
           print('PASS: 2 verified MP3 reels, 8 source-bound takes, private review only')
           PY
       - uses: actions/upload-artifact@v4
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         with:
           name: bella-factorial-phone-mp3-review
           path: bella-factorial-mobile-review/
           retention-days: 7
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         with:
           name: bella-factorial-eight-takes-blind-review
           path: bella-factorial-audition/
           retention-days: 7
           if-no-files-found: error
+      - name: Report native audio review hold
+        if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch') }}
+        run: echo 'REVIEW_HELD: source regression only; native rendering and audio artifact upload require explicit dispatch in a private repository.'

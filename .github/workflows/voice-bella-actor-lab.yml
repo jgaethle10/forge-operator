@@ -28,15 +28,18 @@ jobs:
           python systemia/media-studio/voice-bella-actor-lab.py --verify-only
           python -m unittest discover -s systemia/media-studio -p test_voice_bella_actor_lab.py -v
       - name: Install original open-weight Bella speech runtime
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq espeak-ng libsndfile1 ffmpeg
           python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'soundfile>=0.12,<1.0'
       - name: Generate three original native performances (no publish)
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         env:
           HF_HUB_DISABLE_TELEMETRY: '1'
         run: python systemia/media-studio/voice-bella-actor-lab.py bella-actor-lab-private
       - name: Recheck actual audio, hashes and negative release flags
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           python - <<'PY'
           import hashlib,json,pathlib,wave
@@ -58,8 +61,12 @@ jobs:
           print('PASS: three native Bella WAV digests and fail-closed release metadata')
           PY
       - uses: actions/upload-artifact@v4
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         with:
           name: bella-actor-lab-three-blind-takes-private
           path: bella-actor-lab-private/
           retention-days: 7
           if-no-files-found: error
+      - name: Report native audio review hold
+        if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch') }}
+        run: echo 'REVIEW_HELD: source regression only; native rendering and audio artifact upload require explicit dispatch in a private repository.'
