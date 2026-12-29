@@ -82,6 +82,19 @@ function transform(entity,row,index){
   return out;
 }
 
+// Admission of observed aggregates only; excluded originals remain in archival custody.
+function observedAggregateHold(row){
+  if(/^RETIRED_DUPLICATE/i.test(clean(row.created_from_schema_version))||lower(row.data_status)==='retired')return 'retired_observed_aggregate';
+  const key=clean(row.aggregate_key);
+  if(!key)return 'observed_aggregate_key_missing';
+  // Do not silently change an existing identity or let the store truncate/sanitize it.
+  if(clean(row.external_id)&&clean(row.external_id)!==key)return 'observed_aggregate_identity_ambiguous';
+  const storedKey='legacy:EVObservedUsageAggregate:'+key;
+  if(!/^[a-zA-Z0-9._:-]{1,160}$/.test(storedKey))return 'observed_aggregate_key_requires_reconciliation';
+  if(!Number.isSafeInteger(row.charging_sessions_count)||row.charging_sessions_count<0)return 'observed_session_count_unknown_or_invalid';
+  if(!clean(row.station_external_id)||!clean(row.period_granularity)||!Number.isFinite(Date.parse(clean(row.period_start))))return 'observed_station_period_unresolved';
+  return null;
+}
 export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
   const domain=ALIEV_LEGACY_DOMAIN_MAP[entityName];
   if(!domain)throw new Error('unsupported_legacy_entity:'+entityName);
@@ -95,6 +108,10 @@ export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
     if(entityName==='EVNationalChargePoint'&&lower(row.data_status)==='retired'){
       excluded.push({id:clean(row.id)||null,reason:'retired_charging_inventory'});
       return;
+    }
+    if(entityName==='EVObservedUsageAggregate'){
+      const reason=observedAggregateHold(row);
+      if(reason){excluded.push({id:clean(row.id)||null,reason});return;}
     }
     const record=transform(entityName,row,index);
     if(entityName==='EVStateStockApproxAggregate'&&!clean(record.state)){
