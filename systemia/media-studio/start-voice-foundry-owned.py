@@ -77,11 +77,20 @@ def bella_preflight():
     result["ravenLoopbackLocalProviderReported"]=False
     result["privateGatewayTokenReady"]=False
     result["inferencePerformed"]=False
+    result["localAsrOptIn"]=os.environ.get("BELLA_COACH_LOCAL_ASR")=="1"
+    result["localAsrConfigurationPresent"]=False
+    result["localAsrPinsVerified"]=False
     result["nativeAudioVerified"]=False
     result["customerUseAuthorized"]=False
     if not result["pilotSourcePresent"]:
         return result
     module=load_bella_pilot()
+    if result["localAsrOptIn"]:
+        try:
+            module.local_asr_config()
+            result["localAsrConfigurationPresent"]=True
+        except (ValueError,OSError):
+            pass
     if result["nodeAvailable"]:
         try:
             result["originalPilotReplayAvailable"]=module.review_fixture("callback")["route"]=="callback_request_review"
