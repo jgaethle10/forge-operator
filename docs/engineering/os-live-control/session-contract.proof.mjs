@@ -104,3 +104,55 @@ test('unknown requests and extra screen instructions are held; no action authori
  const s=createAgencyReviewSession(),r=s.confirm(s.propose(req,v),req,v,'confirm');
  for(const key of ['reviewer_authenticated','native_input_authorized','policy_save_authorized','external_action_authorized'])assert.equal(r[key],false);
 });
+
+import {verifyAgencyOutcome} from './agency-workflow.mjs';
+import {createProcedureContinuity} from './procedure-continuity.mjs';
+const continuity=()=>createProcedureContinuity({review:createAgencyReviewSession(),verifyOutcome:verifyAgencyOutcome});
+const confirmStep=(s,v)=>{const p=s.propose(req,v).proposal;assert.ok(p);assert.equal(s.confirm(p,req,v,'confirm').status,'awaiting_observed_outcome');return p;};
+test('continuity requires independently matching postcondition before advancing',()=>{
+ const s=continuity(),v=mockView('account_search',1);
+ confirmStep(s,v);
+ assert.equal(s.propose(req,v).status,'held_awaiting_outcome');
+ assert.equal(s.observe(mockView('account_summary',2)).status,'fixture_outcome_verified');
+ assert.equal(s.propose(req,mockView('account_summary',2)).proposal.kind,'open_policy');
+ assert.equal(s.snapshot().observed_steps.length,1);
+});
+test('uncertain outcome blocks blind retries and can be resolved by a later readback',()=>{
+ const s=continuity(),v=mockView('account_search',1);
+ confirmStep(s,v);
+ for(const after of [v,mockView('account_summary',1),mockView('account_summary',2,{account:'OTHER-DEMO'}),mockView('policy_detail',2)]){
+   assert.equal(s.observe(after).status,'held_outcome_uncertain');
+   assert.equal(s.propose(req,v).status,'held_outcome_uncertain');
+ }
+ assert.equal(s.observe(mockView('account_summary',3)).status,'fixture_outcome_verified');
+ assert.equal(s.snapshot().observed_steps.length,1);
+});
+test('stop does not falsely erase an already confirmed unresolved operation',()=>{
+ const s=continuity(),v=mockView('account_search',1);confirmStep(s,v);
+ assert.equal(s.stop().unresolved_step,true);
+ assert.equal(s.snapshot().status,'outcome_uncertain');
+ assert.equal(s.observe(mockView('account_summary',2)).phase,'stopped');
+ assert.equal(s.propose(req,v).status,'held_stopped');
+ assert.equal(s.snapshot().actual_execution_verified,false);
+});
+test('unconfirmed and rejected proposals never count as observed work',()=>{
+ const s=continuity(),v=mockView('account_search',1);
+ assert.equal(s.observe(mockView('account_summary',2)).status,'held_no_unresolved_step');
+ const p=s.propose(req,v).proposal;
+ assert.equal(s.confirm(p,req,v,'reject').status,'held_operator_did_not_confirm');
+ assert.equal(s.observe(mockView('account_summary',2)).status,'held_no_unresolved_step');
+ assert.equal(s.snapshot().observed_steps.length,0);
+});
+test('complete fictional workflow yields a minimal trace, not proof of learned or executed real work',()=>{
+ const s=continuity(),screens=['account_search','account_summary','policy_detail','vehicle_detail','coverage_editor','change_review'];
+ for(let i=0;i<screens.length-1;i++){
+   confirmStep(s,mockView(screens[i],i));
+   assert.equal(s.observe(mockView(screens[i+1],i+1)).status,'fixture_outcome_verified');
+ }
+ assert.equal(s.propose(req,mockView('change_review',5)).status,'review_ready');
+ const out=s.snapshot();
+ assert.equal(out.observed_steps.length,5);
+ assert.equal(out.learning_performed,false);assert.equal(out.skill_persisted,false);
+ assert.equal(out.native_input_authorized,false);assert.equal(out.external_action_authorized,false);
+ assert.equal(JSON.stringify(out).includes(req.account),false);
+});
