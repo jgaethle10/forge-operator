@@ -30,9 +30,24 @@ async function researchCivicFixture(input,research){
  if(!fixture||input.point)throw Error("fixed_public_fixture_required");
  const report=await research({address:{...fixture}});
  const dossier=makeDossier(report);
- if(dossier.identity_status!=="parcel_candidate"||!same({street:dossier.fields.street.value,city:dossier.fields.city.value},fixture))
-  throw Error("public_fixture_identity_unresolved");
- return report;
+ // Render only fixed, token-free messages for failed civic identity checks.
+ // Never return source bodies, arbitrary status strings, or partial dossiers.
+ if(dossier.identity_status!=="parcel_candidate"){
+  switch(dossier.identity_status){
+   case "source_response_unavailable_or_unreadable":
+    return {hold:{status:502,message:"Parcel source response unavailable or unreadable. No parcel conclusion was reached."}};
+   case "not_found":
+    return {hold:{status:400,message:"The exact address query returned no matching record. Independently verify the recorded situs address."}};
+   case "ambiguous":
+    return {hold:{status:400,message:"Multiple parcel records matched. Independently resolve parcel identity."}};
+   case "invalid_or_incomplete":
+    return {hold:{status:502,message:"Parcel response was incomplete or invalid. No parcel conclusion was reached."}};
+  }
+  return {hold:{status:400,message:"Parcel identity could not be established. Independently verify the civic address."}};
+ }
+ if(!same({street:dossier.fields.street.value,city:dossier.fields.city.value},fixture))
+  return {hold:{status:400,message:"Parcel evidence did not match the civic address. Independently verify identity."}};
+ return {report};
 }
 
 function reportRows(r){
@@ -126,7 +141,11 @@ export function createAgencyConsole({port=8787,live=false,research=researchYakim
    if(req.url==="/contact-draft")return page(res,200,{contactDraft:parseContactForm(form)});
    if(req.url==="/queue-review")return page(res,200,{queue:parseQueueForm(form)});
    if(req.url==="/task-plan")return page(res,200,{selectedTask:await prepareSelectedTaskForm(form)});
-   const input=parseInput(form);const report=live?await researchCivicFixture(input,research):demoResearch(input);return page(res,200,{report});
+   const input=parseInput(form);
+   if(!live)return page(res,200,{report:demoResearch(input)});
+   const result=await researchCivicFixture(input,research);
+   if(result.hold)return page(res,result.hold.status,{error:result.hold.message});
+   return page(res,200,{report:result.report});
   }catch{return page(res,400,{error:req.url==="/task-plan"?"Task plan held. Check the original snapshot, its freshness and the selected task ID.":req.url==="/queue-review"?"Queue could not be reviewed. Check the bounded opaque-reference snapshot and filter.":req.url==="/contact-draft"?"Draft could not be prepared. Select a supported purpose, language and channel.":"Lookup could not complete. Check the address or building evidence and retry."});}finally{busy=false;}
  });server.requestTimeout=30000;server.headersTimeout=10000;return server;
 }

@@ -160,3 +160,32 @@ test("containment: fixed civic request canonicalized and matching synthetic resp
   assert.deepEqual(calls,[{address:{street:"21 W 1st Ave",city:"Toppenish"}}]);
  }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
+
+test("civic identity holds distinguish unavailable, empty, ambiguous and incomplete responses without disclosing source contents",async()=>{
+ const port=18793,host="127.0.0.1",url="http://"+host+":"+port;
+ const marker="synthetic_private_source_marker",cases=[
+  ["source_response_unavailable_or_unreadable",502,/response unavailable or unreadable/],
+  ["not_found",400,/returned no matching record/],
+  ["ambiguous",400,/Multiple parcel records matched/],
+  ["invalid_or_incomplete",502,/response was incomplete or invalid/],
+  ["identity_mismatch",400,/identity could not be established/],
+  [marker,400,/identity could not be established/]
+ ];
+ let current,calls=0;
+ const server=createAgencyConsole({port,live:true,research:async()=>{
+  calls++;return {schema:"evercraft.insurance.yakima-research.v1",retrieved_at:"2026-12-22T00:00:00Z",identity:{status:current,source_ref:marker,parcel:null},blockers:[marker]};
+ }});
+ server.listen(port,host);await once(server,"listening");
+ try{
+  const html=await(await fetch(url)).text(),token=html.match(/name="token" value="([a-f0-9]{64})"/)?.[1];assert.ok(token);
+  for(const [state,status,pattern] of cases){
+   current=state;
+   const response=await fetch(url+"/research",{method:"POST",headers:{origin:url},body:new URLSearchParams({token,street:"21 W 1st Ave",city:"Toppenish"})});
+   assert.equal(response.status,status);assert.equal(response.headers.get("cache-control"),"no-store");
+   assert.match(response.headers.get("content-type"),/^text\/plain/);
+   const body=await response.text();assert.match(body,pattern);
+   assert.ok(!body.includes(token)&&!body.includes(marker));assert.doesNotMatch(body,/<form|dossier-data/);
+  }
+  assert.equal(calls,cases.length);
+ }finally{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
+});
