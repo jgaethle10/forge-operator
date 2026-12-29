@@ -86,3 +86,14 @@ export function verifyAgencyOutcome(request,before,proposal,after){
  return keys.every(k=>before[k]===null||before[k]===after[k])&&
    (before.unrelated_coverage_unchanged===null||before.unrelated_coverage_unchanged===after.unrelated_coverage_unchanged);
 }
+
+// Require a fresh observation matching the last verified synthetic checkpoint.
+// A human edit is not an error, but requires a new reconciliation, not automatic
+// restoration of previous authority or assumptions.
+export function verifyAgencyResume(previousRequest,checkpoint,request,current){
+ if(!exact(previousRequest,keys)||!exact(request,keys)||!same(previousRequest,request,keys)||
+    !same(request,template,keys)||!observed(checkpoint)||!observed(current)||
+    current.revision<=checkpoint.revision)return false;
+ return same(checkpoint,current,viewKeys.filter(k=>k!=='revision'))&&
+   ['proposed','review_ready'].includes(adviseAgencyStep(request,current).status);
+}
