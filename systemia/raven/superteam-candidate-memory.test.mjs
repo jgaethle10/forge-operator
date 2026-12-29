@@ -78,7 +78,7 @@ test('public projection uses its own digest and rechecks the evidence validity w
  const at=new Date().toISOString(),query='research',namespaces=['public'];
  const scope={at,query,namespaces},packet=fabric.query({...scope,actor_ref:null,max_results:6,max_chars:6000,include_history:false});
  const {receipt_hash,...body}=packet;
- const seal=value=>({...value,receipt_hash:sha(JSON.stringify(value))});
+ const seal=value=>{const updated={...value,context_chars:value.results.reduce((sum,r)=>sum+JSON.stringify(r).length,0)};return {...updated,receipt_hash:sha(JSON.stringify(updated))};};
  const altered={...body,results:body.results.map(r=>({...r,snippet:'changed'}))};
  // A caller-supplied verifier must not substitute for the internal hash.
  assert.throws(()=>projectPacket({...altered,receipt_hash},scope,()=>receipt_hash),/context_packet_binding_failure/);
@@ -89,4 +89,19 @@ test('public projection uses its own digest and rechecks the evidence validity w
  }
  assert.throws(()=>projectPacket(seal({...body,query_persisted:true}),scope),/context_packet_binding_failure/);
  assert.throws(()=>projectPacket(seal({...body,evidence_states:['observed']}),scope),/context_packet_binding_failure/);
+});
+
+test('public projection rechecks lexical retrieval mode and serialized context budget',t=>{
+ const {fabric,ingest}=setup(t);ingest('fixture-public');
+ const at=new Date().toISOString(),query='research',namespaces=['public'];
+ const scope={at,query,namespaces},packet=fabric.query({...scope,actor_ref:null,max_results:6,max_chars:6000,include_history:false});
+ const {receipt_hash,...body}=packet;
+ const seal=value=>({...value,receipt_hash:sha(JSON.stringify(value))});
+ assert.equal(projectPacket(packet,scope).records.length,1);
+ for(const patch of [{retrieval_mode:'unknown'},{semantic_embedding_used:true},{context_chars:0},{context_chars:body.context_chars+1},{context_chars:-1},{context_chars:6001}]){
+  assert.throws(()=>projectPacket(seal({...body,...patch}),scope),/context_packet_binding_failure/);
+ }
+ const oversized={...body,results:body.results.map(r=>({...r,snippet:'x'.repeat(6001)}))};
+ oversized.context_chars=oversized.results.reduce((sum,r)=>sum+JSON.stringify(r).length,0);
+ assert.throws(()=>projectPacket(seal(oversized),scope),/context_packet_binding_failure/);
 });
