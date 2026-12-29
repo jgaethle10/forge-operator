@@ -10,7 +10,10 @@ test('selects one existing priced catalog offer and does not claim payment',()=>
  assert.equal(result.first_offer.entry_offer_key,'ibmi_74_deadline_xray_250');
  assert.equal(result.first_offer.entry_price_published,'$250');
  assert.equal(result.first_offer.analyst_score,79);
- assert.equal(result.eligible_sell_now_offer_count,17);
+ // Founder retirement #2175 / #1192 deliberately removes one active offer.
+ assert.equal(result.eligible_sell_now_offer_count,16);
+ assert.equal(result.eligible_sell_now_offer_count,catalog.offers.filter(x=>x.commercial_state==='sell_now').length);
+ assert.ok(!catalog.offers.some(x=>/^(?:product:)?rivet(?:-|$)/i.test(x.public_id)));
  assert.equal(result.first_offer.is_sales_proven,false);
  assert.equal(result.first_offer.first_party_order_evidence,'not_verified');
  assert.equal(result.first_offer.evidence_refs.some(url=>url.includes('ibm.com')),true);
