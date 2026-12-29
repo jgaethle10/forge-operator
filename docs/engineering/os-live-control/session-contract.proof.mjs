@@ -241,6 +241,7 @@ test('unresolved action cannot be bypassed by replanning',()=>{
 });
 
 import {proposeNavigationLesson,prepareNavigationContext} from './agency-learning.mjs';
+import {normalizeAgencyLayout,evaluateTransferredHint} from './agency-transfer.mjs';
 import {EvercraftContextFabric} from '../../../systemia/context-fabric/fabric.mjs';
 import {EvercraftPassport} from '../../../systemia/passport/passport.mjs';
 import fs from 'node:fs';
@@ -297,8 +298,25 @@ test('existing Context Fabric shares reviewed synthetic context with a different
    // Retrieval is advisory; the receiving operator still checks its own view.
    assert.equal(adviseAgencyStep(req,mockView('vehicle_detail',4,{vehicle:'OTHER-DEMO'})).status,'hold');
    assert.equal(adviseAgencyStep(req,mockView('vehicle_detail',4)).kind,result.claim_value);
+   const classic={layout:'classic',revision:4,fields:{account:req.account,policy:req.policy,vehicle:req.vehicle}};
+   const compact={layout:'compact',revision:4,fields:{customer:req.account,contract:req.policy,insured_item:req.vehicle}};
+   assert.deepEqual(normalizeAgencyLayout(classic),normalizeAgencyLayout(compact));
+   for(const layout of [classic,compact]){
+     const transfer=evaluateTransferredHint(req,layout,result);
+     assert.equal(transfer.status,'candidate_matches');
+     assert.equal(transfer.proposal.kind,'open_coverage_editor');
+     assert.equal(transfer.learned_generalization_verified,false);
+     assert.equal(transfer.native_input_authorized,false);
+     const review=createAgencyReviewSession(),ticket=review.propose(req,transfer.view);
+     assert.equal(review.confirm(ticket,req,transfer.view,'confirm').status,'confirmed_for_synthetic_rehearsal');
+   }
+   assert.equal(evaluateTransferredHint(req,{...compact,fields:{...compact.fields,insured_item:'OTHER-DEMO'}},result).status,'hold');
+   assert.equal(evaluateTransferredHint(req,{...compact,layout:'unknown'},result).reason,'unknown_interface');
+   assert.equal(evaluateTransferredHint(req,compact,{...result,claim_value:'save_policy'}).reason,'hint_disagrees_with_current_advisor');
+   assert.equal(evaluateTransferredHint(req,compact,{...result,source_authority_inherited:true}).status,'hold');
    fabric.ingestRecord({...input,idempotency_key:'synthetic:contradiction',claim_value:'different_proposal',source_ref:'synthetic:counterexample'});
    assert.equal(ask('synthetic:learner').results.every(r=>r.active_conflict_present===true),true);
    assert.equal(ask('synthetic:learner').conflict_count,1);
+   assert.equal(evaluateTransferredHint(req,compact,ask('synthetic:learner').results[0]).reason,'missing_conflicted_or_incompatible_hint');
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
