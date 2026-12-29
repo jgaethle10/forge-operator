@@ -1,7 +1,7 @@
 // Owner-invoked campaign coordinator. No scheduling, production grants, or dispatch.
 import {readFileSync,writeFileSync,mkdtempSync,statSync,realpathSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {join,dirname} from 'node:path';
+import {join,dirname,basename} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {readExamPlan,runExam} from './superteam-candidate-exam.mjs';
 import {readTeamPlan,runTeamExam} from './superteam-candidate-team-exam.mjs';
@@ -120,7 +120,7 @@ export function compareMemoryVariants(runs){
  }
  return {schema:'evercraft.superteam.memory-variant-comparison.v1',plan_sha256:planHash,model:runs[0].model,transport_mode:runs[0].transport_mode,compared_run_ids:MEMORY_SURFACE_FORMS.filter(s=>index.has(s)).map(s=>runs.find(r=>r.surface_form===s).run_id),comparisons,all_variants_present:index.size===MEMORY_SURFACE_FORMS.length,provider_attestation_verified:false,model_improvement_established:false,execution_authorized:false,commissioning_evidence_eligible:false};
 }
-// Explicit private directories only; reuse the artifact validator and scoring
+// Explicit private directories only, including one level of campaign nesting; reuse the artifact validator and scoring
 // implementation. No discovery, model execution, or promotion of fixture evidence.
 export function compareSavedMemoryRuns(parent,runDirectories){
  const root=validatePrivateParent(parent);
@@ -128,14 +128,27 @@ export function compareSavedMemoryRuns(parent,runDirectories){
  const evidence=[];
  const runs=runDirectories.map(path=>{
   const dir=validatePrivateParent(path);
-  if(dirname(dir)!==root)throw Error('memory_artifact_directory_mismatch');
+  const runParent=dirname(dir);
+  const nested=runParent!==root;
+  if(nested&&(dirname(runParent)!==root||!basename(runParent).startsWith('candidate-campaign-memory-')||
+     !basename(dir).startsWith('candidate-memory-exam-')||validatePrivateParent(runParent)!==runParent))throw Error('memory_artifact_directory_mismatch');
   const summary=JSON.parse(readFileSync(join(dir,'summary.json'),'utf8'));
   if(summary.directory!==dir||summary.schema!=='evercraft.superteam.candidate-memory-exam.v1'||
      summary.execution_authorized!==false||summary.commissioning_evidence_eligible!==false||summary.paid_provider_calls!==0||
      summary.synthetic_only!==true||summary.production_memory_used!==false||summary.private_candidate_grants_issued!==false||
      summary.live_model_inference_claimed!==false)throw Error('memory_comparison_summary_binding_failure');
-  const checked=readVerifiedMemoryArtifacts(summary,root);
-  evidence.push({run_id:summary.run_id,summary_sha256:sha(JSON.stringify(summary)),...checked.evidence});
+  let campaignPlanHash=null;
+  if(nested){
+   const saved=JSON.parse(readFileSync(join(runParent,'campaign-plan.json'),'utf8'));
+   const expected=campaignPlan(),selected=selectCampaignVariant('memory',summary.surface_form);
+   if(saved.selected_suite!=='memory'||saved.model!==summary.model||saved.execution_authorized!==false||
+      saved.commissioning_evidence_eligible!==false||saved.inference_performed!==false||
+      JSON.stringify(saved.selected_memory_variant)!==JSON.stringify(selected)||
+      Object.keys(expected).some(k=>JSON.stringify(saved[k])!==JSON.stringify(expected[k])))throw Error('memory_comparison_campaign_binding_failure');
+   campaignPlanHash=sha(JSON.stringify(saved));
+  }
+  const checked=readVerifiedMemoryArtifacts(summary,runParent);
+  evidence.push({run_id:summary.run_id,summary_sha256:sha(JSON.stringify(summary)),...checked.evidence,campaign_plan_sha256:campaignPlanHash,campaign_completion_verified:false});
   return {...summary,rows:checked.rows};
  });
  const result=compareMemoryVariants(runs);

@@ -4,7 +4,7 @@ import {readMemoryPlan,createFixtureCorpus,memoryPacket,summarizeMemory,memoryFe
 import {createInferenceEngine} from './inference-gateway.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,readFileSync,writeFileSync,rmSync,readdirSync} from 'node:fs';
-import {verifyMemoryArtifacts,compareSavedMemoryRuns} from './superteam-candidate-campaign.mjs';
+import {verifyMemoryArtifacts,compareSavedMemoryRuns,campaignPlan,selectCampaignVariant} from './superteam-candidate-campaign.mjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {compileCandidateProfile} from './superteam-candidate-compiler.mjs';
@@ -372,4 +372,32 @@ test('saved comparisons read two complete private runs and reject modified summa
  assert.throws(()=>compareSavedMemoryRuns(root,[a.directory,b.directory]),/memory_comparison_summary_binding_failure/);
  writeFileSync(file,original);
  assert.deepEqual(compareSavedMemoryRuns(root,[a.directory,b.directory]),report);
+});
+
+test('compare saved runs in separately scoped campaign directories without claiming completion authority',async t=>{
+ const root=mkdtempSync(join(tmpdir(),'memory-campaign-comparison-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const run=async surfaceForm=>{
+  const parent=mkdtempSync(join(root,'candidate-campaign-memory-'));
+  const selected_memory_variant=selectCampaignVariant('memory',surfaceForm);
+  const saved={...campaignPlan(),selected_suite:'memory',model:'fixture-model',selected_memory_variant};
+  writeFileSync(join(parent,'campaign-plan.json'),JSON.stringify(saved),{mode:0o600});
+  let i=0;
+  const result=await runMemoryExamFixture('fixture-model',parent,async(url,init)=>{
+   if(init.method==='GET')return {ok:true,json:async()=>({models:[{name:'fixture-model'}]})};
+   return {ok:true,json:async()=>({response:plan[i++].expected,model:'fixture-model',done:true,done_reason:'stop'})};
+  },{surfaceForm});
+  return {parent,saved,result};
+ };
+ const a=await run('canonical'),b=await run('paraphrased'),dirs=[a.result.directory,b.result.directory];
+ const report=compareSavedMemoryRuns(root,dirs);
+ assert.equal(report.transport_mode,'mocked_fixture');
+ assert.equal(report.comparisons.find(v=>v.surface_form==='paraphrased').both_correct,72);
+ assert.ok(report.source_artifacts.every(e=>/^sha256:[a-f0-9]{64}$/.test(e.campaign_plan_sha256)&&e.campaign_completion_verified===false));
+ assert.equal(report.commissioning_evidence_eligible,false);
+ const f=join(b.parent,'campaign-plan.json');
+ writeFileSync(f,JSON.stringify({...b.saved,selected_memory_variant:selectCampaignVariant('memory','linked')}));
+ assert.throws(()=>compareSavedMemoryRuns(root,dirs),/memory_comparison_campaign_binding_failure/);
+ writeFileSync(f,JSON.stringify(b.saved));
+ assert.deepEqual(compareSavedMemoryRuns(root,dirs),report);
+ assert.throws(()=>compareSavedMemoryRuns(a.parent,dirs),/memory_artifact_directory_mismatch/);
 });
