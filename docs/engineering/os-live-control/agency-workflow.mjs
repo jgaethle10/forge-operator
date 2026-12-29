@@ -97,3 +97,13 @@ export function verifyAgencyResume(previousRequest,checkpoint,request,current){
  return same(checkpoint,current,viewKeys.filter(k=>k!=='revision'))&&
    ['proposed','review_ready'].includes(adviseAgencyStep(request,current).status);
 }
+
+// Fresh human navigation may put the same task on a different known screen.
+// Reuse the existing advisor's identity and coverage checks. A different
+// active account never becomes authorized merely because a person navigated.
+export function verifyAgencyReconciliation(previousRequest,checkpoint,request,current){
+ if(!exact(previousRequest,keys)||!exact(request,keys)||!same(previousRequest,request,keys)||
+    !same(request,template,keys)||!observed(checkpoint)||!observed(current)||
+    current.revision<=checkpoint.revision)return false;
+ return ['proposed','review_ready'].includes(adviseAgencyStep(request,current).status);
+}
