@@ -12,7 +12,7 @@ import {
   WSDOT_FREIGHT_TRUCK_URL,
   WSDOT_FREIGHT_ECON_URL
 } from './washington.mjs';
-import { queryAliEvDomain } from '../domain-store.mjs';
+import { queryAliEvDomain, ingestAliEvDomainRecords } from '../domain-store.mjs';
 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'wa-owned-collector-proof-'));
 const calls=[];
@@ -22,6 +22,7 @@ const fetchImpl=async(input)=>{
   if(url.origin+url.pathname===new URL(WSDOT_TRAFFIC_URL).origin+new URL(WSDOT_TRAFFIC_URL).pathname){
     assert.equal(url.searchParams.get('geometry'),'-122.2955,47.4239');
     assert.equal(url.searchParams.get('distance'),'10');
+    assert.equal(url.searchParams.get('where'),'ReportingYear = 2025');
     return new Response(JSON.stringify({
       features:[
         {properties:{OBJECTID:101,RouteIdentifier:'SR 518',Location:'SeaTac',AADT:52000,ReportingYear:2025},geometry:{coordinates:[-122.296,47.424]}},
@@ -87,6 +88,40 @@ try{
   assert.equal(refreshed.collectors.utility_service_area.source_status,'screen_match');
   assert.equal(refreshed.collectors.freight.source_status,'connected');
   assert.equal(calls.length,8);
+  assert.equal(traffic.reporting_year,2025);
+  assert.equal(traffic.returned_features,2);
+  assert.equal(traffic.excluded_missing_aadt,1);
+  assert.equal(traffic.complete_site_traffic_coverage_verified,false);
+  const feature={properties:{OBJECTID:101,RouteIdentifier:'SR 518',Location:'SeaTac',AADT:52000,ReportingYear:2025},geometry:{type:'Point',coordinates:[-122.296,47.424]}};
+  const collect=(stateDir,body)=>collectWashingtonTraffic({stateDir,latitude:47.4239,longitude:-122.2955,retrievedAt:'2026-09-30T22:00:00Z',fetchImpl:async()=>new Response(JSON.stringify(body),{status:200})});
+  for(const [body,reason] of [
+    [{error:{code:400}},'wsdot_traffic_response_invalid'],
+    [{features:[feature],exceededTransferLimit:true},'wsdot_traffic_response_capped'],
+    [{features:Array(100).fill(feature)},'wsdot_traffic_response_capped'],
+    [{features:[feature,feature]},'wsdot_traffic_identity_invalid'],
+    [{features:[{...feature,properties:{...feature.properties,ReportingYear:2023}}]},'wsdot_traffic_reporting_year_mismatch'],
+    [{features:[{...feature,properties:{...feature.properties,ReportingYear:null}}]},'wsdot_traffic_reporting_year_mismatch'],
+    [{features:[{...feature,properties:{...feature.properties,Location:''}}]},'wsdot_traffic_location_unresolved'],
+    [{features:[{...feature,geometry:{coordinates:[-122.296,92]}}]},'wsdot_traffic_geometry_invalid'],
+    [{features:[{...feature,properties:{...feature.properties,AADT:-1}}]},'wsdot_traffic_aadt_invalid']
+  ]){
+    const target=path.join(root,'held-'+reason);
+    await assert.rejects(collect(target,body),new RegExp(reason));
+    assert.equal(queryAliEvDomain({stateDir:target,domain:'traffic'}).length,0);
+  }
+  const priorRoot=path.join(root,'prior-vintage');
+  ingestAliEvDomainRecords({stateDir:priorRoot,domain:'traffic',records:[{record_key:'wsdot:101',reporting_year:2023,route:'SR 518',location:'SeaTac',latitude:47.424,longitude:-122.296,aadt:41000}]});
+  await assert.rejects(collect(priorRoot,{features:[feature]}),/wsdot_traffic_legacy_identity_reconciliation_required/);
+  assert.equal(queryAliEvDomain({stateDir:priorRoot,domain:'traffic'})[0].aadt,41000);
+  const missingRoot=path.join(root,'missing');
+  const missing=await collect(missingRoot,{features:[{...feature,properties:{...feature.properties,AADT:null}}]});
+  assert.equal(missing.source_status,'measurements_missing');assert.equal(missing.records,0);assert.equal(missing.excluded_missing_aadt,1);
+  const zeroRoot=path.join(root,'zero');
+  const zero=await collect(zeroRoot,{features:[{...feature,properties:{...feature.properties,AADT:0}}]});
+  assert.equal(zero.records,1);assert.equal(queryAliEvDomain({stateDir:zeroRoot,domain:'traffic'})[0].aadt,0);
+  const corrected=await collect(root,{features:[{...feature,properties:{...feature.properties,AADT:53000}}]});
+  assert.equal(corrected.ingest.updated,1);assert.equal(queryAliEvDomain({stateDir:root,domain:'traffic'})[0].aadt,53000);
+
 
   console.log(JSON.stringify({
     ok:true,
