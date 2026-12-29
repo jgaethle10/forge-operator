@@ -60,3 +60,5 @@ jobs:
         run: node --test systemia/organism/goal-continuation-inventory.test.mjs
       - name: Preserve original control-plane admission bytes without execution authority
         run: node --test systemia/control-plane/admission-custody.test.mjs
+      - name: Verify research circulation with existing Passport and Context
+        run: node --test systemia/organism/research-consumer-handoff.test.mjs
