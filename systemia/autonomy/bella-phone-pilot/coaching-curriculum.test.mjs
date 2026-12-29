@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {coachingCases,replayCoachingCase,reviewCoachingSequence,projectCoachingHandoff,verifyCoachingHandoff} from './coaching-curriculum.mjs';
+import {coachingCases,replayCoachingCase,reviewCoachingSequence,projectCoachingHandoff,verifyCoachingHandoff,reviewCoachingPreference} from './coaching-curriculum.mjs';
 for(const c of coachingCases)test('synthetic coaching: '+c.id,()=>{
  const replay=replayCoachingCase(c.id);
  assert.equal(replay.turns.length,2);
@@ -122,4 +122,24 @@ test('semantic event key order does not alter dialogue identity',()=>{
  const a=dialogue(event(1,{language:'es'}));
  const b=dialogue(Object.fromEntries(Object.entries(a.events[0]).reverse()));
  assert.equal(projectCoachingHandoff(a).dialogue_sha256,projectCoachingHandoff(b).dialogue_sha256);
+});
+
+test('explicit preference binds exact candidate and rejected wording without claiming persistence',()=>{
+ const row=replayCoachingCase('spanish').turns[1];
+ const input={schema:'evercraft.bella.synthetic-preference.v1',case_id:'spanish',turn:2,selection:'candidate'};
+ const r=reviewCoachingPreference(input);
+ assert.equal(r.original_review_key,row.decision.review_key);
+ assert.match(r.candidate_sha256,/^[0-9a-f]{64}$/);
+ assert.notEqual(r.candidate_sha256,r.rejected_sha256);
+ assert.equal(r.disposition,'candidate_preferred_for_review');
+ assert.equal(r.preference_persisted,false);
+ assert.equal(r.reviewer_identity_verified,false);
+ assert.equal(r.speech_authorized,false);
+ assert.equal(r.model_training_performed,false);
+});
+test('negative feedback holds wording and arbitrary fields or turns are rejected',()=>{
+ const input={schema:'evercraft.bella.synthetic-preference.v1',case_id:'frustrated',turn:1,selection:'neither'};
+ assert.equal(reviewCoachingPreference(input).disposition,'hold_wording_for_review');
+ assert.equal(reviewCoachingPreference({...input,selection:'rejected'}).disposition,'hold_wording_for_review');
+ for(const change of [{turn:3},{turn:0},{selection:'approve_production'},{case_id:'unknown'},{reviewer:'owner'},{comment:'arbitrary text'}])assert.throws(()=>reviewCoachingPreference({...input,...change}));
 });
