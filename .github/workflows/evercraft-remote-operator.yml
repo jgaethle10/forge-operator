@@ -68,6 +68,8 @@ jobs:
         run: node --test systemia/remote-operator/chatgpt-status-operation.test.mjs
       - name: Prove private status-only MCP OAuth discovery and challenge
         run: node --test systemia/remote-operator/chatgpt-status-mcp.test.mjs
+      - name: Prove issuer introspection and signed session binding
+        run: node --test systemia/remote-operator/chatgpt-status-introspection.test.mjs
       - name: Prove exact Passport approval binding
         run: node --test systemia/remote-operator/passport-approval-verifier.test.mjs
       - name: Prove shared bounded status contract
