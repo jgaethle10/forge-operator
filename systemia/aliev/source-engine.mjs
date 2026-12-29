@@ -310,7 +310,8 @@ export function buildAliEvSiteEvidenceReview({snapshot,expectedAddress}={}){
  const countOk=Array.isArray(usage)&&review?.returned_candidate_records===usage.length&&manifest.domains.observed_sessions.record_count===usage.length;
  if(!countOk||review?.schema!=='evercraft.aliev.site-session-evidence-review.v1'||review.state!==expectedSessionState||manifest.domains.observed_sessions.state!==expectedSessionState||snapshot.coverage_contract?.sessions_utilization?.state!==expectedSessionState||review.observed_session_total!==null||review.verified_diligence_signal!==false||fresh?.source_scan_receipt_verified!==false||fresh.refreshed_at!==null||fresh.refresh_age_minutes!==null||fresh.current_coverage_verified!==false)return {...base,state:'HELD_SESSION_CONTRACT',address_review:'text_match_only_not_parcel_identity',sections:[]};
  const iso=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v))return null;const n=Date.parse(v);return Number.isFinite(n)&&new Date(n).toISOString()===v?v:null;};
- const recomputed=buildSessionFreshness(usage,snapshot.retrieved_at);
+ let recomputed;
+ try{recomputed=buildSessionFreshness(usage,snapshot.retrieved_at);}catch{return {...base,state:'HELD_SESSION_TIMESTAMP_MISMATCH',address_review:'text_match_only_not_parcel_identity',sections:[]};}
  const comparable=['refreshed_at','refresh_age_minutes','latest_observed_at','freshness_state','last_local_retrieval_at','latest_aggregate_period_start','latest_aggregate_period_end','observed_record_count'];
  if(comparable.some(k=>fresh[k]!==recomputed[k]))return {...base,state:'HELD_SESSION_TIMESTAMP_MISMATCH',address_review:'text_match_only_not_parcel_identity',sections:[]};
  const sections=REQUIRED_DOMAINS.map(domain=>{
