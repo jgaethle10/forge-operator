@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {coachingCases,replayCoachingCase,reviewCoachingSequence} from './coaching-curriculum.mjs';
+import {coachingCases,replayCoachingCase,reviewCoachingSequence,projectCoachingHandoff} from './coaching-curriculum.mjs';
 for(const c of coachingCases)test('synthetic coaching: '+c.id,()=>{
  const replay=replayCoachingCase(c.id);
  assert.equal(replay.turns.length,2);
@@ -59,4 +59,38 @@ test('emergency ends practice even when human handoff was requested',()=>{
 test('rejects unstructured, out-of-order, unrecognized or excessive events',()=>{
  for(const input of [dialogue(event(1,{transcript:'synthetic text'})),dialogue(event(2)),dialogue(event(1,{intent:'bind'})),dialogue(...Array.from({length:21},(_,i)=>event(i+1)))])
  assert.throws(()=>reviewCoachingSequence(input),/invalid_synthetic/);
+});
+
+test('handoff contains corrected request, not superseded cancellation',()=>{
+ const input=dialogue(event(1,{intent:'cancellation',language:'es'}),event(2,{intent:'payment',language:'unknown'}));
+ const h=projectCoachingHandoff(input);
+ assert.equal(h.current_intent,'payment');
+ assert.equal(h.preferred_language,'es');
+ assert.equal(h.correction_count,1);
+ assert.equal(h.next_step,'human_review_required');
+ assert.equal(h.current_review_key,reviewCoachingSequence(input).current_review_key);
+ assert.ok(!JSON.stringify(h).includes('cancellation'));
+ for(const k of ['dispatch_authorized','external_action_authorized','production_authorized','account_note_written','customer_contact_created','evidence_authenticated'])assert.equal(h[k],false);
+});
+test('handoff retains human preference and emergency stop',()=>{
+ const h=projectCoachingHandoff(dialogue(event(1,{caller_accepts_ai:false}),event(2,{intent:'callback'})));
+ assert.equal(h.human_preference_latched,true);
+ assert.equal(h.next_step,'human_review_required');
+ const e=projectCoachingHandoff(dialogue(event(1,{intent:'emergency'})));
+ assert.equal(e.routine_followup_held,true);
+ assert.equal(e.next_step,'end_practice_immediate_danger');
+});
+test('handoff does not turn callback or unknown facts into completed work',()=>{
+ for(const [intent,step] of [['callback','callback_request_requires_review'],['hours','verify_agency_fact_before_answering']]){
+ const h=projectCoachingHandoff(dialogue(event(1,{intent})));
+ assert.equal(h.next_step,step);
+ assert.equal(h.customer_contact_created,false);
+ assert.equal(h.account_note_written,false);
+ assert.equal(h.human_review_required,true);
+ }
+});
+test('handoff rejects supplied decisions and arbitrary customer fields',()=>{
+ const input=dialogue(event(1));
+ assert.throws(()=>projectCoachingHandoff({...input,decision:{route:'callback_request_review'}}),/invalid_synthetic/);
+ assert.throws(()=>projectCoachingHandoff(dialogue(event(1,{name:'not allowed'}))),/invalid_synthetic/);
 });
