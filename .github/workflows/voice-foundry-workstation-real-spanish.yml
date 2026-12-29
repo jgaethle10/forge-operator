@@ -35,7 +35,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq espeak-ng libsndfile1 ffmpeg
-          python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'soundfile>=0.12,<1.0'
+          python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'torch==2.15.0' 'misaki==0.9.4' 'spacy==3.8.18' 'transformers==5.23.0' 'huggingface-hub==2.4.0' 'soundfile>=0.12,<1.0'
       - name: Write an original Spanish script through the workstation file interface
         run: |
           cat > /tmp/evercraft-spanish-voice-smoke.txt <<'TEXT'
@@ -73,8 +73,13 @@ jobs:
           print('PASS: actual Spanish script-to-voice WAV and MP3, unreleased')
           PY
       - uses: actions/upload-artifact@v4
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         with:
           name: voice-foundry-private-script-to-spanish-real-audio
           path: voice-foundry-private-workstation-smoke/
           retention-days: 7
           if-no-files-found: error
+      - name: Report ephemeral native smoke result (no public audio artifact)
+        if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch') }}
+        run: |
+          echo 'Native smoke uses only the source-committed example; WAV and MP3 remain on the ephemeral runner.'
