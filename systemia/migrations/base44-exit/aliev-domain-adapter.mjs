@@ -567,3 +567,38 @@ export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
     semantics:'Migration adapter preserves evidence state and source provenance. Exclusion is explicit; missing is never zero.',
   };
 }
+
+/** Internal historical evidence projection. Never a commercial entitlement or a data-rights decision. */
+export function projectLegacyAliEvGlobalRecord(entity,row){
+  const layer=inspectLegacyAliEvGlobalLayerRecovery().layers.find(x=>x.entity===entity);
+  if(!layer||row?.migration_lineage?.source_entity!==entity||row?.migration_lineage?.source_platform!=='base44')return null;
+  const hash=row?._meta?.sha256;
+  if(typeof hash!=='string'||!/^[a-f0-9]{64}$/.test(hash))return null;
+  const checked=adaptLegacyAliEvEntity({entityName:entity,rows:[row]});
+  if(checked.accepted!==1||checked.records[0].record_key!==row.record_key||row.migration_lineage.migrated_record_key!==row.record_key)return null;
+  const c=Object.hasOwn(INTERNATIONAL_LAYER_CONTRACTS,entity)?INTERNATIONAL_LAYER_CONTRACTS[entity]:null;
+  const stockCounts=['bev_count','phev_count','total_ev_count'];
+  const fields=c?[...c.labels,...(c.optionalLabels||[]),...(c.date?[c.date]:[]),...(c.year?[c.year]:[]),...(c.indicator?['value']:c.counts)]:
+    ({
+      EVStockGeoAggregate:['region_code','geography_type','geography_code','reference_date','vehicle_class',...stockCounts],
+      EVStockHistoryAggregate:['state_code','county_name','geography_type','reference_date','vehicle_class',...stockCounts,'non_ev_count','total_vehicle_count'],
+      EVAdoptionAggregate:['jurisdiction','geography_type','geography_code','period_start','period_end',...stockCounts],
+      SingaporeEVStockMonthly:['reference_date','vehicle_category','source_fuel_type','observed_count','source_document_code'],
+      EVRegistrationAggregate:['geography_name','geography_dguid','geography_type','reference_period','vehicle_type','fuel_type','registration_count','source_table','statistic_name'],
+      MalaysiaEVRegistrationMonthly:['reference_month','vehicle_type','source_fuel_type','registrations','source_dataset_id'],
+      EVObservedUsageAggregate:['jurisdiction','period_start','period_end','period_granularity','charging_sessions_count','energy_kwh','connected_hours','connector_count'],
+      MalaysiaEVChargerStateSnapshot:['state_name','source_vintage_min','source_vintage_max','dedup_slice_buffer_km','location_rows','existing_chargers','proposed_chargers','ac_chargers','dc_chargers','source_layer_feature_count']
+    })[entity];
+  if(!fields)return null;
+  // Projection exposes only named scalar evidence fields, not raw rows, notes, identifiers, coordinates or URL tokens.
+  const scalar=v=>typeof v==='string'&&v.length<=512?v:typeof v==='number'&&Number.isFinite(v)?v:null;
+  const values=Object.fromEntries(fields.map(k=>[k,scalar(row[k])]));
+  let origin=null;
+  try{const u=new URL(row.source_url);if(u.protocol==='https:'&&!u.username&&!u.password)origin=u.origin;}catch{}
+  return {
+    entity,kind:layer.kind,country_code:scalar(row.country_code),fields:values,
+    evidence_state:'HISTORICAL_REVIEW_ONLY',
+    provenance:{object_sha256:hash,source_name:scalar(row.source_name),source_origin:origin,source_status:scalar(row.data_status),confidence_pct:typeof row.confidence_pct==='number'&&Number.isFinite(row.confidence_pct)?row.confidence_pct:null},
+    commercial_rights_verified:false,current_coverage_verified:false
+  };
+}
