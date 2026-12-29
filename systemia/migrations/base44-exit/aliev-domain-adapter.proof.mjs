@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { ingestAliEvDomainRecords, queryAliEvDomain } from '../../aliev/domain-store.mjs';
 import { adaptLegacyAliEvEntity, normalizeUsState, inspectLegacyAliEvGlobalLayerRecovery } from './aliev-domain-adapter.mjs';
 
 assert.equal(normalizeUsState('Washington'),'WA');
@@ -130,8 +134,8 @@ assert.equal(partial.records[0].charging_sessions_count,0);
 const global=inspectLegacyAliEvGlobalLayerRecovery();
 assert.equal(global.historical_layer_count,15);
 assert.equal(new Set(global.layers.map(x=>x.entity)).size,15);
-assert.equal(global.exact_adapter_route_count,1);
-assert.equal(global.unmapped_layer_count,14);
+assert.equal(global.exact_adapter_route_count,2);
+assert.equal(global.unmapped_layer_count,13);
 assert.deepEqual(Object.fromEntries(['stock','registrations','usage','infrastructure','indicator'].map(kind=>[kind,global.layers.filter(x=>x.kind===kind).length])),{stock:10,registrations:2,usage:1,infrastructure:1,indicator:1});
 assert.equal(global.layers.find(x=>x.entity==='EVObservedUsageAggregate').owned_adapter_domain,'observed_sessions');
 assert.equal(global.layers.find(x=>x.entity==='MalaysiaEVRegistrationMonthly').owned_adapter_domain,null);
@@ -140,5 +144,52 @@ assert.ok(global.layers.every(x=>!x.raw_rows_verified&&!x.commercial_rights_veri
 assert.equal(global.current_coverage_verified,false);
 assert.equal(global.execution_authorized,false);
 assert.equal(global.commercial_release_authorized,false);
-assert.throws(()=>adaptLegacyAliEvEntity({entityName:'EVStockGeoAggregate',rows:[{}]}),/unsupported_legacy_entity/);
+assert.equal(global.layers.find(x=>x.entity==='EVStockGeoAggregate').owned_adapter_domain,'ev_stock_geography');
 console.log('ALIEV_GLOBAL_LAYER_RECOVERY_PARITY_PASS');
+
+const zipStock={id:'synthetic-zip',aggregate_key:'CA:90210:2025',country_code:'US',region_code:'CA',geography_type:'zip',geography_code:'90210',reference_date:'2025-12-31',vehicle_class:'light duty',bev_count:0,phev_count:null,total_ev_count:null,source_name:'Synthetic',source_resource_id:'example',source_url:'https://example.test/stock',data_status:'verified',source_retrieved_at:'2026-12-29T20:00:00Z'};
+const geoAdapt=rows=>adaptLegacyAliEvEntity({entityName:'EVStockGeoAggregate',rows});
+const geo=geoAdapt([zipStock,{...zipStock,id:'other-date',reference_date:'2024-12-31'},{...zipStock,id:'other-class',vehicle_class:'motorcycle'},{...zipStock,id:'other-resource',source_resource_id:'other'},{...zipStock,id:'other-zip',geography_code:'90211'}]);
+assert.equal(geo.domain,'ev_stock_geography');assert.equal(geo.accepted,5);
+assert.equal(new Set(geo.records.map(r=>r.record_key)).size,5);
+const first=geo.records[0];
+assert.equal(first.postal_code,'90210');assert.equal(first.state,'CA');
+assert.equal(first.bev_count,0);assert.equal(first.phev_count,null);assert.equal(first.total_ev_count,null);
+assert.equal(first.commercial_rights_verified,false);assert.equal(first.current_coverage_verified,false);
+assert.equal(first.evidence_state,'HISTORICAL_STOCK_SOURCE_REVIEW_REQUIRED');
+assert.equal(first.record_key,geoAdapt([{...zipStock,bev_count:3}]).records[0].record_key);
+assert.equal(geoAdapt([{...zipStock,data_status:'imported'}]).accepted,1);
+for(const [delta,reason] of [
+ [{data_status:'estimated'},'geo_stock_not_observed'],
+ [{geography_type:'county'},'geo_stock_scope_not_supported'],
+ [{geography_code:90210},'geo_stock_scope_not_supported'],
+ [{region_code:'WA'},'geo_stock_scope_not_supported'],
+ [{reference_date:'2025-02-30'},'geo_stock_reference_date_invalid'],
+ [{source_resource_id:''},'geo_stock_source_or_class_missing'],
+ [{source_url:'http://example.test'},'geo_stock_source_url_invalid'],
+ [{confidence_pct:0},'geo_stock_confidence_invalid'],
+ [{bev_count:null},'geo_stock_counts_unknown_or_invalid'],
+ [{bev_count:'0'},'geo_stock_counts_unknown_or_invalid'],
+ [{bev_count:10,phev_count:5,total_ev_count:12},'geo_stock_counts_conflict'],
+ [{aggregate_key:''},'geo_stock_aggregate_key_unresolved'],
+ [{evidence_state:'MODELED'},'geo_stock_not_observed'],
+ [{source_url:'https://example.test@other.test'},'geo_stock_source_url_invalid']
+]){
+ const r=geoAdapt([{...zipStock,...delta}]);assert.equal(r.accepted,0);assert.equal(r.exclusions[0].reason,reason);
+}
+const geoRoot=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-zip-stock-proof-'));
+try{
+ const receipt=ingestAliEvDomainRecords({stateDir:geoRoot,domain:geo.domain,records:geo.records});
+ assert.equal(receipt.inserted,5);
+ assert.equal(queryAliEvDomain({stateDir:geoRoot,domain:geo.domain,state:'CA',postalCode:'90210'}).length,4);
+ assert.equal(queryAliEvDomain({stateDir:geoRoot,domain:geo.domain,state:'CA',postalCode:'90211'}).length,1);
+ assert.equal(queryAliEvDomain({stateDir:geoRoot,domain:geo.domain,state:'WA'}).length,0);
+ assert.equal(queryAliEvDomain({stateDir:geoRoot,domain:'local_ev_stock'}).length,0);
+ assert.equal(queryAliEvDomain({stateDir:geoRoot,domain:'observed_sessions'}).length,0);
+ const correction=geoAdapt([{...zipStock,bev_count:3,source_retrieved_at:'2026-12-29T21:00:00Z'}]);
+ assert.equal(ingestAliEvDomainRecords({stateDir:geoRoot,domain:geo.domain,records:correction.records}).updated,1);
+ const rows=queryAliEvDomain({stateDir:geoRoot,domain:geo.domain,state:'CA',postalCode:'90210'});
+ assert.equal(rows.length,4);assert.equal(rows.find(r=>r.record_key===first.record_key).bev_count,3);
+ assert.equal(rows.find(r=>r.record_key===first.record_key).phev_count,null);
+}finally{fs.rmSync(geoRoot,{recursive:true,force:true});}
+console.log('ALIEV_SCOPED_ZIP_STOCK_ADAPTER_AND_DOMAIN_PROOF_PASS');
