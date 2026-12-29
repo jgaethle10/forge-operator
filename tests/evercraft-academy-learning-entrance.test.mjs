@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {resolve,dirname} from 'node:path';
 const path=resolve('public/apps/evercraft-academy/learning.html');
 const html=readFileSync(path,'utf8');
 test('learning entrance reuses the four existing authored doors',()=>{
  const links=[...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
- assert.deepEqual(links,['./explorer.html','./index.html','../../aiden-lab/index.html','../infinite-classroom/play/index.html']);
+ assert.deepEqual(links,['./lessons/copilot-first-meeting.html','./explorer.html','./index.html','../../aiden-lab/index.html','../infinite-classroom/play/index.html']);
  for(const link of links) assert.ok(existsSync(resolve(dirname(path),link)),link);
 });
 test('source-only entrance has no account, scripts, external resources or tracking',()=>{
@@ -16,4 +17,16 @@ test('source-only entrance has no account, scripts, external resources or tracki
  assert.doesNotMatch(html,/<(?:script|iframe|form|input)\b|(?:src|href)="https?:|localStorage|fetch\(/i);
  assert.match(html,/min-height:54px/);
  assert.match(html,/focus-visible/);
+});
+
+test('the original guided Copilot lesson is preserved byte for byte',()=>{
+ const lesson=resolve(dirname(path),'lessons/copilot-first-meeting.html');
+ const bytes=readFileSync(lesson);
+ const descriptor=JSON.parse(readFileSync(lesson.replace(/\.html$/,'.json'),'utf8'));
+ assert.equal(bytes.length,11195);
+ assert.equal(createHash('sha256').update(bytes).digest('hex'),'8ab888b883172ab589c33947e61190ce02f2ad7dd478a307db17fbf6888f8970');
+ assert.equal(descriptor.source.sha256,createHash('sha256').update(bytes).digest('hex'));
+ assert.equal(descriptor.review.release,'draft_source_only');
+ assert.equal(descriptor.review.learner_completion,'not_observed');
+ assert.match(bytes.toString('utf8'),/<noscript>/);
 });
