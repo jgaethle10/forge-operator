@@ -95,3 +95,48 @@ Coaching preference candidate, December 28 Pacific: the mobile synthetic frustra
 ### Multi-turn structured coaching extension
 
 The existing curriculum now supports bounded synthetic dialogues of up to twenty explicitly labeled turns. Later intent replaces the earlier review, a known language persists until explicitly changed, a request for human help or refusal of AI remains latched, and immediate danger terminates the exercise. Every turn still passes through the original pilot. Prior review keys are history only, not execution authority. Five regression cases were added to the existing test file; fresh CI and native hardware testing are outstanding. No arbitrary transcripts, actual interruption detection, production actions, or new services. No modification of the previously frozen native audio checkpoint.
+
+## December 29 native component checkpoint: reuse, not another runtime
+
+The latest targeted checkpoint `581967387f9c62038f63ca618e7b8e0c0947df44` passed [155/155 tests](https://github.com/jgaethle10/forge-operator/actions/runs/52523351549) and [local organism](https://github.com/jgaethle10/forge-operator/actions/runs/52523352196). [Forge](https://github.com/jgaethle10/forge-operator/actions/runs/52523351593) held on the EverMaps owned HTTP smoke probe (static assets 200; subsequent fetch failed). No release authorization follows.
+
+Native runtime reconciliation: the original November 30 terminal record identifies the existing NextGen environment `/home/coach/.local/share/evercraft/creator-network/motion-lab/kokoro-native-v05/bin/python`, Python 3.10.22, Kokoro 0.9.4, torch 2.9.1+cpu, misaki 0.9.4, phonemizer-fork 3.3.2 and espeakng-loader 0.2.4, with prior actual af_bella synthesis. That record included network model resolution, so it does not prove today's offline cache. December 29 owner inspection found the same environment and a Kokoro cache directory, but only module discovery, not successful imports or verified weights. The missing espeak-ng executable is a full-studio preflight blocker, not proof that the prior bundled phonemizer library cannot operate. No installed, pinned local Whisper executable/model pair has been established. No new install or acquisition authorized.
+
+The next owned-host action is a **native component audition**, distinct from the stricter full-studio preflight. Reuse the original native audition CLI, not a new launcher or alternate voice. Run only on the owner's NextGen WSL account, when the previously staged frozen review directory still exists. The command checks the exact preserved native source blob, uses the historical Python executable, forces Hugging Face offline behavior, and creates a unique private result directory. It does not start a service or waive any release gate. Missing dependencies/weights fail closed.
+
+```sh
+(
+set -Eeuo pipefail
+umask 077
+test "$(hostname -s)" = NextGen
+STAGE="$HOME/bella-review.3Gwdn943"
+PY="$HOME/.local/share/evercraft/creator-network/motion-lab/kokoro-native-v05/bin/python"
+NATIVE="$STAGE/systemia/media-studio/voice-foundry/bella_native_audition.py"
+test -x "$PY"
+test "$(git hash-object "$NATIVE")" = aa16fc3aa8fe4229d09d7c53a086d9cba44c021b
+RUN="$(mktemp -d "$HOME/bella-native-component.XXXXXXXX")"
+printf '%s\n' 'I understand how frustrating it is to repeat yourself.' > "$RUN/script.txt"
+HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 \
+  "$PY" -I "$NATIVE" "$RUN/auditions"
+"$PY" -I - "$RUN/auditions" <<'PY'
+import hashlib,json,sys
+from pathlib import Path
+import soundfile as sf
+p=Path(sys.argv[1])
+r=json.loads((p/'bella_audition_receipt.json').read_text())
+assert r['nativeVoiceId']=='af_bella' and r['releaseAuthorized'] is False
+assert len(r['auditions'])==3
+for a in r['auditions']:
+    w=p/a['name']
+    assert w.parent==p and hashlib.sha256(w.read_bytes()).hexdigest()==a['sha256']
+    info=sf.info(w)
+    assert info.samplerate==24000 and info.channels==1 and info.frames>0
+    print(a['name'],a['sha256'],info.duration)
+print('NATIVE_COMPONENT_AUDIO_PRESENT_HUMAN_LISTENING_REQUIRED')
+print('LIVE_CONVERSATION_VERIFIED=false')
+PY
+printf 'PRIVATE_REVIEW=%s\n' "$RUN"
+)
+```
+
+This component path is staged guidance only; no current owned-host execution, complete cache verification, network isolation guarantee, voice naturalness approval, ASR proof, or two-way conversation is claimed. The exact frozen pilot launcher remains unchanged. If this succeeds, the owner listens to the actual native WAV files, then separately verifies the original pinned local Whisper audit and controlled microphone-to-reply canary. Do not label component success as full-studio admission. Remote execution remains dependent on the already existing authorized Systemia/NextGen access path, not a new carrier or exposed port.
