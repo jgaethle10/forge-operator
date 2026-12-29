@@ -239,3 +239,66 @@ test('unresolved action cannot be bypassed by replanning',()=>{
  assert.equal(s.reconcile(req,mockView('policy_detail',3),'replan_same_request').status,'held_unresolved_or_not_stopped');
  assert.equal(s.snapshot().observed_steps.length,0);
 });
+
+import {proposeNavigationLesson,prepareNavigationContext} from './agency-learning.mjs';
+import {EvercraftContextFabric} from '../../../systemia/context-fabric/fabric.mjs';
+import {EvercraftPassport} from '../../../systemia/passport/passport.mjs';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+const lessonBefore=()=>mockView('account_summary',2);
+const lessonAfter=()=>mockView('vehicle_detail',3);
+test('human navigation rehearsal produces a modeled endpoint lesson, not fabricated intermediate steps',()=>{
+ const a=proposeNavigationLesson(lessonBefore(),lessonAfter());
+ assert.equal(a.status,'candidate_for_review');
+ assert.equal(a.evidence.next_kind,'open_coverage_editor');
+ assert.equal(a.evidence.skipped_transitions_observed,false);
+ assert.equal(a.evidence.actual_human_work_verified,false);
+ assert.equal(a.evidence.execution_authorized,false);
+ assert.equal(JSON.stringify(a).includes(req.account),false);
+ assert.equal(proposeNavigationLesson(lessonBefore(),mockView('vehicle_detail',3,{vehicle:'OTHER-DEMO'})).status,'held_invalid_navigation');
+ assert.equal(proposeNavigationLesson(mockView('account_summary',2,{account:'OTHER-DEMO'}),lessonAfter()).status,'held_invalid_navigation');
+ assert.equal(proposeNavigationLesson(lessonAfter(),mockView('account_summary',4)).status,'held_not_forward_navigation');
+});
+test('candidate must match replay and explicit synthetic review before preparing context input',()=>{
+ const before=lessonBefore(),after=lessonAfter(),candidate=proposeNavigationLesson(before,after);
+ const input={before,after,candidate,choice:'review_synthetic_candidate',actor_ref:'synthetic:teacher',observed_at:'2026-12-29T12:00:00Z'};
+ assert.throws(()=>prepareNavigationContext({...input,choice:'push'}),/synthetic_review_required/);
+ assert.throws(()=>prepareNavigationContext({...input,candidate:{...candidate,evidence:{...candidate.evidence,next_kind:'save_policy'}}}),/navigation_candidate_mismatch/);
+ assert.equal(prepareNavigationContext(input).evidence_state,'modeled');
+});
+test('existing Context Fabric shares reviewed synthetic context with a different scoped actor, not execution permission',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'skydive-learning-'));
+ try{
+   const passportStateDir=path.join(root,'passport'),stateDir=path.join(root,'context');
+   const passport=new EvercraftPassport({stateDir:passportStateDir});
+   for(const [actor,scope] of [['synthetic:teacher','context.write.systemia'],['synthetic:learner','context.read.systemia']]){
+     passport.issueGrant({grant_id:'grant-'+actor,idempotency_key:'grant:'+actor,
+       subject_ref:actor,issuer_ref:'synthetic:identity',product:'evercraft-context',scopes:[scope],
+       starts_at:'2026-12-28T00:00:00Z',ends_at:'2026-12-30T00:00:00Z',
+       authority_state:'verified_identity_authority',authority_receipt_ref:'synthetic:identity:'+actor});
+   }
+   const at='2026-12-29T12:00:00Z',fabric=new EvercraftContextFabric({stateDir,passportStateDir,authorizationClock:()=>at});
+   const before=lessonBefore(),after=lessonAfter(),candidate=proposeNavigationLesson(before,after);
+   const input=prepareNavigationContext({before,after,candidate,choice:'review_synthetic_candidate',actor_ref:'synthetic:teacher',observed_at:at});
+   assert.throws(()=>fabric.ingestRecord({...input,actor_ref:'synthetic:learner'}),/context_write_not_authorized/);
+   const record=fabric.ingestRecord(input);
+   assert.equal(record.state,'recorded');
+   assert.equal(fabric.ingestRecord(input).state,'duplicate');
+   const ask=actor_ref=>fabric.query({query:'skydive navigation',actor_ref,at,namespaces:['systemia']});
+   assert.equal(ask('synthetic:outsider').result_count,0);
+   const result=ask('synthetic:learner').results[0];
+   assert.equal(result.claim_value,'open_coverage_editor');
+   assert.equal(result.source_receipt_hash,candidate.receipt_hash);
+   assert.equal(result.evidence_state,'modeled');
+   assert.equal(result.content_is_instruction,false);
+   assert.equal(result.source_authority_inherited,false);
+   assert.equal(JSON.stringify(result).includes(req.account),false);
+   // Retrieval is advisory; the receiving operator still checks its own view.
+   assert.equal(adviseAgencyStep(req,mockView('vehicle_detail',4,{vehicle:'OTHER-DEMO'})).status,'hold');
+   assert.equal(adviseAgencyStep(req,mockView('vehicle_detail',4)).kind,result.claim_value);
+   fabric.ingestRecord({...input,idempotency_key:'synthetic:contradiction',claim_value:'different_proposal',source_ref:'synthetic:counterexample'});
+   assert.equal(ask('synthetic:learner').results.every(r=>r.active_conflict_present===true),true);
+   assert.equal(ask('synthetic:learner').conflict_count,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
