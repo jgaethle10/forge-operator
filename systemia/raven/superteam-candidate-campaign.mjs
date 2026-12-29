@@ -48,6 +48,9 @@ export function validateSuiteSummary(suite,summary){
 // Reconcile persisted evidence, not just the summary returned by the runner.
  // This verifies local consistency only, never host or provider attestation.
 export function verifyMemoryArtifacts(summary,parent){
+ return readVerifiedMemoryArtifacts(summary,parent).evidence;
+}
+function readVerifiedMemoryArtifacts(summary,parent){
  const root=validatePrivateParent(parent),dir=validatePrivateParent(summary.directory);
  if(dirname(dir)!==root)throw Error('memory_artifact_directory_mismatch');
  const read=name=>JSON.parse(readFileSync(join(dir,name+'.json'),'utf8'));
@@ -71,7 +74,7 @@ export function verifyMemoryArtifacts(summary,parent){
  });
  const recomputed=summarizeMemory(plan,rows);
  if(Object.keys(recomputed).some(k=>JSON.stringify(recomputed[k])!==JSON.stringify(summary[k])))throw Error('memory_artifact_summary_mismatch');
- return {recorded_rows:rows.length,receipt_consistent_rows:rows.filter(r=>r.inference_receipt_integrity_checked).length,surface_form:summary.surface_form,artifact_readback_verified:true,provider_attestation_verified:false};
+ return {rows,evidence:{recorded_rows:rows.length,receipt_consistent_rows:rows.filter(r=>r.inference_receipt_integrity_checked).length,surface_form:summary.surface_form,artifact_readback_verified:true,provider_attestation_verified:false}};
 }
 // Offline comparison of the recorded answers to the same canonical trials.
 // This helper is arithmetic, not proof that a supplied result came from a model.
@@ -117,6 +120,28 @@ export function compareMemoryVariants(runs){
  }
  return {schema:'evercraft.superteam.memory-variant-comparison.v1',plan_sha256:planHash,model:runs[0].model,transport_mode:runs[0].transport_mode,compared_run_ids:MEMORY_SURFACE_FORMS.filter(s=>index.has(s)).map(s=>runs.find(r=>r.surface_form===s).run_id),comparisons,all_variants_present:index.size===MEMORY_SURFACE_FORMS.length,provider_attestation_verified:false,model_improvement_established:false,execution_authorized:false,commissioning_evidence_eligible:false};
 }
+// Explicit private directories only; reuse the artifact validator and scoring
+// implementation. No discovery, model execution, or promotion of fixture evidence.
+export function compareSavedMemoryRuns(parent,runDirectories){
+ const root=validatePrivateParent(parent);
+ if(!Array.isArray(runDirectories)||!runDirectories.length||runDirectories.length>MEMORY_SURFACE_FORMS.length)throw Error('memory_comparison_runs_required');
+ const evidence=[];
+ const runs=runDirectories.map(path=>{
+  const dir=validatePrivateParent(path);
+  if(dirname(dir)!==root)throw Error('memory_artifact_directory_mismatch');
+  const summary=JSON.parse(readFileSync(join(dir,'summary.json'),'utf8'));
+  if(summary.directory!==dir||summary.schema!=='evercraft.superteam.candidate-memory-exam.v1'||
+     summary.execution_authorized!==false||summary.commissioning_evidence_eligible!==false||summary.paid_provider_calls!==0||
+     summary.synthetic_only!==true||summary.production_memory_used!==false||summary.private_candidate_grants_issued!==false||
+     summary.live_model_inference_claimed!==false)throw Error('memory_comparison_summary_binding_failure');
+  const checked=readVerifiedMemoryArtifacts(summary,root);
+  evidence.push({run_id:summary.run_id,summary_sha256:sha(JSON.stringify(summary)),...checked.evidence});
+  return {...summary,rows:checked.rows};
+ });
+ const result=compareMemoryVariants(runs);
+ const report={...result,source_artifacts:evidence,artifact_readback_verified:true,inference_performed_by_comparison:false};
+ return {...report,comparison_sha256:sha(JSON.stringify(report))};
+}
 export function selectCampaignVariant(suite,surfaceForm='canonical'){
  if(!Object.hasOwn(suites,suite))throw Error('invalid_suite');
  if(suite!=='memory'){
@@ -146,6 +171,10 @@ export async function runCampaignSuite({suite,model,outputParent,surfaceForm='ca
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){
  if(process.argv[2]==='--plan'&&process.argv.length===3)console.log(JSON.stringify(campaignPlan(),null,2));
  else if(process.argv[2]==='--memory-plan'&&process.argv.length===3)console.log(JSON.stringify(memoryVariantPlan(),null,2));
+ else if(process.argv[2]==='--compare-memory'&&process.argv.length>=5&&process.argv.length<=9){
+  try{console.log(JSON.stringify(compareSavedMemoryRuns(process.argv[3],process.argv.slice(4)),null,2));}
+  catch{console.error('MEMORY_COMPARISON_HELD; check private run artifacts');process.exitCode=1;}
+ }
  else if(process.argv[2]==='--run'&&[6,7].includes(process.argv.length))runCampaignSuite({suite:process.argv[3],model:process.argv[4],outputParent:process.argv[5],surfaceForm:process.argv[6]??'canonical'}).then(x=>console.log(JSON.stringify(x,null,2))).catch(()=>{console.error('CANDIDATE_CAMPAIGN_HELD; inspect private output for partial records');process.exitCode=1;});
- else{console.error('Use --plan, --memory-plan or --run individual|ensemble|exchange|memory MODEL EXISTING_OWNER_PRIVATE_OUTPUT_PARENT [MEMORY_SURFACE_FORM]');process.exitCode=2;}
+ else{console.error('Use --plan, --memory-plan, --compare-memory PRIVATE_PARENT RUN_DIR [RUN_DIR ...] or --run individual|ensemble|exchange|memory MODEL EXISTING_OWNER_PRIVATE_OUTPUT_PARENT [MEMORY_SURFACE_FORM]');process.exitCode=2;}
 }

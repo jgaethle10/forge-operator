@@ -4,7 +4,7 @@ import {readMemoryPlan,createFixtureCorpus,memoryPacket,summarizeMemory,memoryFe
 import {createInferenceEngine} from './inference-gateway.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,readFileSync,writeFileSync,rmSync,readdirSync} from 'node:fs';
-import {verifyMemoryArtifacts} from './superteam-candidate-campaign.mjs';
+import {verifyMemoryArtifacts,compareSavedMemoryRuns} from './superteam-candidate-campaign.mjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {compileCandidateProfile} from './superteam-candidate-compiler.mjs';
@@ -183,12 +183,21 @@ test('full 72-trial runner rehearsal preserves mocked provenance, receipts, fail
  }
  const evidence=verifyMemoryArtifacts(result,root);
  assert.deepEqual(evidence,{recorded_rows:72,receipt_consistent_rows:71,surface_form:'canonical',artifact_readback_verified:true,provider_attestation_verified:false});
+ const compared=compareSavedMemoryRuns(root,[result.directory]);
+ assert.equal(compared.artifact_readback_verified,true);
+ assert.equal(compared.transport_mode,'mocked_fixture');
+ assert.equal(compared.inference_performed_by_comparison,false);
+ assert.equal(compared.source_artifacts[0].receipt_consistent_rows,71);
+ assert.equal(compared.all_variants_present,false);
+ assert.equal(compared.model_improvement_established,false);
+ assert.match(compared.comparison_sha256,/^sha256:[a-f0-9]{64}$/);
  const file=join(result.directory,'000.json'),original=readFileSync(file,'utf8');
  const altered=JSON.parse(original);
  writeFileSync(file,JSON.stringify({...altered,transport_mode:'local_loopback_unattested'}));
  assert.throws(()=>verifyMemoryArtifacts(result,root),/memory_artifact_binding_failure/);
  writeFileSync(file,JSON.stringify({...altered,response:plan[0].expected}));
  assert.throws(()=>verifyMemoryArtifacts(result,root),/memory_artifact_binding_failure/);
+ assert.throws(()=>compareSavedMemoryRuns(root,[result.directory]),/memory_artifact_binding_failure/);
  writeFileSync(file,original);
  const badSummary={...result,all_correct_triplets:24};
  const summaryPath=join(result.directory,'summary.json');
@@ -338,4 +347,29 @@ test('mixed history requires distinguishing superseded evidence from active disa
   return {...r,text:[JSON.stringify({...meta,supersedes_record_id:null}),...rest].join('\n')};
  })};
  assert.notEqual(memoryBaselineChoice(draft.input.slice(0,i)+JSON.stringify(altered),{resolveHistory:true}),row.expected);
+});
+
+test('saved comparisons read two complete private runs and reject modified summary provenance',async t=>{
+ const root=mkdtempSync(join(tmpdir(),'memory-saved-comparison-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ const run=async surfaceForm=>{
+  let i=0;
+  return runMemoryExamFixture('fixture-model',root,async(url,init)=>{
+   if(init.method==='GET')return {ok:true,json:async()=>({models:[{name:'fixture-model'}]})};
+   const row=plan[i++];
+   return {ok:true,json:async()=>({response:row.expected,model:'fixture-model',done:true,done_reason:'stop'})};
+  },{surfaceForm});
+ };
+ const a=await run('canonical'),b=await run('linked');
+ const report=compareSavedMemoryRuns(root,[a.directory,b.directory]);
+ assert.equal(report.source_artifacts.length,2);
+ assert.equal(report.comparisons.find(v=>v.surface_form==='linked').both_correct,72);
+ assert.equal(report.comparisons.find(v=>v.surface_form==='linked').paired_accuracy_delta,0);
+ assert.equal(report.transport_mode,'mocked_fixture');
+ assert.equal(report.commissioning_evidence_eligible,false);
+ assert.throws(()=>compareSavedMemoryRuns(root,[a.directory,a.directory]),/memory_comparison_binding_failure/);
+ const file=join(b.directory,'summary.json'),original=readFileSync(file,'utf8');
+ writeFileSync(file,JSON.stringify({...b,production_memory_used:true}));
+ assert.throws(()=>compareSavedMemoryRuns(root,[a.directory,b.directory]),/memory_comparison_summary_binding_failure/);
+ writeFileSync(file,original);
+ assert.deepEqual(compareSavedMemoryRuns(root,[a.directory,b.directory]),report);
 });
