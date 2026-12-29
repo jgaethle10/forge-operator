@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ingestAliEvDomainRecords, queryAliEvDomain } from '../../aliev/domain-store.mjs';
-import { inspectOwnedAliEvGlobalLayer } from '../../aliev/source-engine.mjs';
+import { inspectOwnedAliEvGlobalLayer, buildSessionFreshness, buildOwnedAliEvSiteSnapshot } from '../../aliev/source-engine.mjs';
 import { adaptLegacyAliEvEntity, normalizeUsState, inspectLegacyAliEvGlobalLayerRecovery } from './aliev-domain-adapter.mjs';
 
 assert.equal(normalizeUsState('Washington'),'WA');
@@ -503,3 +503,56 @@ try{
  assert.equal(inspectOwnedAliEvGlobalLayer({stateDir:pageRoot,entityName:'JapanEVStockAggregate',limit:1}).state,'HELD_LOCAL_READ_FAILED');
 }finally{fs.rmSync(pageRoot,{recursive:true,force:true});}
 console.log('ALIEV_GLOBAL_EXPLORER_INDEX_PAGE_PROOF_PASS');
+
+const reportClock='2026-12-29T20:00:00Z';
+const recentHistoricalAggregate={aggregate_key:'proof',period_start:'2026-12-01',period_end:'2027-01-01',source_retrieved_at:'2026-12-29T19:59:00Z',source_vintage:'2026-12-29T19:58:00Z'};
+const datedEvent={session_start:'2026-11-01T10:00:00Z',session_end:'2026-11-01T11:00:00Z',session_status:'PAID',source_url:'https://example.test/source'};
+const freshness=rows=>buildSessionFreshness(rows,reportClock);
+assert.equal(freshness([]).freshness_state,'NO_OBSERVED_ROWS');
+const historical=freshness([recentHistoricalAggregate]);
+assert.equal(historical.latest_observed_at,null);
+assert.equal(historical.latest_aggregate_period_end,'2027-01-01T00:00:00.000Z');
+assert.equal(historical.local_retrieval_state,'RECENT_LOCAL_METADATA');
+assert.equal(historical.refreshed_at,null);
+assert.equal(historical.refresh_age_minutes,null);
+assert.equal(historical.freshness_state,'UNKNOWN');
+assert.equal(historical.source_scan_receipt_verified,false);
+assert.equal(historical.current_coverage_verified,false);
+assert.equal(freshness([datedEvent]).latest_observed_at,'2026-11-01T11:00:00.000Z');
+assert.equal(freshness([datedEvent]).explicit_event_timestamp_records,1);
+for(const patch of [
+ {session_status:'INVALID'},
+ {session_end:'2027-01-01T00:00:00Z'},
+ {session_end:'2026-11-01T09:00:00Z'},
+ {session_start:'2026-02-30T10:00:00Z'},
+ {data_status:'estimated'},
+ {source_url:null},
+ {session_start:'2026-11-01',session_end:null}
+]){
+ const held=freshness([{...datedEvent,...patch}]);
+ assert.equal(held.latest_observed_at,null);
+ assert.equal(held.held_timestamp_records,1);
+}
+const future=freshness([{...recentHistoricalAggregate,source_retrieved_at:'2027-01-01T00:00:00Z'}]);
+assert.equal(future.last_local_retrieval_at,null);assert.equal(future.future_retrieval_records,1);
+const modified=freshness([{source_updated_at:reportClock,updated_at:reportClock}]);
+assert.equal(modified.latest_observed_at,null);assert.equal(modified.last_local_retrieval_at,null);
+assert.equal(freshness([{...recentHistoricalAggregate,period_end:'2026-11-01'}]).held_timestamp_records,1);
+const mixed=freshness([recentHistoricalAggregate,datedEvent]);
+assert.equal(mixed.latest_observed_at,'2026-11-01T11:00:00.000Z');
+assert.equal(mixed.latest_aggregate_period_end,'2027-01-01T00:00:00.000Z');
+assert.throws(()=>buildSessionFreshness([],'invalid'),/session_freshness_clock_invalid/);
+const freshnessRoot=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-report-freshness-proof-'));
+try{
+ ingestAliEvDomainRecords({stateDir:freshnessRoot,domain:'observed_sessions',records:[{
+  ...recentHistoricalAggregate,record_key:'synthetic-aggregate',latitude:46.6,longitude:-120.5,charging_sessions_count:10,source_url:'https://example.test/usage'
+ }]});
+ const snap=await buildOwnedAliEvSiteSnapshot({address:'Synthetic site',domainStateDir:freshnessRoot,now:()=>reportClock,geocode:async()=>({latitude:46.6,longitude:-120.5,state:'WA',postal_code:'98901',matched_address:'Synthetic site'}),refreshDomains:async()=>null});
+ assert.equal(snap.nearby_observed_usage.length,1);
+ assert.equal(snap.session_freshness.latest_observed_at,null);
+ assert.equal(snap.session_freshness.refreshed_at,null);
+ assert.equal(snap.session_freshness.latest_aggregate_period_end,'2027-01-01T00:00:00.000Z');
+ assert.equal(snap.session_freshness.last_local_retrieval_at,'2026-12-29T19:59:00.000Z');
+ assert.equal(snap.session_freshness.source_scan_receipt_verified,false);
+}finally{fs.rmSync(freshnessRoot,{recursive:true,force:true});}
+console.log('ALIEV_REPORT_SESSION_TIMESTAMP_SEMANTICS_PASS');
