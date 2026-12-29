@@ -7,7 +7,7 @@ const path=resolve('public/apps/evercraft-academy/learning.html');
 const html=readFileSync(path,'utf8');
 test('learning entrance reuses the four existing authored doors',()=>{
  const links=[...html.matchAll(/href="([^"]+)"/g)].map(m=>m[1]);
- assert.deepEqual(links,['./lessons/copilot-first-meeting.html','./explorer.html','./index.html','../../aiden-lab/index.html','../infinite-classroom/play/index.html']);
+ assert.deepEqual(links,['./lessons/copilot-first-meeting.html','./explorer.html','./index.html','../../aiden-lab/index.html','../infinite-classroom/play/index.html','./library.html']);
  for(const link of links) assert.ok(existsSync(resolve(dirname(path),link)),link);
 });
 test('source-only entrance has no account, scripts, external resources or tracking',()=>{
@@ -29,4 +29,27 @@ test('the original guided Copilot lesson is preserved byte for byte',()=>{
  assert.equal(descriptor.review.release,'draft_source_only');
  assert.equal(descriptor.review.learner_completion,'not_observed');
  assert.match(bytes.toString('utf8'),/<noscript>/);
+});
+
+test('catalog projects only recovered source entries, no held or restricted routes',()=>{
+ const base=dirname(path);
+ const catalog=JSON.parse(readFileSync(resolve(base,'learning-catalog.json'),'utf8'));
+ const library=readFileSync(resolve(base,'library.html'),'utf8');
+ const links=[...library.matchAll(/data-lesson="([^"]+)" href="([^"]+)"/g)].map(m=>[m[1],m[2]]);
+ assert.equal(catalog.schema,'evercraft.academy.source-catalog.v1');
+ assert.equal(new Set(catalog.entries.map(e=>e.id)).size,catalog.entries.length);
+ assert.equal(links.length,catalog.entries.length);
+ const byId=new Map(links);
+ for(const entry of catalog.entries){
+  assert.equal(entry.status,'source_preview');
+  assert.equal(byId.get(entry.id),entry.href);
+  assert.ok(entry.href.startsWith('./')||entry.href.startsWith('../'));
+  const target=resolve(base,entry.href);
+  assert.ok(target.startsWith(resolve('public')+'/'));
+  assert.ok(existsSync(target),entry.href);
+  assert.match(entry.observed_blob,/^[a-f0-9]{40}$/);
+ }
+ for(const held of catalog.held){assert.ok(['held','restricted'].includes(held.status));assert.ok(!held.href);assert.ok(!byId.has(held.id))}
+ assert.doesNotMatch(library,/<(?:script|iframe|form|input)\b|(?:src|href)="https?:|localStorage|fetch\(/i);
+ assert.match(library,/noindex,nofollow/);
 });
