@@ -559,7 +559,7 @@ function selectScopedEvidence(state, scope, nowIso, counts = null) {
     counts.water_eligible = ranked.filter(row => water(row.signal)).length;
     counts.water_selected = selected.filter(row => water(row.signal)).length;
   }
-  return selected;
+  return { selected, horizonCutoffMs };
 }
 
 // Explicit private read-only replay of the same selection on owner-supplied
@@ -577,7 +577,7 @@ export function buildFaieInvestigation(inputState, input, { now = new Date().toI
   const scope = normalizeScope(input);
   const nowIso = iso(now);
 
-  const selected = selectScopedEvidence(state, scope, nowIso);
+  const { selected, horizonCutoffMs } = selectScopedEvidence(state, scope, nowIso);
   const findings = selected.map(({ signal, relevance }) => investigationFinding(signal, relevance));
   const strongFindings = findings.filter((item) =>
     ['VERIFIED', 'OBSERVED'].includes(item.evidence_state) &&
