@@ -28,23 +28,23 @@ jobs:
           python systemia/media-studio/voice-bella-actor-lab.py --verify-only
           python -m unittest discover -s systemia/media-studio -p test_voice_bella_actor_lab.py -v
       - name: Bind public proof to exact historical source
-        if: ${{ github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1 }}
+        if: ${{ github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'Test one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1 }}
         run: |
           test "$(git hash-object systemia/media-studio/voice-bella-actor-lab.py)" = 9ca737a70c3a06c5279a7a5b1f4e9a474d8be082
           test ! -e bella-actor-lab-private
       - name: Install original open-weight Bella speech runtime
-        if: ${{ (github.event.repository.private == true && github.event_name == 'workflow_dispatch') || (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
+        if: ${{ (github.event.repository.private == true && github.event_name == 'workflow_dispatch') || (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'Test one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq espeak-ng libsndfile1 ffmpeg
           python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'torch==2.15.0' 'misaki==0.9.4' 'spacy==3.8.18' 'transformers==5.23.0' 'huggingface-hub==2.4.0' 'soundfile>=0.12,<1.0'
       - name: Generate three original native performances (no publish)
-        if: ${{ (github.event.repository.private == true && github.event_name == 'workflow_dispatch') || (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
+        if: ${{ (github.event.repository.private == true && github.event_name == 'workflow_dispatch') || (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'Test one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
         env:
           HF_HUB_DISABLE_TELEMETRY: '1'
         run: python systemia/media-studio/voice-bella-actor-lab.py bella-actor-lab-private
       - name: Recheck actual audio, hashes and negative release flags
-        if: ${{ (github.event.repository.private == true && github.event_name == 'workflow_dispatch') || (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
+        if: ${{ (github.event.repository.private == true && github.event_name == 'workflow_dispatch') || (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'Test one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
         run: |
           python - <<'PY'
           import hashlib,json,pathlib,wave
@@ -93,11 +93,11 @@ jobs:
           retention-days: 7
           if-no-files-found: error
       - name: Remove ephemeral public-source proof files
-        if: ${{ always() && (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
+        if: ${{ always() && (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'Test one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
         run: |
           rm -rf -- bella-actor-lab-private
           test ! -e bella-actor-lab-private
       - name: Report native audio review hold
-        if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch') && !(github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
+        if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch') && !(github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'Test one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
         run: |
           echo 'REVIEW_HELD: source regression only; native rendering and audio artifact upload require explicit dispatch in a private repository.'
