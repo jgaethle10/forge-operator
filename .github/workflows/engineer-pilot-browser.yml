@@ -7,6 +7,7 @@ on:
       - 'tests/fabric-engineer-pilot.test.mjs'
       - 'tests/evercraft-academy-learning-entrance.test.mjs'
       - 'scripts/engineer-pilot-browser.mjs'
+      - 'scripts/academy-shared-learning-browser.mjs'
       - '.github/workflows/engineer-pilot-browser.yml'
   workflow_dispatch:
 permissions:
@@ -30,6 +31,8 @@ jobs:
           npx playwright install --with-deps chromium webkit
       - name: Local Fabric browser acceptance
         run: node scripts/engineer-pilot-browser.mjs
+      - name: Shared learning isolated HTTP browser acceptance
+        run: node scripts/academy-shared-learning-browser.mjs
       - name: Preserve browser evidence
         if: always()
         uses: actions/upload-artifact@v4
