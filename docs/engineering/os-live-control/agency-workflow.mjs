@@ -71,3 +71,18 @@ export function createAgencyReviewSession(){
    takeover(){stopped=true;pending=null;}
  });
 }
+
+// Independently check the next fictional screen, not just a success message.
+// An unchanged or contradictory observation leaves the prior action unresolved.
+export function verifyAgencyOutcome(request,before,proposal,after){
+ if(!observed(before)||!observed(after)||after.revision<=before.revision)return false;
+ const expected=adviseAgencyStep(request,before);
+ if(expected.status!=='proposed'||!proposal||!same(expected,proposal,['screen','revision','kind','target']))return false;
+ const index=screens.indexOf(before.screen);
+ if(after.screen!==screens[index+1])return false;
+ const result=adviseAgencyStep(request,after);
+ if(proposal.kind==='prepare_draft')return result.status==='review_ready';
+ if(result.status!=='proposed')return false;
+ return keys.every(k=>before[k]===null||before[k]===after[k])&&
+   (before.unrelated_coverage_unchanged===null||before.unrelated_coverage_unchanged===after.unrelated_coverage_unchanged);
+}
