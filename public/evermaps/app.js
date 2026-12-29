@@ -373,7 +373,7 @@ function communityNeeds(){
  const localTopics=[
   {pattern:/\b(job|jobs|work|employment|career|income|trabajo|empleo|capacitación|training)\b/i,ids:['worksource-worker','yvl-career'],links:[['Search Washington job openings','https://www.worksourcewa.com/'],['Explore Evercraft Opportunity Fabric','../chum/products/opportunity-fabric/'],['Evercraft Partners (expression of interest)','../partners/']]},
   {pattern:/\b(business|entrepreneur|startup|negocio|empresa|hire|hiring|employer|contratar)\b/i,ids:['sbdc-yakima','yvl-business','esd-yakima','worksource-business'],links:[]},
-  {pattern:/\b(volunteer|community|food|support|help|voluntariado|comunidad|ayuda|transit|bus|autobús)\b/i,ids:['yvc-resources','transit-schedules','volunteer-yakima'],links:[]},
+  {pattern:/\b(volunteer|community|food|support|voluntariado|comunidad|ayuda|transit|bus|autobús)\b/i,ids:['yvc-resources','transit-schedules','volunteer-yakima'],links:[]},
   {pattern:/\b(home|house|property|roof|repair|maintenance|casa|hogar|reparación)\b/i,ids:[],links:[['Evercraft Property Services (discovery)','../chum/products/evercraft-property-services/'],['Contractor Cloud (discovery)','../chum/products/contractor-cloud/']]},
   {pattern:/\b(savings|deals|rewards|ahorro|descuentos|recompensas)\b/i,ids:[],links:[['Evercraft Rewards (synthetic preview)','../rewards/']]}
  ];
@@ -411,8 +411,9 @@ function communityNeeds(){
   if(pagesPreview){status.textContent='Static preview: local suggestions only. The owned discovery service is not called from this preview.';return;}
   status.textContent='Checking the existing Evercraft discovery service…';
   controller=new AbortController();
-  const signal=controller.signal;
-  const timer=setTimeout(()=>controller.abort(),12000);
+  const currentController=controller;
+  const signal=currentController.signal;
+  const timer=setTimeout(()=>currentController.abort(),12000);
   try{
    const response=await fetch('/api/discover',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({problem:q,limit:8}),signal,cache:'no-store',credentials:'omit',redirect:'error'});
    if(!response.ok)throw Error('unavailable');
