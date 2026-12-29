@@ -176,3 +176,34 @@ test('Yakima public-place consumer joins exact property and FAIE point receipts,
  assert.equal(erun({alievSnapshot:{...snapshot,source_coverage_manifest:{...snapshot.source_coverage_manifest,domains:{...snapshot.source_coverage_manifest.domains,observed_sessions:{state:'NOT_OBSERVABLE',record_count:1}}}}}).context.observed_sessions,'unresolved');
 
 });
+
+test('Yakima resource directory is source-linked, bilingual-labelled and independent of Rewards enrollment',async()=>{
+ const panel=html.match(/<section class="em-community" id="yakima-community"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(panel);
+ const targets={
+  'sbdc-yakima':'https://wsbdc.org/advisor-location/yakima/',
+  'yvl-business':'https://www.yvl.org/e-resources-a-z/business-resources/',
+  'esd-yakima':'https://esd.wa.gov/jobs-and-training/labor-market-information/reports-and-research/labor-market-county-profiles/yakima-county-profile',
+  'worksource-worker':'https://southcentralworkforce.org/worksource-worker/',
+  'worksource-business':'https://southcentralworkforce.org/worksource-business/',
+  'yvl-career':'https://www.yvl.org/services/other-library-services/',
+  'yvc-resources':'https://yvcc.edu/services/community-support-services.php',
+  'transit-schedules':'https://yakimatransit.org/schedules/',
+  'volunteer-yakima':'https://www.uwcw.org/join-our-team'
+ };
+ const links=[...panel.matchAll(/data-resource-id="([^"]+)" href="([^"]+)"/g)];
+ assert.equal(links.length,9);
+ assert.deepEqual(Object.fromEntries(links.map(m=>[m[1],m[2]])),targets);
+ assert.equal((panel.match(/data-resource-category=/g)||[]).length,3);
+ assert.equal((panel.match(/lang="es"/g)||[]).length,4);
+ assert.match(panel,/Links reviewed December 29, 2026/);
+ assert.match(panel,/No registration, payment, purchase or location access is needed/);
+ assert.match(panel,/No benefit, job, volunteer placement or savings is promised/);
+ const rewards=await import('../public/rewards/model.mjs');
+ assert.deepEqual(rewards.discover({market:'sandbox-yakima'}),[]);
+ const demo=rewards.discover({market:'sandbox-yakima',demo:true});
+ assert.equal(demo.length,3);
+ assert.ok(demo.every(item=>item.synthetic===true&&item.participating===false&&item.offer_active===false));
+ assert.ok(demo.every(item=>!Object.hasOwn(targets,item.id)));
+ assert.match(css,/\.em-community-resources\{/);
+});
