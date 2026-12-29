@@ -142,4 +142,37 @@ test('Yakima public-place consumer joins exact property and FAIE point receipts,
  assert.equal(run({propertyReceipt:{...property,building_point:{...property.building_point,status:'agent_asserted_point'}}}).building_point.value,null);
  assert.throws(()=>run({placeId:'unknown'}),/public_place_required/);
  assert.throws(()=>run({asOf:undefined}),/explicit_as_of_required/);
+
+ const {projectYakimaEnergyContext:energy}=await import('../systemia/evermaps/yakima-place-evidence.mjs');
+ const record={private_detail:'SYNTHETIC COMMERCIAL ROW'};
+ const snapshot={response_profile:'rivet_report_snapshot_v1',evidence_state:'SOURCE_BACKED_OWNED_DOMAIN_ENGINE',access_policy:{tier:'team',authority:'systemia_machine',commercial_access:true},matched_address:'10 N 8th St, Yakima, WA 98901',requested_address:'10 N 8th St, Yakima, WA 98901',state:'WA',city:'Yakima',postal_code:'98901',retrieved_at,latitude:46.6001,longitude:-120.5,source_coverage_manifest:{schema:'evercraft.rivet.source-coverage.v1',generated_at:retrieved_at,domains:{charging_inventory:{state:'CONNECTED',record_count:1},observed_sessions:{state:'OBSERVED_VERIFIED',record_count:1},traffic:{state:'NOT_OBSERVABLE',record_count:0},utility_tariff:{state:'CONNECTED_CANDIDATE_NOT_SERVICE_POINT_VERIFIED',record_count:1},incentives:{state:'CONNECTED_ELIGIBILITY_UNVERIFIED',record_count:1}}},chargers:[record],nearby_observed_usage:[record],traffic:[],utility_rate_candidates:[record],incentives:[record]};
+ const erun=(patch={})=>energy({placeId:'yakima-convention-center',propertyReceipt:property,alievSnapshot:snapshot,asOf,...patch});
+ const e=erun();
+ assert.equal(e.status,'regional_context_candidate_review_required');
+ assert.equal(e.scope,'internal_review_only');
+ assert.equal(e.context.charging_inventory,'candidate_context_present');
+ assert.equal(e.context.observed_sessions,'candidate_context_present');
+ assert.equal(e.context.traffic,'not_observable');
+ assert.equal(e.context.utility_tariff,'candidate_context_present');
+ assert.equal(e.context.incentives,'candidate_context_present');
+ assert.equal(e.context.measured_site_demand,null);
+ assert.equal(e.context.service_capacity,null);
+ assert.equal(e.context.roi,null);
+ assert.equal(e.publication_authorized,false);
+ assert.equal(e.public_data_rights_verified,false);
+ assert.equal(e.site_decision_authorized,false);
+ assert.equal(e.source_authentication_verified,false);
+ assert.ok(!JSON.stringify(e).includes('SYNTHETIC COMMERCIAL ROW'));
+ assert.equal(erun({propertyReceipt:null}).status,'identity_unresolved');
+ assert.equal(erun({placeId:'yakima-air-terminal'}).context,null);
+ assert.equal(erun({alievSnapshot:null}).status,'snapshot_missing');
+ assert.equal(erun({alievSnapshot:{...snapshot,latitude:46.7}}).status,'geocode_separation_requires_review');
+ assert.equal(erun({alievSnapshot:{...snapshot,matched_address:'102 N 3rd St, Yakima, WA 98901'}}).context,null);
+ assert.equal(erun({alievSnapshot:{...snapshot,access_policy:{commercial_access:false}}}).context,null);
+ assert.equal(erun({alievSnapshot:{...snapshot,retrieved_at:'2027-01-01T00:00:00Z'}}).context,null);
+ assert.equal(erun({alievSnapshot:{...snapshot,retrieved_at:'2026-12-28T20:00:00Z'}}).context,null);
+ assert.equal(erun({alievSnapshot:{...snapshot,nearby_observed_usage:[]}}).context.observed_sessions,'unresolved');
+ assert.equal(erun({alievSnapshot:{...snapshot,traffic:[record]}}).context.traffic,'unresolved');
+ assert.equal(erun({alievSnapshot:{...snapshot,source_coverage_manifest:{...snapshot.source_coverage_manifest,domains:{...snapshot.source_coverage_manifest.domains,observed_sessions:{state:'NOT_OBSERVABLE',record_count:1}}}}}).context.observed_sessions,'unresolved');
+
 });
