@@ -294,3 +294,29 @@ export function inspectOwnedAliEvGlobalLayer({stateDir,entityName,limit=50,curso
     return {...base,state,response_capped:null,next_cursor:null,examined_count:null,returned_count:null,withheld_count:null,read_metrics:null,rows:[]};
   }
 }
+
+// Active AliEV review projection, not a legacy report replacement or a paid fulfillment path.
+export function buildAliEvSiteEvidenceReview({snapshot,expectedAddress}={}){
+ const addr=v=>typeof v==='string'&&v.trim().length>0&&v.length<=512?v.trim().replace(/\s+/g,' ').toLowerCase():null;
+ const expected=addr(expectedAddress);
+ if(!expected)throw Error('aliev_review_expected_address_required');
+ const base={schema:'evercraft.aliev.single-site-evidence-review.v1',product_id:'aliev-site-opportunity-snapshot-v1',scope:'single_site_evidence_review',offer_binding_verified:false,commercial_rights_verified:false,source_authenticity_verified:false,delivery_authorized:false,complete_three_node_pilot:false,verified_diligence_signal:false};
+ const matched=addr(snapshot?.matched_address),requested=addr(snapshot?.requested_address);
+ if(!matched||!requested||matched!==expected||requested!==expected)return {...base,state:'HELD_ADDRESS_BINDING',address_review:'exact_text_match_required',sections:[]};
+ const manifest=snapshot?.source_coverage_manifest;
+ if(manifest?.schema!=='evercraft.rivet.source-coverage.v1'||!manifest.domains||!REQUIRED_DOMAINS.every(k=>typeof manifest.domains[k]?.state==='string'&&manifest.domains[k].state.trim()))return {...base,state:'HELD_SOURCE_MANIFEST',address_review:'text_match_only_not_parcel_identity',sections:[]};
+ const review=snapshot?.session_evidence_review,fresh=snapshot?.session_freshness,usage=snapshot?.nearby_observed_usage;
+ const expectedSessionState=Array.isArray(usage)&&usage.length?'USAGE_RECORDS_PRESENT_REVIEW_REQUIRED':'NOT_OBSERVABLE';
+ const countOk=Array.isArray(usage)&&review?.returned_candidate_records===usage.length&&manifest.domains.observed_sessions.record_count===usage.length;
+ if(!countOk||review?.schema!=='evercraft.aliev.site-session-evidence-review.v1'||review.state!==expectedSessionState||manifest.domains.observed_sessions.state!==expectedSessionState||snapshot.coverage_contract?.sessions_utilization?.state!==expectedSessionState||review.observed_session_total!==null||review.verified_diligence_signal!==false||fresh?.source_scan_receipt_verified!==false||fresh.refreshed_at!==null||fresh.refresh_age_minutes!==null||fresh.current_coverage_verified!==false)return {...base,state:'HELD_SESSION_CONTRACT',address_review:'text_match_only_not_parcel_identity',sections:[]};
+ const iso=v=>{if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(v))return null;const n=Date.parse(v);return Number.isFinite(n)&&new Date(n).toISOString()===v?v:null;};
+ const recomputed=buildSessionFreshness(usage,snapshot.retrieved_at);
+ const comparable=['refreshed_at','refresh_age_minutes','latest_observed_at','freshness_state','last_local_retrieval_at','latest_aggregate_period_start','latest_aggregate_period_end','observed_record_count'];
+ if(comparable.some(k=>fresh[k]!==recomputed[k]))return {...base,state:'HELD_SESSION_TIMESTAMP_MISMATCH',address_review:'text_match_only_not_parcel_identity',sections:[]};
+ const sections=REQUIRED_DOMAINS.map(domain=>{
+  const d=manifest.domains[domain];
+  const count=Number.isSafeInteger(d.record_count)&&d.record_count>=0?d.record_count:null;
+  return {domain,state:domain==='observed_sessions'?expectedSessionState:count===null?'UNKNOWN_RECORD_COUNT':count===0?'NO_RETURNED_RECORDS':'RETURNED_RECORDS_REVIEW_REQUIRED',returned_record_count:count,source_claims_verified:false};
+ });
+ return {...base,state:'HUMAN_REVIEW_REQUIRED',address_review:'text_match_only_not_parcel_identity',site_address:snapshot.matched_address,sections,session_evidence:{state:expectedSessionState,returned_candidate_records:usage.length,observed_session_total:null,verified_source_refresh_at:null,local_retrieval_metadata_at:iso(recomputed.last_local_retrieval_at),latest_explicit_event_timestamp:iso(recomputed.latest_observed_at),aggregate_period_end:iso(recomputed.latest_aggregate_period_end),cross_source_overlap_reconciled:false,labels:{refresh:'Verified source refresh unavailable',observations:recomputed.latest_observed_at?'Explicit event timestamp in stored evidence; not verified live coverage':'Actual event timestamp unavailable',aggregate_period:'Aggregate coverage boundary, not a charging event'}},next_review:['Confirm exact parcel or host site identity','Verify source lineage, geographic scope and commercial rights','Resolve charging inventory, observation overlap and actual source freshness','Confirm utility, tariff, traffic and planning evidence for the exact site','Confirm purchased offer and human delivery review']};
+}
