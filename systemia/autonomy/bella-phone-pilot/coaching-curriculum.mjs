@@ -213,3 +213,56 @@ export function reviewCoachingPreference(input){
    production_authorized:false
  });
 }
+
+// Version-bound display cards. A reviewer must return the digest they actually
+// received, not have the receiver silently attach today's wording to an old vote.
+export function coachingReviewCard(caseId,turn){
+ if(!Number.isSafeInteger(turn)||turn<1)throw Error('invalid_coaching_turn');
+ const row=replayCoachingCase(caseId).turns[turn-1];
+ if(!row)throw Error('invalid_coaching_turn');
+ const card={schema:'evercraft.bella.synthetic-review-card.v1',case_id:caseId,turn,
+   caller:row.caller,candidate:row.coaching_candidate,rejected:row.rejected_example,
+   original_review_key:row.decision.review_key};
+ return Object.freeze({...card,card_sha256:createHash('sha256').update(JSON.stringify(card)).digest('hex')});
+}
+export function reviewBoundCoachingPreference(input){
+ if(!exact(input,['schema','case_id','turn','selection','card_sha256'])||
+    input.schema!=='evercraft.bella.synthetic-preference.v2'||
+    typeof input.card_sha256!=='string'||!/^[a-f0-9]{64}$/.test(input.card_sha256))
+    throw Error('invalid_bound_coaching_preference');
+ const review=reviewCoachingPreference({schema:'evercraft.bella.synthetic-preference.v1',
+   case_id:input.case_id,turn:input.turn,selection:input.selection});
+ const current=coachingReviewCard(input.case_id,input.turn);
+ const matched=input.card_sha256===current.card_sha256;
+ return Object.freeze({...review,schema:'evercraft.bella.synthetic-bound-preference-review.v1',
+   submitted_card_sha256:input.card_sha256,current_card_sha256:current.card_sha256,
+   wording_version_matched:matched,
+   disposition:matched?review.disposition:'stale_wording_hold_for_review',
+   reviewer_identity_verified:false,preference_persisted:false});
+}
+// Produce the next review queue from explicitly submitted, version-bound votes.
+// Conflicting or stale votes remain held; no vote is silently treated as consent.
+// This is scheduling of review items in memory only, not a scheduler or training run.
+export function buildCoachingReviewQueue(inputs){
+ if(!Array.isArray(inputs)||inputs.length>120)throw Error('invalid_coaching_review_batch');
+ const groups=new Map();
+ for(const input of inputs){
+   const r=reviewBoundCoachingPreference(input);
+   const key=r.case_id+':'+r.turn;
+   const group=groups.get(key)||[];
+   group.push(r);groups.set(key,group);
+ }
+ const items=coachingCases.flatMap(c=>c.turns.map((_,i)=>{
+   const card=coachingReviewCard(c.id,i+1);
+   const group=groups.get(c.id+':'+(i+1))||[];
+   const stale=group.some(r=>!r.wording_version_matched);
+   const negative=group.some(r=>r.declared_selection!=='candidate');
+   const state=stale?'stale_feedback_recheck':negative?'revise_wording':group.length?'preferred_for_review':'awaiting_feedback';
+   return {card,state,declared_vote_count:group.length};
+ }));
+ const rank={stale_feedback_recheck:0,revise_wording:1,awaiting_feedback:2,preferred_for_review:3};
+ items.sort((a,b)=>rank[a.state]-rank[b.state]);
+ return {schema:'evercraft.bella.synthetic-coaching-review-queue.v1',items,
+   reviewer_identity_verified:false,preference_persisted:false,
+   model_training_performed:false,speech_authorized:false,production_authorized:false};
+}
