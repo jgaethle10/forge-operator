@@ -31,3 +31,32 @@ export function projectYakimaPlaceEvidence({placeId,propertyReceipt,femaReceipt,
  result.fema_zone={status:"point_classification_candidate_review_required",value:z[0].flood_zone,source_ref:zoneSource,retrieved_at:f.retrieved_at};
  return result;
 }
+
+// Internal consumer only: reuse AliEV source-engine snapshot semantics; no new source collection or public commercial data exposure.
+export function projectYakimaEnergyContext({placeId,propertyReceipt,alievSnapshot,asOf}={}){
+ const base=projectYakimaPlaceEvidence({placeId,propertyReceipt,asOf});
+ const result={schema:"evercraft.evermaps.yakima-energy-context.v1",place_id:base.place_id,as_of:base.as_of,status:"identity_unresolved",scope:"internal_review_only",context:null,independent_review_required:true,source_authentication_verified:false,public_data_rights_verified:false,publication_authorized:false,site_decision_authorized:false};
+ if(base.building_point.value===null)return result;
+ if(!alievSnapshot){result.status="snapshot_missing";return result;}
+ const s=alievSnapshot,m=s.source_coverage_manifest;
+ const norm=v=>typeof v==="string"?v.trim().toUpperCase().replace(/[,.]/g,"").replace(/\s+/g," "):"";
+ const addresses=placeId==="yakima-convention-center"?["10 N 8TH ST YAKIMA WA 98901","10 NORTH 8TH STREET YAKIMA WA 98901","10 N 8TH STREET YAKIMA WA 98901"]:["102 N 3RD ST YAKIMA WA 98901","102 NORTH 3RD STREET YAKIMA WA 98901","102 N 3RD STREET YAKIMA WA 98901"];
+ const date=t=>typeof t==="string"&&Number.isFinite(Date.parse(t));
+ if(s.response_profile!=="rivet_report_snapshot_v1"||s.evidence_state!=="SOURCE_BACKED_OWNED_DOMAIN_ENGINE"||s.access_policy?.tier!=="team"||s.access_policy?.authority!=="systemia_machine"||s.access_policy?.commercial_access!==true||!addresses.includes(norm(s.matched_address))||!addresses.includes(norm(s.requested_address))||s.state!=="WA"||norm(s.city)!=="YAKIMA"||s.postal_code!=="98901"||!date(s.retrieved_at)||Date.parse(s.retrieved_at)>Date.parse(base.as_of)||Date.parse(s.retrieved_at)<Date.parse(base.parcel.retrieved_at)||m?.schema!=="evercraft.rivet.source-coverage.v1"||m.generated_at!==s.retrieved_at||!Number.isFinite(s.latitude)||!Number.isFinite(s.longitude)||s.latitude<45.8||s.latitude>47.2||s.longitude< -122||s.longitude> -119.5){result.status="snapshot_identity_or_provenance_unresolved";return result;}
+ // Distinct geocodes may differ. A bounded proximity test admits regional context only, never a parcel/service-point join.
+ const q=base.building_point.value,rad=x=>x*Math.PI/180;
+ const h=Math.sin(rad(s.latitude-q.latitude)/2)**2+Math.cos(rad(q.latitude))*Math.cos(rad(s.latitude))*Math.sin(rad(s.longitude-q.longitude)/2)**2;
+ const meters=6371000*2*Math.asin(Math.sqrt(Math.min(1,Math.max(0,h))));
+ if(meters>100){result.status="geocode_separation_requires_review";return result;}
+ const domains=m.domains;
+ const coverage=(key,allowed,rows)=>{
+  const d=domains?.[key];
+  if(!d||!allowed.includes(d.state)||!Number.isSafeInteger(d.record_count)||d.record_count<0||!Array.isArray(rows)||rows.length!==d.record_count)return "unresolved";
+  if(d.state==="NOT_OBSERVABLE")return d.record_count===0?"not_observable":"unresolved";
+  return d.record_count>0?"candidate_context_present":"unresolved";
+ };
+ result.status="regional_context_candidate_review_required";
+ // No private commercial rows, counts, session totals, addresses or financial estimates cross the consumer boundary.
+ result.context={retrieved_at:s.retrieved_at,geocode_scope:"within_100m_of_candidate_building_point_not_parcel_verified",charging_inventory:coverage("charging_inventory",["CONNECTED","NOT_OBSERVABLE"],s.chargers),observed_sessions:coverage("observed_sessions",["OBSERVED_VERIFIED","NOT_OBSERVABLE"],s.nearby_observed_usage),traffic:coverage("traffic",["CONNECTED","NOT_OBSERVABLE"],s.traffic),utility_tariff:coverage("utility_tariff",["CONNECTED_CANDIDATE_NOT_SERVICE_POINT_VERIFIED","NOT_OBSERVABLE"],s.utility_rate_candidates),incentives:coverage("incentives",["CONNECTED_ELIGIBILITY_UNVERIFIED","NOT_OBSERVABLE"],s.incentives),measured_site_demand:null,service_capacity:null,roi:null};
+ return result;
+}
