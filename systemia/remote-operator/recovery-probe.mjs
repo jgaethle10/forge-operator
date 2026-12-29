@@ -1,10 +1,10 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { validateRemoteOperatorStatus } from '../../scripts/validate-fabric-remote-operator-status.mjs';
 
 const NODE='evercraft-node002-nextgen';
 const HASH=/^sha256:[a-f0-9]{64}$/;
 const BROKER=/^remote_broker_[a-f0-9]{24}$/;
-const PROGRAMS=new Set(['git','npm','systemctl','journalctl']);
 
 // The expected identity is supplied independently from the private owner/Yard
 // record. It is never learned by trusting the same server being checked.
@@ -74,15 +74,10 @@ export async function probeRemoteRecovery({
     out.reachable=true;
     out.authenticated_status_observed=true;
     const b=status.body;
-    if(b.ok!==true||b.schema!=='evercraft.remote-operator.status.v1'||
-        !/^remote_operator_[a-f0-9]{20}$/.test(b.instance_id||'')||
-        !Array.isArray(b.roots)||!b.roots.includes('home')||
-        b.filesystem?.sensitive_path_read_block!==true||
-        b.receipt_semantics!=='hashes_and_metadata_only'||
-        b.execution?.mode!=='bounded-program'||b.execution?.interactive_tty!==false||
-        b.execution?.root_privilege!==false||b.execution?.ambient_secret_environment_forwarded!==false||
-        !Array.isArray(b.execution?.programs)||!b.execution.programs.includes('git')||
-        !b.execution.programs.every(x=>PROGRAMS.has(x))||
+    if(!validateRemoteOperatorStatus(b).valid||
+        !/^remote_operator_[a-f0-9]{20}$/.test(b.instance_id)||
+        !b.roots.includes('home')||
+        !b.execution.programs.includes('git')||
         b.network_observation?.schema!=='evercraft.node-network-observation.v1'||
         b.network_observation?.authority?.read_only!==true)
       return hold('remote_operator_contract_invalid');

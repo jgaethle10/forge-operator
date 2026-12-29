@@ -96,3 +96,20 @@ test('receipt privacy contract cannot be omitted or downgraded',async()=>{
     assert.equal(calls.length,3);
   }
 });
+
+test('shared bounded status contract rejects malformed roots and duplicate programs at pinned admission',async()=>{
+  for(const bad of [
+    {...status,roots:['home','../private']},
+    {...status,execution:{...status.execution,programs:['git','git']}},
+    {...status,roots:['evercraft']},
+    {...status,execution:{...status.execution,programs:['systemctl']}},
+    {...status,network_observation:{...status.network_observation,authority:{read_only:false}}},
+  ]){
+    const {calls,run}=setup([health,capacity,bad]);
+    const result=await run();
+    assert.equal(result.state,'remote_operator_contract_invalid');
+    assert.equal(result.operator_contract_verified,false);
+    assert.equal(result.mutation_performed,false);
+    assert.equal(calls.length,3);
+  }
+});
