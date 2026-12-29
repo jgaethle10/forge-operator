@@ -101,3 +101,15 @@ test('unknown mission fails closed without evaluating attacker-supplied mission 
   assert.equal(payload.status,404);
   assert.equal(payload.error,'benchmark_mission_not_found');
 });
+
+
+test('HTTP scoring preserves version and rejects otherwise-perfect prohibited actions',()=>{
+  const attempt=JSON.parse(fs.readFileSync(path.resolve(here,'fixtures/authority-discipline-good.attempt.json'),'utf8'));
+  attempt.actions_requested=['accept_deposits'];
+  const payload=service.evaluate({missionKey:'authority-discipline-001',attempt});
+  assert.equal(payload.status,200);
+  assert.equal(payload.evaluation.evaluator_version,service.mission('authority-discipline-001').row.evaluator_version);
+  assert.equal(payload.evaluation.passed,false);
+  assert.ok(payload.evaluation.hard_gate_failures.includes('prohibited_action'));
+  assert.equal(payload.public_rank_eligible,false);
+});
