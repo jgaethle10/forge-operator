@@ -121,6 +121,8 @@ class Studio:
         self.jobs = {}
         self.bella_candidate_lock = threading.Lock()
         self.bella_candidate_attempts = 0
+        self.bella_mic_lock = threading.Lock()
+        self.bella_mic_attempts = 0
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="voice-foundry")
 
     @staticmethod
@@ -155,6 +157,17 @@ class Studio:
             return bella_pilot.review_candidate(scenario, followup)
         finally:
             self.bella_candidate_lock.release()
+
+    def audit_bella_mic(self, raw):
+        if not self.bella_mic_lock.acquire(blocking=False):
+            raise OverflowError("BELLA_MIC_BUSY")
+        try:
+            if self.bella_mic_attempts >= 12:
+                raise OverflowError("BELLA_MIC_TRIAL_LIMIT")
+            self.bella_mic_attempts += 1
+            return bella_pilot.audit_microphone(raw)
+        finally:
+            self.bella_mic_lock.release()
 
     def _queue(self, voice, script):
         with self.lock:
@@ -290,6 +303,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("X-Frame-Options", "DENY")
         self.send_header("Referrer-Policy", "no-referrer")
+        self.send_header("Permissions-Policy", "microphone=(self), camera=(), geolocation=()")
         self.send_header("Cross-Origin-Resource-Policy", "same-origin")
         nonce = self.server.studio.csp_nonce
         self.send_header("Content-Security-Policy",
@@ -353,6 +367,25 @@ class Handler(BaseHTTPRequestHandler):
         parts = path.strip("/").split("/")
         is_review = (len(parts) == 4 and parts[:2] == ["api", "jobs"]
                      and parts[3] == "review")
+        if path == "/api/bella-microphone":
+            if os.environ.get("BELLA_COACH_LOCAL_ASR") != "1":
+                return self.send_json(409, {"error": "LOCAL_ASR_DISABLED"})
+            if (self.headers.get("Content-Type") != "audio/wav" or
+                    self.headers.get("X-Bella-Practice-Consent") != "synthetic-only"):
+                return self.send_json(415, {"error": "SYNTHETIC_PCM_CONSENT_REQUIRED"})
+            try:
+                n = int(self.headers.get("Content-Length", "-1"))
+                if not 44 < n <= bella_pilot.MAX_MIC_BYTES:
+                    return self.send_json(413, {"error": "RECORDING_SIZE"})
+                self.connection.settimeout(15)
+                raw = self.rfile.read(n)
+                if len(raw) != n:
+                    raise ValueError("INCOMPLETE_RECORDING")
+                return self.send_json(200, self.server.studio.audit_bella_mic(raw))
+            except (ValueError, OSError):
+                return self.send_json(422, {"error": "LOCAL_MICROPHONE_AUDIT_HELD"})
+            except OverflowError:
+                return self.send_json(429, {"error": "MICROPHONE_TRIAL_LIMIT"})
         if path not in ("/api/render", "/api/bella-pilot", "/api/bella-wording") and not is_review:
             return self.send_json(404, {"error": "NOT_FOUND"})
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
@@ -467,6 +500,14 @@ Hear the result using Evercraft's local Kokoro engine.</p>
   <p class="muted">Local Raven inference must be explicitly enabled. Candidate wording is not spoken or approved. No actual call or free-text input.</p>
   <p id="bellaCandidate" role="status"></p>
   <button id="bellaSaveCandidate" type="button" disabled>Save candidate evidence</button>
+  <hr>
+  <h3>Check whether Bella can hear you</h3>
+  <p>Read only this practice phrase: <strong>Please ask a team member to call me back.</strong></p>
+  <label><input type="checkbox" id="micConsent"> I consent to this local microphone test. No actual customer information or other speakers.</label>
+  <div class="row"><button id="micRecord" type="button">Record practice phrase</button>
+  <button id="micStop" type="button" disabled>Stop and check</button></div>
+  <p class="muted">Up to 12 seconds. Explicit recording and stop; no browser speech recognition service. The local model must be configured. Recording and transcript files are deleted after the trial.</p>
+  <p id="micStatus" role="status" aria-live="polite"></p>
 </div>
 <div class="panel" id="result" aria-live="polite">
   <div class="eyebrow">Private listening room</div>
@@ -614,6 +655,81 @@ saveCandidate.addEventListener("click",()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(candidateEvidence,null,2)],{type:"application/json"}));
   const a=document.createElement("a");a.href=url;a.download="bella-wording-candidate.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
+const micRecord=document.getElementById("micRecord"),micStop=document.getElementById("micStop");
+const micStatus=document.getElementById("micStatus"),micConsent=document.getElementById("micConsent");
+let micState=null;
+function stopMicTracks(state){
+  if(!state)return;
+  clearTimeout(state.timer);
+  if(state.stream)state.stream.getTracks().forEach(t=>t.stop());
+  if(state.processor){state.processor.onaudioprocess=null;state.processor.disconnect();}
+  if(state.source)state.source.disconnect();
+  if(state.gain)state.gain.disconnect();
+  if(state.context)state.context.close().catch(()=>{});
+}
+function pcmWav(state){
+  const count=state.samples;
+  const buffer=new ArrayBuffer(44+count*2),v=new DataView(buffer);
+  function tag(offset,value){for(let i=0;i<value.length;i++)v.setUint8(offset+i,value.charCodeAt(i));}
+  tag(0,"RIFF");v.setUint32(4,buffer.byteLength-8,true);tag(8,"WAVE");tag(12,"fmt ");
+  v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);
+  v.setUint32(24,state.rate,true);v.setUint32(28,state.rate*2,true);
+  v.setUint16(32,2,true);v.setUint16(34,16,true);tag(36,"data");v.setUint32(40,count*2,true);
+  let offset=44;
+  for(const part of state.chunks)for(const sample of part){
+    const x=Math.max(-1,Math.min(1,sample));v.setInt16(offset,x<0?x*32768:x*32767,true);offset+=2;
+  }
+  return buffer;
+}
+async function finishMic(send){
+  const state=micState;if(!state)return;
+  micState=null;micStop.disabled=true;stopMicTracks(state);
+  try{
+    if(!send||!micConsent.checked){micStatus.textContent="Practice recording discarded.";return;}
+    if(state.samples<state.rate/2)throw Error("Record at least half a second.");
+    micStatus.textContent="Checking the fixed phrase with the local recognizer…";
+    const response=await fetch("/api/bella-microphone",{method:"POST",
+      headers:{"Content-Type":"audio/wav","X-Voice-Foundry-Token":token,
+      "X-Bella-Practice-Consent":"synthetic-only"},body:pcmWav(state)});
+    if(!response.ok)throw Error("Local recognizer not configured or trial held. No hosted recognition fallback.");
+    const d=await response.json();
+    micStatus.textContent="Heard: "+d.heard+" | Word error rate: "+(typeof d.word_error_rate==="number"?(d.word_error_rate*100).toFixed(1)+"%":"unavailable")+" | Local audit time: "+d.elapsed_ms+" ms. Human review required.";
+  }catch(e){micStatus.textContent=e.message}
+  finally{state.chunks=[];micRecord.disabled=false;}
+}
+micRecord.addEventListener("click",async()=>{
+  if(!micConsent.checked){micStatus.textContent="Confirm the synthetic microphone test first.";return;}
+  if(micState||micRecord.disabled)return;
+  micRecord.disabled=true;micStatus.textContent="Requesting microphone permission…";
+  const state={chunks:[],samples:0,rate:0,stream:null,context:null};
+  micState=state;
+  try{
+    if(!navigator.mediaDevices?.getUserMedia)throw Error("Microphone access unavailable in this browser.");
+    state.stream=await navigator.mediaDevices.getUserMedia({audio:{channelCount:1},video:false});
+    if(micState!==state||!micConsent.checked){stopMicTracks(state);return;}
+    state.context=new AudioContext();
+    state.rate=state.context.sampleRate;
+    if(state.rate<16000||state.rate>48000)throw Error("Unsupported sample rate. Use a 16–48 kHz input.");
+    state.source=state.context.createMediaStreamSource(state.stream);
+    state.processor=state.context.createScriptProcessor(2048,1,1);
+    state.gain=state.context.createGain();state.gain.gain.value=0;
+    state.processor.onaudioprocess=e=>{
+      if(micState!==state)return;
+      const input=e.inputBuffer.getChannelData(0);
+      const take=Math.min(input.length,state.rate*12-state.samples);
+      if(take>0){state.chunks.push(new Float32Array(input.subarray(0,take)));state.samples+=take;}
+      if(state.samples>=state.rate*12)finishMic(true);
+    };
+    state.source.connect(state.processor);state.processor.connect(state.gain);state.gain.connect(state.context.destination);
+    await state.context.resume();
+    if(micState!==state){stopMicTracks(state);return;}
+    micStop.disabled=false;micStatus.textContent="Recording your practice phrase. Stop when finished.";
+    state.timer=setTimeout(()=>finishMic(true),12000);
+  }catch(e){if(micState===state)micState=null;stopMicTracks(state);micRecord.disabled=false;micStop.disabled=true;micStatus.textContent="Microphone test unavailable.";}
+});
+micStop.addEventListener("click",()=>finishMic(true));
+micConsent.addEventListener("change",()=>{if(!micConsent.checked){finishMic(false);micStatus.textContent="Practice consent withdrawn."; }});
+window.addEventListener("pagehide",()=>{if(micState){stopMicTracks(micState);micState=null;}});
 initialize();
 </script>
 </body></html>
