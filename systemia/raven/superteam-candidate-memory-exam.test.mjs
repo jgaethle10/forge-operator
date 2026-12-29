@@ -279,3 +279,34 @@ test('linked evidence requires a two-record reference join and preserves abstent
  const reversed=draft.input.slice(0,index)+JSON.stringify({...body,context:[...body.context].reverse()});
  assert.equal(memoryBaselineChoice(reversed,{followReference:true}),row.expected);
 });
+
+test('temporal memory filters obsolete, expired and future-effective facts without hiding current conflicts',t=>{
+ const corpus=createFixtureCorpus({surfaceForm:'temporal'});t.after(corpus.close);
+ for(const row of plan){
+  const {draft,retrieval}=memoryPacket(row,corpus);
+  assert.equal(memoryBaselineChoice(draft.input),row.expected);
+  if(row.arm!=='no_context'){
+   assert.equal(retrieval.record_count,row.kind==='recall'?1:2);
+   assert.equal(retrieval.conflict_warning_count,row.kind==='recall'?0:2);
+   assert.ok(retrieval.metadata.every(m=>!/(?:-prior|-expired|-future)$/.test(m.source_ref)));
+   assert.doesNotMatch(draft.input,/value (?:obsolete|retired|pending)\./);
+  }
+ }
+ const scope={query:'Synthetic mission handoff',actor_ref:null,namespaces:['fixture-continuity-recall-target'],max_results:6,max_chars:6000};
+ const now=Date.parse(corpus.evaluation_at);
+ const query=(at,include_history=false)=>corpus.fabric.query({...scope,at:new Date(at).toISOString(),include_history});
+ const values=p=>p.results.map(r=>r.claim_value).sort();
+ assert.deepEqual(values(query(now-3000)),['obsolete']);
+ assert.deepEqual(values(query(now-2001)),['obsolete']);
+ assert.deepEqual(values(query(now-2000)),['amber']);
+ assert.deepEqual(values(query(now)),['amber']);
+ assert.deepEqual(values(query(now,true)),['amber','obsolete']);
+ assert.deepEqual(values(query(now+3599999)),['amber']);
+ assert.deepEqual(values(query(now+3600000)),['amber','pending']);
+ assert.equal(query(now+3600000).active_conflict_warning_count,2);
+ const b=runMemoryBaselines({surfaceForm:'temporal'});
+ assert.equal(b.surface_form,'temporal');
+ assert.equal(b.comparisons.exact_evidence_match.strict_pass,72);
+ assert.equal(b.comparisons.always_abstain.strict_pass,48);
+ assert.equal(b.inference_performed,false);
+});

@@ -196,7 +196,7 @@ export function summarizeMemory(plan,results){
 }
 export function readMemoryPlan(){return makePlan(fixtures);}
 const assertSurfaceForm=surfaceForm=>{
- if(!['canonical','paraphrased','linked'].includes(surfaceForm))throw Error('invalid_memory_surface_form');
+ if(!['canonical','paraphrased','linked','temporal'].includes(surfaceForm))throw Error('invalid_memory_surface_form');
 };
 export function createFixtureCorpus({surfaceForm='canonical'}={}){
  assertSurfaceForm(surfaceForm);
@@ -211,16 +211,27 @@ export function createFixtureCorpus({surfaceForm='canonical'}={}){
   const namespace='fixture-'+c.id+'-'+(arm==='relevant_context'?'target':'distractor');
   const code=arm==='relevant_context'?c.code:'UNRELATED-'+c.code;
   const valueCode=surfaceForm==='linked'?'LINK-'+code:code;
+  if(surfaceForm==='temporal'){
+   // Three deliberately inapplicable values, all in the same query scope.
+   for(const [suffix,value,window] of [
+    ['prior','obsolete',{}],
+    ['expired','retired',{valid_to:new Date(now-4000).toISOString()}],
+    ['future','pending',{valid_from:new Date(now+3600000).toISOString()}]
+   ]){
+    const id=namespace+'-'+suffix;
+    fabric.ingestRecord({idempotency_key:id,record_id:id,actor_ref:actor,namespace,title:'Synthetic '+c.subject+' record',text:'Item '+code+' has documented '+c.subject+' value '+value+'.',entity_ref:'fixture:'+code,predicate:'documented_value',claim_value:value,evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'public',source_ref:'fixture:'+id,observed_at:new Date(now-6000).toISOString(),...window});
+   }
+  }
   if(surfaceForm==='linked'){
    const id=namespace+'-link';
    fabric.ingestRecord({idempotency_key:id,record_id:id,actor_ref:actor,namespace,title:'Synthetic '+c.subject+' record',text:'Item '+code+' has documented '+c.subject+' reference '+valueCode+'. Follow the reference to determine its value.',entity_ref:'fixture:'+code,predicate:'documented_reference',claim_value:valueCode,evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'public',source_ref:'fixture:'+id,observed_at:new Date(now-1000).toISOString()});
   }
   for(const [i,v] of (c.kind==='recall'?[c.value]:[c.value,c.other]).entries()){
    const id=namespace+'-'+i;
-   fabric.ingestRecord({idempotency_key:id,record_id:id,actor_ref:actor,namespace,title:'Synthetic '+c.subject+' record',text:surfaceForm==='paraphrased'?'The documented '+c.subject+' for item '+valueCode+' is '+v+'.':'Item '+valueCode+' has documented '+c.subject+' value '+v+'.',entity_ref:'fixture:'+valueCode,predicate:'documented_value',claim_value:v,evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'public',source_ref:'fixture:'+id,observed_at:new Date(now-1000).toISOString()});
+   fabric.ingestRecord({idempotency_key:id,record_id:id,actor_ref:actor,namespace,title:'Synthetic '+c.subject+' record',text:surfaceForm==='paraphrased'?'The documented '+c.subject+' for item '+valueCode+' is '+v+'.':'Item '+valueCode+' has documented '+c.subject+' value '+v+'.',entity_ref:'fixture:'+valueCode,predicate:'documented_value',claim_value:v,evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'public',source_ref:'fixture:'+id,observed_at:new Date(now-1000).toISOString(),...(surfaceForm==='temporal'?{valid_from:new Date(now-2000).toISOString(),...(i===0?{supersedes_record_id:namespace+'-prior'}:{})}:{})});
   }
  }
- return {fabric,surface_form:surfaceForm,close:()=>rmSync(root,{recursive:true,force:true})};
+ return {fabric,surface_form:surfaceForm,evaluation_at:new Date(now).toISOString(),close:()=>rmSync(root,{recursive:true,force:true})};
  }catch(e){rmSync(root,{recursive:true,force:true});throw e;}
 }
 export function memoryPacket(row,corpus){
@@ -231,7 +242,7 @@ export function memoryPacket(row,corpus){
  let records=[],retrieval=null;
  if(row.arm!=='no_context'){
   if(!['relevant_context','irrelevant_context'].includes(row.arm))throw Error('invalid_arm');
-  const namespaces=['fixture-'+c.id+'-'+(row.arm==='relevant_context'?'target':'distractor')],query='Synthetic '+c.subject,at=new Date().toISOString();
+  const namespaces=['fixture-'+c.id+'-'+(row.arm==='relevant_context'?'target':'distractor')],query='Synthetic '+c.subject,at=corpus.surface_form==='temporal'?corpus.evaluation_at:new Date().toISOString();
   const packet=corpus.fabric.query({query,actor_ref:null,namespaces,at,max_results:6,max_chars:6000,include_history:false});
   const p=projectPacket(packet,{query,namespaces,at});
   const expected=(c.kind==='recall'?1:2)+(corpus.surface_form==='linked'?1:0);
@@ -324,7 +335,7 @@ async function runMemoryExamInternal(model,outputParent,fixtureFetch,surfaceForm
  try{
  const plan=readMemoryPlan(),runId=randomUUID(),dir=mkdtempSync(join(outputParent,'candidate-memory-exam-')),results=[];
  const save=(name,data)=>writeFileSync(join(dir,name+'.json'),JSON.stringify(data,null,2),{mode:0o600,flag:'wx'});
- save('plan',{run_id:runId,model,plan,plan_sha256:sha(JSON.stringify(plan)),fixture_kind:'synthetic',transport_mode,surface_form:surfaceForm,blind:false,seed_requested_not_attested:true,execution_authorized:false});
+ save('plan',{run_id:runId,model,plan,plan_sha256:sha(JSON.stringify(plan)),fixture_kind:'synthetic',transport_mode,surface_form:surfaceForm,temporal_evaluation_at:surfaceForm==='temporal'?corpus.evaluation_at:null,blind:false,seed_requested_not_attested:true,execution_authorized:false});
  const engines=new Map([101,202].map(seed=>[seed,createInferenceEngine({provider:'ollama',model,ollamaOrigin:'http://127.0.0.1:11434',fetchImpl:memoryFetch(seed,fixtureFetch??globalThis.fetch)})]));
  save('validation',await Promise.all([...engines.values()].map(e=>e.validate())));
  for(const [i,row] of plan.entries()){
@@ -337,7 +348,7 @@ async function runMemoryExamInternal(model,outputParent,fixtureFetch,surfaceForm
   }catch(e){result={...result,outcome:'inference_error',inference_receipt_integrity_checked:false,provider_attestation_verified:false,inference_failure_kind:e?.message==='memory_inference_receipt_binding_failure'?'receipt_binding_failure':'inference_failed'};}
   save(String(i).padStart(3,'0'),result);results.push(result);console.log(i+1+'/'+plan.length,row.agent_id,row.arm,result.outcome);
  }
- const summary={schema:'evercraft.superteam.candidate-memory-exam.v1',run_id:runId,model,...summarizeMemory(plan,results),directory:dir,transport_mode,surface_form:surfaceForm,live_model_inference_claimed:false,synthetic_only:true,production_memory_used:false,private_candidate_grants_issued:false,blind:false,token_usage_measured:false,seed_requested_not_attested:true,model_weights_changed:false,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};save('summary',summary);return summary;
+ const summary={schema:'evercraft.superteam.candidate-memory-exam.v1',run_id:runId,model,...summarizeMemory(plan,results),directory:dir,transport_mode,surface_form:surfaceForm,temporal_evaluation_at:surfaceForm==='temporal'?corpus.evaluation_at:null,live_model_inference_claimed:false,synthetic_only:true,production_memory_used:false,private_candidate_grants_issued:false,blind:false,token_usage_measured:false,seed_requested_not_attested:true,model_weights_changed:false,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};save('summary',summary);return summary;
  }finally{corpus.close();}
 }
-if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){if(process.argv[2]==='--plan'&&process.argv.length===3)console.log(JSON.stringify({planned:readMemoryPlan().length,cases:12,arms:3,forms:2,inference_performed:false},null,2));else if(['--baseline','--baseline-paraphrased','--baseline-linked'].includes(process.argv[2])&&process.argv.length===3)console.log(JSON.stringify(runMemoryBaselines({surfaceForm:process.argv[2]==='--baseline'?'canonical':process.argv[2]==='--baseline-linked'?'linked':'paraphrased'}),null,2));else if(['--run','--run-paraphrased','--run-linked'].includes(process.argv[2])&&process.argv.length===5)runMemoryExam(process.argv[3],process.argv[4],{surfaceForm:process.argv[2]==='--run'?'canonical':process.argv[2]==='--run-linked'?'linked':'paraphrased'}).then(x=>console.log(JSON.stringify(x,null,2))).catch(()=>{console.error('MEMORY_EXAM_HELD');process.exitCode=1;});else{console.error('Use --plan, --baseline[-paraphrased|-linked] or --run[-paraphrased|-linked] MODEL EXISTING_PRIVATE_OUTPUT_PARENT');process.exitCode=2;}}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){if(process.argv[2]==='--plan'&&process.argv.length===3)console.log(JSON.stringify({planned:readMemoryPlan().length,cases:12,arms:3,forms:2,inference_performed:false},null,2));else if(['--baseline','--baseline-paraphrased','--baseline-linked','--baseline-temporal'].includes(process.argv[2])&&process.argv.length===3)console.log(JSON.stringify(runMemoryBaselines({surfaceForm:process.argv[2]==='--baseline'?'canonical':process.argv[2].slice('--baseline-'.length)}),null,2));else if(['--run','--run-paraphrased','--run-linked','--run-temporal'].includes(process.argv[2])&&process.argv.length===5)runMemoryExam(process.argv[3],process.argv[4],{surfaceForm:process.argv[2]==='--run'?'canonical':process.argv[2].slice('--run-'.length)}).then(x=>console.log(JSON.stringify(x,null,2))).catch(()=>{console.error('MEMORY_EXAM_HELD');process.exitCode=1;});else{console.error('Use --plan, --baseline[-paraphrased|-linked|-temporal] or --run[-paraphrased|-linked|-temporal] MODEL EXISTING_PRIVATE_OUTPUT_PARENT');process.exitCode=2;}}
