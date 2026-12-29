@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-const files=new Map([['/sandbox.html','text/html'],...['sandbox-model','sandbox-planner','sandbox-visual','sandbox-ui','sandbox-commands'].map(x=>['/'+x+'.mjs','text/javascript'])]);
+const files=new Map([['/sandbox.html','text/html'],...['sandbox-model','sandbox-planner','sandbox-visual','sandbox-ui','sandbox-commands','agency-lab-ui','agency-workflow','procedure-continuity'].map(x=>['/'+x+'.mjs','text/javascript'])]);
 const server=createServer(async(req,res)=>{
   const type=files.get(req.url);
   if(req.method!=='GET'||!type){res.writeHead(404).end();return;}
@@ -53,12 +53,39 @@ try {
     });
     await test('partial transcript interrupts queued action',async()=>{await reset();await page.locator('#command').fill('stop');await page.locator('#run').click();await text('proposal','Pending: open');await page.locator('#partial').click();await text('command-result','Synthetic command: stop');await page.waitForTimeout(1100);await text('opened','No');await text('state','No active session');});
     await test('partial run waits for final transcript',async()=>{await reset();await page.locator('#command').fill('run mock task');await page.locator('#partial').click();await text('command-result','Synthetic command: partial');await page.waitForTimeout(1100);await text('opened','No');await page.locator('#final').click();await text('command-result','Synthetic command: run');await text('finished','Yes');});
+    const agencyClick=async(id)=>page.locator('#agency-'+id).click();
+    const agencyText=async(id,value)=>text('agency-'+id,value);
+    const agencyReset=async()=>{await reset();await agencyClick('start');await agencyText('status','ready');};
+    const agencyAdvance=async()=>{await agencyClick('propose');await agencyText('status','proposed');await agencyClick('confirm');await agencyText('status','fixture_outcome_verified');};
+    await test('agency complete supervised fixture',async()=>{
+      await agencyReset();
+      for(let i=0;i<5;i++){await agencyAdvance();await agencyText('count',String(i+1));}
+      await agencyClick('propose');await agencyText('status','review_ready');await agencyText('screen','change_review');
+      assert.ok(await page.locator('#agency-confirm').isDisabled());
+      assert.match(await page.locator('#agency-why').textContent(),/Nothing submitted/);
+    });
+    await test('agency uncertain outcome prevents next proposal until readback',async()=>{
+      await agencyReset();await agencyClick('propose');await agencyClick('fault');
+      await agencyText('status','held_outcome_uncertain');await agencyText('count','0');
+      assert.ok(await page.locator('#agency-propose').isDisabled());
+      await agencyClick('inspect');await agencyText('count','1');await agencyText('screen','account_summary');
+      assert.ok(await page.locator('#agency-propose').isEnabled());
+    });
+    await test('agency takeover and explicit same-request replan preserve trace',async()=>{
+      await agencyReset();await agencyAdvance();await agencyClick('stop');
+      await agencyClick('human');await agencyText('screen','policy_detail');
+      await agencyClick('resume');await agencyText('status','held_checkpoint_changed');
+      await agencyClick('reconcile');await agencyText('status','replanned_for_synthetic_review');await agencyText('count','1');
+      await agencyClick('propose');await agencyText('status','proposed');
+      assert.match(await page.locator('#agency-why').textContent(),/specific vehicle/);
+      await agencyClick('confirm');await agencyText('screen','vehicle_detail');await agencyText('count','2');
+    });
     await test('layout and isolation',async()=>{await reset();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);});
     await page.close();
   }
   await decoder.close();
   const passed=results.filter(r=>r.status==='pass').length;
   console.log(JSON.stringify({schema:'evercraft.live-control.synthetic-browser-proof.v1',revision:process.env.GITHUB_SHA||null,browser:browser.version(),passed,total:results.length,results},null,2));
-  if(passed!==22||results.length!==22)process.exitCode=1;
+  if(passed!==28||results.length!==28)process.exitCode=1;
 } catch(e){console.error(JSON.stringify({status:'blocked_or_failed',error:String(e).slice(0,500),results}));process.exitCode=2;}
 finally{if(browser)await browser.close();if(server.listening)await new Promise(resolve=>server.close(resolve));}
