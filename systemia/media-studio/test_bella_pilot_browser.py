@@ -219,3 +219,60 @@ class MicrophoneCanaryTests(unittest.TestCase):
                 self.assertEqual(post(headers),415)
                 self.assertEqual(post({"Content-Type":"audio/wav","X-Bella-Practice-Consent":"synthetic-only"}),403)
         finally:h.tearDown()
+
+
+class MicrophoneReplyTests(unittest.TestCase):
+    def setUp(self):
+        from unittest.mock import patch
+        self.h=PilotBrowserTests("test_real_original_oracle")
+        self.h.setUp()
+        self.addCleanup(self.h.tearDown)
+        self.addCleanup(patch.stopall)
+        self.env=patch.dict("os.environ",{"BELLA_COACH_LOCAL_ASR":"1"}).start()
+        self.raw=MicrophoneCanaryTests().sample()
+        self.review={"schema":"evercraft.bella.microphone-review.v1",
+            "heard":studio_mod.bella_pilot.MIC_PHRASE,
+            "status":"text_match_needs_human_review","word_error_rate":0,
+            "audio_sha256":hashlib.sha256(self.raw).hexdigest(),
+            "model_sha256":"a"*64,"cli_sha256":"b"*64,"evidence_digest":"c"*64}
+    def mic(self,**updates):
+        from unittest.mock import patch
+        with patch.object(studio_mod.bella_pilot,"audit_microphone",return_value={**self.review,**updates}):
+            return self.h.engine.audit_bella_mic(self.raw)
+    def reply(self,ticket,headers=None):
+        return self.h.request("/api/bella-mic-reply","POST",{"ticket":ticket},
+            self.h.headers if headers is None else headers)
+    def test_one_recognized_turn_reaches_original_native_reply_queue(self):
+        receipt=self.mic()
+        self.assertTrue(receipt["reply_available"])
+        status,_,raw=self.reply(receipt["reply_ticket"])
+        self.assertEqual(status,202)
+        d=json.loads(raw)
+        self.assertEqual(d["microphone_audio_sha256"],self.review["audio_sha256"])
+        self.assertEqual(d["microphone_evidence_digest"],self.review["evidence_digest"])
+        self.assertEqual(d["pilot"]["route"],"callback_request_review")
+        self.assertFalse(d["live_conversation_verified"])
+        self.assertEqual(self.reply(receipt["reply_ticket"])[0],422)
+        for _ in range(100):
+            status,_,raw=self.h.request("/api/jobs/"+d["jobId"])
+            if json.loads(raw)["state"]=="ready":break
+            time.sleep(.03)
+        else:self.fail("synthetic audio fixture not ready")
+        self.assertEqual(self.h.request("/api/jobs/"+d["jobId"]+"/native.wav")[0],200)
+    def test_mismatch_or_new_attempt_does_not_enable_reply(self):
+        old=self.mic()["reply_ticket"]
+        for changes in ({"heard":"Please do not call me back."},{"word_error_rate":0.1},
+            {"word_error_rate":False},{"status":"held"},{"evidence_digest":"bad"}):
+            result=self.mic(**changes)
+            self.assertFalse(result["reply_available"])
+            self.assertNotIn("reply_ticket",result)
+        self.assertEqual(self.reply(old)[0],422)
+        self.assertEqual(len(self.h.engine.jobs),0)
+    def test_expiration_and_cross_origin(self):
+        receipt=self.mic()
+        ticket=receipt["reply_ticket"]
+        self.assertEqual(self.reply(ticket,headers={"Origin":"http://untrusted.example"})[0],403)
+        current=self.h.engine.bella_reply_ticket
+        self.h.engine.bella_reply_ticket=(current[0],time.monotonic()-1,*current[2:])
+        self.assertEqual(self.reply(ticket)[0],422)
+        self.assertEqual(len(self.h.engine.jobs),0)
