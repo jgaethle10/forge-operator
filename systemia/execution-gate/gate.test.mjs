@@ -416,7 +416,15 @@ test('prepare saga resumes from a persisted preparing marker instead of duplicat
       route: null,
       permit_id: 'permit_lease_resume_001',
       meter_reservation_id: 'res_lease_resume_001',
-      meter: null,
+      // A resumable checkpoint must persist the original meter binding,
+      // even before capacity reservation has actually completed.
+      meter: {
+        subject_ref: 'org:demo',
+        product: 'rivet',
+        metric: 'site_reports',
+        quantity: 1,
+        unit: 'report',
+      },
       raw_request_stored: false,
       dispatch_performed: false,
       recorded_at: '2026-09-27T18:00:00Z',
@@ -484,4 +492,270 @@ test('prepare saga resumes from a persisted preparing marker instead of duplicat
   );
 
   fs.rmSync(root, { recursive: true, force: true });
+});
+
+
+test('idempotency replay is bound to actor, resource, payload, meter and lease, across restart', () => {
+  const { root, gate } = setup();
+  try {
+    const original = prepare(gate);
+    assert.equal(original.state, 'prepared');
+    const retry = prepare(gate);
+    assert.equal(retry.duplicate, true);
+    assert.equal(retry.dispatch_allowed, false);
+    assert.equal(retry.lease.receipt_hash, original.lease.receipt_hash);
+
+    const restarted = new EvercraftExecutionGate({
+      stateDir: path.join(root, 'gate'),
+      passportStateDir: path.join(root, 'passport'),
+      meterStateDir: path.join(root, 'meter'),
+      routeLedgerPath: path.join(root, 'routes.json'),
+    });
+    for (const altered of [
+      { actor_ref: 'agent:another-tenant' },
+      { passport_product: 'findmypart' },
+      { scope: 'payment.refund' },
+      { resource_ref: 'site:other-tenant' },
+      { specialist_slug: 'systemia-remote-ops' },
+      { route_mode: 'registered_internal' },
+      { lease_id: 'lease_other' },
+      { request: { address: 'different property', report: 'preliminary' } },
+      { meter: { subject_ref: 'org:other', product: 'rivet', metric: 'site_reports', quantity: 1, unit: 'report' } },
+      { meter: { subject_ref: 'org:demo', product: 'rivet', metric: 'site_reports', quantity: 2, unit: 'report' } },
+      { meter: null },
+    ]) {
+      assert.throws(
+        () => prepare(restarted, altered),
+        /execution_gate_idempotency_binding_conflict/,
+        JSON.stringify(altered)
+      );
+    }
+    assert.equal(restarted.getLease(original.lease.lease_id).state, 'prepared');
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('started duplicate retries never re-authorize dispatch or consume more quota', () => {
+  const { root, gate, meter } = setup();
+  try {
+    const prepared = prepare(gate);
+    const started = gate.startExecution({
+      lease_id: prepared.lease.lease_id,
+      idempotency_key: 'execution:start:rivet:single-dispatch',
+      start_evidence_ref: 'systemia:dispatch-intent:single-dispatch',
+      started_at: '2026-09-27T18:02:00Z',
+    });
+    assert.equal(started.state, 'started');
+    assert.equal(started.dispatch_allowed, true);
+
+    const repeatedStart = gate.startExecution({
+      lease_id: prepared.lease.lease_id,
+      idempotency_key: 'execution:start:rivet:single-dispatch',
+      start_evidence_ref: 'systemia:dispatch-intent:single-dispatch',
+    });
+    assert.equal(repeatedStart.duplicate, true);
+    assert.equal(repeatedStart.dispatch_allowed, false);
+
+    const newKeySameLease = gate.startExecution({
+      lease_id: prepared.lease.lease_id,
+      idempotency_key: 'execution:start:rivet:different-key',
+      start_evidence_ref: 'systemia:dispatch-intent:single-dispatch',
+    });
+    assert.equal(newKeySameLease.duplicate, true);
+    assert.equal(newKeySameLease.dispatch_allowed, false);
+
+    const repeatedPrepare = prepare(gate);
+    assert.equal(repeatedPrepare.state, 'started');
+    assert.equal(repeatedPrepare.duplicate, true);
+    assert.equal(repeatedPrepare.dispatch_allowed, false);
+    assert.throws(() => prepare(gate, { actor_ref: 'agent:intruder' }), /execution_gate_idempotency_binding_conflict/);
+
+    const usage = meter.getEntitlementState('ent_rivet_reports', {
+      at: '2026-09-27T18:03:00Z',
+    });
+    assert.equal(usage.used, 1);
+    assert.equal(usage.reserved, 0);
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+
+test('start, complete and cancel replay keys cannot disclose another lease', () => {
+  const first = setup();
+  try {
+    const prepared = prepare(first.gate);
+    const started = first.gate.startExecution({
+      lease_id: prepared.lease.lease_id,
+      idempotency_key: 'start:lease-bound',
+      start_evidence_ref: 'systemia:dispatch:bound',
+      started_at: '2026-09-27T18:02:00Z',
+    });
+    assert.equal(started.state, 'started');
+    assert.throws(() => first.gate.startExecution({
+      lease_id: 'lease_other_tenant',
+      idempotency_key: 'start:lease-bound',
+      start_evidence_ref: 'systemia:dispatch:bound',
+    }), /execution_gate_idempotency_binding_conflict/);
+
+    const completed = first.gate.completeExecution({
+      lease_id: prepared.lease.lease_id,
+      idempotency_key: 'complete:lease-bound',
+      outcome_evidence_ref: 'lineage:outcome:bound',
+      outcome_state: 'completed',
+      completed_at: '2026-09-27T18:05:00Z',
+    });
+    assert.equal(completed.state, 'completed');
+    assert.throws(() => first.gate.completeExecution({
+      lease_id: 'lease_other_tenant',
+      idempotency_key: 'complete:lease-bound',
+      outcome_evidence_ref: 'lineage:outcome:bound',
+    }), /execution_gate_idempotency_binding_conflict/);
+  } finally {
+    fs.rmSync(first.root, { recursive: true, force: true });
+  }
+
+  const second = setup();
+  try {
+    const prepared = prepare(second.gate);
+    const cancelled = second.gate.cancelExecution({
+      lease_id: prepared.lease.lease_id,
+      idempotency_key: 'cancel:lease-bound',
+      reason: 'test_cancelled',
+      cancelled_at: '2026-09-27T18:02:00Z',
+    });
+    assert.equal(cancelled.state, 'cancelled');
+    assert.throws(() => second.gate.cancelExecution({
+      lease_id: 'lease_other_tenant',
+      idempotency_key: 'cancel:lease-bound',
+      reason: 'test_cancelled',
+    }), /execution_gate_idempotency_binding_conflict/);
+  } finally {
+    fs.rmSync(second.root, { recursive: true, force: true });
+  }
+});
+
+
+// Actual competing local Node processes; only the existing Gate/Passport/Meter
+// run against temporary fixtures. No specialist or network call is performed.
+import { spawn } from 'node:child_process';
+test('independent processes competing for a prepared lease yield one fresh dispatch permission', {timeout: 25000}, async () => {
+  const { root, gate } = setup();
+  const children = [];
+  const workerCode = `
+    import path from 'node:path';
+    import { EvercraftExecutionGate } from ${JSON.stringify(new URL('./gate.mjs', import.meta.url).href)};
+    const [root, leaseId, index] = process.argv.slice(1);
+    const gate = new EvercraftExecutionGate({
+      stateDir: path.join(root, 'gate'),
+      passportStateDir: path.join(root, 'passport'),
+      meterStateDir: path.join(root, 'meter'),
+      routeLedgerPath: path.join(root, 'routes.json'),
+    });
+    process.once('message', (msg) => {
+      if (msg !== 'start') process.exit(2);
+      try {
+        const r = gate.startExecution({
+          lease_id: leaseId,
+          idempotency_key: 'fixture:compete:' + index,
+          start_evidence_ref: 'fixture:dispatch:' + index,
+          started_at: '2026-09-27T18:02:00Z',
+        });
+        process.send({state:r.state, duplicate:r.duplicate === true,
+          dispatch_allowed:r.dispatch_allowed === true}, () => process.disconnect());
+      } catch (e) {
+        process.send({error:String(e.message)}, () => {process.exitCode=1;process.disconnect();});
+      }
+    });
+    process.send('ready');
+  `;
+  try {
+    const prepared = prepare(gate, {request:{report:'synthetic fixture'}});
+    const workers = Array.from({length:4}, (_, index) => {
+      const child = spawn(process.execPath, ['--input-type=module','-e',workerCode,root,prepared.lease.lease_id,String(index)], {
+        stdio:['ignore','ignore','ignore','ipc'],
+        env:{...process.env,NODE_OPTIONS:'',NODE_PATH:''},
+      });
+      children.push(child);
+      let resolveReady, rejectReady, resolveDone, rejectDone, result;
+      const ready = new Promise((resolve,reject)=>{resolveReady=resolve;rejectReady=reject;});
+      const done = new Promise((resolve,reject)=>{resolveDone=resolve;rejectDone=reject;});
+      // Both promises are observed even if the worker fails before readiness.
+      ready.catch(()=>{});done.catch(()=>{});
+      child.on('message',msg=>{if(msg==='ready')resolveReady();else result=msg;});
+      child.on('error',e=>{rejectReady(e);rejectDone(e);});
+      child.on('exit',(code,signal)=>{
+        if(code!==0||!result||result.error){const e=Error('fixture_worker_failed:'+String(result?.error||signal||code));rejectReady(e);rejectDone(e);}
+        else resolveDone(result);
+      });
+      return {child,ready,done};
+    });
+    let timer;
+    try {
+      await Promise.race([Promise.all(workers.map(w=>w.ready)),new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('fixture_ready_timeout')),8000);})]);
+    } finally {clearTimeout(timer);}
+    for(const w of workers)w.child.send('start');
+    const results = await Promise.all(workers.map(w=>w.done));
+    assert.equal(results.filter(r=>r.state==='started'&&r.dispatch_allowed&&!r.duplicate).length,1);
+    assert.equal(results.filter(r=>r.state==='started'&&!r.dispatch_allowed&&r.duplicate).length,3);
+    const restarted = new EvercraftExecutionGate({
+      stateDir:path.join(root,'gate'),passportStateDir:path.join(root,'passport'),
+      meterStateDir:path.join(root,'meter'),routeLedgerPath:path.join(root,'routes.json'),
+    });
+    assert.equal(restarted.getLease(prepared.lease.lease_id).state,'started');
+    assert.equal(restarted.passport.getActionPermitState(prepared.lease.permit_id,{at:'2026-09-27T18:03:00Z'}).consumed,true);
+    const usage=restarted.meter.getEntitlementState('ent_rivet_reports',{at:'2026-09-27T18:03:00Z'});
+    assert.equal(usage.used,1);assert.equal(usage.reserved,0);
+    const retry=restarted.startExecution({lease_id:prepared.lease.lease_id,idempotency_key:'fixture:after-restart',start_evidence_ref:'fixture:unknown-outcome',started_at:'2026-09-27T18:03:00Z'});
+    assert.equal(retry.dispatch_allowed,false);assert.equal(retry.duplicate,true);
+  } finally {
+    for(const child of children)if(child.exitCode===null&&child.signalCode===null)child.kill();
+    await Promise.all(children.map(child=>child.exitCode!==null||child.signalCode!==null?Promise.resolve():new Promise(resolve=>child.once('close',resolve))));
+    fs.rmSync(root,{recursive:true,force:true});
+  }
+});
+
+
+test('interrupted start after durable permit consumption holds instead of issuing fresh dispatch authority', () => {
+  // Build the actual durable intermediate state using existing APIs. This
+  // models an interruption at two boundaries; it is not a power-loss test.
+  for (const meterAlreadyCommitted of [false,true]) {
+    const {root,gate,passport,meter}=setup();
+    try {
+      const prepared=prepare(gate,{request:{report:'synthetic interrupted start'}});
+      const lease=prepared.lease, id=lease.lease_id;
+      const consumed=passport.consumeActionPermit({
+        permit_id:lease.permit_id,actor_ref:lease.actor_ref,
+        request_fingerprint:lease.request_fingerprint,
+        idempotency_key:'execution:'+id+':permit:consume',
+        evidence_ref:'fixture:interrupted-start',consumed_at:'2026-09-27T18:01:00Z',
+      });
+      assert.equal(consumed.state,'consumed');
+      if(meterAlreadyCommitted)meter.commitReservation({
+        reservation_id:lease.meter_reservation_id,
+        idempotency_key:'execution:'+id+':meter:commit',
+        evidence_ref:'fixture:interrupted-start',source:'evercraft_execution_gate',
+        occurred_at:'2026-09-27T18:01:00Z',
+      });
+      const restarted=new EvercraftExecutionGate({
+        stateDir:path.join(root,'gate'),passportStateDir:path.join(root,'passport'),
+        meterStateDir:path.join(root,'meter'),routeLedgerPath:path.join(root,'routes.json'),
+      });
+      assert.equal(restarted.getLease(id).state,'prepared');
+      const retry={lease_id:id,idempotency_key:'fixture:interrupted:retry',
+        start_evidence_ref:'fixture:retry',started_at:'2026-09-27T18:02:00Z'};
+      const held=restarted.startExecution(retry);
+      assert.equal(held.state,'start_failed');
+      assert.equal(held.dispatch_allowed,false);
+      assert.equal(held.lease.reconciliation_required,true);
+      assert.equal(held.lease.failure_reason,'fresh_permit_consumption_required');
+      assert.equal(restarted.startExecution(retry).dispatch_allowed,false);
+      assert.throws(()=>restarted.startExecution({...retry,idempotency_key:'fixture:another-retry'}),/lease_not_prepared/);
+      const state=restarted.meter.getEntitlementState('ent_rivet_reports',{at:'2026-09-27T18:03:00Z'});
+      assert.equal(state.used,meterAlreadyCommitted?1:0);
+      assert.equal(state.reserved,meterAlreadyCommitted?0:1);
+      assert.equal(restarted.passport.getActionPermitState(lease.permit_id,{at:'2026-09-27T18:03:00Z'}).consumed,true);
+    } finally {fs.rmSync(root,{recursive:true,force:true});}
+  }
 });
