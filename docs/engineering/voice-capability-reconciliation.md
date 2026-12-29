@@ -108,7 +108,7 @@ The next owned-host action is a **native component audition**, distinct from the
 (
 set -Eeuo pipefail
 umask 077
-test "$(hostname -s)" = NextGen
+test "$(hostname -s | tr '[:upper:]' '[:lower:]')" = nextgen
 STAGE="$HOME/bella-review.3Gwdn943"
 PY="$HOME/.local/share/evercraft/creator-network/motion-lab/kokoro-native-v05/bin/python"
 NATIVE="$STAGE/systemia/media-studio/voice-foundry/bella_native_audition.py"
@@ -117,7 +117,7 @@ test "$(git hash-object "$NATIVE")" = aa16fc3aa8fe4229d09d7c53a086d9cba44c021b
 RUN="$(mktemp -d "$HOME/bella-native-component.XXXXXXXX")"
 printf '%s\n' 'I understand how frustrating it is to repeat yourself.' > "$RUN/script.txt"
 HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 HF_DATASETS_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1 \
-  "$PY" -I "$NATIVE" "$RUN/auditions"
+  "${PY}" -I "$NATIVE" "$RUN/script.txt" "$RUN/auditions"
 "$PY" -I - "$RUN/auditions" <<'PY'
 import hashlib,json,sys
 from pathlib import Path
