@@ -525,28 +525,59 @@ function selectInvestigationEvidence(ranked, expected, limit = 20) {
   return ranked.filter(row => selected.has(row));
 }
 
+// Shared selection pipeline. Diagnostics remain owner-side and are never
+// attached to a public investigation, comparison, or persisted query.
+function selectScopedEvidence(state, scope, nowIso, counts = null) {
+  const horizonCutoffMs = new Date(nowIso).getTime() - scope.horizon_days * 24 * 60 * 60 * 1000;
+  const water = signal => Array.isArray(signal.dimensions) && signal.dimensions.includes('water');
+  const isWaterSource = signal => ['usgs-water-data-api','nwps-api'].includes(signal.source_family);
+  const signals = Object.values(state.signals || {});
+  if (counts) {
+    counts.water_in_store = signals.filter(water).length;
+    counts.water_source_signals = signals.filter(isWaterSource).length;
+    counts.water_source_without_water_dimension = signals.filter(signal => isWaterSource(signal) && !water(signal)).length;
+  }
+  const ranked = signals
+    .filter((signal) => {
+      const observedMs = new Date(signal.observed_at).getTime();
+      const inHorizon = Number.isFinite(observedMs) && observedMs >= horizonCutoffMs;
+      if (counts && water(signal) && inHorizon) counts.water_within_horizon++;
+      return inHorizon;
+    })
+    .map((signal) => ({ signal, relevance: relevanceScore(signal, scope) }))
+    .filter(({ signal, relevance }) => {
+      const relevant = relevance >= (scope.include_weak_evidence ? 0.08 : 0.16);
+      if (counts && water(signal) && relevant) counts.water_above_relevance_threshold++;
+      return relevant && (scope.include_weak_evidence || signal.signal_score >= 0.42);
+    })
+    .sort((a, b) =>
+      (b.relevance * b.signal.signal_score) - (a.relevance * a.signal.signal_score) ||
+      b.signal.observed_at.localeCompare(a.signal.observed_at)
+    );
+  const selected = selectInvestigationEvidence(ranked, expectedDimensionsForScope(scope));
+  if (counts) {
+    counts.water_eligible = ranked.filter(row => water(row.signal)).length;
+    counts.water_selected = selected.filter(row => water(row.signal)).length;
+  }
+  return selected;
+}
+
+// Explicit private read-only replay of the same selection on owner-supplied
+// state. Counts alone do not verify upstream admission, freshness or custody.
+export function inspectFaieWaterSelection(inputState, input, { now = new Date().toISOString() } = {}) {
+  const counts = {water_in_store:0,water_source_signals:0,water_source_without_water_dimension:0,
+    water_within_horizon:0,water_above_relevance_threshold:0,water_eligible:0,water_selected:0};
+  selectScopedEvidence(inputState || emptyFaieState(), normalizeScope(input), iso(now), counts);
+  return {schema:'evercraft.faie.private-water-selection-diagnostic.v1',counts,
+    source_custody_verified:false,root_cause_verified:false,release_authority:false};
+}
+
 export function buildFaieInvestigation(inputState, input, { now = new Date().toISOString() } = {}) {
   const state = structuredClone(inputState || emptyFaieState());
   const scope = normalizeScope(input);
   const nowIso = iso(now);
 
-  const horizonCutoffMs = new Date(nowIso).getTime() - scope.horizon_days * 24 * 60 * 60 * 1000;
-  const ranked = Object.values(state.signals || {})
-    .filter((signal) => {
-      const observedMs = new Date(signal.observed_at).getTime();
-      return Number.isFinite(observedMs) && observedMs >= horizonCutoffMs;
-    })
-    .map((signal) => ({ signal, relevance: relevanceScore(signal, scope) }))
-    .filter(({ signal, relevance }) =>
-      relevance >= (scope.include_weak_evidence ? 0.08 : 0.16) &&
-      (scope.include_weak_evidence || signal.signal_score >= 0.42)
-    )
-    .sort((a, b) =>
-      (b.relevance * b.signal.signal_score) - (a.relevance * a.signal.signal_score) ||
-      b.signal.observed_at.localeCompare(a.signal.observed_at)
-    );
-
-  const selected = selectInvestigationEvidence(ranked, expectedDimensionsForScope(scope));
+  const selected = selectScopedEvidence(state, scope, nowIso);
   const findings = selected.map(({ signal, relevance }) => investigationFinding(signal, relevance));
   const strongFindings = findings.filter((item) =>
     ['VERIFIED', 'OBSERVED'].includes(item.evidence_state) &&
