@@ -41,32 +41,55 @@ function parsedMs(value){
   const ms=Date.parse(clean(value));
   return Number.isFinite(ms)?ms:null;
 }
-function newestIso(rows,fields){
-  let best=null;
-  for(const row of arr(rows)){
-    for(const field of fields){
-      const ms=parsedMs(row?.[field]);
-      if(ms!==null && (best===null || ms>best)) best=ms;
-    }
-  }
-  return best===null?null:new Date(best).toISOString();
+function timestamp(value){
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/.test(value))return null;
+ const day=value.slice(0,10),d=Date.parse(day+'T00:00:00Z');
+ if(!Number.isFinite(d)||new Date(d).toISOString().slice(0,10)!==day)return null;
+ const t=Date.parse(value);return Number.isFinite(t)?t:null;
 }
-function buildSessionFreshness(rows,collectedAt,{freshScanMinutes=90}={}){
-  const refreshedAt=newestIso(rows,['source_retrieved_at','retrieved_at','updated_at','updated_date']);
-  const latestObservedAt=newestIso(rows,['period_end','session_end','period_start','session_start','source_vintage','source_updated_at']);
-  const nowMs=parsedMs(collectedAt);
-  const refreshMs=parsedMs(refreshedAt);
-  const ageMinutes=nowMs!==null&&refreshMs!==null?Math.max(0,Math.round((nowMs-refreshMs)/60000)):null;
-  return {
-    schema:'evercraft.rivet.session-freshness.v1',
-    refreshed_at:refreshedAt,
-    latest_observed_at:latestObservedAt,
-    refresh_age_minutes:ageMinutes,
-    freshness_state:!rows.length?'NO_OBSERVED_ROWS':refreshedAt===null?'UNKNOWN':ageMinutes<=freshScanMinutes?'FRESH':'STALE',
-    fresh_scan_threshold_minutes:freshScanMinutes,
-    observed_record_count:rows.length,
-    semantics:'refreshed_at is when Evercraft last retrieved the session evidence; latest_observed_at is the newest observation contained in that evidence. A recent scan does not make old observations new.'
-  };
+function boundary(value){
+ if(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)){
+  const t=Date.parse(value+'T00:00:00Z');return Number.isFinite(t)&&new Date(t).toISOString().slice(0,10)===value?t:null;
+ }
+ return timestamp(value);
+}
+export function buildSessionFreshness(rows,collectedAt,{freshScanMinutes=90}={}){
+ if(!Array.isArray(rows)||!Number.isFinite(freshScanMinutes)||freshScanMinutes<0)throw Error('session_freshness_inputs_invalid');
+ const now=timestamp(collectedAt);if(now===null)throw Error('session_freshness_clock_invalid');
+ let local=null,latest=null,periodEnd=null,periodStart=null,aggregateCount=0,eventCount=0,heldCount=0,futureRetrievalCount=0;
+ const max=(a,b)=>a===null?b:b===null?a:Math.max(a,b);
+ const iso=v=>v===null?null:new Date(v).toISOString();
+ for(const row of rows){
+  if(!row||typeof row!=='object'||Array.isArray(row)){heldCount++;continue;}
+  // Local record timestamps are not authenticated publisher scans.
+  const retrieved=timestamp(row.source_retrieved_at??row.retrieved_at);
+  if(retrieved!==null){if(retrieved<=now)local=max(local,retrieved);else futureRetrievalCount++;}
+  if(/^(?:estimated|modeled|retired)(?:_|$)/i.test(String(row.data_status??''))||/^(?:estimated|modeled)(?:_|$)/i.test(String(row.evidence_state??''))){heldCount++;continue;}
+  if(row.aggregate_key!=null||row.period_granularity!=null||row.period_start!=null||row.period_end!=null){
+   const start=boundary(row.period_start),end=boundary(row.period_end);
+   if(start===null||start>now||(row.period_end!=null&&(end===null||end<=start))){heldCount++;continue;}
+   aggregateCount++;periodStart=max(periodStart,start);periodEnd=max(periodEnd,end);continue;
+  }
+  // Only explicitly dated event evidence, not source_vintage, modification time, or an aggregate boundary.
+  const start=timestamp(row.session_start),end=timestamp(row.session_end);
+  if((row.session_start!=null&&start===null)||(row.session_end!=null&&end===null)||(start!==null&&end!==null&&end<start)||(start!==null&&start>now)||(end!==null&&end>now)||(start===null&&end===null)||!String(row.source_ref??row.source_url??'').trim()){heldCount++;continue;}
+  const status=String(row.session_status??'').toUpperCase();
+  if(!['PAID','ROAMING','DISCONNECTED'].includes(status)){heldCount++;continue;}
+  latest=max(latest,max(start,end));eventCount++;
+ }
+ const age=local===null?null:Math.floor((now-local)/60000);
+ return {
+  schema:'evercraft.rivet.session-freshness.v1',
+  refreshed_at:null,refresh_age_minutes:null,latest_observed_at:iso(latest),
+  freshness_state:!rows.length?'NO_OBSERVED_ROWS':'UNKNOWN',
+  fresh_scan_threshold_minutes:freshScanMinutes,observed_record_count:rows.length,
+  last_local_retrieval_at:iso(local),local_retrieval_age_minutes:age,
+  local_retrieval_state:local===null?'UNKNOWN':age<=freshScanMinutes?'RECENT_LOCAL_METADATA':'STALE_LOCAL_METADATA',
+  source_scan_receipt_verified:false,current_coverage_verified:false,
+  latest_aggregate_period_start:iso(periodStart),latest_aggregate_period_end:iso(periodEnd),
+  aggregate_records:aggregateCount,explicit_event_timestamp_records:eventCount,held_timestamp_records:heldCount,future_retrieval_records:futureRetrievalCount,
+  semantics:'Local retrieval metadata is not a verified source refresh. Aggregate period boundaries are not event timestamps, and may extend past the report date. Only explicit dated, source-linked valid-status event timestamps contribute to latest_observed_at. Missing is not zero.'
+ };
 }
 
 export async function censusOnelineGeocode(address,{fetchImpl=fetch,endpoint='https://geocoding.geo.census.gov/geocoder/geographies/onelineaddress'}={}){
