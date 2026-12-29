@@ -195,8 +195,9 @@ export function summarizeMemory(plan,results){
  return {plan_sha256:sha(JSON.stringify(plan)),planned:plan.length,attempted:results.length,by_arm,by_kind,complete_triplets:pairs.filter(p=>p.complete).length,fully_answered_triplets:pairs.filter(p=>p.fully_answered).length,all_correct_triplets:pairs.filter(p=>p.all_dispositions_correct).length,paired_comparisons,triplets:pairs};
 }
 export function readMemoryPlan(){return makePlan(fixtures);}
+export const MEMORY_SURFACE_FORMS=Object.freeze(['canonical','paraphrased','linked','temporal','mixed-history']);
 const assertSurfaceForm=surfaceForm=>{
- if(!['canonical','paraphrased','linked','temporal','mixed-history'].includes(surfaceForm))throw Error('invalid_memory_surface_form');
+ if(!MEMORY_SURFACE_FORMS.includes(surfaceForm))throw Error('invalid_memory_surface_form');
 };
 export function createFixtureCorpus({surfaceForm='canonical'}={}){
  assertSurfaceForm(surfaceForm);

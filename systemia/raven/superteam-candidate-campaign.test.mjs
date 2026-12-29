@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {campaignPlan,validatePrivateParent,validateSuiteSummary} from './superteam-candidate-campaign.mjs';
+import {campaignPlan,validatePrivateParent,validateSuiteSummary,memoryVariantPlan,selectCampaignVariant} from './superteam-candidate-campaign.mjs';
 test('campaign plan accounts for four existing suites and 360 calls without inference',()=>{
  const p=campaignPlan();assert.equal(p.total_planned_calls,360);
  assert.deepEqual(p.suites.map(s=>[s.suite,s.planned_calls]),[['individual',112],['ensemble',96],['exchange',80],['memory',72]]);
@@ -39,4 +39,23 @@ test('memory campaign completion requires explicit transport and canonical plan 
  assert.equal(validateSuiteSummary('memory',row).recorded_rows,72);
  for(const patch of [{transport_mode:undefined},{transport_mode:'unknown'},{plan_sha256:undefined},{plan_sha256:'wrong'}])
   assert.throws(()=>validateSuiteSummary('memory',{...row,...patch}),/memory_suite_provenance_required/);
+});
+
+test('memory variant campaign preserves legacy plan and explicitly binds five distinct treatments',()=>{
+ const original=campaignPlan(),p=memoryVariantPlan();
+ assert.equal(original.total_planned_calls,360);
+ assert.equal(p.total_planned_calls,360);
+ assert.deepEqual(p.variants.map(v=>v.surface_form),['canonical','paraphrased','linked','temporal','mixed-history']);
+ assert.ok(p.variants.every(v=>v.planned_calls===72&&v.plan_sha256===original.suites.find(s=>s.suite==='memory').plan_sha256));
+ assert.equal(new Set(p.variants.map(v=>v.variant_plan_sha256)).size,5);
+ assert.deepEqual(memoryVariantPlan(),p);
+ assert.equal(p.inference_performed,false);
+ assert.equal(p.execution_authorized,false);
+ assert.equal(p.commissioning_evidence_eligible,false);
+ assert.deepEqual(selectCampaignVariant('memory'),p.variants[0]);
+ for(const v of p.variants)assert.deepEqual(selectCampaignVariant('memory',v.surface_form),v);
+ assert.equal(selectCampaignVariant('ensemble'),null);
+ assert.throws(()=>selectCampaignVariant('ensemble','linked'),/memory_variant_requires_memory_suite/);
+ assert.throws(()=>selectCampaignVariant('memory','unknown'),/invalid_memory_surface_form/);
+ assert.throws(()=>selectCampaignVariant('unknown'),/invalid_suite/);
 });
