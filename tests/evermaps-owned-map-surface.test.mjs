@@ -77,3 +77,33 @@ test('Pages staging is path-relative and reuses the exact owned NIFC normalizati
  assert.match(js,/fetch\('\.\/pnw-land\.geojson'/);
  assert.doesNotMatch(html,/href="\/evermaps\//);
 });
+
+test('Yakima community preview connects existing source-backed paths without a new app or authority',()=>{
+ const panel=html.match(/<section class="em-community" id="yakima-community"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(panel);
+ assert.equal((panel.match(/<details(?: open)?>/g)||[]).length,3);
+ const existing=['faie','rewards','chum/products/aliev','chum/products/eventwave','chum/products/evercraft-circles','chum/products/evercraft-home'];
+ for(const path of existing){
+  assert.ok(panel.includes('href="../'+path+'/"'),path);
+  assert.ok(read('public/'+path+'/index.html').length>0,path);
+ }
+ assert.match(panel,/Synthetic founding-partner preview/);
+ assert.match(panel,/not a verified event calendar/);
+ assert.match(panel,/Participation does not require a purchase/);
+ assert.match(panel,/not a municipal service/);
+ assert.match(panel,/current runtime availability is not established/);
+ assert.match(panel,/not a parcel or business map/);
+ assert.doesNotMatch(panel,/<(?:form|script|iframe|input)\b|rivet|points_awarded/i);
+ assert.match(css,/@media\(max-width:850px\)\{\.em-community-grid,\.em-community-site\{grid-template-columns:1fr\}\}/);
+});
+test('Public example preserves evidence limits and unknowns',()=>{
+ const panel=html.match(/<section class="em-community" id="yakima-community"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(panel);
+ assert.match(panel,/December 29 pilot intake/);
+ assert.match(panel,/Meeting space is not parcel area or parking area/);
+ assert.match(panel,/href="https:\/\/www\.yakimacenter\.com\/yakima-center-find"/);
+ assert.equal((panel.match(/<dd>Unknown<\/dd>/g)||[]).length,3);
+ assert.match(panel,/<dd>Not established<\/dd>/);
+ assert.match(panel,/no real offers or points are activated/);
+ assert.match(panel,/no affiliation or endorsement is implied/i);
+});
