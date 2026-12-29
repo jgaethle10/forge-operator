@@ -1,12 +1,12 @@
 // Owner-invoked campaign coordinator. No scheduling, production grants, or dispatch.
 import {readFileSync,writeFileSync,mkdtempSync,statSync,realpathSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {join} from 'node:path';
+import {join,dirname} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {readExamPlan,runExam} from './superteam-candidate-exam.mjs';
 import {readTeamPlan,runTeamExam} from './superteam-candidate-team-exam.mjs';
 import {readExchangePlan,runExchange} from './superteam-candidate-exchange.mjs';
-import {readMemoryPlan,runMemoryExam} from './superteam-candidate-memory-exam.mjs';
+import {readMemoryPlan,runMemoryExam,summarizeMemory} from './superteam-candidate-memory-exam.mjs';
 const sha=x=>'sha256:'+createHash('sha256').update(x).digest('hex');
 const suites=Object.freeze({
  individual:{plan:()=>readExamPlan().rows,run:(model,out)=>runExam({model,outputParent:out}),count:112},
@@ -30,12 +30,43 @@ export function validatePrivateParent(dir){
 }
 export function validateSuiteSummary(suite,summary){
  if(!Object.hasOwn(suites,suite)||!summary||summary.execution_authorized!==false||summary.commissioning_evidence_eligible!==false||summary.paid_provider_calls!==0||typeof summary.run_id!=='string'||!summary.run_id)throw Error('invalid_suite_summary');
- if(suite==='memory'&&summary.transport_mode==='mocked_fixture')throw Error('fixture_suite_not_admissible');
+ if(suite==='memory'){
+  if(summary.transport_mode==='mocked_fixture')throw Error('fixture_suite_not_admissible');
+  if(summary.transport_mode!=='local_loopback_unattested'||summary.plan_sha256!==sha(JSON.stringify(readMemoryPlan())))throw Error('memory_suite_provenance_required');
+ }
  const planned=suites[suite].count;
  const observed=suite==='ensemble'?summary.observed_calls:suite==='exchange'?summary.observed_attempts:summary.attempted;
  const recorded=suite==='exchange'?summary.recorded_rows:observed;
  if(!Number.isInteger(observed)||observed<0||observed>planned||recorded!==planned)throw Error('incomplete_suite_record');
  return {suite,planned_calls:planned,observed_attempts:observed,recorded_rows:recorded,held_calls:planned-observed,run_id:summary.run_id,summary_sha256:sha(JSON.stringify(summary))};
+}
+// Reconcile persisted evidence, not just the summary returned by the runner.
+ // This verifies local consistency only, never host or provider attestation.
+export function verifyMemoryArtifacts(summary,parent){
+ const root=validatePrivateParent(parent),dir=validatePrivateParent(summary.directory);
+ if(dirname(dir)!==root)throw Error('memory_artifact_directory_mismatch');
+ const read=name=>JSON.parse(readFileSync(join(dir,name+'.json'),'utf8'));
+ const plan=readMemoryPlan(),planHash=sha(JSON.stringify(plan)),stored=read('plan');
+ if(!['mocked_fixture','local_loopback_unattested'].includes(summary.transport_mode)||
+    stored.transport_mode!==summary.transport_mode||stored.run_id!==summary.run_id||stored.model!==summary.model||
+    stored.execution_authorized!==false||stored.fixture_kind!=='synthetic'||
+    stored.plan_sha256!==planHash||sha(JSON.stringify(stored.plan))!==planHash||
+    summary.plan_sha256!==planHash||JSON.stringify(read('summary'))!==JSON.stringify(summary))throw Error('memory_artifact_binding_failure');
+ const rows=plan.map((p,i)=>{
+  const row=read(String(i).padStart(3,'0'));
+  if(row.id!==p.id||row.transport_mode!==summary.transport_mode||row.provider_attestation_verified!==false||
+     row.inference_receipt_integrity_checked!==(row.outcome!=='inference_error'))throw Error('memory_artifact_binding_failure');
+  if(row.outcome==='inference_error'){
+   if(row.response!==undefined||row.receipt!==undefined||row.provider_receipt!==undefined)throw Error('memory_artifact_binding_failure');
+  }else if(!row.receipt||typeof row.response!=='string'||row.receipt.request_id!==summary.run_id+':'+i||
+     row.receipt.role!==p.agent_id||row.receipt.provider!=='ollama'||
+     row.receipt.prompt_sha256!==row.sent_prompt_sha256||row.receipt.output_sha256!==sha(row.response)||
+     row.provider_receipt!==sha(JSON.stringify(row.receipt)))throw Error('memory_artifact_binding_failure');
+  return row;
+ });
+ const recomputed=summarizeMemory(plan,rows);
+ if(Object.keys(recomputed).some(k=>JSON.stringify(recomputed[k])!==JSON.stringify(summary[k])))throw Error('memory_artifact_summary_mismatch');
+ return {recorded_rows:rows.length,receipt_consistent_rows:rows.filter(r=>r.inference_receipt_integrity_checked).length,artifact_readback_verified:true,provider_attestation_verified:false};
 }
 export async function runCampaignSuite({suite,model,outputParent}={}){
  if(!Object.hasOwn(suites,suite)||typeof model!=='string'||!model.trim())throw Error('explicit_suite_and_model_required');
@@ -46,7 +77,8 @@ export async function runCampaignSuite({suite,model,outputParent}={}){
  // Preserve the planned receipt and any partial per-call records if the suite fails.
  const summary=await suites[suite].run(model,dir);
  const completion=validateSuiteSummary(suite,summary);
- const receipt={schema:'evercraft.superteam.candidate-campaign-receipt.v1',...completion,model,source_plan:campaign.suites.find(x=>x.suite===suite),execution_authorized:false,commissioning_evidence_eligible:false,paid_provider_calls:0};
+ const artifactEvidence=suite==='memory'?verifyMemoryArtifacts(summary,dir):{};
+ const receipt={schema:'evercraft.superteam.candidate-campaign-receipt.v1',...completion,...artifactEvidence,model,source_plan:campaign.suites.find(x=>x.suite===suite),execution_authorized:false,commissioning_evidence_eligible:false,paid_provider_calls:0};
  save('completion',{...receipt,receipt_hash:sha(JSON.stringify(receipt))});
  return {receipt,directory:dir};
 }

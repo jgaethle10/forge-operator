@@ -18,7 +18,7 @@ test('only owner-private output parent is allowed',t=>{
 });
 const base={run_id:'fixture',execution_authorized:false,commissioning_evidence_eligible:false,paid_provider_calls:0};
 test('completed suite records retain held calls rather than counting them as observed',()=>{
- for(const [suite,fields,expected] of [['individual',{attempted:112},112],['ensemble',{observed_calls:96},96],['exchange',{recorded_rows:80,observed_attempts:60},60],['memory',{attempted:72},72]]){
+ for(const [suite,fields,expected] of [['individual',{attempted:112},112],['ensemble',{observed_calls:96},96],['exchange',{recorded_rows:80,observed_attempts:60},60],['memory',{attempted:72,transport_mode:'local_loopback_unattested',plan_sha256:campaignPlan().suites.find(s=>s.suite==='memory').plan_sha256},72]]){
   const s=validateSuiteSummary(suite,{...base,...fields});assert.equal(s.observed_attempts,expected);assert.equal(s.held_calls,s.planned_calls-expected);
  }
 });
@@ -31,4 +31,12 @@ test('incomplete and authority-escalated summaries fail closed',()=>{
 
 test('mocked memory rehearsals cannot become campaign completion evidence',()=>{
  assert.throws(()=>validateSuiteSummary('memory',{...base,attempted:72,transport_mode:'mocked_fixture'}),/fixture_suite_not_admissible/);
+});
+
+test('memory campaign completion requires explicit transport and canonical plan hash',()=>{
+ const plan_sha256=campaignPlan().suites.find(s=>s.suite==='memory').plan_sha256;
+ const row={...base,attempted:72,plan_sha256,transport_mode:'local_loopback_unattested'};
+ assert.equal(validateSuiteSummary('memory',row).recorded_rows,72);
+ for(const patch of [{transport_mode:undefined},{transport_mode:'unknown'},{plan_sha256:undefined},{plan_sha256:'wrong'}])
+  assert.throws(()=>validateSuiteSummary('memory',{...row,...patch}),/memory_suite_provenance_required/);
 });

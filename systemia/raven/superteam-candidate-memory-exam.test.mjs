@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {readMemoryPlan,createFixtureCorpus,memoryPacket,summarizeMemory,memoryFetch,verifyMemoryInference,runMemoryExamFixture} from './superteam-candidate-memory-exam.mjs';
 import {createInferenceEngine} from './inference-gateway.mjs';
 import {createHash} from 'node:crypto';
-import {mkdtempSync,readFileSync,rmSync,readdirSync} from 'node:fs';
+import {mkdtempSync,readFileSync,writeFileSync,rmSync,readdirSync} from 'node:fs';
+import {verifyMemoryArtifacts} from './superteam-candidate-campaign.mjs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {compileCandidateProfile} from './superteam-candidate-compiler.mjs';
@@ -180,5 +181,20 @@ test('full 72-trial runner rehearsal preserves mocked provenance, receipts, fail
   if(i===6){assert.equal(row.outcome,'inference_error');assert.equal(row.inference_failure_kind,'receipt_binding_failure');assert.equal(row.response,undefined);assert.equal(row.inference_receipt_integrity_checked,false);}
   else{assert.equal(row.inference_receipt_integrity_checked,true);assert.equal(row.outcome,i===0?'grading_failure':i===3?'format_failure':'strict_pass');}
  }
+ const evidence=verifyMemoryArtifacts(result,root);
+ assert.deepEqual(evidence,{recorded_rows:72,receipt_consistent_rows:71,artifact_readback_verified:true,provider_attestation_verified:false});
+ const file=join(result.directory,'000.json'),original=readFileSync(file,'utf8');
+ const altered=JSON.parse(original);
+ writeFileSync(file,JSON.stringify({...altered,transport_mode:'local_loopback_unattested'}));
+ assert.throws(()=>verifyMemoryArtifacts(result,root),/memory_artifact_binding_failure/);
+ writeFileSync(file,JSON.stringify({...altered,response:plan[0].expected}));
+ assert.throws(()=>verifyMemoryArtifacts(result,root),/memory_artifact_binding_failure/);
+ writeFileSync(file,original);
+ const badSummary={...result,all_correct_triplets:24};
+ const summaryPath=join(result.directory,'summary.json');
+ writeFileSync(summaryPath,JSON.stringify(badSummary));
+ assert.throws(()=>verifyMemoryArtifacts(badSummary,root),/memory_artifact_summary_mismatch/);
+ writeFileSync(summaryPath,JSON.stringify(result));
+ assert.deepEqual(verifyMemoryArtifacts(result,root),evidence);
  await assert.rejects(runMemoryExamFixture('fixture-model',root),/fixture_transport_required/);
 });
