@@ -14,6 +14,9 @@ export const ALIEV_LEGACY_DOMAIN_MAP={
   EVStateStockApproxAggregate:'local_ev_stock',
   // Distinct scope inside the existing owned domain store; not a statewide proxy.
   EVStockGeoAggregate:'ev_stock_geography',
+  EVStockHistoryAggregate:'ev_stock_geography',
+  EVAdoptionAggregate:'ev_stock_geography',
+  SingaporeEVStockMonthly:'ev_stock_geography',
   // Archived planning rollups never enter operating inventory.
   MalaysiaEVChargerStateSnapshot:'ev_infrastructure_planning',
   EVRegistrationAggregate:'ev_registration_flow',
@@ -112,6 +115,11 @@ function inspectGlobalLayerRecovery(layers,routes){
 export function inspectLegacyAliEvGlobalLayerRecovery(){return inspectGlobalLayerRecovery(HISTORICAL_GLOBAL_LAYERS,ALIEV_LEGACY_DOMAIN_MAP);}
 
 function migrationKey(entity,row,index){
+  if(HISTORICAL_STOCK_ENTITIES.has(entity)){
+    const us=entity==='EVStockHistoryAggregate',on=entity==='EVAdoptionAggregate';
+    const identity=[entity,row.country_code,us?row.state_code:on?'Ontario':'national',us?row.county_name:on?row.geography_code:null,us?'county':on?'fsa':'national',on?row.period_end:row.reference_date,us?row.vehicle_class:on?null:row.vehicle_category,us||on?null:row.source_fuel_type,row.source_name,row.source_dataset_id??row.source_resource_id??row.source_document_code??null,row.aggregate_key];
+    return 'legacy:'+entity+':'+createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  }
   if(entity==='EVRegistrationAggregate'||entity==='MalaysiaEVRegistrationMonthly'){
     const my=entity==='MalaysiaEVRegistrationMonthly';
     const period=my?row.reference_month.slice(0,7):row.reference_period.replace('-','');
@@ -154,6 +162,17 @@ function common(entity,row,index){
 }
 function transform(entity,row,index){
   const out=common(entity,row,index);
+  if(HISTORICAL_STOCK_ENTITIES.has(entity)){
+    const us=entity==='EVStockHistoryAggregate',on=entity==='EVAdoptionAggregate';
+    delete out.state;delete out.state_code;delete out.postal_code;
+    if(us){out.state=row.state_code;out.state_code=row.state_code;}
+    out.stock_scope=us?'county':on?'fsa':'national';
+    out.stock_reference_date=on?row.period_end:row.reference_date;
+    out.stock_semantics='Dated source-reported registered stock, not new registration flow, utilization or adoption percentage. Preserve scope, vehicle class and source fuel labels; no cross-scope summation.';
+    out.evidence_state='HISTORICAL_STOCK_SOURCE_REVIEW_REQUIRED';
+    out.commercial_rights_verified=false;out.current_coverage_verified=false;
+    for(const key of us?['bev_count','phev_count','total_ev_count','non_ev_count','total_vehicle_count']:on?['bev_count','phev_count','total_ev_count']:['observed_count'])out[key]=row[key]??null;
+  }
   if(entity==='EVRegistrationAggregate'||entity==='MalaysiaEVRegistrationMonthly'){
     const my=entity==='MalaysiaEVRegistrationMonthly';
     delete out.state;delete out.state_code;delete out.postal_code;
@@ -288,6 +307,28 @@ function registrationFlowHold(row,entity){
  if(!Number.isSafeInteger(value)||value<0)return 'registration_count_unknown_or_invalid';
  return null;
 }
+// Narrow historical stock scopes from verified schema metadata and source ledger.
+const HISTORICAL_STOCK_ENTITIES=new Set(['EVStockHistoryAggregate','EVAdoptionAggregate','SingaporeEVStockMonthly']);
+function historicalStockHold(row,entity){
+ const bounded=v=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=512;
+ const date=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
+ const us=entity==='EVStockHistoryAggregate',on=entity==='EVAdoptionAggregate';
+ if(!bounded(row.aggregate_key))return 'stock_identity_unresolved';
+ if(row.country_code!==(us?'US':on?'CA':'SG'))return 'stock_country_unresolved';
+ if(!['verified','imported'].includes(lower(row.data_status))||/^RETIRED_DUPLICATE/i.test(clean(row.created_from_schema_version))||/^(?:ESTIMATED|MODELED)(?:_|$)/i.test(clean(row.evidence_state)))return 'stock_source_status_held';
+ if(!date(on?row.period_end:row.reference_date)||on&&row.period_start!=null&&(!date(row.period_start)||row.period_start>row.period_end))return 'stock_reference_date_invalid';
+ if(!bounded(row.source_name)||typeof row.source_url!=='string'||row.source_url.length>2048||!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::443)?(?:[/?#][^\s]*)?$/i.test(row.source_url))return 'stock_source_reference_invalid';
+ if(us&&(!['WA','MD'].includes(row.state_code)||!bounded(row.county_name)||row.geography_type!=='county'||!bounded(row.vehicle_class)))return 'stock_scope_not_supported';
+ if(on&&(!['Ontario','ON'].includes(row.jurisdiction)||lower(row.geography_type)!=='fsa'||typeof row.geography_code!=='string'||! /^[A-Z]\d[A-Z]$/.test(row.geography_code)))return 'stock_scope_not_supported';
+ if(!us&&!on&&(!bounded(row.vehicle_category)||!bounded(row.source_fuel_type)||row.source_document_code!=='M09'))return 'stock_scope_not_supported';
+ if(row.confidence_pct!=null&&(typeof row.confidence_pct!=='number'||!Number.isFinite(row.confidence_pct)||row.confidence_pct<=0||row.confidence_pct>100))return 'stock_confidence_invalid';
+ const values=us||on?[row.bev_count,row.phev_count,row.total_ev_count]:[row.observed_count];
+ const count=x=>Number.isSafeInteger(x)&&x>=0;
+ if(values.every(x=>x==null)||values.some(x=>x!=null&&!count(x)))return 'stock_counts_unknown_or_invalid';
+ if((us||on)&&row.total_ev_count!=null&&(row.bev_count??0)+(row.phev_count??0)>row.total_ev_count)return 'stock_counts_conflict';
+ if(us&&([row.non_ev_count,row.total_vehicle_count].some(x=>x!=null&&!count(x))||row.total_vehicle_count!=null&&(row.total_ev_count??0)+(row.non_ev_count??0)>row.total_vehicle_count))return 'stock_counts_conflict';
+ return null;
+}
 export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
   const domain=ALIEV_LEGACY_DOMAIN_MAP[entityName];
   if(!domain)throw new Error('unsupported_legacy_entity:'+entityName);
@@ -316,6 +357,10 @@ export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
     }
     if(entityName==='EVRegistrationAggregate'||entityName==='MalaysiaEVRegistrationMonthly'){
       const reason=registrationFlowHold(row,entityName);
+      if(reason){excluded.push({id:clean(row.id)||null,reason});return;}
+    }
+    if(HISTORICAL_STOCK_ENTITIES.has(entityName)){
+      const reason=historicalStockHold(row,entityName);
       if(reason){excluded.push({id:clean(row.id)||null,reason});return;}
     }
     const record=transform(entityName,row,index);
