@@ -82,3 +82,50 @@ export function replayCoachingCase(id){
   turns,actual_audio_measured:false,live_conversation_verified:false,
   speech_authorized:false,model_training_performed:false,production_authorized:false};
 }
+
+// Structured synthetic event replay, not a transcript classifier or a live session.
+// The current intent replaces the previous one; human preference cannot be
+// overridden by a subsequent routine request. Emergency ends this practice run.
+const eventKeys=['turn','intent','language','caller_accepts_ai','human_requested'];
+const exact=(o,keys)=>o!==null&&typeof o==='object'&&Object.getPrototypeOf(o)===Object.prototype&&
+ Object.keys(o).length===keys.length&&keys.every(k=>Object.hasOwn(o,k));
+export function reviewCoachingSequence(input){
+ if(!exact(input,['schema','fixture_id','events'])||
+    input.schema!=='evercraft.bella.synthetic-dialogue.v1'||
+    typeof input.fixture_id!=='string'||!/^synthetic-[a-z0-9-]{1,64}$/.test(input.fixture_id)||
+    !Array.isArray(input.events)||input.events.length<1||input.events.length>20)
+   throw Error('invalid_synthetic_dialogue');
+ let language='unknown',humanRequested=false,acceptsAI=true,previous=null,ended=false;
+ const turns=[];
+ for(const [i,event] of input.events.entries()){
+   if(!exact(event,eventKeys)||event.turn!==i+1||
+      !['en','es','unknown'].includes(event.language)||
+      typeof event.caller_accepts_ai!=='boolean'||typeof event.human_requested!=='boolean')
+     throw Error('invalid_synthetic_event');
+   // Validate the event even if a preceding emergency has ended the exercise.
+   const fixture={schema:'evercraft.bella.synthetic-call.v1',
+     fixture_id:'fixture-'+String(i+1).padStart(8,'0'),
+     intent:event.intent,language:event.language,
+     caller_accepts_ai:event.caller_accepts_ai,human_requested:event.human_requested};
+   if(reviewCall(fixture).state!=='synthetic_review_only')throw Error('invalid_synthetic_event');
+   if(ended)throw Error('dialogue_ended_after_emergency');
+   if(event.language!=='unknown')language=event.language;
+   humanRequested=humanRequested||event.human_requested;
+   acceptsAI=acceptsAI&&event.caller_accepts_ai;
+   const decision=reviewCall({...fixture,language,caller_accepts_ai:acceptsAI,human_requested:humanRequested});
+   const replaced=previous!==null&&previous.intent!==event.intent;
+   const row={turn:i+1,current_intent:event.intent,language,
+     human_preference_latched:humanRequested||!acceptsAI,
+     superseded_review_key:previous?.key??null,
+     intent_replaced:replaced,decision,
+     audio_interruption_observed:false};
+   turns.push(row);
+   previous={intent:event.intent,key:decision.review_key};
+   ended=decision.route==='emergency_instruction';
+ }
+ return {schema:'evercraft.bella.synthetic-dialogue-review.v1',fixture_id:input.fixture_id,turns,
+   emergency_ended:ended,current_review_key:previous.key,
+   // All preceding decisions are review history, never execution tickets.
+   history_execution_authorized:false,actual_audio_measured:false,live_conversation_verified:false,
+   speech_authorized:false,model_training_performed:false,production_authorized:false};
+}
