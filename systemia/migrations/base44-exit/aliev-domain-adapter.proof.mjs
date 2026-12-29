@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ingestAliEvDomainRecords, queryAliEvDomain } from '../../aliev/domain-store.mjs';
-import { inspectOwnedAliEvGlobalLayer, buildSessionFreshness, buildOwnedAliEvSiteSnapshot } from '../../aliev/source-engine.mjs';
+import { inspectOwnedAliEvGlobalLayer, buildSessionFreshness, buildOwnedAliEvSiteSnapshot, reviewMatchedUsage } from '../../aliev/source-engine.mjs';
 import { adaptLegacyAliEvEntity, normalizeUsState, inspectLegacyAliEvGlobalLayerRecovery } from './aliev-domain-adapter.mjs';
 
 assert.equal(normalizeUsState('Washington'),'WA');
@@ -556,3 +556,31 @@ try{
  assert.equal(snap.session_freshness.source_scan_receipt_verified,false);
 }finally{fs.rmSync(freshnessRoot,{recursive:true,force:true});}
 console.log('ALIEV_REPORT_SESSION_TIMESTAMP_SEMANTICS_PASS');
+
+const sameLabelA={record_key:'first',aggregate_key:'shared',charging_sessions_count:9};
+const sameLabelB={record_key:'second',aggregate_key:'shared',charging_sessions_count:12};
+assert.deepEqual(reviewMatchedUsage([sameLabelA],[sameLabelA,sameLabelB]).rows,[sameLabelA,sameLabelB]);
+assert.equal(reviewMatchedUsage([sameLabelA],[sameLabelA]).distinct_candidate_records,1);
+assert.equal(reviewMatchedUsage([{aggregate_key:'shared'}],[{aggregate_key:'shared'}]).distinct_candidate_records,2);
+const cappedUsage=reviewMatchedUsage(Array.from({length:65},(_,i)=>({record_key:'k'+i})),[]);
+assert.equal(cappedUsage.rows.length,60);assert.equal(cappedUsage.distinct_candidate_records,65);assert.equal(cappedUsage.response_capped,true);
+const reviewRoot=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-session-evidence-review-'));
+try{
+ const coords={latitude:46.6,longitude:-120.5,state:'WA'};
+ ingestAliEvDomainRecords({stateDir:reviewRoot,domain:'charging_inventory',records:[{record_key:'charger',external_id:'owned:station',...coords}]});
+ ingestAliEvDomainRecords({stateDir:reviewRoot,domain:'observed_sessions',records:[
+  {...recentHistoricalAggregate,...coords,...sameLabelA,station_external_id:'owned:station'},
+  {...recentHistoricalAggregate,...sameLabelB,station_external_id:'owned:station'}
+ ]});
+ const snap=await buildOwnedAliEvSiteSnapshot({address:'Synthetic review site',domainStateDir:reviewRoot,now:()=>reportClock,geocode:async()=>({...coords,postal_code:'98901',matched_address:'Synthetic review site'}),refreshDomains:async()=>null});
+ assert.equal(snap.nearby_observed_usage.length,2);
+ assert.equal(snap.observed_usage_join.spatial_records,1);assert.equal(snap.observed_usage_join.station_linked_records,2);
+ assert.equal(snap.observed_usage_join.distinct_candidate_records,2);
+ assert.equal(snap.source_coverage_manifest.domains.observed_sessions.state,'USAGE_RECORDS_PRESENT_REVIEW_REQUIRED');
+ assert.equal(snap.coverage_contract.sessions_utilization.state,'USAGE_RECORDS_PRESENT_REVIEW_REQUIRED');
+ assert.equal(snap.session_evidence_review.observed_session_total,null);
+ for(const key of ['source_authenticity_verified','cross_source_overlap_reconciled','commercial_rights_verified','current_coverage_verified','verified_diligence_signal'])assert.equal(snap.session_evidence_review[key],false);
+ const empty=await buildOwnedAliEvSiteSnapshot({address:'Synthetic absent site',domainStateDir:path.join(reviewRoot,'empty'),now:()=>reportClock,geocode:async()=>coords,refreshDomains:async()=>null});
+ assert.equal(empty.session_evidence_review.state,'NOT_OBSERVABLE');assert.equal(empty.session_evidence_review.observed_session_total,null);
+}finally{fs.rmSync(reviewRoot,{recursive:true,force:true});}
+console.log('ALIEV_SITE_SESSION_CANDIDATE_REVIEW_PROOF_PASS');
