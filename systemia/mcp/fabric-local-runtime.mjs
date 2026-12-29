@@ -42,6 +42,7 @@ import {
 } from './fabric-mobile-site.mjs';
 import { renderEarthWorksSimulator } from './earthworks-simulator-page.mjs';
 import { serveAidenLab } from './aiden-lab-public-route.mjs';
+import { serveAcademyLearning } from './academy-learning-public-route.mjs';
 import { serveRewardsPreview } from './rewards-public-route.mjs';
 import { createFabricFaieSurface } from './fabric-faie-runtime.mjs';
 import {gatherGitEntriesAsync,makePublicSnapshot} from '../hudson/publish-public-snapshot.mjs';
@@ -449,6 +450,7 @@ export async function startFabricLocalRuntime({
   closeoutNotify=null,
   closeoutRecipient=process.env.EVERCRAFT_STUDIO_RELAY_OWNER_PRINCIPAL||'',
   wingCourierRouteEnabled=process.env.EVERCRAFT_WING_COURIER_ROUTE_ENABLED==='1',
+  academyLearningRouteEnabled=process.env.EVERCRAFT_ACADEMY_LEARNING_ROUTE_ENABLED==='1',
 }={}) {
   const wingCourierProxy=createWingCourierFabricProxy({enabled:wingCourierRouteEnabled});
   // Explicit owner-local opt-in; package and signer paths never come from clients.
@@ -892,6 +894,7 @@ export async function startFabricLocalRuntime({
 
       // Evidence-first public science atlas. Exact allowlisted static files only.
       // A source commit is not a live deployment claim; external parity is separate.
+      if (serveAcademyLearning(req,res,{repoRoot:ownedPublicRoot,enabled:academyLearningRouteEnabled===true})) return;
       if (serveAidenLab(req,res,{repoRoot:ownedPublicRoot})) return;
       if (serveRewardsPreview(req,res,{repoRoot:ownedPublicRoot})) return;
 
