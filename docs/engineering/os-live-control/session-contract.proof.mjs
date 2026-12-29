@@ -156,3 +156,41 @@ test('complete fictional workflow yields a minimal trace, not proof of learned o
  assert.equal(out.native_input_authorized,false);assert.equal(out.external_action_authorized,false);
  assert.equal(JSON.stringify(out).includes(req.account),false);
 });
+
+import {verifyAgencyResume} from './agency-workflow.mjs';
+const resumable=()=>createProcedureContinuity({review:createAgencyReviewSession(),verifyOutcome:verifyAgencyOutcome,
+ createReview:createAgencyReviewSession,verifyResume:verifyAgencyResume});
+test('takeover preserves verified progress, requires fresh observation and explicit resume',()=>{
+ const s=resumable();confirmStep(s,mockView('account_search',1));
+ s.observe(mockView('account_summary',2));s.stop();
+ assert.equal(s.snapshot().resume_checkpoint_available,true);
+ assert.equal(s.resume(req,mockView('account_summary',2),'resume').status,'held_checkpoint_changed');
+ assert.equal(s.resume(req,mockView('account_summary',3),'confirm').status,'held_operator_did_not_resume');
+ const result=s.resume(req,mockView('account_summary',3),'resume');
+ assert.equal(result.status,'resumed_for_synthetic_review');
+ assert.equal(result.completed_steps,1);assert.equal(result.fresh_confirmation_required,true);
+ assert.equal(s.propose(req,mockView('account_summary',3)).proposal.kind,'open_policy');
+ assert.equal(s.snapshot().observed_steps.length,1);
+});
+test('human changes are not overwritten on resume',()=>{
+ const s=resumable();confirmStep(s,mockView('account_search',1));
+ s.observe(mockView('account_summary',2));s.stop();
+ for(const v of [mockView('account_summary',3,{account:'OTHER-DEMO'}),mockView('policy_detail',3),mockView('account_search',3)]){
+   assert.equal(s.resume(req,v,'resume').status,'held_checkpoint_changed');
+ }
+ assert.equal(s.resume({...req,vehicle:'OTHER-DEMO'},mockView('account_summary',3),'resume').status,'held_checkpoint_changed');
+ assert.equal(s.snapshot().status,'stopped');
+});
+test('resume never inherits an unresolved or revoked action ticket',()=>{
+ const s=resumable(),v=mockView('account_search',1),p=confirmStep(s,v);
+ s.stop();assert.equal(s.resume(req,mockView('account_summary',2),'resume').status,'held_unresolved_or_not_stopped');
+ s.observe(mockView('account_summary',2));assert.equal(s.resume(req,mockView('account_summary',3),'resume').status,'resumed_for_synthetic_review');
+ assert.equal(s.confirm(p,req,v,'confirm').status,'held_no_current_proposal');
+ const fresh=s.propose(req,mockView('account_summary',3)).proposal;
+ assert.equal(fresh.kind,'open_policy');
+ assert.equal(s.confirm(fresh,req,mockView('account_summary',3),'confirm').status,'awaiting_observed_outcome');
+});
+test('no checkpoint means no resume authority',()=>{
+ const s=resumable();s.propose(req,mockView('account_search',1));s.stop();
+ assert.equal(s.resume(req,mockView('account_search',2),'resume').status,'held_no_verified_checkpoint');
+});
