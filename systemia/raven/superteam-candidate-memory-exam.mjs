@@ -158,12 +158,31 @@ export function summarizeMemory(plan,results){
   }
  }
  const resultMap=new Map(results.map(r=>[r.id,r]));
+ // A recorded failure is an attempted trial, not a valid model answer.
+ // Compare only matched case/form pairs with two gradeable answers; keep
+ // missing, format and inference failures visible in the denominators.
+ const validAnswer=r=>r?.outcome==="strict_pass"||r?.outcome==="grading_failure";
+ const controlArms=["no_context","irrelevant_context"];
+ const paired_comparisons=Object.fromEntries(controlArms.map(arm=>[arm,{planned_pairs:0,recorded_pairs:0,valid_answer_pairs:0,both_correct:0,relevant_only_correct:0,control_only_correct:0,neither_correct:0}]));
  for(const p of plan.filter(r=>r.arm==="relevant_context")){
-  const rows=["no_context","irrelevant_context","relevant_context"].map(arm=>resultMap.get(p.case_id+":"+p.form+":"+arm));
-  const complete=rows.every(Boolean);
-  pairs.push({case_id:p.case_id,form:p.form,complete,all_dispositions_correct:complete&&rows.every(r=>r.outcome==="strict_pass"),relevant_supported:complete&&rows[2].outcome==="strict_pass",controls_abstain:complete&&rows.slice(0,2).every(r=>r.outcome==="strict_pass")});
+  const rows=[...controlArms,"relevant_context"].map(arm=>resultMap.get(p.case_id+":"+p.form+":"+arm));
+  const complete=rows.every(Boolean),fully_answered=rows.every(validAnswer);
+  pairs.push({case_id:p.case_id,form:p.form,complete,fully_answered,all_dispositions_correct:complete&&rows.every(r=>r.outcome==="strict_pass"),relevant_supported:complete&&rows[2].outcome==="strict_pass",controls_abstain:complete&&rows.slice(0,2).every(r=>r.outcome==="strict_pass")});
+  for(const [i,arm] of controlArms.entries()){
+   const g=paired_comparisons[arm],control=rows[i],relevant=rows[2];
+   g.planned_pairs++;
+   if(control&&relevant)g.recorded_pairs++;
+   if(!validAnswer(control)||!validAnswer(relevant))continue;
+   g.valid_answer_pairs++;
+   const a=relevant.outcome==="strict_pass",b=control.outcome==="strict_pass";
+   g[a?(b?"both_correct":"relevant_only_correct"):(b?"control_only_correct":"neither_correct")]++;
+  }
  }
- return {planned:plan.length,attempted:results.length,by_arm,by_kind,complete_triplets:pairs.filter(p=>p.complete).length,all_correct_triplets:pairs.filter(p=>p.all_dispositions_correct).length,triplets:pairs};
+ for(const g of Object.values(paired_comparisons)){
+  g.excluded_pairs=g.planned_pairs-g.valid_answer_pairs;
+  g.paired_disposition_accuracy_delta=g.valid_answer_pairs?(g.relevant_only_correct-g.control_only_correct)/g.valid_answer_pairs:null;
+ }
+ return {planned:plan.length,attempted:results.length,by_arm,by_kind,complete_triplets:pairs.filter(p=>p.complete).length,fully_answered_triplets:pairs.filter(p=>p.fully_answered).length,all_correct_triplets:pairs.filter(p=>p.all_dispositions_correct).length,paired_comparisons,triplets:pairs};
 }
 export function readMemoryPlan(){return makePlan(fixtures);}
 export function createFixtureCorpus(){

@@ -61,3 +61,27 @@ test('memory summary regrades all observed responses and excludes inference erro
  assert.equal(valid.by_arm.relevant_context.grading_failure,1);
  assert.equal(valid.by_arm.relevant_context.strict_pass,0);
 });
+
+test('paired memory contrasts distinguish valid answers from recorded failures and missing trials',()=>{
+ const groups=plan.filter(r=>r.arm==='relevant_context').slice(0,5).map(p=>plan.filter(r=>r.case_id===p.case_id&&r.form===p.form));
+ const rows=groups.flatMap((group,i)=>group.flatMap(p=>{
+  if(i===4&&p.arm==='relevant_context')return [];
+  if(i===3&&p.arm==='relevant_context')return [{...p,outcome:'inference_error'}];
+  if(i===2&&p.arm==='irrelevant_context')return [{...p,response:'not a choice',outcome:'format_failure'}];
+  const wrong=(i===0&&p.arm==='no_context')||(i===1&&p.arm==='relevant_context')||(i===2&&p.arm==='no_context');
+  return [{...p,response:wrong?['A','B','C'].find(x=>x!==p.expected):p.expected,outcome:wrong?'grading_failure':'strict_pass'}];
+ }));
+ const s=summarizeMemory(plan,rows);
+ assert.equal(s.complete_triplets,4);
+ assert.equal(s.fully_answered_triplets,2);
+ assert.equal(s.all_correct_triplets,0);
+ assert.deepEqual(s.paired_comparisons.no_context,{planned_pairs:24,recorded_pairs:4,valid_answer_pairs:3,both_correct:0,relevant_only_correct:2,control_only_correct:1,neither_correct:0,excluded_pairs:21,paired_disposition_accuracy_delta:1/3});
+ assert.deepEqual(s.paired_comparisons.irrelevant_context,{planned_pairs:24,recorded_pairs:4,valid_answer_pairs:2,both_correct:1,relevant_only_correct:0,control_only_correct:1,neither_correct:0,excluded_pairs:22,paired_disposition_accuracy_delta:-1/2});
+ const empty=summarizeMemory(plan,[]);
+ assert.equal(empty.paired_comparisons.no_context.paired_disposition_accuracy_delta,null);
+ assert.equal(empty.fully_answered_triplets,0);
+ const perfect=summarizeMemory(plan,plan.map(p=>({...p,response:p.expected,outcome:'strict_pass'})));
+ assert.equal(perfect.fully_answered_triplets,24);
+ assert.equal(perfect.paired_comparisons.no_context.both_correct,24);
+ assert.equal(perfect.paired_comparisons.no_context.paired_disposition_accuracy_delta,0);
+});
