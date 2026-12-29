@@ -163,3 +163,73 @@ export function aliEvDomainHealth({stateDir,domains=[]}={}){
   }
   return {schema:'evercraft.aliev.domain-health.v1',domains:result,observed_at:new Date().toISOString()};
 }
+
+/** Read a bounded, owner-local regular file without following a terminal symlink. */
+function boundedLocalBytes(file,maxBytes){
+ const fd=fs.openSync(file,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
+ try{
+  const st=fs.fstatSync(fd);
+  if(!st.isFile()||st.size<1||st.size>maxBytes)throw Error('global_review_file_budget_or_type');
+  const bytes=Buffer.alloc(st.size+1);
+  let read=0;
+  while(read<bytes.length){
+   const n=fs.readSync(fd,bytes,read,bytes.length-read,null);
+   if(n===0)break;
+   read+=n;
+  }
+  if(read!==st.size)throw Error('global_review_file_changed');
+  return bytes.subarray(0,read);
+ }finally{fs.closeSync(fd);}
+}
+function decodeLegacyPageCursor(cursor){
+ if(typeof cursor!=='string'||cursor.length>1024||!/^[a-zA-Z0-9_-]+$/.test(cursor))throw Error('global_review_cursor_invalid');
+ let x;
+ try{const bytes=Buffer.from(cursor,'base64url');if(bytes.toString('base64url')!==cursor)throw Error('encoding');x=JSON.parse(bytes.toString('utf8'));}catch{throw Error('global_review_cursor_invalid');}
+ if(!x||x.schema!=='evercraft.aliev.local-entity-cursor.v1'||typeof x.entity!=='string'||typeof x.domain!=='string'||typeof x.index_sha256!=='string'||!/^[a-f0-9]{64}$/.test(x.index_sha256)||!Number.isSafeInteger(x.offset)||x.offset<1)throw Error('global_review_cursor_invalid');
+ return x;
+}
+/**
+ * Owner-local historical review: page over existing index metadata, read only selected objects.
+ * The index is still parsed and sorted per page. No new index, service, or live query authority.
+ */
+export function queryAliEvLegacyEntityPage({stateDir,domain,entityName,limit=50,cursor=null}={}){
+ if(typeof stateDir!=='string'||!stateDir.trim())throw Error('global_review_state_dir_required');
+ if(typeof entityName!=='string'||!/^[A-Za-z][A-Za-z0-9]{0,95}$/.test(entityName))throw Error('global_review_entity_invalid');
+ if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('global_review_limit_invalid');
+ const d=safe(domain),prefix='legacy:'+entityName+':',maxIndexBytes=32*1024*1024,maxObjectBytes=1024*1024;
+ const token=cursor===null?null:decodeLegacyPageCursor(cursor);
+ if(token&&(token.entity!==entityName||token.domain!==d))throw Error('global_review_cursor_scope_mismatch');
+ let bytes;
+ try{bytes=boundedLocalBytes(indexFile(stateDir,d),maxIndexBytes);}catch(e){
+  if(e.code==='ENOENT'&&!token)return {rows:[],next_cursor:null,response_capped:false,objects_read:0,index_bytes:0};
+  if(e.code==='ENOENT'&&token)throw Error('global_review_cursor_stale');
+  throw e;
+ }
+ const indexHash=sha(bytes);
+ if(token&&token.index_sha256!==indexHash)throw Error('global_review_cursor_stale');
+ const index=JSON.parse(bytes.toString('utf8'));
+ if(index?.schema!=='evercraft.aliev.domain-index.v1'||index.domain!==d||!index.entries||typeof index.entries!=='object'||Array.isArray(index.entries))throw Error('domain_index_invalid');
+ const matched=[];
+ for(const [key,e] of Object.entries(index.entries)){
+  if(!key.startsWith(prefix))continue;
+  const at=typeof e?.retrieved_at==='string'?when(e.retrieved_at):null;
+  if(!/^[a-zA-Z0-9._:-]{1,160}$/.test(key)||key===prefix||typeof e?.sha256!=='string'||!/^[a-f0-9]{64}$/.test(e.sha256)||!Number.isSafeInteger(e.byte_count)||e.byte_count<1||at===null)throw Error('global_review_index_entry_invalid');
+  matched.push({key,entry:e,at});
+ }
+ matched.sort((a,b)=>b.at-a.at||(a.key<b.key?-1:a.key>b.key?1:0));
+ const offset=token?.offset??0;
+ if(token&&offset>=matched.length)throw Error('global_review_cursor_invalid');
+ const selected=matched.slice(offset,offset+limit);
+ const rows=[];
+ for(const {key,entry} of selected){
+  if(entry.byte_count>maxObjectBytes)throw Error('global_review_file_budget_or_type');
+  const content=boundedLocalBytes(path.join(objectsDir(stateDir,d),entry.sha256+'.json'),maxObjectBytes);
+  if(content.length!==entry.byte_count||sha(content)!==entry.sha256)throw Error('domain_object_integrity_failed');
+  const obj=JSON.parse(content.toString('utf8'));
+  if(obj?.schema!=='evercraft.aliev.domain-record.v1'||obj.domain!==d||obj.record_key!==key||obj.retrieved_at!==entry.retrieved_at||!obj.record||typeof obj.record!=='object'||Array.isArray(obj.record)||(obj.record.record_key!=null&&obj.record.record_key!==key))throw Error('global_review_object_binding_invalid');
+  rows.push({...obj.record,record_key:key,_meta:{sha256:entry.sha256,retrieved_at:obj.retrieved_at,source:obj.source}});
+ }
+ const more=offset+selected.length<matched.length;
+ const next=more?Buffer.from(JSON.stringify({schema:'evercraft.aliev.local-entity-cursor.v1',domain:d,entity:entityName,index_sha256:indexHash,offset:offset+selected.length})).toString('base64url'):null;
+ return {rows,next_cursor:next,response_capped:more,objects_read:rows.length,index_bytes:bytes.length};
+}
