@@ -2,6 +2,7 @@
 // Original reviewCall owns all decisions. Natural-language examples are unapproved
 // coaching candidates; never passed to TTS, customer service, or model training.
 import {reviewCall} from './pilot.mjs';
+import {createHash} from 'node:crypto';
 
 const cases=[
  {id:'frustrated',lesson:'Acknowledge frustration without claiming a correction.',
@@ -154,6 +155,9 @@ export function projectCoachingHandoff(input){
    human_preference_latched:last.human_preference_latched,
    route,next_step:nextStep,
    current_review_key:review.current_review_key,
+   dialogue_sha256:createHash('sha256').update(JSON.stringify([
+     input.schema,input.fixture_id,input.events.map(event=>eventKeys.map(k=>event[k]))
+   ])).digest('hex'),
    correction_count:review.turns.filter(t=>t.intent_replaced).length,
    routine_followup_held:review.emergency_ended,
    human_review_required:true,
@@ -162,6 +166,24 @@ export function projectCoachingHandoff(input){
    account_note_written:false,
    dispatch_authorized:false,
    external_action_authorized:false,
+   production_authorized:false
+ });
+}
+
+// Receiving-agent review: independently replay the expected synthetic input.
+// Digest consistency is NOT authentication or permission to execute anything.
+// A different conversation, even one with the same final intent, must not pass.
+export function verifyCoachingHandoff(input,claimed){
+ const expected=projectCoachingHandoff(input);
+ const keys=Object.keys(expected);
+ const matches=exact(claimed,keys)&&keys.every(k=>claimed[k]===expected[k]);
+ return Object.freeze({
+   schema:'evercraft.bella.synthetic-handoff-verification.v1',
+   disposition:matches?'matches_expected_synthetic_replay':'hold_for_review',
+   dialogue_sha256:expected.dialogue_sha256,
+   current_review_key:expected.current_review_key,
+   evidence_authenticated:false,
+   receiving_agent_execution_authorized:false,
    production_authorized:false
  });
 }
