@@ -54,5 +54,7 @@ jobs:
             systemia/raven/provider-secret-boundary.test.mjs \
             systemia/raven/seal-inference-key.test.mjs \
             systemia/raven/run-tieton-recovery-review.test.mjs
+      - name: Prove recovered offline model route policy (no inference)
+        run: node --test systemia/raven/benchmarks/model-route-policy.candidate.test.mjs
       - name: Prove Raven resident runtime wiring
         run: node --test systemia/raven/resident-runner.test.mjs
