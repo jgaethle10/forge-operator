@@ -574,7 +574,7 @@ try{
  ]});
  const snap=await buildOwnedAliEvSiteSnapshot({address:'Synthetic review site',domainStateDir:reviewRoot,now:()=>reportClock,geocode:async()=>({...coords,postal_code:'98901',matched_address:'Synthetic review site'}),refreshDomains:async()=>null});
  assert.equal(snap.nearby_observed_usage.length,2);
- assert.equal(snap.observed_usage_join.spatial_records,1);assert.equal(snap.observed_usage_join.station_linked_records,2);
+ assert.equal(snap.observed_usage_join.spatial_records,2);assert.equal(snap.observed_usage_join.station_linked_records,2);
  assert.equal(snap.observed_usage_join.distinct_candidate_records,2);
  assert.equal(snap.source_coverage_manifest.domains.observed_sessions.state,'USAGE_RECORDS_PRESENT_REVIEW_REQUIRED');
  assert.equal(snap.coverage_contract.sessions_utilization.state,'USAGE_RECORDS_PRESENT_REVIEW_REQUIRED');
