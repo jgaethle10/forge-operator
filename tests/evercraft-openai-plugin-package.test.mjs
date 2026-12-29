@@ -18,6 +18,9 @@ test('Evercraft is packaged in the current portable Agent Plugins format',()=>{
   assert.equal(openai?.interface?.displayName,'Evercraft');
   assert.ok(String(openai?.interface?.shortDescription||'').length<=30);
   assert.ok(String(openai?.interface?.longDescription||'').length<=4000);
+  assert.equal(openai?.review?.commerce,false,'digital services are not offered through the plugin');
+  assert.equal(Object.hasOwn(openai?.review||{},'commerce_description'),false);
+  assert.ok(openai?.review?.test_cases?.positive.every((x)=>!/\b(?:paid offer|checkout|price|pricing)\b/i.test(x.description+' '+x.expected_behavior)));
   assert.equal(openai?.onboardingSkill,'./skills/evercraft-router/SKILL.md');
   assert.ok(openai?.interface?.supportURL);
   assert.ok(openai?.interface?.privacyPolicyURL);

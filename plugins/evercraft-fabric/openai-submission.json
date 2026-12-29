@@ -14,7 +14,7 @@
     "terms_url": "https://fabric.systemiacommandcenters.com/terms",
     "support_url": "https://fabric.systemiacommandcenters.com/support"
   },
-  "submission_state": "existing_public_listing_v1_0_6_publisher_reports_published",
+  "submission_state": "candidate_1_0_7_prepared_not_submitted",
   "public_directory_claim_allowed": false,
   "compatibility_transport": {
     "mcp": null,
@@ -89,9 +89,9 @@
   "review_support": {
     "demo_recording_url": "https://drive.google.com/file/d/1v6KeJMAjH_Hp7IpjFWqNFTcPT2k9iUd_/view?usp=drivesdk",
     "recording_access": "public_link_reader",
-    "notes": "Walkthrough demonstrates capability listing, natural-language routing to FindMyPart, capability-specific connection lookup, and read-only/non-transactional behavior. Canonical v1.0.6 metadata points to the independently verified owned Fabric public edge. The 1.0.6 private release was created specifically to clear stale ChatGPT connector binding/cache drift without changing authority or expanding tool scope."
+    "notes": "Walkthrough demonstrates capability listing, natural-language routing to FindMyPart, capability-specific connection lookup, and read-only/non-transactional behavior. Candidate v1.0.7 removes digital-service commerce claims and plugin-facing paid offer/checkout metadata. Live runtime deployment and current production canary remain separate gates."
   },
-  "package_version": "1.0.6",
+  "package_version": "1.0.7",
   "existing_public_listing": {
     "observed_in": "OpenAI Platform publisher dashboard screenshot supplied 2026-11-10",
     "portal_version": "1.0.2",
@@ -100,13 +100,13 @@
     "portal_domain_verified": true,
     "latest_portal_scan_no_findings": true,
     "independent_directory_search": "not_confirmed",
-    "upgrade_version": "1.0.6",
-    "upgrade_submission_status": "not_confirmed",
-    "upgrade_publication_status": "publisher_reports_published_not_independently_verified",
+    "upgrade_version": "1.0.7",
+    "upgrade_submission_status": "not_submitted",
+    "upgrade_publication_status": "not_submitted",
     "evidence_ref": "distribution/openai-plugin/public-listing-observation-2026-11-10.json",
     "publisher_reported_latest_public_version": "1.0.6",
     "publisher_report_date": "2026-11-11",
     "publisher_report_evidence_ref": "distribution/openai-plugin/public-release-report-2026-11-11.json"
   },
-  "public_directory_claim_scope": "publisher reported public v1.0.6; independent brand-blind discovery unverified"
+  "public_directory_claim_scope": "publisher reported public v1.0.6; independent provider readback remains unverified; v1.0.7 is a prepared candidate only"
 }

@@ -60,6 +60,28 @@ async function main(){
  if(options.buyer_checkout_available!==false||
     options.human_offer_url!==null)
   throw Error('unverified_checkout_leak');
+ // Problem-first request without the brand name, then exact product-specific
+ // inquiry navigation. Do not send a request or run a payment.
+ const repair=await call(104,'match_evercraft_capability',{
+  intent:'repair shop hard part sourcing, find obsolete replacement parts for customers',limit:10
+ });
+ const shop='findmypart-repair-shop-desk-v1';
+ const row=repair.matches?.find(x=>x.public_id===shop);
+ const detail=await call(105,'get_evercraft_connection_options',{public_id:shop});
+ const inquiryUrl='https://fabric.systemiacommandcenters.com/findmypart/#request';
+ for(const item of [row,detail]){
+  if(!item||item.human_sales_inquiry?.url!==inquiryUrl||
+     item.human_sales_inquiry?.order_created!==false||
+     item.human_sales_inquiry?.payment_verified!==false||
+     item.human_offer_url!==null||item.buyer_checkout_available!==false)
+   throw Error('repair_shop_inquiry_handoff_missing_or_unsafe');
+ }
+ const intakeResponse=await fetch('https://fabric.systemiacommandcenters.com/api/findmypart/readiness',{
+  redirect:'error',signal:AbortSignal.timeout(12000),headers:{accept:'application/json'}
+ });
+ const intake=await intakeResponse.json();
+ if(intakeResponse.status!==200||intake?.schema!=='evercraft.findmypart.intake-readiness.v1'||
+    intake.intake_available!==true)throw Error('repair_shop_intake_not_ready');
  const pluginSuccess=(
   listed.plugin_operation?.state==='operational_for_this_request'&&
   matched.plugin_operation?.state==='operational_for_this_request'&&
@@ -77,6 +99,10 @@ async function main(){
   forensiscope_rank:matched.matches.indexOf(canonical)+1,
   redundant_product_match_present:matched.matches.some(x=>x.public_id==='product:forensiscope'),
   explicit_operation_status_present:pluginSuccess,
+  repair_shop_match_rank:repair.matches.indexOf(row)+1,
+  repair_shop_inquiry_handoff_verified:true,
+  intake_readiness_observed:true,
+  customer_inquiry_submitted:false,
   customer_payment_tested:false,
   provider_paid_receipt_tested:false,
   file_upload_tested:false,

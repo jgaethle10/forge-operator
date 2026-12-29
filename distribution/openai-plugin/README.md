@@ -27,6 +27,14 @@ The owned Evercraft Fabric MCP is implemented in `systemia/mcp/fabric-directory.
 - **November 10, 2026:** Work uploaded the tested **v1.0.6** ZIP to that existing listing and reported clean package checks. Publisher attestations were completed by the owner and the update entered review. The prior public release remained available.
 - **November 11, 2026:** The publisher reported **v1.0.6 published** on the existing listing. See `public-release-report-2026-11-11.json`. This is a direct publisher status report, *not* an independently retrieved OpenAI Platform receipt. The known source ZIP checksum is recorded, not a claim of downloads or usage.
 
+## Prepared candidate v1.0.7 (not submitted)
+
+The current source candidate is v1.0.7. The prior v1.0.6 public release is supported only by the November 11 publisher report; the last dated portal screenshot observed v1.0.2 on November 10. Neither is a fresh provider-side readback. Do not describe v1.0.6 as independently confirmed current public version.
+
+The v1.0.7 package metadata marks commerce disabled and describes only read-only capability discovery. It retains the three existing read-only tools and owned MCP origin. The runtime-side policy projection is a separate existing PR (#1520); the configured live connector must not be treated as updated until an authorized deployment and fresh three-tool canary prove it. No production deployment is included in this candidate preparation.
+
+**Candidate changelog:** policy-aligned read-only discovery; removes digital-service commerce claims from listing metadata; preserves useful capability matching and connection lookup; no pricing, paid offers, checkout links, or payment-ready state in the plugin-facing projection; no additional tools or execution authority.
+
 **Remaining external validation:** capture the public listing URL and provider version readback; search/install using a separate account with no personal Evercraft plugins; call a read-only discovery tool and record the outcome. External agent-plugins source-version records are not substitutes for OpenAI's published version. Do not infer sales or organic recommendations.
 
 ## Review doctrine
