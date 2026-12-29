@@ -1,0 +1,25 @@
+{
+  "program_key": "living-infrastructure",
+  "candidate_mission": "LI-001",
+  "intake_issue": 2788,
+  "source_refs": [
+    2703,
+    2260,
+    2599,
+    2072,
+    1426
+  ],
+  "lane_candidate": "science-research",
+  "heartbeat": {
+    "existing": "kaidance-company-heartbeat",
+    "seconds": 300,
+    "new_scheduler": false,
+    "admission": "unverified",
+    "runtime_receipt": "unverified"
+  },
+  "status": "source_review_candidate",
+  "physical_application": "held_qualified_review_required",
+  "data_class": "synthetic_research_only",
+  "next_action": "LI-002 spatial identifiability and environmental shift, after Systemia dedupe/admission; recover STRATA and GEMS source provenance",
+  "priority": "preserve existing Plasma Hearth priority"
+}
