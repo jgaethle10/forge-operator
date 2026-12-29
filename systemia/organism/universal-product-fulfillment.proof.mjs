@@ -57,6 +57,25 @@ const retired = buildUniversalFulfillmentPlan({ payment:{...payment,public_id:'r
 assert.equal(retired.authorized,false);
 assert(retired.reasons.includes('unknown_sell_now_product'));
 
+// Pilot scope is declared for review, not an automated payment entitlement.
+const aliEvProfile = getFulfillmentProfile('aliev-site-opportunity-snapshot-v1');
+const pilot = aliEvProfile.offer_scope_review;
+const publishedPilot = catalog.offers.find(x=>x.public_id===aliEvProfile.public_id).offers.find(x=>x.offer_key===pilot.offer_key);
+assert.equal(pilot.offer_key,'opportunity_pack_250');
+assert.equal(pilot.base_price_cents,25000);
+assert.equal(publishedPilot.price,'$250');
+assert.equal(publishedPilot.billing,pilot.billing);
+assert.equal(pilot.state,'review_only_not_payment_or_delivery_authority');
+assert(pilot.intake.includes('three_agreed_research_nodes'));
+assert(pilot.qa.includes('human_delivery_review'));
+assert.equal(aliEvProfile.specialist_roles[0],'AliEV');
+assert.equal(aliEvProfile.automated_admission_state,'held_offer_scope_binding_unverified');
+for (const claimedTier of [undefined,'opportunity_pack_250','site_report_299','unknown']) {
+  const held = buildUniversalFulfillmentPlan({payment:{...payment,public_id:aliEvProfile.public_id,amount_cents:25000,offer_key:claimedTier}});
+  assert.equal(held.authorized,false);
+  assert(held.reasons.includes('product_automated_admission_held'));
+}
+
 const synthetic = buildUniversalFulfillmentPlan({ payment:{...payment,synthetic:true} });
 assert.equal(synthetic.authorized,false);
 assert(synthetic.reasons.includes('synthetic_payment'));
