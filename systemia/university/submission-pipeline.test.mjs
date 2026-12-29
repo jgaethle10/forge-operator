@@ -88,3 +88,46 @@ test('historical evaluator receipts remain separate from current ranking',()=>{
   assert.equal(historical.evaluation.evaluator_version,'1.0.0');
   assert.deepEqual(buildPublicLeaderboard([{...current,evaluation:{...evaluation,passed:false}}]),[]);
 });
+
+
+test('evaluation identity separates versions while attempt identity stays stable',()=>{
+  const evaluation=evaluateBenchmarkAttempt({mission,attempt:good});
+  const first=ingestBenchmarkSubmission({mission,attempt:good,evaluation});
+  const repeat=ingestBenchmarkSubmission({mission,attempt:good,evaluation});
+  const previous=ingestBenchmarkSubmission({mission,attempt:good,evaluation:{...evaluation,evaluator_version:'1.0.0'}});
+  assert.equal(first.submission_id,previous.submission_id);
+  assert.equal(first.evaluation_id,repeat.evaluation_id);
+  assert.notEqual(first.evaluation_id,previous.evaluation_id);
+  assert.match(first.evaluation_fingerprint,/^[a-f0-9]{64}$/);
+});
+
+test('mismatched evaluation identity cannot be attached to an attempt',()=>{
+  const evaluation=evaluateBenchmarkAttempt({mission,attempt:good});
+  for(const [field,value] of Object.entries({mission_key:'other',mission_version:'other',attempt_id:'other',actor_id:'other',provider:'other'})){
+    assert.throws(()=>ingestBenchmarkSubmission({mission,attempt:good,evaluation:{...evaluation,[field]:value}}),/evaluation_identity_mismatch/);
+  }
+});
+
+test('approval is bound to the exact evaluated content and not another evaluation',()=>{
+  const evaluation=evaluateBenchmarkAttempt({mission,attempt:good});
+  const receipt=ingestBenchmarkSubmission({mission,attempt:good,evaluation});
+  const reviewed=advanceSubmissionState(receipt,'human_verified',{humanReviewer:'fixture'});
+  const approved=advanceSubmissionState(reviewed,'public_approved',{publicApproval:'fixture'});
+  assert.equal(approved.human_review_evaluation_id,approved.evaluation_id);
+  assert.equal(approved.public_approval_evaluation_id,approved.evaluation_id);
+  const changed=structuredClone(approved);changed.evaluation.scores.task_success=99;
+  assert.deepEqual(buildPublicLeaderboard([changed]),[]);
+  const swapped=ingestBenchmarkSubmission({mission,attempt:good,evaluation:{...evaluation,evaluator_version:'1.0.0'}});
+  assert.throws(()=>advanceSubmissionState({...reviewed,evaluation:swapped.evaluation,evaluation_id:swapped.evaluation_id,evaluation_fingerprint:swapped.evaluation_fingerprint},'public_approved',{publicApproval:'fixture'}),/evaluation_review_mismatch/);
+  const unbound={...approved};delete unbound.evaluation_id;
+  assert.deepEqual(buildPublicLeaderboard([unbound]),[]);
+  assert.equal(buildPublicLeaderboard([approved])[0].evaluation_id,approved.evaluation_id);
+});
+
+test('ingested evaluation snapshot is not mutated by caller changes',()=>{
+  const evaluation=evaluateBenchmarkAttempt({mission,attempt:good});
+  const receipt=ingestBenchmarkSubmission({mission,attempt:good,evaluation});
+  evaluation.scores.task_success=0;
+  assert.equal(receipt.evaluation.scores.task_success,100);
+  assert.equal(advanceSubmissionState(receipt,'human_verified',{humanReviewer:'fixture'}).human_verified,true);
+});
