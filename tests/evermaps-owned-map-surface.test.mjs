@@ -207,3 +207,22 @@ test('Yakima resource directory is source-linked, bilingual-labelled and indepen
  assert.ok(demo.every(item=>!Object.hasOwn(targets,item.id)));
  assert.match(css,/\.em-community-resources\{/);
 });
+
+test('Needs entry reuses existing CHUM POST and does not duplicate the matching engine or initiate actions',()=>{
+ const need=html.match(/<section class="em-community em-need" id="yakima-need"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(need);
+ assert.match(need,/maxlength="240"/);
+ assert.match(need,/Do not enter names, addresses, phone numbers/);
+ assert.match(need,/Household Fabric local opportunity feed/);
+ assert.doesNotMatch(need,/<form\b/);
+ assert.match(js,/fetch\('\/api\/discover',\{method:'POST'/);
+ assert.match(js,/JSON\.stringify\(\{problem:q,limit:8\}\)/);
+ assert.match(js,/publicKeys\.has\(row\?\.product_key\)/);
+ assert.match(js,/Static preview: local suggestions only/);
+ assert.match(js,/Discovery service unavailable\. Local suggestions remain available/);
+ assert.match(js,/request!==generation/);
+ assert.match(js,/www\.worksourcewa\.com/);
+ assert.match(js,/chum\/products\/opportunity-fabric\//);
+ assert.match(css,/\.em-need-entry\{flex-direction:column\}/);
+ for(const key of ['career-command','opportunity-fabric','evercraft-property-services','contractor-cloud','evernest','eventwave','evercraft-rewards','aliev','faie','evercraft-circles','evercraft-home','evercraft-front-door'])assert.ok(read('public/chum/products/'+key+'/index.html').length>0,key);
+});
