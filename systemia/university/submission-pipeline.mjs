@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { BENCHMARK_EVALUATOR_VERSION } from './benchmark-engine.mjs';
 
 const ALLOWED_STATES=Object.freeze([
   'submitted',
@@ -99,12 +100,14 @@ export function advanceSubmissionState(receipt={},nextState,{humanReviewer=null,
   return next;
 }
 
-export function buildPublicLeaderboard(submissions=[]){
+export function buildPublicLeaderboard(submissions=[],{evaluatorVersion=BENCHMARK_EVALUATOR_VERSION}={}){
   const eligible=submissions.filter(x=>
     x?.evidence_state==='public_approved' &&
     x?.human_verified===true &&
     x?.public_approved===true &&
     x?.public_rank_eligible===true &&
+    x?.evaluation?.passed===true &&
+    x?.evaluation?.evaluator_version===evaluatorVersion &&
     x?.evaluation?.scores
   );
 
@@ -127,21 +130,23 @@ export function buildPublicLeaderboard(submissions=[]){
 }
 
 
-export function buildMissionLeaderboard(submissions=[],missionKey){
+export function buildMissionLeaderboard(submissions=[],missionKey,options={}){
   if(!missionKey) throw new Error('missionKey required');
-  return buildPublicLeaderboard(submissions).filter(x=>x.mission_key===missionKey);
+  return buildPublicLeaderboard(submissions,options).filter(x=>x.mission_key===missionKey);
 }
 
 export function buildLeaderboardIndex({submissions=[],missions=[]}={}){
   return {
     schema:'systemia.university.leaderboard-index.v1',
-    truth_boundary:'Leaderboards compare approved attempts within the same versioned mission. No cross-mission universal intelligence score is inferred.',
+    truth_boundary:'Leaderboards compare approved attempts within the same mission and evaluator versions. No cross-mission universal intelligence score is inferred.',
     missions:(missions||[]).map(mission=>({
       mission_key:mission.mission_key,
       mission_version:mission.version,
+      evaluator_version:mission.evaluator_version??BENCHMARK_EVALUATOR_VERSION,
       entries:buildMissionLeaderboard(
         submissions.filter(x=>x.mission_version===mission.version),
-        mission.mission_key
+        mission.mission_key,
+        {evaluatorVersion:mission.evaluator_version??BENCHMARK_EVALUATOR_VERSION}
       )
     }))
   };
