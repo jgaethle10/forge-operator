@@ -8,6 +8,7 @@ import {createHash} from 'node:crypto';
 const BASE='https://api.github.com';
 const REPO='/repos/jgaethle10/forge-operator';
 const INBOX=REPO+'/issues/1332/comments';
+const ISSUE=BASE+REPO+'/issues/1332';
 const REQUEST='evercraft.phone-bridge.canary-request.v1';
 const RESPONSE='evercraft.phone-bridge.canary-receipt.v1';
 const POLICY='evercraft.phone-bridge.owner-canary-policy.v1';
@@ -45,7 +46,7 @@ function readPolicy(home){
  return p;
 }
 export function parseCanaryComment(row,{actorId,now}){
- if(!validId(row?.id)||row.user?.id!==actorId||
+ if(!validId(row?.id)||row.issue_url!==ISSUE||row.user?.id!==actorId||
     row.created_at!==row.updated_at||typeof row.body!=='string'||row.body.length>1024)return null;
  const created=Date.parse(row.created_at);
  if(!Number.isFinite(created)||created>now||now-created>15*60*1000)return null;
@@ -107,6 +108,14 @@ export async function runResidentPhoneCanary({githubActions=false,companyDuplica
    privateFile(seedFile,65536)===seedBytes&&privateFile(p.token_file,4096)===tokenBytes&&
    Date.parse(p.expires_at)>at+Math.max(0,performance.now()-started);
   if(!stillAdmitted())return status('policy_or_binding_changed');
+  // The inbox observation is not a permanent authorization. Re-read the exact
+  // request before claiming it, and hold if edited, deleted, moved or expired.
+  const latest=await call(REPO+'/issues/comments/'+r.comment_id);
+  const rechecked=parseCanaryComment(latest,{actorId:p.request_actor_id,
+   now:at+Math.max(0,performance.now()-started)});
+  if(!rechecked||rechecked.comment_id!==r.comment_id||rechecked.nonce!==r.nonce||
+     rechecked.request_sha256!==r.request_sha256)return status('request_changed_or_expired');
+  if(!stillAdmitted())return status('policy_or_binding_changed');
   claim=path.join(dir,r.nonce+'.json');
   const body={schema:RESPONSE,nonce:r.nonce,request_comment_id:r.comment_id,
    request_sha256:r.request_sha256,operation:'resident-heartbeat-canary',
@@ -139,8 +148,7 @@ export function verifyResidentPhoneCanaryReceipt({requestComment,receiptComment,
  if(!nonce(expectedNonce)||!validId(requestActorId)||!validId(receiptActorId)||
     !Number.isSafeInteger(minimumTick)||minimumTick<0||!Number.isFinite(clock)||
     !Number.isFinite(threshold)||threshold>clock)return hold('independent_anchor_required');
- const issue=BASE+REPO+'/issues/1332';
- if(requestComment?.issue_url!==issue||receiptComment?.issue_url!==issue||
+ if(requestComment?.issue_url!==ISSUE||receiptComment?.issue_url!==ISSUE||
     !validId(receiptComment?.id)||receiptComment.id===requestComment?.id||
     receiptComment.user?.id!==receiptActorId||receiptComment.created_at!==receiptComment.updated_at||
     typeof receiptComment.body!=='string'||receiptComment.body.length>2048)return hold('receipt_identity_hold');

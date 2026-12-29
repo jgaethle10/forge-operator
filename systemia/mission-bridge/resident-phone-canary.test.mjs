@@ -8,7 +8,8 @@ const now=new Date('2026-12-17T20:00:00Z');
 const nonce='a'.repeat(32);
 const fp='sha256:'+'b'.repeat(64);
 const request={schema:'evercraft.phone-bridge.canary-request.v1',operation:'resident-heartbeat-canary',nonce};
-const row={id:17,user:{id:42},created_at:'2026-12-17T19:59:00Z',updated_at:'2026-12-17T19:59:00Z',body:JSON.stringify(request)};
+const issue_url='https://api.github.com/repos/jgaethle10/forge-operator/issues/1332';
+const row={id:17,issue_url,user:{id:42},created_at:'2026-12-17T19:59:00Z',updated_at:'2026-12-17T19:59:00Z',body:JSON.stringify(request)};
 function fixture(t){
  const home=fs.mkdtempSync(path.join(os.tmpdir(),'resident-phone-'));
  t.after(()=>fs.rmSync(home,{recursive:true,force:true}));
@@ -38,6 +39,7 @@ function fixture(t){
    assert.ok(!post.body.includes(fp)&&!post.body.includes('ghp_')&&!post.body.includes(home));
    return Response.json(post);
   }
+  if(p.pathname.endsWith('/issues/comments/17'))return Response.json(row);
   if(p.pathname.endsWith('/issues/comments/99'))return Response.json(post);
   throw Error('unexpected endpoint');
  };
@@ -48,6 +50,7 @@ test('only exact fresh unedited typed requests from bound actor are admitted',()
  assert.equal(parseCanaryComment(row,opts).nonce,nonce);
  for(const r of [
   {...row,user:{id:1}},
+  {...row,issue_url:issue_url.replace('1332','1426')},
   {...row,updated_at:now.toISOString()},
   {...row,created_at:'2026-12-17T18:00:00Z',updated_at:'2026-12-17T18:00:00Z'},
   {...row,body:JSON.stringify({...request,command:'git status'})},
@@ -125,4 +128,34 @@ test('independent receipt verification binds issue, actors, nonce, tick and dige
   {receiptComment:{...receiptComment,body:JSON.stringify({...body,receipt_sha256:'0'.repeat(64)})}},
   {receiptComment:{...receiptComment,body:JSON.stringify({...body,execution_authorized:true,receipt_sha256:sha(body)})}},
  ])assert.equal(verifyResidentPhoneCanaryReceipt({...input,...change}).status,'HOLD');
+});
+
+test('request edited, replaced, deleted or moved after inbox poll cannot be claimed',async t=>{
+ for(const changed of [
+  {...row,updated_at:now.toISOString()},
+  {...row,id:18},
+  {...row,body:JSON.stringify({...request,nonce:'c'.repeat(32)})},
+  {...row,issue_url:issue_url.replace('1332','1426')},
+  null,
+ ]){
+  const f=fixture(t),original=f.args.fetchImpl;
+  f.args.fetchImpl=async(url,opts)=>{
+   if(url.endsWith('/issues/comments/17'))return changed?Response.json(changed):new Response(null,{status:404});
+   return original(url,opts);
+  };
+  assert.equal((await runResidentPhoneCanary(f.args)).status,changed?'request_changed_or_expired':'canary_held');
+  assert.equal(f.calls.filter(c=>c.method==='POST').length,0);
+  assert.deepEqual(fs.readdirSync(path.join(f.out,'phone-bridge-canary')),[]);
+ }
+});
+test('owner pause during exact request readback prevents claim and post',async t=>{
+ const f=fixture(t),original=f.args.fetchImpl;
+ f.args.fetchImpl=async(url,opts)=>{
+  const response=await original(url,opts);
+  if(url.endsWith('/issues/comments/17'))fs.writeFileSync(f.policyFile,JSON.stringify({...f.policy,enabled:false}));
+  return response;
+ };
+ assert.equal((await runResidentPhoneCanary(f.args)).status,'policy_or_binding_changed');
+ assert.equal(f.calls.filter(c=>c.method==='POST').length,0);
+ assert.deepEqual(fs.readdirSync(path.join(f.out,'phone-bridge-canary')),[]);
 });
