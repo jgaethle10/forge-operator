@@ -51,10 +51,10 @@ test('actual receipt tamper and nonanonymous packet fail closed',t=>{
  const {fabric,ingest}=setup(t);ingest('fixture-public');
  const at=new Date().toISOString(),query='research',namespaces=['public'];
  const scope={at,query,namespaces},packet=fabric.query({...scope,actor_ref:null,max_results:6,max_chars:6000,include_history:false});
- assert.equal(projectPacket(packet,scope,sha).records.length,1);
- assert.throws(()=>projectPacket({...packet,receipt_hash:'wrong'},scope,sha),/context_packet_binding_failure/);
+ assert.equal(projectPacket(packet,scope).records.length,1);
+ assert.throws(()=>projectPacket({...packet,receipt_hash:'wrong'},scope),/context_packet_binding_failure/);
  const {receipt_hash,...body}=packet;body.actor_ref='fixture:writer';
- assert.throws(()=>projectPacket({...body,receipt_hash:sha(JSON.stringify(body))},scope,sha),/context_packet_binding_failure/);
+ assert.throws(()=>projectPacket({...body,receipt_hash:sha(JSON.stringify(body))},scope),/context_packet_binding_failure/);
 });
 test('oversized excerpts stay bounded and indicate truncation',t=>{
  const {ingest,bind}=setup(t);ingest('fixture-long',{text:'research '+('x'.repeat(8000))});
@@ -70,4 +70,23 @@ test('empty retrieval is explicit and malformed scopes denied',t=>{
 });
 test('read-only binding leaves the actual stored records unchanged',t=>{
  const {root,ingest,bind}=setup(t);ingest('fixture-public');const file=path.join(root,'context','records.jsonl');const before=fs.readFileSync(file);bind();assert.deepEqual(fs.readFileSync(file),before);
+});
+
+
+test('public projection uses its own digest and rechecks the evidence validity window',t=>{
+ const {fabric,ingest}=setup(t);ingest('fixture-public');
+ const at=new Date().toISOString(),query='research',namespaces=['public'];
+ const scope={at,query,namespaces},packet=fabric.query({...scope,actor_ref:null,max_results:6,max_chars:6000,include_history:false});
+ const {receipt_hash,...body}=packet;
+ const seal=value=>({...value,receipt_hash:sha(JSON.stringify(value))});
+ const altered={...body,results:body.results.map(r=>({...r,snippet:'changed'}))};
+ // A caller-supplied verifier must not substitute for the internal hash.
+ assert.throws(()=>projectPacket({...altered,receipt_hash},scope,()=>receipt_hash),/context_packet_binding_failure/);
+ const withValidity=patch=>seal({...body,results:body.results.map(r=>({...r,...patch}))});
+ assert.equal(projectPacket(withValidity({valid_from:at}),scope).records.length,1);
+ for(const patch of [{valid_to:at},{valid_from:new Date(Date.parse(at)+1000).toISOString()},{valid_from:'invalid'},{valid_to:'invalid'},{valid_from:undefined}]){
+  assert.throws(()=>projectPacket(withValidity(patch),scope),/invalid_context_validity/);
+ }
+ assert.throws(()=>projectPacket(seal({...body,query_persisted:true}),scope),/context_packet_binding_failure/);
+ assert.throws(()=>projectPacket(seal({...body,evidence_states:['observed']}),scope),/context_packet_binding_failure/);
 });

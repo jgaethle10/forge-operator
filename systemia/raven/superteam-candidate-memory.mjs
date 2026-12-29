@@ -3,12 +3,19 @@ import {createHash} from 'node:crypto';
 import {EvercraftContextFabric} from '../context-fabric/fabric.mjs';
 import {compileCandidateProfile} from './superteam-candidate-compiler.mjs';
 const sha=s=>'sha256:'+createHash('sha256').update(s).digest('hex');
-export function projectPacket(packet,{query,namespaces,at},sha){
+export function projectPacket(packet,{query,namespaces,at}){
+ const instant=Date.parse(at);
+ if(!Number.isFinite(instant)||!packet||!Array.isArray(packet.results)||packet.query_persisted!==false||packet.evidence_states!==null)throw Error('context_packet_binding_failure');
  const {receipt_hash,...body}=packet;
  if(receipt_hash!==sha(JSON.stringify(body))||packet.schema!=="evercraft.context.packet.v1"||packet.actor_ref!==null||packet.query!==query||packet.queried_at!==at||JSON.stringify(packet.namespaces)!==JSON.stringify([...namespaces].sort())||packet.include_history!==false||packet.authority_filter_applied!==true||packet.result_count!==packet.results?.length||packet.results.length>6||packet.max_results!==6||packet.max_chars!==6000)throw Error("context_packet_binding_failure");
  const ids=new Set(),records=[],metadata=[];
  for(const r of packet.results){
   if(!namespaces.includes(r.namespace)||typeof r.record_id!=="string"||!r.record_id||ids.has(r.record_id)||r.content_is_instruction!==false||r.source_authority_inherited!==false||typeof r.active_conflict_present!=="boolean"||!["observed","public","licensed","user_supplied","inferred","modeled","generated"].includes(r.evidence_state)||!["trusted_internal_receipt","verified_external_evidence","untrusted_external","derived_summary","unknown"].includes(r.content_trust_state)||typeof r.snippet!=="string"||typeof r.source_ref!=="string"||!r.source_ref||typeof r.content_sha256!=="string"||!/^sha256:[0-9a-f]{64}$/.test(r.content_sha256)||!Number.isFinite(Date.parse(r.observed_at))||Date.parse(r.observed_at)>Date.parse(at))throw Error("invalid_context_record");
+  // Recheck the same half-open validity interval as Context Fabric. The
+  // digest is an integrity check, not independent source authentication.
+  const start=r.valid_from===null?-Infinity:Date.parse(r.valid_from);
+  const end=r.valid_to===null?Infinity:Date.parse(r.valid_to);
+  if(Number.isNaN(start)||Number.isNaN(end)||start>instant||end<=instant||start>=end)throw Error('invalid_context_validity');
   ids.add(r.record_id);
   const source_ref="context:"+r.record_id;
   if(source_ref.length>256)throw Error("context_reference_too_long");
@@ -34,7 +41,7 @@ export function bindPublicCandidateMemory({contextStateDir,passportStateDir,agen
  const at=new Date().toISOString();
  const fabric=new EvercraftContextFabric({stateDir:contextStateDir,passportStateDir,authorizationClock:()=>new Date()});
  const packet=fabric.query({query,actor_ref:null,namespaces,at,max_results:6,max_chars:6000,include_history:false});
- const projected=projectPacket(packet,{query,namespaces,at},sha);
+ const projected=projectPacket(packet,{query,namespaces,at});
  const draft=compileCandidateProfile({agentId,objective,memoryRecords:projected.records});
  const receipt={schema:'evercraft.superteam.public-memory-binding.v1',agent_id:agentId,context_packet_receipt:projected.context_packet_receipt,queried_at:at,namespaces:[...namespaces].sort(),retrieval_mode:packet.retrieval_mode,record_count:projected.records.length,record_metadata:projected.metadata,conflict_warning_count:projected.conflict_warning_count,private_candidate_identity_bound:false,source_truth_verified:false,context_packet_integrity_checked:true,memory_write_performed:false,execution_authorized:false,commissioning_evidence_eligible:false,input_sha256:draft.input_sha256};
  return {draft,receipt:{...receipt,receipt_hash:sha(JSON.stringify(receipt))}};

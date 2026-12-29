@@ -192,7 +192,7 @@ export function memoryPacket(row,corpus){
   if(!['relevant_context','irrelevant_context'].includes(row.arm))throw Error('invalid_arm');
   const namespaces=['fixture-'+c.id+'-'+(row.arm==='relevant_context'?'target':'distractor')],query='Synthetic '+c.subject,at=new Date().toISOString();
   const packet=corpus.fabric.query({query,actor_ref:null,namespaces,at,max_results:6,max_chars:6000,include_history:false});
-  const p=projectPacket(packet,{query,namespaces,at},sha);
+  const p=projectPacket(packet,{query,namespaces,at});
   const expected=c.kind==='recall'?1:2;
   if(p.records.length!==expected||p.conflict_warning_count!==(c.kind==='conflict'?2:0)||p.metadata.some(m=>m.locally_truncated||m.source_excerpt_differs_from_full_content_hash))throw Error('fixture_retrieval_mismatch');
   records=p.records;retrieval={receipt_hash:p.context_packet_receipt,record_count:records.length,conflict_warning_count:p.conflict_warning_count,metadata:p.metadata};
