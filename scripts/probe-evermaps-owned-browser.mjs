@@ -141,6 +141,17 @@ try{
   assert(initial.safety_language,profile.name+' missing incident limitation');
   // Community exploration is a separate, source-linked public-place preview, not map incident data.
   const community=page.locator('#yakima-community');
+  const resources=community.getByRole('region',{name:/What do you need today/});
+  assert(await resources.locator('a[data-resource-id]').count()===9,profile.name+' missing community resource links');
+  assert(await resources.locator('[data-resource-category]').count()===3,profile.name+' missing resource groups');
+  assert(await resources.locator('[lang="es"]').count()===4,profile.name+' missing Spanish heading labels');
+  assert(await resources.locator('a[data-resource-id]').evaluateAll(links=>links.every(a=>a.protocol==='https:'&&a.getBoundingClientRect().height>=44)),profile.name+' unsafe resource link or touch target');
+  assert(await resources.innerText().then(s=>s.includes('No registration, payment, purchase or location access is needed')),profile.name+' resource access boundary missing');
+  await resources.scrollIntoViewIfNeeded();
+  await page.screenshot({path:output+'/'+profile.name+'-resources.png',animations:'disabled',timeout:10000});
+  receipt.resource_checks??=[];
+  receipt.resource_checks.push({profile:profile.name,links:9,groups:3,spanish_heading_labels:4,status:'PASS',screenshot:profile.name+'-resources.png',scope:'Source navigation and rendered touch targets, not live resource availability'});
+
   assert(await community.locator('.em-place').count()===3,profile.name+' missing three place records');
   const placeIds=['yakima-convention-center','yakima-air-terminal','yakima-central-library'];
   const checkedPlaces=[];
