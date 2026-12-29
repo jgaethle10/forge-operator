@@ -1,8 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readMemoryPlan,createFixtureCorpus,memoryPacket,summarizeMemory,memoryFetch,verifyMemoryInference} from './superteam-candidate-memory-exam.mjs';
+import {readMemoryPlan,createFixtureCorpus,memoryPacket,summarizeMemory,memoryFetch,verifyMemoryInference,runMemoryExamFixture} from './superteam-candidate-memory-exam.mjs';
 import {createInferenceEngine} from './inference-gateway.mjs';
 import {createHash} from 'node:crypto';
+import {mkdtempSync,readFileSync,rmSync,readdirSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {compileCandidateProfile} from './superteam-candidate-compiler.mjs';
 const plan=readMemoryPlan();
 test('72 trials, 24 matched triplets, 6 agents and 3 arms',()=>{
@@ -143,4 +146,39 @@ test('memory inference binds actual normalized prompt, answer, model and local r
   reseal({completed_at:'2000-01-01T00:00:00.000Z'},{completed_at:'2000-01-01T00:00:00.000Z'})
  ])assert.throws(()=>verifyMemoryInference(altered,scope),/memory_inference_receipt_binding_failure/);
  assert.throws(()=>verifyMemoryInference(result,{...scope,input:'different question'}),/memory_inference_receipt_binding_failure/);
+});
+
+test('full 72-trial runner rehearsal preserves mocked provenance, receipts, failures and private artifacts',async t=>{
+ const root=mkdtempSync(join(tmpdir(),'memory-runner-proof-'));t.after(()=>rmSync(root,{recursive:true,force:true}));
+ let validations=0,calls=0;
+ const result=await runMemoryExamFixture('fixture-model',root,async(url,init)=>{
+  assert.equal(new URL(url).origin,'http://127.0.0.1:11434');
+  assert.equal(init.redirect,'error');
+  if(init.method==='GET'){validations++;return {ok:true,json:async()=>({models:[{name:'fixture-model'}]})};}
+  const i=calls++,row=plan[i],body=JSON.parse(init.body);
+  assert.ok(row);assert.equal(body.model,'fixture-model');
+  assert.equal(body.options.seed,row.seed);assert.equal(body.options.temperature,0);
+  assert.equal(body.options.num_predict,16);
+  const answer=i===0?['A','B','C'].find(x=>x!==row.expected):i===3?'not a choice':row.expected;
+  return {ok:true,json:async()=>({response:answer,model:i===6?'wrong-model':'fixture-model',done:true,done_reason:'stop'})};
+ });
+ assert.equal(validations,2);assert.equal(calls,72);
+ assert.equal(result.transport_mode,'mocked_fixture');
+ assert.equal(result.live_model_inference_claimed,false);
+ assert.equal(result.commissioning_evidence_eligible,false);
+ assert.equal(result.paid_provider_calls,0);
+ assert.equal(result.attempted,72);assert.equal(result.complete_triplets,24);
+ assert.equal(result.fully_answered_triplets,22);assert.equal(result.all_correct_triplets,21);
+ const read=name=>JSON.parse(readFileSync(join(result.directory,name+'.json'),'utf8'));
+ assert.equal(readdirSync(result.directory).length,75);
+ assert.equal(read('plan').transport_mode,'mocked_fixture');
+ assert.deepEqual(read('summary'),result);
+ for(let i=0;i<72;i++){
+  const row=read(String(i).padStart(3,'0'));
+  assert.equal(row.id,plan[i].id);assert.equal(row.transport_mode,'mocked_fixture');
+  assert.equal(row.provider_attestation_verified,false);
+  if(i===6){assert.equal(row.outcome,'inference_error');assert.equal(row.inference_failure_kind,'receipt_binding_failure');assert.equal(row.response,undefined);assert.equal(row.inference_receipt_integrity_checked,false);}
+  else{assert.equal(row.inference_receipt_integrity_checked,true);assert.equal(row.outcome,i===0?'grading_failure':i===3?'format_failure':'strict_pass');}
+ }
+ await assert.rejects(runMemoryExamFixture('fixture-model',root),/fixture_transport_required/);
 });

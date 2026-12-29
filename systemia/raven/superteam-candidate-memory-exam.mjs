@@ -252,17 +252,26 @@ export function verifyMemoryInference(result,{requestId,role,model,input}){
  return {sent_prompt_sha256:sha(prompt),inference_receipt_integrity_checked:true,provider_attestation_verified:false};
 }
 export async function runMemoryExam(model,outputParent){
+ return runMemoryExamInternal(model,outputParent,undefined);
+}
+// Explicit fixture entry point shares the real runner but cannot claim live evidence.
+export async function runMemoryExamFixture(model,outputParent,fetchImpl){
+ if(typeof fetchImpl!=='function')throw Error('fixture_transport_required');
+ return runMemoryExamInternal(model,outputParent,fetchImpl);
+}
+async function runMemoryExamInternal(model,outputParent,fixtureFetch){
+ const transport_mode=fixtureFetch?'mocked_fixture':'local_loopback_unattested';
  if(typeof model!=='string'||!model.trim()||typeof outputParent!=='string'||!outputParent.trim())throw Error('explicit_model_and_output_parent_required');
  const {createInferenceEngine}=await import('./inference-gateway.mjs');
  const corpus=createFixtureCorpus();
  try{
  const plan=readMemoryPlan(),runId=randomUUID(),dir=mkdtempSync(join(outputParent,'candidate-memory-exam-')),results=[];
  const save=(name,data)=>writeFileSync(join(dir,name+'.json'),JSON.stringify(data,null,2),{mode:0o600,flag:'wx'});
- save('plan',{run_id:runId,model,plan,plan_sha256:sha(JSON.stringify(plan)),fixture_kind:'synthetic',blind:false,seed_requested_not_attested:true,execution_authorized:false});
- const engines=new Map([101,202].map(seed=>[seed,createInferenceEngine({provider:'ollama',model,ollamaOrigin:'http://127.0.0.1:11434',fetchImpl:memoryFetch(seed)})]));
+ save('plan',{run_id:runId,model,plan,plan_sha256:sha(JSON.stringify(plan)),fixture_kind:'synthetic',transport_mode,blind:false,seed_requested_not_attested:true,execution_authorized:false});
+ const engines=new Map([101,202].map(seed=>[seed,createInferenceEngine({provider:'ollama',model,ollamaOrigin:'http://127.0.0.1:11434',fetchImpl:memoryFetch(seed,fixtureFetch??globalThis.fetch)})]));
  save('validation',await Promise.all([...engines.values()].map(e=>e.validate())));
  for(const [i,row] of plan.entries()){
-  const {draft,retrieval}=memoryPacket(row,corpus);let result={...row,input_sha256:draft.input_sha256,definition_sha256:draft.definition_sha256,retrieval};
+  const {draft,retrieval}=memoryPacket(row,corpus);let result={...row,transport_mode,input_sha256:draft.input_sha256,definition_sha256:draft.definition_sha256,retrieval};
   const requestId=runId+':'+i;
   try{
    const r=await engines.get(row.seed).infer({request_id:requestId,role:row.agent_id,input:draft.input,local_only:true});
@@ -271,7 +280,7 @@ export async function runMemoryExam(model,outputParent){
   }catch(e){result={...result,outcome:'inference_error',inference_receipt_integrity_checked:false,provider_attestation_verified:false,inference_failure_kind:e?.message==='memory_inference_receipt_binding_failure'?'receipt_binding_failure':'inference_failed'};}
   save(String(i).padStart(3,'0'),result);results.push(result);console.log(i+1+'/'+plan.length,row.agent_id,row.arm,result.outcome);
  }
- const summary={schema:'evercraft.superteam.candidate-memory-exam.v1',run_id:runId,model,...summarizeMemory(plan,results),directory:dir,synthetic_only:true,production_memory_used:false,private_candidate_grants_issued:false,blind:false,token_usage_measured:false,seed_requested_not_attested:true,model_weights_changed:false,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};save('summary',summary);return summary;
+ const summary={schema:'evercraft.superteam.candidate-memory-exam.v1',run_id:runId,model,...summarizeMemory(plan,results),directory:dir,transport_mode,live_model_inference_claimed:false,synthetic_only:true,production_memory_used:false,private_candidate_grants_issued:false,blind:false,token_usage_measured:false,seed_requested_not_attested:true,model_weights_changed:false,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};save('summary',summary);return summary;
  }finally{corpus.close();}
 }
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){if(process.argv[2]==='--plan'&&process.argv.length===3)console.log(JSON.stringify({planned:readMemoryPlan().length,cases:12,arms:3,forms:2,inference_performed:false},null,2));else if(process.argv[2]==='--run'&&process.argv.length===5)runMemoryExam(process.argv[3],process.argv[4]).then(x=>console.log(JSON.stringify(x,null,2))).catch(()=>{console.error('MEMORY_EXAM_HELD');process.exitCode=1;});else{console.error('Use --plan or --run MODEL EXISTING_PRIVATE_OUTPUT_PARENT');process.exitCode=2;}}

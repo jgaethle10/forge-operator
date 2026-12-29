@@ -30,6 +30,7 @@ export function validatePrivateParent(dir){
 }
 export function validateSuiteSummary(suite,summary){
  if(!Object.hasOwn(suites,suite)||!summary||summary.execution_authorized!==false||summary.commissioning_evidence_eligible!==false||summary.paid_provider_calls!==0||typeof summary.run_id!=='string'||!summary.run_id)throw Error('invalid_suite_summary');
+ if(suite==='memory'&&summary.transport_mode==='mocked_fixture')throw Error('fixture_suite_not_admissible');
  const planned=suites[suite].count;
  const observed=suite==='ensemble'?summary.observed_calls:suite==='exchange'?summary.observed_attempts:summary.attempted;
  const recorded=suite==='exchange'?summary.recorded_rows:observed;

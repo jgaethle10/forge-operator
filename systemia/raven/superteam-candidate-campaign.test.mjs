@@ -28,3 +28,7 @@ test('incomplete and authority-escalated summaries fail closed',()=>{
  assert.throws(()=>validateSuiteSummary('memory',{...base,attempted:72,execution_authorized:true}),/invalid_suite_summary/);
  assert.throws(()=>validateSuiteSummary('memory',{...base,attempted:72,paid_provider_calls:1}),/invalid_suite_summary/);
 });
+
+test('mocked memory rehearsals cannot become campaign completion evidence',()=>{
+ assert.throws(()=>validateSuiteSummary('memory',{...base,attempted:72,transport_mode:'mocked_fixture'}),/fixture_suite_not_admissible/);
+});
