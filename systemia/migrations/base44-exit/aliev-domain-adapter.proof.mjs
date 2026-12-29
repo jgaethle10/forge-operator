@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ingestAliEvDomainRecords, queryAliEvDomain } from '../../aliev/domain-store.mjs';
-import { inspectOwnedAliEvGlobalLayer, buildSessionFreshness, buildOwnedAliEvSiteSnapshot, reviewMatchedUsage, buildAliEvSiteEvidenceReview } from '../../aliev/source-engine.mjs';
+import { inspectOwnedAliEvGlobalLayer, buildSessionFreshness, buildOwnedAliEvSiteSnapshot, reviewMatchedUsage, buildAliEvSiteEvidenceReview, buildAliEvOpportunityPackReview } from '../../aliev/source-engine.mjs';
 import { adaptLegacyAliEvEntity, normalizeUsState, inspectLegacyAliEvGlobalLayerRecovery } from './aliev-domain-adapter.mjs';
 
 assert.equal(normalizeUsState('Washington'),'WA');
@@ -603,3 +603,37 @@ try{
  assert.equal(empty.session_evidence_review.state,'NOT_OBSERVABLE');assert.equal(empty.session_evidence_review.observed_session_total,null);
 }finally{fs.rmSync(reviewRoot,{recursive:true,force:true});}
 console.log('ALIEV_SITE_SESSION_CANDIDATE_REVIEW_PROOF_PASS');
+
+const packRoot=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-opportunity-pack-review-'));
+try{
+ ingestAliEvDomainRecords({stateDir:packRoot,domain:'charging_inventory',records:[{record_key:'shared-charger',external_id:'owned:shared',latitude:46.6,longitude:-120.5,state:'WA',source_url:'https://example.test/inventory?token=synthetic-secret'}]});
+ ingestAliEvDomainRecords({stateDir:packRoot,domain:'observed_sessions',records:[{...recentHistoricalAggregate,record_key:'shared-usage',station_external_id:'owned:shared',latitude:46.6,longitude:-120.5,state:'WA',charging_sessions_count:17,source_url:'https://example.test/usage',private_notes:'synthetic-private'}]});
+ const nodes=[];
+ for(let i=0;i<3;i++){
+  const expectedAddress='Synthetic node '+(i+1);
+  const snapshot=await buildOwnedAliEvSiteSnapshot({address:expectedAddress,domainStateDir:packRoot,now:()=>reportClock,geocode:async()=>({latitude:46.6+i*0.02,longitude:-120.5,state:'WA',postal_code:'98901',matched_address:expectedAddress}),refreshDomains:async()=>null});
+  nodes.push({node_id:'node-'+(i+1),expectedAddress,snapshot});
+ }
+ const pack=buildAliEvOpportunityPackReview({market:'Synthetic corridor',nodes});
+ assert.equal(pack.state,'HUMAN_REVIEW_REQUIRED');assert.equal(pack.nodes.length,3);assert.equal(pack.comparison.length,3);
+ assert.equal(pack.intended_offer,'opportunity_pack_250');assert.equal(pack.local_capture_span_minutes,0);
+ assert.ok(pack.nodes.every(x=>x.sections.length===14&&x.inventory_candidate_count===1&&x.session_evidence.returned_candidate_records===1));
+ assert.ok(pack.comparison.every(x=>x.shared_inventory_record_keys===1&&x.shared_usage_record_keys===1&&!x.overlap_reconciled));
+ assert.deepEqual(pack.source_origins,['https://example.test']);assert.equal(pack.source_register_complete,false);
+ assert.equal(pack.observed_session_total,null);assert.equal(pack.opportunity_ranking,null);
+ for(const key of ['offer_binding_verified','market_membership_verified','exact_site_identities_verified','source_rights_verified','independent_evidence_review_verified','comparable_complete_inventory_verified','delivery_authorized','complete_three_node_pilot','inventory_and_session_totals_additive'])assert.equal(pack[key],false);
+ assert.doesNotMatch(JSON.stringify(pack),/synthetic-secret|synthetic-private|shared-charger|shared-usage/);
+ const make=xs=>buildAliEvOpportunityPackReview({market:'Synthetic corridor',nodes:xs});
+ assert.equal(make(nodes.slice(0,2)).state,'HELD_THREE_NODE_SCOPE');
+ assert.equal(make([...nodes,nodes[0]]).state,'HELD_THREE_NODE_SCOPE');
+ assert.equal(make([nodes[0],nodes[0],nodes[2]]).state,'HELD_DISTINCT_NODE_BINDING');
+ assert.equal(make([nodes[0],{...nodes[1],node_id:' NODE-1 '},nodes[2]]).state,'HELD_DISTINCT_NODE_BINDING');
+ assert.equal(make([nodes[0],{...nodes[1],snapshot:{...nodes[1].snapshot,matched_address:'Other site'}},nodes[2]]).state,'HELD_NODE_EVIDENCE');
+ assert.equal(make([nodes[0],{...nodes[1],snapshot:{...nodes[1].snapshot,latitude:91}},nodes[2]]).state,'HELD_NODE_LOCATION');
+ assert.equal(make([nodes[0],{...nodes[1],snapshot:{...nodes[1].snapshot,latitude:nodes[0].snapshot.latitude}},nodes[2]]).state,'HELD_DISTINCT_NODE_LOCATION');
+ assert.equal(make([nodes[0],{...nodes[1],snapshot:{...nodes[1].snapshot,site_screening_scope:{...nodes[1].snapshot.site_screening_scope,charging_inventory_radius_miles:20}}},nodes[2]]).state,'HELD_INVENTORY_SCOPE');
+ assert.equal(make([nodes[0],{...nodes[1],snapshot:{...nodes[1].snapshot,chargers:[]}},nodes[2]]).state,'HELD_INVENTORY_SCOPE');
+ const later=await buildOwnedAliEvSiteSnapshot({address:nodes[2].expectedAddress,domainStateDir:packRoot,now:()=> '2026-12-31T20:00:00Z',geocode:async()=>({latitude:46.64,longitude:-120.5,state:'WA',matched_address:nodes[2].expectedAddress}),refreshDomains:async()=>null});
+ assert.equal(make([nodes[0],nodes[1],{...nodes[2],snapshot:later}]).state,'HELD_CAPTURE_WINDOW');
+}finally{fs.rmSync(packRoot,{recursive:true,force:true});}
+console.log('ALIEV_THREE_NODE_OPPORTUNITY_PACK_REVIEW_PROOF_PASS');
