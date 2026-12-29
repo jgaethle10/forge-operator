@@ -187,3 +187,29 @@ export function verifyCoachingHandoff(input,claimed){
    production_authorized:false
  });
 }
+
+// An explicit reviewer selection is a declared preference, not identity proof,
+// approval for speech, or evidence that model behavior improved.
+export function reviewCoachingPreference(input){
+ if(!exact(input,['schema','case_id','turn','selection'])||
+    input.schema!=='evercraft.bella.synthetic-preference.v1'||
+    !['candidate','rejected','neither'].includes(input.selection)||
+    !Number.isSafeInteger(input.turn)||input.turn<1)
+   throw Error('invalid_coaching_preference');
+ const replay=replayCoachingCase(input.case_id);
+ const row=replay.turns[input.turn-1];
+ if(!row)throw Error('invalid_coaching_turn');
+ const digest=text=>createHash('sha256').update(text,'utf8').digest('hex');
+ return Object.freeze({
+   schema:'evercraft.bella.synthetic-preference-review.v1',
+   case_id:input.case_id,turn:input.turn,declared_selection:input.selection,
+   candidate_sha256:digest(row.coaching_candidate),
+   rejected_sha256:digest(row.rejected_example),
+   original_review_key:row.decision.review_key,
+   disposition:input.selection==='candidate'?'candidate_preferred_for_review':'hold_wording_for_review',
+   reviewer_identity_verified:false,
+   preference_persisted:false,
+   speech_authorized:false,model_training_performed:false,
+   production_authorized:false
+ });
+}
