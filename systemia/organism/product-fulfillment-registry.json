@@ -280,43 +280,6 @@
       ]
     },
     {
-      "public_id": "rivet-site-underwriting-v1",
-      "name": "RIVET EV Infrastructure Intelligence",
-      "execution_mode": "systemia_managed_report",
-      "native_state": "checkout_handoff_live_report_delivery_not_uniformly_receipted",
-      "intake": [
-        "buyer_email",
-        "site_address",
-        "selected_report_tier",
-        "authorized_site_context"
-      ],
-      "deliverables": [
-        "site opportunity report",
-        "competition context",
-        "traffic/demand context",
-        "power/tariff context",
-        "incentive context",
-        "economics with evidence-state labels",
-        "next steps"
-      ],
-      "qa": [
-        "observed_vs_modeled",
-        "missing_is_not_zero",
-        "source_provenance",
-        "address_scope_match",
-        "economics_assumptions"
-      ],
-      "human_review_before_delivery": true,
-      "specialist_roles": [
-        "RIVET",
-        "AliEV",
-        "Systemia",
-        "Saban",
-        "Report QA",
-        "Shipping"
-      ]
-    },
-    {
       "public_id": "roasted-text-pressure-test-machine-v1",
       "name": "ROASTED 99¢ Text Pressure Test",
       "execution_mode": "native_automatic_with_systemia_receipt",
