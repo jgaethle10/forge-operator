@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {coachingCases,replayCoachingCase,reviewCoachingSequence,projectCoachingHandoff,verifyCoachingHandoff,reviewCoachingPreference} from './coaching-curriculum.mjs';
+import {coachingCases,replayCoachingCase,reviewCoachingSequence,projectCoachingHandoff,verifyCoachingHandoff,reviewCoachingPreference,coachingReviewCard,reviewBoundCoachingPreference,buildCoachingReviewQueue} from './coaching-curriculum.mjs';
 for(const c of coachingCases)test('synthetic coaching: '+c.id,()=>{
  const replay=replayCoachingCase(c.id);
  assert.equal(replay.turns.length,2);
@@ -142,4 +142,39 @@ test('negative feedback holds wording and arbitrary fields or turns are rejected
  assert.equal(reviewCoachingPreference(input).disposition,'hold_wording_for_review');
  assert.equal(reviewCoachingPreference({...input,selection:'rejected'}).disposition,'hold_wording_for_review');
  for(const change of [{turn:3},{turn:0},{selection:'approve_production'},{case_id:'unknown'},{reviewer:'owner'},{comment:'arbitrary text'}])assert.throws(()=>reviewCoachingPreference({...input,...change}));
+});
+
+const boundVote=(caseId,turn,selection,changes={})=>({schema:'evercraft.bella.synthetic-preference.v2',case_id:caseId,turn,selection,card_sha256:coachingReviewCard(caseId,turn).card_sha256,...changes});
+test('version-bound feedback cannot attach an old vote to new wording',()=>{
+ const vote=boundVote('frustrated',1,'candidate');
+ const r=reviewBoundCoachingPreference(vote);
+ assert.equal(r.wording_version_matched,true);
+ assert.equal(r.disposition,'candidate_preferred_for_review');
+ const stale=reviewBoundCoachingPreference({...vote,card_sha256:'0'.repeat(64)});
+ assert.equal(stale.wording_version_matched,false);
+ assert.equal(stale.disposition,'stale_wording_hold_for_review');
+ assert.equal(stale.speech_authorized,false);
+ assert.equal(stale.preference_persisted,false);
+ assert.throws(()=>reviewBoundCoachingPreference({...vote,card_sha256:'invalid'}));
+});
+test('next round prioritizes stale and negative feedback, then unreviewed cards',()=>{
+ const queue=buildCoachingReviewQueue([
+ boundVote('spanish',1,'candidate'),
+ boundVote('correction',2,'neither'),
+ boundVote('frustrated',1,'candidate',{card_sha256:'0'.repeat(64)})
+ ]);
+ assert.equal(queue.items.length,12);
+ assert.equal(queue.items[0].state,'stale_feedback_recheck');
+ assert.equal(queue.items[1].state,'revise_wording');
+ assert.equal(queue.items[2].state,'awaiting_feedback');
+ assert.equal(queue.items.at(-1).state,'preferred_for_review');
+ assert.equal(queue.model_training_performed,false);
+ assert.equal(queue.production_authorized,false);
+});
+test('conflicting declarations are held rather than majority-approved',()=>{
+ const q=buildCoachingReviewQueue([boundVote('refusal',2,'candidate'),boundVote('refusal',2,'rejected')]);
+ assert.equal(q.items[0].state,'revise_wording');
+ assert.equal(q.items[0].declared_vote_count,2);
+ assert.equal(buildCoachingReviewQueue([]).items.every(i=>i.state==='awaiting_feedback'),true);
+ assert.throws(()=>buildCoachingReviewQueue(Array(121).fill(boundVote('refusal',2,'candidate'))));
 });
