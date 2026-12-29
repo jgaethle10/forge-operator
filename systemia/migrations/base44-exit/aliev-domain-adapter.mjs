@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { normalizeUsState, inferUsAddressParts } from '../../aliev/geo-normalization.mjs';
 export { normalizeUsState } from '../../aliev/geo-normalization.mjs';
 
@@ -11,6 +12,8 @@ export const ALIEV_LEGACY_DOMAIN_MAP={
   EVTrafficProfile:'traffic_temporal',
   EVOpsTariff:'utility_tariff',
   EVStateStockApproxAggregate:'local_ev_stock',
+  // Distinct scope inside the existing owned domain store; not a statewide proxy.
+  EVStockGeoAggregate:'ev_stock_geography',
   RivetMarketEvidence:'deep_market_evidence',
   RivetExternalEvidence:'deep_market_evidence',
   RivetSiteBenchmark:'deep_market_evidence',
@@ -105,6 +108,10 @@ function inspectGlobalLayerRecovery(layers,routes){
 export function inspectLegacyAliEvGlobalLayerRecovery(){return inspectGlobalLayerRecovery(HISTORICAL_GLOBAL_LAYERS,ALIEV_LEGACY_DOMAIN_MAP);}
 
 function migrationKey(entity,row,index){
+  if(entity==='EVStockGeoAggregate'){
+    const identity=[row.country_code,row.region_code,row.geography_type,row.geography_code,row.reference_date,row.vehicle_class,row.source_name,row.source_dataset_id??null,row.source_resource_id,row.aggregate_key];
+    return 'legacy:EVStockGeoAggregate:'+createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  }
   const candidates=[
     row?.external_id,row?.aggregate_key,row?.profile_key,row?.snapshot_key,
     row?.evidence_key,row?.benchmark_key,row?.station_external_id,row?.source_station_id,row?.id
@@ -133,6 +140,14 @@ function common(entity,row,index){
 }
 function transform(entity,row,index){
   const out=common(entity,row,index);
+  if(entity==='EVStockGeoAggregate'){
+    out.state='CA';out.postal_code=row.geography_code;
+    out.stock_semantics='Dated registered vehicle stock for the exact ZIP and vehicle class; not registration flow, adoption share, charging demand or statewide stock.';
+    out.evidence_state='HISTORICAL_STOCK_SOURCE_REVIEW_REQUIRED';
+    out.commercial_rights_verified=false;
+    out.current_coverage_verified=false;
+    for(const key of ['bev_count','phev_count','total_ev_count'])out[key]=row[key]??null;
+  }
   if(entity==='EVStateStockApproxAggregate'){
     out.state_name=clean(row?.state_name);
     out.state=normalizeUsState(row?.state_name||row?.state);
@@ -185,6 +200,21 @@ function observedAggregateHold(row){
   if(!clean(row.station_external_id)||!clean(row.period_granularity)||!Number.isFinite(Date.parse(clean(row.period_start))))return 'observed_station_period_unresolved';
   return null;
 }
+// Narrow California ZIP recovery contract from archived EVStockGeoAggregate schema.
+function geoStockHold(row){
+ const key=clean(row.aggregate_key);
+ if(!key||key.length>512)return 'geo_stock_aggregate_key_unresolved';
+ if(row.country_code!=='US'||row.region_code!=='CA'||row.geography_type!=='zip'||typeof row.geography_code!=='string'||!/^\d{5}$/.test(row.geography_code))return 'geo_stock_scope_not_supported';
+ if(typeof row.reference_date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(row.reference_date)||!Number.isFinite(Date.parse(row.reference_date))||new Date(row.reference_date).toISOString().slice(0,10)!==row.reference_date)return 'geo_stock_reference_date_invalid';
+ if(!['verified','imported'].includes(lower(row.data_status))||/^RETIRED_DUPLICATE/i.test(clean(row.created_from_schema_version))||/^(?:ESTIMATED|MODELED)(?:_|$)/i.test(clean(row.evidence_state)))return 'geo_stock_not_observed';
+ if(![row.vehicle_class,row.source_name,row.source_resource_id,row.source_url].every(x=>typeof x==='string'&&x.trim()&&x.length<=2048))return 'geo_stock_source_or_class_missing';
+ if(!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::443)?(?:[/?#][^\s]*)?$/i.test(row.source_url))return 'geo_stock_source_url_invalid';
+ if(row.confidence_pct!=null&&(typeof row.confidence_pct!=='number'||!Number.isFinite(row.confidence_pct)||row.confidence_pct<=0||row.confidence_pct>100))return 'geo_stock_confidence_invalid';
+ const values=[row.bev_count,row.phev_count,row.total_ev_count];
+ if(values.every(x=>x==null)||values.some(x=>x!=null&&(!Number.isSafeInteger(x)||x<0)))return 'geo_stock_counts_unknown_or_invalid';
+ if(row.total_ev_count!=null&&(row.bev_count??0)+(row.phev_count??0)>row.total_ev_count)return 'geo_stock_counts_conflict';
+ return null;
+}
 export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
   const domain=ALIEV_LEGACY_DOMAIN_MAP[entityName];
   if(!domain)throw new Error('unsupported_legacy_entity:'+entityName);
@@ -201,6 +231,10 @@ export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
     }
     if(entityName==='EVObservedUsageAggregate'){
       const reason=observedAggregateHold(row);
+      if(reason){excluded.push({id:clean(row.id)||null,reason});return;}
+    }
+    if(entityName==='EVStockGeoAggregate'){
+      const reason=geoStockHold(row);
       if(reason){excluded.push({id:clean(row.id)||null,reason});return;}
     }
     const record=transform(entityName,row,index);
