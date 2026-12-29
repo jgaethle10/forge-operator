@@ -68,3 +68,23 @@ test('leaderboards remain mission-specific instead of inventing one universal AI
   assert.equal(index.missions[1].entries.length,0);
   assert.match(index.truth_boundary,/No cross-mission universal intelligence score/);
 });
+
+
+test('historical evaluator receipts remain separate from current ranking',()=>{
+  const evaluation=evaluateBenchmarkAttempt({mission,attempt:good});
+  const approve=(ev)=>advanceSubmissionState(advanceSubmissionState(
+    ingestBenchmarkSubmission({attempt:good,mission,evaluation:ev}),
+    'human_verified',{humanReviewer:'fixture-reviewer'}),'public_approved',{publicApproval:'fixture-approval'});
+  const current=approve(evaluation);
+  const historical=approve({...evaluation,evaluator_version:'1.0.0'});
+  const both=[historical,current];
+  assert.deepEqual(buildPublicLeaderboard(both).map(x=>x.evaluator_version),[BENCHMARK_EVALUATOR_VERSION]);
+  assert.deepEqual(buildPublicLeaderboard(both,{evaluatorVersion:'1.0.0'}).map(x=>x.evaluator_version),['1.0.0']);
+  const index=buildLeaderboardIndex({submissions:both,missions:[
+    {mission_key:mission.mission_key,version:mission.version,evaluator_version:'1.0.0'},
+    {mission_key:mission.mission_key,version:mission.version,evaluator_version:BENCHMARK_EVALUATOR_VERSION}
+  ]});
+  assert.deepEqual(index.missions.map(x=>x.entries.map(y=>y.evaluator_version)),[['1.0.0'],[BENCHMARK_EVALUATOR_VERSION]]);
+  assert.equal(historical.evaluation.evaluator_version,'1.0.0');
+  assert.deepEqual(buildPublicLeaderboard([{...current,evaluation:{...evaluation,passed:false}}]),[]);
+});
