@@ -390,6 +390,41 @@ function communityNeeds(){
   if(seen.size)results.append(node);
   return seen.size;
  }
+
+ async function loadHousehold(q,request,signal){
+  const categories=new Set();
+  if(/\b(job|jobs|work|employment|career|income|trabajo|empleo|training|gig|gigs)\b/i.test(q)){categories.add('job');categories.add('gig');}
+  if(/\b(savings|deals|food|groceries|gas|fuel|ahorro|descuentos|comida|gasolina)\b/i.test(q)){for(const c of ['fuel','grocery','retail','meal','benefit','rebate'])categories.add(c);}
+  if(/\b(event|events|volunteer|community|comunidad|voluntariado|transit|bus)\b/i.test(q)){for(const c of ['event','transit','benefit'])categories.add(c);}
+  if(/\b(home|house|property|repair|maintenance|casa|hogar)\b/i.test(q)){for(const c of ['service','utility','rebate'])categories.add(c);}
+  if(!categories.size)return;
+  const group=document.createElement('section');group.className='em-household-matches';
+  const heading=document.createElement('h3');heading.textContent='Household Fabric · recent local records';group.append(heading);
+  const note=document.createElement('p');note.textContent='Checking the existing local feed…';group.append(note);results.append(group);
+  try{
+   const r=await fetch('/api/household-fabric/yakima/today?view=needs',{signal,cache:'no-store',credentials:'omit',redirect:'error',headers:{Accept:'application/json'}});
+   if(!r.ok)throw Error('unavailable');
+   const data=await r.json();
+   if(request!==generation)return;
+   if(data?.ok!==true||data.schema!=='evercraft.household-fabric.public-needs.v1'||data.geography!=='yakima-wa'||data.availability_verified!==false||!Array.isArray(data.opportunities)||data.opportunities.length>50)throw Error('invalid');
+   const now=Date.now(),checked=Date.parse(data.checked_at),generated=Date.parse(data.generated_at);
+   if(!Number.isFinite(checked)||!Number.isFinite(generated)||checked>now+60000||now-checked>120000||generated>checked||checked-generated>86400000)throw Error('stale feed');
+   const seen=new Set();
+   const selected=data.opportunities.filter(row=>{
+    const time=Date.parse(row?.observed_at),expiry=row?.expires_at===null?null:Date.parse(row?.expires_at);
+    if(!categories.has(row?.category)||!['public','observed'].includes(row.evidence_label)||typeof row.title!=='string'||!row.title||row.title.length>180||typeof row.source_name!=='string'||!row.source_name||row.source_name.length>120||typeof row.id!=='string'||!row.id||seen.has(row.id)||!Number.isFinite(time)||time>generated||(expiry!==null&&(!Number.isFinite(expiry)||expiry<=now)))return false;
+    try{const url=new URL(row.source_url);if(url.protocol!=='https:'||url.username||url.password)return false;}catch{return false;}
+    seen.add(row.id);return true;
+   }).slice(0,5);
+   note.textContent=selected.length?'Source-reported records, not confirmed openings, eligibility or savings. Check the source before acting.':'No matching recent records in this feed. This does not mean no local opportunities exist.';
+   for(const row of selected){
+    const a=document.createElement('a');a.href=row.source_url;a.rel='noreferrer';a.textContent=row.title;
+    const detail=document.createElement('small');detail.textContent=row.source_name+' · observed '+new Date(row.observed_at).toISOString().slice(0,10)+' · '+row.evidence_label;
+    a.append(detail);group.append(a);
+   }
+  }catch{if(request===generation)note.textContent='Household Fabric feed unavailable or stale. Use the source-linked resources instead.';}
+ }
+
  async function search(){
   const request=++generation;controller?.abort();
   results.replaceChildren();
@@ -414,6 +449,7 @@ function communityNeeds(){
   const currentController=controller;
   const signal=currentController.signal;
   const timer=setTimeout(()=>currentController.abort(),12000);
+  const household=loadHousehold(q,request,signal);
   try{
    const response=await fetch('/api/discover',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({problem:q,limit:8}),signal,cache:'no-store',credentials:'omit',redirect:'error'});
    if(!response.ok)throw Error('unavailable');
@@ -429,7 +465,7 @@ function communityNeeds(){
    status.textContent=count?'Catalog suggestions returned. Review each source before taking action.':'No eligible community catalog matches returned. Browse local resources or the full directory.';
   }catch{
    if(request===generation)status.textContent='Discovery service unavailable. Local suggestions remain available; no live opportunities are inferred.';
-  }finally{clearTimeout(timer);}
+  }finally{await household;clearTimeout(timer);}
  }
  button.addEventListener('click',search);
  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search();}});
