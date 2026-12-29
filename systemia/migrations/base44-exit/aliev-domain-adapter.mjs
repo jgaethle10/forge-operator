@@ -17,6 +17,13 @@ export const ALIEV_LEGACY_DOMAIN_MAP={
   EVStockHistoryAggregate:'ev_stock_geography',
   EVAdoptionAggregate:'ev_stock_geography',
   SingaporeEVStockMonthly:'ev_stock_geography',
+  JapanEVStockAggregate:'ev_stock_geography',
+  AustraliaEVStockAggregate:'ev_stock_geography',
+  UKEVStockAggregate:'ev_stock_geography',
+  NZLightEVStockAnnual:'ev_stock_geography',
+  EurostatEVStockAggregate:'ev_stock_geography',
+  TaipeiEVStockMonthly:'ev_stock_geography',
+  KoreaEVIndicator:'ev_market_indicator',
   // Archived planning rollups never enter operating inventory.
   MalaysiaEVChargerStateSnapshot:'ev_infrastructure_planning',
   EVRegistrationAggregate:'ev_registration_flow',
@@ -115,6 +122,11 @@ function inspectGlobalLayerRecovery(layers,routes){
 export function inspectLegacyAliEvGlobalLayerRecovery(){return inspectGlobalLayerRecovery(HISTORICAL_GLOBAL_LAYERS,ALIEV_LEGACY_DOMAIN_MAP);}
 
 function migrationKey(entity,row,index){
+  if(Object.hasOwn(INTERNATIONAL_LAYER_CONTRACTS,entity)){
+    const c=INTERNATIONAL_LAYER_CONTRACTS[entity];
+    const identity=[entity,row.country_code??null,c.scope,row[c.date||c.year||'reference_period'],...c.labels.map(k=>row[k]),...((c.optionalLabels||[]).filter(k=>!k.endsWith('_status_flag')).map(k=>row[k]??null)),row.source_name,row.source_url,row[c.indicator?'indicator_key':'aggregate_key']];
+    return 'legacy:'+entity+':'+createHash('sha256').update(JSON.stringify(identity)).digest('hex');
+  }
   if(HISTORICAL_STOCK_ENTITIES.has(entity)){
     const us=entity==='EVStockHistoryAggregate',on=entity==='EVAdoptionAggregate';
     const identity=[entity,row.country_code,us?row.state_code:on?'Ontario':'national',us?row.county_name:on?row.geography_code:null,us?'county':on?'fsa':'national',on?row.period_end:row.reference_date,us?row.vehicle_class:on?null:row.vehicle_category,us||on?null:row.source_fuel_type,row.source_name,row.source_dataset_id??row.source_resource_id??row.source_document_code??null,row.aggregate_key];
@@ -162,6 +174,19 @@ function common(entity,row,index){
 }
 function transform(entity,row,index){
   const out=common(entity,row,index);
+  if(Object.hasOwn(INTERNATIONAL_LAYER_CONTRACTS,entity)){
+    const c=INTERNATIONAL_LAYER_CONTRACTS[entity];
+    delete out.state;delete out.postal_code;
+    if(entity!=='AustraliaEVStockAggregate')delete out.state_code;
+    out.evidence_state=c.indicator?'HISTORICAL_INDICATOR_SOURCE_REVIEW_REQUIRED':'HISTORICAL_STOCK_SOURCE_REVIEW_REQUIRED';
+    out.commercial_rights_verified=false;out.current_coverage_verified=false;
+    if(c.indicator){out.indicator_semantics='Source-native indicator, unit and denominator scope; not a vehicle count or inferred stock.';}
+    else{
+      out.stock_scope=c.scope;out.stock_reference_date=c.date?row[c.date]:null;out.stock_reference_year=c.year?row[c.year]:null;
+      out.stock_semantics='Source-native dated registered stock. Preserve categories, flags, geography and vintage; missing is not zero, no cross-scope totals or inferred demand.';
+      for(const k of c.counts)out[k]=row[k]??null;
+    }
+  }
   if(HISTORICAL_STOCK_ENTITIES.has(entity)){
     const us=entity==='EVStockHistoryAggregate',on=entity==='EVAdoptionAggregate';
     delete out.state;delete out.state_code;delete out.postal_code;
@@ -329,8 +354,164 @@ function historicalStockHold(row,entity){
  if(us&&([row.non_ev_count,row.total_vehicle_count].some(x=>x!=null&&!count(x))||row.total_vehicle_count!=null&&(row.total_ev_count??0)+(row.non_ev_count??0)>row.total_vehicle_count))return 'stock_counts_conflict';
  return null;
 }
+// Scope-preserving contracts recovered from the verified 96-entity metadata inventory.
+const INTERNATIONAL_LAYER_CONTRACTS={
+  "JapanEVStockAggregate": {
+    "countries": [
+      "JP"
+    ],
+    "scope": "source_geography",
+    "labels": [
+      "geography_code",
+      "source_category"
+    ],
+    "optionalLabels": [
+      "geography_name"
+    ],
+    "date": "reference_date",
+    "counts": [
+      "observed_count"
+    ]
+  },
+  "AustraliaEVStockAggregate": {
+    "countries": [
+      "AU"
+    ],
+    "scope": "source_state_or_total",
+    "labels": [
+      "state_code",
+      "vehicle_type",
+      "source_motive_power",
+      "source_dataset_id"
+    ],
+    "optionalLabels": [
+      "source_resource_id"
+    ],
+    "date": "reference_date",
+    "counts": [
+      "observed_count"
+    ]
+  },
+  "UKEVStockAggregate": {
+    "countries": [
+      "GB",
+      "UK"
+    ],
+    "scope": "source_geography",
+    "labels": [
+      "geography_name",
+      "reference_period",
+      "body_type",
+      "source_table_id"
+    ],
+    "date": "reference_date",
+    "counts": [
+      "bev_count",
+      "phev_petrol_count",
+      "phev_diesel_count",
+      "range_extended_count",
+      "source_total_count"
+    ],
+    "sourceConstraint": [
+      "source_table_id",
+      "VEH0141"
+    ]
+  },
+  "NZLightEVStockAnnual": {
+    "countries": [
+      "NZ"
+    ],
+    "scope": "national_light_fleet",
+    "labels": [
+      "source_table_id"
+    ],
+    "year": "reference_year",
+    "counts": [
+      "bev_count",
+      "electric_petrol_extended_count",
+      "plugin_petrol_hybrid_count",
+      "plugin_diesel_hybrid_count",
+      "electric_plugin_total_count",
+      "total_light_fleet_count"
+    ]
+  },
+  "EurostatEVStockAggregate": {
+    "scope": "source_geo_code",
+    "labels": [
+      "geo_code",
+      "geo_name",
+      "source_dataset_id"
+    ],
+    "year": "reference_year",
+    "counts": [
+      "total_passenger_cars",
+      "bev_count",
+      "phev_petrol_count",
+      "phev_diesel_count"
+    ],
+    "optionalLabels": [
+      "total_status_flag",
+      "bev_status_flag",
+      "phev_petrol_status_flag",
+      "phev_diesel_status_flag"
+    ],
+    "sourceConstraint": [
+      "source_dataset_id",
+      "road_eqs_carpda"
+    ]
+  },
+  "TaipeiEVStockMonthly": {
+    "countries": [
+      "TW"
+    ],
+    "scope": "source_city",
+    "labels": [
+      "geography_name",
+      "reference_period_source",
+      "source_dataset_id"
+    ],
+    "date": "reference_date",
+    "counts": [
+      "electric_car_count",
+      "electric_motorcycle_count",
+      "total_car_count",
+      "total_motor_vehicle_count"
+    ]
+  },
+  "KoreaEVIndicator": {
+    "countries": [
+      "KR"
+    ],
+    "scope": "source_indicator",
+    "labels": [
+      "reference_period",
+      "indicator_name",
+      "unit"
+    ],
+    "optionalLabels": [
+      "scope"
+    ],
+    "indicator": true
+  }
+};
+function internationalLayerHold(row,c){
+ const str=v=>typeof v==='string'&&v.trim()===v&&v.length>0&&v.length<=512;
+ const key=c.indicator?'indicator_key':'aggregate_key';
+ if(!str(row[key]))return 'international_identity_unresolved';
+ if(c.countries&&!c.countries.includes(row.country_code))return 'international_country_unresolved';
+ if(!['verified','imported'].includes(lower(row.data_status))||/^RETIRED_DUPLICATE/i.test(clean(row.created_from_schema_version))||/^(?:ESTIMATED|MODELED)(?:_|$)/i.test(clean(row.evidence_state)))return 'international_source_status_held';
+ if(!str(row.source_name)||typeof row.source_url!=='string'||row.source_url.length>2048||!/^https:\/\/[a-z0-9.-]+\.[a-z]{2,}(?::443)?(?:[/?#][^\s]*)?$/i.test(row.source_url))return 'international_source_reference_invalid';
+ if(!c.labels.every(k=>str(row[k]))||(c.optionalLabels||[]).some(k=>row[k]!=null&&row[k]!==''&&!str(row[k])))return 'international_scope_unresolved';
+ if(c.sourceConstraint&&row[c.sourceConstraint[0]]!==c.sourceConstraint[1])return 'international_source_scope_not_supported';
+ if(c.date){const v=row[c.date];if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)return 'international_reference_date_invalid';}
+ if(c.year&&(!Number.isSafeInteger(row[c.year])||row[c.year]<1900||row[c.year]>2100))return 'international_reference_year_invalid';
+ if(row.confidence_pct!=null&&(typeof row.confidence_pct!=='number'||!Number.isFinite(row.confidence_pct)||row.confidence_pct<=0||row.confidence_pct>100))return 'international_confidence_invalid';
+ if(c.indicator){if(typeof row.value!=='number'||!Number.isFinite(row.value))return 'international_indicator_value_invalid';}
+ else{const vals=c.counts.map(k=>row[k]);if(vals.every(v=>v==null)||vals.some(v=>v!=null&&(!Number.isSafeInteger(v)||v<0)))return 'international_stock_counts_invalid';}
+ return null;
+}
 export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
-  const domain=ALIEV_LEGACY_DOMAIN_MAP[entityName];
+  const domain=Object.hasOwn(ALIEV_LEGACY_DOMAIN_MAP,entityName)?ALIEV_LEGACY_DOMAIN_MAP[entityName]:null;
   if(!domain)throw new Error('unsupported_legacy_entity:'+entityName);
   if(!Array.isArray(rows))throw new Error('rows_must_be_array');
   const accepted=[],excluded=[];
@@ -361,6 +542,10 @@ export function adaptLegacyAliEvEntity({entityName,rows=[]}={}){
     }
     if(HISTORICAL_STOCK_ENTITIES.has(entityName)){
       const reason=historicalStockHold(row,entityName);
+      if(reason){excluded.push({id:clean(row.id)||null,reason});return;}
+    }
+    if(Object.hasOwn(INTERNATIONAL_LAYER_CONTRACTS,entityName)){
+      const reason=internationalLayerHold(row,INTERNATIONAL_LAYER_CONTRACTS[entityName]);
       if(reason){excluded.push({id:clean(row.id)||null,reason});return;}
     }
     const record=transform(entityName,row,index);
