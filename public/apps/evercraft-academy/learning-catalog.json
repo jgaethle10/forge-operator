@@ -1,0 +1,153 @@
+{
+  "schema": "evercraft.academy.source-catalog.v1",
+  "observed_at_source_commit": "28416722827f2ca4fb36a7cc4680513f7f2b2682",
+  "scope": "Navigation projection of existing education source; not a complete inventory, new curriculum engine, deployed routes, or credential registry.",
+  "entries": [
+    {
+      "id": "ai.workplace.teams-copilot.first-meeting",
+      "title": "Your first meeting with Copilot",
+      "description": "Three minutes of guided AI practice.",
+      "door": "technology",
+      "depth": "guided",
+      "href": "./lessons/copilot-first-meeting.html",
+      "observed_blob": "2d601953f5bfb85ebc1bf5aabdcba1f4926fa4d1",
+      "evidence_pr": 3025,
+      "status": "source_preview",
+      "audience": "adult_general"
+    },
+    {
+      "id": "academy.explorer",
+      "title": "Everyday technology and curiosity",
+      "description": "Short exercises in AI literacy, evidence and digital safety.",
+      "door": "technology",
+      "depth": "guided",
+      "href": "./explorer.html",
+      "observed_blob": "b90d0d83949d875573ec5a76855e6519fabe365d",
+      "evidence_pr": 2695,
+      "status": "source_preview",
+      "audience": "adult_general"
+    },
+    {
+      "id": "academy.practice",
+      "title": "Workplace problem-solving",
+      "description": "Fictional research, part comparison and mobile testing missions.",
+      "door": "workplace",
+      "depth": "practical",
+      "href": "./index.html",
+      "observed_blob": "8defc85b2a5355c2a7ee19092a3148f426bb4ed2",
+      "evidence_pr": 2695,
+      "status": "source_preview",
+      "audience": "adult_general"
+    },
+    {
+      "id": "academy.engineer",
+      "title": "Engineer with Evercraft",
+      "description": "Explore the existing engineering practice workspace; no real work or credentials are granted.",
+      "door": "engineering",
+      "depth": "practical",
+      "href": "./start.html",
+      "observed_blob": "466d14b1c455563f6151fa3cabd2a9e86c0c0f92",
+      "evidence_pr": 2695,
+      "status": "source_preview",
+      "audience": "adult_general"
+    },
+    {
+      "id": "aiden.science",
+      "title": "Aiden's Lab",
+      "description": "Explore hands-on science worlds with a trusted adult where appropriate.",
+      "door": "science",
+      "depth": "exploratory",
+      "href": "../../aiden-lab/index.html",
+      "observed_blob": "87ed9709cf7576e9c14f4ddae315fad433d17e3e",
+      "evidence_pr": 2465,
+      "status": "source_preview",
+      "audience": "general_review_required"
+    },
+    {
+      "id": "classroom.practice",
+      "title": "Infinite Classroom",
+      "description": "Games and practice worlds for learning together with a parent or trusted adult.",
+      "door": "classroom",
+      "depth": "guided",
+      "href": "../infinite-classroom/play/index.html",
+      "observed_blob": "61949ed07fc90eccb48be3cc8e89dcae46141063",
+      "evidence_pr": 2687,
+      "status": "source_preview",
+      "audience": "adult_supervised"
+    },
+    {
+      "id": "worlds.titan.cutaway",
+      "title": "Titan I: underground engineering",
+      "description": "Historical engineering cutaway and documented evidence; not operating guidance.",
+      "door": "science",
+      "depth": "exploratory",
+      "href": "../../worlds/hidden-world/titan-i-1962.html",
+      "observed_blob": "1d6600e13c11b756a3b5f78f7788ea635ff8d851",
+      "evidence_pr": 1983,
+      "status": "source_preview",
+      "audience": "general_review_required"
+    },
+    {
+      "id": "worlds.titan.gallery",
+      "title": "Titan I: historical 3D gallery",
+      "description": "Walk through a historical interpretation; requires a compatible 3D browser.",
+      "door": "science",
+      "depth": "exploratory",
+      "href": "../../worlds/hidden-world/titan-walk/index.html",
+      "observed_blob": "d11b5a9645398b3e1096a6d165b531176e370ff7",
+      "evidence_pr": 2051,
+      "status": "source_preview",
+      "audience": "general_review_required"
+    },
+    {
+      "id": "worlds.heritage.pavlopetri",
+      "title": "Pavlopetri: submerged heritage",
+      "description": "Explore a reconstructed underwater heritage scene; interpretation is not a surveyed replica.",
+      "door": "science",
+      "depth": "exploratory",
+      "href": "../../worlds/heritage/index.html",
+      "observed_blob": "0d7c22b070313daf774701c868c6dad4c6e6b491",
+      "evidence_pr": 1847,
+      "status": "source_preview",
+      "audience": "general_review_required"
+    }
+  ],
+  "held": [
+    {
+      "id": "nepal-offline-academy",
+      "status": "held",
+      "reason": "Authorized historical curriculum and educator keys require exact recovery and rights review.",
+      "reference": "education rebuild #1873"
+    },
+    {
+      "id": "subject-deep-learning-atlases",
+      "status": "held",
+      "reason": "Recover distinct original subject materials and reconcile parity before creating links.",
+      "reference": "existing learning-community registry"
+    },
+    {
+      "id": "ascend-youth",
+      "status": "held",
+      "reason": "Separate consent and safeguarding gates; discovery is not a learner runtime.",
+      "reference": "existing learning-community registry"
+    },
+    {
+      "id": "econ-001",
+      "status": "held",
+      "reason": "Import verified original research-derived lesson and production provenance; no substitute reconstruction.",
+      "reference": "founder research continuation, 2026-12-28"
+    },
+    {
+      "id": "systemia-university",
+      "status": "restricted",
+      "reason": "Internal operator and agent proving authority remains separate; do not grant credential access through public learner navigation.",
+      "reference": "registry/systemia-university/README.md"
+    },
+    {
+      "id": "organization-training",
+      "status": "held",
+      "reason": "Requires authorized private materials and isolated access.",
+      "reference": "education rebuild #1873"
+    }
+  ]
+}
