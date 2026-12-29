@@ -27,19 +27,24 @@ jobs:
         run: |
           python systemia/media-studio/voice-bella-actor-lab.py --verify-only
           python -m unittest discover -s systemia/media-studio -p test_voice_bella_actor_lab.py -v
+      - name: Bind public proof to exact historical source
+        if: ${{ github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1 }}
+        run: |
+          test "$(git hash-object systemia/media-studio/voice-bella-actor-lab.py)" = 9ca737a70c3a06c5279a7a5b1f4e9a474d8be082
+          test ! -e bella-actor-lab-private
       - name: Install original open-weight Bella speech runtime
-        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
+        if: ${{ (github.event.repository.private == true && github.event_name == 'workflow_dispatch') || (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq espeak-ng libsndfile1 ffmpeg
           python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'torch==2.15.0' 'misaki==0.9.4' 'spacy==3.8.18' 'transformers==5.23.0' 'huggingface-hub==2.4.0' 'soundfile>=0.12,<1.0'
       - name: Generate three original native performances (no publish)
-        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
+        if: ${{ (github.event.repository.private == true && github.event_name == 'workflow_dispatch') || (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
         env:
           HF_HUB_DISABLE_TELEMETRY: '1'
         run: python systemia/media-studio/voice-bella-actor-lab.py bella-actor-lab-private
       - name: Recheck actual audio, hashes and negative release flags
-        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
+        if: ${{ (github.event.repository.private == true && github.event_name == 'workflow_dispatch') || (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
         run: |
           python - <<'PY'
           import hashlib,json,pathlib,wave
@@ -58,6 +63,26 @@ jobs:
                   assert wav.getframerate()==24000 and wav.getnchannels()==1
                   assert wav.getsampwidth()==2 and 10<=wav.getnframes()/24000<=34
           assert 'REVIEW ONLY' in (root/'index.html').read_text()
+          import array, math, sys
+          digests=set()
+          metrics=[]
+          for n,item in enumerate(r['blindTakes'],1):
+              assert item['filename']==f'take-{n:02d}.wav'
+              p=root/item['filename']
+              digest=hashlib.sha256(p.read_bytes()).hexdigest()
+              digests.add(digest)
+              with wave.open(str(p),'rb') as w:
+                  frames=w.getnframes()
+                  pcm=array.array('h',w.readframes(frames))
+              if sys.byteorder=='big':
+                  pcm.byteswap()
+              assert frames==len(pcm) and frames>0
+              peak=max(abs(v) for v in pcm)/32768
+              rms=math.sqrt(sum(v*v for v in pcm)/frames)/32768
+              assert 0.008<=rms<0.8 and 0<peak<1
+              metrics.append(dict(take=n,frames=frames,duration_sec=round(frames/24000,3),rms_dbfs=round(20*math.log10(rms),2),peak_dbfs=round(20*math.log10(peak),2)))
+          assert len(digests)==3
+          print('BELLA_EPHEMERAL_METRICS '+json.dumps(dict(takes=metrics,distinct_wavs=len(digests),sample_rate_hz=24000,channels=1,bits_per_sample=16,release_authorized=False,human_listening_approved=False),separators=(',',':')))
           print('PASS: three native Bella WAV digests and fail-closed release metadata')
           PY
       - uses: actions/upload-artifact@v4
@@ -67,7 +92,12 @@ jobs:
           path: bella-actor-lab-private/
           retention-days: 7
           if-no-files-found: error
+      - name: Remove ephemeral public-source proof files
+        if: ${{ always() && (github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
+        run: |
+          rm -rf -- bella-actor-lab-private
+          test ! -e bella-actor-lab-private
       - name: Report native audio review hold
-        if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch') }}
+        if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch') && !(github.event.repository.private == false && github.repository == 'jgaethle10/forge-operator' && github.ref == 'refs/heads/feature/bella-actor-lab-20261026' && github.event_name == 'push' && github.event.head_commit.message == 'test(voice): one bounded public-source Bella ephemeral synthesis proof' && github.run_attempt == 1) }}
         run: |
           echo 'REVIEW_HELD: source regression only; native rendering and audio artifact upload require explicit dispatch in a private repository.'
