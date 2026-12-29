@@ -1,4 +1,5 @@
 import { queryAliEvDomain } from './domain-store.mjs';
+import { inspectLegacyAliEvGlobalLayerRecovery, projectLegacyAliEvGlobalRecord } from '../migrations/base44-exit/aliev-domain-adapter.mjs';
 
 const REQUIRED_DOMAINS=[
   'geocoding','charging_inventory','traffic','traffic_temporal','utility_service_area','utility_tariff','incentives',
@@ -226,4 +227,25 @@ export async function buildOwnedAliEvSiteSnapshot({
       live_refresh:liveRefresh,
     }
   };
+}
+
+/** Owner-local historical review library only. No network, route, live refresh or entitlement. */
+export function inspectOwnedAliEvGlobalLayer({stateDir,entityName,limit=50}={}){
+  if(typeof stateDir!=='string'||!stateDir.trim())throw Error('global_review_state_dir_required');
+  if(!Number.isSafeInteger(limit)||limit<1||limit>100)throw Error('global_review_limit_invalid');
+  const layer=inspectLegacyAliEvGlobalLayerRecovery().layers.find(x=>x.entity===entityName);
+  if(!layer?.owned_adapter_domain)throw Error('global_review_entity_not_mapped');
+  const base={schema:'evercraft.aliev.global-layer-review.v1',entity:entityName,kind:layer.kind,domain:layer.owned_adapter_domain,requested_limit:limit,order:'retrieval_desc_not_observation_date',source_total:null,latest_observed_at:null,current_coverage_verified:false,commercial_rights_verified:false,commercial_release_authorized:false,execution_authorized:false};
+  try{
+    // Existing query reads the domain store; the limit bounds response rows, not disk I/O.
+    const found=queryAliEvDomain({stateDir,domain:layer.owned_adapter_domain,limit:limit+1,predicate:r=>r.migration_lineage?.source_entity===entityName&&r.migration_lineage?.source_platform==='base44'});
+    const capped=found.length>limit,window=found.slice(0,limit),rows=[];
+    for(const record of window){
+      const projection=projectLegacyAliEvGlobalRecord(entityName,record);
+      if(projection)rows.push(projection);
+    }
+    return {...base,state:rows.length?'HISTORICAL_REVIEW_ONLY':window.length?'WITHHELD_STRUCTURAL_REVIEW':'NO_MATCHING_LOCAL_ROWS',response_capped:capped,examined_count:window.length,returned_count:rows.length,withheld_count:window.length-rows.length,rows};
+  }catch{
+    return {...base,state:'HELD_LOCAL_READ_FAILED',response_capped:null,examined_count:null,returned_count:null,withheld_count:null,rows:[]};
+  }
 }
