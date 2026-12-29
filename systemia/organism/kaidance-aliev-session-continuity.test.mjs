@@ -66,8 +66,9 @@ test('global layer parity is historical and never authorizes source migration or
  const r=inspect({root,now});
  const g=r.global_layer_recovery;
  assert.equal(g.historical_layer_count,15);
- assert.equal(g.exact_adapter_route_count,1);
- assert.equal(g.unmapped_layer_count,14);
+ assert.equal(g.exact_adapter_route_count,2);
+ assert.equal(g.unmapped_layer_count,13);
+ assert.equal(g.layers.find(x=>x.entity==='EVStockGeoAggregate').owned_adapter_domain,'ev_stock_geography');
  assert.equal(g.current_coverage_verified,false);
  assert.equal(g.execution_authorized,false);
  assert.equal(g.commercial_release_authorized,false);
