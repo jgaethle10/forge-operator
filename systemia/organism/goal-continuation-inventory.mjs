@@ -5,7 +5,7 @@ import {constants} from 'node:fs';
 import {createHash,randomBytes} from 'node:crypto';
 import path from 'node:path';
 import {selectCapabilityAdapter} from './capability-runtime.mjs';
-import {refreshGoal,FORCED_HUMAN_GATE_WORK_TYPES,FORCED_HUMAN_GATE_IMPACTS} from './goal-runtime.mjs';
+import {refreshGoal,goalSnapshot,FORCED_HUMAN_GATE_WORK_TYPES,FORCED_HUMAN_GATE_IMPACTS} from './goal-runtime.mjs';
 const id=x=>typeof x==='string'&&x.length>0&&x.length<=240;
 const digest=x=>createHash('sha256').update(x).digest('hex');
 const hash=x=>typeof x==='string'&&/^[0-9a-f]{64}$/.test(x);
@@ -102,6 +102,72 @@ export async function reconcileContinuationInventory({authorityRoot,expectedMiss
    const [a,g]=await Promise.all([readPrivate(authorityRoot,row.admission_relpath),readPrivate(authorityRoot,row.goal_relpath)]);
    if(!hash(row.admission_sha256)||a.sha256!==row.admission_sha256)throw Error('admission digest mismatch');
    checkPlan(a.value,g.value,mission,clock);
+   // Optional exact consumer binding, checked against the same private byte
+   // snapshots as the original admission and durable checkpoint. Historical
+   // records without this binding keep their existing observation semantics.
+   if(row.consumer_binding!==undefined){
+    const b=row.consumer_binding;
+    if(!b||typeof b!=='object'||Array.isArray(b)||
+       !/^candidate_[a-f0-9-]{36}$/.test(b.candidate_id||'')||
+       !/^impact-[a-f0-9]{32}$/.test(b.review_key||'')||
+       !/^sha256:[a-f0-9]{64}$/.test(b.fingerprint||'')||
+       !/^sha256:[a-f0-9]{64}$/.test(b.packet_receipt_hash||'')||
+       !/^sha256:[a-f0-9]{64}$/.test(b.decision_receipt_hash||''))
+     throw Error('invalid consumer binding');
+    const refs=['systemia:intake:'+b.candidate_id,
+     'systemia:intake-packet:'+b.packet_receipt_hash,
+     'systemia:intake-decision:'+b.decision_receipt_hash,
+     'systemia:one-body-review:'+b.fingerprint,
+     'systemia:one-body-review-key:'+b.review_key];
+    const original=a.value.goal,current=g.value;
+    if(!Array.isArray(original.context_refs)||!Array.isArray(current.context_refs)||
+       !refs.every(ref=>original.context_refs.includes(ref)&&current.context_refs.includes(ref))||
+       !a.value.dispatch.every(d=>d.intake_candidate_ref===b.candidate_id))
+     throw Error('consumer admission binding mismatch');
+    info.consumer_binding_reconciled=true;
+    // Only an exact current-checkpoint, first-attempt read-only completion
+    // can pass this narrow observation. No provider or consumer adoption claim.
+    if(row.consumer_outcome!==undefined){
+     info.consumer_outcome_status='outcome_receipt_held';
+     try{
+      const o=row.consumer_outcome;
+      if(!o||!id(o.work_key)||!hash(o.receipt_sha256)||
+         !id(o.receipt_relpath)||seenPaths.has(o.receipt_relpath))
+       throw Error('invalid outcome locator');
+      const read=await readPrivate(authorityRoot,o.receipt_relpath);
+      const receipt=read.value,task=current.tasks.find(t=>t.work_key===o.work_key);
+      if(read.sha256!==o.receipt_sha256||
+         receipt?.schema!=='evercraft.goal.durable-dispatch-receipt.v1'||
+         receipt.mission_key!==mission||receipt.goal_key!==current.goal_key||
+         receipt.work_key!==o.work_key||!task||task.status!=='complete'||
+         task.last_result!=='complete'||task.recovery_hold||
+         task.human_gate_required!==false||task.human_gate_unresolved!==false||
+         task.attempt!==1||receipt.attempt!==task.attempt||
+         typeof task.attempt_key!=='string'||!task.attempt_key||
+         receipt.attempt_key!==task.attempt_key||
+         receipt.executed!==true||receipt.ok!==true||
+         receipt.execution_checkpoint_persisted!==true||
+         receipt.result!=='local_readonly_completed'||receipt.source_adapter_authority!=='read-only'||
+         !id(receipt.adapter_capability_key)||
+         receipt.external_effect_verified!==false||receipt.provider_outcome_independently_refetched!==false||
+         receipt.replay_authorized!==false||receipt.side_effect_authority_from_this_receipt!==false||
+         !Number.isSafeInteger(receipt.start_storage_revision)||
+         receipt.start_storage_revision<=original.revision||
+         receipt.end_storage_revision!==current.revision||
+         receipt.start_storage_revision>=receipt.end_storage_revision||
+         receipt.outcome_recorded_at!==task.updated_at||
+         !Number.isFinite(Date.parse(receipt.outcome_recorded_at))||
+         Date.parse(receipt.outcome_recorded_at)>clock||
+         ![task.receipt_refs,task.evidence_refs].some(v=>Array.isArray(v)&&v.some(id))||
+         JSON.stringify(receipt.state)!==JSON.stringify(goalSnapshot(current)))
+       throw Error('outcome receipt binding mismatch');
+      info.consumer_outcome_status='readonly_outcome_checkpoint_reconciled';
+      info.consumer_outcome_receipt_sha256=read.sha256;
+      info.consumer_outcome_work_key=o.work_key;
+      info.consumer_outcome_recorded_at=receipt.outcome_recorded_at;
+     }catch{/* retain independently reconciled mission and explicit outcome hold */}
+    }
+   }
    const s=g.value;
    const ready=refreshGoal(s,new Date(clock)).next_work_keys;
    // Report only candidate next actions. Even a digest-matched plan grants
