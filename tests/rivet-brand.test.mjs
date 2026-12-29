@@ -55,14 +55,16 @@ for (const file of publicFiles) {
   if (/aliev\.base44\.app/i.test(value)) fail('legacy runtime found in public RIVET surface ' + file);
 }
 
-for (const file of [
-  'public/chum/capabilities/rivet-site-underwriting-v1/index.html',
-  'public/chum/intents/rivet-site-underwriting-v1/index.html'
-]) {
-  const value = read(file);
-  if (!value.includes('/rivet/brand.css')) fail('generated RIVET surface not branded: ' + file);
-  if (/\bLuma\b/i.test(value)) fail('retired Luma identity found in ' + file);
-}
+// The historical brand assets above are preserved for provenance, not release.
+// Founder retirement #2175 supersedes the original requirement to generate a live capability.
+// The protected historical intent agent artifact is tested separately by retired-rivet-isolation.
+const retiredId = 'rivet-site-underwriting-v1';
+const catalog = JSON.parse(read('public/.well-known/evercraft-machine-catalog.json'));
+const capabilities = JSON.parse(read('public/chum/capabilities.json'));
+if (catalog.offers.some(row => row.public_id === retiredId)) fail('retired identity in active catalog');
+if (capabilities.capabilities.some(row => row.public_id === retiredId)) fail('retired identity in generated capability index');
+if (fs.existsSync('public/chum/capabilities/' + retiredId + '/index.html')) fail('retired capability regenerated');
+if (!capabilities.capabilities.some(row => row.public_id === 'aliev-site-opportunity-snapshot-v1')) fail('active AliEV capability missing');
 
 const discovery = JSON.parse(read('public/rivet/discovery.json'));
 if (discovery.name !== 'RIVET') fail('machine discovery canonical name drift');
@@ -73,7 +75,7 @@ const mesh = JSON.parse(read('public/rivet/mesh/index.json'));
 if (mesh.schema !== 'evercraft.rivet.semantic-mesh.v2') fail('mesh schema drift');
 if (mesh.canonical_service !== 'RIVET EV Infrastructure Intelligence') fail('mesh canonical service drift');
 
-console.log('RIVET_BRAND_PASS', JSON.stringify({
+console.log('RETIRED_BRAND_ARCHIVE_AND_GENERATED_ISOLATION_PASS', JSON.stringify({
   canonical: manifest.canonical_name,
   theme: manifest.theme.default,
   dark_mode: manifest.theme.dark_mode,
