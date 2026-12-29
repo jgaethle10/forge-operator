@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {campaignPlan,validatePrivateParent,validateSuiteSummary,memoryVariantPlan,selectCampaignVariant} from './superteam-candidate-campaign.mjs';
+import {campaignPlan,validatePrivateParent,validateSuiteSummary,memoryVariantPlan,selectCampaignVariant,compareMemoryVariants} from './superteam-candidate-campaign.mjs';
 test('campaign plan accounts for four existing suites and 360 calls without inference',()=>{
  const p=campaignPlan();assert.equal(p.total_planned_calls,360);
  assert.deepEqual(p.suites.map(s=>[s.suite,s.planned_calls]),[['individual',112],['ensemble',96],['exchange',80],['memory',72]]);
@@ -58,4 +58,37 @@ test('memory variant campaign preserves legacy plan and explicitly binds five di
  assert.throws(()=>selectCampaignVariant('ensemble','linked'),/memory_variant_requires_memory_suite/);
  assert.throws(()=>selectCampaignVariant('memory','unknown'),/invalid_memory_surface_form/);
  assert.throws(()=>selectCampaignVariant('unknown'),/invalid_suite/);
+});
+
+test('matched variant comparison exposes missing, malformed and failed trials without invented improvement',async()=>{
+ const {readMemoryPlan}=await import('./superteam-candidate-memory-exam.mjs');
+ const plan=readMemoryPlan(),plan_sha256=memoryVariantPlan().variants[0].plan_sha256;
+ const make=(surface_form,change={})=>({surface_form,run_id:'fixture-'+surface_form,model:'fixture-model',transport_mode:'mocked_fixture',plan_sha256,
+  rows:plan.map(p=>({...p,surface_form,transport_mode:'mocked_fixture',response:p.expected,outcome:'strict_pass'})),...change});
+ const baseline=make('canonical'),linked=make('linked');
+ const bad=linked.rows[0],wrong=['A','B','C'].find(x=>x!==bad.expected);
+ linked.rows[0]={...bad,response:wrong,outcome:'grading_failure'};
+ linked.rows[1]={...linked.rows[1],response:'not a choice',outcome:'format_failure'};
+ linked.rows[2]={...linked.rows[2],response:undefined,outcome:'inference_error'};
+ linked.rows.pop();
+ const result=compareMemoryVariants([baseline,linked]),c=result.comparisons.find(v=>v.surface_form==='linked');
+ assert.equal(c.planned_pairs,72);assert.equal(c.recorded_pairs,71);assert.equal(c.gradeable_pairs,69);
+ assert.equal(c.both_correct,68);assert.equal(c.canonical_only_correct,1);assert.equal(c.variant_only_correct,0);
+ assert.equal(c.excluded_pairs,3);assert.equal(c.paired_accuracy_delta,-1/69);
+ assert.equal(c.by_arm.no_context.canonical_only_correct,1);
+ const absent=result.comparisons.find(v=>v.surface_form==='temporal');
+ assert.equal(absent.variant_present,false);assert.equal(absent.excluded_pairs,72);assert.equal(absent.paired_accuracy_delta,null);
+ assert.equal(result.all_variants_present,false);
+ assert.equal(result.model_improvement_established,false);
+ assert.equal(result.provider_attestation_verified,false);
+ assert.equal(result.commissioning_evidence_eligible,false);
+ const full=compareMemoryVariants(memoryVariantPlan().variants.map(v=>make(v.surface_form)));
+ assert.equal(full.all_variants_present,true);
+ assert.ok(full.comparisons.every(v=>v.both_correct===72&&v.paired_accuracy_delta===0));
+ for(const altered of [
+  {...linked,model:'different-model'}, {...linked,transport_mode:'local_loopback_unattested'}, {...linked,run_id:baseline.run_id},
+  {...linked,plan_sha256:'wrong'}, {...linked,rows:[{...linked.rows[0],surface_form:'canonical'},...linked.rows.slice(1)]}
+ ])assert.throws(()=>compareMemoryVariants([baseline,altered]),/memory_comparison_binding_failure/);
+ assert.throws(()=>compareMemoryVariants([linked]),/memory_comparison_canonical_required/);
+ assert.throws(()=>compareMemoryVariants([baseline,baseline]),/memory_comparison_binding_failure/);
 });

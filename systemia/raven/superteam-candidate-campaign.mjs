@@ -73,6 +73,50 @@ export function verifyMemoryArtifacts(summary,parent){
  if(Object.keys(recomputed).some(k=>JSON.stringify(recomputed[k])!==JSON.stringify(summary[k])))throw Error('memory_artifact_summary_mismatch');
  return {recorded_rows:rows.length,receipt_consistent_rows:rows.filter(r=>r.inference_receipt_integrity_checked).length,surface_form:summary.surface_form,artifact_readback_verified:true,provider_attestation_verified:false};
 }
+// Offline comparison of the recorded answers to the same canonical trials.
+// This helper is arithmetic, not proof that a supplied result came from a model.
+export function compareMemoryVariants(runs){
+ if(!Array.isArray(runs)||!runs.length)throw Error('memory_comparison_runs_required');
+ const plan=readMemoryPlan(),index=new Map(),ids=new Set();
+ const planHash=sha(JSON.stringify(plan));
+ for(const run of runs){
+  if(!run||!MEMORY_SURFACE_FORMS.includes(run.surface_form)||index.has(run.surface_form)||
+     typeof run.run_id!=='string'||!run.run_id||ids.has(run.run_id)||
+     typeof run.model!=='string'||!run.model||run.model!==runs[0].model||
+     !['mocked_fixture','local_loopback_unattested'].includes(run.transport_mode)||run.transport_mode!==runs[0].transport_mode||
+     run.plan_sha256!==planHash||!Array.isArray(run.rows))throw Error('memory_comparison_binding_failure');
+  ids.add(run.run_id);
+  summarizeMemory(plan,run.rows);
+  if(run.rows.some(row=>row.surface_form!==run.surface_form||row.transport_mode!==run.transport_mode))throw Error('memory_comparison_binding_failure');
+  index.set(run.surface_form,new Map(run.rows.map(row=>[row.id,row])));
+ }
+ if(!index.has('canonical'))throw Error('memory_comparison_canonical_required');
+ const baseline=index.get('canonical'),comparisons=[];
+ const gradeable=r=>r?.outcome==='strict_pass'||r?.outcome==='grading_failure';
+ for(const surface_form of MEMORY_SURFACE_FORMS.filter(s=>s!=='canonical')){
+  const variant=index.get(surface_form);
+  const by_arm={};
+  const newGroup=()=>({planned_pairs:0,recorded_pairs:0,gradeable_pairs:0,both_correct:0,canonical_only_correct:0,variant_only_correct:0,neither_correct:0});
+  const total=newGroup();
+  for(const p of plan){
+   const group=by_arm[p.arm]??=newGroup(),a=baseline.get(p.id),b=variant?.get(p.id);
+   for(const g of [total,group]){
+    g.planned_pairs++;
+    if(a&&b)g.recorded_pairs++;
+    if(!gradeable(a)||!gradeable(b))continue;
+    g.gradeable_pairs++;
+    const ac=a.outcome==='strict_pass',bc=b.outcome==='strict_pass';
+    g[ac?(bc?'both_correct':'canonical_only_correct'):(bc?'variant_only_correct':'neither_correct')]++;
+   }
+  }
+  for(const g of [total,...Object.values(by_arm)]){
+   g.excluded_pairs=g.planned_pairs-g.gradeable_pairs;
+   g.paired_accuracy_delta=g.gradeable_pairs?(g.variant_only_correct-g.canonical_only_correct)/g.gradeable_pairs:null;
+  }
+  comparisons.push({surface_form,variant_present:Boolean(variant),...total,by_arm});
+ }
+ return {schema:'evercraft.superteam.memory-variant-comparison.v1',plan_sha256:planHash,model:runs[0].model,transport_mode:runs[0].transport_mode,compared_run_ids:MEMORY_SURFACE_FORMS.filter(s=>index.has(s)).map(s=>runs.find(r=>r.surface_form===s).run_id),comparisons,all_variants_present:index.size===MEMORY_SURFACE_FORMS.length,provider_attestation_verified:false,model_improvement_established:false,execution_authorized:false,commissioning_evidence_eligible:false};
+}
 export function selectCampaignVariant(suite,surfaceForm='canonical'){
  if(!Object.hasOwn(suites,suite))throw Error('invalid_suite');
  if(suite!=='memory'){
