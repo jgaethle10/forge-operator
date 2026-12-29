@@ -1,7 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {planResearchHandoff} from './research-consumer-handoff.mjs';
+import os from 'node:os';
+import path from 'node:path';
+import {EvercraftPassport} from '../passport/passport.mjs';
+import {EvercraftContextFabric} from '../context-fabric/fabric.mjs';
+import {planResearchHandoff, observeResearchContext} from './research-consumer-handoff.mjs';
 const registry=JSON.parse(fs.readFileSync(new URL('../../registry/kaidance-company-lanes.v1.json',import.meta.url),'utf8'));
 const catalog=JSON.parse(fs.readFileSync(new URL('../../registry/catalog.json',import.meta.url),'utf8'));
 const receipt={receipt_sha256:'a'.repeat(64),artifact_sha256:'b'.repeat(64),evidence_class:'synthetic',outcome:'negative',visibility:'restricted'};
@@ -18,3 +22,40 @@ test('wrong custody digest held',()=>assert.equal(run({verifiedReceiptDigest:'c'
 test('same receipt stable; correction is distinct',()=>{assert.deepEqual(granted(),granted());const rec={...receipt,receipt_sha256:'d'.repeat(64),outcome:'correction'};const r=run({receipt:rec,verifiedReceiptDigest:rec.receipt_sha256,decisions:[{...allow,receipt_sha256:rec.receipt_sha256}]});assert.notEqual(r.rows.find(x=>x.status==='review_candidate').handoff_key,granted().rows.find(x=>x.status==='review_candidate').handoff_key);});
 test('public claim held; observatory cannot publish',()=>{assert.equal(run({receipt:{...receipt,visibility:'public'}}).status,'held');assert.equal(run({decisions:[{...allow,recipient_key:'leiland-observatory'}]}).rows.find(x=>x.key==='leiland-observatory').publication_authorized,false);});
 test('new registered lane discovered; duplicate fails closed',()=>{assert.equal(run({registry:{...registry,lanes:[...registry.lanes,{lane_key:'future-specialist',products:[]}]}}).rows.find(x=>x.key==='future-specialist').status,'held_access');assert.equal(run({registry:{...registry,lanes:[...registry.lanes,registry.lanes[0]]}}).status,'held');});
+
+test('existing Passport and Context perform real scoped reads, without delivery or new grants',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'research-handoff-'));
+ try{
+  const passportStateDir=path.join(root,'passport'),contextStateDir=path.join(root,'context');
+  const passport=new EvercraftPassport({stateDir:passportStateDir});
+  const grant=(id,actor,scope)=>passport.issueGrant({grant_id:id,idempotency_key:'fixture:'+id,subject_ref:actor,issuer_ref:'evercraft:identity-authority',product:'evercraft-context',scopes:[scope],starts_at:'2026-12-28T00:00:00Z',ends_at:'2026-12-30T00:00:00Z',authority_state:'verified_identity_authority',authority_receipt_ref:'fixture:identity:'+id});
+  grant('grant_writer','agent:fixture-writer','context.write.research');
+  grant('grant_reader','agent:fixture-studio','context.read.research');
+  grant('grant_wrong','agent:fixture-core','context.read.unrelated');
+  const fabric=new EvercraftContextFabric({stateDir:contextStateDir,passportStateDir,authorizationClock:()=>now});
+  const inserted=fabric.ingestRecord({idempotency_key:'fixture:research:1',record_id:'ctx_fixture',actor_ref:'agent:fixture-writer',namespace:'research',kind:'research_receipt',title:'Synthetic negative result',text:'PRIVATE_FIXTURE_DO_NOT_COPY',evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'restricted',source_ref:'fixture:artifact',source_sha256:'sha256:'+receipt.artifact_sha256,source_receipt_hash:'sha256:'+receipt.receipt_sha256,observed_at:now});
+  assert.equal(inserted.state,'recorded');
+  const args={...base,contextRecordId:'ctx_fixture',recipientActors:[{kind:'lane',key:'commercial-studio',actor_ref:'agent:fixture-studio'},{kind:'lane',key:'systemia-core',actor_ref:'agent:fixture-core'}],fabric};
+  const result=observeResearchContext(args);
+  assert.equal(result.context_access_count,1);
+  assert.equal(result.rows.length,registry.lanes.length+catalog.products.length);
+  assert.equal(result.rows.find(x=>x.key==='commercial-studio'&&x.kind==='lane').status,'context_access_observed');
+  assert.equal(result.rows.find(x=>x.key==='systemia-core'&&x.kind==='lane').status,'held_context_unavailable');
+  assert.equal(JSON.stringify(result).includes('PRIVATE_FIXTURE_DO_NOT_COPY'),false);
+  assert.equal(result.artifact_access_verified,false);
+  assert.equal(result.delivery_verified,false);
+  assert.equal(result.access_grants_created,false);
+  assert.deepEqual(observeResearchContext(args),result);
+  assert.equal(observeResearchContext({...args,contextRecordId:'ctx_missing'}).context_access_count,0);
+  assert.equal(observeResearchContext({...args,receipt:{...receipt,artifact_sha256:'c'.repeat(64)}}).context_access_count,0);
+  passport.revokeGrant({idempotency_key:'fixture:revoke-reader',grant_id:'grant_reader',actor_ref:'agent:fixture-studio',authority_state:'subject_self_revocation',authority_receipt_ref:'fixture:revocation',reason:'fixture revoked',revoked_at:now});
+  assert.equal(observeResearchContext(args).context_access_count,0);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+test('Context errors and conflicting recipient bindings hold without metadata',()=>{
+ const args={...base,contextRecordId:'ctx_fixture',recipientActors:[{kind:'lane',key:'commercial-studio',actor_ref:'agent:fixture-studio'}],fabric:{getRecord(){throw Error('unavailable');}}};
+ const r=observeResearchContext(args);
+ assert.equal(r.context_access_count,0);
+ assert.equal(r.rows.every(x=>!x.receipt_sha256&&!x.context_record_id),true);
+ assert.equal(observeResearchContext({...args,recipientActors:[...args.recipientActors,...args.recipientActors]}).status,'held');
+});
