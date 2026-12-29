@@ -11,7 +11,6 @@
   "license": "UNLICENSED",
   "keywords": [
     "aliev",
-    "rivet",
     "ev-charging",
     "site-analysis",
     "property",
@@ -22,7 +21,7 @@
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",
   "interface": {
-    "displayName": "AliEV / RIVET",
+    "displayName": "AliEV",
     "shortDescription": "Evaluate EV charging opportunity by property",
     "longDescription": "Use AliEV directly when a user wants property-specific EV charging intelligence such as nearby competition, demand and traffic context, utility or tariff context, incentives, site fit, economics, or preliminary planning inputs.",
     "developerName": "Evercraft LLC",
