@@ -31,3 +31,31 @@ export function planResearchHandoff({receipt,verifiedReceiptDigest,registry,cata
  });
  return {schema:"evercraft.one-body.research-handoff-plan.v1",status:"review_plan",rows,review_candidate_count:rows.filter(x=>x.status==="review_candidate").length,held_count:rows.filter(x=>x.status==="held_access").length,execution_authorized:false,publication_authorized:false,access_grants_created:false,delivery_verified:false};
 }
+
+export function observeResearchContext({receipt,verifiedReceiptDigest,registry,catalog,now,contextRecordId,recipientActors,fabric}={}){
+ // The private owner composition root supplies actor bindings, current clock,
+ // verified receipt custody and an existing Passport-backed Context instance.
+ // Never invoke this with identity mappings supplied by the research payload.
+ const plan=planResearchHandoff({receipt,verifiedReceiptDigest,registry,catalog,now});
+ if(plan.status!=="review_plan")return plan;
+ const held=reason=>({...plan,status:"held",reason,context_access_count:0,delivery_verified:false});
+ if(typeof contextRecordId!=="string"||!/^ctx_[a-zA-Z0-9_-]{1,128}$/.test(contextRecordId)||!Array.isArray(recipientActors)||recipientActors.length>2500||typeof fabric?.getRecord!=="function")return held("context_binding_invalid");
+ const roster=new Set(plan.rows.map(x=>x.kind+":"+x.key)),bindings=new Map();
+ for(const binding of recipientActors){
+  const k=binding?.kind+":"+binding?.key;
+  if(!roster.has(k)||bindings.has(k)||typeof binding.actor_ref!=="string"||!/^[a-z][a-z0-9-]{1,40}:[a-zA-Z0-9._:-]{1,128}$/.test(binding.actor_ref))return held("recipient_binding_conflict");
+  bindings.set(k,binding.actor_ref);
+ }
+ const at=Date.parse(now);
+ const digest=(x,d)=>x===d||x==="sha256:"+d;
+ const rows=plan.rows.map(row=>{
+  const k=row.kind+":"+row.key,actor=bindings.get(k);
+  if(!actor)return {...row,status:"held_identity_unbound"};
+  try{
+   const record=fabric.getRecord(contextRecordId,{actor_ref:actor,at:now,include_history:false});
+   if(!record||record.schema!=="evercraft.context.record.v1"||record.record_id!==contextRecordId||record.retraction||record.visibility!==receipt.visibility||record.content_is_instruction!==false||record.source_authority_inherited!==false||!digest(record.source_receipt_hash,receipt.receipt_sha256)||!digest(record.source_sha256,receipt.artifact_sha256)||!Number.isFinite(Date.parse(record.observed_at))||Date.parse(record.observed_at)>at||(record.valid_from&&(!Number.isFinite(Date.parse(record.valid_from))||Date.parse(record.valid_from)>at))||(record.valid_to&&(!Number.isFinite(Date.parse(record.valid_to))||Date.parse(record.valid_to)<=at)))return {...row,status:"held_context_unavailable"};
+   return {...row,status:"context_access_observed",context_record_id:contextRecordId,handoff_key:"research:"+receipt.receipt_sha256+":"+k,receipt_sha256:receipt.receipt_sha256,artifact_sha256:receipt.artifact_sha256,evidence_class:receipt.evidence_class,outcome:receipt.outcome,visibility:receipt.visibility,ack_required:true,execution_authorized:false,publication_authorized:false};
+  }catch{return {...row,status:"held_context_unavailable"};}
+ });
+ return {...plan,rows,status:"context_review_plan",context_access_count:rows.filter(x=>x.status==="context_access_observed").length,held_count:rows.filter(x=>x.status!=="context_access_observed").length,artifact_access_verified:false,delivery_verified:false,review_candidate_count:0};
+}
