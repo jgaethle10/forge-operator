@@ -53,3 +53,8 @@ test('catalog projects only recovered source entries, no held or restricted rout
  assert.doesNotMatch(library,/<(?:script|iframe|form|input)\b|(?:src|href)="https?:|localStorage|fetch\(/i);
  assert.match(library,/noindex,nofollow/);
 });
+
+test('existing training preview offers a return to the shared learning entrance',()=>{
+ const training=readFileSync(resolve(dirname(path),'index.html'),'utf8');
+ assert.match(training,/href="\.\/learning\.html"/);
+});
