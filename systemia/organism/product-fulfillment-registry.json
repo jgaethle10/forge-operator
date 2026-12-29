@@ -16,7 +16,7 @@
       "public_id": "aliev-site-opportunity-snapshot-v1",
       "name": "AliEV EV Site Opportunity Intelligence",
       "execution_mode": "systemia_managed_report",
-      "native_state": "payment_handoff_live_report_delivery_not_uniformly_receipted",
+      "native_state": "checkout_unverified_offer_scope_and_delivery_review_required",
       "intake": [
         "site_address",
         "buyer_email",
@@ -39,12 +39,53 @@
       ],
       "human_review_before_delivery": true,
       "specialist_roles": [
-        "RIVET/AliEV",
+        "AliEV",
         "Systemia",
         "Saban",
         "Evidence QA",
         "Shipping"
-      ]
+      ],
+      "automated_admission_state": "held_offer_scope_binding_unverified",
+      "offer_scope_review": {
+        "state": "review_only_not_payment_or_delivery_authority",
+        "offer_key": "opportunity_pack_250",
+        "name": "AliEV Qualified Opportunity Pack · Pilot",
+        "base_price_cents": 25000,
+        "currency": "usd",
+        "billing": "one_time",
+        "source_contract": "docs/revenue/aliev-nevi-20261217-first-buyer-preview.md",
+        "intake": [
+          "buyer_email",
+          "agreed_corridor_or_market",
+          "three_agreed_research_nodes",
+          "authorized_context",
+          "provider_verified_purchased_offer_receipt"
+        ],
+        "deliverables": [
+          "dated source register and corridor eligibility checks",
+          "three-node charging inventory and comparative screening",
+          "independently sourced zoning, utility, tariff and traffic context where available",
+          "explicit unknowns and reversal conditions",
+          "buyer-specific diligence checklist"
+        ],
+        "qa": [
+          "exact_offer_scope_binding",
+          "three_distinct_agreed_nodes",
+          "consistent_inventory_scope",
+          "missing_is_not_zero",
+          "modeled_is_not_observed",
+          "source_provenance",
+          "address_scope_match_when_parcel_specific",
+          "human_delivery_review"
+        ],
+        "completion_requires": [
+          "provider_bound_offer_identity",
+          "independent_evidence_review",
+          "delivery_capacity_confirmed",
+          "existing_shipping_receipt"
+        ],
+        "sample_state": "incomplete_primary_evidence"
+      }
     },
     {
       "public_id": "career-command-interview-practice-machine-v1",
