@@ -134,7 +134,10 @@ if (CONFIGURED_CATALOG_URL) {
 const sourceOffers = live?.offers || current?.offers || [];
 if (!Array.isArray(sourceOffers)) throw new Error('No safe catalog snapshot is available.');
 
+// Founder retirement #2175 / #1192: archived identity is never an active offer.
+// Apply to both the live input and the cached snapshot before any public projection.
 const offers = sourceOffers
+  .filter(offer => !/^(?:product:)?rivet(?:-|$)/i.test(String(offer?.public_id || '').trim()))
   .map(publicOffer)
   .map(offer=>guardAliEvPublicCommerce(offer,aliEvDirection))
   .filter((x) => x.public_id && x.name)
