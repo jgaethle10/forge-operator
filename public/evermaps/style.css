@@ -103,3 +103,7 @@ a{color:inherit}
 .em-community-site dt{color:#a8bdce}.em-community-site dd{margin:0;color:#e3bd82}
 .em-community .em-community-note{font-size:12px;max-width:940px}
 @media(max-width:850px){.em-community-grid,.em-community-site{grid-template-columns:1fr}}
+
+.em-community-resources{margin:24px 0 30px;padding:18px;border:1px solid #294455;background:#0a1926;border-radius:16px}
+.em-community-resources h3{font-size:clamp(20px,3vw,28px);margin:12px 0}.em-community-resources h3 small,.em-resource-group h4 small{display:block;font-weight:500;color:#a8bdce;font-size:.68em;margin-top:5px}
+.em-resource-group{min-width:0;border-top:2px solid #31665f;padding:12px 6px 0}.em-resource-group h4{margin:0 0 8px;font-size:16px}.em-resource-group a+a{border-top:1px solid #294455}
