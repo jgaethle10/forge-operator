@@ -82,6 +82,7 @@ test('Yakima community preview connects existing source-backed paths without a n
  const panel=html.match(/<section class="em-community" id="yakima-community"[\s\S]*?<\/section>/)?.[0];
  assert.ok(panel);
  assert.equal((panel.match(/<details(?: open)?>/g)||[]).length,3);
+ assert.equal((panel.match(/<details class="em-place" data-place-id=/g)||[]).length,3);
  const existing=['faie','rewards','chum/products/aliev','chum/products/eventwave','chum/products/evercraft-circles','chum/products/evercraft-home'];
  for(const path of existing){
   assert.ok(panel.includes('href="../'+path+'/"'),path);
@@ -99,11 +100,11 @@ test('Yakima community preview connects existing source-backed paths without a n
 test('Public example preserves evidence limits and unknowns',()=>{
  const panel=html.match(/<section class="em-community" id="yakima-community"[\s\S]*?<\/section>/)?.[0];
  assert.ok(panel);
- assert.match(panel,/December 29 pilot intake/);
+ assert.equal((panel.match(/CHECKED DEC 29, 2026/g)||[]).length,3);
  assert.match(panel,/Meeting space is not parcel area or parking area/);
  assert.match(panel,/href="https:\/\/www\.yakimacenter\.com\/yakima-center-find"/);
- assert.equal((panel.match(/<dd>Unknown<\/dd>/g)||[]).length,3);
- assert.match(panel,/<dd>Not established<\/dd>/);
+ assert.equal((panel.match(/<dd>Unknown<\/dd>/g)||[]).length,9);
+ assert.equal((panel.match(/<dd>Not established<\/dd>/g)||[]).length,3);
  assert.match(panel,/no real offers or points are activated/);
  assert.match(panel,/no affiliation or endorsement is implied/i);
 });
