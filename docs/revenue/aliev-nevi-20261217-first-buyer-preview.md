@@ -94,3 +94,38 @@ Engineering dependency: #2997 three-node review draft c35f5728628bbf718c42e61354
 - [2025 WSDOT count metadata](https://data.wsdot.wa.gov/geospatial/DOT_TDO/TrafficGeoportal/TrafficCounts2025_FGDC.htm), lineage dated June 17, 2026, describes the publisher's route-event placement on the 2025 LRS. Leg codes 1 and 2 received opposite 0.01-mile ARM offsets for mapping. Preserve the source location description, direction, route subtype and LRS vintage, and reconcile workbook station identifiers before joining years. Do not reverse the offset by guessing leg codes; do not assume exact coordinate or ARM equality establishes historical station identity. Point counts, directional/ramp observations, and extrapolated roadway segments are separate evidence types. [2025 section metadata](https://data.wsdot.wa.gov/geospatial/DOT_TDO/TrafficGeoportal/TrafficSections2025_FGDC.htm) documents estimated segment volumes, not independent point observations.
 - Correct earlier Toppenish geographic ambiguity: [RCW 47.17.155](https://app.leg.wa.gov/rcw/default.aspx?cite=47.17.155) expressly places Goldendale and the SR22 junction at Toppenish along US97 between the Columbia River and the I-82 junction near Union Gap. Thus the NOFO endpoint wording alone does **not** exclude Toppenish; both geographies remain candidates. This does not resolve the solicitation's ARM 0–61 range, the exact candidate parcel's route event, the current grant map, station compliance or available funding. Require a source-specific crosswalk and exact node coordinates before an eligibility claim.
 - Acquisition priority: original consolidated workbook and original 2025 point archive, hash and retain both, reconcile source-specific location identifiers, compare overlapping year/location observations without double counting, then produce dated pilot traffic rows. Existing #2997 archive preflight is structural only. No new data source access, traffic ingest, purchase, outreach, commercial release or deployed service authorized by this note.
+
+
+### 2015 corridor baseline and archive acquisition budget — December 29
+
+The [official WSDOT corridor 260 sketch](https://wsdot.wa.gov/sites/default/files/2021-10/CSS260-US97-SR22JctToppenish-i82JctUnionGap.pdf), printed March 29 2018, p4, reports **2015** average daily traffic of 8,600 at SR22 in Toppenish and 24,000 at I82 in Union Gap along the 15-mile US97 corridor. The same study describes a T-2 freight corridor, with 10% of traffic attributed to freight in 2015 and 7.8 million tons/year. Text retrieved; screenshot request failed. Preserve these as report-extracted historical baseline statements only, not current 2025 counts, independent station records, parcel traffic, EV demand or a comparison between the three pilot nodes. The two point values differ by roughly 2.79×; this is a spatial contrast in the same year, **not** a traffic growth rate. Current site exposure remains unknown.
+
+A current [official ArcGIS metadata mirror](https://www.arcgis.com/sharing/rest/content/items/754cdad74f5d4497b182eec711bd514a/info/metadata/metadata.xml?format=default&output=html), metadata date July 6 2026, explicitly states planning-only use and includes liability/indemnity conditions. This is more specific than the earlier access-constraint-only summary. Public availability is not blanket commercial rights clearance. Hold reuse for customer distribution pending review of applicable conditions. Point layer metadata and estimated segment metadata are distinct. Official reporting page remains available via indexed text, but workbook direct URL and bytes not retrieved.
+
+**Bounded source acquisition inventory.** The [official directory](https://data.wsdot.wa.gov/geospatial/DOT_TDO/TrafficGeoportal/) lists the following 21 point-count ZIP filenames and byte sizes. The sum of listed sizes is 10,531,009 bytes; this is a download planning estimate, not verified downloaded bytes, decompressed footprint or a row count. No archive fetched or ingested by this increment. Section archives are separate, modeled/estimated evidence and excluded from this point-only budget.
+
+| Year | Publisher filename | Listed bytes |
+| --- | --- | ---: |
+| 2005 | 2005_TrafficCounts.zip | 243365 |
+| 2006 | 2006_TrafficCounts.zip | 244600 |
+| 2007 | 2007_TrafficCounts.zip | 260058 |
+| 2008 | 2008_TrafficCounts.zip | 247322 |
+| 2009 | 2009_TrafficCounts.zip | 257805 |
+| 2010 | 2010_TrafficCounts.zip | 266126 |
+| 2011 | 2011_TPTTrafficCounts.zip | 393215 |
+| 2012 | 2012_TPTTrafficCounts.zip | 445341 |
+| 2013 | 2013_TPTTrafficCounts.zip | 432228 |
+| 2014 | 2014_TPTTrafficCounts.zip | 435613 |
+| 2015 | 2015_TPTTrafficCounts.zip | 736710 |
+| 2016 | 2016_TrafficCounts.zip | 418979 |
+| 2017 | 2017_TrafficCounts.zip | 721533 |
+| 2018 | 2018_TrafficCounts.zip | 714224 |
+| 2019 | 2019_TrafficCounts.zip | 710890 |
+| 2020 | 2020_TrafficCounts.zip | 663570 |
+| 2021 | 2021_TrafficCounts.zip | 711410 |
+| 2022 | 2022_TrafficCounts.zip | 657403 |
+| 2023 | 2023_TrafficCounts.zip | 631882 |
+| 2024 | 2024_TrafficCounts.zip | 645220 |
+| 2025 | 2025_TrafficCounts.zip | 693515 |
+
+Exact filename exceptions 2011–2015 use the TPT prefix. Acquire 2025 first, then 2024 as a separate annual point comparison; hash original bytes, preserve metadata, check CRS/identity lineage and reconcile without double-counting the workbook or estimated sections. Existing #2997 preflight tested at 5400c8041c611b4946a12a281aabc0c8b375a6a8 (18/18 workflows); no source acquisition authorization, commercial delivery or runtime change inferred.
