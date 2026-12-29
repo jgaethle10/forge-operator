@@ -4,8 +4,12 @@ on:
     paths:
       - 'public/apps/evercraft-academy/**'
       - 'systemia/mcp/fabric-local-runtime.mjs'
+      - 'systemia/mcp/academy-learning-public-route.mjs'
+      - 'tests/academy-learning-public-route.test.mjs'
       - 'tests/fabric-engineer-pilot.test.mjs'
+      - 'tests/evercraft-academy-learning-entrance.test.mjs'
       - 'scripts/engineer-pilot-browser.mjs'
+      - 'scripts/academy-shared-learning-browser.mjs'
       - '.github/workflows/engineer-pilot-browser.yml'
   workflow_dispatch:
 permissions:
@@ -20,13 +24,17 @@ jobs:
         with:
           node-version: 22
       - name: Exact route and method boundaries
-        run: node --test tests/fabric-engineer-pilot.test.mjs
+        run: node --test tests/fabric-engineer-pilot.test.mjs tests/academy-learning-public-route.test.mjs
+      - name: Shared learning source and catalog regression
+        run: node --test tests/evercraft-academy-learning-entrance.test.mjs
       - name: Install isolated supported browsers
         run: |
           npm install --no-save --no-audit --no-fund playwright@1.58.2
           npx playwright install --with-deps chromium webkit
       - name: Local Fabric browser acceptance
         run: node scripts/engineer-pilot-browser.mjs
+      - name: Shared learning isolated HTTP browser acceptance
+        run: node scripts/academy-shared-learning-browser.mjs
       - name: Preserve browser evidence
         if: always()
         uses: actions/upload-artifact@v4
