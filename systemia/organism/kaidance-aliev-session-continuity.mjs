@@ -2,6 +2,7 @@
 // No network, source refresh, ingest, customer records, or dispatch authority.
 import fs from 'node:fs';
 import path from 'node:path';
+import {inspectLegacyAliEvGlobalLayerRecovery} from '../migrations/base44-exit/aliev-domain-adapter.mjs';
 const BASELINE='systemia/rivet/session-coverage-baseline.json';
 const WORKFLOW='systemia/organism/rivet-session-freshness.workflow.json';
 const HASH=/^[a-f0-9]{64}$/;
@@ -35,6 +36,7 @@ export function inspectAliEvSessionContinuity({root=process.cwd(),now=new Date()
   observed_at:new Date(at).toISOString(),mission_key:'rivet-us-session-sprawl-001',
   owner:'systemia',canonical_domain:'observed_sessions',heartbeat_seconds:300,
   source_recheck_target_seconds:3600,historical_sweep_target_hours:6,
+  global_layer_recovery:inspectLegacyAliEvGlobalLayerRecovery(),
   historical_baseline:null,historical_source_scorecard:{state:'unavailable',live:false,families:[]},source_index:{state:'not_connected',indexed_records:null,index_updated_at:null},
   refresh_state:'unknown',last_verified_source_scan_at:null,latest_observed_at:null,
   report_consumption_verified:false,live_source_refresh_verified:false,
