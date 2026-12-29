@@ -119,6 +119,19 @@ export async function censusOnelineGeocode(address,{fetchImpl=fetch,endpoint='ht
   };
 }
 
+// Candidate selection only; distinct stored records may represent overlapping source periods.
+export function reviewMatchedUsage(spatial,linked){
+ const matched=new Map();
+ for(const [origin,rows] of [['spatial',spatial],['station_link',linked]]){
+  rows.forEach((row,i)=>{
+   // Store record identity, not a potentially shared publisher aggregate label.
+   const key=typeof row.record_key==='string'&&row.record_key.trim()?`record:${row.record_key}`:`unresolved:${origin}:${i}`;
+   if(!matched.has(key))matched.set(key,row);
+  });
+ }
+ return {rows:[...matched.values()].slice(0,60),distinct_candidate_records:matched.size,response_capped:matched.size>60};
+}
+
 export async function buildOwnedAliEvSiteSnapshot({
   address,
   domainStateDir,
@@ -155,12 +168,8 @@ export async function buildOwnedAliEvSiteSnapshot({
         predicate:(row)=>nearbyChargerIds.has(clean(row.station_external_id||row.charger_external_id||row.source_id))
       })
     : [];
-  const observedUsage=[...new Map(
-    [...spatialObservedUsage,...linkedObservedUsage].map((row,i)=>[
-      clean(row.aggregate_key||row.record_key||row.id||row.source_ref)||'usage-'+i,
-      row
-    ])
-  ).values()].slice(0,60);
+  const usageSelection=reviewMatchedUsage(spatialObservedUsage,linkedObservedUsage);
+  const observedUsage=usageSelection.rows;
   const sessionFreshness=buildSessionFreshness(observedUsage,collectedAt);
   const nearbyUtilityAreas=near('utility_service_area',0.5,30);
   const utilityAreas=nearbyUtilityAreas.length?nearbyUtilityAreas:postalRows('utility_service_area',30);
@@ -188,7 +197,7 @@ export async function buildOwnedAliEvSiteSnapshot({
     incentives:coverage(incentives.length?'CONNECTED_ELIGIBILITY_UNVERIFIED':'NOT_OBSERVABLE',incentives.length,incentives.length?'owned_domain_store':'no_matching_records'),
     parcel_planning:coverage(parcel.length?'CONNECTED':'NOT_OBSERVABLE',parcel.length,parcel.length?'owned_domain_store':'no_records_in_radius'),
     local_ev_stock:coverage(stock.length?'STATE_LEVEL_PROXY_ONLY':'NOT_OBSERVABLE',stock.length,stock.length?'owned_domain_store':'no_matching_records'),
-    observed_sessions:coverage(observedUsage.length?'OBSERVED_VERIFIED':'NOT_OBSERVABLE',observedUsage.length,observedUsage.length?'owned_domain_store_spatial_or_station_join':'no_permissioned_records_in_radius_or_linked_charger'),
+    observed_sessions:coverage(observedUsage.length?'USAGE_RECORDS_PRESENT_REVIEW_REQUIRED':'NOT_OBSERVABLE',observedUsage.length,observedUsage.length?'owned_domain_store_candidates_not_source_verified':'no_matching_local_candidates'),
     freight:coverage(freight.length?'REGIONAL_EVIDENCE_PRESENT_ADDRESS_BINDING_UNVERIFIED':'NOT_OBSERVABLE',freight.length,freight.length?'owned_domain_store':'no_records_in_radius'),
     dwell_context:coverage(dwell.length?'CONTEXT_PRESENT':'NOT_OBSERVABLE',dwell.length,dwell.length?'owned_domain_store':'no_records_in_radius'),
     deep_market_evidence:coverage(market.length?'CONNECTED':'NOT_OBSERVABLE',market.length,market.length?'owned_domain_store':'no_matching_records'),
@@ -224,7 +233,19 @@ export async function buildOwnedAliEvSiteSnapshot({
     charger_source_name:clean(chargers[0]?.source_name)||null,
     nearby_observed_usage:observedUsage,
     session_freshness:sessionFreshness,
-    observed_usage_join:{spatial_records:spatialObservedUsage.length,station_linked_records:linkedObservedUsage.length,nearby_charger_ids:nearbyChargerIds.size},
+    observed_usage_join:{spatial_records:spatialObservedUsage.length,station_linked_records:linkedObservedUsage.length,nearby_charger_ids:nearbyChargerIds.size,distinct_candidate_records:usageSelection.distinct_candidate_records,response_capped:usageSelection.response_capped,upstream_query_limits: {spatial:60,station_linked:500},complete_source_coverage_verified:false},
+    session_evidence_review:{
+      schema:'evercraft.aliev.site-session-evidence-review.v1',
+      state:domains.observed_sessions.state,
+      returned_candidate_records:observedUsage.length,
+      observed_session_total:null,
+      source_authenticity_verified:false,
+      cross_source_overlap_reconciled:false,
+      commercial_rights_verified:false,
+      current_coverage_verified:false,
+      verified_diligence_signal:false,
+      semantics:'Matched stored records are candidates, not verified site usage or independent sessions. Record identity deduplicates the join only; overlapping sources and periods may represent the same charging activity.'
+    },
     utility_service_area_candidates:utilityAreas,
     utility_rate_candidates:tariffs,
     utility_rate_candidate_utilities:[...new Set(tariffs.map(x=>clean(x.utility_name)).filter(Boolean))],
