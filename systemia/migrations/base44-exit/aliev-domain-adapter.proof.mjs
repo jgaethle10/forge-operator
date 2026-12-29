@@ -134,11 +134,11 @@ assert.equal(partial.records[0].charging_sessions_count,0);
 const global=inspectLegacyAliEvGlobalLayerRecovery();
 assert.equal(global.historical_layer_count,15);
 assert.equal(new Set(global.layers.map(x=>x.entity)).size,15);
-assert.equal(global.exact_adapter_route_count,3);
-assert.equal(global.unmapped_layer_count,12);
+assert.equal(global.exact_adapter_route_count,5);
+assert.equal(global.unmapped_layer_count,10);
 assert.deepEqual(Object.fromEntries(['stock','registrations','usage','infrastructure','indicator'].map(kind=>[kind,global.layers.filter(x=>x.kind===kind).length])),{stock:10,registrations:2,usage:1,infrastructure:1,indicator:1});
 assert.equal(global.layers.find(x=>x.entity==='EVObservedUsageAggregate').owned_adapter_domain,'observed_sessions');
-assert.equal(global.layers.find(x=>x.entity==='MalaysiaEVRegistrationMonthly').owned_adapter_domain,null);
+assert.equal(global.layers.find(x=>x.entity==='MalaysiaEVRegistrationMonthly').owned_adapter_domain,'ev_registration_flow');
 assert.equal(global.layers.find(x=>x.entity==='MalaysiaEVChargerStateSnapshot').kind,'infrastructure');
 assert.ok(global.layers.every(x=>!x.raw_rows_verified&&!x.commercial_rights_verified));
 assert.equal(global.current_coverage_verified,false);
@@ -246,3 +246,50 @@ try{
 }finally{fs.rmSync(planRoot,{recursive:true,force:true});}
 assert.equal(global.layers.find(x=>x.entity==='MalaysiaEVChargerStateSnapshot').owned_adapter_domain,'ev_infrastructure_planning');
 console.log('ALIEV_MALAYSIA_HISTORICAL_PLANNING_ADAPTER_PROOF_PASS');
+
+const caFlow={aggregate_key:'synthetic-ca',country_code:'CA',geography_name:'Canada',reference_period:'2026Q1',fuel_type:'Battery electric',vehicle_type:'Passenger cars',registration_count:0,source_table:'20-10-0025-01',source_name:'Synthetic',source_url:'https://example.test/registrations',data_status:'verified',source_retrieved_at:'2026-12-29T20:00:00Z'};
+const myFlow={aggregate_key:'synthetic-my',country_code:'MY',reference_month:'2026-07',vehicle_type:'car',source_fuel_type:'hybrid',registrations:0,source_dataset_id:'registrations_type_fuel',source_name:'Synthetic',source_url:'https://example.test/registrations',data_status:'verified',source_retrieved_at:'2026-12-29T20:00:00Z'};
+const caAdapt=rows=>adaptLegacyAliEvEntity({entityName:'EVRegistrationAggregate',rows});
+const myAdapt=rows=>adaptLegacyAliEvEntity({entityName:'MalaysiaEVRegistrationMonthly',rows});
+const caRecords=caAdapt([caFlow,{...caFlow,geography_name:'Ontario'},{...caFlow,reference_period:'2025Q4'},{...caFlow,fuel_type:'Hybrid'}]);
+const myRecords=myAdapt([myFlow,{...myFlow,reference_month:'2026-06'},{...myFlow,source_fuel_type:'electric'},{...myFlow,vehicle_type:'motorcycle'}]);
+assert.equal(caRecords.accepted,4);assert.equal(myRecords.accepted,4);
+assert.equal(caRecords.domain,'ev_registration_flow');assert.equal(myRecords.domain,'ev_registration_flow');
+const flowRows=[...caRecords.records,...myRecords.records];
+assert.equal(new Set(flowRows.map(r=>r.record_key)).size,8);
+assert.ok(flowRows.every(r=>r.registration_flow_count===0&&!r.commercial_rights_verified&&!r.current_coverage_verified));
+assert.equal(myRecords.records[0].source_fuel_type,'hybrid');assert.equal(caRecords.records[0].registration_flow_granularity,'quarter');
+assert.equal(myRecords.records[0].registration_flow_granularity,'month');
+assert.equal(myAdapt([{...myFlow,reference_month:'2026-07-01'}]).records[0].record_key,myRecords.records[0].record_key);
+assert.equal(caAdapt([{...caFlow,reference_period:'2026-Q1'}]).records[0].record_key,caRecords.records[0].record_key);
+for(const [adapt,row,patch,reason] of [
+ [caAdapt,caFlow,{registration_count:null},'registration_count_unknown_or_invalid'],
+ [myAdapt,myFlow,{registrations:'0'},'registration_count_unknown_or_invalid'],
+ [myAdapt,myFlow,{registrations:-1},'registration_count_unknown_or_invalid'],
+ [myAdapt,myFlow,{reference_month:'2026-13'},'registration_period_unresolved'],
+ [caAdapt,caFlow,{reference_period:'2026-01'},'registration_period_unresolved'],
+ [caAdapt,caFlow,{source_table:'other'},'registration_scope_not_supported'],
+ [caAdapt,caFlow,{period_granularity:'month'},'registration_scope_not_supported'],
+ [caAdapt,caFlow,{geography_name:''},'registration_scope_not_supported'],
+ [myAdapt,myFlow,{country_code:'CA'},'registration_country_unresolved'],
+ [myAdapt,myFlow,{source_fuel_type:''},'registration_source_or_category_missing'],
+ [myAdapt,myFlow,{data_status:'estimated'},'registration_source_status_held'],
+ [caAdapt,caFlow,{evidence_state:'MODELED'},'registration_source_status_held'],
+ [caAdapt,caFlow,{confidence_pct:0},'registration_confidence_invalid'],
+ [caAdapt,caFlow,{source_url:'http://example.test'},'registration_source_url_invalid'],
+ [myAdapt,myFlow,{aggregate_key:''},'registration_identity_unresolved']
+]){
+ const r=adapt([{...row,...patch}]);assert.equal(r.accepted,0);assert.equal(r.exclusions[0].reason,reason);
+}
+const flowRoot=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-registration-flow-proof-'));
+try{
+ assert.equal(ingestAliEvDomainRecords({stateDir:flowRoot,domain:caRecords.domain,records:flowRows}).inserted,8);
+ assert.equal(queryAliEvDomain({stateDir:flowRoot,domain:caRecords.domain}).length,8);
+ for(const d of ['local_ev_stock','ev_stock_geography','observed_sessions','charging_inventory'])assert.equal(queryAliEvDomain({stateDir:flowRoot,domain:d}).length,0);
+ const correction=myAdapt([{...myFlow,registrations:3,source_retrieved_at:'2026-12-29T21:00:00Z'}]);
+ assert.equal(ingestAliEvDomainRecords({stateDir:flowRoot,domain:myRecords.domain,records:correction.records}).updated,1);
+ const updated=queryAliEvDomain({stateDir:flowRoot,domain:myRecords.domain});
+ assert.equal(updated.length,8);assert.equal(updated.find(r=>r.record_key===myRecords.records[0].record_key).registration_flow_count,3);
+}finally{fs.rmSync(flowRoot,{recursive:true,force:true});}
+assert.equal(global.layers.find(x=>x.entity==='EVRegistrationAggregate').owned_adapter_domain,'ev_registration_flow');
+console.log('ALIEV_REGISTRATION_FLOW_ADAPTER_PROOF_PASS');
