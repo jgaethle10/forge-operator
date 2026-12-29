@@ -134,8 +134,8 @@ assert.equal(partial.records[0].charging_sessions_count,0);
 const global=inspectLegacyAliEvGlobalLayerRecovery();
 assert.equal(global.historical_layer_count,15);
 assert.equal(new Set(global.layers.map(x=>x.entity)).size,15);
-assert.equal(global.exact_adapter_route_count,2);
-assert.equal(global.unmapped_layer_count,13);
+assert.equal(global.exact_adapter_route_count,3);
+assert.equal(global.unmapped_layer_count,12);
 assert.deepEqual(Object.fromEntries(['stock','registrations','usage','infrastructure','indicator'].map(kind=>[kind,global.layers.filter(x=>x.kind===kind).length])),{stock:10,registrations:2,usage:1,infrastructure:1,indicator:1});
 assert.equal(global.layers.find(x=>x.entity==='EVObservedUsageAggregate').owned_adapter_domain,'observed_sessions');
 assert.equal(global.layers.find(x=>x.entity==='MalaysiaEVRegistrationMonthly').owned_adapter_domain,null);
@@ -193,3 +193,56 @@ try{
  assert.equal(rows.find(r=>r.record_key===first.record_key).phev_count,null);
 }finally{fs.rmSync(geoRoot,{recursive:true,force:true});}
 console.log('ALIEV_SCOPED_ZIP_STOCK_ADAPTER_AND_DOMAIN_PROOF_PASS');
+
+const myPlanning={id:'synthetic-planning',aggregate_key:'MY:Johor:2024',country_code:'MY',state_name:'Johor',location_rows:8,existing_chargers:0,proposed_chargers:9,ac_chargers:null,dc_chargers:2,source_layer_feature_count:40,dedup_slice_buffer_km:5,source_vintage_min:'2023',source_vintage_max:'2024',source_name:'Synthetic',source_url:'https://example.test/planning',data_status:'verified',source_retrieved_at:'2026-12-29T20:00:00Z'};
+const planningAdapt=rows=>adaptLegacyAliEvEntity({entityName:'MalaysiaEVChargerStateSnapshot',rows});
+const plan=planningAdapt([myPlanning,{...myPlanning,state_name:'Melaka',id:'other-state'},{...myPlanning,source_url:'https://example.test/other',id:'other-source'},{...myPlanning,source_vintage_min:'2024',id:'other-vintage'}]);
+assert.equal(plan.domain,'ev_infrastructure_planning');assert.equal(plan.accepted,4);
+assert.equal(new Set(plan.records.map(r=>r.record_key)).size,4);
+const originalPlan=plan.records[0];
+assert.equal(originalPlan.country_code,'MY');assert.equal(originalPlan.state_name,'Johor');
+assert.equal(originalPlan.existing_chargers,0);assert.equal(originalPlan.proposed_chargers,9);assert.equal(originalPlan.ac_chargers,null);
+assert.equal(originalPlan.operational_status,'not_asserted_operational');
+assert.equal(originalPlan.current_coverage_verified,false);assert.equal(originalPlan.commercial_rights_verified,false);
+assert.equal(originalPlan.evidence_state,'HISTORICAL_PLANNING_SOURCE_REVIEW_REQUIRED');
+assert.equal(originalPlan.record_key,planningAdapt([{...myPlanning,existing_chargers:2}]).records[0].record_key);
+assert.equal(planningAdapt([{...myPlanning,data_status:'imported'}]).accepted,1);
+assert.equal(planningAdapt([{...myPlanning,source_vintage_min:'2023-01-01',source_vintage_max:'2024-12-31'}]).accepted,1);
+for(const [patch,reason] of [
+ [{aggregate_key:''},'planning_identity_unresolved'],
+ [{country_code:'US'},'planning_scope_unresolved'],
+ [{state_name:''},'planning_scope_unresolved'],
+ [{data_status:'estimated'},'planning_source_status_held'],
+ [{evidence_state:'MODELED'},'planning_source_status_held'],
+ [{dedup_slice_buffer_km:10},'planning_dedup_slice_unverified'],
+ [{dedup_slice_buffer_km:null},'planning_dedup_slice_unverified'],
+ [{source_vintage_max:'2026'},'planning_vintage_unresolved'],
+ [{source_vintage_min:'2024',source_vintage_max:'2023'},'planning_vintage_unresolved'],
+ [{source_vintage_min:'2023-02-30'},'planning_vintage_unresolved'],
+ [{source_vintage_min:null},'planning_vintage_unresolved'],
+ [{source_url:'http://example.test'},'planning_source_reference_missing_or_invalid'],
+ [{confidence_pct:0},'planning_confidence_invalid'],
+ [{existing_chargers:null},'planning_counts_missing_or_invalid'],
+ [{proposed_chargers:-1},'planning_counts_missing_or_invalid'],
+ [{dc_chargers:'2'},'planning_counts_missing_or_invalid'],
+ [{source_layer_feature_count:7},'planning_feature_counts_conflict']
+]){
+ const r=planningAdapt([{...myPlanning,...patch}]);assert.equal(r.accepted,0);assert.equal(r.exclusions[0].reason,reason);
+}
+const planRoot=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-planning-proof-'));
+try{
+ assert.equal(ingestAliEvDomainRecords({stateDir:planRoot,domain:plan.domain,records:plan.records}).inserted,4);
+ const rows=queryAliEvDomain({stateDir:planRoot,domain:plan.domain});
+ assert.equal(rows.length,4);
+ assert.equal(rows.filter(r=>r.country_code==='MY'&&r.state_name==='Johor').length,3);
+ assert.equal(queryAliEvDomain({stateDir:planRoot,domain:'charging_inventory'}).length,0);
+ assert.equal(queryAliEvDomain({stateDir:planRoot,domain:'observed_sessions'}).length,0);
+ assert.equal(queryAliEvDomain({stateDir:planRoot,domain:'local_ev_stock'}).length,0);
+ const correction=planningAdapt([{...myPlanning,existing_chargers:2,source_retrieved_at:'2026-12-29T21:00:00Z'}]);
+ assert.equal(ingestAliEvDomainRecords({stateDir:planRoot,domain:plan.domain,records:correction.records}).updated,1);
+ const corrected=queryAliEvDomain({stateDir:planRoot,domain:plan.domain});
+ assert.equal(corrected.length,4);assert.equal(corrected.find(r=>r.record_key===originalPlan.record_key).existing_chargers,2);
+ assert.equal(corrected.find(r=>r.record_key===originalPlan.record_key).ac_chargers,null);
+}finally{fs.rmSync(planRoot,{recursive:true,force:true});}
+assert.equal(global.layers.find(x=>x.entity==='MalaysiaEVChargerStateSnapshot').owned_adapter_domain,'ev_infrastructure_planning');
+console.log('ALIEV_MALAYSIA_HISTORICAL_PLANNING_ADAPTER_PROOF_PASS');
