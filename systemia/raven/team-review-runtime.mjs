@@ -283,10 +283,23 @@ export function createHttpInferenceAdapter({
 export function createRavenTeamReviewExecutor({
   inferenceAdapter,
   roles = TEAM_REVIEW_ROLES,
+  requiredReviewerIds = [],
   now = () => new Date(),
 } = {}) {
   if (!inferenceAdapter || typeof inferenceAdapter.infer !== "function") return null;
-  const defaultReviewers = roles.filter(Boolean).slice(0, 12);
+  // Operator-side configuration only. Never derive mandatory defaultReviewers from a request.
+  if (!Array.isArray(roles) || roles.length < 1 || roles.length > 12 ||
+      roles.some(r => !r || typeof r.reviewer_id !== "string" ||
+        !/^[a-z][a-z0-9_-]{0,63}$/.test(r.reviewer_id) ||
+        r.reviewer_id === "synthesis" ||
+        typeof r.label !== "string" || !r.label.trim() ||
+        typeof r.brief !== "string" || !r.brief.trim())) throw new Error("invalid_review_roles");
+  const defaultReviewers = roles.map(r => Object.freeze({reviewer_id:r.reviewer_id,label:r.label,brief:r.brief}));
+  const ids = new Set(defaultReviewers.map(r => r.reviewer_id));
+  if (ids.size !== defaultReviewers.length) throw new Error("duplicate_review_role");
+  if (!Array.isArray(requiredReviewerIds) || new Set(requiredReviewerIds).size !== requiredReviewerIds.length ||
+      requiredReviewerIds.some(id => !ids.has(id))) throw new Error("invalid_required_reviewers");
+  const mandatory = new Set(requiredReviewerIds);
 
   const executeTeamReview = async function executeTeamReview(request) {
     assertRequest(request);
@@ -296,6 +309,9 @@ export function createRavenTeamReviewExecutor({
     const profile=request.review_profile;
     if(profile!==undefined&&(profile!==ACADEMY_RESEARCH_PROFILE||!localOnly||request.work_type!=="research"))throw Error("team_review_profile_invalid");
     const academy=profile===ACADEMY_RESEARCH_PROFILE;
+    // A request profile may not replace operator-required specialist lanes.
+    // The default Academy executor keeps its existing independent local roles.
+    if(academy&&mandatory.size)throw Error("academy_profile_conflicts_with_required_reviewers");
     const hasPlan=Object.hasOwn(request,"experimental_plan");
     if(hasPlan&&!academy)throw Error("experimental_plan_requires_local_academy_profile");
     // Deterministic alternatives are a separate authority, not edits to the
@@ -341,7 +357,8 @@ export function createRavenTeamReviewExecutor({
           prompt: budgetedPrompt(role.reviewer_id,rolePrompt(request, role, priorReviews, constraintReview),priorReviews),
           ...(localOnly ? { local_only: true } : {}),
         });
-        if (academy && (result.provider !== "ollama" || typeof result.text !== "string" || !result.text.trim())) throw Error("research_review_output_invalid");
+        if (academy && (result?.provider !== "ollama" || typeof result.text !== "string" || !result.text.trim())) throw Error("research_review_output_invalid");
+        if (typeof result?.text !== "string" || !result.text.trim()) throw Error("empty_reviewer_response");
         return {
           reviewer_id: role.reviewer_id,
           label: role.label,
@@ -402,6 +419,12 @@ export function createRavenTeamReviewExecutor({
       };
     }
 
+    const missingMandatory = [...mandatory].filter(id => !completed.some(row=>row.reviewer_id===id));
+    if (missingMandatory.length) {
+      return {status:"blocked",blocked_reason:"Mandatory Raven review lanes failed.",
+        missing_required_reviewers:missingMandatory, ...partialProjection,started_at:startedAt,
+        completed_at:now().toISOString(),results:outputs,provider_receipt:null};
+    }
     let synthesis = null;
     try {
       synthesis = await inferenceAdapter.infer({
@@ -410,6 +433,7 @@ export function createRavenTeamReviewExecutor({
         prompt: budgetedPrompt("synthesis",synthesisPrompt(request, completed, constraintReview),completed),
         ...(localOnly ? { local_only: true } : {}),
       });
+      if (!academy && (typeof synthesis?.text !== "string" || !synthesis.text.trim())) throw Error("empty_synthesis_response");
     } catch (error) {
       return {
         status: "blocked",
