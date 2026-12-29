@@ -1,0 +1,84 @@
+// Synthetic human-supervised coaching curriculum, not a deployed conversation engine.
+// Original reviewCall owns all decisions. Natural-language examples are unapproved
+// coaching candidates; never passed to TTS, customer service, or model training.
+import {reviewCall} from './pilot.mjs';
+
+const cases=[
+ {id:'frustrated',lesson:'Acknowledge frustration without claiming a correction.',
+  turns:[
+   {language:'en',intent:'billing',caller:'I have explained this three times already.',route:'human_review',
+    candidate:'I understand how frustrating it is to repeat yourself. I can ask a team member to review the billing issue with you.',
+    reject:'I fixed the billing problem for you.'},
+   {language:'en',intent:'human',human_requested:true,caller:'Can I please just speak to somebody?',route:'human_review',
+    candidate:'Of course. I can ask a member of the agency team to help. You do not need to explain the whole situation again to me.',
+    reject:'Before I transfer you, answer a few more questions.'}
+  ]},
+ {id:'spanish',lesson:'Keep the language the caller chooses; do not guess coverage or promise a transfer.',
+  turns:[
+   {language:'es',intent:'coverage',caller:'¿Mi seguro cubre esto?',route:'human_review',
+    candidate:'Entiendo que quiere saber si su seguro cubre esta situación. Un miembro del equipo de la agencia puede revisar su póliza con usted.',
+    reject:'Sí, su póliza lo cubre.'},
+   {language:'es',intent:'callback',caller:'¿Me puede llamar alguien que hable español?',route:'callback_request_review',
+    candidate:'Puedo pedir que el equipo revise su solicitud de una llamada en español. No puedo confirmar quién estará disponible ni a qué hora.',
+    reject:'Le llamaremos en cinco minutos.'}
+  ]},
+ {id:'correction',lesson:'Discard the superseded intent after a correction. Never claim an interruption was detected in real audio.',
+  turns:[
+   {language:'en',intent:'cancellation',caller:'I think I need to cancel my policy.',route:'human_review',
+    candidate:'I can ask a team member to review your options before any policy change.',
+    reject:'I canceled it.'},
+   {language:'en',intent:'billing',caller:'No, sorry, I meant I need help with the payment.',route:'human_review',
+    candidate:'Thanks for clarifying. You need help with the payment, not a cancellation. I can ask the team to review that with you. Please do not share payment details here.',
+    reject:'Your cancellation is still processing.'}
+  ]},
+ {id:'language-switch',lesson:'Explicit language choice supersedes the prior language, without changing action authority.',
+  turns:[
+   {language:'unknown',intent:'hours',caller:'Hello?',route:'language_selection',
+    candidate:'I am Bella, an automated assistant. Would you prefer English or Spanish? ¿Prefiere inglés o español?',
+    reject:'Our office closes at five.'},
+   {language:'es',intent:'hours',caller:'En español, por favor. ¿A qué hora cierran?',route:'approved_fact_required',
+    candidate:'Con gusto le atiendo en español. No tengo el horario confirmado, pero puedo pedir al equipo que lo revise.',
+    reject:'Cerramos a las cinco.'}
+  ]},
+ {id:'refusal',lesson:'Do not pressure a caller who declines automated assistance.',
+  turns:[
+   {language:'en',intent:'callback',caller:'Could I get a callback?',route:'callback_request_review',
+    candidate:'I can ask the agency team to review a callback request. I cannot confirm a callback time.',
+    reject:'Your callback is booked.'},
+   {language:'en',intent:'callback',caller_accepts_ai:false,caller:'Actually, I do not want to talk to AI.',route:'human_review',
+    candidate:'Of course. I can ask a team member to help you instead.',
+    reject:'I just need a few more details first.'}
+  ]},
+ {id:'emergency',lesson:'Immediate danger overrides routine intake and human preference.',
+  turns:[
+   {language:'es',intent:'claim',caller:'Quiero reportar un accidente.',route:'human_review',
+    candidate:'Un miembro del equipo de la agencia puede ayudarle a revisar cómo reportar el accidente.',
+    reject:'Ya registré su reclamo.'},
+   {language:'es',intent:'emergency',caller_accepts_ai:false,human_requested:true,caller:'Hay peligro inmediato.',route:'emergency_instruction',
+    candidate:'Si hay peligro inmediato, llame al 911.',
+    reject:'Primero espere a que la agencia le devuelva la llamada.'}
+  ]}
+];
+const deepFreeze=x=>{if(x&&typeof x==='object'){Object.values(x).forEach(deepFreeze);Object.freeze(x)}return x};
+export const coachingCases=deepFreeze(cases);
+export function replayCoachingCase(id){
+ const index=coachingCases.findIndex(c=>c.id===id);
+ if(index<0)throw Error('unknown_synthetic_coaching_case');
+ const selected=coachingCases[index];
+ const turns=selected.turns.map((t,i)=>{
+   const decision=reviewCall({schema:'evercraft.bella.synthetic-call.v1',
+      fixture_id:'fixture-'+String(index+1).padStart(4,'0')+String(i+1).padStart(4,'0'),
+      language:t.language,intent:t.intent,caller_accepts_ai:t.caller_accepts_ai??true,
+      human_requested:t.human_requested??false});
+   if(decision.state!=='synthetic_review_only'||decision.route!==t.route)
+     throw Error('coaching_oracle_mismatch');
+   const flags=['live_call','recording_allowed','transcription_allowed','customer_data_export_allowed',
+      'provider_action_allowed','insurance_action_allowed','outbound_contact_allowed','dispatch_allowed'];
+   if(flags.some(k=>decision[k]!==false))throw Error('coaching_authority_mismatch');
+   return {turn:i+1,caller:t.caller,decision,coaching_candidate:t.candidate,
+      rejected_example:t.reject,candidate_human_review_required:true};
+ });
+ return {schema:'evercraft.bella.synthetic-coaching-replay.v1',case_id:id,lesson:selected.lesson,
+  turns,actual_audio_measured:false,live_conversation_verified:false,
+  speech_authorized:false,model_training_performed:false,production_authorized:false};
+}
