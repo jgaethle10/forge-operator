@@ -61,3 +61,18 @@ test('duplicate families, mismatched totals, wrong jurisdiction and impossible t
   assert.equal(s.historical_sessions_at_least_365_days_old,null);
  }
 }));
+
+test('global layer parity is historical and never authorizes source migration or release',()=>fixture(root=>{
+ const r=inspect({root,now});
+ const g=r.global_layer_recovery;
+ assert.equal(g.historical_layer_count,15);
+ assert.equal(g.exact_adapter_route_count,1);
+ assert.equal(g.unmapped_layer_count,14);
+ assert.equal(g.current_coverage_verified,false);
+ assert.equal(g.execution_authorized,false);
+ assert.equal(g.commercial_release_authorized,false);
+ assert.equal(r.latest_observed_at,null);
+ assert.equal(r.source_ingest_authorized,false);
+ assert.equal(r.commercial_release_authorized,false);
+ assert.equal(candidate(r).execution_authorized,false);
+}));
