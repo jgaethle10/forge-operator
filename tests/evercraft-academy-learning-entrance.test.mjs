@@ -58,3 +58,23 @@ test('existing training preview offers a return to the shared learning entrance'
  const training=readFileSync(resolve(dirname(path),'index.html'),'utf8');
  assert.match(training,/href="\.\/learning\.html"/);
 });
+
+import {validate as validateEvidenceCatalog} from '../scripts/academy-project-lessons.mjs';
+import {prepare as prepareFallenCandidates} from '../scripts/academy-fallen-handoff.mjs';
+test('recovered canonical curriculum is complete, source-bound and non-executable',()=>{
+ const c=validateEvidenceCatalog(JSON.parse(readFileSync('docs/education/academy-evidence-lessons.v1.json','utf8')));
+ assert.equal(c.version,'2026-12-05.3');
+ assert.equal(c.status,'candidate_requires_content_and_release_review');
+ assert.equal(c.lessons.length,13);
+ const packets=prepareFallenCandidates(c);
+ assert.equal(packets.length,13);
+ for(const [i,p] of packets.entries()){
+  assert.equal(p.id,c.lessons[i].id);
+  assert.equal(p.script,c.lessons[i].narration.trim());
+  assert.equal(p.brief.renderAuthorized,false);
+  assert.equal(p.brief.publishAuthorized,false);
+  assert.equal(p.brief.scriptSha256,createHash('sha256').update(p.script).digest('hex'));
+ }
+ const lib=readFileSync(resolve(dirname(path),'library.html'),'utf8');
+ for(const l of c.lessons)assert.ok(!lib.includes('data-lesson="'+l.id+'"'));
+});
