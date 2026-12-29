@@ -416,7 +416,7 @@ try{
  for(const layer of global.layers){
   const records=fixtures.filter(x=>x.migration_lineage.source_entity===layer.entity);
   assert.ok(records.length>0,'missing fixture '+layer.entity);
-  ingestAliEvDomainRecords({stateDir:explorerRoot,domain:layer.owned_adapter_domain,records});
+  ingestAliEvDomainRecords({stateDir:explorerRoot,domain:layer.owned_adapter_domain,records:records.map(r=>({...r,source_retrieved_at:'2026-12-29T20:00:00Z'}))});
   const view=inspectOwnedAliEvGlobalLayer({stateDir:explorerRoot,entityName:layer.entity,limit:100});
   assert.equal(view.state,'HISTORICAL_REVIEW_ONLY',layer.entity);
   assert.equal(view.returned_count,records.length,layer.entity);
