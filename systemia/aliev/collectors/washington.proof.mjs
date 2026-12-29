@@ -8,6 +8,8 @@ import {
   collectWashingtonFreight,
   refreshWashingtonSiteDomains,
   WSDOT_TRAFFIC_URL,
+  WSDOT_TRAFFIC_ARCHIVE_REVIEW,
+  reviewWashingtonTrafficArchive,
   WA_UTILITY_AREA_URL,
   WSDOT_FREIGHT_TRUCK_URL,
   WSDOT_FREIGHT_ECON_URL
@@ -137,3 +139,38 @@ try{
 }finally{
   fs.rmSync(root,{recursive:true,force:true});
 }
+
+const archiveSpec=WSDOT_TRAFFIC_ARCHIVE_REVIEW;
+const conversionReceipt={source_url:archiveSpec.archive_url,target_crs:'EPSG:4326',archive_sha256:'a'.repeat(64)};
+const syntheticFeatures=Array.from({length:6615},(_,i)=>({type:'Feature',properties:{OBJECTID:i+1,ReportingYear:2025,RouteIdentifier:'097',Location:'Synthetic '+i,AccumulatedRouteMile:i/1000,DirectionOfTravel:'Both',AADT:i===0?null:i===1?0:100},geometry:{type:'Point',coordinates:[-120.5,46.6]}}));
+const syntheticCollection={type:'FeatureCollection',features:syntheticFeatures};
+const archiveReview=(collection,receipt=conversionReceipt)=>reviewWashingtonTrafficArchive({collection,conversionReceipt:receipt});
+const reviewed=archiveReview(syntheticCollection);
+assert.equal(reviewed.state,'STRUCTURAL_REVIEW_PASSED_ORIGINAL_BYTES_UNVERIFIED');
+assert.equal(reviewed.returned_features,6615);
+assert.equal(reviewed.valid_aadt_records,6614);
+assert.equal(reviewed.missing_aadt_records,1);
+assert.equal(reviewed.zero_aadt_records,1);
+for(const k of ['original_archive_verified','coordinate_transformation_verified','commercial_rights_verified','ingestion_authorized','source_identity_reconciled'])assert.equal(reviewed[k],false);
+assert.equal(reviewed.records_written,0);
+const first=syntheticFeatures[0];
+const replaceFirst=f=>({...syntheticCollection,features:[f,...syntheticFeatures.slice(1)]});
+for(const [collection,receipt,reason] of [
+ [{...syntheticCollection,features:syntheticFeatures.slice(1)},conversionReceipt,'publisher_feature_count_mismatch'],
+ [syntheticCollection,{...conversionReceipt,archive_sha256:'invalid'},'conversion_lineage_missing'],
+ [syntheticCollection,{...conversionReceipt,target_crs:'EPSG:2286'},'conversion_lineage_missing'],
+ [{...syntheticCollection,crs:{name:'unknown'}},conversionReceipt,'explicit_crs_requires_independent_review'],
+ [replaceFirst({...first,geometry:{type:'Point',coordinates:[1640416,40000]}}),conversionReceipt,'point_geometry_or_bounds_invalid'],
+ [replaceFirst({...first,properties:{...first.properties,ReportingYear:2024}}),conversionReceipt,'archive_reporting_year_mismatch'],
+ [replaceFirst(syntheticFeatures[1]),conversionReceipt,'archive_feature_identity_invalid'],
+ [replaceFirst({...first,properties:{...first.properties,DirectionOfTravel:''}}),conversionReceipt,'route_event_fields_unresolved'],
+ [replaceFirst({...first,properties:{...first.properties,AADT:-1}}),conversionReceipt,'archive_aadt_invalid']
+]){
+ const result=archiveReview(collection,receipt);
+ assert.equal(result.state,'HELD_ARCHIVE_REVIEW');assert.equal(result.reason,reason);
+ assert.equal(result.ingestion_authorized,false);assert.equal(result.records_written,0);
+}
+const overlapping=archiveReview(replaceFirst({...first,properties:{...first.properties,AccumulatedRouteMile:syntheticFeatures[1].properties.AccumulatedRouteMile}}));
+assert.equal(overlapping.duplicate_route_event_candidates,1);
+assert.equal(overlapping.source_identity_reconciled,false);
+console.log('ALIEV_WSDOT_ARCHIVE_STRUCTURAL_REVIEW_PASS');
