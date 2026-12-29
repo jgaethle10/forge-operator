@@ -142,3 +142,80 @@ class LocalWordingTests(unittest.TestCase):
     def test_redirect_denied(self):
         with self.assertRaisesRegex(ValueError,"REDIRECT_DENIED"):
             studio_mod.bella_pilot.NoRedirect().redirect_request(None,None,302,"",{},"https://example.com")
+
+class MicrophoneCanaryTests(unittest.TestCase):
+    def sample(self):
+        import io
+        stream=io.BytesIO()
+        with wave.open(stream,"wb") as w:
+            w.setnchannels(1);w.setsampwidth(2);w.setframerate(16000)
+            w.writeframes(b"\xc8\x00"*16000)
+        return stream.getvalue()
+
+    def test_canonical_bounded_pcm_only(self):
+        m=studio_mod.bella_pilot
+        raw=self.sample()
+        self.assertEqual(m.validate_mic_wav(raw),1.0)
+        for bad in (b"not-a-wave",raw+b"extra",raw[:20],
+            raw[:22]+b"\x02\x00"+raw[24:],raw[:36]+b"JUNK"+raw[40:]):
+            with self.assertRaises(ValueError):
+                m.validate_mic_wav(bad)
+
+    def test_no_recognizer_without_explicit_opt_in(self):
+        from unittest.mock import patch,Mock
+        run=Mock()
+        with patch.dict("os.environ",{"BELLA_COACH_LOCAL_ASR":"0"}):
+            with self.assertRaisesRegex(ValueError,"DISABLED"):
+                studio_mod.bella_pilot.audit_microphone(self.sample(),runner=run)
+        run.assert_not_called()
+
+    def test_adapter_uses_original_asr_receipt_and_deletes_private_scratch(self):
+        import os
+        from unittest.mock import patch
+        from subprocess import CompletedProcess
+        m=studio_mod.bella_pilot
+        raw=self.sample();digest=hashlib.sha256(raw).hexdigest()
+        roots=[]
+        def runner(args,**kwargs):
+            root=Path(args[7]);roots.append(root)
+            self.assertEqual(Path(args[1]),m.ASR)
+            self.assertEqual(args[3],m.MIC_CUE)
+            self.assertEqual(Path(args[4]).read_bytes(),raw)
+            self.assertEqual(json.loads(Path(args[2]).read_text())["cues"][0]["text"],m.MIC_PHRASE)
+            self.assertEqual(kwargs["env"]["HF_HUB_OFFLINE"],"1")
+            # Mock result only, not actual recognition.
+            o={"audioDigest":digest,"cueId":m.MIC_CUE,"recognizedText":m.MIC_PHRASE}
+            a={"audioDigest":digest,"modelDigest":"a"*64,"binaryDigest":"b"*64,
+                "transcriptionProcessActuallyInvoked":True,"status":"text_match_needs_human_review",
+                "transcript":{"audioDigest":digest,"cueId":m.MIC_CUE,
+                    "wordErrorRate":0,"evidenceDigest":"c"*64,"publicationAuthorityGranted":False}}
+            (root/("voice-asr-"+m.MIC_CUE+".json")).write_text(json.dumps(o))
+            (root/("voice-asr-audit-"+m.MIC_CUE+".json")).write_text(json.dumps(a))
+            return CompletedProcess(args,0)
+        with patch.object(m,"local_asr_config",return_value=("/fixture/cli","/fixture/model","a"*64,"b"*64)):
+            r=m.audit_microphone(raw,runner=runner)
+        self.assertEqual(r["heard"],m.MIC_PHRASE)
+        self.assertEqual(r["word_error_rate"],0)
+        self.assertFalse(r["live_conversation_verified"])
+        self.assertFalse(r["server_recording_retained"])
+        self.assertFalse(roots[0].exists())
+
+    def test_http_requires_consent_and_default_off(self):
+        from unittest.mock import patch
+        import urllib.request,urllib.error
+        h=PilotBrowserTests("test_real_original_oracle")
+        h.setUp()
+        try:
+            def post(headers):
+                req=urllib.request.Request(h.base+"/api/bella-microphone",method="POST",
+                    data=self.sample(),headers=headers)
+                try:
+                    with urllib.request.urlopen(req,timeout=5) as response:return response.status
+                except urllib.error.HTTPError as e:return e.code
+            headers={**h.headers,"Content-Type":"audio/wav"}
+            with patch.dict("os.environ",{"BELLA_COACH_LOCAL_ASR":"0"}):
+                self.assertEqual(post(headers),409)
+            with patch.dict("os.environ",{"BELLA_COACH_LOCAL_ASR":"1"}):
+                self.assertEqual(post(headers),415)
+                self.assertEqual(post({"Content-Type":"audio/wav","X-Bella-Practice-Consent":"synthetic-only"}),403)
+        finally:h.tearDown()
