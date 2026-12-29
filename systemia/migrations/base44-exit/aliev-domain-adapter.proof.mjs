@@ -134,8 +134,8 @@ assert.equal(partial.records[0].charging_sessions_count,0);
 const global=inspectLegacyAliEvGlobalLayerRecovery();
 assert.equal(global.historical_layer_count,15);
 assert.equal(new Set(global.layers.map(x=>x.entity)).size,15);
-assert.equal(global.exact_adapter_route_count,8);
-assert.equal(global.unmapped_layer_count,7);
+assert.equal(global.exact_adapter_route_count,15);
+assert.equal(global.unmapped_layer_count,0);
 assert.deepEqual(Object.fromEntries(['stock','registrations','usage','infrastructure','indicator'].map(kind=>[kind,global.layers.filter(x=>x.kind===kind).length])),{stock:10,registrations:2,usage:1,infrastructure:1,indicator:1});
 assert.equal(global.layers.find(x=>x.entity==='EVObservedUsageAggregate').owned_adapter_domain,'observed_sessions');
 assert.equal(global.layers.find(x=>x.entity==='MalaysiaEVRegistrationMonthly').owned_adapter_domain,'ev_registration_flow');
@@ -354,3 +354,57 @@ try{
  assert.equal(queryAliEvDomain({stateDir:historyRoot,domain:'ev_stock_geography'}).find(x=>x.record_key===initialUs.record_key).bev_count,5);
 }finally{fs.rmSync(historyRoot,{recursive:true,force:true});}
 console.log('ALIEV_HISTORICAL_STOCK_SCOPE_PROOF_PASS');
+
+const intlBase={aggregate_key:'synthetic-international',source_name:'Synthetic',source_url:'https://example.test/stock',data_status:'verified',source_retrieved_at:'2026-12-29T20:00:00Z'};
+const intlFixtures=[
+ ['JapanEVStockAggregate',{...intlBase,country_code:'JP',geography_code:'NATIONAL',source_category:'EV',reference_date:'2024-12-31',observed_count:0},{source_category:'PHV'},'observed_count'],
+ ['AustraliaEVStockAggregate',{...intlBase,country_code:'AU',state_code:'TOTAL',vehicle_type:'Passenger vehicles',source_motive_power:'Battery/Fuel-cell electric',source_dataset_id:'synthetic-au',reference_date:'2025-01-31',observed_count:0},{state_code:'NSW'},'observed_count'],
+ ['UKEVStockAggregate',{...intlBase,country_code:'GB',geography_name:'UK',reference_period:'2026Q1',reference_date:'2026-03-31',body_type:'Total',source_table_id:'VEH0141',bev_count:0},{body_type:'Cars'},'bev_count'],
+ ['NZLightEVStockAnnual',{...intlBase,country_code:'NZ',reference_year:2024,source_table_id:'synthetic-nz',bev_count:0},{reference_year:2023},'bev_count'],
+ ['EurostatEVStockAggregate',{...intlBase,geo_code:'EU27_2020',geo_name:'European Union',reference_year:2025,source_dataset_id:'road_eqs_carpda',bev_count:0,bev_status_flag:'p'},{geo_code:'DE',geo_name:'Germany'},'bev_count'],
+ ['TaipeiEVStockMonthly',{...intlBase,country_code:'TW',geography_name:'Taipei',reference_period_source:'11507',reference_date:'2026-07-31',source_dataset_id:'132097',electric_car_count:0},{reference_period_source:'11506',reference_date:'2026-06-30'},'electric_car_count'],
+ ['KoreaEVIndicator',{...intlBase,indicator_key:'synthetic-indicator',country_code:'KR',reference_period:'2025',indicator_name:'EV new-registration share',unit:'percent',scope:'new registrations',value:13},{unit:'ratio'},'value']
+];
+const internationalRows=[],indicatorRows=[];
+for(const [entity,row,variant,valueKey] of intlFixtures){
+ const indicator=entity==='KoreaEVIndicator';
+ const r=adaptLegacyAliEvEntity({entityName:entity,rows:[row,{...row,...variant}]});
+ assert.equal(r.accepted,2);assert.equal(r.excluded,0);
+ assert.equal(r.domain,indicator?'ev_market_indicator':'ev_stock_geography');
+ assert.equal(new Set(r.records.map(x=>x.record_key)).size,2);
+ assert.ok(r.records.every(x=>!x.commercial_rights_verified&&!x.current_coverage_verified));
+ assert.equal(r.records[0][valueKey],row[valueKey]);
+ assert.equal(global.layers.find(x=>x.entity===entity).owned_adapter_domain,r.domain);
+ for(const [patch,reason] of [
+  [{data_status:'estimated'},'international_source_status_held'],
+  [{source_url:'http://example.test'},'international_source_reference_invalid'],
+  [{confidence_pct:0},'international_confidence_invalid'],
+  [{[indicator?'indicator_key':'aggregate_key']:''},'international_identity_unresolved'],
+  [{[valueKey]:'0'},indicator?'international_indicator_value_invalid':'international_stock_counts_invalid']
+ ]){
+  const bad=adaptLegacyAliEvEntity({entityName:entity,rows:[{...row,...patch}]});
+  assert.equal(bad.accepted,0);assert.equal(bad.exclusions[0].reason,reason);
+ }
+ (indicator?indicatorRows:internationalRows).push(...r.records);
+}
+assert.equal(internationalRows.length,12);assert.equal(indicatorRows.length,2);
+assert.equal(internationalRows.find(x=>x.geo_code==='EU27_2020').bev_status_flag,'p');
+assert.equal(internationalRows.find(x=>x.country_code==='GB').phev_petrol_count,null);
+assert.equal(internationalRows.find(x=>x.country_code==='AU').source_motive_power,'Battery/Fuel-cell electric');
+assert.equal(indicatorRows[0].value,13);assert.equal(indicatorRows[0].unit,'percent');
+assert.equal(indicatorRows[0].scope,'new registrations');
+assert.equal(indicatorRows[0].bev_count,undefined);
+assert.throws(()=>adaptLegacyAliEvEntity({entityName:'toString',rows:[{}]}),/unsupported_legacy_entity/);
+const intlRoot=fs.mkdtempSync(path.join(os.tmpdir(),'aliev-international-proof-'));
+try{
+ assert.equal(ingestAliEvDomainRecords({stateDir:intlRoot,domain:'ev_stock_geography',records:internationalRows}).inserted,12);
+ assert.equal(ingestAliEvDomainRecords({stateDir:intlRoot,domain:'ev_market_indicator',records:indicatorRows}).inserted,2);
+ assert.equal(queryAliEvDomain({stateDir:intlRoot,domain:'ev_stock_geography'}).length,12);
+ assert.equal(queryAliEvDomain({stateDir:intlRoot,domain:'ev_market_indicator'}).length,2);
+ for(const domain of ['local_ev_stock','observed_sessions','ev_registration_flow','charging_inventory'])assert.equal(queryAliEvDomain({stateDir:intlRoot,domain}).length,0);
+ const correction=adaptLegacyAliEvEntity({entityName:'JapanEVStockAggregate',rows:[{...intlFixtures[0][1],observed_count:5,source_retrieved_at:'2026-12-29T21:00:00Z'}]});
+ assert.equal(correction.records[0].record_key,internationalRows[0].record_key);
+ assert.equal(ingestAliEvDomainRecords({stateDir:intlRoot,domain:'ev_stock_geography',records:correction.records}).updated,1);
+ assert.equal(queryAliEvDomain({stateDir:intlRoot,domain:'ev_stock_geography'}).find(r=>r.record_key===internationalRows[0].record_key).observed_count,5);
+}finally{fs.rmSync(intlRoot,{recursive:true,force:true});}
+console.log('ALIEV_COMPLETE_GLOBAL_LAYER_ADAPTER_PROOF_PASS');
