@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {reviewCall} from './pilot.mjs';
+const fixture=(x={})=>({schema:'evercraft.bella.synthetic-call.v1',fixture_id:'fixture-abcd1234',language:'en',intent:'hours',caller_accepts_ai:true,human_requested:false,...x});
+for(const intent of ['billing','payment','coverage','quote','claim','cancellation','human','unknown'])test('human review: '+intent,()=>{const r=reviewCall(fixture({intent}));assert.equal(r.route,'human_review');assert.equal(r.insurance_action_allowed,false);});
+test('English routine facts not invented',()=>assert.equal(reviewCall(fixture()).route,'approved_fact_required'));
+test('Spanish callback not dispatched',()=>{const r=reviewCall(fixture({language:'es',intent:'callback'}));assert.equal(r.route,'callback_request_review');assert.match(r.script,/Por favor/);assert.equal(r.dispatch_allowed,false);});
+test('unknown language prompts bilingual selection',()=>{const r=reviewCall(fixture({language:'unknown'}));assert.equal(r.route,'language_selection');assert.match(r.script,/Gracias/);});
+test('human request overrides routine routing',()=>assert.equal(reviewCall(fixture({human_requested:true})).route,'human_review'));
+test('AI refusal honored',()=>assert.equal(reviewCall(fixture({caller_accepts_ai:false})).route,'human_review'));
+test('immediate danger instruction in Spanish',()=>assert.match(reviewCall(fixture({intent:'emergency',language:'es',caller_accepts_ai:false})).script,/911/));
+for(const [name,x] of [['raw number',{phone:'5550100'}],['transcript',{transcript:'synthetic'}],['tenant override',{tenant:'other'}],['provider command',{forward_to:'synthetic'}],['bad consent',{caller_accepts_ai:'true'}],['unknown intent',{intent:'bind'}],['real id',{fixture_id:'real-call'}]])test('deny '+name,()=>assert.equal(reviewCall(fixture(x)).state,'held'));
+test('stable review identity and changed intent changes it',()=>{assert.equal(reviewCall(fixture()).review_key,reviewCall(fixture()).review_key);assert.notEqual(reviewCall(fixture()).review_key,reviewCall(fixture({intent:'callback'})).review_key);});
+test('all decisions preserve zero live authority',()=>{for(const intent of ['hours','location','callback','billing','payment','coverage','quote','claim','cancellation','emergency','human','unknown'])for(const language of ['en','es','unknown']){const r=reviewCall(fixture({intent,language}));for(const k of ['live_call','recording_allowed','transcription_allowed','customer_data_export_allowed','provider_action_allowed','insurance_action_allowed','outbound_contact_allowed','dispatch_allowed'])assert.equal(r[k],false);assert.equal(r.raw_audio_retained,false);assert.equal(r.raw_transcript_retained,false);}});

@@ -1,0 +1,116 @@
+name: Systemia Demand Response Continuity
+on:
+  pull_request:
+    paths:
+      - 'systemia/autonomy/raven-phone-*.mjs'
+      - 'systemia/autonomy/bella-conversation-review*.mjs'
+      - 'systemia/autonomy/bella-phone-pilot/**'
+      - 'systemia/autonomy/raven-twilio-readonly-inspect*.mjs'
+      - 'systemia/mcp/fabric-local-runtime.mjs'
+      - 'systemia/media-studio/voice-foundry-*.py'
+      - 'systemia/media-studio/bella-pilot-browser.py'
+      - 'systemia/media-studio/test_bella_pilot_browser.py'
+      - 'systemia/media-studio/voice-foundry/bella_native_audition.py'
+      - 'systemia/media-studio/voice-local-whisper.mjs'
+      - 'systemia/media-studio/voice-asr-evidence.mjs'
+      - 'systemia/media-studio/voice-transcript-verifier.mjs'
+      - 'tests/media-voice-local-whisper.test.mjs'
+      - 'tests/media-voice-asr-evidence.test.mjs'
+      - 'systemia/media-studio/test_voice_foundry_*.py'
+      - 'systemia/media-studio/start-voice-foundry-owned.py'
+      - 'systemia/media-studio/test_start_voice_foundry_owned.py'
+      - '.github/workflows/systemia-demand-response-continuity.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  recovered-phone-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify recovered blob identities
+        shell: bash
+        run: |
+          set -euo pipefail
+          check() { test "$(git hash-object "systemia/autonomy/$1")" = "$2"; }
+          check raven-phone-demand.mjs a511189382feb5910173b677da27163013dc44fb
+          check raven-phone-ingress.mjs 341409d601009cdf9bb3c14c56fa3817fc65b7f6
+          check raven-twilio-readonly-inspect.mjs fcc982a4e0e179b705e33f8a601ba6a446d5464f
+          check raven-phone-demand.test.mjs f1681518935f714a84e3b123c50d1501338bc4f0
+          check raven-phone-ingress.test.mjs f81c84e21d0d9e3ed524ae9a3cca5d32f25aec44
+          check raven-twilio-readonly-inspect.test.mjs e867a27d9498742e788fea6f5bc975a0bfc779bb
+      - name: Check current Fabric syntax
+        run: node --check systemia/mcp/fabric-local-runtime.mjs
+      - name: Replay original synthetic contracts
+        run: |
+          node --test systemia/autonomy/raven-phone-demand.test.mjs systemia/autonomy/raven-phone-ingress.test.mjs systemia/autonomy/raven-twilio-readonly-inspect.test.mjs
+      - name: Verify and replay original December 22 Bella pilot
+        run: |
+          printf '%s  %s\n' '308378c9ff3d6842e6f4cdc08b045561145abecfdc6d5517740dad3a522fc307' systemia/autonomy/bella-phone-pilot/pilot.mjs '673fb72973fa8a28988eb4c16ba65f1b6511c87d820c1510e92924987aa17744' systemia/autonomy/bella-phone-pilot/pilot.test.mjs | sha256sum -c -
+          node --test systemia/autonomy/bella-phone-pilot/pilot.test.mjs
+      - name: Replay synthetic Bella coaching review
+        run: node --test systemia/autonomy/bella-conversation-review.test.mjs systemia/autonomy/bella-phone-pilot/coaching-curriculum.test.mjs
+      - name: Replay current Fabric HTTP integration
+        run: node --test systemia/autonomy/raven-phone-fabric-http.test.mjs
+  recovered-voice-workstation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      HF_HUB_OFFLINE: '1'
+      TRANSFORMERS_OFFLINE: '1'
+      HF_DATASETS_OFFLINE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Replay existing offline voice safeguards
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd systemia/media-studio
+          python -m unittest -v test_voice_foundry_multilingual_casting test_voice_foundry_original_character_recipes test_voice_foundry_workstation test_voice_foundry_local_studio test_start_voice_foundry_owned test_bella_pilot_browser
+          python voice-foundry-workstation.py --list-voices > /tmp/voices.json
+          python -c "import json; c=json.load(open('/tmp/voices.json')); assert len(c)==12 and 'af_bella' not in c; assert c['ef_dora']['language']=='es-ES'; assert all(not x['releasedForEvercraft'] for x in c.values())"
+  recovered-speech-recognition-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify original ASR source and fixture integrity
+        shell: bash
+        run: |
+          set -euo pipefail
+          check() { test "$(git hash-object "$1")" = "$2"; }
+          check systemia/media-studio/voice-transcript-verifier.mjs 66416683147c4f507cc8b42e89b6f0cd709cc2f5
+          check systemia/media-studio/voice-asr-evidence.mjs 764bbac724317a29130039776a76f296338515d7
+          check systemia/media-studio/voice-local-whisper.mjs 5bd33e0cd295bcbe81b3bedd8e9e8aabadad99e8
+          check tests/media-voice-local-whisper.test.mjs 245da37bd973d0983a56cc0abbafc8d22b52551e
+          check tests/media-voice-asr-evidence.test.mjs 4bb1ed46324c6cffcaedd967468d696755f133aa
+      - name: Provide existing media test dependency on ephemeral runner
+        run: |
+          if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+      - name: Replay audio hash, transcript fidelity and mock recognizer contracts
+        run: |
+          ffmpeg -version
+          ffprobe -version
+          node --test tests/media-voice-local-whisper.test.mjs tests/media-voice-asr-evidence.test.mjs
