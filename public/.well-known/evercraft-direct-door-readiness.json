@@ -110,7 +110,7 @@
     },
     {
       "slug": "aliev",
-      "name": "AliEV / RIVET",
+      "name": "AliEV",
       "state": "owned_runtime_route_pending",
       "direct_callable": false,
       "registry_published": false,
