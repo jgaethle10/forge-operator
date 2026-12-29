@@ -23,3 +23,21 @@ test("address-only lookup joins exact county point and footprint before hazard r
 });
 
 test("planning permit evidence survives unresolved building point without implying completion",async()=>{const id="12345678901";const r=await researchYakima({address:{street:"100 Main St",city:"Granger"},fetchImpl:async url=>({ok:true,text:async()=>JSON.stringify(url.includes("Planning_Permit_View_Layer")?{features:[{attributes:{OBJECTID:3,parc_numb:id,type:"ADU",case_numb:"SYNTHETIC"}}]}:{features:[{attributes:{ASSESSOR_N:id,SITUS_ADDR:"100 MAIN ST",SITUS_CITY:"GRANGER"}}]})}),dependencies:{parcelTableUrl:k=>"fixture:"+k,parseParcelTable:()=>({status:"single_record_candidate"})}});assert(r.planning.permits.status==="planning_application_candidates"&&r.planning.permits.construction_completed===null&&r.planning.zoning.status==="building_point_required"&&r.flood===null);});
+
+test("unavailable or unreadable address response is distinct from verified empty result",async()=>{
+ const address={street:"100 Main St",city:"Granger"};
+ for(const transport of [
+  async()=>{throw Error("synthetic transport failure")},
+  async()=>({ok:false,text:async()=>{throw Error("must not read failed response")}}),
+  async()=>({ok:true,text:async()=>"<html>synthetic error</html>"}),
+  async()=>({ok:true,text:async()=>"null"})
+ ]){
+  let calls=0;
+  const r=await researchYakima({address,fetchImpl:async(...args)=>{calls++;return transport(...args)}});
+  assert(calls===1&&r.identity.status==="source_response_unavailable_or_unreadable"&&r.identity.parcel===null&&r.identity.human_review_required===true&&r.building_point===null&&r.flood===null&&r.quote_submission_authorized===false);
+ }
+ for(const [body,status] of [[{features:[]},"not_found"],[{features:[],exceededTransferLimit:true},"invalid_or_incomplete"]]){
+  const r=await researchYakima({address,fetchImpl:async()=>({ok:true,text:async()=>JSON.stringify(body)})});
+  assert(r.identity.status===status&&r.identity.parcel===null&&r.flood===null);
+ }
+});
