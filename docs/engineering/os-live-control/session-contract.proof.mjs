@@ -194,3 +194,48 @@ test('no checkpoint means no resume authority',()=>{
  const s=resumable();s.propose(req,mockView('account_search',1));s.stop();
  assert.equal(s.resume(req,mockView('account_search',2),'resume').status,'held_no_verified_checkpoint');
 });
+
+import {verifyAgencyReconciliation} from './agency-workflow.mjs';
+const reconcilable=()=>createProcedureContinuity({review:createAgencyReviewSession(),verifyOutcome:verifyAgencyOutcome,
+ createReview:createAgencyReviewSession,verifyResume:verifyAgencyResume,verifyReconcile:verifyAgencyReconciliation});
+const stoppedAfterAccount=()=>{const s=reconcilable();confirmStep(s,mockView('account_search',1));
+ s.observe(mockView('account_summary',2));s.stop();return s;};
+test('human advances same task without requiring restoration of old screen',()=>{
+ const s=stoppedAfterAccount(),v=mockView('vehicle_detail',3);
+ assert.equal(s.resume(req,v,'resume').status,'held_checkpoint_changed');
+ assert.equal(s.reconcile(req,v,'replan_same_request').status,'replanned_for_synthetic_review');
+ assert.equal(s.snapshot().observed_steps.length,1);
+ assert.equal(s.snapshot().human_reconciliations.length,1);
+ assert.equal(s.propose(req,v).proposal.kind,'open_coverage_editor');
+});
+test('changed account stays held; explicit return to search supports safe replanning',()=>{
+ const s=stoppedAfterAccount(),other=mockView('account_summary',3,{account:'OTHER-DEMO'});
+ assert.equal(s.reconcile(req,other,'replan_same_request').status,'held_reconciliation_mismatch');
+ const v=mockView('account_search',4);
+ assert.equal(s.reconcile(req,v,'resume').status,'held_operator_did_not_replan');
+ assert.equal(s.reconcile(req,v,'replan_same_request').status,'replanned_for_synthetic_review');
+ assert.equal(s.propose(req,v).proposal.kind,'open_account');
+ assert.equal(s.snapshot().observed_steps.length,1);
+});
+test('stale observation and changed objective cannot authorize reconciliation',()=>{
+ const s=stoppedAfterAccount();
+ assert.equal(s.reconcile(req,mockView('policy_detail',2),'replan_same_request').status,'held_reconciliation_mismatch');
+ assert.equal(s.reconcile({...req,vehicle:'OTHER-DEMO'},mockView('account_search',3),'replan_same_request').status,'held_reconciliation_mismatch');
+ assert.equal(s.reconcile(req,mockView('change_review',3,{collision:true}),'replan_same_request').status,'held_reconciliation_mismatch');
+ assert.equal(s.snapshot().status,'stopped');
+});
+test('reconciled observation must still match when next proposal is requested',()=>{
+ const s=stoppedAfterAccount(),v=mockView('policy_detail',3);
+ s.reconcile(req,v,'replan_same_request');
+ assert.equal(s.propose(req,mockView('account_summary',2)).status,'held_reentry_observation_changed');
+ const p=s.propose(req,v).proposal;
+ assert.equal(p.kind,'open_vehicle');
+ const c=s.confirm(p,req,v,'confirm');
+ assert.equal(c.status,'awaiting_observed_outcome');
+ assert.equal(c.native_input_authorized,false);
+});
+test('unresolved action cannot be bypassed by replanning',()=>{
+ const s=reconcilable(),v=mockView('account_search',1);confirmStep(s,v);s.stop();
+ assert.equal(s.reconcile(req,mockView('policy_detail',3),'replan_same_request').status,'held_unresolved_or_not_stopped');
+ assert.equal(s.snapshot().observed_steps.length,0);
+});
