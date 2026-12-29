@@ -137,7 +137,7 @@ const WA_RESIDENTIAL_CLASSES=Object.freeze({
 });
 function makeDossier(r){
  if(r?.schema!=="evercraft.insurance.yakima-research.v1"||!Number.isFinite(Date.parse(r.retrieved_at)))throw Error("invalid_research_response");
- const stamp=r.retrieved_at,identity=r.identity,matched=identity?.status==="parcel_candidate"&&/^\d{11}$/.test(identity.parcel?.ASSESSOR_N??"");
+ const stamp=r.retrieved_at,identity=r.identity,matched=identity?.status==="parcel_candidate"&&typeof identity.parcel?.ASSESSOR_N==="string"&&/^\d{11}$/.test(identity.parcel.ASSESSOR_N);
  const fields={};
  function add(id,label,values,status,source,notes=""){
   const evidence=Array.isArray(values)?values.filter(usable).map(v=>typeof v==="string"?v.trim():v):[];
@@ -180,7 +180,7 @@ function makeDossier(r){
  add("planning_applications",EXTRA_LABELS.planning_applications,applications.map(x=>[x.case_number,x.type,x.submitted_at,x.decision_at,x.decision_type,x.recorded_year,x.active].filter(usable).join(" | ")),permits?.status,permits?.source_ref,"Exact parcel planning records only, not complete building permit history or proof of completed improvements.");
  if(matched&&permits?.status==="planning_application_candidates"&&fields.planning_applications.candidates.length)fields.planning_applications.status="planning_application_candidates";
  for(const [id,label] of EXTRAS)if(!Object.hasOwn(fields,id))add(id,label,[],["purchase_date","roof_year","roof_material","construction_type","foundation","electrical_update","plumbing_update","heating_update"].includes(id)?"independent_confirmation_required":id==="protection_class"?"licensed_rating_report_required":"not_collected",null);
- return {schema:"evercraft.property-dossier.v1",scope:"Yakima County regional prototype",retrieved_at:stamp,identity_status:identity?.status??"missing",fields,blockers:Array.isArray(r.blockers)?r.blockers.filter(x=>typeof x==="string"):[],human_review_required:true,quote_submission_authorized:false,coverage_or_eligibility_decision:null};
+ return {schema:"evercraft.property-dossier.v1",scope:"Yakima County regional prototype",retrieved_at:stamp,identity_status:identity?.status==="parcel_candidate"&&!matched?"identity_mismatch":identity?.status??"missing",fields,blockers:Array.isArray(r.blockers)?r.blockers.filter(x=>typeof x==="string"):[],human_review_required:true,quote_submission_authorized:false,coverage_or_eligibility_decision:null};
 }
 
 function validateProfile(p){

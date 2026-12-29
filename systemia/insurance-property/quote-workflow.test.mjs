@@ -143,3 +143,15 @@ test("benchmark same-source abstention cannot complete independent comparison or
  assert.equal(independent.outcomes.purchase_date,"correctly_withheld");
  assert.equal(independent.comparison_complete,true);
 });
+
+test("malformed parcel identity cannot retain candidate status in dossier or quote projection",()=>{
+ for(const value of [null,12345678901,"1234567890","123456789012","1234567890A",["12345678901"]]){
+  const input=structuredClone(fixture);input.identity.parcel.ASSESSOR_N=value;
+  const d=makeDossier(input);
+  assert.equal(d.identity_status,"identity_mismatch");
+  assert.ok(Object.values(d.fields).every(f=>f.value===null&&f.candidates.length===0));
+  assert.equal(summarizeQuoteReview(d,GENERAL_PROFILE).source_candidates,0);
+  assert.ok(projectQuote(d,GENERAL_PROFILE).pages.flatMap(p=>p.questions).filter(q=>q.field!==null).every(q=>q.status==="identity_unresolved"));
+ }
+ assert.equal(makeDossier(fixture).identity_status,"parcel_candidate");
+});
