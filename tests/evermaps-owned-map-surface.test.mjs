@@ -108,3 +108,38 @@ test('Public example preserves evidence limits and unknowns',()=>{
  assert.match(panel,/no real offers or points are activated/);
  assert.match(panel,/no affiliation or endorsement is implied/i);
 });
+
+test('Yakima public-place consumer joins exact property and FAIE point receipts, with review only',async()=>{
+ const {projectYakimaPlaceEvidence:project}=await import('../systemia/evermaps/yakima-place-evidence.mjs');
+ const county='https://maps.yakimacounty.us/server/rest/services/Assessor/Taxlots/FeatureServer/2';
+ const addressSource='https://maps.yakimacounty.us/server/rest/services/Addressing/BuildingAddresses/FeatureServer/0';
+ const footprintSource='https://maps.yakimacounty.us/server/rest/services/Assessor/Taxlots/MapServer/5';
+ const zoneSource='https://hazards.fema.gov/arcgis/rest/services/public/NFHL/MapServer/28';
+ const asOf='2026-12-29T23:00:00Z',retrieved_at='2026-12-29T20:00:00Z';
+ // Invented test parcel, point and zone: not facts about any of the named facilities.
+ const point={latitude:46.6,longitude:-120.5,parcel_number:'00000000001',method:'building_footprint',address_object_id:1,footprint_object_id:2,source_ref:addressSource+'#objectid=1; '+footprintSource+'#objectid=2'};
+ const property={schema:'evercraft.insurance.yakima-research.v1',retrieved_at,human_review_required:true,quote_submission_authorized:false,request_persisted:false,identity:{status:'parcel_candidate',source_ref:county,human_review_required:true,parcel:{ASSESSOR_N:'00000000001',SITUS_ADDR:'10 N 8TH ST',SITUS_CITY:'YAKIMA',OWNER_NAME:'SYNTHETIC PRIVATE MARKER'}},building_point:{status:'footprint_point_candidate',human_review_required:true,building_point_verified:false,source_ref:addressSource,footprint_source_ref:footprintSource,point}};
+ const fema={schema:'evercraft.faie.fema-flood-point.v1',source_family:'fema-effective-nfhl',evidence_state:'REPORTED',status:'mapped_hazard_polygon_at_point',field_verification_required:true,decision_authority:false,publication_authority:false,retrieved_at,coordinates:{latitude:46.6,longitude:-120.5},source_urls:[zoneSource],hazard_polygons:[{flood_zone:'AE'}]};
+ const run=(patch={})=>project({placeId:'yakima-convention-center',propertyReceipt:property,femaReceipt:fema,asOf,...patch});
+ const good=run();
+ assert.equal(good.fema_zone.value,'AE');
+ assert.equal(good.parcel.value,'00000000001');
+ assert.equal(good.publication_authorized,false);
+ assert.equal(good.site_decision_authorized,false);
+ assert.equal(good.source_authentication_verified,false);
+ assert.equal(good.merchant_activation_authorized,false);
+ assert.ok(!JSON.stringify(good).includes('SYNTHETIC PRIVATE MARKER'));
+ assert.equal(run({placeId:'yakima-air-terminal'}).parcel.status,'target_scope_unresolved');
+ assert.equal(run({placeId:'yakima-central-library'}).parcel.value,null);
+ assert.equal(run({propertyReceipt:null}).parcel.value,null);
+ assert.equal(run({propertyReceipt:{...property,building_point:{...property.building_point,point:{...point,parcel_number:'00000000002'}}}}).building_point.value,null);
+ assert.equal(run({femaReceipt:{...fema,coordinates:{latitude:46.7,longitude:-120.5}}}).fema_zone.value,null);
+ assert.equal(run({femaReceipt:{...fema,hazard_polygons:[{flood_zone:'AE'},{flood_zone:'X'}]}}).fema_zone.value,null);
+ assert.equal(run({femaReceipt:{...fema,hazard_polygons:[]}}).fema_zone.value,null);
+ assert.equal(run({propertyReceipt:{...property,retrieved_at:'2027-01-01T00:00:00Z'}}).parcel.value,null);
+ assert.equal(run({femaReceipt:{...fema,retrieved_at:'2026-12-28T20:00:00Z'}}).fema_zone.value,null);
+ assert.equal(run({propertyReceipt:{...property,identity:{...property.identity,source_ref:'https://example.invalid'}}}).parcel.value,null);
+ assert.equal(run({propertyReceipt:{...property,building_point:{...property.building_point,status:'agent_asserted_point'}}}).building_point.value,null);
+ assert.throws(()=>run({placeId:'unknown'}),/public_place_required/);
+ assert.throws(()=>run({asOf:undefined}),/explicit_as_of_required/);
+});
