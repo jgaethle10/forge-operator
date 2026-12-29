@@ -30,6 +30,7 @@ import secrets
 import subprocess
 import sys
 import threading
+import time
 from urllib.parse import urlsplit
 import wave
 
@@ -123,6 +124,7 @@ class Studio:
         self.bella_candidate_attempts = 0
         self.bella_mic_lock = threading.Lock()
         self.bella_mic_attempts = 0
+        self.bella_reply_ticket = None
         self.executor = ThreadPoolExecutor(max_workers=1, thread_name_prefix="voice-foundry")
 
     @staticmethod
@@ -165,7 +167,53 @@ class Studio:
             if self.bella_mic_attempts >= 12:
                 raise OverflowError("BELLA_MIC_TRIAL_LIMIT")
             self.bella_mic_attempts += 1
-            return bella_pilot.audit_microphone(raw)
+            with self.lock:
+                self.bella_reply_ticket = None
+            review = bella_pilot.audit_microphone(raw)
+            # Only the fixed synthetic phrase can unlock the original callback
+            # response. Do not trust a browser-supplied transcript or WER.
+            heard = review.get("heard")
+            matched = (
+                review.get("schema") == "evercraft.bella.microphone-review.v1"
+                and review.get("status") == "text_match_needs_human_review"
+                and type(review.get("word_error_rate")) in (int, float)
+                and review["word_error_rate"] == 0
+                and isinstance(heard, str)
+                and " ".join(heard.strip().rstrip(".!?").lower().split())
+                    == " ".join(bella_pilot.MIC_PHRASE.rstrip(".!?").lower().split())
+                and all(isinstance(review.get(k), str) and re.fullmatch(r"[a-f0-9]{64}", review[k])
+                        for k in ("audio_sha256", "evidence_digest", "model_sha256", "cli_sha256"))
+            )
+            review["reply_available"] = bool(matched)
+            if matched:
+                ticket = secrets.token_hex(32)
+                with self.lock:
+                    self.bella_reply_ticket = (ticket, time.monotonic() + 120,
+                                               review["audio_sha256"], review["evidence_digest"])
+                review["reply_ticket"] = ticket
+            return review
+        finally:
+            self.bella_mic_lock.release()
+
+    def reply_to_bella_mic(self, ticket):
+        if os.environ.get("BELLA_COACH_LOCAL_ASR") != "1":
+            raise ValueError("BELLA_LOCAL_ASR_DISABLED")
+        if not isinstance(ticket, str) or not re.fullmatch(r"[a-f0-9]{64}", ticket):
+            raise ValueError("BELLA_REPLY_TICKET_REQUIRED")
+        if not self.bella_mic_lock.acquire(blocking=False):
+            raise OverflowError("BELLA_MIC_BUSY")
+        try:
+            with self.lock:
+                current = self.bella_reply_ticket
+                if (current is None or time.monotonic() > current[1]
+                    or not secrets.compare_digest(ticket, current[0])):
+                    raise ValueError("BELLA_REPLY_TICKET_INVALID")
+                self.bella_reply_ticket = None
+            jobid, review = self.submit_bella_pilot("callback")
+            return {"jobId": jobid, "state": "queued", "pilot": review,
+                    "microphone_audio_sha256": current[2],
+                    "microphone_evidence_digest": current[3],
+                    "synthetic_turn_only": True, "live_conversation_verified": False}
         finally:
             self.bella_mic_lock.release()
 
@@ -386,7 +434,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send_json(422, {"error": "LOCAL_MICROPHONE_AUDIT_HELD"})
             except OverflowError:
                 return self.send_json(429, {"error": "MICROPHONE_TRIAL_LIMIT"})
-        if path not in ("/api/render", "/api/bella-pilot", "/api/bella-wording") and not is_review:
+        if path not in ("/api/render", "/api/bella-pilot", "/api/bella-wording", "/api/bella-mic-reply") and not is_review:
             return self.send_json(404, {"error": "NOT_FOUND"})
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
             return self.send_json(415, {"error": "JSON_REQUIRED"})
@@ -406,6 +454,10 @@ class Handler(BaseHTTPRequestHandler):
                 saved = self.server.studio.save_review(
                     parts[2], data["scores"], data["notes"], data["fluent"])
                 return self.send_json(200, saved)
+            if path == "/api/bella-mic-reply":
+                if set(data) != {"ticket"}:
+                    raise ValueError("BELLA_REPLY_TICKET_REQUIRED")
+                return self.send_json(202, self.server.studio.reply_to_bella_mic(data["ticket"]))
             if path == "/api/bella-wording":
                 if set(data) != {"scenario", "followup"}:
                     raise ValueError("SYNTHETIC_SCENARIO_REQUIRED")
@@ -508,6 +560,8 @@ Hear the result using Evercraft's local Kokoro engine.</p>
   <button id="micStop" type="button" disabled>Stop and check</button></div>
   <p class="muted">Up to 12 seconds. Explicit recording and stop; no browser speech recognition service. The local model must be configured. Recording and transcript files are deleted after the trial.</p>
   <p id="micStatus" role="status" aria-live="polite"></p>
+  <button id="micReply" type="button" disabled>Hear Bella reply to this practice phrase</button>
+  <p class="muted">A matching recognition result enables one original callback reply for two minutes. This is a controlled turn, not a live call.</p>
 </div>
 <div class="panel" id="result" aria-live="polite">
   <div class="eyebrow">Private listening room</div>
@@ -657,7 +711,14 @@ saveCandidate.addEventListener("click",()=>{
 });
 const micRecord=document.getElementById("micRecord"),micStop=document.getElementById("micStop");
 const micStatus=document.getElementById("micStatus"),micConsent=document.getElementById("micConsent");
-let micState=null;
+let micState=null,micReplyTicket=null,micGeneration=0;
+const micReply=document.getElementById("micReply");
+function clearMicReply(){micReplyTicket=null;micReply.disabled=true;}
+micReply.addEventListener("click",()=>{
+  if(!micConsent.checked||!micReplyTicket||button.disabled||bellaButton.disabled)return;
+  const ticket=micReplyTicket;clearMicReply();
+  runAudition("/api/bella-mic-reply",{ticket});
+});
 function stopMicTracks(state){
   if(!state)return;
   clearTimeout(state.timer);
@@ -693,6 +754,8 @@ async function finishMic(send){
       "X-Bella-Practice-Consent":"synthetic-only"},body:pcmWav(state)});
     if(!response.ok)throw Error("Local recognizer not configured or trial held. No hosted recognition fallback.");
     const d=await response.json();
+    if(state.generation!==micGeneration||!micConsent.checked)return;
+    if(d.reply_available===true&&typeof d.reply_ticket==="string"){micReplyTicket=d.reply_ticket;micReply.disabled=false;}
     micStatus.textContent="Heard: "+d.heard+" | Word error rate: "+(typeof d.word_error_rate==="number"?(d.word_error_rate*100).toFixed(1)+"%":"unavailable")+" | Local audit time: "+d.elapsed_ms+" ms. Human review required.";
   }catch(e){micStatus.textContent=e.message}
   finally{state.chunks=[];micRecord.disabled=false;}
@@ -700,8 +763,9 @@ async function finishMic(send){
 micRecord.addEventListener("click",async()=>{
   if(!micConsent.checked){micStatus.textContent="Confirm the synthetic microphone test first.";return;}
   if(micState||micRecord.disabled)return;
+  clearMicReply();micGeneration+=1;
   micRecord.disabled=true;micStatus.textContent="Requesting microphone permission…";
-  const state={chunks:[],samples:0,rate:0,stream:null,context:null};
+  const state={chunks:[],samples:0,rate:0,stream:null,context:null,generation:micGeneration};
   micState=state;
   try{
     if(!navigator.mediaDevices?.getUserMedia)throw Error("Microphone access unavailable in this browser.");
@@ -728,7 +792,7 @@ micRecord.addEventListener("click",async()=>{
   }catch(e){if(micState===state)micState=null;stopMicTracks(state);micRecord.disabled=false;micStop.disabled=true;micStatus.textContent="Microphone test unavailable.";}
 });
 micStop.addEventListener("click",()=>finishMic(true));
-micConsent.addEventListener("change",()=>{if(!micConsent.checked){finishMic(false);micStatus.textContent="Practice consent withdrawn."; }});
+micConsent.addEventListener("change",()=>{if(!micConsent.checked){micGeneration+=1;clearMicReply();finishMic(false);micStatus.textContent="Practice consent withdrawn."; }});
 window.addEventListener("pagehide",()=>{if(micState){stopMicTracks(micState);micState=null;}});
 initialize();
 </script>
