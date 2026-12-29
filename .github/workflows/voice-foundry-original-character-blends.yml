@@ -30,17 +30,20 @@ jobs:
           python systemia/media-studio/voice-foundry-original-character-recipes.py --verify-only
           python -m unittest discover -s systemia/media-studio -p test_voice_foundry_original_character_recipes.py -v
       - name: Install native owned inference dependencies and encoding
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq espeak-ng libsndfile1 ffmpeg
-          python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'soundfile>=0.12,<1.0'
+          python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'torch==2.15.0' 'misaki==0.9.4' 'spacy==3.8.18' 'transformers==5.23.0' 'huggingface-hub==2.4.0' 'soundfile>=0.12,<1.0'
       - name: Synthesize genuine synthetic character blends, not human voice clones
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         env:
           HF_HUB_DISABLE_TELEMETRY: '1'
         run: |
           python systemia/media-studio/voice-foundry-original-character-recipes.py \
             --output voice-foundry-original-synthetic-private
       - name: Check four unique renders, receipts, and release prohibitions
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           python - <<'PY'
           import hashlib,json,pathlib,wave
@@ -68,8 +71,13 @@ jobs:
           print('PASS: 4 distinct rendered derived voice profiles, no Bella master touched')
           PY
       - uses: actions/upload-artifact@v4
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         with:
           name: evercraft-four-derived-original-character-voices-private
           path: voice-foundry-original-synthetic-private/
           retention-days: 7
           if-no-files-found: error
+      - name: Report native audio review hold
+        if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch') }}
+        run: |
+          echo 'REVIEW_HELD: native rendering and audio upload require explicit private-repository dispatch.'

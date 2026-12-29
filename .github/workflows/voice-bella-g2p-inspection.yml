@@ -31,7 +31,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq espeak-ng
-          python -m pip install --disable-pip-version-check 'kokoro==0.9.4'
+          python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'torch==2.15.0' 'misaki==0.9.4' 'spacy==3.8.18' 'transformers==5.23.0' 'huggingface-hub==2.4.0'
       - name: Inspect exact Bella script using Kokoro front end without neural inference
         env:
           HF_HUB_DISABLE_TELEMETRY: '1'
@@ -51,6 +51,7 @@ jobs:
           print('PASS: native English phonemes, no model inference or private recording')
           PY
       - name: Preserve phoneme/stress diagnostics only, no audio
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         uses: actions/upload-artifact@v4
         with:
           name: bella-kokoro-native-g2p-stress-private-review

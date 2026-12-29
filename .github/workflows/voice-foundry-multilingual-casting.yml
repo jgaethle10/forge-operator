@@ -32,15 +32,18 @@ jobs:
           python systemia/media-studio/voice-foundry-multilingual-casting.py --verify-only
           python -m unittest discover -s systemia/media-studio -p test_voice_foundry_multilingual_casting.py -v
       - name: Install original Kokoro runtime and audio codec
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq espeak-ng libsndfile1 ffmpeg
-          python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'soundfile>=0.12,<1.0'
+          python -m pip install --disable-pip-version-check 'kokoro==0.9.4' 'torch==2.15.0' 'misaki==0.9.4' 'spacy==3.8.18' 'transformers==5.23.0' 'huggingface-hub==2.4.0' 'soundfile>=0.12,<1.0'
       - name: Render real native English Spanish and Brazilian Portuguese speech
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           python systemia/media-studio/voice-foundry-multilingual-casting.py \
             --output voice-foundry-casting-review
       - name: Independently validate original WAVs MP3s and review holds
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         run: |
           python - <<'PY'
           import hashlib,json,pathlib,wave
@@ -75,8 +78,13 @@ jobs:
           print('PASS: 8 authentic voice-pack WAV/MP3 auditions; Spanish and Portuguese source; Bella not modified')
           PY
       - uses: actions/upload-artifact@v4
+        if: ${{ github.event.repository.private == true && github.event_name == 'workflow_dispatch' }}
         with:
           name: evercraft-voice-foundry-eight-private-multilingual-auditions
           path: voice-foundry-casting-review/
           retention-days: 7
           if-no-files-found: error
+      - name: Report native audio review hold
+        if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch') }}
+        run: |
+          echo 'REVIEW_HELD: native rendering and audio upload require explicit private-repository dispatch.'
