@@ -26,3 +26,32 @@ Recovered GlobalEVExplorer original member SHA-256 b9ba833ae1b3063899a40d9a40670
 The archived observed usage schema member SHA-256 2d9623765335077ccec16253bd424584d19b026e7008bc05cb02ff2ce10fe1e6 admits custom periods and estimated status; the owned observed-session adapter now explicitly excludes estimates, modeled evidence, invalid/nonpositive supplied confidence, missing source references and invalid custom intervals. Imported partial observations remain distinct and can pass the narrow structural guard when valid. Excluded originals remain in custody; structural admission is not a rights decision or proof of observed facts. No migration or network activation is authorized.
 
 Existing continuity inspection includes the parity metadata; no second heartbeat, external source request, new store, commercial release or automatic historical import. Recovery order: reconcile country/source scope, source/member hashes and exact existing equivalent routes first; implement and independently test one compatible layer at a time, retaining original semantics and caps without claiming completeness. The prior c44c6fafb834a3a95e1f83cdd4b3b3a4492ac622 passed 18/18 CI workflows. Revalidate the new exact head separately.
+
+
+## Dec 29 source recovery checkpoint: exact engineering and actual published aggregates
+
+At exact head 5400c8041c611b4946a12a281aabc0c8b375a6a8 all 18 observed CI workflows succeeded. Supersedes the historical one-of-15 mapping statement above: all 15 original entity types now have owned adapter routes, with scoped paginated read review, site evidence review and three-node research assembly. These are tested synthetic engineering capabilities, not a restored live corpus. No new runtime or customer admission.
+
+### Existing PennDOT candidate — independent primary readback
+
+[Official PennDOT NEVI program](https://www.pa.gov/agencies/penndot/research-planning-and-innovation/electric-vehicles-and-alternative-fuels/national-electric-vehicle-infrastructure-nevi-formula-program), usage table read December 29, 2026. Program scope: Pennsylvania NEVI-funded stations. Publisher says quarterly updates about one month after quarter end.
+
+| Period | Published sessions | Published kWh | Derived kWh/session |
+| --- | ---: | ---: | ---: |
+| 2026-07-01 through 2026-09-30 | 49378 | 1928079 | 39.05 |
+| 2023-12-21 through 2026-09-30, cumulative | 195601 | 7716233 | 39.45 |
+| Pre-Q3 residual, calculated cumulative less Q3 | 146223 | 5788154 | 39.58 |
+
+The residual is arithmetic conditional on the two table scopes being consistent, not an independently published prior-quarter measurement. The cumulative figure includes Q3; never add them. Program aggregate is not station-level observations, utilization, contemporaneous station count or a forecast. No commercial redistribution clearance inferred from public visibility. Original registry's PennDOT operational status candidate remains separate. None of these values added to AliEV's historical spatial-session corpus.
+
+### Existing Boulder lane — license and freshness discrepancy
+
+[Official metadata](https://www.arcgis.com/sharing/rest/content/items/95992b3938be4622b07f0b05eba95d4c/info/metadata/metadata.xml?format=default&output=html) identifies one row per transaction for city-owned charging stations and CC0, quarterly nominal cadence. [Primary ArcGIS service schema](https://services.arcgis.com/ePKBjXrBZ2vEEgWd/arcgis/rest/services/Electric_Vehicle_Charging_Station_Data/FeatureServer/0?f=pjson) read December 29 exposes a non-spatial table and `dataLastEditDate=1701895620243` (2023-12-06T20:47:00.243Z). This is server edit metadata, not latest observation. Count-only query inaccessible from this environment. Do not assert new 2024–26 rows, refresh receipts or site coordinates. Existing Boulder adapter and historical December 2023 cutoff require reconciliation before a new import; do not create another ingestor.
+
+### International benchmark candidate, not mapped site coverage
+
+[Kim et al., A dataset for multi-faceted analysis of electric vehicle charging transactions](https://pmc.ncbi.nlm.nih.gov/articles/PMC10907370/) reports 72,856 sessions across 2,119 chargers during September 30 2021–September 30 2022, with charger location categories and energy/duration fields. Paper reports CC BY 4.0 for [Figshare dataset DOI](https://doi.org/10.6084/m9.figshare.22495141.v1); repository access failed, exact dataset terms/bytes unverified. Contains user and transaction identifiers, so no raw download or identity ingestion attempted. Only privacy-reviewed non-identifying aggregate acquisition may be considered, with attribution and actual scope confirmed. Do not claim geographic site coverage from anonymized categories or sum with US historical corpus. Check existing international source records for duplicate first.
+
+### Owned host acquisition handoff — no execution in this session
+
+Reuse the existing source recovery lane and current owner-approved host workflow, not a new scheduler. First obtain original WSDOT 2025 point ZIP from the official directory https://data.wsdot.wa.gov/geospatial/DOT_TDO/TrafficGeoportal/ and confirm the published size 693515 bytes; preserve original bytes and SHA-256 in the existing evidence custody location, capture metadata and applicable planning-use restrictions, inspect member list before extraction, then convert using actual declared CRS and run existing archive review. Size alone is not authenticity. Reconcile with annual point and consolidated workbook sources before import. The other 20 exact filenames are documented in existing #2985 commercial source register (head 4e5b928c1554f2585c8eee253258fed8b44d9506). Host/network unavailable in this session; no new source files obtained. No automatic runtime dispatch, paid source, data ingestion, or commercial release.
