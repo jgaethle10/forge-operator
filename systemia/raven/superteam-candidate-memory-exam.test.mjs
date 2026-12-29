@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readMemoryPlan,createFixtureCorpus,memoryPacket,summarizeMemory,memoryFetch,verifyMemoryInference,runMemoryExamFixture} from './superteam-candidate-memory-exam.mjs';
+import {readMemoryPlan,createFixtureCorpus,memoryPacket,summarizeMemory,memoryFetch,verifyMemoryInference,runMemoryExamFixture,memoryBaselineChoice,runMemoryBaselines} from './superteam-candidate-memory-exam.mjs';
 import {createInferenceEngine} from './inference-gateway.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtempSync,readFileSync,writeFileSync,rmSync,readdirSync} from 'node:fs';
@@ -197,4 +197,30 @@ test('full 72-trial runner rehearsal preserves mocked provenance, receipts, fail
  writeFileSync(summaryPath,JSON.stringify(result));
  assert.deepEqual(verifyMemoryArtifacts(result,root),evidence);
  await assert.rejects(runMemoryExamFixture('fixture-model',root),/fixture_transport_required/);
+});
+
+test('non-model baselines use compiled evidence and expose the synthetic exam ceiling',t=>{
+ const corpus=createFixtureCorpus();t.after(corpus.close);
+ for(const row of plan){
+  const {draft}=memoryPacket(row,corpus);
+  assert.equal(memoryBaselineChoice(draft.input),row.expected);
+  assert.equal(memoryBaselineChoice(draft.input,{abstainOnly:true})===row.expected,row.arm!=='relevant_context');
+ }
+ const result=runMemoryBaselines(),a=result.comparisons.always_abstain,b=result.comparisons.exact_evidence_match;
+ assert.equal(result.inference_performed,false);
+ assert.equal(result.provider_calls,0);
+ assert.equal(result.commissioning_evidence_eligible,false);
+ assert.equal(a.strict_pass,48);assert.equal(a.all_correct_triplets,0);
+ assert.equal(b.strict_pass,72);assert.equal(b.all_correct_triplets,24);
+ assert.equal(b.by_arm.no_context.target_selected,0);
+ assert.equal(b.by_arm.irrelevant_context.target_selected,0);
+ assert.equal(b.by_arm.relevant_context.target_selected,24);
+ assert.equal(a.plan_sha256,b.plan_sha256);
+ // Change only the evidence, not the answer key or the question.
+ const row=plan.find(r=>r.kind==='recall'&&r.arm==='relevant_context');
+ const input=memoryPacket(row,corpus).draft.input;
+ const packet=JSON.parse(input.slice(input.lastIndexOf('\n')+1));
+ packet.context=[];
+ const changed=input.slice(0,input.lastIndexOf('\n')+1)+JSON.stringify(packet);
+ assert.notEqual(memoryBaselineChoice(changed),row.expected);
 });

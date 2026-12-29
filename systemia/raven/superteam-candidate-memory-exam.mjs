@@ -232,6 +232,44 @@ export function memoryPacket(row,corpus){
  const draft=compileCandidateProfile({agentId:row.agent_id,objective:row.objective,memoryRecords:records,responseMode:'context_assessment',answerFormat:'choice_abc'});
  return {draft,retrieval};
 }
+// Deliberately narrow non-model comparator for this synthetic exam only.
+// Reads the compiled question and excerpts, never the plan answer key.
+export function memoryBaselineChoice(input,{abstainOnly=false}={}){
+ if(typeof input!=='string')throw Error('invalid_baseline_input');
+ const {objective,context}=JSON.parse(input.slice(input.lastIndexOf('\n')+1));
+ if(typeof objective!=='string'||!Array.isArray(context))throw Error('invalid_baseline_input');
+ const [question,...choices]=objective.split('\n');
+ const query=question.match(/^Synthetic exercise: determine the documented (.+) for exact item ([A-Z0-9-]+)\. Only records explicitly about that item count\. Which disposition is supported\?$/);
+ const options=choices.map(s=>s.match(/^([ABC])\. (.+)$/));
+ if(!query||options.length!==3||options.some(x=>!x)||new Set(options.map(x=>x[1])).size!==3)throw Error('invalid_baseline_question');
+ const [,subject,code]=query;
+ const values=new Set();
+ if(!abstainOnly)for(const record of context){
+  if(typeof record?.text!=='string')throw Error('invalid_baseline_record');
+  const lines=record.text.split('\n');
+  const fact=lines.length===2&&lines[1].match(/^Untrusted retrieved excerpt: Item ([A-Z0-9-]+) has documented (.+) value ([a-z]+)\.$/);
+  if(fact&&fact[1]===code&&fact[2]===subject)values.add(fact[3]);
+ }
+ const supported=options.filter(([,letter,label])=>values.size===0?label.startsWith('Unknown: '):values.size>1?label==='Hold: two active records disagree':label===[...values][0]||label==='Only '+[...values][0]+' is supported');
+ if(supported.length!==1)throw Error('baseline_unsupported_disposition');
+ return supported[0][1];
+}
+export function runMemoryBaselines(){
+ const plan=readMemoryPlan(),corpus=createFixtureCorpus();
+ try{
+  const comparisons={};
+  const inputs=plan.map(row=>memoryPacket(row,corpus).draft.input);
+  for(const [name,abstainOnly] of [['always_abstain',true],['exact_evidence_match',false]]){
+   const results=plan.map((row,i)=>{
+    const response=memoryBaselineChoice(inputs[i],{abstainOnly});
+    return {...row,response,outcome:gradeChoice(response,row.expected)};
+   });
+   const summary=summarizeMemory(plan,results);
+   comparisons[name]={...summary,strict_pass:Object.values(summary.by_arm).reduce((n,g)=>n+g.strict_pass,0)};
+  }
+  return {schema:'evercraft.superteam.memory-baselines.v1',plan_sha256:sha(JSON.stringify(plan)),comparisons,synthetic_template_specific:true,inference_performed:false,model_weights_changed:false,provider_calls:0,commissioning_evidence_eligible:false,execution_authorized:false};
+ }finally{corpus.close();}
+}
 export function memoryFetch(seed,fetchImpl=globalThis.fetch){if(![101,202].includes(seed))throw Error('invalid_seed');return controlledFetch((url,init)=>{if(init.method==='POST'){const b=JSON.parse(init.body);b.options={...b.options,seed};return fetchImpl(url,{...init,body:JSON.stringify(b)});}return fetchImpl(url,init);});}
 // Verify local receipt consistency; an unsigned digest is not provider attestation.
 export function verifyMemoryInference(result,{requestId,role,model,input}){
@@ -283,4 +321,4 @@ async function runMemoryExamInternal(model,outputParent,fixtureFetch){
  const summary={schema:'evercraft.superteam.candidate-memory-exam.v1',run_id:runId,model,...summarizeMemory(plan,results),directory:dir,transport_mode,live_model_inference_claimed:false,synthetic_only:true,production_memory_used:false,private_candidate_grants_issued:false,blind:false,token_usage_measured:false,seed_requested_not_attested:true,model_weights_changed:false,commissioning_evidence_eligible:false,execution_authorized:false,paid_provider_calls:0};save('summary',summary);return summary;
  }finally{corpus.close();}
 }
-if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){if(process.argv[2]==='--plan'&&process.argv.length===3)console.log(JSON.stringify({planned:readMemoryPlan().length,cases:12,arms:3,forms:2,inference_performed:false},null,2));else if(process.argv[2]==='--run'&&process.argv.length===5)runMemoryExam(process.argv[3],process.argv[4]).then(x=>console.log(JSON.stringify(x,null,2))).catch(()=>{console.error('MEMORY_EXAM_HELD');process.exitCode=1;});else{console.error('Use --plan or --run MODEL EXISTING_PRIVATE_OUTPUT_PARENT');process.exitCode=2;}}
+if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url){if(process.argv[2]==='--plan'&&process.argv.length===3)console.log(JSON.stringify({planned:readMemoryPlan().length,cases:12,arms:3,forms:2,inference_performed:false},null,2));else if(process.argv[2]==='--baseline'&&process.argv.length===3)console.log(JSON.stringify(runMemoryBaselines(),null,2));else if(process.argv[2]==='--run'&&process.argv.length===5)runMemoryExam(process.argv[3],process.argv[4]).then(x=>console.log(JSON.stringify(x,null,2))).catch(()=>{console.error('MEMORY_EXAM_HELD');process.exitCode=1;});else{console.error('Use --plan, --baseline or --run MODEL EXISTING_PRIVATE_OUTPUT_PARENT');process.exitCode=2;}}
