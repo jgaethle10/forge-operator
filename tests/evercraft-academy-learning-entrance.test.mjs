@@ -59,7 +59,7 @@ test('existing training preview offers a return to the shared learning entrance'
  assert.match(training,/href="\.\/learning\.html"/);
 });
 
-import {validate as validateEvidenceCatalog} from '../scripts/academy-project-lessons.mjs';
+import {render as renderEvidenceCatalog,validate as validateEvidenceCatalog} from '../scripts/academy-project-lessons.mjs';
 import {prepare as prepareFallenCandidates} from '../scripts/academy-fallen-handoff.mjs';
 test('recovered canonical curriculum is complete, source-bound and non-executable',()=>{
  const c=validateEvidenceCatalog(JSON.parse(readFileSync('docs/education/academy-evidence-lessons.v1.json','utf8')));
@@ -77,4 +77,16 @@ test('recovered canonical curriculum is complete, source-bound and non-executabl
  }
  const lib=readFileSync(resolve(dirname(path),'library.html'),'utf8');
  for(const l of c.lessons)assert.ok(!lib.includes('data-lesson="'+l.id+'"'));
+});
+
+test('review-only curriculum projection exactly matches the existing renderer',()=>{
+ const catalog=validateEvidenceCatalog(JSON.parse(readFileSync('docs/education/academy-evidence-lessons.v1.json','utf8')));
+ const html=readFileSync('docs/education/academy-shared-curriculum-review.html','utf8');
+ const blocks=[...html.matchAll(/<!-- academy-evidence-lessons:start -->[\s\S]*?<!-- academy-evidence-lessons:end -->/g)];
+ assert.equal(blocks.length,1);
+ assert.equal(blocks[0][0],renderEvidenceCatalog(catalog,'training'));
+ assert.equal(catalog.lessons.reduce((n,l)=>n+l.minutes,0),92);
+ assert.doesNotMatch(html,/<(?:script|iframe|form|video|audio)\b/i);
+ assert.match(html,/CONTENT REVIEW ONLY/);
+ assert.match(html,/noindex,nofollow/);
 });
