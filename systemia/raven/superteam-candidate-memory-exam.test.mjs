@@ -85,3 +85,26 @@ test('paired memory contrasts distinguish valid answers from recorded failures a
  assert.equal(perfect.paired_comparisons.no_context.both_correct,24);
  assert.equal(perfect.paired_comparisons.no_context.paired_disposition_accuracy_delta,0);
 });
+
+test('memory plans and observed rows retain exact pinned trial identity and answer keys',t=>{
+ const corpus=createFixtureCorpus();t.after(corpus.close);
+ const p=plan.find(r=>r.arm==='relevant_context'),i=plan.indexOf(p);
+ const valid={...p,response:p.expected,outcome:'strict_pass'};
+ const baseline=summarizeMemory(plan,[valid]);
+ assert.match(baseline.plan_sha256,/^sha256:[a-f0-9]{64}$/);
+ assert.equal(baseline.by_arm.relevant_context.strict_pass,1);
+ assert.equal(summarizeMemory(plan,[]).plan_sha256,baseline.plan_sha256);
+ const wrong=['A','B','C'].find(x=>x!==p.expected);
+ for(const patch of [{case_id:'other'},{kind:'unknown'},{form:99},{arm:'no_context'},{agent_id:'other'},{objective:'Substituted question'},{expected:wrong},{target_answer:wrong},{seed:999}]){
+  const altered={...p,...patch};
+  const alteredPlan=plan.map((r,j)=>j===i?altered:r);
+  assert.throws(()=>summarizeMemory(alteredPlan,[{...valid,...patch}]),/memory_plan_binding_failure/);
+  assert.throws(()=>summarizeMemory(plan,[{...valid,...patch}]),/invalid_result/);
+  assert.throws(()=>memoryPacket(altered,corpus),/memory_trial_binding_failure/);
+ }
+ assert.throws(()=>summarizeMemory(plan.slice(1),[]),/memory_plan_binding_failure/);
+ assert.throws(()=>summarizeMemory([...plan].reverse(),[]),/memory_plan_binding_failure/);
+ const {seed,...missingSeed}=valid;
+ assert.throws(()=>summarizeMemory(plan,[missingSeed]),/invalid_result/);
+ assert.equal(memoryPacket(p,corpus).draft.agent_id,p.agent_id);
+});

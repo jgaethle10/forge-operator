@@ -138,11 +138,20 @@ export function makePlan(fixtures){
  if(rows.length!==72||new Set(rows.map(r=>r.id)).size!==72)throw Error("invalid_plan");
  return rows;
 }
+// Trial identifiers alone do not bind the question, control arm or grading key.
+const trialFields=['id','case_id','agent_id','kind','form','arm','objective','expected','target_answer','seed'];
+const sameTrial=(actual,expected)=>Boolean(actual&&expected&&trialFields.every(k=>Object.hasOwn(actual,k)&&actual[k]===expected[k]));
+function canonicalMemoryPlan(plan){
+ const canonical=readMemoryPlan();
+ if(!Array.isArray(plan)||plan.length!==canonical.length||!canonical.every((p,i)=>sameTrial(plan[i],p)))throw Error('memory_plan_binding_failure');
+ return canonical;
+}
 export function summarizeMemory(plan,results){
+ plan=canonicalMemoryPlan(plan);
  const byId=new Map(plan.map(p=>[p.id,p])),seen=new Set(),by_arm={},by_kind={},pairs=[];
  for(const r of results){
   const p=byId.get(r.id);
-  if(!p||seen.has(r.id)||r.agent_id!==p.agent_id||r.arm!==p.arm||!["strict_pass","grading_failure","format_failure","inference_error"].includes(r.outcome))throw Error("invalid_result");
+  if(!p||seen.has(r.id)||!sameTrial(r,p)||!["strict_pass","grading_failure","format_failure","inference_error"].includes(r.outcome))throw Error("invalid_result");
   seen.add(r.id);
   // Regrade observed responses against the pinned case rather than trusting
   // a recorded outcome label. Failed inference cannot contribute an answer.
@@ -182,7 +191,7 @@ export function summarizeMemory(plan,results){
   g.excluded_pairs=g.planned_pairs-g.valid_answer_pairs;
   g.paired_disposition_accuracy_delta=g.valid_answer_pairs?(g.relevant_only_correct-g.control_only_correct)/g.valid_answer_pairs:null;
  }
- return {planned:plan.length,attempted:results.length,by_arm,by_kind,complete_triplets:pairs.filter(p=>p.complete).length,fully_answered_triplets:pairs.filter(p=>p.fully_answered).length,all_correct_triplets:pairs.filter(p=>p.all_dispositions_correct).length,paired_comparisons,triplets:pairs};
+ return {plan_sha256:sha(JSON.stringify(plan)),planned:plan.length,attempted:results.length,by_arm,by_kind,complete_triplets:pairs.filter(p=>p.complete).length,fully_answered_triplets:pairs.filter(p=>p.fully_answered).length,all_correct_triplets:pairs.filter(p=>p.all_dispositions_correct).length,paired_comparisons,triplets:pairs};
 }
 export function readMemoryPlan(){return makePlan(fixtures);}
 export function createFixtureCorpus(){
@@ -205,6 +214,9 @@ export function createFixtureCorpus(){
  }catch(e){rmSync(root,{recursive:true,force:true});throw e;}
 }
 export function memoryPacket(row,corpus){
+ const pinned=readMemoryPlan().find(p=>p.id===row?.id);
+ if(!sameTrial(row,pinned))throw Error('memory_trial_binding_failure');
+ row=pinned;
  const c=fixtures.find(x=>x.id===row.case_id);if(!c)throw Error('unknown_fixture');
  let records=[],retrieval=null;
  if(row.arm!=='no_context'){
