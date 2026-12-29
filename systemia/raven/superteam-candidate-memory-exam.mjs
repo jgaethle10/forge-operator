@@ -144,8 +144,13 @@ export function summarizeMemory(plan,results){
   const p=byId.get(r.id);
   if(!p||seen.has(r.id)||r.agent_id!==p.agent_id||r.arm!==p.arm||!["strict_pass","grading_failure","format_failure","inference_error"].includes(r.outcome))throw Error("invalid_result");
   seen.add(r.id);
-  const expected=r.outcome==="strict_pass"?p.expected:null;
-  if(expected!==null&&r.response?.trim()!==expected)throw Error("invalid_pass");
+  // Regrade observed responses against the pinned case rather than trusting
+  // a recorded outcome label. Failed inference cannot contribute an answer.
+  if(r.outcome==="inference_error"){
+   if(r.response!==undefined)throw Error("inference_error_with_response");
+  }else if(gradeChoice(r.response,p.expected)!==r.outcome){
+   throw Error(r.outcome==="strict_pass"?"invalid_pass":"outcome_response_mismatch");
+  }
   for(const [groups,key] of [[by_arm,p.arm],[by_kind,p.kind+":"+p.arm]]){
    const g=groups[key]??={attempted:0,strict_pass:0,grading_failure:0,format_failure:0,inference_error:0,target_selected:0};
    g.attempted++;g[r.outcome]++;

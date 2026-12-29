@@ -41,3 +41,23 @@ test('transport rejects external origins and preserves generation controls',asyn
  await assert.rejects(f('https://example.com/api/generate',{method:'POST'}),/local_only/);
  assert.throws(()=>memoryFetch(999),/invalid_seed/);assert.equal(seen.length,1);
 });
+
+
+test('memory summary regrades all observed responses and excludes inference errors from target counts',()=>{
+ const p=plan.find(r=>r.arm==='relevant_context');
+ const wrong=['A','B','C'].find(x=>x!==p.expected);
+ for(const row of [
+  {...p,response:p.expected,outcome:'grading_failure'},
+  {...p,response:wrong,outcome:'format_failure'},
+  {...p,response:'unparseable',outcome:'grading_failure'}
+ ])assert.throws(()=>summarizeMemory(plan,[row]),/outcome_response_mismatch/);
+ assert.throws(()=>summarizeMemory(plan,[{...p,response:wrong,outcome:'strict_pass'}]),/invalid_pass/);
+ assert.throws(()=>summarizeMemory(plan,[{...p,response:p.target_answer,outcome:'inference_error'}]),/inference_error_with_response/);
+ const result=summarizeMemory(plan,[{...p,outcome:'inference_error'}]);
+ assert.equal(result.by_arm.relevant_context.inference_error,1);
+ assert.equal(result.by_arm.relevant_context.target_selected,0);
+ assert.equal(result.complete_triplets,0);
+ const valid=summarizeMemory(plan,[{...p,response:wrong,outcome:'grading_failure'}]);
+ assert.equal(valid.by_arm.relevant_context.grading_failure,1);
+ assert.equal(valid.by_arm.relevant_context.strict_pass,0);
+});
