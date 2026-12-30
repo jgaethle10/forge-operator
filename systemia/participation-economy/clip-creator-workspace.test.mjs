@@ -1,0 +1,14 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {planClipCreatorWorkspace as plan} from "./clip-creator-workspace.mjs";
+const creator={id:"creator:one",adult_verified:true,consent_recorded:true};
+const asset={id:"asset:one",creator_id:creator.id,rights_review:"approved",original_work:true,privacy_review:"approved"};
+const home={outlet:"home",account_ref:"account:home",account_owner:"evercraft_owned",publish_opt_in:true,permission_ref:"permission:one",editorial_review:"approved"};
+const youtube={...home,outlet:"youtube",account_ref:"account:personal",account_owner:"creator_owned"};
+const studio={service:"fallen_studios",request_id:"request:one",explicit_opt_in:true,funding_source:"separate_payment",offer_ref:"offer:sample",offer_review:"approved",capacity_review:"approved"};
+test("one creator, distinct owned and independent publishing candidates",()=>{const x=plan({creator,asset,destinations:[home,youtube]});assert.equal(x.routes[0].earnings_policy,"eligible_only_under_separately_agreed_revenue_terms");assert.equal(x.routes[1].earnings_policy,"creator_retains_external_earnings");assert.ok(x.routes.every(r=>r.state==="candidate_for_authorized_publisher"&&!r.published));assert.equal(x.publisher_authority,false);});
+test("free entry not contingent on paid upgrade",()=>{const x=plan({creator,asset,destinations:[home]});assert.equal(x.paid_upgrade_required_for_earnings,false);assert.equal(x.service_requests.length,0);assert.equal(x.payouts_enabled,false);});
+test("studio opt-in is a quote candidate only",()=>{const x=plan({creator,asset,serviceRequests:[studio]});assert.equal(x.service_requests[0].state,"candidate_for_existing_payments_quote");assert.equal(x.service_requests[0].charged,false);assert.equal(x.service_requests[0].order_created,false);});
+test("automatic earnings deduction, lack of consent or capacity are held",()=>{for(const change of [{funding_source:"creator_balance"},{explicit_opt_in:false},{capacity_review:"pending"}]){const x=plan({creator,asset,serviceRequests:[{...studio,...change}]});assert.equal(x.service_requests[0].state,"held");assert.equal(x.service_requests[0].earnings_deducted,false);}});
+test("permission and privacy gates hold routes",()=>{assert.equal(plan({creator,asset,destinations:[{...home,publish_opt_in:false}]}).routes[0].state,"held");assert.equal(plan({creator,asset:{...asset,privacy_review:"pending"},destinations:[youtube]}).routes[0].state,"held");});
+test("foreign assets and duplicate destinations rejected",()=>{assert.throws(()=>plan({creator,asset:{...asset,creator_id:"other"}}),/binding/);assert.throws(()=>plan({creator,asset,destinations:[home,home]}),/duplicate/);});

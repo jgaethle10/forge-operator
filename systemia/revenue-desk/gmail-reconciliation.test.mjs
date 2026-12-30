@@ -221,3 +221,47 @@ test('single-recipient threaded notice holds possible match; ambiguous or detach
  assert.equal(ambiguous.bounce_review.contacts_held,0);
  assert.equal(ambiguous.bounce_review.unresolved_notices,1);
 });
+
+const dsn=(over={})=>({dsn_message_id:'fixture-dsn-1',original_sent_message_id:'mail-1',
+ recipient_address:'orders@acme.example',delivery_state:'permanent_failure',
+ source_kind:'gmail_delivery_status_notification',source_verified_by_operator:true,
+ occurred_at:'2026-11-19T19:15:00-08:00',...over});
+test('operator-attested hard failure applies to exact original sent recipient and wins over delay',()=>{
+ const r=reconcileGmailOutreach(args({messages:[email(1,'orders@acme.example')],
+  prospects:[prospect(),prospect({prospect_key:'other',business_email:'other@acme.example'})],
+  deliveryEvents:[dsn(),dsn(),dsn({dsn_message_id:'fixture-dsn-2',delivery_state:'temporary_delay',occurred_at:'2026-11-19T19:25:00-08:00'})]}));
+ assert.equal(r.delivery_event_coverage.accepted,2);
+ assert.equal(r.delivery_event_coverage.hard_bounces,1);
+ assert.equal(r.prospects[0].contact_state,'bounced');
+ assert.ok(r.prospects[0].reasons.includes('operator_attested_dsn_hard_bounce_hold'));
+ assert.equal(r.prospects[1].delivery_status_hold_ref,null);
+ assert.equal(r.prospects[0].send_authorized,false);
+ assert.equal(r.provider_delivery_verified,false);
+ assert.ok(!JSON.stringify(r).includes('fixture-dsn-1'));
+});
+test('temporary delay persists as hold, never inferred delivery or permission',()=>{
+ const r=reconcileGmailOutreach(args({messages:[email(1,'orders@acme.example')],deliveryEvents:[dsn({delivery_state:'temporary_delay'})]}));
+ assert.equal(r.prospects[0].contact_state,'delivery_delayed');
+ assert.equal(r.prospects[0].actionable_as_new_cold_target,false);
+ assert.equal(r.delivery_event_coverage.pending_delays,1);
+ assert.equal(reconcileGmailOutreach(args({prospects:[prospect({contact_state:'delivery_delayed'})]})).prospects[0].actionable_as_new_cold_target,false);
+});
+test('unmatched, unverified, predating and conflicting DSN evidence fails quota closed',()=>{
+ for(const ev of [dsn({recipient_address:'other@acme.example'}),dsn({source_verified_by_operator:false}),dsn({occurred_at:'2026-11-19T18:59:00-08:00'}),dsn({original_sent_message_id:'unknown'})]){
+  const r=reconcileGmailOutreach(args({messages:[email(1,'orders@acme.example')],deliveryEvents:[ev]}));
+  assert.equal(r.quota.quota_verified,false);assert.equal(r.delivery_event_coverage.rejected,1);
+  assert.equal(r.prospects[0].delivery_status_hold_ref,null);
+ }
+ const r=reconcileGmailOutreach(args({messages:[email(1,'orders@acme.example')],deliveryEvents:[dsn({delivery_state:'temporary_delay'}),dsn()]}));
+ assert.equal(r.quota.quota_verified,false);assert.equal(r.delivery_event_coverage.rejected,1);
+ assert.equal(r.prospects[0].contact_state,'bounced');
+});
+test('multi-recipient DSN applies individual holds without alias inference',()=>{
+ const recipients=['orders@acme.example','other@acme.example'];
+ const r=reconcileGmailOutreach(args({messages:[{...email(1,recipients[0]),to_addresses:recipients}],
+  prospects:[prospect(),prospect({prospect_key:'other',business_email:recipients[1]})],
+  deliveryEvents:[dsn(),dsn({recipient_address:recipients[1]})]}));
+ assert.equal(r.delivery_event_coverage.accepted,2);
+ assert.equal(r.delivery_event_coverage.hard_bounces,2);
+ assert.ok(r.prospects.every(x=>x.contact_state==='bounced'&&!x.actionable_as_new_cold_target));
+});

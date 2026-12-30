@@ -7,6 +7,14 @@ on:
       - 'tests/findmypart-self-service-search.test.mjs'
       - 'tests/findmypart-candidate-shortlist.test.mjs'
       - 'tests/findmypart-recovery-engine.test.mjs'
+      - 'tests/findmypart-edelbrock-1406-review.test.mjs'
+      - 'tests/findmypart-recovery-discovery.test.mjs'
+      - 'tests/findmypart-recovery-path-assessment.test.mjs'
+      - 'tests/findmypart-residential-investigation.test.mjs'
+      - 'tests/findmypart-residential-source-report.test.mjs'
+      - 'tests/findmypart-advisory-memory.test.mjs'
+      - 'tests/findmypart-memory-paired-benchmark.test.mjs'
+      - 'tests/findmypart-resolution-intelligence.test.mjs'
       - 'tests/findmypart-recovery-links.test.mjs'
       - 'tests/findmypart-saban-recovery-gauntlet.test.mjs'
       - 'tests/findmypart-saban-scorecard.test.mjs'
@@ -33,6 +41,7 @@ on:
       - 'tests/findmypart-resident-release-gate.test.mjs'
       - 'tests/findmypart-owned-edge-404-doctor.test.mjs'
       - 'tests/findmypart-public-inquiry.test.mjs'
+      - 'tests/findmypart-pilot-photo-intake.test.mjs'
       - 'systemia/mcp/fabric-local-runtime.mjs'
       - 'tests/findmypart-launch-system.test.mjs'
       - '.github/workflows/findmypart-launch-gate.yml'
@@ -48,6 +57,24 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Recovered functional resolution intelligence
+        run: node --test tests/findmypart-resolution-intelligence.test.mjs tests/findmypart-advisory-memory.test.mjs tests/findmypart-memory-paired-benchmark.test.mjs
+      - name: Record paired synthetic memory benchmark
+        run: node --input-type=module -e 'import {runMemoryBenchmark} from "./systemia/findmypart/memory-paired-benchmark.mjs"; console.log(JSON.stringify(runMemoryBenchmark(),null,2))' > findmypart-memory-benchmark.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: findmypart-memory-paired-benchmark
+          path: findmypart-memory-benchmark.json
+      - name: Recovered six-path discovery and residential research (synthetic)
+        run: node --test tests/findmypart-edelbrock-1406-review.test.mjs tests/findmypart-recovery-discovery.test.mjs tests/findmypart-recovery-path-assessment.test.mjs tests/findmypart-residential-investigation.test.mjs tests/findmypart-residential-source-report.test.mjs
+      - name: Private photo pilot image dependency (hosted CI only)
+        run: sudo apt-get install -y python3-pil
+      - name: Private photo pilot synthetic acceptance
+        run: |
+          node --check public/findmypart/pilot/app.mjs
+          node --check systemia/findmypart/pilot-photo-intake.mjs
+          (cd systemia/findmypart && /usr/bin/python3 -m unittest -v test_normalize_photo)
+          node --test tests/findmypart-pilot-photo-intake.test.mjs
       - name: Brand and owned first-party route acceptance
         run: node --test tests/findmypart-launch-system.test.mjs
       - name: Check frontend module and private lead handler syntax

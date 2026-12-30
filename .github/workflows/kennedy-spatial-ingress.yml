@@ -1,0 +1,31 @@
+name: Kennedy spatial ingress | offline geometry proof
+on:
+  pull_request:
+    paths:
+      - 'systemia/graphics-command/kss-*'
+      - 'systemia/world-engine/**'
+      - 'products/kennedy-space-station/*kaidance*'
+      - 'systemia/organism/kaidance-kennedy-quality-review.mjs'
+      - 'tests/kaidance-kennedy-quality-review.test.mjs'
+      - '.github/workflows/kennedy-spatial-ingress.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-audit --no-fund
+      - run: node --import tsx --test systemia/graphics-command/kss-spatial-ingress.test.mjs systemia/graphics-command/kss-world-import.test.mjs
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify held synthetic QA receipt producer and cross-language consumer
+        run: |
+          python3 -B -m unittest discover -s products/kennedy-space-station -p 'test_kaidance_quality_receipt.py' -v
+          node --test tests/kaidance-kennedy-quality-review.test.mjs

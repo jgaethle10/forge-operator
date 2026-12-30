@@ -48,6 +48,7 @@ async function main(){
  if(!Number.isSafeInteger(cap)||cap<1)throw Error('documented_provider_cap_required');
  const report=reconcileGmailOutreach({
   messages:mail.messages,
+  deliveryEvents:mail.delivery_events===undefined?[]:mail.delivery_events,
   prospects:prospects.prospects,
   organizationRegistry,
   now:new Date().toISOString(),

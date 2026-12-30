@@ -1,0 +1,16 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {projectContributionQueue as project} from './review-queue.mjs';
+const now=Date.parse('2026-12-18T06:00:00Z');
+const base={sourceUrl:'https://github.com/example/project/issues/1',policyUrl:'https://example.org/policy',checkedAt:'2026-12-18T05:00:00Z',open:true,unclaimed:true,noCompetingPR:true,eligible:true,noFee:true,rightsCleared:true,deliveryVerified:true,isolatedWorkspace:true,aiPolicy:'assisted_allowed',maintainerApproved:true,fundingVerified:true,amountMinor:10000,currency:'USD',fundingUrl:'https://example.org/funding',payoutTermsVerified:true,evidenceRef:'sha256:'+'a'.repeat(64)};
+const run=rows=>project(rows,{now});
+test('review only',()=>{const r=run([base]);assert.equal(r.candidates.length,1);assert.equal(r.execution_authorized,false);assert.equal(r.candidates[0].dispatch_authorized,false);assert.equal(r.candidates[0].payment_verified,false);});
+test('case and slash aliases held together',()=>{const r=run([base,{...base,sourceUrl:'https://github.com/Example/Project/issues/1/'}]);assert.equal(r.candidates.length,0);assert.equal(r.held.length,1);assert.ok(r.held[0].reasons.includes('duplicate_requires_reconciliation'));});
+test('conflicting duplicate held',()=>assert.equal(run([base,{...base,fundingVerified:false}]).candidates.length,0));
+test('missing evidence held',()=>assert.equal(run([{...base,evidenceRef:null}]).held.length,1));
+test('unfunded held',()=>assert.equal(run([{...base,fundingVerified:false}]).held.length,1));
+test('reject nonissue or credential url',()=>assert.equal(run([{...base,sourceUrl:'https://user@github.com/example/project/issues/1'}]).rejected,1));
+test('invalid clock rejected',()=>assert.throws(()=>project([base],{now:NaN})));
+test('bounded input',()=>assert.throws(()=>run(Array(201).fill(base))));
+test('deterministic receipt',()=>assert.equal(run([base]).receipt_hash,run([base]).receipt_hash));
+test('does not export private fields',()=>assert.ok(!JSON.stringify(run([{...base,transcript:'secret-fixture'}])).includes('secret-fixture')));

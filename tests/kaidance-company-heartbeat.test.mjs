@@ -114,6 +114,13 @@ test('company heartbeat surfaces a verified existing checkout handoff, without p
    provider_write_authorized:false,publisher_write_authorized:false});
   const result=runCompanyHeartbeat({root:'.',outDir:out,now:at});
   assert.equal(result.next_action.current_next_action.work_key,'checkout:verified-candidates');
+  const sessionReview=result.queue.candidates.find(x=>x.work_key==='aliev:session-freshness-reconcile');
+  assert.equal(sessionReview?.priority,1);
+  assert.equal(sessionReview.execution_authorized,false);
+  assert.equal(result.report.aliev_session_continuity.live_source_refresh_verified,false);
+  const sessionAction=result.next_action.candidates.find(x=>x.work_key===sessionReview.work_key);
+  assert.equal(sessionAction?.priority,3.5);
+  assert.equal(sessionAction.dispatch_authorized,false);
   assert.equal(result.next_action.execution_performed,false);
   assert.equal(result.next_action.checkout_mutations,0);
   const next=JSON.parse(fs.readFileSync(path.join(out,'next-action.json'),'utf8'));
