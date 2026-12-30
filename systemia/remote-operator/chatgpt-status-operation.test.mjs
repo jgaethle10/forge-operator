@@ -3,15 +3,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHash } from 'node:crypto';
 import { EvercraftIdentity } from '../identity/identity.mjs';
 import { verifyEvercraftSession } from '../evercraft-home/identity.mjs';
 import { EvercraftPassport } from '../passport/passport.mjs';
 import { createChatGPTStatusOperation } from './chatgpt-status-operation.mjs';
+import { createChatGPTStatusMcp } from './chatgpt-status-mcp.mjs';
+import { createStatusIntrospectionBinding } from './chatgpt-status-introspection.mjs';
 
 const NODE='evercraft-node002-nextgen', OWNER='user:synthetic-owner';
 const scope='remote_operator.remote_operator_status', product='evercraft.remote-operator';
-const issuer='https://issuer.example.test', resource='https://mcp.example.test/mcp';
+const issuer='https://issuer.example.test/', resource='https://mcp.example.test/mcp';
 const clientId='synthetic-client', issuerSubject='synthetic-issuer-owner';
 const endpoint='https://broker.example.test/nodes/'+NODE;
 const controlToken='synthetic-server-control-credential';
@@ -64,14 +66,45 @@ function setup(t,{grantScopes=[scope],grantResources=['node:'+NODE]}={}){
   const request={authorization:'Bearer synthetic-access-token',tool:'remote_operator_status',arguments:{}};
   const calls=[];
   const revoke=()=>identity.revokeSession({sessionId:session.session_id,subjectRef:OWNER});
-  const build=({bodies=[health,capacity,status,health,capacity],onFetch=()=>{},...overrides}={})=>
-    createChatGPTStatusOperation({admissionConfig:config,endpoint,controlToken,
+  const binding=({bodies=[health,capacity,status,health,capacity],onFetch=()=>{},...overrides}={})=>
+    ({admissionConfig:config,endpoint,controlToken,
       expectedIdentity:pin,fetchImpl:async(url,opts)=>{
         calls.push({url,opts});onFetch(calls.length);
         const body=bodies[calls.length-1];if(body instanceof Error)throw body;
         return new Response(JSON.stringify(body),{status:200});
       },...overrides});
-  return {build,request,calls,revoke,capacity,claims};
+  const build=options=>createChatGPTStatusOperation(binding(options));
+  // Exercise the actual introspection adapter rather than the synthetic
+  // verifyAccessToken/resolveOwnerSession pair used by the existing tests.
+  // Only the issuer, association lookup and broker transports are fixtures.
+  const issuerCalls=[], associationCalls=[];
+  const issuerState={active:true,token_use:'access',...claims};
+  delete issuerState.session_id; // never trust an issuer-supplied session binding
+  const accessToken='synthetic-access-token';
+  const tokenDigest='sha256:'+createHash('sha256').update(accessToken).digest('hex');
+  const introspectionAuth='Bearer synthetic-introspection-only-credential';
+  const association={active:true,token_sha256:tokenDigest,issuer,resource,
+    client_id:clientId,issuer_subject:issuerSubject,owner_subject_ref:OWNER,
+    session_id:session.session_id,signed_session:signed.token};
+  const introspection=createStatusIntrospectionBinding({
+    issuer,resource,clientId,issuerSubject,ownerSubjectRef:OWNER,
+    introspectionEndpoint:issuer+'introspect',introspectionAuthorization:introspectionAuth,
+    sessionKeyring:signingSecret,clock,
+    lookupAssociation:async q=>{associationCalls.push(q);return association},
+    fetchImpl:async(url,opts)=>{
+      issuerCalls.push({url,opts});
+      return new Response(JSON.stringify(issuerState),{status:200,headers:{'content-type':'application/json'}});
+    },
+  });
+  const mcp=options=>createChatGPTStatusMcp(binding({
+    ...options,admissionConfig:{...config,...introspection},
+  }));
+  const rpc=(server,authorization=request.authorization)=>server.execute({
+    authorization,rpc:{jsonrpc:'2.0',id:17,method:'tools/call',
+      params:{name:'remote_operator_status',arguments:{}}},
+  });
+  return {build,request,calls,revoke,capacity,claims,mcp,rpc,issuerCalls,
+    associationCalls,issuerState,association,tokenDigest,introspectionAuth};
 }
 
 test('actual Identity and Passport plus pinned probe: only authenticated GET status; redacted receipt',async t=>{
@@ -136,4 +169,59 @@ test('broker identity rotation after status withholds receipt',async t=>{
   await assert.rejects(f.build({bodies:[health,f.capacity,status,
     {...health,instance_id:'other'},f.capacity]})(f.request),/remote_operator_status_unverified/);
   assert.equal(f.calls.length,5);
+});
+
+test('composed MCP with actual introspection, signed session, Identity and Passport: redacted status only',async t=>{
+  const f=setup(t),reply=await f.rpc(f.mcp());
+  assert.equal(reply.result.isError,false);
+  const out=reply.result.structuredContent;
+  assert.equal(out.ok,true);assert.equal(out.node_id,NODE);
+  assert.equal(out.execution_authorized,false);assert.equal(out.mutation_authorized,false);
+  assert.equal(out.physical_device_independently_attested,false);
+  assert.equal(out.private_tunnel_traffic_independently_verified,false);
+  assert.equal(f.issuerCalls.length,2);assert.equal(f.associationCalls.length,2);
+  assert.equal(f.calls.length,5);
+  for(const c of f.issuerCalls){
+    assert.equal(c.url,issuer+'introspect');
+    assert.equal(c.opts.headers.authorization,f.introspectionAuth);
+    assert.equal(new URLSearchParams(c.opts.body).get('token'),'synthetic-access-token');
+    assert.ok(!JSON.stringify(c).includes(controlToken));
+  }
+  for(const q of f.associationCalls){
+    assert.equal(q.token_sha256,f.tokenDigest);
+    assert.ok(!JSON.stringify(q).includes('synthetic-access-token'));
+  }
+  for(const c of f.calls){
+    assert.equal(c.opts.method,'GET');
+    assert.ok(!JSON.stringify(c).includes('synthetic-access-token'));
+    assert.ok(!JSON.stringify(c).includes(f.introspectionAuth));
+  }
+  assert.deepEqual(f.calls.filter(c=>c.opts.headers.authorization).map(c=>c.url),
+    [endpoint+'/v1/operator/status']);
+  const response=JSON.stringify(reply);
+  for(const secret of [controlToken,'synthetic-access-token',f.introspectionAuth,
+    f.association.signed_session,pin.device_fingerprint,pin.deployment_receipt_ref,OWNER])
+    assert.ok(!response.includes(secret));
+});
+test('composed MCP denies inactive token or wrong association before broker contact',async t=>{
+  for(const change of [f=>f.issuerState.active=false,
+    f=>f.association.owner_subject_ref='user:other']){
+    const f=setup(t);change(f);
+    const reply=await f.rpc(f.mcp());
+    assert.equal(reply.result.isError,true);
+    assert.ok(reply.result._meta['mcp/www_authenticate']);
+    assert.equal(f.calls.length,0);
+  }
+});
+test('composed MCP re-introspects after broker I/O and withholds status on token revocation',async t=>{
+  const f=setup(t),reply=await f.rpc(f.mcp({onFetch:n=>{if(n===3)f.issuerState.active=false}}));
+  assert.equal(f.issuerCalls.length,2);assert.equal(f.calls.length,5);
+  assert.equal(reply.result.isError,true);
+  assert.equal(reply.result.structuredContent,undefined);
+});
+test('composed MCP rechecks active Identity session after broker I/O',async t=>{
+  const f=setup(t),reply=await f.rpc(f.mcp({onFetch:n=>{if(n===3)f.revoke()}}));
+  assert.equal(f.issuerCalls.length,2);assert.equal(f.calls.length,5);
+  assert.equal(reply.result.isError,true);
+  assert.equal(reply.result.structuredContent,undefined);
 });
