@@ -176,3 +176,62 @@ export function observeResearchDisposition({intake,adapterActorRef,recipient,can
    signature_verified:true,attestation_id:verified.attestation_id,outcome_sha256:claims.outcome_sha256};
  }catch{return held;}
 }
+
+/**
+ * Persist verified review reports in the EXISTING Context ledger. The source's
+ * exact visibility and read scope are inherited, never expanded. Distinct
+ * reports are retained; Context's active-claim conflict detector evaluates
+ * contradictory claims before result truncation. No claims of live adoption.
+ * All inputs are supplied by the owner-authorized composition root.
+ */
+export function persistResearchDisposition({writerActorRef,...options}={}){
+ const held={schema:'evercraft.one-body.research-disposition-custody.v1',status:'held',
+  context_record_verified:false,conflict_observed:false,live_adoption_verified:false,
+  execution_authorized:false,publication_authorized:false};
+ try{
+  if(typeof writerActorRef!=='string'||!/^[a-z][a-z0-9-]{1,40}:[a-zA-Z0-9._:-]{1,128}$/.test(writerActorRef)||
+     typeof options.fabric?.ingestRecord!=='function'||typeof options.fabric?.query!=='function')return held;
+  const report=observeResearchDisposition(options);
+  if(!report.signature_verified||!report.source_bytes_verified||!report.outcome_bytes_verified)return held;
+  const binding=options.recipientActors.find(r=>r.kind===report.recipient.kind&&r.key===report.recipient.key);
+  const source=options.fabric.getRecord(options.contextRecordId,{actor_ref:binding.actor_ref,at:options.now,include_history:false});
+  if(source?.visibility!==options.receipt.visibility||source.retraction||
+     typeof source.required_scope!=='string'||!/^context\.read\.[a-z0-9][a-z0-9._-]{0,63}$/.test(source.required_scope)||
+     ![options.receipt.receipt_sha256,'sha256:'+options.receipt.receipt_sha256].includes(source.source_receipt_hash)||
+     ![options.receipt.artifact_sha256,'sha256:'+options.receipt.artifact_sha256].includes(source.source_sha256))return held;
+  const entity='research-review:'+report.fingerprint.slice(7);
+  const id='ctx_research_disposition_'+report.attestation_id;
+  const input={idempotency_key:'research-disposition:'+report.attestation_id,record_id:id,
+   actor_ref:writerActorRef,namespace:'research-dispositions',kind:'research_disposition',
+   title:'Signed research review '+entity,text:'Verified signed recipient report; not proof of operational adoption.',
+   tags:['research-disposition','signed-review'],entity_ref:entity,predicate:'recipient_disposition',
+   claim_value:{disposition:report.status,outcome_sha256:report.outcome_sha256},
+   evidence_state:'observed',content_trust_state:'derived_summary',visibility:source.visibility,
+   required_scope:source.required_scope,source_ref:'lineage:'+report.attestation_id,
+   source_sha256:'sha256:'+report.outcome_sha256,source_receipt_schema:'evercraft.lineage.attestation.v1',
+   source_receipt_hash:'sha256:'+report.attestation_id,observed_at:options.attestation.payload.issued_at};
+  // The existing Context ledger supplies its own write authorization and dedupe.
+  const written=options.fabric.ingestRecord(input),r=written?.receipt;
+  const {receipt_hash,...body}=r||{};
+  if(!['recorded','duplicate'].includes(written?.state)||body.schema!=='evercraft.context.record-receipt.v1'||
+     body.record_id!==id||receipt_hash!=='sha256:'+jsonDigest(body))return held;
+  const stored=options.fabric.getRecord(id,{actor_ref:binding.actor_ref,at:options.now,include_history:false});
+  if(!stored||stored.retraction)return held;
+  const {receipt_hash:recordHash,retraction,...recordBody}=stored;
+  if(recordHash!=='sha256:'+jsonDigest(recordBody)||
+     ['record_id','idempotency_key','namespace','kind','title','text','entity_ref','predicate','visibility','required_scope','source_ref','source_sha256','source_receipt_schema','source_receipt_hash'].some(k=>stored[k]!==input[k])||
+     stored.content_is_instruction!==false||stored.source_authority_inherited!==false||
+     stored.claim_value?.disposition!==report.status||stored.claim_value?.outcome_sha256!==report.outcome_sha256)return held;
+  const packet=options.fabric.query({query:entity,actor_ref:binding.actor_ref,at:options.now,namespaces:['research-dispositions'],max_results:100,max_chars:50000});
+  const {receipt_hash:packetHash,...packetBody}=packet||{};
+  if(packetHash!=='sha256:'+jsonDigest(packetBody)||packetBody.authority_filter_applied!==true||!Array.isArray(packetBody.results))return held;
+  const matching=packetBody.results.filter(x=>x.entity_ref===entity&&x.predicate==='recipient_disposition');
+  const current=matching.find(x=>x.record_id===id);
+  // Missing current result (including truncation) is unresolved, never closure.
+  if(!current||typeof current.active_conflict_present!=='boolean')return {...held,status:'stored_readback_incomplete',context_record_verified:true,context_record_id:id};
+  const conflict=matching.some(x=>x.active_conflict_present===true);
+  return {...held,status:conflict?'conflicting_reports_held':'report_preserved',context_record_verified:true,
+   context_record_id:id,write_state:written.state,conflict_observed:conflict,
+   signed_report_status:report.status,review_fingerprint:report.fingerprint};
+ }catch{return held;}
+}
