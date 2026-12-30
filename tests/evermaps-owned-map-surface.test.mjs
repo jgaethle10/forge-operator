@@ -262,4 +262,13 @@ test('Yakima capacity review reuses Opportunity Fabric and retains consent, geog
  assert.throws(()=>run([approved],{have:[],need:[]}),/have_or_need_required/);
  assert.throws(()=>run([approved],{have:['123456789']}),/bounded_safe_tags_required/);
  assert.equal(run([approved],{need:[]}).matches.length,1);
+ // Same candidate, materially different request: distinct engine match IDs.
+ const different=run([approved],{need:['screen printing','shipping']});
+ assert.notEqual(different.matches[0].match_id,out.matches[0].match_id);
+ assert.deepEqual(different.unmatched_needs,['shipping']);
+ const replay=run([approved],{have:[' APPAREL DESIGNS '],need:['distribution','SCREEN PRINTING','distribution']});
+ assert.equal(replay.matches[0].match_id,out.matches[0].match_id);
+ assert.notEqual(run([approved],{have:[]}).matches[0].match_id,out.matches[0].match_id);
+ assert.equal(run([{...approved,listing:{...listing,listing_id:'review-query:reserved'}}]).matches.length,0);
+ assert.match(out.matches[0].match_id,/^[a-f0-9]{24}$/);
 });

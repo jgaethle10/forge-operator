@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { matchOpportunities } from '../opportunity-fabric/engine.mjs';
 
 // Internal review consumer, not a directory or a new matching engine.
@@ -22,7 +23,9 @@ export function reviewYakimaCapacity({have=[],need=[],candidates=[],asOf}={}){
   const id=c?.listing?.listing_id;
   if(typeof id==='string'){if(seen.has(id))duplicates.add(id);seen.add(id);}
  }
- const query={listing_id:'review-query',owner_id:'review-query',title:'Review query',offers,needs,geography:{city:'Yakima',region:'Washington',country:'US'}};
+ // Scope the engine pair identifier to canonical request tags, not a universal placeholder.
+ const queryId='review-query:'+createHash('sha256').update(JSON.stringify({have:[...offers].sort(),need:[...needs].sort()})).digest('hex');
+ const query={listing_id:queryId,owner_id:'review-query',title:'Review query',offers,needs,geography:{city:'Yakima',region:'Washington',country:'US'}};
  const met=new Set();
  for(const c of candidates){
   const l=c?.listing,stamp=Date.parse(c?.reviewed_at),expiry=Date.parse(c?.expires_at);
@@ -30,7 +33,7 @@ export function reviewYakimaCapacity({have=[],need=[],candidates=[],asOf}={}){
      c.availability!=='available'||!Number.isFinite(stamp)||stamp>now||now-stamp>7*86400000||
      !Number.isFinite(expiry)||expiry<=now||expiry<stamp||
      !l||l.schema!=='evercraft.opportunity-fabric.public-listing.v1'||
-     typeof l.listing_id!=='string'||!/^[-a-zA-Z0-9_:]{1,180}$/.test(l.listing_id)||l.listing_id==='review-query'||duplicates.has(l.listing_id)||
+     typeof l.listing_id!=='string'||!/^[-a-zA-Z0-9_:]{1,180}$/.test(l.listing_id)||(l.listing_id==='review-query'||l.listing_id.startsWith('review-query:'))||duplicates.has(l.listing_id)||
      typeof l.owner_id!=='string'||!/^[-a-zA-Z0-9_:]{1,180}$/.test(l.owner_id)||l.owner_id==='review-query'||
      l.protected_material_disclosed!==false||l.geography?.city!=='Yakima'||l.geography?.region!=='Washington'||l.geography?.country!=='US')continue;
   let o,n,cap;
