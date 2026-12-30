@@ -86,6 +86,12 @@ function setup(t,{grantScopes=[scope],grantResources=['node:'+NODE]}={}){
   const association={active:true,token_sha256:tokenDigest,issuer,resource,
     client_id:clientId,issuer_subject:issuerSubject,owner_subject_ref:OWNER,
     session_id:session.session_id,signed_session:signed.token};
+  const rebindSession=()=>{
+    const second=identity.issueSession(authentication,{signingSecret,now:new Date(now)});
+    assert.notEqual(second.session.session_id,association.session_id);
+    association.session_id=second.session.session_id;
+    association.signed_session=second.token;
+  };
   const introspection=createStatusIntrospectionBinding({
     issuer,resource,clientId,issuerSubject,ownerSubjectRef:OWNER,
     introspectionEndpoint:issuer+'introspect',introspectionAuthorization:introspectionAuth,
@@ -104,7 +110,7 @@ function setup(t,{grantScopes=[scope],grantResources=['node:'+NODE]}={}){
       params:{name:'remote_operator_status',arguments:{}}},
   });
   return {build,request,calls,revoke,capacity,claims,mcp,rpc,issuerCalls,
-    associationCalls,issuerState,association,tokenDigest,introspectionAuth};
+    associationCalls,issuerState,association,tokenDigest,introspectionAuth,rebindSession};
 }
 
 test('actual Identity and Passport plus pinned probe: only authenticated GET status; redacted receipt',async t=>{
@@ -200,7 +206,7 @@ test('composed MCP with actual introspection, signed session, Identity and Passp
     [endpoint+'/v1/operator/status']);
   const response=JSON.stringify(reply);
   for(const secret of [controlToken,'synthetic-access-token',f.introspectionAuth,
-    f.association.signed_session,pin.device_fingerprint,pin.deployment_receipt_ref,OWNER])
+    f.association.signed_session,f.association.session_id,pin.device_fingerprint,pin.deployment_receipt_ref,OWNER])
     assert.ok(!response.includes(secret));
 });
 test('composed MCP denies inactive token or wrong association before broker contact',async t=>{
@@ -221,6 +227,15 @@ test('composed MCP re-introspects after broker I/O and withholds status on token
 });
 test('composed MCP rechecks active Identity session after broker I/O',async t=>{
   const f=setup(t),reply=await f.rpc(f.mcp({onFetch:n=>{if(n===3)f.revoke()}}));
+  assert.equal(f.issuerCalls.length,2);assert.equal(f.calls.length,5);
+  assert.equal(reply.result.isError,true);
+  assert.equal(reply.result.structuredContent,undefined);
+});
+
+test('composed MCP withholds status when same owner token is rebound to another valid session during I/O',async t=>{
+  const f=setup(t),original=f.association.session_id;
+  const reply=await f.rpc(f.mcp({onFetch:n=>{if(n===3)f.rebindSession()}}));
+  assert.notEqual(f.association.session_id,original);
   assert.equal(f.issuerCalls.length,2);assert.equal(f.calls.length,5);
   assert.equal(reply.result.isError,true);
   assert.equal(reply.result.structuredContent,undefined);
