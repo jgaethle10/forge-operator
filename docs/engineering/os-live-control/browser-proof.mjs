@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-const files=new Map([['/sandbox.html','text/html'],...['sandbox-model','sandbox-planner','sandbox-visual','sandbox-ui','sandbox-commands','agency-lab-ui','agency-workflow','procedure-continuity','semantic-grounding'].map(x=>['/'+x+'.mjs','text/javascript'])]);
+const files=new Map([['/sandbox.html','text/html'],...['sandbox-model','sandbox-planner','sandbox-visual','sandbox-ui','sandbox-commands','agency-lab-ui','agency-workflow','procedure-continuity','semantic-grounding','semantic-action'].map(x=>['/'+x+'.mjs','text/javascript'])]);
 const server=createServer(async(req,res)=>{
   const type=files.get(req.url);
   if(req.method!=='GET'||!type){res.writeHead(404).end();return;}
@@ -132,12 +132,56 @@ try {
       assert.deepEqual(report,{positive_cases:4,semantic_correct:4,fixed_first_button_correct:1,negative_cases:6,negative_held:6});
       return report;
     });
+    await test('grounded fixture activation is single-use and checks changed targets',async()=>{
+      await reset();
+      const report=await page.evaluate(async()=>{
+        const {createGroundedFixtureSession}=await import('./semantic-action.mjs');
+        const root=document.createElement('section');root.id='live-control-grounding-fixture';
+        Object.assign(root.style,{position:'fixed',top:'8px',left:'8px',width:'calc(100vw - 16px)',maxWidth:'340px',padding:'8px',boxSizing:'border-box',background:'#142233',zIndex:'9999'});
+        document.body.append(root);
+        let targetClicks=0,otherClicks=0;const sessions=[];
+        const populate=()=>{
+          root.replaceChildren();
+          for(const label of ['View documents','Modify coverage','Cancel policy']){
+            const b=document.createElement('button');b.type='button';b.textContent=label;b.style.display='block';
+            b.addEventListener('click',()=>{if(label==='Modify coverage')targetClicks++;else otherClicks++;});
+            root.append(b);
+          }
+        };
+        const session=()=>{const s=createGroundedFixtureSession(root);sessions.push(s);return s;};
+        const check=(value,expected)=>{if(value!==expected)throw Error(value+' != '+expected);};
+        try{
+          populate();let s=session(),p=s.propose();check(p.status,'proposed');
+          const dispatched=s.confirm(p.ticket,'confirm_fixture_click');
+          check(dispatched.status,'fixture_click_dispatched');check(dispatched.outcome_verified,false);
+          check(targetClicks,1);check(s.confirm(p.ticket,'confirm_fixture_click').status,'held_no_current_ticket');
+          p=s.propose();check(s.confirm(p.ticket,'reject').status,'held_confirmation_required');
+          p=s.propose();root.children[1].textContent='Cancel policy';root.children[1].textContent='Modify coverage';
+          check(s.confirm(p.ticket,'confirm_fixture_click').status,'held_fixture_changed');
+          p=s.propose();root.children[1].replaceWith(root.children[1].cloneNode(true));
+          check(s.confirm(p.ticket,'confirm_fixture_click').status,'held_fixture_changed');
+          populate();p=s.propose();root.style.top='12px';
+          check(s.confirm(p.ticket,'confirm_fixture_click').status,'held_fixture_changed');
+          // A stylesheet outside the observed fixture changes geometry. The
+          // fresh target hit-test still detects displacement.
+          root.style.top='8px';p=s.propose();
+          const style=document.createElement('style');style.textContent='#live-control-grounding-fixture { transform: translateY(16px) }';
+          document.head.append(style);
+          try{check(s.confirm(p.ticket,'confirm_fixture_click').status,'held_target_changed');}finally{style.remove();}
+          p=s.propose();s.stop();check(s.confirm(p.ticket,'confirm_fixture_click').status,'held_no_current_ticket');
+          check(targetClicks,1);check(otherClicks,0);
+          return {fixture_target_clicks:targetClicks,unintended_clicks:otherClicks,held_attempts:6};
+        }finally{for(const s of sessions)s.stop();root.remove();}
+      });
+      assert.deepEqual(report,{fixture_target_clicks:1,unintended_clicks:0,held_attempts:6});
+      return report;
+    });
     await test('layout and isolation',async()=>{await reset();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);});
     await page.close();
   }
   await decoder.close();
   const passed=results.filter(r=>r.status==='pass').length;
   console.log(JSON.stringify({schema:'evercraft.live-control.synthetic-browser-proof.v1',revision:process.env.GITHUB_SHA||null,browser:browser.version(),passed,total:results.length,results},null,2));
-  if(passed!==34||results.length!==34)process.exitCode=1;
+  if(passed!==36||results.length!==36)process.exitCode=1;
 } catch(e){console.error(JSON.stringify({status:'blocked_or_failed',error:String(e).slice(0,500),results}));process.exitCode=2;}
 finally{if(browser)await browser.close();if(server.listening)await new Promise(resolve=>server.close(resolve));}
