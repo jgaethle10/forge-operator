@@ -572,7 +572,15 @@ try{
   {...recentHistoricalAggregate,...coords,...sameLabelA,station_external_id:'owned:station'},
   {...recentHistoricalAggregate,...sameLabelB,station_external_id:'owned:station'}
  ]});
+ // Independently inspect the exact same fixture at the store boundary before the snapshot joins.
+ const fixtureKeys=rows=>rows.map(r=>r.record_key).sort();
+ const directSpatial=queryAliEvDomain({stateDir:reviewRoot,domain:'observed_sessions',latitude:coords.latitude,longitude:coords.longitude,radiusMiles:20,limit:60});
+ const directLinked=queryAliEvDomain({stateDir:reviewRoot,domain:'observed_sessions',limit:500,predicate:r=>r.station_external_id==='owned:station'});
+ console.log('ALIEV_SYNTHETIC_JOIN_STORE_TRACE',JSON.stringify({spatial:directSpatial.map(r=>({key:r.record_key,latitude:r.latitude,longitude:r.longitude,distance:r._distance_miles})),linked:fixtureKeys(directLinked)}));
+ assert.deepEqual(fixtureKeys(directSpatial),['first','second'],'both synthetic records have identical nearby coordinates');
+ assert.deepEqual(fixtureKeys(directLinked),['first','second'],'both synthetic records link to the same known charger');
  const snap=await buildOwnedAliEvSiteSnapshot({address:'Synthetic review site',domainStateDir:reviewRoot,now:()=>reportClock,geocode:async()=>({...coords,postal_code:'98901',matched_address:'Synthetic review site'}),refreshDomains:async()=>null});
+ console.log('ALIEV_SYNTHETIC_JOIN_SNAPSHOT_TRACE',JSON.stringify({join:snap.observed_usage_join,keys:fixtureKeys(snap.nearby_observed_usage)}));
  assert.equal(snap.nearby_observed_usage.length,2);
  assert.equal(snap.observed_usage_join.spatial_records,2);assert.equal(snap.observed_usage_join.station_linked_records,2);
  assert.equal(snap.observed_usage_join.distinct_candidate_records,2);
@@ -599,6 +607,20 @@ try{
  assert.equal(sensitiveReview.state,'HUMAN_REVIEW_REQUIRED');assert.ok(!JSON.stringify(sensitiveReview).includes('synthetic-private'));
 
  for(const key of ['source_authenticity_verified','cross_source_overlap_reconciled','commercial_rights_verified','current_coverage_verified','verified_diligence_signal'])assert.equal(snap.session_evidence_review[key],false);
+ // Exercise distinct branches: one spatial-only and one station-linked-only candidate.
+ const splitRoot=path.join(reviewRoot,'split-paths');
+ ingestAliEvDomainRecords({stateDir:splitRoot,domain:'charging_inventory',records:[{record_key:'split-charger',external_id:'owned:split-station',...coords}]});
+ ingestAliEvDomainRecords({stateDir:splitRoot,domain:'observed_sessions',records:[
+   {...recentHistoricalAggregate,...coords,record_key:'spatial-only',station_external_id:'owned:unrelated',charging_sessions_count:3},
+   {...recentHistoricalAggregate,record_key:'linked-only',station_external_id:'owned:split-station',charging_sessions_count:4}
+ ]});
+ const split=await buildOwnedAliEvSiteSnapshot({address:'Synthetic split site',domainStateDir:splitRoot,now:()=>reportClock,geocode:async()=>({...coords,matched_address:'Synthetic split site'}),refreshDomains:async()=>null});
+ assert.deepEqual(fixtureKeys(split.nearby_observed_usage),['linked-only','spatial-only']);
+ assert.equal(split.observed_usage_join.spatial_records,1);
+ assert.equal(split.observed_usage_join.station_linked_records,1);
+ assert.equal(split.observed_usage_join.distinct_candidate_records,2);
+ assert.equal(split.session_evidence_review.observed_session_total,null);
+ console.log('ALIEV_SPATIAL_AND_STATION_LINK_UNION_PROOF_PASS');
  const empty=await buildOwnedAliEvSiteSnapshot({address:'Synthetic absent site',domainStateDir:path.join(reviewRoot,'empty'),now:()=>reportClock,geocode:async()=>coords,refreshDomains:async()=>null});
  assert.equal(empty.session_evidence_review.state,'NOT_OBSERVABLE');assert.equal(empty.session_evidence_review.observed_session_total,null);
 }finally{fs.rmSync(reviewRoot,{recursive:true,force:true});}
