@@ -85,9 +85,10 @@ def main():
    probe.append((pos,n,.65,v));pos+=int(1.25*SR)
  pa,pb=match(render(probe,baseline)[:pos],render(probe,lambda n,d,v:sample(waves,n,d,v))[:pos])
  for name,x in {"A-procedural-dry":a,"B-hexter-reference-dry":b,"A-note-probe":pa,"B-note-probe":pb}.items():
-  sf.write(out/(name+".wav"),x,SR,subtype="PCM_24")
-  sf.write(out/(name+".flac"),x,SR,subtype="PCM_24")
-  restored,rate=sf.read(out/(name+".flac")); wav,wavrate=sf.read(out/(name+".wav")); assert rate==wavrate==SR and np.array_equal(restored,wav)
+  q=(np.clip(np.rint(x*2**23),-2**23,2**23-1).astype("int32")<<8)
+  sf.write(out/(name+".wav"),q,SR,subtype="PCM_24")
+  sf.write(out/(name+".flac"),q,SR,subtype="PCM_24")
+  restored,rate=sf.read(out/(name+".flac"),dtype="int32"); wav,wavrate=sf.read(out/(name+".wav"),dtype="int32"); assert rate==wavrate==SR and np.array_equal(restored,wav) and np.array_equal(q,wav)
  files={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in out.iterdir() if p.is_file()}
  receipt={"status":"UNAPPROVED_TONE_AUDITION","source":"https://github.com/freepats/fm-piano2","source_revision":subprocess.check_output(["git","-C",str(bank),"rev-parse","HEAD"],text=True).strip(),"license":"CC0-1.0","source_records":records,"score_events":events,"event_count":len(events),"rms_dbfs":[float(20*np.log10(np.sqrt(np.mean(x*x)))) for x in (a,b)],"files_sha256":files,"limitations":"Dry mono A/B; baseline is V3 dry voice formula, not original mastered stem. Single sampled velocity, amplitude-scaled only. RMS matched, not perceptual LUFS matched. No artistic approval, live synth, actual Rhodes, or in-mix comparison."}
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2))
