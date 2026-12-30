@@ -226,3 +226,40 @@ test('Needs entry reuses existing CHUM POST and does not duplicate the matching 
  assert.match(css,/\.em-need-entry\{flex-direction:column\}/);
  for(const key of ['career-command','opportunity-fabric','evercraft-property-services','contractor-cloud','evernest','eventwave','evercraft-rewards','aliev','faie','evercraft-circles','evercraft-home','evercraft-front-door'])assert.ok(read('public/chum/products/'+key+'/index.html').length>0,key);
 });
+
+test('Yakima capacity review reuses Opportunity Fabric and retains consent, geography and privacy boundaries',async()=>{
+ const {reviewYakimaCapacity:review}=await import('../systemia/evermaps/yakima-capacity-review.mjs');
+ const {buildPublicListing}=await import('../systemia/opportunity-fabric/engine.mjs');
+ const asOf='2026-12-29T23:00:00Z';
+ const listing=buildPublicListing({listing_id:'synthetic-print',owner_id:'synthetic-private-owner',title:'Synthetic private title',offers:['screen printing'],needs:['apparel designs'],capabilities:['screen printing'],geography:{city:'Yakima',region:'Washington',country:'US'},protected_material_present:true});
+ const approved={listing,routing_consent:'approved_safe_metadata',record_state:'active',do_not_contact:false,availability:'available',reviewed_at:'2026-12-29T20:00:00Z',expires_at:'2026-12-30T20:00:00Z',private_notes:'SYNTHETIC SECRET'};
+ const run=(candidates=[approved],patch={})=>review({have:['apparel designs'],need:['screen printing','distribution'],candidates,asOf,...patch});
+ const out=run();
+ assert.equal(out.matches.length,1);
+ assert.deepEqual(out.matches[0].requested_capabilities,['screen printing']);
+ assert.deepEqual(out.matches[0].offered_capabilities,['apparel designs']);
+ assert.deepEqual(out.unmatched_needs,['distribution']);
+ assert.equal(out.matches[0].state,'candidate_requires_protected_connection_and_review');
+ for(const key of ['source_authentication_verified','availability_verified','publication_authorized','outreach_authorized','payment_authorized','protected_material_disclosed'])assert.equal(out[key],false,key);
+ for(const secret of ['SYNTHETIC SECRET','synthetic-private-owner','Synthetic private title','synthetic-print'])assert.ok(!JSON.stringify(out).includes(secret),secret);
+ const rejected=[
+ {...approved,routing_consent:'not_requested'},
+ {...approved,record_state:'hold'},
+ {...approved,do_not_contact:true},
+ {...approved,availability:'booked'},
+ {...approved,expires_at:asOf},
+ {...approved,reviewed_at:'2026-12-20T00:00:00Z'},
+ {...approved,reviewed_at:'2026-12-30T00:00:00Z'},
+ {...approved,listing:{...listing,protected_material_disclosed:true}},
+ {...approved,listing:{...listing,geography:{city:'Seattle',region:'Washington',country:'US'}}},
+ {...approved,listing:{...listing,offers:[],needs:[],capabilities:[]}}
+ ];
+ for(const c of rejected)assert.equal(run([c]).matches.length,0);
+ assert.equal(run([approved,approved]).matches.length,0);
+ assert.equal(run([]).matches.length,0);
+ assert.deepEqual(run([]).unmatched_needs,['screen printing','distribution']);
+ assert.throws(()=>run([approved],{asOf:null}),/explicit_as_of_required/);
+ assert.throws(()=>run([approved],{have:[],need:[]}),/have_or_need_required/);
+ assert.throws(()=>run([approved],{have:['123456789']}),/bounded_safe_tags_required/);
+ assert.equal(run([approved],{need:[]}).matches.length,1);
+});
