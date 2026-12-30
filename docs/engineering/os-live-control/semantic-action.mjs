@@ -10,20 +10,20 @@ export function createGroundedFixtureSession(root){
  const sync=()=>{if(observer.takeRecords().length)revision++;};
  const flags={native_input_authorized:false,external_action_authorized:false,production_execution_verified:false};
  const result=(status,extra={})=>({status,...extra,...flags});
- const observe=()=>{
-   const found=locateProcedureControl(root,'open_coverage_editor');
+ const observe=kind=>{
+   const found=locateProcedureControl(root,kind);
    if(found.status!=='located')return null;
    const b=root.ownerDocument.elementFromPoint(found.point.x,found.point.y)?.closest('button');
    if(!b||!root.contains(b)||b.type==='submit'&&b.form)return null;
    return {b,found};
  };
  return Object.freeze({
-   propose(){
+   propose(kind='open_coverage_editor'){
      pending=null;sync();
      if(stopped)return result('stopped');
-     const observation=observe();
+     const observation=observe(kind);
      if(!observation)return result('held_target_not_located');
-     const ticket=Object.freeze({kind:'open_coverage_editor',label:observation.found.label,revision,
+     const ticket=Object.freeze({kind,label:observation.found.label,revision,
        point:Object.freeze({...observation.found.point}),requires_explicit_confirmation:true});
      pending={ticket,element:observation.b};
      return result('proposed',{ticket});
@@ -34,7 +34,7 @@ export function createGroundedFixtureSession(root){
      if(stopped||!saved||saved.ticket!==ticket)return result('held_no_current_ticket');
      if(choice!=='confirm_fixture_click')return result('held_confirmation_required');
      if(saved.ticket.revision!==revision)return result('held_fixture_changed');
-     const current=observe();
+     const current=observe(ticket.kind);
      if(!current||current.b!==saved.element||current.found.label!==ticket.label||
        current.found.point.x!==ticket.point.x||current.found.point.y!==ticket.point.y)
        return result('held_target_changed');

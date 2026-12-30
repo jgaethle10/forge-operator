@@ -226,12 +226,62 @@ try {
       assert.deepEqual(report,{fixture_clicks:3,verified_transitions:2,held_operations:9});
       return report;
     });
+    await test('full five-step supervised agency workflow through DOM events',async()=>{
+      await reset();
+      const report=await page.evaluate(async()=>{
+        const {createCoverageFixtureLoop}=await import('./coverage-fixture-loop.mjs');
+        const root=document.createElement('section');root.id='live-control-grounding-fixture';
+        Object.assign(root.style,{position:'fixed',top:'8px',left:'8px',width:'calc(100vw - 16px)',maxWidth:'340px',padding:'8px',boxSizing:'border-box',background:'#142233',zIndex:'9999'});
+        document.body.append(root);
+        // Independent fictional application: only its event handler changes fields.
+        const screens=['account_search','account_summary','policy_detail','vehicle_detail','coverage_editor','change_review'];
+        const labels=['View customer','View contract','View insured item','Coverage options','Review proposed changes'];
+        const expected=['open_account','open_policy','open_vehicle','open_coverage_editor','prepare_draft'];
+        let stage=0,clicks=0,decoys=0,verified=0,loop;
+        const render=()=>{
+          root.replaceChildren();
+          const fields={screen:screens[stage],revision:String(stage+1),
+            account:stage>=1?'DEMO-ACCOUNT-01':'unknown',policy:stage>=2?'DEMO-POLICY-01':'unknown',
+            vehicle:stage>=3?'DEMO-VEHICLE-02':'unknown',
+            collision:stage>=4?String(stage!==5):'unknown',comprehensive:stage>=4?String(stage!==5):'unknown',
+            unrelated:stage>=4?'true':'unknown',effective_date:stage===5?'2027-01-15':'unknown'};
+          for(const [key,value] of Object.entries(fields)){const n=document.createElement('span');n.dataset.observation=key;n.textContent=value;n.style.display='block';root.append(n);}
+          const button=(text,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.onclick=fn;root.append(b);};
+          if(stage<5){
+            if(stage%2===0)button('View documents',()=>decoys++);
+            button(labels[stage],()=>{clicks++;stage++;render();});
+            if(stage%2===1)button('Cancel policy',()=>decoys++);
+          }else button('Submit policy change',()=>decoys++);
+        };
+        const check=(actual,expected)=>{if(actual!==expected)throw Error(actual+' != '+expected);};
+        try{
+          render();loop=createCoverageFixtureLoop(root);
+          for(let i=0;i<5;i++){
+            const p=loop.propose();check(p.status,'proposed');check(p.ticket.kind,expected[i]);
+            check(clicks,i);check(loop.confirm(p.ticket,'confirm_fixture_click').status,'fixture_click_dispatched');
+            check(loop.snapshot().observed_steps.length,i);
+            check(loop.propose().status,'held_procedure_not_ready');
+            check(loop.inspect().status,'fixture_outcome_verified');verified++;
+            check(loop.snapshot().observed_steps.length,i+1);
+          }
+          check(loop.propose().status,'review_ready');
+          check(loop.snapshot().observed_steps.length,5);
+          // Alter the final date; final review cannot be accepted on stale evidence.
+          root.querySelector('[data-observation="effective_date"]').textContent='2027-01-16';
+          check(loop.propose().status,'hold');
+          check(decoys,0);check(clicks,5);
+          return {fixture_clicks:clicks,verified_transitions:verified,unintended_clicks:decoys,final_mismatch_held:true};
+        }finally{loop?.stop();root.remove();}
+      });
+      assert.deepEqual(report,{fixture_clicks:5,verified_transitions:5,unintended_clicks:0,final_mismatch_held:true});
+      return report;
+    });
     await test('layout and isolation',async()=>{await reset();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);});
     await page.close();
   }
   await decoder.close();
   const passed=results.filter(r=>r.status==='pass').length;
   console.log(JSON.stringify({schema:'evercraft.live-control.synthetic-browser-proof.v1',revision:process.env.GITHUB_SHA||null,browser:browser.version(),passed,total:results.length,results},null,2));
-  if(passed!==38||results.length!==38)process.exitCode=1;
+  if(passed!==40||results.length!==40)process.exitCode=1;
 } catch(e){console.error(JSON.stringify({status:'blocked_or_failed',error:String(e).slice(0,500),results}));process.exitCode=2;}
 finally{if(browser)await browser.close();if(server.listening)await new Promise(resolve=>server.close(resolve));}

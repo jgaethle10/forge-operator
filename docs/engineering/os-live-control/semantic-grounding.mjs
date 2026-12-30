@@ -1,6 +1,12 @@
 // Browser DOM grounding experiment for the existing synthetic procedure lab.
 // Known vocabulary only. No OCR, vision model, native input or action execution.
-const aliases=Object.freeze({open_coverage_editor:Object.freeze(['edit coverages','modify coverage','coverage options','change coverage'])});
+const aliases=Object.freeze({
+ open_account:Object.freeze(['open account','view customer']),
+ open_policy:Object.freeze(['open policy','view contract']),
+ open_vehicle:Object.freeze(['open vehicle','view insured item']),
+ open_coverage_editor:Object.freeze(['edit coverages','modify coverage','coverage options','change coverage']),
+ prepare_draft:Object.freeze(['prepare coverage draft','review proposed changes'])
+});
 const normalize=s=>String(s??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
 export function locateProcedureControl(root,kind){
  const base={native_input_authorized:false,external_action_authorized:false,learned_visual_recognition:false};

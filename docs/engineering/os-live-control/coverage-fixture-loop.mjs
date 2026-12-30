@@ -1,7 +1,7 @@
-// One integrated synthetic procedure transition: observe DOM, propose,
+// Integrated synthetic procedure workflow: observe DOM, propose,
  // confirm, dispatch, read back, verify via existing continuity engine.
  // No native input, external applications, real records or authenticated grants.
-import {fictionalRequest as request,createAgencyReviewSession,verifyAgencyOutcome} from './agency-workflow.mjs';
+import {fictionalRequest as request,adviseAgencyStep,createAgencyReviewSession,verifyAgencyOutcome} from './agency-workflow.mjs';
 import {createProcedureContinuity} from './procedure-continuity.mjs';
 import {createGroundedFixtureSession} from './semantic-action.mjs';
 export function readCoverageFixture(root){
@@ -16,9 +16,12 @@ export function readCoverageFixture(root){
    const rev=read('revision');
    if(!/^\d{1,10}$/.test(rev))return null;
    const screen=read('screen');
-   if(!['vehicle_detail','coverage_editor'].includes(screen))return null;
-   return {screen,revision:Number(rev),account:read('account'),policy:read('policy'),vehicle:read('vehicle'),
-     effective_date:null,collision:bool('collision'),comprehensive:bool('comprehensive'),
+   if(!['account_search','account_summary','policy_detail','vehicle_detail','coverage_editor','change_review'].includes(screen))return null;
+   const nullable=key=>{const v=read(key);return v==='unknown'?null:v;};
+   const dateFields=root.querySelectorAll('[data-observation="effective_date"]');
+   if(dateFields.length>1||screen==='change_review'&&dateFields.length!==1)return null;
+   return {screen,revision:Number(rev),account:nullable('account'),policy:nullable('policy'),vehicle:nullable('vehicle'),
+     effective_date:dateFields.length?nullable('effective_date'):null,collision:bool('collision'),comprehensive:bool('comprehensive'),
      unrelated_coverage_unchanged:bool('unrelated')};
  }catch{return null;}
 }
@@ -33,8 +36,15 @@ export function createCoverageFixtureLoop(root){
      if(stopped)return result('stopped');
      if(procedure.snapshot().status!=='ready')return result('held_procedure_not_ready');
      const before=readCoverageFixture(root);
-     if(!before||before.screen!=='vehicle_detail')return result('held_observation');
-     const grounded=grounding.propose();
+     if(!before)return result('held_observation');
+     const advice=adviseAgencyStep(request,before);
+     if(advice.status==='review_ready'){
+       // Respect the continuity checkpoint even at the terminal review screen.
+       const end=procedure.propose(request,before);
+       return result(end.status,{reason:end.reason??null,verified_steps:procedure.snapshot().observed_steps.length});
+     }
+     if(advice.status!=='proposed')return result(advice.status,{reason:advice.reason??null});
+     const grounded=grounding.propose(advice.kind);
      if(grounded.status!=='proposed')return result(grounded.status);
      const proposed=procedure.propose(request,before);
      if(proposed.status!=='proposed')return result(proposed.status,{reason:proposed.reason??null});
@@ -52,7 +62,7 @@ export function createCoverageFixtureLoop(root){
      const activation=grounding.confirm(p.grounding,choice);
      if(activation.status!=='fixture_click_dispatched'){
        // Do not infer success from a changed screen after a rejected dispatch.
-       // This one-transition lab deliberately holds for human review.
+       // This fixture lab deliberately holds for human review.
        stopped=true;procedure.stop();grounding.stop();
        return result('held_dispatch_not_performed',{reason:activation.status});
      }
