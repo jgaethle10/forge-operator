@@ -1,6 +1,10 @@
 // Evercraft Partners: no analytics, cookies, customer checkout or automatic mail.
 // A received reference exists only after first-party private durable intake.
 // The email fallback always requires an explicit human Send.
+import {parsePartnerFragment} from '../opportunity-directory/interest-context.mjs';
+const opportunityContext=parsePartnerFragment(location.hash);
+const interestReview=document.querySelector('#opportunity-interest-review');
+if(interestReview&&opportunityContext){interestReview.hidden=false;interestReview.textContent='Selected directory interests ('+opportunityContext.role+'): '+opportunityContext.ids.join(', ')+'. These selections are included only if you submit or send your application.';}
 const form=document.querySelector('#partner-application');
 const status=document.querySelector('#send-note');
 const submit=form?.querySelector('button[type="submit"]');
@@ -19,7 +23,8 @@ function prepareEmail() {
   'Email: '+field('email'),
   'Area: '+field('audience'),
   'Country / region: '+field('region'),
-  'Website / profile: '+(field('website')||'Not provided'),'',
+  'Website / profile: '+(field('website')||'Not provided'),
+  ...(opportunityContext?['Directory role: '+opportunityContext.role,'Directory interests: '+opportunityContext.ids.join(', ')]:[]),'',
   'I consent to Evercraft using these details to review and respond to my inquiry.',
   'I understand this is not a partner agreement or compensation guarantee.','',
   'Please share next steps.'
@@ -49,7 +54,7 @@ async function checkReadiness(){
     credentials:'omit',redirect:'error',cache:'no-store',signal:AbortSignal.timeout(7000)});
   if(response.ok){
    const data=await response.json();
-   return data.schema==='evercraft.partners.intake-readiness.v1'&&data.intake_available===true;
+   return data.schema==='evercraft.partners.intake-readiness.v1'&&data.intake_available===true&&(!opportunityContext||data.opportunity_context_v1===true);
   }
  }catch{}
  return false;
@@ -68,6 +73,7 @@ if(form&&status&&submit){
    audience:field('audience'),region:field('region'),
    profile:field('website'),request_id:requestId,consent:true,
    website_honey:field('website-honey'),
+   ...(opportunityContext?{opportunity_context:opportunityContext}:{}),
   };
   submit.disabled=true;
   status.textContent='Submitting securely. Please keep this page open until a reference appears…';
@@ -85,6 +91,7 @@ if(form&&status&&submit){
    }
    if(!response.ok||data.received!==true||!/^EVP-[A-F0-9]{24}$/.test(data.reference||''))
     throw Error('not_received');
+   if(opportunityContext&&data.opportunity_context_recorded!==true)throw Error('context_not_confirmed');
    form.reset();
    form.hidden=true;
    requestId=crypto.randomUUID();

@@ -40,7 +40,7 @@ test('Saban admission: strict minimal consent, URL, UUID, anti-spam validation',
 test('Saban visitor: public static landing, terms and module delivered by owned Fabric',async()=>{
  const folder=dir();const rt=await boot(folder);
  try{
-  for(const [route,type] of [['/partners/','text/html'],['/partners/app.mjs','text/javascript'],['/partners/mark.svg','image/svg+xml'],['/partners/terms.html','text/html']]){
+  for(const [route,type] of [['/opportunity-directory/','text/html'],['/opportunity-directory/interest-context.mjs','text/javascript'],['/partners/','text/html'],['/partners/app.mjs','text/javascript'],['/partners/mark.svg','image/svg+xml'],['/partners/terms.html','text/html']]){
    const res=await fetch(rt.url+route);
    assert.equal(res.status,200,route);
    assert.ok(res.headers.get('content-type').includes(type),route);
@@ -58,7 +58,7 @@ test('Saban path: true CORS readiness -> POST -> encrypted record -> exact publi
   const ready=await fetch(rt.url+'/api/partners/readiness',{headers:{origin:ORIGIN}});
   assert.equal(ready.status,200);
   assert.equal(ready.headers.get('access-control-allow-origin'),ORIGIN);
-  assert.deepEqual(await ready.json(),{schema:'evercraft.partners.intake-readiness.v1',intake_available:true});
+  assert.deepEqual(await ready.json(),{schema:'evercraft.partners.intake-readiness.v1',intake_available:true,opportunity_context_v1:true});
   const options=await fetch(rt.url+'/api/partners/inquiry',{method:'OPTIONS',headers:{origin:ORIGIN}});
   assert.equal(options.status,204);
   const response=await post(rt.url,body);assert.equal(response.status,201);
@@ -177,4 +177,22 @@ test('Saban fail closed: Relay outage preserves durable private alert for retry'
   assert.equal((await healthy.dispatch()).accepted,1);
   assert.equal(fs.existsSync(path.join(folder,'alert-outbox',ref+'.json')),false);
  }finally{failed.stop();healthy.stop();cleanup(folder)}
+});
+
+test('Opportunity directory: private context is durable, replay-safe and absent from notification metadata',async()=>{
+ const folder=dir();const rt=await boot(folder);
+ const context={schema:'evercraft.opportunity-interest.v1',role:'Sales or referrals',ids:['product:findmypart','product:evercraft-web']};
+ const body=input({opportunity_context:context});
+ try{
+  const first=await post(rt.url,body);assert.equal(first.status,201);const receipt=await first.json();assert.equal(receipt.opportunity_context_recorded,true);
+  const stored=readPrivatePartnerApplication({storeDir:folder,key,reference:receipt.reference});
+  assert.deepEqual(stored.opportunity_context,{...context,ids:[...context.ids].sort()});
+  assert.equal(stored.partner_activated,false);assert.equal(stored.outbound_authorized,false);
+  const cipher=fs.readFileSync(path.join(folder,receipt.reference+'.enc'),'utf8');assert.doesNotMatch(cipher,/product:findmypart/);
+  const alert=fs.readFileSync(path.join(folder,'alert-outbox',receipt.reference+'.json'),'utf8');assert.doesNotMatch(alert,/findmypart|opportunity_context/);
+  const retry=await post(rt.url,{...body,opportunity_context:{...context,ids:[...context.ids].reverse()}});assert.equal(retry.status,200);assert.equal((await retry.json()).opportunity_context_recorded,true);
+  assert.equal((await post(rt.url,{...body,opportunity_context:{...context,ids:['product:evercraft-web']}})).status,409);
+  assert.equal((await post(rt.url,{...body,opportunity_context:{...context,ids:['private:held']}})).status,422);
+  assert.equal(fs.readdirSync(folder).filter(x=>x.endsWith('.enc')).length,1);
+ }finally{await rt.close();cleanup(folder)}
 });
