@@ -78,6 +78,7 @@ def main():
  waves,records=load(bank,{root(n) for _,n,_,_ in events})
  a,b=match(render(events,baseline),render(events,lambda n,d,v:sample(waves,n,d,v)))
  assert np.isfinite(a).all() and np.isfinite(b).all() and not np.array_equal(a,b)
+ assert abs(20*np.log10(np.sqrt(np.mean(a*a))/np.sqrt(np.mean(b*b))))<1e-8
  probe=[];pos=0
  for n in (54,60,66):
   for v in (.35,.65,.9):
@@ -85,7 +86,8 @@ def main():
  pa,pb=match(render(probe,baseline)[:pos],render(probe,lambda n,d,v:sample(waves,n,d,v))[:pos])
  for name,x in {"A-procedural-dry":a,"B-hexter-reference-dry":b,"A-note-probe":pa,"B-note-probe":pb}.items():
   sf.write(out/(name+".wav"),x,SR,subtype="PCM_24")
-  subprocess.run(["ffmpeg","-v","error","-y","-i",str(out/(name+".wav")),"-b:a","192k",str(out/(name+".mp3"))],check=True)
+  sf.write(out/(name+".flac"),x,SR,subtype="PCM_24")
+  restored,rate=sf.read(out/(name+".flac")); wav,wavrate=sf.read(out/(name+".wav")); assert rate==wavrate==SR and np.array_equal(restored,wav)
  files={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in out.iterdir() if p.is_file()}
  receipt={"status":"UNAPPROVED_TONE_AUDITION","source":"https://github.com/freepats/fm-piano2","source_revision":subprocess.check_output(["git","-C",str(bank),"rev-parse","HEAD"],text=True).strip(),"license":"CC0-1.0","source_records":records,"score_events":events,"event_count":len(events),"rms_dbfs":[float(20*np.log10(np.sqrt(np.mean(x*x)))) for x in (a,b)],"files_sha256":files,"limitations":"Dry mono A/B; baseline is V3 dry voice formula, not original mastered stem. Single sampled velocity, amplitude-scaled only. RMS matched, not perceptual LUFS matched. No artistic approval, live synth, actual Rhodes, or in-mix comparison."}
  (out/"receipt.json").write_text(json.dumps(receipt,indent=2))
