@@ -1,0 +1,28 @@
+// Browser DOM grounding experiment for the existing synthetic procedure lab.
+// Known vocabulary only. No OCR, vision model, native input or action execution.
+const aliases=Object.freeze({open_coverage_editor:Object.freeze(['edit coverages','modify coverage','coverage options','change coverage'])});
+const normalize=s=>String(s??'').normalize('NFKC').trim().replace(/\s+/g,' ').toLowerCase();
+export function locateProcedureControl(root,kind){
+ const base={native_input_authorized:false,external_action_authorized:false,learned_visual_recognition:false};
+ const hold=reason=>({...base,status:'hold',reason});
+ if(!root||root.id!=='live-control-grounding-fixture'||!root.isConnected||!Object.hasOwn(aliases,kind))return hold('unsupported_scope_or_intent');
+ const doc=root.ownerDocument,win=doc.defaultView;
+ // Restrict to native buttons inside the isolated fixture. Never read or act on
+ // page instructions. Label vocabulary is an explicit reviewed fixture mapping.
+ const buttons=[...root.querySelectorAll('button')];
+ if(buttons.length>32)return hold('control_budget_exceeded');
+ const matches=buttons.filter(b=>aliases[kind].includes(normalize(b.getAttribute('aria-label')??b.textContent)));
+ if(matches.length!==1)return hold(matches.length?'ambiguous_label':'missing_label');
+ const b=matches[0];
+ if(b.matches(':disabled')||b.closest('[aria-disabled="true"],[inert],[hidden],[aria-hidden="true"]'))return hold('disabled_or_hidden');
+ for(let p=b;p;p=p.parentElement){
+   const s=win.getComputedStyle(p);
+   if(s.display==='none'||s.visibility!=='visible'||Number(s.opacity)===0||s.pointerEvents==='none')return hold('disabled_or_hidden');
+ }
+ const r=b.getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2;
+ if(r.width<1||r.height<1||x<0||y<0||x>=win.innerWidth||y>=win.innerHeight)return hold('outside_viewport');
+ const top=doc.elementFromPoint(x,y);
+ if(!top||!b.contains(top))return hold('obstructed');
+ return {...base,status:'located',kind,label:normalize(b.getAttribute('aria-label')??b.textContent),
+   point:{x,y},requires_fresh_observation_and_confirmation:true};
+}

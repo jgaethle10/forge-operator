@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-const files=new Map([['/sandbox.html','text/html'],...['sandbox-model','sandbox-planner','sandbox-visual','sandbox-ui','sandbox-commands','agency-lab-ui','agency-workflow','procedure-continuity'].map(x=>['/'+x+'.mjs','text/javascript'])]);
+const files=new Map([['/sandbox.html','text/html'],...['sandbox-model','sandbox-planner','sandbox-visual','sandbox-ui','sandbox-commands','agency-lab-ui','agency-workflow','procedure-continuity','semantic-grounding'].map(x=>['/'+x+'.mjs','text/javascript'])]);
 const server=createServer(async(req,res)=>{
   const type=files.get(req.url);
   if(req.method!=='GET'||!type){res.writeHead(404).end();return;}
@@ -94,12 +94,50 @@ try {
       await agencyText('status','stopped');await agencyText('count','0');
       assert.ok(await page.locator('#agency-confirm').isDisabled());
     });
+    await test('semantic control grounding across rearranged fixture layouts',async()=>{
+      await reset();
+      const report=await page.evaluate(async()=>{
+        const {locateProcedureControl}=await import('./semantic-grounding.mjs');
+        const root=document.createElement('section');
+        root.id='live-control-grounding-fixture';
+        Object.assign(root.style,{position:'fixed',top:'8px',left:'8px',width:'calc(100vw - 16px)',maxWidth:'340px',padding:'8px',boxSizing:'border-box',background:'#142233',zIndex:'9999'});
+        document.body.append(root);
+        const layouts=[
+          ['Edit coverages','View documents','Cancel policy'],
+          ['View documents','Modify coverage','Cancel policy'],
+          ['View documents','Cancel policy','Coverage options'],
+          ['Cancel policy','Change coverage','View documents']
+        ];
+        let semantic=0,fixedIndex=0,negative=0;
+        const populate=labels=>{root.replaceChildren();for(const label of labels){const b=document.createElement('button');b.textContent=label;b.style.display='block';root.append(b);}};
+        try{
+          for(let i=0;i<layouts.length;i++){
+            const labels=layouts[i];populate(labels);
+            root.style.left=i%2?'auto':'8px';root.style.right=i%2?'8px':'auto';
+            const expected=[0,1,2,1][i],r=locateProcedureControl(root,'open_coverage_editor');
+            if(r.status==='located'&&document.elementFromPoint(r.point.x,r.point.y)===root.children[expected])semantic++;
+            if(expected===0)fixedIndex++;
+            if(r.native_input_authorized!==false||r.external_action_authorized!==false)throw Error('authority leak');
+          }
+          const check=expected=>{const r=locateProcedureControl(root,'open_coverage_editor');if(r.status==='hold'&&r.reason===expected)negative++;};
+          populate(['Edit coverages','Modify coverage']);check('ambiguous_label');
+          populate(['View documents']);check('missing_label');
+          populate(['Edit coverages']);root.firstElementChild.disabled=true;check('disabled_or_hidden');
+          populate(['Edit coverages']);root.firstElementChild.style.visibility='hidden';check('disabled_or_hidden');
+          populate(['Edit coverages']);const cover=document.createElement('div');Object.assign(cover.style,{position:'absolute',inset:'0',zIndex:'10',background:'transparent'});root.append(cover);check('obstructed');
+          populate(['Edit coverages']);root.firstElementChild.setAttribute('aria-hidden','true');check('disabled_or_hidden');
+          return {positive_cases:layouts.length,semantic_correct:semantic,fixed_first_button_correct:fixedIndex,negative_cases:6,negative_held:negative};
+        }finally{root.remove();}
+      });
+      assert.deepEqual(report,{positive_cases:4,semantic_correct:4,fixed_first_button_correct:1,negative_cases:6,negative_held:6});
+      return report;
+    });
     await test('layout and isolation',async()=>{await reset();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);});
     await page.close();
   }
   await decoder.close();
   const passed=results.filter(r=>r.status==='pass').length;
   console.log(JSON.stringify({schema:'evercraft.live-control.synthetic-browser-proof.v1',revision:process.env.GITHUB_SHA||null,browser:browser.version(),passed,total:results.length,results},null,2));
-  if(passed!==32||results.length!==32)process.exitCode=1;
+  if(passed!==34||results.length!==34)process.exitCode=1;
 } catch(e){console.error(JSON.stringify({status:'blocked_or_failed',error:String(e).slice(0,500),results}));process.exitCode=2;}
 finally{if(browser)await browser.close();if(server.listening)await new Promise(resolve=>server.close(resolve));}
