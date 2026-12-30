@@ -184,6 +184,28 @@ try{
   await need.getByText('Household Fabric feed unavailable or stale. Use the source-linked resources instead.').waitFor();
   assert(await need.getByText('Synthetic recent work resource').count()===0,profile.name+' stale household result remained');
   assert(householdRequests===2,profile.name+' household feed count mismatch');
+  const essentialCases=[
+   ['I need help paying rent','Yakima County rental assistance'],
+   ['Necesito comida','Yakima County · food access'],
+   ['I need help with my electric bill','Washington Commerce · energy assistance'],
+   ['Necesito cuidado de niños','Washington Connection · public benefits'],
+   ['I need food and housing assistance','Yakima County rental assistance']
+  ];
+  for(const [query,label] of essentialCases){
+   await need.locator('#em-need-input').fill(query);
+   await need.locator('#em-need-search').click();
+   assert((await need.locator('#em-need-status').innerText()).includes('Local-only resource navigation'),profile.name+' essential need not local: '+query);
+   assert(await need.locator('#em-need-results').getByRole('link',{name:new RegExp(label)}).count()===1,profile.name+' essential source missing: '+query);
+   assert(await need.locator('#em-need-results').getByRole('link',{name:/Washington 211/}).count()===1,profile.name+' community referral missing');
+   assert(await need.locator('#em-need-results').getByText('Catalog matches').count()===0,profile.name+' commercial match in essential search');
+  }
+  assert(needRequests===2&&householdRequests===2,profile.name+' essential need sent to network');
+  await need.locator('[data-need-example="I need help paying rent"]').click();
+  await need.scrollIntoViewIfNeeded();
+  await page.screenshot({path:output+'/'+profile.name+'-essential-assistance.png',animations:'disabled',timeout:10000});
+  receipt.essential_checks??=[];
+  receipt.essential_checks.push({profile:profile.name,status:'PASS',cases:essentialCases.length,discovery_requests_for_essential:0,screenshot:profile.name+'-essential-assistance.png'});
+
   receipt.need_checks??=[];
   receipt.need_checks.push({profile:profile.name,status:'PASS',requests:needRequests,screenshot:profile.name+'-needs.png',scope:'Synthetic CHUM and household feed responses; no actual job or placement claimed',household_requests:householdRequests});
 
