@@ -425,11 +425,33 @@ function communityNeeds(){
   }catch{if(request===generation)note.textContent='Household Fabric feed unavailable or stale. Use the source-linked resources instead.';}
  }
 
+
+ // Essential assistance is a private, local-only navigation path. Do not send
+ // recognized hardship descriptions to the general capability router or feed.
+ function essentialLinks(q){
+  const food=/\b(food bank|food pantry|food assistance|basic food|snap benefits|need food|need (some )?groceries|can't afford (food|groceries)|cannot afford (food|groceries)|no food|hungry|comida|alimentos|despensa)\b/i.test(q);
+  const housing=/\b(rent|eviction|evicted|homeless|housing assistance|shelter|renta|alquiler|desalojo|vivienda|sin hogar)\b/i.test(q);
+  const utility=/\b(utility assistance|utility bill[s]?|electric bill[s]?|power bill[s]?|heating bill[s]?|water bill[s]?|shut[- ]?off|liheap|servicios públicos|factura de luz|electricidad|calefacción)\b/i.test(q);
+  const child=/\b(child ?care|daycare|child care assistance|guardería|cuidado infantil|cuidado de niños)\b/i.test(q);
+  if(!food&&!housing&&!utility&&!child)return [];
+  const links=[['Washington 211 · community assistance / ayuda comunitaria','https://wa211.org/'],['Washington Connection · public benefits / beneficios públicos','https://www.washingtonconnection.org/']];
+  if(food)links.push(['Yakima County · food access / acceso a alimentos','https://www.yakimacounty.us/3076/Food-Access'],['DSHS · Basic Food / asistencia alimentaria','https://dshs.wa.gov/family-food-and-housing-services/food-assistance/basic-food-benefits']);
+  if(housing)links.push(['Washington resource directory · Yakima County rental assistance / ayuda con la renta','https://pprs.doh.wa.gov/rental-assistance/yakima-county-wa']);
+  if(utility)links.push(['Washington Commerce · energy assistance / ayuda con energía','https://www.commerce.wa.gov/community-opportunities/liheap/']);
+  return links;
+ }
+
  async function search(){
   const request=++generation;controller?.abort();
   results.replaceChildren();
   const q=input.value.trim();
   if(q.length<3||q.length>240){status.textContent='Enter a general need (3–240 characters).';return;}
+  const essential=essentialLinks(q);
+  if(essential.length){
+   section('Essential assistance · independent public resources',essential);
+   status.textContent='Local-only resource navigation. This search was not sent to Evercraft discovery. Contact each source to check current eligibility, funding and availability.';
+   return;
+  }
   // A narrow privacy guard is not comprehensive; users must keep descriptions non-sensitive.
   if(/[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{3}[- .]?\d{3}[- .]?\d{4}\b|\b\d{3}-\d{2}-\d{4}\b|\b\d{5,}\b/i.test(q)){
    status.textContent='Remove contact details or account/identity numbers before searching.';return;
