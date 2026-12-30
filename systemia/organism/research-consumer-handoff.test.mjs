@@ -1,12 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {createHash,generateKeyPairSync} from 'node:crypto';
+import {createAttestationPayload,signAttestation} from '../lineage/signatures.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import {EvercraftIntakeFabric} from '../intake-fabric/intake.mjs';
 import {EvercraftPassport} from '../passport/passport.mjs';
 import {EvercraftContextFabric} from '../context-fabric/fabric.mjs';
-import {planResearchHandoff, observeResearchContext, stageResearchReviews} from './research-consumer-handoff.mjs';
+import {planResearchHandoff, observeResearchContext, stageResearchReviews, observeResearchDisposition} from './research-consumer-handoff.mjs';
 const registry=JSON.parse(fs.readFileSync(new URL('../../registry/kaidance-company-lanes.v1.json',import.meta.url),'utf8'));
 const catalog=JSON.parse(fs.readFileSync(new URL('../../registry/catalog.json',import.meta.url),'utf8'));
 const receipt={receipt_sha256:'a'.repeat(64),artifact_sha256:'b'.repeat(64),evidence_class:'synthetic',outcome:'negative',visibility:'restricted'};
@@ -120,5 +122,63 @@ test('native research-to-Intake bounded pass, restart dedupe, authorization and 
   assert.equal(rev.execution_authorized,false);
   assert.equal(rev.publication_authorized,false);
   assert.equal(fs.readFileSync(path.join(intakeStateDir,'candidates.jsonl'),'utf8').trim().split('\n').length,3);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('signed production disposition binds persisted candidate, source and actual output bytes',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'research-disposition-'));
+ try{
+  const passportStateDir=path.join(root,'passport'),contextStateDir=path.join(root,'context'),intakeStateDir=path.join(root,'intake');
+  const passport=new EvercraftPassport({stateDir:passportStateDir});
+  const grant=(id,actor,product,scope)=>passport.issueGrant({grant_id:id,idempotency_key:'fixture:'+id,subject_ref:actor,issuer_ref:'evercraft:identity-authority',product,scopes:[scope],starts_at:'2026-12-28T00:00:00Z',ends_at:'2026-12-30T00:00:00Z',authority_state:'verified_identity_authority',authority_receipt_ref:'fixture:identity:'+id});
+  grant('grant_writer','agent:fixture-writer','evercraft-context','context.write.research');
+  grant('grant_studio','agent:fixture-studio','evercraft-context','context.read.research');
+  grant('grant_intake_reader','agent:fixture-studio','evercraft-intake','intake.read');
+  grant('grant_adapter','adapter:fixture-research','evercraft-intake','intake.write.agent');
+  const fabric=new EvercraftContextFabric({stateDir:contextStateDir,passportStateDir,authorizationClock:()=>now});
+  const intake=new EvercraftIntakeFabric({stateDir:intakeStateDir,passportStateDir});
+  const sha=b=>createHash('sha256').update(b).digest('hex');
+  const sourceBytes=Buffer.from(JSON.stringify({evidence_class:'synthetic',outcome:'negative',claim:'Fixture rejected the example hypothesis.'}));
+  const rec={...receipt,artifact_sha256:sha(sourceBytes)};
+  const outcomeBytes=Buffer.from(JSON.stringify({kind:'fixture_production_brief',source_sha256:rec.artifact_sha256,story:'Why a negative result matters',evidence_class:'synthetic',release_authorized:false}));
+  fabric.ingestRecord({idempotency_key:'fixture:research',record_id:'ctx_fixture',actor_ref:'agent:fixture-writer',namespace:'research',kind:'research_receipt',title:'Fixture',text:'PRIVATE_FIXTURE_NEVER_COPY',evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'restricted',source_ref:'fixture:artifact',source_sha256:'sha256:'+rec.artifact_sha256,source_receipt_hash:'sha256:'+rec.receipt_sha256,observed_at:now});
+  const args={...base,receipt:rec,contextRecordId:'ctx_fixture',recipientActors:[{kind:'lane',key:'commercial-studio',actor_ref:'agent:fixture-studio'}],fabric,intake,adapterActorRef:'adapter:fixture-research'};
+  const staged=stageResearchReviews({...args,maxRecipients:100});
+  assert.equal(staged.candidates_recorded,1);
+  const row=staged.rows.find(r=>r.status==='candidate_recorded');
+  const c=intake.getCandidate(row.candidate_id,{actor_ref:'agent:fixture-studio',at:now});
+  const keys=generateKeyPairSync('ed25519'),other=generateKeyPairSync('ed25519');
+  const recipientTrust={status:'active',role:'research-review-recipient',recipient_kind:'lane',recipient_key:'commercial-studio',actor_ref:'agent:fixture-studio',actor_type:'agent',actor_id:'fixture-studio',key_id:'fixture-key',public_key_pem:keys.publicKey.export({type:'spki',format:'pem'})};
+  const claims={scope:'research.review.disposition',handoff_key:'research:'+rec.receipt_sha256+':lane:commercial-studio',candidate_id:row.candidate_id,fingerprint:row.fingerprint,artifact_sha256:rec.artifact_sha256,recipient_kind:'lane',recipient_key:'commercial-studio',disposition:'production_review_reported',outcome_sha256:sha(outcomeBytes)};
+  const signed=(patch={},issuedAt=now,key=keys.privateKey)=>signAttestation(createAttestationPayload({subjectType:'research-review-disposition',subjectId:c.external_event_id,actor:{type:'agent',id:'fixture-studio'},keyId:'fixture-key',claims:{...claims,...patch},issuedAt}),key);
+  const observation={...args,recipient:{kind:'lane',key:'commercial-studio'},candidateId:row.candidate_id,recipientTrust,attestation:signed(),sourceBytes,outcomeBytes};
+  const reopened=new EvercraftIntakeFabric({stateDir:intakeStateDir,passportStateDir});
+  const result=observeResearchDisposition({...observation,intake:reopened});
+  assert.equal(result.status,'production_review_reported');
+  assert.equal(result.signature_verified,true);
+  assert.equal(result.source_bytes_verified,true);
+  assert.equal(result.outcome_bytes_verified,true);
+  for(const k of ['artifact_delivery_verified','admission_verified','live_adoption_verified','execution_authorized','publication_authorized'])assert.equal(result[k],false);
+  assert.equal(JSON.stringify(result).includes('Why a negative result matters'),false);
+  assert.deepEqual(observeResearchDisposition(observation),result);
+  const reject=overrides=>assert.equal(observeResearchDisposition({...observation,...overrides}).status,'held');
+  reject({attestation:signed({},now,other.privateKey)});
+  reject({attestation:signed({fingerprint:'sha256:'+'9'.repeat(64)})});
+  reject({attestation:signed({publication_authorized:true})});
+  reject({attestation:signed({},'2026-12-30T00:00:00Z')});
+  reject({attestation:signed({},'2026-12-28T00:00:00Z')});
+  reject({attestation:signed({candidate_id:'candidate_'+'a'.repeat(36)})});
+  reject({sourceBytes:Buffer.from('different source')});
+  reject({outcomeBytes:Buffer.from('different outcome')});
+  reject({recipientTrust:{...recipientTrust,status:'revoked'}});
+  reject({recipientTrust:{...recipientTrust,recipient_key:'systemia-core'}});
+  reject({recipient:{kind:'lane',key:'systemia-core'}});
+  for(const disposition of ['reuse_reported','not_applicable_reported','blocked_reported']){
+   const d=observeResearchDisposition({...observation,attestation:signed({disposition})});
+   assert.equal(d.status,disposition);assert.equal(d.live_adoption_verified,false);
+  }
+  passport.revokeGrant({idempotency_key:'fixture:revoke-intake',grant_id:'grant_intake_reader',actor_ref:'agent:fixture-studio',authority_state:'subject_self_revocation',authority_receipt_ref:'fixture:revocation',reason:'fixture revoked',revoked_at:now});
+  reject({});
+  assert.equal(fs.readFileSync(path.join(intakeStateDir,'candidates.jsonl'),'utf8').trim().split('\n').length,1);
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
