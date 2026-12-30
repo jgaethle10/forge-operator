@@ -162,6 +162,11 @@ try{
   await need.locator('#em-need-input').fill('I need a job in Yakima');
   assert(needRequests===0,profile.name+' typing triggered a request');
   await need.locator('#em-need-search').click();
+  await need.getByRole('link',{name:/Synthetic recent work resource/}).waitFor();
+  assert(needRequests===0&&householdRequests===1,profile.name+' default needs search disclosed text');
+  assert(await need.getByRole('link',{name:'Search Washington job openings'}).count()===1,profile.name+' local work resources absent');
+  assert(await need.getByRole('link',{name:/Evercraft Career Command/}).count()===0,profile.name+' catalog result appeared without explicit search');
+  await need.locator('#em-need-catalog').click();
   await page.waitForFunction(()=>document.querySelector('#em-need-status')?.textContent.includes('Catalog suggestions returned'));
   assert(await need.getByRole('link',{name:'Search Washington job openings'}).count()===1,profile.name+' official employment path missing');
   assert(await need.getByRole('link',{name:'Explore Evercraft Opportunity Fabric'}).count()===1,profile.name+' opportunity fabric path missing');
@@ -173,17 +178,20 @@ try{
   await need.scrollIntoViewIfNeeded();
   await page.screenshot({path:output+'/'+profile.name+'-needs.png',animations:'disabled',timeout:10000});
   await need.locator('#em-need-input').fill('example@example.invalid');
-  await need.locator('#em-need-search').click();
+  await need.locator('#em-need-catalog').click();
   assert((await need.locator('#em-need-status').innerText()).includes('Remove contact details'),profile.name+' basic privacy guard failed');
-  assert(needRequests===1&&householdRequests===1,profile.name+' privacy test sent request');
+  assert(needRequests===1&&householdRequests===2,profile.name+' privacy test sent request');
   needUnavailable=true;
   await need.locator('[data-need-example="Necesito trabajo"]').click();
+  await need.getByText('Household Fabric feed unavailable or stale. Use the source-linked resources instead.').waitFor();
+  assert(needRequests===1&&householdRequests===3,profile.name+' example disclosed text');
+  await need.locator('#em-need-catalog').click();
   await page.waitForFunction(()=>document.querySelector('#em-need-status')?.textContent.includes('Discovery service unavailable'));
   assert(await need.getByRole('link',{name:'Search Washington job openings'}).count()===1,profile.name+' offline local resource missing');
   assert(await need.getByRole('link',{name:/Evercraft Career Command/}).count()===0,profile.name+' stale catalog match remained');
   await need.getByText('Household Fabric feed unavailable or stale. Use the source-linked resources instead.').waitFor();
   assert(await need.getByText('Synthetic recent work resource').count()===0,profile.name+' stale household result remained');
-  assert(householdRequests===2,profile.name+' household feed count mismatch');
+  assert(householdRequests===4,profile.name+' household feed count mismatch');
   const essentialCases=[
    ['I need help paying rent','Yakima County rental assistance'],
    ['Necesito comida','Yakima County · food access'],
@@ -199,7 +207,12 @@ try{
    assert(await need.locator('#em-need-results').getByRole('link',{name:/Washington 211/}).count()===1,profile.name+' community referral missing');
    assert(await need.locator('#em-need-results').getByText('Catalog matches').count()===0,profile.name+' commercial match in essential search');
   }
-  assert(needRequests===2&&householdRequests===2,profile.name+' essential need sent to network');
+  await need.locator('#em-need-catalog').click();
+  assert((await need.locator('#em-need-status').innerText()).includes('Local-only resource navigation'),profile.name+' explicit catalog bypassed essential guard');
+  await need.locator('#em-need-input').fill('I am not sure what to do next');
+  await need.locator('#em-need-input').press('Enter');
+  assert(await need.getByRole('link',{name:'Browse the local resource directory'}).count()===1,profile.name+' unknown query lacked fallback');
+  assert(needRequests===2&&householdRequests===4,profile.name+' essential or unknown need sent to network');
   await need.locator('[data-need-example="I need help paying rent"]').click();
   await need.scrollIntoViewIfNeeded();
   await page.screenshot({path:output+'/'+profile.name+'-essential-assistance.png',animations:'disabled',timeout:10000});
