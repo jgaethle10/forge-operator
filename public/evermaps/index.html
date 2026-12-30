@@ -33,7 +33,8 @@
         <p>Describe what you need or what you have to offer: skills, equipment, available time or a project. Find local resources first, then explore relevant Evercraft capabilities. Yakima pilot.</p>
         <label for="em-need-input">What are you looking for? <small lang="es">¿Qué estás buscando?</small></label>
         <div class="em-need-entry"><input id="em-need-input" type="text" maxlength="240" autocomplete="off" placeholder="I need a job…" aria-describedby="em-need-privacy"><button id="em-need-search" type="button">Find resources</button></div>
-        <p class="em-community-note" id="em-need-privacy">Use a general description only. Do not enter names, addresses, phone numbers, account numbers, medical details or confidential information. General capability searches send this description to Evercraft's existing public discovery service on the owned runtime. Recognized essential-assistance searches stay in this browser and show public resource links instead. No applications or messages are submitted.</p>
+        <button id="em-need-catalog" type="button" aria-describedby="em-need-privacy">Search Evercraft catalog (send general description)</button>
+        <p class="em-community-note" id="em-need-privacy">Find resources, example buttons and Enter keep your search text in this browser. Only the separate Search Evercraft catalog button sends your general description to the existing discovery service. Do not enter names, addresses, phone numbers, account numbers, medical details or confidential information. Recognized essential-assistance searches remain local even when you select catalog search. The public Household Fabric feed can be checked without sending your description. No applications or messages are submitted.</p>
         <div class="em-need-examples" aria-label="Example needs">
           <button type="button" data-need-example="I need a job in Yakima">Find work</button>
           <button type="button" data-need-example="I need help paying rent">Rent and bills</button>
@@ -45,7 +46,7 @@
           <button type="button" data-need-example="Necesito trabajo">Necesito trabajo</button>
         </div>
         <p class="em-community-note">Need essential assistance? <a href="https://wa211.org/">Washington 211</a> connects people to local food, housing, utility and childcare resources. For immediate danger or a medical emergency, call 911. Program eligibility, funding and availability are determined by each provider.</p>
-        <p id="em-need-status" role="status" aria-live="polite">Choose an example or enter a general need.</p>
+        <p id="em-need-status" role="status" aria-live="polite">Choose an example or enter a general need. Resource search is local by default.</p>
         <div id="em-need-results" class="em-need-results" aria-label="Resource and capability results"></div>
         <p class="em-community-note">Not a job offer, benefit decision, merchant activation or booking. Skills and equipment searches are discovery only; a protected collaboration requires separate consent and review. <a href="#em-resources-heading">Browse all local resources</a> · <a href="../chum/">Browse Evercraft capability discovery</a> · <a href="/household/">Household Fabric local opportunity feed (owned runtime; availability unverified)</a></p>
       </div>
