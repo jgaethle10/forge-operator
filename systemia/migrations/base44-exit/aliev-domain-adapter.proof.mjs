@@ -624,6 +624,21 @@ try{
  for(const key of ['offer_binding_verified','market_membership_verified','exact_site_identities_verified','source_rights_verified','independent_evidence_review_verified','comparable_complete_inventory_verified','delivery_authorized','complete_three_node_pilot','inventory_and_session_totals_additive'])assert.equal(pack[key],false);
  assert.doesNotMatch(JSON.stringify(pack),/synthetic-secret|synthetic-private|shared-charger|shared-usage/);
  const make=xs=>buildAliEvOpportunityPackReview({market:'Synthetic corridor',nodes:xs});
+ const project={"project_id":"demo-a","lifecycle_claim":"AWARDED_NOT_COMMISSIONED","charging_class":"DC_FAST","reported_ports":6,"source_date":"2026-06-09","source_url":"https://example.test/project?private=redacted"};
+ const lifecycle=make([{...nodes[0],projectLifecycleClaims:[project,{...project,lifecycle_claim:'COMMISSIONING_REPORTED'}]},{...nodes[1],projectLifecycleClaims:[project]},nodes[2]]);
+ assert.equal(lifecycle.state,'HUMAN_REVIEW_REQUIRED');
+ assert.equal(lifecycle.nodes[0].project_lifecycle_review.projects[0].state,'REVIEW_MULTIPLE_CLAIMS');
+ assert.equal(lifecycle.nodes[0].project_lifecycle_review.operating_port_total,null);
+ assert.equal(lifecycle.nodes[0].project_lifecycle_review.planned_port_total,null);
+ assert.equal(lifecycle.nodes[2].project_lifecycle_review.state,'NOT_PROVIDED');
+ assert.equal(lifecycle.comparison[0].shared_project_claim_ids,1);
+ assert.equal(lifecycle.comparison[0].project_identity_reconciled,false);
+ assert.equal(lifecycle.nodes[0].inventory_candidate_count,1);
+ assert.equal(lifecycle.delivery_authorized,false);
+ assert.doesNotMatch(JSON.stringify(lifecycle),/private=redacted/);
+ assert.equal(make([{...nodes[0],projectLifecycleClaims:[{...project,source_date:'2026-02-30'}]},nodes[1],nodes[2]]).nodes[0].project_lifecycle_review.state,'HELD_INVALID_CLAIMS');
+ assert.equal(make([{...nodes[0],projectLifecycleClaims:[{...project,source_url:'https://user:pass@example.test/'}]},nodes[1],nodes[2]]).nodes[0].project_lifecycle_review.state,'HELD_INVALID_CLAIMS');
+
  assert.equal(make(nodes.slice(0,2)).state,'HELD_THREE_NODE_SCOPE');
  assert.equal(make([...nodes,nodes[0]]).state,'HELD_THREE_NODE_SCOPE');
  assert.equal(make([nodes[0],nodes[0],nodes[2]]).state,'HELD_DISTINCT_NODE_BINDING');

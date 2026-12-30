@@ -323,6 +323,31 @@ export function buildAliEvSiteEvidenceReview({snapshot,expectedAddress}={}){
  return {...base,state:'HUMAN_REVIEW_REQUIRED',address_review:'text_match_only_not_parcel_identity',site_address:snapshot.matched_address,sections,session_evidence:{state:expectedSessionState,returned_candidate_records:usage.length,observed_session_total:null,verified_source_refresh_at:null,local_retrieval_metadata_at:iso(recomputed.last_local_retrieval_at),latest_explicit_event_timestamp:iso(recomputed.latest_observed_at),aggregate_period_end:iso(recomputed.latest_aggregate_period_end),cross_source_overlap_reconciled:false,labels:{refresh:'Verified source refresh unavailable',observations:recomputed.latest_observed_at?'Explicit event timestamp in stored evidence; not verified live coverage':'Actual event timestamp unavailable',aggregate_period:'Aggregate coverage boundary, not a charging event'}},next_review:['Confirm exact parcel or host site identity','Verify source lineage, geographic scope and commercial rights','Resolve charging inventory, observation overlap and actual source freshness','Confirm utility, tariff, traffic and planning evidence for the exact site','Confirm purchased offer and human delivery review']};
 }
 
+// Review-only publisher claims; never merge planned projects into operating inventory.
+export function reviewAliEvProjectLifecycleClaims(claims){
+ const base={schema:'evercraft.aliev.project-lifecycle-review.v1',source_claims_verified:false,commissioned_capacity_verified:false,operating_port_total:null,planned_port_total:null,complete_inventory_verified:false,commercial_release_authorized:false};
+ if(claims===undefined)return {...base,state:'NOT_PROVIDED',projects:[]};
+ if(!Array.isArray(claims)||claims.length>100)return {...base,state:'HELD_INVALID_CLAIMS',projects:[]};
+ const statuses=new Set(['WITHDRAWN','AWARDED_NOT_COMMISSIONED','PROCEEDING_CONSTRUCTION','COMPONENT_COMPLETE_CHARGING_UNVERIFIED','OPERATOR_LISTED','PLANNED_NOT_COMMISSIONED','COMMISSIONING_REPORTED','UNKNOWN']);
+ const kinds=new Set(['DC_FAST','LEVEL_2','OTHER','UNKNOWN']);
+ const groups=new Map();
+ for(const c of claims){
+  if(!c||typeof c.project_id!=='string'||!/^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,95}$/.test(c.project_id)||!statuses.has(c.lifecycle_claim)||!kinds.has(c.charging_class)||typeof c.source_date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(c.source_date)||!Number.isFinite(Date.parse(c.source_date))||new Date(c.source_date).toISOString().slice(0,10)!==c.source_date||!(c.reported_ports===null||Number.isSafeInteger(c.reported_ports)&&c.reported_ports>=0&&c.reported_ports<=100000)||typeof c.source_url!=='string'||c.source_url.length>2048)return {...base,state:'HELD_INVALID_CLAIMS',projects:[]};
+  // Intentionally admit only simple HTTPS DNS origins; no credential, port, whitespace or backslash.
+  const match=/^https:\/\/((?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:[/?#][^\s\\]*)?$/i.exec(c.source_url);
+  if(!match||match[1].length>253)return {...base,state:'HELD_INVALID_CLAIMS',projects:[]};
+  const key=c.project_id.toLowerCase();
+  if(!groups.has(key))groups.set(key,[]);
+  groups.get(key).push({lifecycle_claim:c.lifecycle_claim,charging_class:c.charging_class,reported_ports:c.reported_ports,source_date:c.source_date,source_origin:'https://'+match[1].toLowerCase()});
+ }
+ const projects=[...groups].sort(([a],[b])=>a<b?-1:a>b?1:0).map(([project_id,rows])=>{
+  const claims=[...new Map(rows.map(r=>[JSON.stringify(r),r])).values()].sort((a,b)=>JSON.stringify(a)<JSON.stringify(b)?-1:JSON.stringify(a)>JSON.stringify(b)?1:0);
+  const distinct=new Set(claims.map(r=>JSON.stringify([r.lifecycle_claim,r.charging_class,r.reported_ports])));
+  return {project_id,state:distinct.size>1?'REVIEW_MULTIPLE_CLAIMS':'SINGLE_CLAIM_REVIEW_REQUIRED',claims,source_identity_verified:false,operating_ports_verified:null};
+ });
+ return {...base,state:projects.length?'HUMAN_REVIEW_REQUIRED':'NO_CLAIMS_RETURNED',projects};
+}
+
 // Existing $250 three-node pilot: internal review only, never payment or fulfillment authority.
 export function buildAliEvOpportunityPackReview({market,nodes}={}){
  const base={schema:'evercraft.aliev.opportunity-pack-review.v1',product_id:'aliev-site-opportunity-snapshot-v1',intended_offer:'opportunity_pack_250',scope:'three_node_research_review',offer_binding_verified:false,market_membership_verified:false,exact_site_identities_verified:false,source_rights_verified:false,independent_evidence_review_verified:false,comparable_complete_inventory_verified:false,observed_session_total:null,opportunity_ranking:null,delivery_authorized:false,complete_three_node_pilot:false};
@@ -354,7 +379,7 @@ export function buildAliEvOpportunityPackReview({market,nodes}={}){
    try{const u=new URL(url);if(u.protocol==='https:'&&!u.username&&!u.password)origins.add(u.origin);}catch{}
   }
   originSets.push(origins);
-  reviews.push({node_id:cleanText(node.node_id),site_address:review.site_address,local_snapshot_captured_at:new Date(clock).toISOString(),sections:review.sections,session_evidence:review.session_evidence,source_origins:[...origins].sort(),source_register_complete:false,inventory_candidate_count:snap.chargers.length,inventory_count_semantics:'Returned records in a 15 mile radius, not verified operating stations or complete inventory',inventory_limit_reached:snap.chargers.length===80});
+  reviews.push({node_id:cleanText(node.node_id),site_address:review.site_address,local_snapshot_captured_at:new Date(clock).toISOString(),sections:review.sections,session_evidence:review.session_evidence,source_origins:[...origins].sort(),source_register_complete:false,inventory_candidate_count:snap.chargers.length,inventory_count_semantics:'Returned records in a 15 mile radius, not verified operating stations or complete inventory',inventory_limit_reached:snap.chargers.length===80,project_lifecycle_review:reviewAliEvProjectLifecycleClaims(node.projectLifecycleClaims)});
  }
  if(new Set(centers).size!==3)return held('HELD_DISTINCT_NODE_LOCATION');
  // A common capture window is a review policy, not evidence that source vintages align.
@@ -363,7 +388,7 @@ export function buildAliEvOpportunityPackReview({market,nodes}={}){
  const intersection=(a,b)=>[...a].filter(k=>b.has(k)).length;
  const comparison=[];
  for(let i=0;i<3;i++)for(let j=i+1;j<3;j++){
-  comparison.push({node_ids:[reviews[i].node_id,reviews[j].node_id],shared_inventory_record_keys:intersection(keys[i].chargers,keys[j].chargers),shared_usage_record_keys:intersection(keys[i].usage,keys[j].usage),overlap_reconciled:false,semantics:'Shared stored keys are a lower-bound overlap signal, not a complete cross-source reconciliation; do not add node totals.'});
+  comparison.push({node_ids:[reviews[i].node_id,reviews[j].node_id],shared_inventory_record_keys:intersection(keys[i].chargers,keys[j].chargers),shared_usage_record_keys:intersection(keys[i].usage,keys[j].usage),shared_project_claim_ids:intersection(new Set(reviews[i].project_lifecycle_review.projects.map(p=>p.project_id)),new Set(reviews[j].project_lifecycle_review.projects.map(p=>p.project_id))),project_identity_reconciled:false,overlap_reconciled:false,semantics:'Shared stored keys are a lower-bound overlap signal, not a complete cross-source reconciliation; do not add node totals.'});
  }
  return {...base,state:'HUMAN_REVIEW_REQUIRED',market:cleanText(market),nodes:reviews,comparison,local_capture_span_minutes:skew/60000,common_capture_window_hours:24,source_origins:[...new Set(originSets.flatMap(s=>[...s]))].sort(),source_register_complete:false,source_vintages_aligned:false,inventory_and_session_totals_additive:false,next_review:['Confirm the three agreed nodes belong to one market or corridor and resolve exact site identities','Independently verify current inventory, corridor eligibility, source vintages and rights','Reconcile shared stations, charging observations and coverage gaps before any comparison of demand','Verify utility, tariff, traffic and zoning context; document reversal conditions','Bind the purchased offer, complete buyer-specific review and confirm delivery capacity']};
 }
