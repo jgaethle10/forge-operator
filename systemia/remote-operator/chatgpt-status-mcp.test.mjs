@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createChatGPTStatusMcp} from './chatgpt-status-mcp.mjs';
+import {registerRemoteOperatorMcp} from './mcp-gateway.mjs';
 
 const NODE='evercraft-node002-nextgen',scope='remote_operator.remote_operator_status';
 const resource='https://mcp.example.test/mcp/evercraft-remote';
@@ -74,4 +75,73 @@ test('malformed RPC rejected without contacting broker',async()=>{
     {jsonrpc:'2.0',id:{},method:'tools/call'}])
     assert.equal((await f.mcp.execute({rpc})).error.code,-32600);
   assert.deepEqual(f.counts(),{calls:0,verified:0});
+});
+
+function httpFixture(){
+  const routes=new Map(),app={};
+  for(const method of ['get','post','options'])app[method]=(path,handler)=>{
+    const key=method+' '+path;
+    assert.ok(!routes.has(key),'duplicate route');
+    routes.set(key,handler);
+  };
+  const request=async(method,path,{body,headers={}}={})=>{
+    const res={statusCode:200,headers:{},body:undefined,
+      setHeader(k,v){this.headers[k.toLowerCase()]=v;return this},
+      status(n){this.statusCode=n;return this},
+      type(v){this.headers['content-type']=v;return this},
+      json(v){this.body=v;return this},end(){return this}};
+    await routes.get(method+' '+path)({body,headers},res);
+    return res;
+  };
+  return {app,routes,request};
+}
+test('explicit status-only mount reuses existing path and never registers legacy tools',async()=>{
+  const f=setup(),h=httpFixture();
+  assert.deepEqual(registerRemoteOperatorMcp(h.app,{chatgptStatusMcp:f.mcp}),
+    {gateway:null,mode:'oauth-status-only'});
+  assert.deepEqual([...h.routes.keys()].sort(),[
+    'get /.well-known/oauth-protected-resource/mcp/evercraft-remote',
+    'get /api/remote-operator/health','get /mcp/evercraft-remote',
+    'post /mcp/evercraft-remote'].sort());
+  const metadata=await h.request('get','/.well-known/oauth-protected-resource/mcp/evercraft-remote');
+  assert.deepEqual(metadata.body,f.mcp.protectedResourceMetadata());
+  assert.equal(metadata.headers['cache-control'],'no-store');
+  const health=await h.request('get','/api/remote-operator/health');
+  assert.equal(health.body.authenticated_node_status_verified,false);
+  assert.equal(health.body.execution_authorized,false);
+  const get=await h.request('get','/mcp/evercraft-remote');
+  assert.equal(get.statusCode,405);
+  const list=await h.request('post','/mcp/evercraft-remote',{body:{jsonrpc:'2.0',id:1,method:'tools/list'}});
+  assert.deepEqual(list.body.result.tools.map(t=>t.name),['remote_operator_status']);
+  assert.equal(list.headers['access-control-allow-origin'],undefined);
+  assert.deepEqual(f.counts(),{calls:0,verified:0});
+});
+test('status-only HTTP mount denies legacy execution, returns safe challenge and accepts notifications without work',async()=>{
+  const f=setup(),h=httpFixture();
+  registerRemoteOperatorMcp(h.app,{chatgptStatusMcp:f.mcp});
+  const call=name=>({jsonrpc:'2.0',id:1,method:'tools/call',params:{name,arguments:{}}});
+  const blocked=await h.request('post','/mcp/evercraft-remote',{body:call('remote_exec')});
+  assert.equal(blocked.body.error.code,-32602);
+  const denied=await h.request('post','/mcp/evercraft-remote',{body:call('remote_operator_status')});
+  assert.equal(denied.body.result.isError,true);
+  assert.match(denied.body.result._meta['mcp/www_authenticate'][0],/resource_metadata=/);
+  assert.equal(denied.headers['cache-control'],'no-store');
+  const notice=await h.request('post','/mcp/evercraft-remote',{body:{jsonrpc:'2.0',method:'notifications/initialized'}});
+  assert.equal(notice.statusCode,202);
+  assert.equal(f.counts().calls,0);
+});
+test('invalid or conflicting status-only mounts fail before registering any route',()=>{
+  const f=setup();
+  for(const opts of [{chatgptStatusMcp:null},{chatgptStatusMcp:f.mcp,gateway:{}},
+    {chatgptStatusMcp:setup({admissionConfig:{
+      issuer,resource:'https://mcp.example.test/mcp/other',clientId:'test-client',
+      issuerSubject:'test-subject',ownerSubjectRef:'user:owner',nodeId:NODE,
+      verifyAccessToken:async()=>null,resolveOwnerSession:async()=>null,
+      identity:{getSubject:()=>null,assertSessionActive:()=>null},
+      passport:{authorize:()=>null,getSubjectPassport:()=>null}
+    }}).mcp}]){
+    const h=httpFixture();
+    assert.throws(()=>registerRemoteOperatorMcp(h.app,opts),/remote_operator_(status_mount_invalid|mount_modes_conflict)/);
+    assert.equal(h.routes.size,0);
+  }
 });
