@@ -272,3 +272,18 @@ test('Yakima capacity review reuses Opportunity Fabric and retains consent, geog
  assert.equal(run([{...approved,listing:{...listing,listing_id:'review-query:reserved'}}]).matches.length,0);
  assert.match(out.matches[0].match_id,/^[a-f0-9]{24}$/);
 });
+
+test('Needs search uses explicit catalog disclosure, with local fallback and essential-assistance override',()=>{
+ const need=html.match(/<section class="em-community em-need" id="yakima-need"[\s\S]*?<\/section>/)?.[0];
+ assert.ok(need);
+ assert.match(need,/id="em-need-catalog" type="button"/);
+ assert.match(need,/Find resources, example buttons and Enter keep your search text in this browser/);
+ assert.match(js,/async function search\(sendDescription=false\)/);
+ assert.match(js,/button\.addEventListener\('click',\(\)=>search\(false\)\)/);
+ assert.match(js,/catalog\.addEventListener\('click',\(\)=>search\(true\)\)/);
+ const consumer=js.slice(js.indexOf('function communityNeeds()'));
+ assert.ok(consumer.indexOf('const essential=essentialLinks(q)')<consumer.indexOf("fetch('/api/discover'"));
+ assert.match(consumer,/if\(!sendDescription\)return;\s*const response=await fetch\('\/api\/discover'/);
+ assert.match(consumer,/Browse the local resource directory/);
+ assert.match(consumer,/fetch\('\/api\/household-fabric\/yakima\/today\?view=needs',\{signal,cache:'no-store',credentials:'omit'/);
+});
