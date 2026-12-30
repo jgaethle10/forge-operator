@@ -347,7 +347,63 @@ function authorizationFrom(headers = {}) {
   return String(headers.authorization || headers.Authorization || '').trim();
 }
 
+// Explicit server-side commissioning option. Reuse the existing private MCP
+// path, never register both the legacy and OAuth status surfaces. No environment
+// switch, issuer creation, listener, or production activation is provided here.
+function registerStatusOnlyMcp(app, mcp) {
+  const route = '/mcp/evercraft-remote';
+  const metadataPath = '/.well-known/oauth-protected-resource' + route;
+  const scope = 'remote_operator.remote_operator_status';
+  if (!mcp || typeof mcp.execute !== 'function' ||
+      typeof mcp.protectedResourceMetadata !== 'function')
+    throw Error('remote_operator_status_mount_invalid');
+  const metadata = mcp.protectedResourceMetadata();
+  const resource = new URL(metadata.resource);
+  if (resource.protocol !== 'https:' || resource.username || resource.password ||
+      resource.search || resource.hash || resource.pathname !== route ||
+      mcp.metadataUrl !== resource.origin + metadataPath ||
+      !Array.isArray(metadata.authorization_servers) ||
+      metadata.authorization_servers.length !== 1 ||
+      !Array.isArray(metadata.scopes_supported) ||
+      metadata.scopes_supported.length !== 1 || metadata.scopes_supported[0] !== scope)
+    throw Error('remote_operator_status_mount_invalid');
+  const discovery = structuredClone(metadata);
+  const noStore = res => res.setHeader('Cache-Control', 'no-store');
+  app.get(metadataPath, (_req, res) => {
+    noStore(res);
+    res.type('application/json').json(discovery);
+  });
+  app.get('/api/remote-operator/health', (_req, res) => {
+    noStore(res);
+    res.json({ok:true, service:'evercraft-remote-operator-gateway',
+      mode:'oauth-status-only', authenticated_node_status_verified:false,
+      execution_authorized:false, tools:['remote_operator_status']});
+  });
+  app.get(route, (_req, res) => {
+    noStore(res);
+    res.setHeader('Allow','POST');
+    res.status(405).end();
+  });
+  app.post(route, async (req, res) => {
+    noStore(res);
+    // No browser wildcard CORS or fallback to the legacy control credential.
+    try {
+      const response = await mcp.execute({rpc:req.body,
+        authorization:authorizationFrom(req.headers)});
+      if (response === null) { res.status(202).end(); return; }
+      res.type('application/json').json(response);
+    } catch {
+      res.status(500).json({error:'remote_operator_status_unverified'});
+    }
+  });
+  return { gateway:null, mode:'oauth-status-only' };
+}
+
 export function registerRemoteOperatorMcp(app, options = {}) {
+  if (Object.hasOwn(options,'chatgptStatusMcp')) {
+    if (options.gateway) throw Error('remote_operator_mount_modes_conflict');
+    return registerStatusOnlyMcp(app,options.chatgptStatusMcp);
+  }
   const gateway = options.gateway || configuredGateway(options);
 
   app.get('/api/remote-operator/health', (_req, res) => {
