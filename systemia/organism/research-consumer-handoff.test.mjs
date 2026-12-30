@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import {EvercraftIntakeFabric} from '../intake-fabric/intake.mjs';
 import {EvercraftPassport} from '../passport/passport.mjs';
 import {EvercraftContextFabric} from '../context-fabric/fabric.mjs';
-import {planResearchHandoff, observeResearchContext} from './research-consumer-handoff.mjs';
+import {planResearchHandoff, observeResearchContext, stageResearchReviews} from './research-consumer-handoff.mjs';
 const registry=JSON.parse(fs.readFileSync(new URL('../../registry/kaidance-company-lanes.v1.json',import.meta.url),'utf8'));
 const catalog=JSON.parse(fs.readFileSync(new URL('../../registry/catalog.json',import.meta.url),'utf8'));
 const receipt={receipt_sha256:'a'.repeat(64),artifact_sha256:'b'.repeat(64),evidence_class:'synthetic',outcome:'negative',visibility:'restricted'};
@@ -58,4 +59,66 @@ test('Context errors and conflicting recipient bindings hold without metadata',(
  assert.equal(r.context_access_count,0);
  assert.equal(r.rows.every(x=>!x.receipt_sha256&&!x.context_record_id),true);
  assert.equal(observeResearchContext({...args,recipientActors:[...args.recipientActors,...args.recipientActors]}).status,'held');
+});
+
+test('native research-to-Intake bounded pass, restart dedupe, authorization and no dispatch',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'research-intake-'));
+ try{
+  const passportStateDir=path.join(root,'passport'),contextStateDir=path.join(root,'context'),intakeStateDir=path.join(root,'intake');
+  const passport=new EvercraftPassport({stateDir:passportStateDir});
+  const grant=(id,actor,product,scope)=>passport.issueGrant({grant_id:id,idempotency_key:'fixture:'+id,subject_ref:actor,issuer_ref:'evercraft:identity-authority',product,scopes:[scope],starts_at:'2026-12-28T00:00:00Z',ends_at:'2026-12-30T00:00:00Z',authority_state:'verified_identity_authority',authority_receipt_ref:'fixture:identity:'+id});
+  grant('grant_writer','agent:fixture-writer','evercraft-context','context.write.research');
+  grant('grant_studio','agent:fixture-studio','evercraft-context','context.read.research');
+  grant('grant_core','agent:fixture-core','evercraft-context','context.read.research');
+  grant('grant_adapter','adapter:fixture-research','evercraft-intake','intake.write.agent');
+  grant('grant_read','agent:fixture-reviewer','evercraft-intake','intake.read');
+  const fabric=new EvercraftContextFabric({stateDir:contextStateDir,passportStateDir,authorizationClock:()=>now});
+  const intake=new EvercraftIntakeFabric({stateDir:intakeStateDir,passportStateDir});
+  const insert=(rec,id)=>fabric.ingestRecord({idempotency_key:'fixture:'+id,record_id:id,actor_ref:'agent:fixture-writer',namespace:'research',kind:'research_receipt',title:'Synthetic evidence',text:'PRIVATE_FIXTURE_NEVER_COPY',evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'restricted',source_ref:'fixture:artifact',source_sha256:'sha256:'+rec.artifact_sha256,source_receipt_hash:'sha256:'+rec.receipt_sha256,observed_at:now});
+  insert(receipt,'ctx_fixture');
+  const args={...base,contextRecordId:'ctx_fixture',recipientActors:[{kind:'lane',key:'commercial-studio',actor_ref:'agent:fixture-studio'},{kind:'lane',key:'systemia-core',actor_ref:'agent:fixture-core'}],fabric,intake,adapterActorRef:'adapter:fixture-research'};
+  const first=stageResearchReviews({...args,maxRecipients:3});
+  assert.equal(first.rows.length,3);
+  assert.equal(stageResearchReviews({...args,offset:3,maxRecipients:3}).status,'held');
+  assert.equal(stageResearchReviews({...args,offset:3,expectedRosterSha256:'0'.repeat(64)}).status,'held');
+  let pages=[first],next=first.next_offset;
+  while(next!==null){const p=stageResearchReviews({...args,offset:next,maxRecipients:3,expectedRosterSha256:first.roster_sha256});assert.equal(p.status,'review_window_observed');pages.push(p);next=p.next_offset;}
+  assert.equal(pages.flatMap(x=>x.rows).length,registry.lanes.length+catalog.products.length);
+  assert.equal(pages.reduce((n,p)=>n+p.candidates_recorded,0),2);
+  const candidates=pages.flatMap(p=>p.rows).filter(r=>r.status==='candidate_recorded');
+  assert.equal(candidates.find(r=>r.key==='commercial-studio').purpose,'production_review');
+  assert.equal(candidates.find(r=>r.key==='systemia-core').purpose,'research_review');
+  const reopened=new EvercraftIntakeFabric({stateDir:intakeStateDir,passportStateDir});
+  const retry=stageResearchReviews({...args,intake:reopened,maxRecipients:100});
+  assert.equal(retry.candidates_recorded,0);
+  assert.equal(retry.candidates_replayed,2);
+  assert.deepEqual(retry.rows.filter(r=>r.status==='candidate_replayed').map(r=>r.candidate_id).sort(),candidates.map(r=>r.candidate_id).sort());
+  for(const row of candidates){
+   const saved=reopened.getCandidate(row.candidate_id,{actor_ref:'agent:fixture-reviewer',at:now});
+   assert.equal(saved.admission_state,'candidate_only');
+   assert.equal(saved.latest_admission_decision,null);
+   assert.equal(saved.execution_authority_granted,false);
+   assert.equal(saved.external_side_effects_authorized,false);
+   assert.equal(saved.content_fingerprint,row.fingerprint);
+  }
+  assert.equal(fs.readFileSync(path.join(intakeStateDir,'candidates.jsonl'),'utf8').includes('PRIVATE_FIXTURE_NEVER_COPY'),false);
+  const before=fs.readFileSync(path.join(intakeStateDir,'candidates.jsonl'),'utf8').trim().split('\n').length;
+  assert.equal(before,2);
+  const corrected={...receipt,receipt_sha256:'d'.repeat(64),outcome:'correction'};
+  insert(corrected,'ctx_corrected');
+  const revisionArgs={...args,receipt:corrected,verifiedReceiptDigest:corrected.receipt_sha256,contextRecordId:'ctx_corrected',maxRecipients:100};
+  const unauth=stageResearchReviews({...revisionArgs,adapterActorRef:'adapter:fixture-unauthorized'});
+  assert.equal(unauth.candidates_recorded,0);
+  assert.equal(unauth.rows.filter(r=>r.status==='held_intake_or_binding').length,2);
+  passport.revokeGrant({idempotency_key:'fixture:revoke-studio',grant_id:'grant_studio',actor_ref:'agent:fixture-studio',authority_state:'subject_self_revocation',authority_receipt_ref:'fixture:revocation',reason:'fixture revoked',revoked_at:now});
+  const rev=stageResearchReviews(revisionArgs);
+  assert.equal(rev.candidates_recorded,1);
+  assert.equal(rev.rows.find(x=>x.kind==='lane'&&x.key==='commercial-studio').status,'held_context_unavailable');
+  assert.equal(rev.rows.find(x=>x.kind==='lane'&&x.key==='systemia-core').status,'candidate_recorded');
+  assert.equal(rev.admission_verified,false);
+  assert.equal(rev.delivery_verified,false);
+  assert.equal(rev.execution_authorized,false);
+  assert.equal(rev.publication_authorized,false);
+  assert.equal(fs.readFileSync(path.join(intakeStateDir,'candidates.jsonl'),'utf8').trim().split('\n').length,3);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
