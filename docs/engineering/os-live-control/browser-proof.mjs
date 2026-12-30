@@ -5,7 +5,7 @@ import {createServer} from 'node:http';
 import {readFile} from 'node:fs/promises';
 import {createHash} from 'node:crypto';
 import assert from 'node:assert/strict';
-const files=new Map([['/sandbox.html','text/html'],...['sandbox-model','sandbox-planner','sandbox-visual','sandbox-ui','sandbox-commands','agency-lab-ui','agency-workflow','procedure-continuity','semantic-grounding','semantic-action'].map(x=>['/'+x+'.mjs','text/javascript'])]);
+const files=new Map([['/sandbox.html','text/html'],...['sandbox-model','sandbox-planner','sandbox-visual','sandbox-ui','sandbox-commands','agency-lab-ui','agency-workflow','procedure-continuity','semantic-grounding','semantic-action','coverage-fixture-loop'].map(x=>['/'+x+'.mjs','text/javascript'])]);
 const server=createServer(async(req,res)=>{
   const type=files.get(req.url);
   if(req.method!=='GET'||!type){res.writeHead(404).end();return;}
@@ -176,12 +176,62 @@ try {
       assert.deepEqual(report,{fixture_target_clicks:1,unintended_clicks:0,held_attempts:6});
       return report;
     });
+    await test('integrated DOM action and independent procedure readback',async()=>{
+      await reset();
+      const report=await page.evaluate(async()=>{
+        const {createCoverageFixtureLoop}=await import('./coverage-fixture-loop.mjs');
+        const root=document.createElement('section');root.id='live-control-grounding-fixture';
+        Object.assign(root.style,{position:'fixed',top:'8px',left:'8px',width:'calc(100vw - 16px)',maxWidth:'340px',padding:'8px',boxSizing:'border-box',background:'#142233',zIndex:'9999'});
+        document.body.append(root);
+        const loops=[];let clicks=0,verified=0,holds=0;
+        const set=(key,value)=>{root.querySelector('[data-observation="'+key+'"]').textContent=value;};
+        const advance=()=>{set('screen','coverage_editor');set('revision','2');set('collision','true');set('comprehensive','true');set('unrelated','true');};
+        const build=(effect='normal')=>{
+          root.replaceChildren();
+          const fields={screen:'vehicle_detail',revision:'1',account:'DEMO-ACCOUNT-01',policy:'DEMO-POLICY-01',vehicle:'DEMO-VEHICLE-02',collision:'unknown',comprehensive:'unknown',unrelated:'unknown'};
+          for(const [key,value] of Object.entries(fields)){const n=document.createElement('span');n.dataset.observation=key;n.textContent=value;n.style.display='block';root.append(n);}
+          const b=document.createElement('button');b.type='button';b.textContent='Modify coverage';
+          b.onclick=()=>{clicks++;if(effect==='normal')advance();if(effect==='wrong'){advance();set('vehicle','OTHER-DEMO');}};
+          root.append(b);
+          const loop=createCoverageFixtureLoop(root);loops.push(loop);return loop;
+        };
+        const check=(actual,expected)=>{if(actual!==expected)throw Error(actual+' != '+expected);};
+        const dispatch=loop=>{const p=loop.propose();check(p.status,'proposed');check(loop.confirm(p.ticket,'confirm_fixture_click').status,'fixture_click_dispatched');};
+        try{
+          let loop=build();dispatch(loop);
+          check(loop.snapshot().observed_steps.length,0);
+          check(loop.inspect().status,'fixture_outcome_verified');verified++;
+          check(loop.inspect().status,'held_no_dispatched_action');holds++;
+          loop=build('no_change');dispatch(loop);
+          check(loop.inspect().status,'held_outcome_uncertain');holds++;
+          check(loop.propose().status,'held_procedure_not_ready');holds++;
+          check(loop.snapshot().observed_steps.length,0);
+          advance();check(loop.inspect().status,'fixture_outcome_verified');verified++;
+          loop=build('wrong');dispatch(loop);
+          check(loop.inspect().status,'held_outcome_uncertain');holds++;
+          check(loop.snapshot().observed_steps.length,0);
+          loop=build();let p=loop.propose();check(p.status,'proposed');
+          set('vehicle','OTHER-DEMO');
+          check(loop.confirm(p.ticket,'confirm_fixture_click').status,'held_observation_or_request_changed');holds++;
+          check(loop.inspect().status,'held_no_dispatched_action');holds++;
+          loop=build();p=loop.propose();root.querySelector('button').textContent='Edit coverages';
+          check(loop.confirm(p.ticket,'confirm_fixture_click').status,'held_dispatch_not_performed');holds++;
+          check(loop.inspect().status,'held_no_dispatched_action');holds++;
+          loop=build();p=loop.propose();loop.stop();
+          check(loop.confirm(p.ticket,'confirm_fixture_click').status,'held_no_current_ticket');holds++;
+          check(clicks,3);
+          return {fixture_clicks:clicks,verified_transitions:verified,held_operations:holds};
+        }finally{for(const loop of loops)loop.stop();root.remove();}
+      });
+      assert.deepEqual(report,{fixture_clicks:3,verified_transitions:2,held_operations:9});
+      return report;
+    });
     await test('layout and isolation',async()=>{await reset();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);});
     await page.close();
   }
   await decoder.close();
   const passed=results.filter(r=>r.status==='pass').length;
   console.log(JSON.stringify({schema:'evercraft.live-control.synthetic-browser-proof.v1',revision:process.env.GITHUB_SHA||null,browser:browser.version(),passed,total:results.length,results},null,2));
-  if(passed!==36||results.length!==36)process.exitCode=1;
+  if(passed!==38||results.length!==38)process.exitCode=1;
 } catch(e){console.error(JSON.stringify({status:'blocked_or_failed',error:String(e).slice(0,500),results}));process.exitCode=2;}
 finally{if(browser)await browser.close();if(server.listening)await new Promise(resolve=>server.close(resolve));}
