@@ -1,4 +1,7 @@
-import {createHash} from 'node:crypto';
+import {createHash,createPublicKey} from 'node:crypto';
+import {verifyAttestation} from '../lineage/signatures.mjs';
+const jsonDigest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+const reviewIdentity=(row,actor)=>({eventId:'research-review:'+jsonDigest(row.handoff_key),fingerprint:'sha256:'+jsonDigest([row.handoff_key,row.context_record_id,row.artifact_sha256,row.evidence_class,row.outcome,row.visibility,actor,row.purpose])});
 // Review-only projection for existing One Body / Context / Intake. Caller must independently verify receipt custody and source decisions at the authorized composition root. This module is not an authenticator, access-control authority, transport, ledger, scheduler, or publisher. No raw data is carried.
 export function planResearchHandoff({receipt,verifiedReceiptDigest,registry,catalog,decisions=[],now}={}){
  const hex=/^[a-f0-9]{64}$/;
@@ -86,9 +89,7 @@ export function stageResearchReviews({intake,adapterActorRef,offset=0,maxRecipie
   const identity={kind:row.kind,key:row.key,purpose:row.purpose};
   if(row.status!=='context_access_observed'){result.rows.push({...identity,status:row.status});continue;}
   const binding=options.recipientActors.find(x=>x.kind===row.kind&&x.key===row.key);
-  const eventId='research-review:'+digest(row.handoff_key);
-  const fingerprint='sha256:'+digest([row.handoff_key,row.context_record_id,row.artifact_sha256,
-   row.evidence_class,row.outcome,row.visibility,binding.actor_ref,row.purpose]);
+  const {eventId,fingerprint}=reviewIdentity(row,binding.actor_ref);
   const input={idempotency_key:eventId,external_event_id:eventId,adapter_actor_ref:adapterActorRef,
    source_type:'agent',source_ref:'systemia:one-body-research-review',source_trust_state:'untrusted_external',
    content_ref:'private:research-review:'+fingerprint.slice(7),content_fingerprint:fingerprint,
@@ -116,4 +117,62 @@ export function stageResearchReviews({intake,adapterActorRef,offset=0,maxRecipie
  result.next_offset=offset+maxRecipients<plan.rows.length?offset+maxRecipients:null;
  result.roster_count=plan.rows.length;
  return result;
+}
+
+/**
+ * Read-only signed recipient review observation. Owner composition supplies
+ * independent identity/key bindings and source custody. Byte equality is not
+ * proof of remote delivery, scientific truth, or operational adoption.
+ */
+export function observeResearchDisposition({intake,adapterActorRef,recipient,candidateId,
+ attestation,recipientTrust,sourceBytes,outcomeBytes,...options}={}){
+ const held={schema:'evercraft.one-body.research-disposition-observation.v1',status:'held',
+  signature_verified:false,source_bytes_verified:false,outcome_bytes_verified:false,
+  artifact_delivery_verified:false,admission_verified:false,live_adoption_verified:false,
+  execution_authorized:false,publication_authorized:false};
+ try{
+  if(!/^adapter:[a-z0-9][a-z0-9-]{2,71}$/.test(adapterActorRef||'')||
+     !/^candidate_[a-f0-9-]{36}$/.test(candidateId||'')||typeof intake?.getCandidate!=='function')return held;
+  const plan=observeResearchContext(options);
+  if(plan.status!=='context_review_plan')return held;
+  const row=plan.rows.find(r=>r.kind===recipient?.kind&&r.key===recipient?.key);
+  if(row?.status!=='context_access_observed')return held;
+  const binding=options.recipientActors.find(r=>r.kind===row.kind&&r.key===row.key);
+  const {eventId,fingerprint}=reviewIdentity(row,binding.actor_ref);
+  const c=intake.getCandidate(candidateId,{actor_ref:binding.actor_ref,at:options.now});
+  if(c?.schema!=='evercraft.intake.mission-candidate.v1'||c.candidate_id!==candidateId||
+     c.idempotency_key!==eventId||c.external_event_id!==eventId||c.content_fingerprint!==fingerprint||
+     c.content_ref!=='private:research-review:'+fingerprint.slice(7)||
+     c.adapter_actor_ref!==adapterActorRef||c.source_type!=='agent'||c.source_ref!=='systemia:one-body-research-review'||
+     c.source_trust_state!=='untrusted_external'||c.content_is_instruction!==false||
+     c.execution_authority_granted!==false||c.external_side_effects_authorized!==false||
+     c.raw_payload_stored_in_intake!==false||c.quarantine_required!==false||
+     c.latest_admission_decision?.decision==='reject')return held;
+  const t=recipientTrust,p=attestation?.payload;
+  if(t?.status!=='active'||t.role!=='research-review-recipient'||
+     t.recipient_kind!==row.kind||t.recipient_key!==row.key||t.actor_ref!==binding.actor_ref||
+     !['human','agent','service'].includes(t.actor_type)||typeof t.actor_id!=='string'||!t.actor_id||
+     typeof t.key_id!=='string'||!t.key_id||typeof t.public_key_pem!=='string'||t.public_key_pem.length>2000||
+     p?.key_id!==t.key_id||p.actor?.id!==t.actor_id||p.actor?.type!==t.actor_type||
+     attestation.algorithm!=='Ed25519')return held;
+  const issued=Date.parse(p.issued_at),received=Date.parse(c.received_at),now=Date.parse(options.now);
+  if(!Number.isFinite(issued)||!Number.isFinite(received)||issued<received||issued>now)return held;
+  const claims=p.claims,expected={scope:'research.review.disposition',handoff_key:row.handoff_key,
+   candidate_id:candidateId,fingerprint,artifact_sha256:row.artifact_sha256,recipient_kind:row.kind,recipient_key:row.key};
+  if(!claims||Object.keys(claims).sort().join('|')!==[...Object.keys(expected),'disposition','outcome_sha256'].sort().join('|')||
+     Object.entries(expected).some(([k,v])=>claims[k]!==v)||
+     !['reuse_reported','not_applicable_reported','blocked_reported','production_review_reported'].includes(claims.disposition)||
+     (claims.disposition==='production_review_reported'&&row.purpose!=='production_review')||
+     !/^[a-f0-9]{64}$/.test(claims.outcome_sha256||''))return held;
+  const key=createPublicKey(t.public_key_pem);
+  if(key.asymmetricKeyType!=='ed25519')return held;
+  const verified=verifyAttestation(attestation,{publicKey:key,expectedSubject:{type:'research-review-disposition',id:eventId}});
+  if(!verified.ok)return held;
+  const bytesMatch=(bytes,digest,max)=>Buffer.isBuffer(bytes)&&bytes.length>0&&bytes.length<=max&&createHash('sha256').update(bytes).digest('hex')===digest;
+  if(!bytesMatch(sourceBytes,row.artifact_sha256,40*1024*1024)||
+     !bytesMatch(outcomeBytes,claims.outcome_sha256,4*1024*1024))return held;
+  return {...held,status:claims.disposition,recipient:{kind:row.kind,key:row.key,purpose:row.purpose},
+   candidate_id:candidateId,fingerprint,source_bytes_verified:true,outcome_bytes_verified:true,
+   signature_verified:true,attestation_id:verified.attestation_id,outcome_sha256:claims.outcome_sha256};
+ }catch{return held;}
 }
