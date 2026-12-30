@@ -624,7 +624,7 @@ try{
  ingestAliEvDomainRecords({stateDir:reviewRoot,domain:'charging_inventory',records:[{record_key:'charger',external_id:'owned:station',...coords}]});
  ingestAliEvDomainRecords({stateDir:reviewRoot,domain:'observed_sessions',records:[
   {...recentHistoricalAggregate,...coords,...sameLabelA,station_external_id:'owned:station'},
-  {...recentHistoricalAggregate,...sameLabelB,station_external_id:'owned:station'}
+  {...recentHistoricalAggregate,...coords,...sameLabelB,station_external_id:'owned:station'}
  ]});
  // Independently inspect the exact same fixture at the store boundary before the snapshot joins.
  const fixtureKeys=rows=>rows.map(r=>r.record_key).sort();
