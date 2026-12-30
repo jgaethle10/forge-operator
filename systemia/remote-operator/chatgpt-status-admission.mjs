@@ -42,7 +42,7 @@ export function createStatusAdmission({issuer,resource,clientId,issuerSubject,ow
    if(finalTime<Date.parse(g.starts_at)||finalTime>=Date.parse(g.ends_at))deny();
    // No dispatch here. A future route must revalidate at use, and must not
    // treat this decision as a durable bearer permit or revocation guarantee.
-   return Object.freeze({admitted:true,tool,subject_ref:ownerSubjectRef,node_id:nodeId,grant_id:d.grant_id,execution_authorized:false,mutation_authorized:false});
+   return Object.freeze({admitted:true,tool,subject_ref:ownerSubjectRef,node_id:nodeId,grant_id:d.grant_id,session_id:c.session_id,execution_authorized:false,mutation_authorized:false});
   }catch{deny()}
  };
 }
