@@ -31,7 +31,8 @@ export function createChatGPTStatusOperation({
     const after = await admit(request);
     if (before.node_id !== NODE || after.node_id !== NODE ||
         before.grant_id !== after.grant_id ||
-        before.subject_ref !== after.subject_ref)
+        before.subject_ref !== after.subject_ref ||
+        before.session_id !== after.session_id)
       throw Error('remote_operator_status_denied');
     if (observation.state !== 'authenticated_status_matches_pinned_identity' ||
         observation.authenticated_status_observed !== true ||
