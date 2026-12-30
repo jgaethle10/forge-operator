@@ -7,7 +7,7 @@ export function reviewYakimaCapacity({have=[],need=[],candidates=[],asOf}={}){
  const now=Date.parse(asOf);
  if(typeof asOf!=='string'||!Number.isFinite(now))throw Error('explicit_as_of_required');
  const tags=v=>{
-  if(!Array.isArray(v)||v.length>20||v.some(x=>typeof x!=='string'||!x.trim()||x.length>80||/[@\d]{5,}/.test(x)))throw Error('bounded_safe_tags_required');
+  if(!Array.isArray(v)||v.length>20||v.some(x=>typeof x!=='string'||!x.trim()||x.length>80||/@|\d{5,}|\b\d{3}[- .]\d{3}[- .]\d{4}\b/.test(x)))throw Error('bounded_safe_tags_required');
   return [...new Set(v.map(x=>x.trim().toLowerCase()))];
  };
  const offers=tags(have),needs=tags(need);
@@ -30,8 +30,8 @@ export function reviewYakimaCapacity({have=[],need=[],candidates=[],asOf}={}){
      c.availability!=='available'||!Number.isFinite(stamp)||stamp>now||now-stamp>7*86400000||
      !Number.isFinite(expiry)||expiry<=now||expiry<stamp||
      !l||l.schema!=='evercraft.opportunity-fabric.public-listing.v1'||
-     typeof l.listing_id!=='string'||!l.listing_id||l.listing_id==='review-query'||duplicates.has(l.listing_id)||
-     typeof l.owner_id!=='string'||!l.owner_id||l.owner_id==='review-query'||
+     typeof l.listing_id!=='string'||!/^[-a-zA-Z0-9_:]{1,180}$/.test(l.listing_id)||l.listing_id==='review-query'||duplicates.has(l.listing_id)||
+     typeof l.owner_id!=='string'||!/^[-a-zA-Z0-9_:]{1,180}$/.test(l.owner_id)||l.owner_id==='review-query'||
      l.protected_material_disclosed!==false||l.geography?.city!=='Yakima'||l.geography?.region!=='Washington'||l.geography?.country!=='US')continue;
   let o,n,cap;
   try{o=tags(l.offers);n=tags(l.needs);cap=tags(l.capabilities);}catch{continue;}
