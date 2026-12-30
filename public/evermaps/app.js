@@ -369,7 +369,8 @@ setInterval(()=>{
 function communityNeeds(){
  const input=document.querySelector('#em-need-input'),button=document.querySelector('#em-need-search');
  const status=document.querySelector('#em-need-status'),results=document.querySelector('#em-need-results');
- if(!input||!button||!status||!results)return;
+ const catalog=document.querySelector('#em-need-catalog');
+ if(!input||!button||!status||!results||!catalog)return;
  const localTopics=[
   {pattern:/\b(job|jobs|work|employment|career|income|trabajo|empleo|capacitación|training)\b/i,ids:['worksource-worker','yvl-career'],links:[['Search Washington job openings','https://www.worksourcewa.com/'],['Explore Evercraft Opportunity Fabric','../chum/products/opportunity-fabric/'],['Evercraft Partners (expression of interest)','../partners/']]},
   {pattern:/\b(business|entrepreneur|startup|negocio|empresa|hire|hiring|employer|contratar)\b/i,ids:['sbdc-yakima','yvl-business','esd-yakima','worksource-business'],links:[]},
@@ -441,7 +442,7 @@ function communityNeeds(){
   return links;
  }
 
- async function search(){
+ async function search(sendDescription=false){
   const request=++generation;controller?.abort();
   results.replaceChildren();
   const q=input.value.trim();
@@ -464,15 +465,17 @@ function communityNeeds(){
    }
    local.push(...topic.links);
   }
+  if(!local.length)local.push(['Browse the local resource directory','#em-resources-heading'],['Washington 211 · independent community assistance','https://wa211.org/']);
   section('Local resources and suggested pathways',local);
   if(pagesPreview){status.textContent='Static preview: local suggestions only. The owned discovery service is not called from this preview.';return;}
-  status.textContent='Checking the existing Evercraft discovery service…';
+  status.textContent=sendDescription?'Checking the existing Evercraft discovery service…':'Resource search is local. No search description was sent. You can separately search the Evercraft catalog.';
   controller=new AbortController();
   const currentController=controller;
   const signal=currentController.signal;
   const timer=setTimeout(()=>currentController.abort(),12000);
   const household=loadHousehold(q,request,signal);
   try{
+   if(!sendDescription)return;
    const response=await fetch('/api/discover',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({problem:q,limit:8}),signal,cache:'no-store',credentials:'omit',redirect:'error'});
    if(!response.ok)throw Error('unavailable');
    const data=await response.json();
@@ -489,7 +492,8 @@ function communityNeeds(){
    if(request===generation)status.textContent='Discovery service unavailable. Local suggestions remain available; no live opportunities are inferred.';
   }finally{await household;clearTimeout(timer);}
  }
- button.addEventListener('click',search);
+ button.addEventListener('click',()=>search(false));
+ catalog.addEventListener('click',()=>search(true));
  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search();}});
  input.addEventListener('input',()=>{generation++;controller?.abort();results.replaceChildren();status.textContent='Press Find resources to search.';});
  document.querySelectorAll('[data-need-example]').forEach(b=>b.addEventListener('click',()=>{input.value=b.dataset.needExample;search();}));
