@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 // Review-only projection for existing One Body / Context / Intake. Caller must independently verify receipt custody and source decisions at the authorized composition root. This module is not an authenticator, access-control authority, transport, ledger, scheduler, or publisher. No raw data is carried.
 export function planResearchHandoff({receipt,verifiedReceiptDigest,registry,catalog,decisions=[],now}={}){
  const hex=/^[a-f0-9]{64}$/;
@@ -58,4 +59,61 @@ export function observeResearchContext({receipt,verifiedReceiptDigest,registry,c
   }catch{return {...row,status:"held_context_unavailable"};}
  });
  return {...plan,rows,status:"context_review_plan",context_access_count:rows.filter(x=>x.status==="context_access_observed").length,held_count:rows.filter(x=>x.status!=="context_access_observed").length,artifact_access_verified:false,delivery_verified:false,review_candidate_count:0};
+}
+
+/**
+ * Owner-private composition only. Re-observe existing Context permissions at
+ * every call and reuse the existing Intake idempotency store. No grant creation,
+ * admission, scheduler, transport, or production execution. Offset addresses the
+ * complete sorted roster, including held entries, so a bounded pass can advance.
+ * The caller must reconcile the next offset against the same roster snapshot.
+ */
+export function stageResearchReviews({intake,adapterActorRef,offset=0,maxRecipients=10,...options}={}){
+ const result={schema:'evercraft.one-body.research-intake-observation.v1',status:'held',
+  rows:[],next_offset:null,roster_sha256:null,candidates_recorded:0,candidates_replayed:0,
+  admission_verified:false,delivery_verified:false,execution_authorized:false,publication_authorized:false};
+ if(!/^adapter:[a-z0-9][a-z0-9-]{2,71}$/.test(adapterActorRef||'')||
+    !Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(maxRecipients)||maxRecipients<1||maxRecipients>100||
+    typeof intake?.ingest!=='function')return result;
+ const plan=observeResearchContext(options);
+ if(plan.status!=='context_review_plan'||offset>plan.rows.length)return result;
+ const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+ const rosterHash=digest(plan.rows.map(r=>[r.kind,r.key,r.purpose]));
+ result.roster_sha256=rosterHash;
+ // Subsequent windows require the exact first-window roster digest.
+ if((offset>0||options.expectedRosterSha256!==undefined)&&options.expectedRosterSha256!==rosterHash)return result;
+ for(const row of plan.rows.slice(offset,offset+maxRecipients)){
+  const identity={kind:row.kind,key:row.key,purpose:row.purpose};
+  if(row.status!=='context_access_observed'){result.rows.push({...identity,status:row.status});continue;}
+  const binding=options.recipientActors.find(x=>x.kind===row.kind&&x.key===row.key);
+  const eventId='research-review:'+digest(row.handoff_key);
+  const fingerprint='sha256:'+digest([row.handoff_key,row.context_record_id,row.artifact_sha256,
+   row.evidence_class,row.outcome,row.visibility,binding.actor_ref,row.purpose]);
+  const input={idempotency_key:eventId,external_event_id:eventId,adapter_actor_ref:adapterActorRef,
+   source_type:'agent',source_ref:'systemia:one-body-research-review',source_trust_state:'untrusted_external',
+   content_ref:'private:research-review:'+fingerprint.slice(7),content_fingerprint:fingerprint,
+   intent_excerpt:'Review research evidence for relevance and report disposition. No action is authorized.',
+   requested_capability_hints:[row.purpose==='production_review'?'production-review':'research-review',row.key],
+   claimed_priority:'normal',attachments:[],received_at:options.now};
+  try{
+   const written=intake.ingest(input),c=written.candidate;
+   const {receipt_hash,...body}=written.receipt||{};
+   if(!['candidate_only','duplicate','deduplicated'].includes(written.state)||
+      c?.schema!=='evercraft.intake.mission-candidate.v1'||
+      typeof c.candidate_id!=='string'||!c.candidate_id||
+      ['idempotency_key','external_event_id','adapter_actor_ref','source_type','source_ref','content_ref','content_fingerprint','source_trust_state'].some(k=>c[k]!==input[k])||
+      JSON.stringify(c.requested_capability_hints)!==JSON.stringify(input.requested_capability_hints)||
+      c.execution_authority_granted!==false||c.external_side_effects_authorized!==false||
+      c.content_is_instruction!==false||c.raw_payload_stored_in_intake!==false||
+      body.schema!=='evercraft.intake.ingest-receipt.v1'||body.candidate_id!==c.candidate_id||
+      receipt_hash!=='sha256:'+digest(body))throw Error('intake_binding_invalid');
+   const status=written.state==='candidate_only'?'candidate_recorded':'candidate_replayed';
+   result.rows.push({...identity,status,candidate_id:c.candidate_id,fingerprint,intake_receipt_hash:receipt_hash});
+   if(status==='candidate_recorded')result.candidates_recorded++;else result.candidates_replayed++;
+  }catch{result.rows.push({...identity,status:'held_intake_or_binding'});}
+ }
+ result.status='review_window_observed';
+ result.next_offset=offset+maxRecipients<plan.rows.length?offset+maxRecipients:null;
+ result.roster_count=plan.rows.length;
+ return result;
 }
