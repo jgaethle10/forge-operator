@@ -43,6 +43,8 @@ test('no pay, exclusivity or accidental 61-day pilot',()=>{
   assert.equal(decision({...agreement,compensationMode:'commission'}).reason,'pilot_terms_out_of_scope');
   assert.equal(decision({...agreement,nonExclusive:false}).reason,'pilot_terms_out_of_scope');
   assert.equal(decision({...agreement,endsOn:'2027-03-08'}).reason,'invalid_pilot_window');
+  assert.equal(decision({...agreement,endsOn:'2027-02-03'}).reason,'invalid_pilot_window');
+  assert.equal(decision({...agreement,endsOn:'2027-02-04'}).status,'authorized_not_sent');
   assert.equal(decision({...agreement,startsOn:'2027-02-21'}).reason,'invalid_pilot_window');
 });
 test('pilot must be active on explicit as-of date, including leap and calendar validation',()=>{
