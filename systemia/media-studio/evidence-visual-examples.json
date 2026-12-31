@@ -1,0 +1,135 @@
+[
+  {
+    "schema": "evercraft.fallen.evidence-visual-brief.v1",
+    "id": "academy-design-lesson-001",
+    "lane": "teaching",
+    "title": "An AI answer is not an experiment",
+    "context": "A local Academy review caught contradictory experimental constraints.",
+    "limitation": "Owner-reported exercise. Alternatives still require human review; scientific validity not established.",
+    "sources": [
+      {
+        "id": "academy",
+        "label": "Academy V4 receipt, Dec 7",
+        "url": "https://github.com/jgaethle10/forge-operator/issues/2712#issuecomment-7505260120"
+      }
+    ],
+    "metrics": [
+      {
+        "id": "roles",
+        "label": "Local research roles completed",
+        "value": 6,
+        "decimals": 0,
+        "evidenceState": "observed",
+        "sourceRefs": [
+          "academy"
+        ]
+      },
+      {
+        "id": "alternatives",
+        "label": "Hypothetical corrected designs",
+        "value": 2,
+        "decimals": 0,
+        "evidenceState": "modeled",
+        "sourceRefs": [
+          "academy"
+        ]
+      }
+    ]
+  },
+  {
+    "schema": "evercraft.fallen.evidence-visual-brief.v1",
+    "id": "hydra-water-research-001",
+    "lane": "research",
+    "title": "Can we schedule water production?",
+    "context": "HYDRA models weather uncertainty, energy storage and water demand.",
+    "limitation": "Synthetic scenarios and adapted software checks; no measured equipment output or potable water validation.",
+    "sources": [
+      {
+        "id": "hydra",
+        "label": "HYDRA-015 receipt, Dec 13",
+        "url": "https://github.com/jgaethle10/forge-operator/issues/2767#issuecomment-7682615651"
+      }
+    ],
+    "metrics": [
+      {
+        "id": "checks",
+        "label": "Cumulative software checks passed",
+        "value": 322,
+        "decimals": 0,
+        "evidenceState": "observed",
+        "sourceRefs": [
+          "hydra"
+        ]
+      },
+      {
+        "id": "demand",
+        "label": "Modeled demand served, nominal case",
+        "value": 0.8,
+        "unit": "kg",
+        "decimals": 1,
+        "evidenceState": "modeled",
+        "sourceRefs": [
+          "hydra"
+        ]
+      },
+      {
+        "id": "energy",
+        "label": "Modeled energy used",
+        "value": 2.5426,
+        "unit": "kWh",
+        "decimals": 3,
+        "evidenceState": "modeled",
+        "sourceRefs": [
+          "hydra"
+        ]
+      }
+    ]
+  },
+  {
+    "schema": "evercraft.fallen.evidence-visual-brief.v1",
+    "id": "systemia-engineering-001",
+    "lane": "engineering",
+    "title": "Passing tests isn't deployment",
+    "context": "Systemia's coordinated release candidate completed its CI checks.",
+    "limitation": "Historical candidate CI, not live activation. Owner-host isolation and runtime verification remained open.",
+    "sources": [
+      {
+        "id": "systemia",
+        "label": "Continuity CI receipt, Dec 13",
+        "url": "https://github.com/jgaethle10/forge-operator/issues/1426#issuecomment-7683909708"
+      }
+    ],
+    "metrics": [
+      {
+        "id": "passed",
+        "label": "Successful checks",
+        "value": 48,
+        "decimals": 0,
+        "evidenceState": "observed",
+        "sourceRefs": [
+          "systemia"
+        ]
+      },
+      {
+        "id": "skipped",
+        "label": "Skipped check",
+        "value": 1,
+        "decimals": 0,
+        "evidenceState": "observed",
+        "sourceRefs": [
+          "systemia"
+        ]
+      },
+      {
+        "id": "failed",
+        "label": "Failed checks",
+        "value": 0,
+        "decimals": 0,
+        "evidenceState": "observed",
+        "sourceRefs": [
+          "systemia"
+        ]
+      }
+    ]
+  }
+]

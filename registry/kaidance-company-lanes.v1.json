@@ -181,6 +181,8 @@
         "raven-inference-gateway",
         "competition-control-plane"
       ],
+      "source_files": ["systemia/execution-gate/gate.mjs","systemia/passport/passport.mjs","systemia/meter/meter.mjs","systemia/evercraft-os/systemia-launcher.mjs","systemia/evercraft-home/academy-execution-admission.mjs"],
+      "proof_tests": ["systemia/execution-gate/gate.test.mjs","systemia/passport/passport.test.mjs","systemia/meter/meter.test.mjs","systemia/evercraft-os/systemia-launcher.test.mjs"],
       "priority": 1
     },
     {

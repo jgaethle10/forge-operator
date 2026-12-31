@@ -6,11 +6,13 @@ on:
     paths:
       - 'systemia/intake-fabric/**'
       - 'systemia/passport/**'
+      - 'systemia/organism/mission-control-preview/**'
       - '.github/workflows/evercraft-intake-fabric.yml'
   pull_request:
     paths:
       - 'systemia/intake-fabric/**'
       - 'systemia/passport/**'
+      - 'systemia/organism/mission-control-preview/**'
       - '.github/workflows/evercraft-intake-fabric.yml'
 
 permissions:
@@ -28,3 +30,4 @@ jobs:
         run: |
           node --test systemia/passport/passport.test.mjs
           node --test systemia/intake-fabric/intake.test.mjs systemia/intake-fabric/economic-review-candidate.test.mjs
+          node --test systemia/organism/mission-control-preview/proposal-restore.test.mjs systemia/organism/mission-control-preview/planning-intake-preflight.test.mjs systemia/organism/mission-control-preview/owned-planning-intake.test.mjs
