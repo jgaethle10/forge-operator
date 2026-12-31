@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import {startNodeSeed} from '../systemia/compute/node-seed.mjs';
 import {
-  startPrivateBroker,loopbackFromReceipt,verifyCapacity,verifyBrokerHealth,assertFreshBrokerTrustState,approvedResidentOrigin,refreshResidentRoute,
+  startPrivateBroker,loopbackFromReceipt,verifyCapacity,verifyBrokerHealth,assertFreshBrokerTrustState,approvedResidentOrigin,refreshResidentRoute,brokerFailureEvidence,
 } from '../systemia/yard/remote-broker-resident.mjs';
 
 const fingerprint='sha256:'+'a'.repeat(64);
@@ -151,4 +151,12 @@ test('resident public binding is explicitly approved and remains on the lease-ow
   assert.equal((await refreshResidentRoute({yard,record,origin,fetchHealth:async()=>{throw Error('offline')}})).public_route_state,'hold');
   assert.equal(writes,1);
   assert.equal(holds,2);
+});
+
+test('resident failure evidence distinguishes renewal from local health without leaking exception payloads',()=>{
+  assert.deepEqual(brokerFailureEvidence('lease_renewal',Error('lease_renewal_not_ok')),{failure_phase:'lease_renewal',failure_code:'lease_renewal_not_ok'});
+  assert.deepEqual(brokerFailureEvidence('local_health',new TypeError('fetch failed',{cause:{code:'ECONNREFUSED'}})),{failure_phase:'local_health',failure_code:'ECONNREFUSED'});
+  assert.deepEqual(brokerFailureEvidence('local_health',Error('resident_broker_health_identity_or_receipt_mismatch')),{failure_phase:'local_health',failure_code:'resident_broker_health_identity_or_receipt_mismatch'});
+  assert.deepEqual(brokerFailureEvidence('local_health',Error('local_http_503')),{failure_phase:'local_health',failure_code:'local_http_503'});
+  assert.deepEqual(brokerFailureEvidence('secret-phase',Error('token=fixture-secret')),{failure_phase:'unknown',failure_code:'unclassified'});
 });
