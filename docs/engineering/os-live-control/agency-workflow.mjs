@@ -46,13 +46,14 @@ export function adviseAgencyStep(request,view){
 }
 // In-memory acceptance lab: a proposal is bound to the exact observation.
 // This does not authenticate the reviewer or perform even mock UI input itself.
-export function createAgencyReviewSession(){
+export function createAgencyReviewSession({granular=false}={}){
+ const advisor=granular?adviseGranularAgencyStep:adviseAgencyStep;
  let pending=null,stopped=false;
  return Object.freeze({
    propose(request,view){
      pending=null;
      if(stopped)return {status:'stopped'};
-     const advice=adviseAgencyStep(request,view);
+     const advice=advisor(request,view);
      if(advice.status!=='proposed')return advice;
      const proposal=Object.freeze({...advice});
      pending={proposal,request:{...request},view:{...view}};
@@ -106,4 +107,27 @@ export function verifyAgencyReconciliation(previousRequest,checkpoint,request,cu
     !same(request,template,keys)||!observed(checkpoint)||!observed(current)||
     current.revision<=checkpoint.revision)return false;
  return ['proposed','review_ready'].includes(adviseAgencyStep(request,current).status);
+}
+
+// Granular extension of the original fictional workflow. Each field change
+// needs its own approval and verified postcondition before the next proposal.
+const editKinds=Object.freeze({collision:'set_collision',comprehensive:'set_comprehensive',effective_date:'set_effective_date'});
+export function adviseGranularAgencyStep(request,view){
+ const base=adviseAgencyStep(request,view);
+ if(base.status!=='proposed'||view.screen!=='coverage_editor')return base;
+ for(const field of Object.keys(editKinds)){
+   if(view[field]!==request[field])return {...base,kind:editKinds[field],target:field,
+     why:'Set only '+field+' to the fictional requested value.'};
+ }
+ return {...base,why:'Open draft review without changing any requested fields.'};
+}
+export function verifyGranularAgencyOutcome(request,before,proposal,after){
+ if(!observed(before)||!observed(after)||after.revision<=before.revision)return false;
+ const expected=adviseGranularAgencyStep(request,before);
+ if(expected.status!=='proposed'||!proposal||!same(expected,proposal,['screen','revision','kind','target']))return false;
+ const field=Object.keys(editKinds).find(k=>editKinds[k]===proposal.kind);
+ if(field)return after.screen==='coverage_editor'&&after[field]===request[field]&&
+   same(before,after,viewKeys.filter(k=>!['revision',field].includes(k)));
+ if(proposal.kind==='prepare_draft'&&!same(before,request,['collision','comprehensive','effective_date']))return false;
+ return verifyAgencyOutcome(request,before,proposal,after);
 }

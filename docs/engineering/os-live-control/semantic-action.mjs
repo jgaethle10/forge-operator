@@ -1,6 +1,8 @@
 // Synthetic browser activation gate: one reviewed target, one local click event.
 // No native input, arbitrary page automation, production grants or carrier access.
 import {locateProcedureControl} from './semantic-grounding.mjs';
+import {fictionalRequest} from './agency-workflow.mjs';
+const targets=Object.freeze({set_collision:fictionalRequest.collision,set_comprehensive:fictionalRequest.comprehensive,set_effective_date:fictionalRequest.effective_date});
 export function createGroundedFixtureSession(root){
  if(!root||root.id!=='live-control-grounding-fixture'||!root.isConnected)throw Error('fixture_required');
  const win=root.ownerDocument.defaultView;
@@ -13,8 +15,8 @@ export function createGroundedFixtureSession(root){
  const observe=kind=>{
    const found=locateProcedureControl(root,kind);
    if(found.status!=='located')return null;
-   const b=root.ownerDocument.elementFromPoint(found.point.x,found.point.y)?.closest('button');
-   if(!b||!root.contains(b)||b.type==='submit'&&b.form)return null;
+   const b=root.ownerDocument.elementFromPoint(found.point.x,found.point.y)?.closest(found.field_type?'input':'button');
+   if(!b||!root.contains(b)||b.type==='submit'&&b.form||found.field_type&&b.form)return null;
    return {b,found};
  };
  return Object.freeze({
@@ -24,7 +26,7 @@ export function createGroundedFixtureSession(root){
      const observation=observe(kind);
      if(!observation)return result('held_target_not_located');
      const ticket=Object.freeze({kind,label:observation.found.label,revision,
-       point:Object.freeze({...observation.found.point}),requires_explicit_confirmation:true});
+       point:Object.freeze({...observation.found.point}),...(observation.found.field_type?{field_type:observation.found.field_type,current_value:observation.found.current_value,desired_value:targets[kind]}:{}),requires_explicit_confirmation:true});
      pending={ticket,element:observation.b};
      return result('proposed',{ticket});
    },
@@ -36,10 +38,21 @@ export function createGroundedFixtureSession(root){
      if(saved.ticket.revision!==revision)return result('held_fixture_changed');
      const current=observe(ticket.kind);
      if(!current||current.b!==saved.element||current.found.label!==ticket.label||
-       current.found.point.x!==ticket.point.x||current.found.point.y!==ticket.point.y)
+       current.found.point.x!==ticket.point.x||current.found.point.y!==ticket.point.y||current.found.field_type!==ticket.field_type||current.found.current_value!==ticket.current_value)
        return result('held_target_changed');
      // Synchronous programmatic click on a test-only button. Its actual result
      // must be independently checked by the fixture observer; not inferred here.
+     if(ticket.field_type){
+       if(ticket.current_value===ticket.desired_value)return result('held_field_already_matches');
+       if(ticket.field_type==='checkbox')current.b.click();
+       else if(ticket.field_type==='date'){
+         const setter=Object.getOwnPropertyDescriptor(win.HTMLInputElement.prototype,'value').set;
+         setter.call(current.b,ticket.desired_value);
+         current.b.dispatchEvent(new win.Event('input',{bubbles:true}));
+         current.b.dispatchEvent(new win.Event('change',{bubbles:true}));
+       }else return result('held_unsupported_field');
+       return result('fixture_field_edit_dispatched',{outcome_verified:false});
+     }
      current.b.click();
      return result('fixture_click_dispatched',{outcome_verified:false});
    },

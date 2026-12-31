@@ -276,12 +276,66 @@ try {
       assert.deepEqual(report,{fixture_clicks:5,verified_transitions:5,unintended_clicks:0,final_mismatch_held:true});
       return report;
     });
+    await test('granular supervised draft edits use individual native DOM inputs',async()=>{
+      await reset();
+      const report=await page.evaluate(async()=>{
+        const {createCoverageFixtureLoop}=await import('./coverage-fixture-loop.mjs');
+        const root=document.createElement('section');root.id='live-control-grounding-fixture';
+        Object.assign(root.style,{position:'fixed',top:'8px',left:'8px',width:'calc(100vw - 16px)',maxWidth:'340px',padding:'8px',boxSizing:'border-box',background:'#142233',zIndex:'9999'});
+        document.body.append(root);
+        let loop,edits=0,reviews=0,verified=0,unexpected=0;
+        const set=(key,value)=>root.querySelector('[data-observation="'+key+'"]').textContent=value;
+        const get=key=>root.querySelector('[data-observation="'+key+'"]').textContent;
+        const field=k=>root.querySelector('[data-fixture-field="'+k+'"]');
+        const build=()=>{
+          root.replaceChildren();
+          const data={screen:'coverage_editor',revision:'1',account:'DEMO-ACCOUNT-01',policy:'DEMO-POLICY-01',vehicle:'DEMO-VEHICLE-02',collision:'true',comprehensive:'true',unrelated:'true',effective_date:'unknown'};
+          for(const [key,value] of Object.entries(data)){const n=document.createElement('span');n.dataset.observation=key;n.textContent=value;n.style.display='block';root.append(n);}
+          for(const [key,label,type] of [['comprehensive','Comprehensive coverage','checkbox'],['effective_date','Change effective date','date'],['collision','Collision coverage','checkbox']]){
+            const wrap=document.createElement('label');wrap.style.display='block';wrap.textContent=label+' ';
+            const n=document.createElement('input');n.type=type;n.dataset.fixtureField=key;n.checked=type==='checkbox';
+            if(type==='date')n.value='2027-01-10';
+            n.addEventListener('change',()=>{edits++;set('revision',String(Number(get('revision'))+1));});
+            wrap.append(n);root.append(wrap);
+          }
+          const decoy=document.createElement('button');decoy.type='button';decoy.textContent='Submit policy change';decoy.onclick=()=>unexpected++;root.append(decoy);
+          const review=document.createElement('button');review.type='button';review.textContent='Review proposed changes';
+          review.onclick=()=>{reviews++;for(const k of ['collision','comprehensive','effective_date'])set(k,k==='effective_date'?field(k).value:String(field(k).checked));set('screen','change_review');set('revision',String(Number(get('revision'))+1));root.querySelectorAll('label').forEach(n=>n.remove());review.remove();};
+          root.append(review);
+          return createCoverageFixtureLoop(root,{granular:true});
+        };
+        const check=(actual,expected)=>{if(actual!==expected)throw Error(actual+' != '+expected);};
+        try{
+          loop=build();
+          for(const kind of ['set_collision','set_comprehensive','set_effective_date','prepare_draft']){
+            const p=loop.propose();check(p.status,'proposed');check(p.ticket.kind,kind);
+            const expected=kind==='prepare_draft'?'fixture_click_dispatched':'fixture_field_edit_dispatched';
+            check(loop.confirm(p.ticket,'confirm_fixture_click').status,expected);
+            check(loop.snapshot().observed_steps.length,verified);
+            check(loop.inspect().status,'fixture_outcome_verified');verified++;
+          }
+          check(loop.propose().status,'review_ready');check(edits,3);check(reviews,1);check(unexpected,0);
+          loop.stop();loop=build();
+          let p=loop.propose();field('collision').checked=false;
+          check(loop.confirm(p.ticket,'confirm_fixture_click').status,'held_observation_or_request_changed');
+          check(loop.snapshot().observed_steps.length,0);
+          loop.stop();loop=build();
+          p=loop.propose();field('collision').addEventListener('change',()=>{field('comprehensive').checked=false;});
+          check(loop.confirm(p.ticket,'confirm_fixture_click').status,'fixture_field_edit_dispatched');
+          check(loop.inspect().status,'held_outcome_uncertain');check(loop.snapshot().observed_steps.length,0);
+          check(loop.propose().status,'held_procedure_not_ready');check(unexpected,0);
+          return {verified_steps:verified,individual_edits:edits-1,review_clicks:reviews,unintended_clicks:unexpected,stale_field_held:true,collateral_edit_held:true};
+        }finally{loop?.stop();root.remove();}
+      });
+      assert.deepEqual(report,{verified_steps:4,individual_edits:3,review_clicks:1,unintended_clicks:0,stale_field_held:true,collateral_edit_held:true});
+      return report;
+    });
     await test('layout and isolation',async()=>{await reset();assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));assert.deepEqual(errors,[]);assert.deepEqual(external,[]);});
     await page.close();
   }
   await decoder.close();
   const passed=results.filter(r=>r.status==='pass').length;
   console.log(JSON.stringify({schema:'evercraft.live-control.synthetic-browser-proof.v1',revision:process.env.GITHUB_SHA||null,browser:browser.version(),passed,total:results.length,results},null,2));
-  if(passed!==40||results.length!==40)process.exitCode=1;
+  if(passed!==42||results.length!==42)process.exitCode=1;
 } catch(e){console.error(JSON.stringify({status:'blocked_or_failed',error:String(e).slice(0,500),results}));process.exitCode=2;}
 finally{if(browser)await browser.close();if(server.listening)await new Promise(resolve=>server.close(resolve));}
