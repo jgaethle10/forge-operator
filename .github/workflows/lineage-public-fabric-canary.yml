@@ -132,7 +132,7 @@ jobs:
             .machine_state == "human_handoff_ready" and
             .public_url == $url and
             .entry_paid_offer.price_usd == 500 and
-            .authority_rule | contains("Checkout creation is not proof of payment")
+            (.authority_rule | contains("Checkout creation is not proof of payment"))
           ' >/dev/null
           printf '%s\n' "$capability" > /tmp/lineage-capability.json
 
