@@ -25,6 +25,7 @@ on:
       - 'systemia/mission-bridge/resident-phone-canary*.mjs'
       - 'scripts/nextgen/stage-phone-canary-backport.py'
       - 'scripts/nextgen/observe-phone-maintenance*.py'
+      - 'scripts/nextgen/commission-phone-maintenance-pinned.sh'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/compute/local-organism-release-admission*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
@@ -131,6 +132,7 @@ on:
       - 'systemia/mission-bridge/resident-phone-canary*.mjs'
       - 'scripts/nextgen/stage-phone-canary-backport.py'
       - 'scripts/nextgen/observe-phone-maintenance*.py'
+      - 'scripts/nextgen/commission-phone-maintenance-pinned.sh'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/compute/local-organism-release-admission*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
@@ -270,6 +272,17 @@ jobs:
 
       - name: Verify resident phone bridge canary contract
         run: node --test systemia/mission-bridge/resident-phone-canary.test.mjs
+
+      - name: Check pinned phone maintenance launcher syntax and no-argument hold
+        shell: bash
+        run: |
+          set -euo pipefail
+          launcher=scripts/nextgen/commission-phone-maintenance-pinned.sh
+          bash -n "$launcher"
+          if bash "$launcher"; then
+            echo "::error::Missing observer unexpectedly admitted"
+            exit 1
+          fi
 
       - name: Prove scoped phone maintenance continuity and fail-closed gates
         run: python3 -B -I scripts/nextgen/observe-phone-maintenance.test.py
