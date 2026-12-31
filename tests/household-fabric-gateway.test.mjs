@@ -126,6 +126,8 @@ console.log('HOUSEHOLD_FABRIC_GATEWAY_PASS');
   const now=new Date('2026-12-29T23:00:00Z');
   const row={id:'synthetic-job',title:'Synthetic work resource',category:'job',observed_at:'2026-12-29T20:00:00Z',expires_at:'2026-12-30T00:00:00Z',evidence_label:'public',source_name:'Synthetic source',source_url:'https://example.invalid/work',net_value_cents:9000,raw_metadata:{private:'not projected'}};
   const artifact={schema:'systemia.household-fabric.surface.v1',geography:'yakima-wa',generated_at:'2026-12-29T22:00:00Z',opportunities:[row,{...row,id:'stale',observed_at:'2026-12-25T00:00:00Z'},{...row,id:'future',observed_at:'2026-12-29T22:30:00Z'},{...row,id:'expired',expires_at:now.toISOString()},{...row,id:'bad-expiry',expires_at:'not a date'},{...row,id:'modeled',evidence_label:'modeled'},{...row,id:'sponsored',sponsored:true},{...row,id:'unsafe',source_url:'javascript:alert(1)'},{...row,id:'secret-url',source_url:'https://user:pass@example.invalid/'},row],guardrails:{sponsorship_affects_rank:false,poverty_score_used:false,personal_data_sale_required:false,stale_money_claims_allowed:false}};
+  const eventRows=[{...row,id:'legacy-event',category:'event',expires_at:null},{...row,id:'started-event',category:'event',expires_at:now.toISOString()},{...row,id:'upcoming-event',category:'event',expires_at:'2026-12-30T00:00:00Z'}];
+  assert.deepEqual(project({...artifact,opportunities:eventRows},now).opportunities.map(x=>x.id),['upcoming-event']);
   const out=project(artifact,now);
   assert.equal(out.schema,'evercraft.household-fabric.public-needs.v1');
   assert.equal(out.opportunities.length,1);
