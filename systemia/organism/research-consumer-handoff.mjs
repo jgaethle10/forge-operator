@@ -43,7 +43,7 @@ export function observeResearchContext({receipt,verifiedReceiptDigest,registry,c
  const plan=planResearchHandoff({receipt,verifiedReceiptDigest,registry,catalog,now});
  if(plan.status!=="review_plan")return plan;
  const held=reason=>({...plan,status:"held",reason,context_access_count:0,delivery_verified:false});
- if(typeof contextRecordId!=="string"||!/^ctx_[a-zA-Z0-9_-]{1,128}$/.test(contextRecordId)||!Array.isArray(recipientActors)||recipientActors.length>2500||typeof fabric?.getRecord!=="function")return held("context_binding_invalid");
+ if(typeof contextRecordId!=="string"||!/^ctx_[a-zA-Z0-9_-]{1,128}$/.test(contextRecordId)||!Array.isArray(recipientActors)||recipientActors.length>2500||typeof fabric?.getCurrentResearchRecord!=="function")return held("context_binding_invalid");
  const roster=new Set(plan.rows.map(x=>x.kind+":"+x.key)),bindings=new Map();
  for(const binding of recipientActors){
   const k=binding?.kind+":"+binding?.key;
@@ -56,7 +56,7 @@ export function observeResearchContext({receipt,verifiedReceiptDigest,registry,c
   const k=row.kind+":"+row.key,actor=bindings.get(k);
   if(!actor)return {...row,status:"held_identity_unbound"};
   try{
-   const record=fabric.getRecord(contextRecordId,{actor_ref:actor,at:now,include_history:false});
+   const record=fabric.getCurrentResearchRecord(contextRecordId,{actor_ref:actor,at:now});
    if(!record||record.schema!=="evercraft.context.record.v1"||record.record_id!==contextRecordId||record.retraction||record.visibility!==receipt.visibility||record.content_is_instruction!==false||record.source_authority_inherited!==false||!digest(record.source_receipt_hash,receipt.receipt_sha256)||!digest(record.source_sha256,receipt.artifact_sha256)||!Number.isFinite(Date.parse(record.observed_at))||Date.parse(record.observed_at)>at||(record.valid_from&&(!Number.isFinite(Date.parse(record.valid_from))||Date.parse(record.valid_from)>at))||(record.valid_to&&(!Number.isFinite(Date.parse(record.valid_to))||Date.parse(record.valid_to)<=at)))return {...row,status:"held_context_unavailable"};
    return {...row,status:"context_access_observed",context_record_id:contextRecordId,handoff_key:"research:"+receipt.receipt_sha256+":"+k,receipt_sha256:receipt.receipt_sha256,artifact_sha256:receipt.artifact_sha256,evidence_class:receipt.evidence_class,outcome:receipt.outcome,visibility:receipt.visibility,ack_required:true,execution_authorized:false,publication_authorized:false};
   }catch{return {...row,status:"held_context_unavailable"};}
@@ -194,7 +194,7 @@ export function persistResearchDisposition({writerActorRef,...options}={}){
   const report=observeResearchDisposition(options);
   if(!report.signature_verified||!report.source_bytes_verified||!report.outcome_bytes_verified)return held;
   const binding=options.recipientActors.find(r=>r.kind===report.recipient.kind&&r.key===report.recipient.key);
-  const source=options.fabric.getRecord(options.contextRecordId,{actor_ref:binding.actor_ref,at:options.now,include_history:false});
+  const source=options.fabric.getCurrentResearchRecord(options.contextRecordId,{actor_ref:binding.actor_ref,at:options.now});
   if(source?.visibility!==options.receipt.visibility||source.retraction||
      typeof source.required_scope!=='string'||!/^context\.read\.[a-z0-9][a-z0-9._-]{0,63}$/.test(source.required_scope)||
      ![options.receipt.receipt_sha256,'sha256:'+options.receipt.receipt_sha256].includes(source.source_receipt_hash)||
