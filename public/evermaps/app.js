@@ -363,3 +363,139 @@ setInterval(()=>{
   else{renderMarkers();renderList()}
  }
 },60000);
+
+// Community needs entry: consumer of the existing CHUM router, not a second general-purpose matcher.
+// Local resource suggestions are a small curated navigation layer, independent of commerce.
+function communityNeeds(){
+ const input=document.querySelector('#em-need-input'),button=document.querySelector('#em-need-search');
+ const status=document.querySelector('#em-need-status'),results=document.querySelector('#em-need-results');
+ const catalog=document.querySelector('#em-need-catalog');
+ if(!input||!button||!status||!results||!catalog)return;
+ const localTopics=[
+  {pattern:/\b(job|jobs|work|employment|career|income|trabajo|empleo|capacitación|training)\b/i,ids:['worksource-worker','yvl-career'],links:[['Search Washington job openings','https://www.worksourcewa.com/'],['Explore Evercraft Opportunity Fabric','../chum/products/opportunity-fabric/'],['Evercraft Partners (expression of interest)','../partners/']]},
+  {pattern:/\b(business|entrepreneur|startup|negocio|empresa|hire|hiring|employer|contratar)\b/i,ids:['sbdc-yakima','yvl-business','esd-yakima','worksource-business'],links:[]},
+  {pattern:/\b(volunteer|community|food|support|voluntariado|comunidad|ayuda|transit|bus|autobús)\b/i,ids:['yvc-resources','transit-schedules','volunteer-yakima'],links:[]},
+  {pattern:/\b(home|house|property|roof|repair|maintenance|casa|hogar|reparación)\b/i,ids:[],links:[['Evercraft Property Services (discovery)','../chum/products/evercraft-property-services/'],['Contractor Cloud (discovery)','../chum/products/contractor-cloud/']]},
+  {pattern:/\b(savings|deals|rewards|ahorro|descuentos|recompensas)\b/i,ids:[],links:[['Evercraft Rewards (synthetic preview)','../rewards/']]}
+ ];
+ const publicKeys=new Set(['career-command','opportunity-fabric','evercraft-property-services','contractor-cloud','evernest','eventwave','evercraft-rewards','aliev','faie','evercraft-circles','evercraft-home','evercraft-front-door']);
+ let generation=0,controller;
+ function section(title,links){
+  const node=document.createElement('section');
+  const h=document.createElement('h3');h.textContent=title;node.append(h);
+  const seen=new Set();
+  for(const [label,href] of links){
+   if(seen.has(href))continue;seen.add(href);
+   const a=document.createElement('a');a.href=href;a.textContent=label;a.rel='noreferrer';node.append(a);
+  }
+  if(seen.size)results.append(node);
+  return seen.size;
+ }
+
+ async function loadHousehold(q,request,signal){
+  const categories=new Set();
+  if(/\b(job|jobs|work|employment|career|income|trabajo|empleo|training|gig|gigs)\b/i.test(q)){categories.add('job');categories.add('gig');}
+  if(/\b(savings|deals|food|groceries|gas|fuel|ahorro|descuentos|comida|gasolina)\b/i.test(q)){for(const c of ['fuel','grocery','retail','meal','benefit','rebate'])categories.add(c);}
+  if(/\b(event|events|volunteer|community|comunidad|voluntariado|transit|bus)\b/i.test(q)){for(const c of ['event','transit','benefit'])categories.add(c);}
+  if(/\b(home|house|property|repair|maintenance|casa|hogar)\b/i.test(q)){for(const c of ['service','utility','rebate'])categories.add(c);}
+  if(!categories.size)return;
+  const group=document.createElement('section');group.className='em-household-matches';
+  const heading=document.createElement('h3');heading.textContent='Household Fabric · recent local records';group.append(heading);
+  const note=document.createElement('p');note.textContent='Checking the existing local feed…';group.append(note);results.append(group);
+  try{
+   const r=await fetch('/api/household-fabric/yakima/today?view=needs',{signal,cache:'no-store',credentials:'omit',redirect:'error',headers:{Accept:'application/json'}});
+   if(!r.ok)throw Error('unavailable');
+   const data=await r.json();
+   if(request!==generation)return;
+   if(data?.ok!==true||data.schema!=='evercraft.household-fabric.public-needs.v1'||data.geography!=='yakima-wa'||data.availability_verified!==false||!Array.isArray(data.opportunities)||data.opportunities.length>50)throw Error('invalid');
+   const now=Date.now(),checked=Date.parse(data.checked_at),generated=Date.parse(data.generated_at);
+   if(!Number.isFinite(checked)||!Number.isFinite(generated)||checked>now+60000||now-checked>120000||generated>checked||checked-generated>86400000)throw Error('stale feed');
+   const seen=new Set();
+   const selected=data.opportunities.filter(row=>{
+    const time=Date.parse(row?.observed_at),expiry=row?.expires_at===null?null:Date.parse(row?.expires_at);
+    if(!categories.has(row?.category)||!['public','observed'].includes(row.evidence_label)||typeof row.title!=='string'||!row.title||row.title.length>180||typeof row.source_name!=='string'||!row.source_name||row.source_name.length>120||typeof row.id!=='string'||!row.id||seen.has(row.id)||!Number.isFinite(time)||time>generated||(expiry!==null&&(!Number.isFinite(expiry)||expiry<=now)))return false;
+    try{const url=new URL(row.source_url);if(url.protocol!=='https:'||url.username||url.password)return false;}catch{return false;}
+    seen.add(row.id);return true;
+   }).slice(0,5);
+   note.textContent=selected.length?'Source-reported records, not confirmed openings, eligibility or savings. Check the source before acting.':'No matching recent records in this feed. This does not mean no local opportunities exist.';
+   for(const row of selected){
+    const a=document.createElement('a');a.href=row.source_url;a.rel='noreferrer';a.textContent=row.title;
+    const detail=document.createElement('small');detail.textContent=row.source_name+' · observed '+new Date(row.observed_at).toISOString().slice(0,10)+' · '+row.evidence_label;
+    a.append(detail);group.append(a);
+   }
+  }catch{if(request===generation)note.textContent='Household Fabric feed unavailable or stale. Use the source-linked resources instead.';}
+ }
+
+
+ // Essential assistance is a private, local-only navigation path. Do not send
+ // recognized hardship descriptions to the general capability router or feed.
+ function essentialLinks(q){
+  const food=/\b(food bank|food pantry|food assistance|basic food|snap benefits|need food|need (some )?groceries|can't afford (food|groceries)|cannot afford (food|groceries)|no food|hungry|comida|alimentos|despensa)\b/i.test(q);
+  const housing=/\b(rent|eviction|evicted|homeless|housing assistance|shelter|renta|alquiler|desalojo|vivienda|sin hogar)\b/i.test(q);
+  const utility=/\b(utility assistance|utility bill[s]?|electric bill[s]?|power bill[s]?|heating bill[s]?|water bill[s]?|shut[- ]?off|liheap|servicios públicos|factura de luz|electricidad|calefacción)\b/i.test(q);
+  const child=/\b(child ?care|daycare|child care assistance|guardería|cuidado infantil|cuidado de niños)\b/i.test(q);
+  if(!food&&!housing&&!utility&&!child)return [];
+  const links=[['Washington 211 · community assistance / ayuda comunitaria','https://wa211.org/'],['Washington Connection · public benefits / beneficios públicos','https://www.washingtonconnection.org/']];
+  if(food)links.push(['Yakima County · food access / acceso a alimentos','https://www.yakimacounty.us/3076/Food-Access'],['DSHS · Basic Food / asistencia alimentaria','https://dshs.wa.gov/family-food-and-housing-services/food-assistance/basic-food-benefits']);
+  if(housing)links.push(['Washington resource directory · Yakima County rental assistance / ayuda con la renta','https://pprs.doh.wa.gov/rental-assistance/yakima-county-wa']);
+  if(utility)links.push(['Washington Commerce · energy assistance / ayuda con energía','https://www.commerce.wa.gov/community-opportunities/liheap/']);
+  return links;
+ }
+
+ async function search(sendDescription=false){
+  const request=++generation;controller?.abort();
+  results.replaceChildren();
+  const q=input.value.trim();
+  if(q.length<3||q.length>240){status.textContent='Enter a general need (3–240 characters).';return;}
+  const essential=essentialLinks(q);
+  if(essential.length){
+   section('Essential assistance · independent public resources',essential);
+   status.textContent='Local-only resource navigation. This search was not sent to Evercraft discovery. Contact each source to check current eligibility, funding and availability.';
+   return;
+  }
+  // A narrow privacy guard is not comprehensive; users must keep descriptions non-sensitive.
+  if(/[\w.+-]+@[\w.-]+\.[a-z]{2,}|\b\d{3}[- .]?\d{3}[- .]?\d{4}\b|\b\d{3}-\d{2}-\d{4}\b|\b\d{5,}\b/i.test(q)){
+   status.textContent='Remove contact details or account/identity numbers before searching.';return;
+  }
+  const local=[];
+  for(const topic of localTopics.filter(t=>t.pattern.test(q))){
+   for(const id of topic.ids){
+    const a=document.querySelector('[data-resource-id="'+id+'"]');
+    if(a)local.push([a.textContent.trim().replace(/\s+/g,' '),a.href]);
+   }
+   local.push(...topic.links);
+  }
+  if(!local.length)local.push(['Browse the local resource directory','#em-resources-heading'],['Washington 211 · independent community assistance','https://wa211.org/']);
+  section('Local resources and suggested pathways',local);
+  if(pagesPreview){status.textContent='Static preview: local suggestions only. The owned discovery service is not called from this preview.';return;}
+  status.textContent=sendDescription?'Checking the existing Evercraft discovery service…':'Resource search is local. No search description was sent. You can separately search the Evercraft catalog.';
+  controller=new AbortController();
+  const currentController=controller;
+  const signal=currentController.signal;
+  const timer=setTimeout(()=>currentController.abort(),12000);
+  const household=loadHousehold(q,request,signal);
+  try{
+   if(!sendDescription)return;
+   const response=await fetch('/api/discover',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({problem:q,limit:8}),signal,cache:'no-store',credentials:'omit',redirect:'error'});
+   if(!response.ok)throw Error('unavailable');
+   const data=await response.json();
+   if(request!==generation)return;
+   if(data?.ok!==true||data.schema!=='evercraft.chum.intent-routing.v3'||!Array.isArray(data.matches)||data.matches.length>10)throw Error('invalid');
+   const matched=[];
+   for(const row of data.matches){
+    if(!publicKeys.has(row?.product_key)||typeof row.name!=='string'||row.name.length>120)continue;
+    matched.push([row.name+' (capability information; availability not verified)','../chum/products/'+row.product_key+'/']);
+   }
+   const count=section('Evercraft catalog matches',matched);
+   status.textContent=count?'Catalog suggestions returned. Review each source before taking action.':'No eligible community catalog matches returned. Browse local resources or the full directory.';
+  }catch{
+   if(request===generation)status.textContent='Discovery service unavailable. Local suggestions remain available; no live opportunities are inferred.';
+  }finally{await household;clearTimeout(timer);}
+ }
+ button.addEventListener('click',()=>search(false));
+ catalog.addEventListener('click',()=>search(true));
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();search();}});
+ input.addEventListener('input',()=>{generation++;controller?.abort();results.replaceChildren();status.textContent='Press Find resources to search.';});
+ document.querySelectorAll('[data-need-example]').forEach(b=>b.addEventListener('click',()=>{input.value=b.dataset.needExample;search();}));
+}
+communityNeeds();

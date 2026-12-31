@@ -92,3 +92,27 @@ test('browser collector refuses receiptless extraction', () => {
     snapshot: { headings: [{ level: 'h5', text: 'Event' }, { level: 'h6', text: 'Tomorrow' }] },
   }), /evidence receipt/i);
 });
+
+test('Pacific calendar start-time expiry rejects invalid, ambiguous and nonexistent times',async()=>{
+ const {yvlUpcomingUntil}=await import('./yvl-events.mjs');
+ const cases=[
+ ['Wednesday December 30, 2026 | 3:00 pm','2026-12-30T23:00:00.000Z'],
+ ['Monday September 28, 2026 | 6:00 pm','2026-09-29T01:00:00.000Z'],
+ ['Friday January 1, 2027 | 12:00 am','2027-01-01T08:00:00.000Z'],
+ ['Friday January 1, 2027 | 12:00 pm','2027-01-01T20:00:00.000Z'],
+ ['Sunday March 8, 2026 | 2:30 am',null],
+ ['Sunday November 1, 2026 | 1:30 am',null],
+ ['Thursday December 30, 2026 | 3:00 pm',null],
+ ['Wednesday February 30, 2026 | 3:00 pm',null],
+ ['Wednesday December 30, 2026 | 13:00 pm',null],
+ ['Tomorrow afternoon',null]
+ ];
+ for(const [schedule,expected] of cases)assert.equal(yvlUpcomingUntil(schedule),expected,schedule);
+ const rows=parseYvlEvents(fixture,{observed_at:'2026-09-27T16:00:00-07:00'});
+ assert.equal(rows[2].expires_at,'2026-09-29T01:00:00.000Z');
+ assert.equal(parseYvlEvents('##### Mystery event\n###### Tomorrow afternoon',{observed_at:'2026-12-30T20:00:00Z'}).length,0);
+ const snapshot={ok:true,final_url:'https://www.yvl.org/events/',evidence_receipt_sha256:'synthetic',finished_at:'2026-12-30T20:00:00Z',snapshot:{headings:[{level:'h5',text:'Synthetic past event'},{level:'h6',text:'Wednesday December 30, 2026 | 10:00 am'},{level:'h5',text:'Synthetic undated event'},{level:'h6',text:'Tomorrow'}]}};
+ const browserRows=parseYvlBrowserResult(snapshot);
+ assert.equal(browserRows.length,1);
+ assert.equal(browserRows[0].expires_at,'2026-12-30T18:00:00.000Z');
+});

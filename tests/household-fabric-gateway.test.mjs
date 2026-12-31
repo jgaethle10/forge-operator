@@ -120,3 +120,38 @@ console.log('HOUSEHOLD_FABRIC_GATEWAY_PASS');
   assert.equal(manifest.current_capability_state.provider_credential_mode, 'vault_reference_first');
   assert.equal(manifest.evidence_rules.includes('Source existence does not imply collector execution or fresh user-facing data.'), true);
 }
+
+{
+  const {publicHouseholdNeedsProjection:project}=await import('../systemia/household-fabric/http-gateway.mjs');
+  const now=new Date('2026-12-29T23:00:00Z');
+  const row={id:'synthetic-job',title:'Synthetic work resource',category:'job',observed_at:'2026-12-29T20:00:00Z',expires_at:'2026-12-30T00:00:00Z',evidence_label:'public',source_name:'Synthetic source',source_url:'https://example.invalid/work',net_value_cents:9000,raw_metadata:{private:'not projected'}};
+  const artifact={schema:'systemia.household-fabric.surface.v1',geography:'yakima-wa',generated_at:'2026-12-29T22:00:00Z',opportunities:[row,{...row,id:'stale',observed_at:'2026-12-25T00:00:00Z'},{...row,id:'future',observed_at:'2026-12-29T22:30:00Z'},{...row,id:'expired',expires_at:now.toISOString()},{...row,id:'bad-expiry',expires_at:'not a date'},{...row,id:'modeled',evidence_label:'modeled'},{...row,id:'sponsored',sponsored:true},{...row,id:'unsafe',source_url:'javascript:alert(1)'},{...row,id:'secret-url',source_url:'https://user:pass@example.invalid/'},row],guardrails:{sponsorship_affects_rank:false,poverty_score_used:false,personal_data_sale_required:false,stale_money_claims_allowed:false}};
+  const eventRows=[{...row,id:'legacy-event',category:'event',expires_at:null},{...row,id:'started-event',category:'event',expires_at:now.toISOString()},{...row,id:'upcoming-event',category:'event',expires_at:'2026-12-30T00:00:00Z'}];
+  assert.deepEqual(project({...artifact,opportunities:eventRows},now).opportunities.map(x=>x.id),['upcoming-event']);
+  const out=project(artifact,now);
+  assert.equal(out.schema,'evercraft.household-fabric.public-needs.v1');
+  assert.equal(out.opportunities.length,1);
+  assert.equal(out.opportunities[0].id,row.id);
+  assert.equal(out.opportunities[0].requires_eligibility_check,true);
+  assert.equal(out.availability_verified,false);
+  assert.equal(out.placement_guaranteed,false);
+  assert.equal('net_value_cents' in out.opportunities[0],false);
+  assert.equal('raw_metadata' in out.opportunities[0],false);
+  assert.throws(()=>project({...artifact,generated_at:'2026-12-27T22:00:00Z'},now));
+  assert.throws(()=>project({...artifact,generated_at:'2026-12-30T00:00:00Z'},now));
+  assert.throws(()=>project({...artifact,geography:'seattle-wa'},now));
+  assert.throws(()=>project({...artifact,guardrails:{}},now));
+  assert.throws(()=>project({...artifact,guardrails:{...artifact.guardrails,sponsorship_affects_rank:true}},now));
+  const current=new Date(),fresh=new Date(current.getTime()-60000).toISOString();
+  fs.writeFileSync(artifactPathForNeeds(),JSON.stringify({...artifact,generated_at:fresh,opportunities:[{...row,observed_at:fresh,expires_at:null}]}));
+  function artifactPathForNeeds(){return path.join(dir,'needs-test.json');}
+  const runtime=await start(artifactPathForNeeds());
+  try{
+    const response=await fetch(runtime.url+'/api/household-fabric/yakima/today?view=needs');
+    assert.equal(response.status,200);
+    assert.equal(response.headers.get('cache-control'),'no-store');
+    assert.equal((await response.json()).opportunities.length,1);
+    fs.writeFileSync(artifactPathForNeeds(),JSON.stringify({...artifact,generated_at:'2026-01-01T00:00:00Z'}));
+    assert.equal((await fetch(runtime.url+'/api/household-fabric/yakima/today?view=needs')).status,503);
+  }finally{await runtime.close();}
+}

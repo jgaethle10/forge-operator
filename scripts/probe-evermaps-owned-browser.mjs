@@ -139,6 +139,126 @@ try{
   assert(initial.credit_hint_overlap===false,profile.name+' geographic attribution overlaps map controls');
   assert(initial.attribution.includes('OpenStreetMap contributors')&&initial.attribution.includes('Natural Earth'),profile.name+' missing both geographic source credits');
   assert(initial.safety_language,profile.name+' missing incident limitation');
+  // Community exploration is a separate, source-linked public-place preview, not map incident data.
+  const community=page.locator('#yakima-community');
+  // Stub existing read-only CHUM transport, not a job provider or real opportunity.
+  let needRequests=0,needUnavailable=false;
+  await page.route('**/api/discover',async route=>{
+   needRequests++;
+   const body=route.request().postDataJSON();
+   assert(route.request().method()==='POST'&&typeof body.problem==='string',profile.name+' needs discovery must use explicit POST');
+   await route.fulfill({status:needUnavailable?503:200,contentType:'application/json',body:JSON.stringify(needUnavailable?{ok:false}:{ok:true,schema:'evercraft.chum.intent-routing.v3',matches:[{product_key:'career-command',name:'Evercraft Career Command'},{product_key:'../../private',name:'Rejected private route'}]})});
+  });
+
+  let householdRequests=0;
+  await page.route('**/api/household-fabric/yakima/today?view=needs',async route=>{
+   householdRequests++;
+   assert(route.request().method()==='GET'&&new URL(route.request().url()).search==='?view=needs',profile.name+' household feed must not receive the need text');
+   const stamp=new Date().toISOString(),observed=new Date(Date.now()-60000).toISOString();
+   const row={id:'qa-work',title:'Synthetic recent work resource',category:'job',source_name:'Synthetic test source',source_url:'https://example.invalid/work',observed_at:observed,expires_at:null,evidence_label:'public'};
+   await route.fulfill({status:needUnavailable?503:200,contentType:'application/json',body:JSON.stringify(needUnavailable?{ok:false}:{ok:true,schema:'evercraft.household-fabric.public-needs.v1',geography:'yakima-wa',generated_at:stamp,checked_at:stamp,availability_verified:false,opportunities:[row,{...row,id:'qa-meal',title:'Unrelated synthetic meal',category:'meal'},{...row,id:'qa-unsafe',title:'Rejected link',source_url:'javascript:alert(1)'}]})});
+  });
+  const need=page.locator('#yakima-need');
+  await need.locator('#em-need-input').fill('I need a job in Yakima');
+  assert(needRequests===0,profile.name+' typing triggered a request');
+  await need.locator('#em-need-search').click();
+  await need.getByRole('link',{name:/Synthetic recent work resource/}).waitFor();
+  assert(needRequests===0&&householdRequests===1,profile.name+' default needs search disclosed text');
+  assert(await need.getByRole('link',{name:'Search Washington job openings'}).count()===1,profile.name+' local work resources absent');
+  assert(await need.getByRole('link',{name:/Evercraft Career Command/}).count()===0,profile.name+' catalog result appeared without explicit search');
+  await need.locator('#em-need-catalog').click();
+  await page.waitForFunction(()=>document.querySelector('#em-need-status')?.textContent.includes('Catalog suggestions returned'));
+  assert(await need.getByRole('link',{name:'Search Washington job openings'}).count()===1,profile.name+' official employment path missing');
+  assert(await need.getByRole('link',{name:'Explore Evercraft Opportunity Fabric'}).count()===1,profile.name+' opportunity fabric path missing');
+  assert(await need.getByRole('link',{name:/Evercraft Career Command/}).count()===1,profile.name+' CHUM match missing');
+  assert(await need.getByText('Rejected private route').count()===0,profile.name+' unapproved match exposed');
+  await need.getByRole('link',{name:/Synthetic recent work resource/}).waitFor();
+  assert(await need.getByText('Unrelated synthetic meal').count()===0,profile.name+' unrelated feed record surfaced');
+  assert(await need.getByText('Rejected link').count()===0,profile.name+' unsafe feed link surfaced');
+  await need.scrollIntoViewIfNeeded();
+  await page.screenshot({path:output+'/'+profile.name+'-needs.png',animations:'disabled',timeout:10000});
+  await need.locator('#em-need-input').fill('example@example.invalid');
+  await need.locator('#em-need-catalog').click();
+  assert((await need.locator('#em-need-status').innerText()).includes('Remove contact details'),profile.name+' basic privacy guard failed');
+  assert(needRequests===1&&householdRequests===2,profile.name+' privacy test sent request');
+  needUnavailable=true;
+  await need.locator('[data-need-example="Necesito trabajo"]').click();
+  await need.getByText('Household Fabric feed unavailable or stale. Use the source-linked resources instead.').waitFor();
+  assert(needRequests===1&&householdRequests===3,profile.name+' example disclosed text');
+  await need.locator('#em-need-catalog').click();
+  await page.waitForFunction(()=>document.querySelector('#em-need-status')?.textContent.includes('Discovery service unavailable'));
+  assert(await need.getByRole('link',{name:'Search Washington job openings'}).count()===1,profile.name+' offline local resource missing');
+  assert(await need.getByRole('link',{name:/Evercraft Career Command/}).count()===0,profile.name+' stale catalog match remained');
+  await need.getByText('Household Fabric feed unavailable or stale. Use the source-linked resources instead.').waitFor();
+  assert(await need.getByText('Synthetic recent work resource').count()===0,profile.name+' stale household result remained');
+  assert(householdRequests===4,profile.name+' household feed count mismatch');
+  const essentialCases=[
+   ['I need help paying rent','Yakima County rental assistance'],
+   ['Necesito comida','Yakima County · food access'],
+   ['I need help with my electric bill','Washington Commerce · energy assistance'],
+   ['Necesito cuidado de niños','Washington Connection · public benefits'],
+   ['I need food and housing assistance','Yakima County rental assistance']
+  ];
+  for(const [query,label] of essentialCases){
+   await need.locator('#em-need-input').fill(query);
+   await need.locator('#em-need-search').click();
+   assert((await need.locator('#em-need-status').innerText()).includes('Local-only resource navigation'),profile.name+' essential need not local: '+query);
+   assert(await need.locator('#em-need-results').getByRole('link',{name:new RegExp(label)}).count()===1,profile.name+' essential source missing: '+query);
+   assert(await need.locator('#em-need-results').getByRole('link',{name:/Washington 211/}).count()===1,profile.name+' community referral missing');
+   assert(await need.locator('#em-need-results').getByText('Catalog matches').count()===0,profile.name+' commercial match in essential search');
+  }
+  await need.locator('#em-need-catalog').click();
+  assert((await need.locator('#em-need-status').innerText()).includes('Local-only resource navigation'),profile.name+' explicit catalog bypassed essential guard');
+  await need.locator('#em-need-input').fill('I am not sure what to do next');
+  await need.locator('#em-need-input').press('Enter');
+  assert(await need.getByRole('link',{name:'Browse the local resource directory'}).count()===1,profile.name+' unknown query lacked fallback');
+  assert(needRequests===2&&householdRequests===4,profile.name+' essential or unknown need sent to network');
+  await need.locator('[data-need-example="I need help paying rent"]').click();
+  await need.scrollIntoViewIfNeeded();
+  await page.screenshot({path:output+'/'+profile.name+'-essential-assistance.png',animations:'disabled',timeout:10000});
+  receipt.essential_checks??=[];
+  receipt.essential_checks.push({profile:profile.name,status:'PASS',cases:essentialCases.length,discovery_requests_for_essential:0,screenshot:profile.name+'-essential-assistance.png'});
+
+  receipt.need_checks??=[];
+  receipt.need_checks.push({profile:profile.name,status:'PASS',requests:needRequests,screenshot:profile.name+'-needs.png',scope:'Synthetic CHUM and household feed responses; no actual job or placement claimed',household_requests:householdRequests});
+
+  const resources=community.getByRole('region',{name:/What do you need today/});
+  assert(await resources.locator('a[data-resource-id]').count()===9,profile.name+' missing community resource links');
+  assert(await resources.locator('[data-resource-category]').count()===3,profile.name+' missing resource groups');
+  assert(await resources.locator('[lang="es"]').count()===4,profile.name+' missing Spanish heading labels');
+  assert(await resources.locator('a[data-resource-id]').evaluateAll(links=>links.every(a=>a.protocol==='https:'&&a.getBoundingClientRect().height>=44)),profile.name+' unsafe resource link or touch target');
+  assert(await resources.innerText().then(s=>s.includes('No registration, payment, purchase or location access is needed')),profile.name+' resource access boundary missing');
+  await resources.scrollIntoViewIfNeeded();
+  await page.screenshot({path:output+'/'+profile.name+'-resources.png',animations:'disabled',timeout:10000});
+  receipt.resource_checks??=[];
+  receipt.resource_checks.push({profile:profile.name,links:9,groups:3,spanish_heading_labels:4,status:'PASS',screenshot:profile.name+'-resources.png',scope:'Source navigation and rendered touch targets, not live resource availability'});
+
+  assert(await community.locator('.em-place').count()===3,profile.name+' missing three place records');
+  const placeIds=['yakima-convention-center','yakima-air-terminal','yakima-central-library'];
+  const checkedPlaces=[];
+  for(const id of placeIds){
+   const place=community.locator('[data-place-id="'+id+'"]');
+   const summary=place.locator('summary');
+   if(!(await place.evaluate(el=>el.open)))await summary.click();
+   assert(await place.evaluate(el=>el.open),profile.name+' place did not open: '+id);
+   assert(await place.locator('dd').count()===4,profile.name+' missing evidence limits: '+id);
+   const states=await place.locator('dd').allTextContents();
+   assert(states.filter(s=>s==='Unknown').length===3&&states.includes('Not established'),profile.name+' unsupported site conclusion: '+id);
+   const sources=await place.locator('a[href^="https://"]').count();
+   assert(sources>=1,profile.name+' missing official source: '+id);
+   await summary.click();
+   assert(!(await place.evaluate(el=>el.open)),profile.name+' place did not close: '+id);
+   await summary.click();
+   checkedPlaces.push({id,states,official_source_links:sources});
+  }
+  const resolved=await community.locator('a[href="../rewards/"]').first().evaluate(el=>new URL(el.href).pathname);
+  assert(resolved==='/rewards/',profile.name+' incorrect rewards link resolution');
+  const communityWidth=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth}));
+  assert(communityWidth.document<=communityWidth.viewport+3,profile.name+' expanded community overflow');
+  await community.locator('[data-place-id="yakima-convention-center"] > summary').scrollIntoViewIfNeeded();
+  await page.screenshot({path:output+'/'+profile.name+'-community.png',animations:'disabled',timeout:10000});
+  receipt.community_checks??=[];
+  receipt.community_checks.push({profile:profile.name,places:checkedPlaces,rewards_path:resolved,width:communityWidth,status:'PASS',screenshot:profile.name+'-community.png',scope:'Disclosure controls and source links only; no live parcel or partner verification'});
   await page.screenshot({path:output+'/'+profile.name+'-normal.png',animations:'disabled',timeout:10000});
   await page.locator('#em-increase').click();
   await page.waitForFunction(()=>document.querySelector('#em-zoom-label')?.textContent?.includes('6'));

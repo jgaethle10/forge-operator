@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { assessFreshness, DEFAULT_FRESHNESS_MS } from './engine.mjs';
 
 function clean(value) {
   return String(value ?? '').trim();
@@ -67,6 +68,43 @@ export function publicHouseholdTodayProjection(today) {
   };
 }
 
+
+// Opt-in needs-view projection of the existing ranked artifact, never a second ranking engine.
+export function publicHouseholdNeedsProjection(today, now = new Date()) {
+  const base = publicHouseholdTodayProjection(today);
+  const stamp = Date.parse(base.generated_at), current = now.getTime();
+  if (base.geography !== 'yakima-wa' || !Number.isFinite(current) || !Number.isFinite(stamp) ||
+      stamp > current || current - stamp > 24 * 60 * 60 * 1000 ||
+      !Array.isArray(today.opportunities) || today.opportunities.length > 50 ||
+      !today.guardrails || Object.keys(base.guardrails).some(k => today.guardrails[k] !== false)) {
+    throw new Error('household_needs_artifact_unqualified');
+  }
+  const seen = new Set();
+  const opportunities = [];
+  for (const row of base.opportunities) {
+    const observed = Date.parse(row.observed_at);
+    const expiry = row.expires_at === null ? null : Date.parse(row.expires_at);
+    if (!row.id || seen.has(row.id) || !row.title || row.title.length > 180 ||
+        !Object.hasOwn(DEFAULT_FRESHNESS_MS, row.category) ||
+        !['public','observed'].includes(row.evidence_label) || row.sponsored ||
+        !Number.isFinite(observed) || observed > stamp ||
+        (row.category === 'event' && expiry === null) ||
+        (expiry !== null && (!Number.isFinite(expiry) || expiry <= current)) ||
+        !assessFreshness(row, now).fresh || !row.source_name || row.source_name.length > 120) continue;
+    let url;
+    try { url = new URL(row.source_url); } catch { continue; }
+    if (url.protocol !== 'https:' || url.username || url.password) continue;
+    seen.add(row.id);
+    opportunities.push({id:row.id,title:row.title,category:row.category,source_name:row.source_name,
+      source_url:url.href,observed_at:row.observed_at,expires_at:row.expires_at,
+      evidence_label:row.evidence_label,requires_eligibility_check:true});
+  }
+  return {ok:true,schema:'evercraft.household-fabric.public-needs.v1',geography:base.geography,
+    generated_at:base.generated_at,checked_at:now.toISOString(),opportunities,
+    coverage:{healthy:base.coverage.healthy,degraded_categories:base.coverage.degraded_categories},
+    availability_verified:false,placement_guaranteed:false};
+}
+
 export function readHouseholdTodayArtifact(file) {
   if (!fs.existsSync(file)) return null;
   try {
@@ -101,7 +139,7 @@ export function registerHouseholdFabricGateway(app, {
     });
   });
 
-  app.get('/api/household-fabric/yakima/today', (_req, res) => {
+  app.get('/api/household-fabric/yakima/today', (req, res) => {
     res.setHeader('access-control-allow-origin', '*');
     const artifact = readHouseholdTodayArtifact(artifactPath);
 
@@ -118,8 +156,9 @@ export function registerHouseholdFabricGateway(app, {
     }
 
     try {
-      const payload = publicHouseholdTodayProjection(artifact);
-      res.setHeader('cache-control', 'public, max-age=60, must-revalidate');
+      const needs = req.query.view === 'needs';
+      const payload = needs ? publicHouseholdNeedsProjection(artifact) : publicHouseholdTodayProjection(artifact);
+      res.setHeader('cache-control', needs ? 'no-store' : 'public, max-age=60, must-revalidate');
       res.json(payload);
     } catch {
       res.setHeader('cache-control', 'no-store');
