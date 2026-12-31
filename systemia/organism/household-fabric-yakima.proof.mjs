@@ -17,7 +17,7 @@ const browserResult = {
     headings: [
       { level: 'h1', text: 'Events' },
       { level: 'h5', text: 'Yakima Central: Family Storytime' },
-      { level: 'h6', text: 'Monday September 28, 2026 | 7:00 pm' },
+      { level: 'h6', text: 'Monday September 28, 2026 | 7:30 pm' },
     ],
   },
 };
@@ -46,6 +46,15 @@ const second = evaluateYakimaHouseholdCycle({
 assert.equal(second.material_change, false);
 assert.equal(second.collector.deduped_count, 1);
 assert.equal(Object.keys(second.ledger.observations).length, 1);
+
+const afterStart = evaluateYakimaHouseholdCycle({
+  browserResult, ledger: second.ledger, previousState: second.state,
+  now: new Date('2026-09-28T19:31:00-07:00'),
+});
+assert.equal(afterStart.today.opportunities.length, 0);
+assert.equal(afterStart.material_change, true);
+assert.equal(Object.keys(afterStart.ledger.observations).length, 1);
+
 
 const integrated = await executeYakimaHouseholdCycle({
   browserResult,
