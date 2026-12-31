@@ -34,7 +34,7 @@ export function assessPartnerPilotHandoff(agreement,request,partner){
       ||agreement.privacyReviewed!==true)return held('pilot_not_activated');
   if(agreement.nonExclusive!==true||agreement.compensationMode!=='none')return held('pilot_terms_out_of_scope');
   const start=parseDay(agreement.startsOn),end=parseDay(agreement.endsOn);
-  if(start===null||end===null||end<start||((end-start)/DAY)>60)return held('invalid_pilot_window');
+  if(start===null||end===null||end<start||((end-start)/DAY)<30||((end-start)/DAY)>60)return held('invalid_pilot_window');
   if(!exactKeys(request,REQUEST_KEYS)||request.schema!=='evercraft.ytp.pilot-request.v1'
       ||![request.requestId,request.selectedPartnerId].every(validId)
       ||typeof request.region!=='string'||request.region.length>80
