@@ -56,7 +56,7 @@ test('existing Passport and Context perform real scoped reads, without delivery 
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
 test('Context errors and conflicting recipient bindings hold without metadata',()=>{
- const args={...base,contextRecordId:'ctx_fixture',recipientActors:[{kind:'lane',key:'commercial-studio',actor_ref:'agent:fixture-studio'}],fabric:{getRecord(){throw Error('unavailable');}}};
+ const args={...base,contextRecordId:'ctx_fixture',recipientActors:[{kind:'lane',key:'commercial-studio',actor_ref:'agent:fixture-studio'}],fabric:{getCurrentResearchRecord(){throw Error('unavailable');}}};
  const r=observeResearchContext(args);
  assert.equal(r.context_access_count,0);
  assert.equal(r.rows.every(x=>!x.receipt_sha256&&!x.context_record_id),true);
@@ -76,7 +76,7 @@ test('native research-to-Intake bounded pass, restart dedupe, authorization and 
   grant('grant_read','agent:fixture-reviewer','evercraft-intake','intake.read');
   const fabric=new EvercraftContextFabric({stateDir:contextStateDir,passportStateDir,authorizationClock:()=>now});
   const intake=new EvercraftIntakeFabric({stateDir:intakeStateDir,passportStateDir});
-  const insert=(rec,id)=>fabric.ingestRecord({idempotency_key:'fixture:'+id,record_id:id,actor_ref:'agent:fixture-writer',namespace:'research',kind:'research_receipt',title:'Synthetic evidence',text:'PRIVATE_FIXTURE_NEVER_COPY',evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'restricted',source_ref:'fixture:artifact',source_sha256:'sha256:'+rec.artifact_sha256,source_receipt_hash:'sha256:'+rec.receipt_sha256,observed_at:now});
+  const insert=(rec,id,supersedes=null)=>fabric.ingestRecord({idempotency_key:'fixture:'+id,record_id:id,actor_ref:'agent:fixture-writer',namespace:'research',kind:'research_receipt',title:'Synthetic evidence',text:'PRIVATE_FIXTURE_NEVER_COPY',evidence_state:'modeled',content_trust_state:'derived_summary',visibility:'restricted',source_ref:'fixture:artifact',source_sha256:'sha256:'+rec.artifact_sha256,source_receipt_hash:'sha256:'+rec.receipt_sha256,observed_at:now,supersedes_record_id:supersedes});
   insert(receipt,'ctx_fixture');
   const args={...base,contextRecordId:'ctx_fixture',recipientActors:[{kind:'lane',key:'commercial-studio',actor_ref:'agent:fixture-studio'},{kind:'lane',key:'systemia-core',actor_ref:'agent:fixture-core'}],fabric,intake,adapterActorRef:'adapter:fixture-research'};
   const first=stageResearchReviews({...args,maxRecipients:3});
@@ -107,7 +107,10 @@ test('native research-to-Intake bounded pass, restart dedupe, authorization and 
   const before=fs.readFileSync(path.join(intakeStateDir,'candidates.jsonl'),'utf8').trim().split('\n').length;
   assert.equal(before,2);
   const corrected={...receipt,receipt_sha256:'d'.repeat(64),outcome:'correction'};
-  insert(corrected,'ctx_corrected');
+  insert(corrected,'ctx_corrected','ctx_fixture');
+  assert.equal(stageResearchReviews({...args,maxRecipients:100}).candidates_replayed,0);
+  assert.equal(observeResearchContext(args).context_access_count,0);
+  assert.ok(fabric.getRecord('ctx_fixture',{actor_ref:'agent:fixture-studio',at:now}));
   const revisionArgs={...args,receipt:corrected,verifiedReceiptDigest:corrected.receipt_sha256,contextRecordId:'ctx_corrected',maxRecipients:100};
   const unauth=stageResearchReviews({...revisionArgs,adapterActorRef:'adapter:fixture-unauthorized'});
   assert.equal(unauth.candidates_recorded,0);
@@ -217,8 +220,63 @@ test('signed production disposition binds persisted candidate, source and actual
   const packet=reopenedFabric.query({query:'research-review:'+row.fingerprint.slice(7),actor_ref:'agent:fixture-studio',at:now,namespaces:['research-dispositions'],max_results:1,max_chars:50000});
   assert.equal(packet.results.length,1);
   assert.equal(packet.results[0].active_conflict_present,true);
+
+  // A correction retires the source, but historical signed reports remain.
+  reopenedFabric.ingestRecord({idempotency_key:'fixture:correction',record_id:'ctx_correction',actor_ref:'agent:fixture-writer',namespace:'research',kind:'research_receipt',title:'Corrected fixture',text:'Corrected source',evidence_state:'modeled',visibility:'restricted',source_ref:'fixture:correction',source_sha256:'sha256:'+rec.artifact_sha256,source_receipt_hash:'sha256:'+'d'.repeat(64),observed_at:now,supersedes_record_id:'ctx_fixture'});
+  assert.equal(observeResearchDisposition({...observation,fabric:reopenedFabric}).status,'held');
+  assert.equal(persistResearchDisposition({...persistedArgs,fabric:reopenedFabric}).status,'held');
+  assert.equal(stageResearchReviews({...args,fabric:reopenedFabric,maxRecipients:100}).candidates_replayed,0);
+  assert.ok(reopenedFabric.getRecord(saved.context_record_id,{actor_ref:'agent:fixture-studio',at:now}));
+  assert.equal(fs.readFileSync(path.join(contextStateDir,'records.jsonl'),'utf8').trim().split('\n').length,4);
   passport.revokeGrant({idempotency_key:'fixture:revoke-intake',grant_id:'grant_intake_reader',actor_ref:'agent:fixture-studio',authority_state:'subject_self_revocation',authority_receipt_ref:'fixture:revocation',reason:'fixture revoked',revoked_at:now});
   reject({});
   assert.equal(fs.readFileSync(path.join(intakeStateDir,'candidates.jsonl'),'utf8').trim().split('\n').length,1);
+ }finally{fs.rmSync(root,{recursive:true,force:true});}
+});
+
+test('current research revision is fail-closed across hidden, withdrawn, future and forked corrections',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'research-current-'));
+ try{
+  const passportStateDir=path.join(root,'passport'),contextStateDir=path.join(root,'context');
+  const passport=new EvercraftPassport({stateDir:passportStateDir});
+  const grant=(id,actor,scope)=>passport.issueGrant({grant_id:id,idempotency_key:'fixture:'+id,subject_ref:actor,issuer_ref:'evercraft:identity-authority',product:'evercraft-context',scopes:[scope],starts_at:'2026-12-28T00:00:00Z',ends_at:'2026-12-31T00:00:00Z',authority_state:'verified_identity_authority',authority_receipt_ref:'fixture:identity:'+id});
+  grant('grant_writer','agent:fixture-writer','context.write.research');
+  grant('grant_reader','agent:fixture-reader','context.read.research');
+  grant('grant_restricted','agent:fixture-restricted','context.read.restricted');
+  const fabric=new EvercraftContextFabric({stateDir:contextStateDir,passportStateDir,authorizationClock:()=>now});
+  const write=(id,overrides={})=>fabric.ingestRecord({idempotency_key:'fixture:'+id,record_id:id,actor_ref:'agent:fixture-writer',namespace:'research',kind:'research_receipt',title:'Fixture research',text:'Synthetic fixture',evidence_state:'modeled',visibility:'restricted',source_ref:'fixture:'+id,observed_at:now,...overrides});
+  const read=(id,actor='agent:fixture-reader',f=fabric)=>f.getCurrentResearchRecord(id,{actor_ref:actor,at:now});
+  write('ctx_original');
+  assert.ok(read('ctx_original'));
+  assert.equal(read('ctx_original','agent:fixture-unknown'),null);
+  write('ctx_correction',{supersedes_record_id:'ctx_original'});
+  assert.equal(read('ctx_original'),null);
+  assert.ok(read('ctx_correction'));
+  const restarted=new EvercraftContextFabric({stateDir:contextStateDir,passportStateDir,authorizationClock:()=>now});
+  assert.equal(read('ctx_original','agent:fixture-reader',restarted),null);
+  assert.ok(read('ctx_correction','agent:fixture-reader',restarted));
+  write('ctx_branch',{supersedes_record_id:'ctx_original',required_scope:'context.read.restricted'});
+  assert.equal(read('ctx_correction'),null);
+  assert.equal(read('ctx_branch','agent:fixture-restricted'),null);
+  assert.equal(read('ctx_branch'),null);
+  fabric.retractRecord({idempotency_key:'fixture:withdraw',record_id:'ctx_branch',actor_ref:'agent:fixture-writer',reason:'withdrawn fixture',evidence_ref:'fixture:withdraw',retracted_at:now});
+  assert.equal(read('ctx_correction'),null);
+  assert.equal(read('ctx_original'),null);
+  write('ctx_second');
+  write('ctx_future',{supersedes_record_id:'ctx_second',observed_at:'2026-12-30T00:00:00Z'});
+  assert.equal(read('ctx_second'),null);
+  assert.equal(read('ctx_future'),null);
+  write('ctx_third');
+  write('ctx_hidden',{supersedes_record_id:'ctx_third',required_scope:'context.read.restricted'});
+  assert.equal(read('ctx_third'),null);
+  assert.equal(read('ctx_hidden'),null);
+  assert.ok(read('ctx_hidden','agent:fixture-restricted'));
+  fabric.retractRecord({idempotency_key:'fixture:withdraw-hidden',record_id:'ctx_hidden',actor_ref:'agent:fixture-writer',reason:'withdrawn fixture',evidence_ref:'fixture:withdraw-hidden',retracted_at:now});
+  assert.equal(read('ctx_third'),null);
+  assert.equal(read('ctx_hidden','agent:fixture-restricted'),null);
+  write('ctx_restored',{supersedes_record_id:'ctx_hidden'});
+  assert.ok(read('ctx_restored'));
+  assert.equal(read('ctx_third'),null);
+  assert.ok(fabric.getRecord('ctx_original',{actor_ref:'agent:fixture-reader',at:now}));
  }finally{fs.rmSync(root,{recursive:true,force:true});}
 });
