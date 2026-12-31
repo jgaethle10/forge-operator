@@ -245,38 +245,58 @@ export async function startPrivateBroker({
   }};
 }
 
+// Persist only allowlisted diagnostic codes, never arbitrary exception text.
+export function brokerFailureEvidence(phase,error){
+  const phases=['lease_renewal','local_health','route_refresh','status_write'];
+  const known=new Set(['lease_renewal_not_ok','resident_broker_health_identity_or_receipt_mismatch',
+    'deployment lease authority unavailable','resident_route_hold_contract_required',
+    'TimeoutError','AbortError','ECONNREFUSED','ECONNRESET','ETIMEDOUT','EPIPE','ENOENT','EACCES','ENOSPC']);
+  const candidates=[error?.cause?.code,error?.code,error?.message,error?.name];
+  const code=candidates.find(x=>typeof x==='string'&&(known.has(x)||/^local_http_[1-5][0-9]{2}$/.test(x)));
+  return {failure_phase:phases.includes(phase)?phase:'unknown',failure_code:code||'unclassified'};
+}
 export async function supervisePrivateBroker(options={}){
   const broker=await startPrivateBroker(options);
   console.log(JSON.stringify(broker.writeStatus('healthy'),null,2));
   let closing=false,inFlight=false;
   let ticker=null;
-  async function stop(reason){
+  async function stop(reason,failure={}){
     if(closing)return;
     closing=true;
     if(ticker)clearInterval(ticker);
-    try{await broker.yard.stopDeployment(DEPLOYMENT,{reason:'supervisor_'+reason})}catch{}
-    broker.writeStatus('stopped',{reason,local_broker_health_verified:false});
+    let stopVerified=false;
+    try{
+      const result=await broker.yard.stopDeployment(DEPLOYMENT,{reason:'supervisor_'+reason});
+      stopVerified=result?.ok===true&&result?.state==='stopped';
+    }catch{}
+    broker.writeStatus(stopVerified?'stopped':'stop_unverified',{
+      reason,...failure,shutdown_verified:stopVerified,local_broker_health_verified:false,
+    });
   }
   process.once('SIGTERM',()=>stop('sigterm').finally(()=>process.exit(0)));
   process.once('SIGINT',()=>stop('sigint').finally(()=>process.exit(0)));
   ticker=setInterval(async()=>{
     if(inFlight||closing)return;
     inFlight=true;
+    let phase='lease_renewal';
     try{
       const renewed=await broker.yard.renewDeploymentLease(DEPLOYMENT,{ttlMs:LEASE_TTL});
       if(renewed.ok!==true)throw Error('lease_renewal_not_ok');
+      phase='local_health';
       verifyBrokerHealth(
         await getJson(broker.localUrl+'/v1/remote/health'),broker.record
       );
+      phase='route_refresh';
       await broker.refreshRoute();
+      phase='status_write';
       broker.writeStatus('healthy',{lease_expires_at:renewed.expires_at});
     }catch(e){
-      broker.writeStatus('degraded',{
-        reason:String(e?.message||e).slice(0,100),local_broker_health_verified:false,
-      });
-      console.error(JSON.stringify({state:'degraded',reason:'broker_lease_or_health_failed'}));
+      const failure=brokerFailureEvidence(phase,e);
+      console.error(JSON.stringify({state:'degraded',reason:'broker_lease_or_health_failed',...failure}));
       process.exitCode=1;
-      await stop('lease_or_health_failed');
+      // A failed status write must not prevent the existing fail-closed stop.
+      try{broker.writeStatus('degraded',{...failure,local_broker_health_verified:false});}catch{}
+      await stop('lease_or_health_failed',failure);
       process.exit(1);
     }finally{inFlight=false;}
   },RENEW_INTERVAL);
