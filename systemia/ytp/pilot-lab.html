@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#12373c">
+<title>YTP | Partner Pilot Decision Lab (Synthetic)</title>
+<style>
+:root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#f4f6f1;color:#193b3f}
+*{box-sizing:border-box}body{margin:0}main,header,footer{max-width:1160px;margin:auto;padding:24px}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.brand{font-size:19px;font-weight:850;letter-spacing:-.06em}.tag{font-size:11px;font-weight:800;letter-spacing:.09em;border:1px solid #839b95;background:#e5ede8;padding:8px 11px;border-radius:40px}
+.hero{background:#12393e;color:#fff;padding:clamp(26px,5vw,60px);border-radius:23px}
+.kicker{color:#d7e4aa;text-transform:uppercase;font-size:12px;letter-spacing:.16em;font-weight:800}
+h1{font-size:clamp(33px,5vw,58px);line-height:1.06;max-width:840px;letter-spacing:-.06em;margin:12px 0}
+.hero p{color:#d7e5dd;line-height:1.75;max-width:700px}
+.cols{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:18px;margin-top:22px}
+.panel{padding:25px;background:#fff;border:1px solid #dce5dc;border-radius:18px;min-width:0}
+h2{margin:4px 0 13px;font-size:24px;letter-spacing:-.035em}p{line-height:1.65}
+.note{font-size:13px;color:#577070}.control{padding:11px 0;border-top:1px solid #ebefea}
+.check{display:flex;align-items:center;gap:11px;cursor:pointer;font-weight:600;line-height:1.5}
+.check input{width:19px;height:19px;accent-color:#14777a}
+label.small{display:block;font-weight:700;font-size:13px;margin:10px 0 6px}
+select{padding:12px 14px;border-radius:8px;border:1px solid #b4c8c4;background:#fff;width:100%;font:inherit;color:#17393b}
+.result{border-radius:13px;padding:19px;margin-top:16px;background:#edf2e9;border-left:5px solid #577e76}
+.result.held{background:#fff7e2;border-color:#b08a29}
+.result.authorized{background:#e7f2ee;border-color:#167b69}
+.status{font-size:20px;font-weight:850;letter-spacing:-.03em}
+.detail{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+a{color:#125b62}button{padding:13px 17px;border:0;border-radius:9px;font:inherit;font-weight:800;cursor:pointer;background:#dbeab1;color:#17383a}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #d5ab38;outline-offset:3px}
+.flow{padding:13px;border-radius:10px;background:#f4f7f2;margin:11px 0;font-size:14px;line-height:1.6}
+.metric{margin-top:20px;border-top:1px solid #dbe3dc;padding-top:20px}
+.money{font-size:36px;font-weight:900;letter-spacing:-.06em}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+footer{color:#637778;font-size:12px;line-height:1.7;padding-bottom:45px}
+@media(max-width:800px){.cols{grid-template-columns:1fr}main,header,footer{padding:16px}.hero{border-radius:14px}}
+</style>
+</head>
+<body>
+<header><div class="brand">Yakima Tax Pros<span aria-hidden="true">.</span> <span class="note">/ Systemia</span></div><span class="tag">INTERNAL LAB · SYNTHETIC DATA ONLY</span></header>
+<main>
+<section class="hero">
+<div class="kicker">Founding resource partner / Decision Lab</div>
+<h1>A useful introduction must earn permission.</h1>
+<p>Explore the precise gates between an identified employer-services need and a possible partner handoff. This is an offline policy demonstration, not a partner account, production CRM, or authorization to share a real customer's information.</p>
+</section>
+<div class="cols">
+<section class="panel" aria-label="Synthetic pilot controls">
+<h2>01 / Change the conditions</h2>
+<p class="note">All values are imaginary. No name, phone, email, taxpayer ID or business contact information is entered or stored.</p>
+<label class="small" for="need">Customer need</label>
+<select id="need"><option value="employer_support">Payroll, HR or workforce support</option><option value="business_tax">Business tax preparation</option><option value="bookkeeping">Bookkeeping</option></select>
+<label class="small" for="region">General service region</label>
+<select id="region"><option value="Yakima">Yakima Valley</option><option value="Seattle">Outside pilot region</option></select>
+<div class="control"><label class="check"><input id="partner-approved" type="checkbox"> Partner has explicitly approved the pilot</label></div>
+<div class="control"><label class="check"><input id="operator-approved" type="checkbox"> Authorized operator approved the pilot</label></div>
+<div class="control"><label class="check"><input id="owner-reviewed" type="checkbox"> Owner reviewed this particular need</label></div>
+<div class="control"><label class="check"><input id="consent" type="checkbox"> Current consent for this named recipient</label></div>
+<div class="control"><label class="check"><input id="provider-verified" type="checkbox" checked> Recipient is verified, available and eligible</label></div>
+<label class="small" for="compensation">Pilot payment terms</label>
+<select id="compensation"><option value="none">No referral compensation</option><option value="commission">Commission requested (outside pilot)</option></select>
+<label class="small" for="day">Synthetic review date</label>
+<select id="day"><option value="2027-01-12">During 2027 pilot</option><option value="2027-02-25">After pilot expiration</option></select>
+<div style="margin-top:20px"><button id="evaluate" type="button">Evaluate proposed handoff</button></div>
+</section>
+<section class="panel" aria-live="polite" aria-atomic="true">
+<h2>02 / Evidence and decision</h2>
+<div class="flow"><b>Step 1</b> A bounded, approved 30–60-day, zero-fee pilot.</div>
+<div class="flow"><b>Step 2</b> Verified available partner with matching service/region.</div>
+<div class="flow"><b>Step 3</b> Dated, named-recipient consent plus human review.</div>
+<div class="flow"><b>Step 4</b> Authorization receipt. No actual message or data transfer.</div>
+<div id="result" class="result held"><div class="status" id="result-status">HELD</div><p class="detail" id="result-detail">Pilot not activated. Start by selecting the approvals and consent conditions.</p></div>
+<p class="note">The decision engine never sends a referral or verifies an account holder. Those controls require our existing authenticated Systemia workflow and independent partner approval.</p>
+<div class="metric">
+<h2>03 / Illustrative platform economics</h2>
+<p class="note">Proposed subscriptions are not being charged. No guaranteed members, leads or partner commissions.</p>
+<div class="stats">
+<div><label class="small" for="standard">Standard memberships ($49/mo)</label><select id="standard"><option value="0">0</option><option value="10">10</option><option value="20" selected>20</option><option value="50">50</option></select></div>
+<div><label class="small" for="team">Team memberships ($149/mo)</label><select id="team"><option value="0">0</option><option value="5" selected>5</option><option value="10">10</option><option value="20">20</option></select></div>
+</div>
+<div class="money" id="revenue">$1,725/mo</div>
+<div class="note">Hypothetical gross monthly revenue before costs, cancellations and taxes. Not a forecast.</div>
+</div>
+</section>
+</div>
+</main>
+<footer>Development-only demonstration / No BBSI endorsement or active agreement is asserted. No customer data, credentials, tax documents, marketing sends, network requests, browser storage or payments are used. The source is an internal candidate in the draft engineering PR, not the public YTP website.</footer>
+<script type="module">
+import {assessPartnerPilotHandoff,projectMembershipScenario} from './partner-pilot.mjs';
+const $=id=>document.getElementById(id);
+function checked(id){return $(id).checked;}
+const partnerId='synthetic_resource_01';
+function evaluate(){
+  const available=checked('provider-verified');
+  const partner={
+    id:partnerId,active:true,verified:available,available,
+    approvedForPublication:available,partnerApproval:checked('partner-approved'),
+    services:['employer_support'],regions:['Yakima']
+  };
+  const agreement={
+    schema:'evercraft.ytp.partner-pilot.v1',id:'synthetic_pilot_001',partnerId,
+    status:'active',startsOn:'2027-01-05',endsOn:'2027-02-20',
+    nonExclusive:true,compensationMode:$('compensation').value,
+    operatorAuthorized:checked('operator-approved'),partnerAuthorized:checked('partner-approved'),privacyReviewed:true
+  };
+  const request={
+    schema:'evercraft.ytp.pilot-request.v1',requestId:'synthetic_request_001',
+    asOf:$('day').value,service:$('need').value,region:$('region').value,
+    selectedPartnerId:partnerId,ownerReviewed:checked('owner-reviewed'),
+    consent:{
+      schema:'evercraft.ytp.pilot-consent.v1',receiptId:'synthetic_consent_001',
+      requestId:'synthetic_request_001',participantId:partnerId,expiresOn:'2027-02-20',
+      customerApproved:checked('consent'),scope:'named_partner_introduction'
+    }
+  };
+  const result=assessPartnerPilotHandoff(agreement,request,partner);
+  const accepted=result.status==='authorized_not_sent';
+  $('result').className='result '+(accepted?'authorized':'held');
+  $('result-status').textContent=accepted?'AUTHORIZED · NOT SENT':'HELD';
+  $('result-detail').textContent=accepted
+    ?'All synthetic policy checks passed. Participant ID: '+result.participantId+'. No customer information was transferred and no commission exists.'
+    :'Hold reason: '+result.reason+'. This action cannot proceed as configured.';
+}
+function quote(){
+  const info=projectMembershipScenario({standard:Number($('standard').value),team:Number($('team').value)});
+  $('revenue').textContent='$'+info.grossMonthlyUsd.toLocaleString('en-US')+'/mo';
+}
+document.querySelectorAll('input,select').forEach(x=>x.addEventListener('change',()=>{evaluate();quote();}));
+$('evaluate').addEventListener('click',evaluate);
+evaluate();quote();
+</script>
+</body></html>
