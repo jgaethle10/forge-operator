@@ -48,3 +48,46 @@ test('Passport grant is required for even inert candidate intake, then accepted 
   assert.equal(same.intakeState,'duplicate');
  }finally{fs.rmSync(root,{recursive:true,force:true})}
 });
+
+test('Harbor production brief canary: one inert candidate across restart and conflicting replay',()=>{
+ const root=fs.mkdtempSync(path.join(os.tmpdir(),'harbor-brief-canary-'));fs.chmodSync(root,0o700);
+ try{
+  const passportStateDir=path.join(root,'passport'),intakeStateDir=path.join(root,'intake');
+  // Synthetic transport receipt only: never a live Harbor actor, custody claim or grant.
+  const r={...receipt(),id:'d'.repeat(32),receivedAt:'2026-12-31T18:12:41Z',
+    assets:[{filename:'production-brief.json',bytes:512,sha256:'c'.repeat(64)}]};
+  const args={receipt:r,passportStateDir,intakeStateDir};
+  assert.throws(()=>offerVerifiedWingReceiptToSystemia(args),/intake_adapter_not_authorized/);
+  new EvercraftPassport({stateDir:passportStateDir}).issueGrant({
+   grant_id:'synthetic_harbor_brief_canary_grant',idempotency_key:'passport:synthetic-harbor-brief-canary',
+   subject_ref:'adapter:wing-courier',issuer_ref:'evercraft:identity-authority',
+   product:'evercraft-intake',scopes:['intake.write.agent'],
+   starts_at:'2026-11-01T00:00:00Z',ends_at:'2027-12-31T00:00:00Z',
+   authority_state:'verified_identity_authority',authority_receipt_ref:'identity:synthetic-fixture'
+  });
+  const first=offerVerifiedWingReceiptToSystemia(args);
+  assert.equal(first.intakeState,'candidate_only');
+  assert.ok(first.candidateId);
+  assert.ok(first.intakeReceiptHash);
+  // Each offer opens a fresh Intake Fabric instance, exercising persisted replay state.
+  const replay=offerVerifiedWingReceiptToSystemia(args);
+  assert.equal(replay.intakeState,'duplicate');
+  assert.equal(replay.candidateId,first.candidateId);
+  for(const result of [first,replay]){
+   assert.equal(result.admissionGranted,false);
+   assert.equal(result.executionGranted,false);
+   assert.equal(result.customerDeliveryGranted,false);
+  }
+  for(const changed of [
+   {...r,ciphertextSha256:'e'.repeat(64)},
+   {...r,assets:[{...r.assets[0],sha256:'e'.repeat(64)}]},
+   {...r,assets:[{...r.assets[0],bytes:513}]},
+   {...r,toWing:'clip'}
+  ]){
+   assert.throws(()=>offerVerifiedWingReceiptToSystemia({...args,receipt:changed}),/intake_replay_conflict/);
+  }
+  const after=offerVerifiedWingReceiptToSystemia(args);
+  assert.equal(after.intakeState,'duplicate');
+  assert.equal(after.candidateId,first.candidateId);
+ }finally{fs.rmSync(root,{recursive:true,force:true})}
+});
