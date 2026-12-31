@@ -37,6 +37,9 @@ The `projectMembershipScenario` helper makes *display-only* gross monthly illust
 5. **Billing:** approved company legal seller, pricing copy, provider terms, tax/legal review, live payment integration, refund/dispute/failed-payment process and revenue receipts before charging.
 6. **Commercial review:** run actual no-fee pilot first. Approve fees only after execution evidence and separate signed terms.
 
+## Internal interactive pilot lab (synthetic only)
+The draft includes `systemia/ytp/pilot-lab.html`. It imports the existing `partner-pilot.mjs` pure decision gate, lets an operator change candidate service, regional fit, operator/partner approval, named-recipient consent, verification, pilot date and unpaid-vs-paid proposal, then displays the exact hold reason or `authorized_not_sent`. It also explores the **non-billable** proposed membership scenario. **All identities are synthetic.** It makes no network requests, stores no data, does no messaging, and is intentionally outside `public/` so the existing Pages pipeline does not publish it. Serve through an existing approved local development environment; do not create a new resident server or external preview without authorization. Even when all demo toggles are checked, it is a policy illustration, not real identity proof or a launch approval.
+
 ## What is tested today
 `node --test tests/ytp-*.test.mjs` covers public-page constraints, recipient qualification, special bridge gating, pilot time bounds, specific consent, unverified/unavailable partner rejection, sensitive-field rejection and strictly non-billable scenario math. It does NOT validate live permissions, real record retention, BBSI approval, receipt durability, payments or deployed customer workflows.
 
