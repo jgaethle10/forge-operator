@@ -88,6 +88,7 @@ export function publicHouseholdNeedsProjection(today, now = new Date()) {
         !Object.hasOwn(DEFAULT_FRESHNESS_MS, row.category) ||
         !['public','observed'].includes(row.evidence_label) || row.sponsored ||
         !Number.isFinite(observed) || observed > stamp ||
+        (row.category === 'event' && expiry === null) ||
         (expiry !== null && (!Number.isFinite(expiry) || expiry <= current)) ||
         !assessFreshness(row, now).fresh || !row.source_name || row.source_name.length > 120) continue;
     let url;
