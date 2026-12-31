@@ -12,6 +12,7 @@ on:
       - 'commercial/LINEAGE.md'
       - 'commercial/lineage-offer-2026-10-07.json'
       - 'systemia/lineage/commercial-contract.test.mjs'
+      - 'systemia/lineage/public-capability-contract.jq'
       - '.github/workflows/lineage-public-fabric-canary.yml'
   push:
     branches: [main]
@@ -24,6 +25,7 @@ on:
       - 'commercial/LINEAGE.md'
       - 'commercial/lineage-offer-2026-10-07.json'
       - 'systemia/lineage/commercial-contract.test.mjs'
+      - 'systemia/lineage/public-capability-contract.jq'
       - '.github/workflows/lineage-public-fabric-canary.yml'
   schedule:
     - cron: '*/30 * * * *'
@@ -51,6 +53,23 @@ jobs:
 
       - name: Verify Lineage commercial source contract
         run: node --test systemia/lineage/commercial-contract.test.mjs
+
+      - name: Prove jq capability contract with positive and adversarial fixtures
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          payload='{"public_id":"lineage-founding-pilot-v1","commercial_state":"verification_required","machine_state":"human_handoff_ready","public_url":"https://fabric.systemiacommandcenters.com/capabilities/lineage-founding-pilot-v1","entry_paid_offer":{"price_usd":500},"authority_rule":"Checkout creation is not proof of payment"}'
+          url="https://fabric.systemiacommandcenters.com/capabilities/lineage-founding-pilot-v1"
+          printf '%s\n' "$payload" | jq -e --arg url "$url" -f systemia/lineage/public-capability-contract.jq >/dev/null
+          if printf '%s\n' "$payload" | jq '.authority_rule = true' | jq -e --arg url "$url" -f systemia/lineage/public-capability-contract.jq >/dev/null; then
+            echo 'ERROR: boolean authority claim admitted' >&2
+            exit 1
+          fi
+          if printf '%s\n' "$payload" | jq '.entry_paid_offer.price_usd = 499' | jq -e --arg url "$url" -f systemia/lineage/public-capability-contract.jq >/dev/null; then
+            echo 'ERROR: wrong price admitted' >&2
+            exit 1
+          fi
+          echo 'LINEAGE_JQ_CONTRACT_FIXTURE_PASS=TRUE'
 
       - name: Verify Lineage public Fabric door
         if: github.event_name != 'pull_request'
@@ -126,14 +145,7 @@ jobs:
 
           raw_base="https://raw.githubusercontent.com/jgaethle10/forge-operator/main/public/chum/capabilities/$PUBLIC_ID"
           capability="$(curl --fail --silent --show-error --retry 4 --retry-all-errors --retry-delay 2 --max-time 25 "$raw_base/capability.json")"
-          printf '%s' "$capability" | jq -e --arg url "$page_url" '
-            .public_id == "lineage-founding-pilot-v1" and
-            .commercial_state == "verification_required" and
-            .machine_state == "human_handoff_ready" and
-            .public_url == $url and
-            .entry_paid_offer.price_usd == 500 and
-            .authority_rule | contains("Checkout creation is not proof of payment")
-          ' >/dev/null
+          printf '%s' "$capability" | jq -e --arg url "$page_url" -f systemia/lineage/public-capability-contract.jq >/dev/null
           printf '%s\n' "$capability" > /tmp/lineage-capability.json
 
           llms="$(curl --fail --silent --show-error --retry 4 --retry-all-errors --retry-delay 2 --max-time 25 "$raw_base/llms.txt")"
