@@ -322,7 +322,8 @@ jobs:
           if (!segmentedSitemap.includes('<loc>https://discovery.example.test/chum/sitemaps/sell-now.xml</loc>')) throw new Error('segmented sitemap index did not render absolute URLs');
           if (segmentedSitemap.includes('<loc>/')) throw new Error('relative segmented sitemap URL leaked from runtime');
           if (commercialIntentMesh.schema !== 'evercraft.chum.commercial-intent-mesh.v1') throw new Error('commercial intent mesh missing');
-          if (!commercialIntentMesh.clusters?.some((x) => x.public_id === 'rivet-site-underwriting-v1')) throw new Error('RIVET missing from commercial intent mesh');
+          if (!commercialIntentMesh.clusters?.some((x) => x.public_id === 'aliev-site-opportunity-snapshot-v1')) throw new Error('AliEV missing from commercial intent mesh');
+          if (commercialIntentMesh.clusters.some((x) => /^(?:product:)?rivet(?:-|$)/i.test(String(x.public_id || '').trim()))) throw new Error('Retired RIVET identity leaked into active commercial intent mesh');
           if (forensiscopeDiscovery.product_key !== 'forensiscope') throw new Error('ForensiScope discovery manifest missing');
           if (!forensiscopeLlms.includes('files too large for normal chatbots')) throw new Error('ForensiScope brand-blind pain language missing');
           if (forensiscopeRoute.matches?.[0]?.public_id !== 'forensiscope-evidence-review-v1') {

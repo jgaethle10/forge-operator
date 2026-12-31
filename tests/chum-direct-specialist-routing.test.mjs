@@ -7,6 +7,14 @@ execFileSync(process.execPath,['systemia/chum/build-capability-mirror.mjs'],{std
 const specs=JSON.parse(fs.readFileSync('distribution/direct-plugin-specs.json','utf8'));
 const index=JSON.parse(fs.readFileSync('public/chum/capabilities.json','utf8'));
 const byId=new Map(index.capabilities.map(x=>[x.public_id,x]));
+// Founder retirement #2175: current routing must never advertise the retired identity.
+const retiredId=id=>/^(?:product:)?rivet(?:-|$)/i.test(String(id||'').trim());
+assert.ok(!index.capabilities.some(x=>retiredId(x.public_id)));
+assert.ok(!specs.products.some(p=>(p.capability_public_ids||[]).some(retiredId)));
+const aliev=specs.products.find(p=>p.slug==='aliev');
+assert.equal(aliev?.name,'AliEV');
+assert.ok(aliev.capability_public_ids.includes('aliev-site-opportunity-snapshot-v1'));
+assert.ok(byId.has('aliev-site-opportunity-snapshot-v1'));
 const LIVE_DIRECT_STATES=new Set([
   'registry_published_direct_mcp_existing',
   'public_https_verified_registry_pending',

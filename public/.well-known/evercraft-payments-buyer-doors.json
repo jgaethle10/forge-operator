@@ -219,7 +219,7 @@
   "excluded": [
     {
       "product": "AliEV / RIVET",
-      "reason": "Founder legal hold. No new EV commercialization."
+      "reason": "HISTORICAL BUYER-DOOR SNAPSHOT ONLY: no verified AliEV hosted payment link in this October 2026 directory. Founder clarified December 5, 2026 there is no current AliEV legal hold. Do not treat a missing historic checkout as a sales prohibition; RIVET scopes remain distinct."
     },
     {
       "product": "ROASTED",
@@ -296,5 +296,11 @@
       }
     ],
     "evidence_boundary": "Synthetic-only initiation validates POST, redirected checkout host, persisted order and scoped context. No charge, completed checkout, provider-paid receipt, funds settlement, buyer entitlement or actual fulfillment proved. Other 11 offer POSTs not retested in this observation."
+  },
+  "historical_snapshot_clarification": {
+    "date": "2026-12-05",
+    "reference": "governance/aliev-current-commercial-direction.v1.json",
+    "current_aliev_legal_hold": false,
+    "current_aliev_checkout_not_verified": true
   }
 }

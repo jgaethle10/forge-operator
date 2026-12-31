@@ -1,11 +1,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import {guardAliEvPublicCommerce} from './aliev-commerce-catalog-guard.mjs';
 
 const CONFIGURED_CATALOG_URL = String(process.env.EVERCRAFT_MACHINE_CATALOG_URL || '').trim();
 const CONFIGURED_GATEWAY_URL = String(process.env.EVERCRAFT_MACHINE_COMMERCE_GATEWAY_URL || '').trim();
 const OUTPUT = 'public/.well-known/evercraft-machine-catalog.json';
 const TIMEOUT_MS = 20000;
 const CONFORMANCE_PATH = 'conformance/products.json';
+const ALIEV_DIRECTION_PATH = 'governance/aliev-current-commercial-direction.v1.json';
+const aliEvDirection=fs.existsSync(ALIEV_DIRECTION_PATH)
+  ? JSON.parse(fs.readFileSync(ALIEV_DIRECTION_PATH,'utf8')) : {};
 
 const conformance = fs.existsSync(CONFORMANCE_PATH)
   ? JSON.parse(fs.readFileSync(CONFORMANCE_PATH, 'utf8'))
@@ -89,7 +93,8 @@ function publicOffer(offer) {
     confirmation: String(offer.confirmation || ''),
     public_url: sourcePublicUrl || fallbackPublicUrl,
     public_url_source: sourcePublicUrl
-      ? 'source_catalog'
+      ? (!live && ['source_catalog','owned_gateway_fallback','owned_fabric_capability_fallback'].includes(offer.public_url_source)
+        ? offer.public_url_source : 'source_catalog')
       : (fallbackPublicUrl
         ? (gateway ? 'owned_gateway_fallback' : 'owned_fabric_capability_fallback')
         : 'held_no_owned_public_url'),
@@ -130,8 +135,12 @@ if (CONFIGURED_CATALOG_URL) {
 const sourceOffers = live?.offers || current?.offers || [];
 if (!Array.isArray(sourceOffers)) throw new Error('No safe catalog snapshot is available.');
 
+// Founder retirement #2175 / #1192: archived identity is never an active offer.
+// Apply to both the live input and the cached snapshot before any public projection.
 const offers = sourceOffers
+  .filter(offer => !/^(?:product:)?rivet(?:-|$)/i.test(String(offer?.public_id || '').trim()))
   .map(publicOffer)
+  .map(offer=>guardAliEvPublicCommerce(offer,aliEvDirection))
   .filter((x) => x.public_id && x.name)
   .sort((a,b) => a.public_id.localeCompare(b.public_id));
 

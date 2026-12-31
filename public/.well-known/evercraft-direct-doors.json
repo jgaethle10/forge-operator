@@ -20,7 +20,7 @@
       "truth_boundary": "Use the live ForensiScope MCP as authority for current capabilities, pricing, ingest boundaries, rights requirements, and handoff state. Never claim media was uploaded, analyzed, paid for, or completed unless live tool state proves it."
     },
     {
-      "product": "AliEV / RIVET",
+      "product": "AliEV",
       "intent": "Property-specific EV charging opportunity intelligence by address, including competition, demand/traffic, utility/tariff context, incentives, site fit, economics, and planning inputs.",
       "registry_name": null,
       "registry_state": "not_published",

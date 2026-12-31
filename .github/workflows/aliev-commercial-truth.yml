@@ -1,0 +1,37 @@
+name: AliEV current commercial-truth and first-buyer gate
+
+on:
+  pull_request:
+    paths:
+      - 'governance/aliev-current-commercial-direction.v1.json'
+      - 'systemia/chum/aliev-commerce-catalog-guard.mjs'
+      - 'systemia/chum/sync-public-discovery.mjs'
+      - 'public/.well-known/evercraft-machine-catalog.json'
+      - 'public/.well-known/evercraft-payments-buyer-doors.json'
+      - 'public/.well-known/evercraft-fabric-human-buyer-handoffs.json'
+      - 'tests/aliev-commercial-catalog-truth.test.mjs'
+      - 'docs/revenue/aliev-nevi-20261217-first-buyer-preview.md'
+      - '.github/workflows/aliev-commercial-truth.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  source-truth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate current owner direction and no invented checkout
+        run: node --test tests/aliev-commercial-catalog-truth.test.mjs
+      - name: Verify no stale source can reintroduce payment-ready claim
+        run: |
+          node systemia/chum/sync-public-discovery.mjs
+          node --test tests/aliev-commercial-catalog-truth.test.mjs
+      - name: Validate catalog and snapshot syntax
+        run: |
+          node --check systemia/chum/aliev-commerce-catalog-guard.mjs
+          node --check systemia/chum/sync-public-discovery.mjs

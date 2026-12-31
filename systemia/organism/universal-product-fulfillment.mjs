@@ -12,6 +12,11 @@ export function verifyUniversalPaymentAuthority({ payment, publicId } = {}) {
   const profile = getFulfillmentProfile(publicId || payment?.public_id);
   const reasons = [];
   if (!profile) reasons.push('unknown_sell_now_product');
+  // A configured price does not establish provider-bound purchased scope.
+  // A held product may still undergo separately authorized human scope review.
+  if (profile?.automated_admission_state && profile.automated_admission_state !== 'verified') {
+    reasons.push('product_automated_admission_held');
+  }
   if (!payment) reasons.push('missing_payment_evidence');
   if (payment) {
     if (payment.synthetic === true) reasons.push('synthetic_payment');
