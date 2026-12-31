@@ -24,6 +24,7 @@ on:
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
       - 'systemia/mission-bridge/resident-phone-canary*.mjs'
       - 'scripts/nextgen/stage-phone-canary-backport.py'
+      - 'scripts/nextgen/observe-phone-maintenance*.py'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/compute/local-organism-release-admission*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
@@ -129,6 +130,7 @@ on:
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
       - 'systemia/mission-bridge/resident-phone-canary*.mjs'
       - 'scripts/nextgen/stage-phone-canary-backport.py'
+      - 'scripts/nextgen/observe-phone-maintenance*.py'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/compute/local-organism-release-admission*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
@@ -268,6 +270,9 @@ jobs:
 
       - name: Verify resident phone bridge canary contract
         run: node --test systemia/mission-bridge/resident-phone-canary.test.mjs
+
+      - name: Prove scoped phone maintenance continuity and fail-closed gates
+        run: python3 -B -I scripts/nextgen/observe-phone-maintenance.test.py
 
       - name: Prove exact isolated phone-canary backport and negative staging gates
         if: github.event_name == 'pull_request'
