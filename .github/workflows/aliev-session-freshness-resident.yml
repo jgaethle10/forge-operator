@@ -5,12 +5,20 @@ on:
     paths:
       - 'systemia/aliev/session-freshness-resident.mjs'
       - 'systemia/aliev/session-freshness-resident.proof.mjs'
+      - 'systemia/aliev/collectors/nyc-session-publisher*.mjs'
+      - 'systemia/aliev/source-engine.mjs'
+      - 'systemia/aliev/domain-store.mjs'
+      - 'systemia/migrations/base44-exit/aliev-domain-adapter*.mjs'
       - '.github/workflows/aliev-session-freshness-resident.yml'
   push:
     branches: [main]
     paths:
       - 'systemia/aliev/session-freshness-resident.mjs'
       - 'systemia/aliev/session-freshness-resident.proof.mjs'
+      - 'systemia/aliev/collectors/nyc-session-publisher*.mjs'
+      - 'systemia/aliev/source-engine.mjs'
+      - 'systemia/aliev/domain-store.mjs'
+      - 'systemia/migrations/base44-exit/aliev-domain-adapter*.mjs'
       - '.github/workflows/aliev-session-freshness-resident.yml'
   workflow_dispatch:
 
@@ -20,11 +28,13 @@ permissions:
 jobs:
   source-and-receipt-contract:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - name: Prove owned scheduler boundaries without live credentials
-        run: node --test systemia/aliev/session-freshness-resident.proof.mjs
+        run: node --test systemia/aliev/session-freshness-resident.proof.mjs systemia/aliev/collectors/nyc-session-publisher.test.mjs
+      - name: Prove owned domain and opportunity evidence review without live credentials
+        run: node systemia/migrations/base44-exit/aliev-domain-adapter.proof.mjs
