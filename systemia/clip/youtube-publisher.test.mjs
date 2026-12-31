@@ -348,3 +348,47 @@ test('wrong channel on video readback cannot produce a verified receipt',async(t
   assert.equal(result.state,'reconciliation_required');
   assert.equal(result.remoteId,'remote-video');
 });
+
+test('held upload reconciliation reads exact prior identity without modifying or resubmitting claim',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-reconcile-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4'),state=path.join(root,'state');
+  fs.mkdirSync(state,{mode:0o700});fs.writeFileSync(file,'video');
+  let writes=0;const input={requestId:'request-1',authorizationRef:'owner:test',mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}};
+  const config={accessToken:'test',verified:true,allowPublish:true,allowReconcile:true,publishStateRoot:state,
+    fetchImpl:async(url,init)=>{writes++;return init.method==='POST'?response(200,{headers:{Location:'https://www.googleapis.com/upload/youtube/v3/videos?upload_id=session'}}):response(201,{body:{id:'remote-video'}});}};
+  const video=status=>response(200,{body:{items:[{id:'remote-video',snippet:{channelId:CHANNEL},status}]}});
+  const pending=fixtureAdapter({...config,videoReadback:video({privacyStatus:'private',uploadStatus:'uploaded'})});
+  assert.equal((await pending.publish(input)).state,'reconciliation_required');
+  const claimPath=path.join(state,fs.readdirSync(state)[0]);const original=fs.readFileSync(claimPath,'utf8');
+  assert.equal((await pending.reconcile(input)).state,'reconciliation_required');
+  const ready=fixtureAdapter({...config,allowPublish:false,videoReadback:video({privacyStatus:'private',uploadStatus:'processed'})});
+  const observed=await ready.reconcile(input);
+  assert.equal(observed.state,'processed_observed');
+  assert.equal(observed.providerReadbackVerified,true);
+  assert.equal(observed.claimResolutionRequired,true);
+  assert.equal(observed.automaticRetryAllowed,false);
+  assert.equal(observed.claimModified,false);
+  assert.equal(observed.publicationAuthorityGranted,false);
+  await assert.rejects(()=>ready.reconcile({...input,requestId:'different'}),/youtube_reconciliation_claim_mismatch/);
+  await assert.rejects(()=>ready.reconcile({...input,metadata:{title:'Test',privacyStatus:'public'}}),/youtube_reconciliation_claim_mismatch/);
+  await assert.rejects(()=>fixtureAdapter({...config,allowReconcile:false}).reconcile(input),/youtube_reconciliation_not_authorized/);
+  assert.equal(fs.readFileSync(claimPath,'utf8'),original);
+  assert.equal(writes,2);
+});
+test('read-only reconciliation with unknown remote ID never guesses or performs provider calls',async(t)=>{
+  const root=fs.mkdtempSync(path.join(os.tmpdir(),'clip-youtube-reconcile-unknown-'));
+  t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
+  const file=path.join(root,'master.mp4'),state=path.join(root,'state');
+  fs.mkdirSync(state,{mode:0o700});fs.writeFileSync(file,'video');
+  const input={mediaPath:file,mediaSha256:digest(file),metadata:{title:'Test'}};
+  const config={accessToken:'test',verified:true,allowPublish:true,allowReconcile:true,publishStateRoot:state,
+    fetchImpl:async()=>response(503)};
+  const adapter=fixtureAdapter(config);
+  assert.equal((await adapter.publish(input)).state,'reconciliation_required');
+  const before=fs.readFileSync(path.join(state,fs.readdirSync(state)[0]),'utf8');
+  const result=await createYouTubePublisherAdapter({...config,expectedChannelId:CHANNEL,fetchImpl:async()=>{assert.fail('unexpected provider request');}}).reconcile(input);
+  assert.equal(result.reason,'youtube_remote_id_unknown');
+  assert.equal(result.automaticRetryAllowed,false);
+  assert.equal(fs.readFileSync(path.join(state,fs.readdirSync(state)[0]),'utf8'),before);
+});
