@@ -2,6 +2,8 @@ name: Fallen commercial audio lab
 on:
   pull_request:
     paths:
+      - 'systemia/media-studio/commercial-series.mjs'
+      - 'systemia/media-studio/commercial-series.test.mjs'
       - 'systemia/media-studio/commercial-audio-lab.mjs'
       - 'systemia/media-studio/commercial-audio-lab.test.mjs'
       - 'systemia/media-studio/commercial-audio-qc.mjs'
@@ -12,6 +14,9 @@ on:
       - 'systemia/media-studio/commercial-visual-qc.test.mjs'
       - 'systemia/media-studio/customer-commercial-gate.mjs'
       - 'systemia/media-studio/customer-commercial-gate.test.mjs'
+      - 'systemia/media-studio/fallen-signature-gate.mjs'
+      - 'systemia/media-studio/fallen-signature-gate.test.mjs'
+      - 'systemia/media-studio/FALLEN-SIGNATURE-STANDARD.md'
       - 'systemia/media-studio/cli.ts'
       - 'systemia/media-studio/client-commercial-preflight.md'
       - 'systemia/media-studio/commercial-creative-roles.test.mjs'
@@ -33,10 +38,12 @@ jobs:
           node-version: '22'
       - name: Install measurement tools
         run: sudo apt-get update -qq && sudo apt-get install -y ffmpeg
+      - name: Test finite commercial series orchestration (control fixtures)
+        run: node --test systemia/media-studio/commercial-series.test.mjs
       - name: Test real FFmpeg finishing and fail-closed QC
         run: |
           node --test systemia/media-studio/commercial-audio-lab.test.mjs systemia/media-studio/commercial-creative-roles.test.mjs
       - name: Test customer audio visual and rights release gates
         run: |
-          node --test systemia/media-studio/commercial-audio-qc.test.mjs systemia/media-studio/commercial-visual-qc.test.mjs systemia/media-studio/commercial-release-preflight.test.mjs systemia/media-studio/customer-commercial-gate.test.mjs
+          node --test systemia/media-studio/commercial-audio-qc.test.mjs systemia/media-studio/commercial-visual-qc.test.mjs systemia/media-studio/commercial-release-preflight.test.mjs systemia/media-studio/customer-commercial-gate.test.mjs systemia/media-studio/fallen-signature-gate.test.mjs
           node systemia/saban/multiplier.mjs --software fallen-creative-council --inventory systemia/saban/fixtures/commercial-audio-council-job.json --agents 28 --workers 4 --execute --reconcile
