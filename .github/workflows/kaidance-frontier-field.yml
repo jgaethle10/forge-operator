@@ -22,6 +22,10 @@ on:
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/mission-bridge/resident-phone-canary*.mjs'
+      - 'scripts/nextgen/stage-phone-canary-backport.py'
+      - 'scripts/nextgen/observe-phone-maintenance*.py'
+      - 'scripts/nextgen/commission-phone-maintenance-pinned.sh'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/compute/local-organism-release-admission*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
@@ -125,6 +129,10 @@ on:
       - 'systemia/organism/kaidance-frontier-proof.mjs'
       - 'systemia/organism/kaidance-frontier-cycle.mjs'
       - 'systemia/organism/kaidance-company-heartbeat*.mjs'
+      - 'systemia/mission-bridge/resident-phone-canary*.mjs'
+      - 'scripts/nextgen/stage-phone-canary-backport.py'
+      - 'scripts/nextgen/observe-phone-maintenance*.py'
+      - 'scripts/nextgen/commission-phone-maintenance-pinned.sh'
       - 'systemia/organism/kaidance-nextgen-handoff*.mjs'
       - 'systemia/compute/local-organism-release-admission*.mjs'
       - 'systemia/organism/kaidance-medical-nextgen-cycle*.mjs'
@@ -261,6 +269,67 @@ jobs:
 
       - name: Prove inert NextGen handoff custody contracts
         run: node --test systemia/organism/kaidance-nextgen-handoff.test.mjs
+
+      - name: Verify resident phone bridge canary contract
+        run: node --test systemia/mission-bridge/resident-phone-canary.test.mjs
+
+      - name: Check pinned phone maintenance launcher syntax and no-argument hold
+        shell: bash
+        run: |
+          set -euo pipefail
+          launcher=scripts/nextgen/commission-phone-maintenance-pinned.sh
+          bash -n "$launcher"
+          if bash "$launcher"; then
+            echo "::error::Missing observer unexpectedly admitted"
+            exit 1
+          fi
+
+      - name: Prove scoped phone maintenance continuity and fail-closed gates
+        run: python3 -B -I scripts/nextgen/observe-phone-maintenance.test.py
+
+      - name: Prove exact isolated phone-canary backport and negative staging gates
+        if: github.event_name == 'pull_request'
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=62744afb7550af005860719294476623dd9678ef
+          reviewed=711f526f75921e62e4c0144d3f195187986ad12a
+          git fetch --no-tags --depth=1 origin "$base" "$reviewed"
+          lab="$(mktemp -d)"
+          trap 'rm -rf "$lab"' EXIT
+          before="$(git status --porcelain)"
+          script=scripts/nextgen/stage-phone-canary-backport.py
+          python3 -I "$script" "$GITHUB_WORKSPACE" "$lab/staged"
+          runner=systemia/organism/kaidance-company-heartbeat-runner.mjs
+          module=systemia/mission-bridge/resident-phone-canary.mjs
+          fixture=systemia/mission-bridge/resident-phone-canary.test.mjs
+          test "$(git hash-object "$lab/staged/$module")" = 8f83daaeb92015f9610713eeeffb6806c73eebbe
+          git show "$reviewed:$fixture" > "$lab/staged/$fixture"
+          test "$(git hash-object "$lab/staged/$fixture")" = 32fbf85c3c01326a8beb5c0e80578f0a1bf3c9da
+          node --test "$lab/staged/$fixture"
+          python3 -I - "$lab/staged" <<'PY'
+          import json, pathlib, sys, hashlib
+          root = pathlib.Path(sys.argv[1])
+          data = json.loads((root / 'stage-receipt.json').read_text())
+          assert data['state'] == 'staged_review_required'
+          assert data['active_release_changed'] is False
+          assert data['policy_enabled'] is False
+          assert data['execution_authorized'] is False
+          for name, expected in data['files'].items():
+              value = (root/name).read_bytes()
+              assert hashlib.sha1(f'blob {len(value)}\0'.encode()+value).hexdigest() == expected
+          PY
+          if python3 -I "$script" "$GITHUB_WORKSPACE" "$lab/staged"; then
+            echo "::error::Existing stage accepted"
+            exit 1
+          fi
+          if python3 -I "$script" "$GITHUB_WORKSPACE" "$GITHUB_WORKSPACE/phone-canary-stage-test"; then
+            echo "::error::In-repository stage accepted"
+            exit 1
+          fi
+          test ! -e "$GITHUB_WORKSPACE/phone-canary-stage-test"
+          test "$(git status --porcelain)" = "$before"
+          echo "EXACT_BACKPORT_STAGE_PROOF=PASS"
 
       - name: Prove read-only NextGen release identity and receipt freshness
         run: node --test systemia/compute/local-organism-release-admission.test.mjs
