@@ -5,6 +5,7 @@ import {renderForensiScopeBuyerPage} from './forensiscope-sales-page.mjs';
 import { ownedPaymentTransportConfig } from './owned-payment-transport.mjs';
 import {createWingCourierFabricProxy} from '../wing-courier/fabric-proxy.mjs';
 import {createFallenBootstrap,createHarborBootstrap} from '../wing-courier/enrollment-bootstrap.mjs';
+import {createResidentOperatorStatus} from '../remote-operator/resident-status-surface.mjs';
 import http from 'node:http';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -449,7 +450,9 @@ export async function startFabricLocalRuntime({
   closeoutNotify=null,
   closeoutRecipient=process.env.EVERCRAFT_STUDIO_RELAY_OWNER_PRINCIPAL||'',
   wingCourierRouteEnabled=process.env.EVERCRAFT_WING_COURIER_ROUTE_ENABLED==='1',
+  residentOperatorStatusConfig=null,
 }={}) {
+  const residentOperatorStatus=createResidentOperatorStatus(residentOperatorStatusConfig||{});
   const wingCourierProxy=createWingCourierFabricProxy({enabled:wingCourierRouteEnabled});
   // Explicit owner-local opt-in; package and signer paths never come from clients.
   const fallenBootstrap=createFallenBootstrap({
@@ -880,6 +883,20 @@ export async function startFabricLocalRuntime({
         });
         if(req.method==='HEAD')return res.end();
         return res.end(payload);
+      }
+
+      // Private status-only MCP; never part of the public Fabric catalog.
+      if(new URL(String(req.url||'/'),'http://fabric.local').pathname==='/mcp/evercraft-remote'){
+        if(!residentOperatorStatus)return sendJson(res,404,{ok:false,error:'not_found'});
+        if(!residentOperatorStatus.authenticate(req.headers.authorization))
+          return sendJson(res,401,{ok:false,error:'authentication_required'});
+        if(req.method!=='POST')return sendJson(res,405,{ok:false,error:'method_not_allowed'});
+        let rpc;
+        try{rpc=await readJson(req,{maxBytes:8192});}
+        catch{return sendJson(res,400,{ok:false,error:'invalid_request'});}
+        const reply=await residentOperatorStatus.rpc(rpc);
+        if(reply===null){res.writeHead(202,{'cache-control':'no-store'});return res.end();}
+        return acceptsEventStream(req)?sendEventStream(res,200,reply):sendJson(res,200,reply);
       }
 
       // Private, optional department-to-department envelope relay over the
@@ -2029,7 +2046,16 @@ if (direct) {
   }
   const runtime=await startFabricLocalRuntime({
     host,port,challengeToken,nodeReceiptPath,allocatorTokenFile,
-    visualStateDir,visualOrigin,visualIngestToken,sabanCapacityHealthFile,releaseRefFile
+    visualStateDir,visualOrigin,visualIngestToken,sabanCapacityHealthFile,releaseRefFile,
+    residentOperatorStatusConfig:{
+      enabled:process.env.EVERCRAFT_RESIDENT_OPERATOR_STATUS_ENABLED==='1',
+      origin:process.env.EVERCRAFT_RESIDENT_OPERATOR_BROKER_ORIGIN||'',
+      nodeId:process.env.EVERCRAFT_RESIDENT_OPERATOR_NODE_ID||'',
+      instanceId:process.env.EVERCRAFT_RESIDENT_OPERATOR_BROKER_INSTANCE||'',
+      receiptHash:process.env.EVERCRAFT_RESIDENT_OPERATOR_BROKER_RECEIPT||'',
+      controlToken:process.env.EVERCRAFT_REMOTE_OPERATOR_CONTROL_TOKEN||'',
+      clientToken:process.env.EVERCRAFT_REMOTE_OPERATOR_CLIENT_TOKEN||'',
+    },
   });
   process.stdout.write(JSON.stringify({
     ok:true,
