@@ -1,0 +1,9 @@
+# EPU-001 RTL review candidate
+
+Mission #3037, research census #2858. Candidate V2 systolic matrix tile and V3 streaming matrix-vector engine, preserved from earlier experimental packages. Independent self-contained SystemVerilog reference arithmetic/testbench targets 10,260 tile transactions and 2,068 GEMV transactions, including maximum-length signed extremes, masks, stalls, ignored busy starts, retained outputs, reset abort and recovery. These are intended case counts, NOT executed RTL results.
+
+On an already authorized owned machine with existing Icarus Verilog and Yosys, run `bash run-verification.sh` from this directory. No package installation, network, credentials, service restarts, external runtime or CI workflow is added. The script fails closed if prerequisites or checks fail. Review tool versions and logs; synthesis is generic and cannot establish FPGA mapping, timing closure, power, physical acceleration or silicon.
+
+Current isolated environment lacks iverilog, vvp, yosys and verilator; DNS failures prevented package retrieval. No actual HDL compile, simulation or synthesis has been performed. Prior Python results remain model-only. No production integration or Systemia runtime admission. Recruitment/spend/public announcement held.
+
+Quantum Foundry Lab 001/002 remain separate quantum simulation research, not classical EPU code. Historical census #2858 records two recovered archives and 18 verified file digests; no physical quantum processor design/fabrication or authenticated hardware job receipt established from retrieved records. Preserve original research and search further; do not fabricate or double-count evidence. CHRONOS aliases must be disambiguated; post-quantum cryptography is not quantum hardware. External collaboration gate remains specific unresolved physical/equipment or specialist dependency after internal verification.
