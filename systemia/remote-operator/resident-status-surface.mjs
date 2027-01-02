@@ -46,7 +46,9 @@ export function createResidentOperatorStatus({enabled=false,origin='',nodeId='',
     if(request?.method==='notifications/initialized')return null;
     if(request?.method==='tools/list')return {jsonrpc:'2.0',id:id??null,result:{tools:[tool]}};
     if(request?.method!=='tools/call'||request.params?.name!==tool.name||
-       Object.keys(request.params?.arguments||{}).length!==0)
+       (request.params?.arguments!==undefined&&(
+         request.params.arguments===null||typeof request.params.arguments!=='object'||
+         Array.isArray(request.params.arguments)||Object.keys(request.params.arguments).length!==0)))
       return fail(id,'resident_operator_status_only');
     try{
       const value=await observe();
