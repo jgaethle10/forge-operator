@@ -697,6 +697,48 @@ export class EvercraftContextFabric {
     });
   }
 
+  /**
+   * Conservative exact-ID read for work that requires current evidence.
+   * Any recorded successor retires its predecessor, including a future,
+   * inaccessible or subsequently withdrawn successor. Restore through a new
+   * reviewed revision, never by silently resurrecting old evidence.
+   * Forked revision families are held pending reconciliation. Return the same
+   * null for missing, unauthorized, stale and ambiguous records; never return
+   * successor metadata. Legacy historical reads and queries are unchanged.
+   */
+  getCurrentResearchRecord(recordId, { actor_ref = null, at = new Date().toISOString() } = {}) {
+    this.#reload();
+    const id = requiredString(recordId, 'record_id');
+    const instant = iso(at, 'at');
+    const record = this.records.get(id);
+    if (!record || !this.#canRead(record, optionalString(actor_ref), instant) ||
+        this.retractions.has(id) || record.kind !== 'research_receipt' ||
+        !Number.isFinite(Date.parse(record.observed_at)) || Date.parse(record.observed_at) > Date.parse(instant) ||
+        (record.valid_from && Date.parse(record.valid_from) > Date.parse(instant)) ||
+        (record.valid_to && Date.parse(record.valid_to) <= Date.parse(instant))) return null;
+    const children = new Map();
+    for (const entry of this.records.values()) {
+      if (!entry.supersedes_record_id) continue;
+      const key = entry.supersedes_record_id;
+      const list = children.get(key) || [];
+      list.push(entry.record_id);
+      children.set(key, list);
+    }
+    if (children.has(id)) return null;
+    // Do not select a branch of an unresolved fork, even if one branch was
+    // withdrawn. An explicit reconciliation mechanism is still required.
+    const seen = new Set([id]);
+    let cursor = record;
+    while (cursor.supersedes_record_id) {
+      const parentId = cursor.supersedes_record_id;
+      if (seen.has(parentId) || children.get(parentId)?.length !== 1) return null;
+      seen.add(parentId);
+      cursor = this.records.get(parentId);
+      if (!cursor || cursor.kind !== 'research_receipt') return null;
+    }
+    return { ...record, retraction: null };
+  }
+
   getRecord(recordId, { actor_ref = null, at = new Date().toISOString(), include_history = false } = {}) {
     this.#reload();
     const id = requiredString(recordId, 'record_id');
