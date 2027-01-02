@@ -148,3 +148,13 @@ test('verified status remains read-only',async()=>{
   assert.equal(value.read_only,true);
   assert.equal(value.execution_authorized,false);
 });
+
+test('malformed arguments rejected without upstream access',async()=>{
+  let requests=0;
+  const s=create({...config,fetchImpl:async()=>{requests++;throw Error('unexpected');}});
+  for(const args of [null,[],[1],false,true,0,1,'','x']){
+    const r=await s.rpc({...call,params:{...call.params,arguments:args}});
+    assert.equal(r.error?.message,'resident_operator_status_only');
+  }
+  assert.equal(requests,0);
+});
