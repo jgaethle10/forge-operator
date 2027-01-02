@@ -40,6 +40,7 @@ body{background:#101a20}.intro{background:linear-gradient(90deg,#17232af0,#16273
 .static-fallback{display:block;padding:14px 16px;border:1px solid #b9a273;background:#0b2531e8;color:#f5e6c8;border-radius:10px}
 .static-fallback .fallback-link{background:#edcb92!important;color:#15242b!important;font-weight:850;text-decoration:none}
 </style>
+<link rel="stylesheet" href="../../world-radio.css" />
 </head><body class="no-js">
 <canvas id="world" tabindex="0" aria-label="Walkable illustrated Yakima historical research environment. No surveyed building geometry or underground tunnels are represented."></canvas><div id="shade"></div>
 <header class="top"><a class="brand" href="../">EVERCRAFT <b>WORLDS</b> · HIDDEN WORLD</a><a class="back" href="../yakima-evidence.html">← Yakima research evidence</a></header>
@@ -75,4 +76,10 @@ body{background:#101a20}.intro{background:linear-gradient(90deg,#17232af0,#16273
 <div id="unsupported" class="hidden"><div><h2>WebGL2 is unavailable here.</h2><p>The full historical evidence exhibit still works without interactive graphics.</p><a class="fallback-link" href="../yakima-evidence.html">Open the Yakima Evidence Lab ↗</a></div></div>
 <script type="module" src="./app.mjs"></script>
 <script type="module" src="/worlds/wayfinder.mjs"></script>
+<script>
+// Present-day radio, not period audio. No station discovery without visitor action.
+if(location.protocol==='https:'||location.protocol==='http:'){
+  import('../../world-radio.mjs').catch(()=>{});
+}
+</script>
 </body></html>

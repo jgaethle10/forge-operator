@@ -11,11 +11,23 @@ const SOURCE_FILES=Object.freeze([
   'systemia/mission-bridge/bridge.mjs',
   'systemia/mcp/signal-public-inquiry.mjs',
 ]);
+const RADIO_SOURCE_FILES=Object.freeze([
+  'public/worlds/world-radio.mjs',
+  'public/worlds/world-radio-core.mjs',
+  'public/worlds/world-radio.css',
+  'scripts/probe-worlds-radio-public.mjs',
+  'docs/worlds/WORLD-RADIO.md'
+]);
 const ROUTES=Object.freeze({
   'signal-public-ingress':Object.freeze({
     specialist:'systemia.signal-public-edge-observer',
     worker:'github-actions-readonly',
     checks:['/health','/offers/signal-brief','/api/signal/readiness']
+  }),
+  'worlds-radio-source-evidence':Object.freeze({
+    specialist:'systemia.worlds-radio-source-observer',
+    worker:'github-actions-readonly',
+    checks:RADIO_SOURCE_FILES
   }),
   'forge-source-evidence':Object.freeze({
     specialist:'systemia.forge-source-evidence-observer',
@@ -111,8 +123,8 @@ export async function runMissionRequest(input,{fetchImpl=fetch,rootDir=process.c
         observations.push({route,valid:false,reason:String(error?.name||'request_failed').slice(0,50)});
       }
     }
-  }else if(admission.route==='forge-source-evidence'){
-    for(const entry of SOURCE_FILES){
+  }else if(admission.route==='forge-source-evidence'||admission.route==='worlds-radio-source-evidence'){
+    for(const entry of admission.checks){
       const absolute=path.join(rootDir,entry);
       const boundary=path.relative(rootDir,absolute);
       if(boundary.startsWith('..')||path.isAbsolute(boundary))throw Error('source_path_escape');
@@ -133,7 +145,9 @@ export async function runMissionRequest(input,{fetchImpl=fetch,rootDir=process.c
   const diagnosis=admission.route==='signal-public-ingress'
     ?complete?'external_signal_readiness_and_offer_observed':
       offer?.valid===true&&signalReadiness?.valid!==true?'offer_reachable_api_unverified':'public_signal_path_incomplete'
-    :complete?'allowlisted_forge_source_present':'forge_source_incomplete';
+    :admission.route==='worlds-radio-source-evidence'
+      ?complete?'worlds_radio_source_present_not_deployed':'worlds_radio_source_incomplete'
+      :complete?'allowlisted_forge_source_present':'forge_source_incomplete';
   return Object.freeze({
     schema:'evercraft.systemia.chat-mission-observation.v1',
     mission_id:admission.mission_id,request_sha256:admission.request_sha256,
